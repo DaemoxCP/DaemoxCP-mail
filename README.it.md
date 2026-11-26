@@ -352,6 +352,8 @@ Ognuno può fare esattamente il suo lavoro, e niente di più.
   non scrive mai una regola su SSH e non lo sposta mai.
 - **Cloudflare**: il pannello (2096) e la webmail (8443) si raggiungono attraverso il proxy di Cloudflare. La
   pagina *Firewall* tiene la regola del firewall del fornitore limitata agli indirizzi di Cloudflare.
+- **Solo i tuoi indirizzi (consigliato)**: una regola personalizzata di Cloudflare blocca ogni indirizzo tranne i
+  tuoi sul nome del pannello (passo 2 dell'installazione), così nessun altro vede nemmeno la sua pagina di accesso.
 - **fail2ban** legge, insieme ai registri della posta, il registro degli accessi del pannello,
   `/var/log/daemoxcp-mail-auth.log`.
 
@@ -389,6 +391,12 @@ minuti. L'apertura della porta 25 in uscita (passo 1) dipende dal fornitore e pu
   della posta deve essere diverso da tutti e due: la posta (25, 465, 587, 993) non passa dal proxy di Cloudflare,
   i due nomi web sì. Cloudflare fa da proxy HTTPS sulle porte 443, 2053, 2083, 2087, **2096** e **8443**: per
   questo pannello e webmail usano quelle due.
+
+  **Meglio: un dominio solo per i tuoi pannelli.** Dai al pannello un nome in un dominio che non serve a
+  nient'altro, per esempio `mail1.example.net` in un dominio `example.net` tenuto per i pannelli dei tuoi server,
+  ogni server col suo nome e il suo indirizzo. Almeno, dagli un nome che usa solo il pannello. Così la regola di
+  Cloudflare del passo 2 può bloccare ogni indirizzo tranne i tuoi su tutto il dominio, senza toccare la webmail, i
+  nomi della posta o altro.
 
 ### Passo 1 — Dal fornitore (esempio: Hetzner Cloud)
 
@@ -455,6 +463,39 @@ minuti. L'apertura della porta 25 in uscita (passo 1) dipende dal fornitore e pu
 4. **Un token API per il pannello.** *My Profile*, *API Tokens*, *Create Token*, modello *Edit zone DNS*. Ha già
    **Zone › DNS › Edit**: aggiungi **Zone › Zone › Read**, e in *Zone Resources* › *Include* › *Specific zone*
    scegli ogni dominio di posta. Mai la Global API Key. Lo inserisci nel pannello al passo 7.
+5. **Al pannello arrivano solo i tuoi indirizzi (consigliato).** Il pannello chiede una passkey a ogni accesso, ma
+   nessun altro ha bisogno di vedere nemmeno la sua pagina di accesso. Una regola personalizzata di Cloudflare blocca
+   ogni richiesta al pannello che non viene dai tuoi indirizzi, prima che arrivi al server. Il piano Free lo permette:
+   5 regole personalizzate e un elenco.
+   1. **L'elenco dei tuoi indirizzi.** Nell'account, *Configurations* › *Lists* › *Create new list* (ci porta anche
+      il link *Gestisci elenchi* accanto al valore di una regola; i nomi cambiano con la lingua della dashboard):
+      tipo di contenuto **IP**, un nome come `panel_admins` (solo lettere minuscole, cifre e `_`), e i tuoi
+      indirizzi: il tuo IPv4 e, se ce l'hai, la tua rete IPv6 come `/64`, perché l'indirizzo IPv6 di casa di solito
+      cambia dentro il suo `/64`.
+   2. **La regola.** Nella zona del pannello, *Regole di sicurezza* › *Crea regola* › *Regole personalizzate*:
+      campo **Indirizzo IP di origine**, operatore **non è nell'elenco**, valore `panel_admins`, azione **Blocca**.
+      L'espressione che ne viene fuori:
+
+      ```
+      (not ip.src in $panel_admins)
+      ```
+
+      Questa blocca tutta la zona, ed è giusto per un dominio tenuto per i pannelli. In un dominio che serve anche
+      la webmail, i nomi della posta o dei siti, limitala al nome del pannello (*Modifica espressione*):
+
+      ```
+      (http.host eq "panel.example.com" and not ip.src in $panel_admins)
+      ```
+
+      Non metterci il nome della webmail, a meno che la webmail la usi solo tu: i proprietari delle caselle ci
+      entrano da ovunque.
+   3. **Controlla.** Dal tuo indirizzo il pannello si apre; da un altro, per esempio un telefono sulla rete
+      mobile, Cloudflare mostra la sua pagina di blocco.
+
+   Quando il tuo indirizzo cambia, aggiungi quello nuovo all'elenco dalla dashboard di Cloudflare, che raggiungi da
+   ovunque: fino ad allora il pannello resta chiuso a tutti, anche a te. La regola tiene solo insieme al firewall
+   del fornitore del passo 1, dove la 2096 accetta solo gli indirizzi di Cloudflare: senza, chi conosce l'indirizzo
+   del server potrebbe arrivare alla 2096 direttamente, saltando Cloudflare e l'elenco.
 
 ### Passo 3 — Il sistema base
 
