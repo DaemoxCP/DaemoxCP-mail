@@ -349,6 +349,8 @@ Each user can do exactly its job, and no more.
   The panel never writes a rule about SSH and never moves it.
 - **Cloudflare**: the panel (2096) and the webmail (8443) are reached through Cloudflare's proxy. The
   *Firewall* page keeps your provider's firewall rule limited to Cloudflare's addresses.
+- **Only your addresses (recommended)**: a custom rule at Cloudflare blocks every address but yours on the panel's
+  name (step 2 of the installation), so nobody else even sees its sign-in page.
 - **fail2ban** reads the panel's own sign-in log, `/var/log/daemoxcp-mail-auth.log`, along with the mail logs.
 
 ### Reporting a vulnerability
@@ -385,6 +387,11 @@ minutes. Opening outgoing port 25 (step 1) depends on your provider and can take
   are on Cloudflare. The mail name must be different from both: mail (25, 465, 587, 993) does not go through
   Cloudflare's proxy, the two web names do. Cloudflare proxies HTTPS on 443, 2053, 2083, 2087, **2096** and
   **8443**: that is why the panel and the webmail use those two ports.
+
+  **Best: a domain only for your panels.** Give the panel a name in a domain that serves nothing else, for example
+  `mail1.example.net` in a domain `example.net` kept for the panels of your servers, each server with its own name
+  and address. At least, give it a name that only the panel uses. Then the Cloudflare rule of step 2 can block every
+  address but yours on the whole domain, without touching the webmail, the mail names or anything else.
 
 ### Step 1 — At your provider (example: Hetzner Cloud)
 
@@ -451,6 +458,36 @@ minutes. Opening outgoing port 25 (step 1) depends on your provider and can take
 4. **An API token for the panel.** *My Profile*, *API Tokens*, *Create Token*, template *Edit zone DNS*. It
    already has **Zone › DNS › Edit**: add **Zone › Zone › Read**, and in *Zone Resources* › *Include* › *Specific
    zone* choose each mail domain. Never the Global API Key. You enter it in the panel in step 7.
+5. **Only your addresses reach the panel (recommended).** The panel asks for a passkey at every sign-in, but nobody
+   else needs to see even its sign-in page. A custom rule at Cloudflare blocks every request to the panel that does
+   not come from your addresses, before it reaches the server. The Free plan allows it: 5 custom rules and one list.
+   1. **The list of your addresses.** In the account, *Configurations* › *Lists* › *Create new list* (the *Manage
+      lists* link next to a rule's value leads there too): content type **IP**, a name such as `panel_admins` (only
+      lowercase letters, digits and `_`), and your addresses: your IPv4 and, if you have one, your IPv6 network as a
+      `/64`, because a home IPv6 address usually changes inside its `/64`.
+   2. **The rule.** In the panel's zone, *Security rules* › *Create rule* › *Custom rules*: field **IP Source
+      Address**, operator **is not in list**, value `panel_admins`, action **Block**. The expression it makes:
+
+      ```
+      (not ip.src in $panel_admins)
+      ```
+
+      That blocks the whole zone, which is right for a domain kept for the panels. In a domain that also serves
+      the webmail, the mail names or sites, limit it to the panel's name (*Edit expression*):
+
+      ```
+      (http.host eq "panel.example.com" and not ip.src in $panel_admins)
+      ```
+
+      Do not put the webmail's name in it unless only you use the webmail: the owners of the mailboxes sign in to
+      it from anywhere.
+   3. **Check it.** From your address the panel opens; from another one, a phone on mobile data for example,
+      Cloudflare shows its block page.
+
+   When your address changes, add the new one to the list from Cloudflare's dashboard, which you reach from
+   anywhere: until then the panel stays closed to everyone else, you included. The rule holds only together with
+   the provider's firewall of step 1, where 2096 accepts only Cloudflare's addresses: without it, whoever knows the
+   server's address could reach 2096 directly, skipping Cloudflare and the list.
 
 ### Step 3 — The base system
 
