@@ -3390,7 +3390,7 @@
   "server.rp.c.certReadFailed": "Non sono riuscito a leggere lo stato del certificato: {m}",
   "server.rp.c.noCert": "Nessun certificato installato.",
   "server.rp.c.noTlsCert": "Non risulta installato nessun certificato TLS.",
-  "server.rp.c.cloudflareUnread": "Da tre giorni non si leggono gli elenchi di indirizzi di Cloudflare ({error}): il pannello tiene l'elenco che aveva.",
+  "server.rp.c.cloudflareUnread": "Gli elenchi di indirizzi di Cloudflare non si leggono dal {since} ({error}): il pannello tiene l'elenco che aveva.",
   "server.rp.c.cloudflareRefused": "All'ultimo controllo gli elenchi di indirizzi di Cloudflare non sono stati presi, perché {reason} Il pannello tiene l'elenco che aveva finché non guardi.",
   "server.rp.c.tlsExpired": "Il certificato TLS è SCADUTO: i client rifiuteranno la connessione.",
   "server.rp.c.tlsExpiresIn": "Il certificato TLS scade fra {n} giorni.",

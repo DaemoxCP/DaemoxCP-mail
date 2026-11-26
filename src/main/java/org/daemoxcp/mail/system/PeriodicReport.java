@@ -1073,7 +1073,9 @@ public final class PeriodicReport {
                         .put("where", I18n.tr("mail.report.where.cloudflare"));
             return new JSONObject().put("urgency", 2)
                     .put("title", I18n.tr("mail.report.title.cloudflareUnread"))
-                    .put("what", I18n.tr("server.rp.c.cloudflareUnread", java.util.Map.of("error", cloudflareError(cf))))
+                    .put("what", I18n.tr("server.rp.c.cloudflareUnread", java.util.Map.of("error", cloudflareError(cf),
+                            "since", PanelMail.longDate(I18n.current(), java.time.Instant.parse(cf.optString("failingSince"))
+                                    .atZone(java.time.ZoneId.systemDefault())))))
                     .put("where", I18n.tr("mail.report.where.cloudflare"));
         } catch (Exception e) {
             return null;

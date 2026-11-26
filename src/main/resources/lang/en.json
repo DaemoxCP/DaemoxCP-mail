@@ -3390,7 +3390,7 @@
   "server.rp.c.certReadFailed": "I could not read the certificate status: {m}",
   "server.rp.c.noCert": "No certificate installed.",
   "server.rp.c.noTlsCert": "No TLS certificate appears to be installed.",
-  "server.rp.c.cloudflareUnread": "Cloudflare's address lists could not be read for three days ({error}): the panel keeps the list it had.",
+  "server.rp.c.cloudflareUnread": "Cloudflare's address lists could not be read since {since} ({error}): the panel keeps the list it had.",
   "server.rp.c.cloudflareRefused": "Cloudflare's address lists were not taken on the last check, because {reason} The panel keeps the list it had until you look.",
   "server.rp.c.tlsExpired": "The TLS certificate has EXPIRED: clients will refuse the connection.",
   "server.rp.c.tlsExpiresIn": "The TLS certificate expires in {n} days.",

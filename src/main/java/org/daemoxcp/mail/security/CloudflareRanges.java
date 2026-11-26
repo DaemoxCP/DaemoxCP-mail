@@ -281,11 +281,14 @@ public final class CloudflareRanges {
                 last.put("ok", false);
                 for (String k : List.of("error", "url", "status", "valid", "discarded", "detail"))
                     if (compared.has(k)) last.put(k, compared.get(k));
+                // Since when the lists cannot be read: the first failure after a good check, kept until the next good one.
+                if (!state.has("failingSince")) state.put("failingSince", now.toString());
                 state.put("lastCheck", last);
                 writeState(before, state);
                 LOGGER.warning("[CloudflareRanges] the official lists could not be read, the list stays as it is: " + errorText(last));
                 return result(state, last, null);
             }
+            state.remove("failingSince");
             List<String> v4 = strings(compared.getJSONArray("v4")), v6 = strings(compared.getJSONArray("v6"));
             JSONObject d = decide(before, v4, v6);
             last.put("ok", true).put("v4", d.getJSONObject("v4")).put("v6", d.getJSONObject("v6"))
@@ -410,9 +413,12 @@ public final class CloudflareRanges {
         if (last == null) return null;
         if (last.has("refused")) return new JSONObject().put("refused", last.getString("refused")).put("checkedAt", last.optString("checkedAt"));
         if (!last.optBoolean("ok", true)) {
-            // A day without an answer is normal (the network); three in a row are worth a line.
-            Instant ok = instant(state.optString("lastOkAt", ""));
-            if (ok == null || Duration.between(ok, Instant.now()).toDays() >= 3) return new JSONObject(last.toString());
+            // A day without an answer is normal (the network); three days of them are worth a line, which says since when.
+            // Measured from the first failure, not from the last good check: a new server whose first check failed
+            // has no good check at all, and its report said "for three days" on the first day.
+            Instant since = instant(state.optString("failingSince", last.optString("checkedAt", "")));
+            if (since != null && Duration.between(since, Instant.now()).toDays() >= 3)
+                return new JSONObject(last.toString()).put("failingSince", since.toString());
         }
         return null;
     }

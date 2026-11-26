@@ -199,6 +199,22 @@ public class CloudflareRangesTest {
             cloudflare.stop(0);
         }
 
+        System.out.println("\n== The report: lists that cannot be read, since when ==");
+        Instant real = Instant.now();
+        JSONObject unread = new JSONObject().put("ok", false).put("error", "network").put("url", "https://www.cloudflare.com/ips-v4")
+                .put("detail", "HttpConnectTimeoutException");
+        Files.writeString(CloudflareRanges.STATE, new JSONObject().put("v4", new JSONArray(v4())).put("v6", new JSONArray(v6()))
+                .put("lastCheck", new JSONObject(unread.toString()).put("checkedAt", real.toString())).put("failingSince", real.toString()).toString());
+        check("a new server whose first check failed today: nothing for the report yet (it said \"for three days\" on day one)",
+                CloudflareRanges.problem() == null);
+        String fourDays = real.minus(Duration.ofDays(4)).toString();
+        Files.writeString(CloudflareRanges.STATE, new JSONObject().put("v4", new JSONArray(v4())).put("v6", new JSONArray(v6()))
+                .put("lastCheck", new JSONObject(unread.toString()).put("checkedAt", real.toString())).put("failingSince", fourDays).toString());
+        JSONObject p = CloudflareRanges.problem();
+        check("  failing for four days: a line for the report, with since when", p != null && fourDays.equals(p.optString("failingSince")));
+        Files.delete(CloudflareRanges.STATE);
+        CloudflareRanges.reload();
+
         System.out.println("\n== The web part reads its copy, and reads it again when it changes ==");
         Path state = CloudflareRanges.STATE;
         CloudflareRanges.STATE = dir.resolve("not-readable-here.json");
