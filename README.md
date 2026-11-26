@@ -178,6 +178,13 @@ It is **careful**. The panel never changes anything it cannot check, and it says
   - every service and every certificate;
   - Cloudflare's address list.
 - Logs, system paths, service users, scheduled restarts, periodic reports by email.
+- **The periodic report** (*Settings*): what there is to do first, sorted by urgency, then the state of the server.
+  It goes out every day, every Monday or on the 1st of the month, at the hour you choose in the server's time, from
+  a real mailbox of the panel's domain (one button creates `no-reply@`), through Postfix, so it is signed with DKIM
+  like any other mail. If the panel was off at that moment, it goes out once when it is back. A failure is retried
+  six hours later, a bounce at the next date. *Send a test now* runs on the server and the page follows it, without
+  moving the schedule. A vulnerability check that could not run, or a certificate that could not be read, is a line
+  of the report, never "All good".
 - Interface in **English and Italian** (another language is one more file: see [Languages](#languages)), light and
   dark theme, usable from a phone.
 

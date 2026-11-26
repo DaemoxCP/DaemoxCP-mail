@@ -359,7 +359,7 @@ public class SSLMailServer {
         // The vault key: exporting or changing it requires vault.manage (and a recent confirmation).
         context("/api/admins", Access.api(ADMINS, ADMINS, Access.actions(VAULT, "vault_backup_key", "vault_rotate_key")), this::handleApiAdmins);
         context("/settings", Access.page(SETTINGS), this::handleProtectedPage);
-        context("/api/report", Access.api(SETTINGS).reading("identity", "preview", "status"), this::handleApiReport);
+        context("/api/report", Access.api(SETTINGS).reading("identity", "preview", "status", "send_status"), this::handleApiReport);
         context("/api/hostname", Access.api(SETTINGS).reading("check_dns"), this::handleApiHostname);
         context("/api/roundcube-domain", Access.api(SETTINGS).reading("check_dns"), this::handleApiRoundcubeDomain);
         // Root's SSH keys: viewing them, adding some, removing some (with a recent confirmation). Never sshd_config.
@@ -10838,10 +10838,18 @@ public class SSLMailServer {
             case "status" -> response = org.daemoxcp.mail.system.PeriodicReport.state();
             case "identity" -> response = org.daemoxcp.mail.system.PeriodicReport.identityState();
             case "preview" -> response = org.daemoxcp.mail.system.PeriodicReport.preview();
-            case "save" -> response = org.daemoxcp.mail.system.PeriodicReport.saveSettings(
-                    req.optString("recipient", ""), req.optString("sender", ""),
-                    req.optString("frequency", ""), req.optString("now", ""),
-                    req.optBoolean("active", false));
+            case "save" -> {
+                response = org.daemoxcp.mail.system.PeriodicReport.saveSettings(
+                        req.optString("recipient", ""), req.optString("sender", ""),
+                        req.optString("frequency", ""), req.optString("now", ""),
+                        req.optBoolean("active", false));
+                // The recipient and the sender of the report (and of the codes): every change in the audit log (r22).
+                if (response.optBoolean("success"))
+                    logAudit("REPORT_SETTINGS", ip, "sender " + response.optString("sender") + ", recipient " + response.optString("recipient")
+                            + ", " + response.optString("frequency") + " at " + response.optString("now") + ", "
+                            + (response.optBoolean("active") ? "on" : "off"));
+            }
+            case "send_status" -> response = org.daemoxcp.mail.system.PeriodicReport.manualState();
             case "identity_create" -> {
                 if (!"CREATE".equals(req.optString("confirm", ""))) {
                     response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
@@ -10856,9 +10864,10 @@ public class SSLMailServer {
                     response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                     break;
                 }
-                response = org.daemoxcp.mail.system.PeriodicReport.sendNow(req.optString("recipient", ""));
+                // In the background: the page follows it with send_status (behind Cloudflare a request ends at 100 s).
+                response = org.daemoxcp.mail.system.PeriodicReport.startManualSend(req.optString("recipient", ""));
                 logAudit("REPORT_SEND", ip, req.optString("recipient", "")
-                        + (response.optBoolean("success") ? " - sent" : " - NOT sent"));
+                        + (response.optBoolean("success") ? " - started" : " - NOT started"));
             }
             default -> response = new JSONObject().put("success", false).put("error", I18n.tr("server.unknownAction"));
         }

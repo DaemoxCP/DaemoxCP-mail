@@ -107,7 +107,12 @@ public class SecurityUtils {
     }
 
     public static boolean isValidEmail(String email) {
-        if (email == null) return false;
+        if (email == null || email.length() > 254) return false;
+        // No dot at either end of the local part nor two in a row (RFC 5321 dot-string), at most 64 before the @.
+        int at = email.indexOf('@');
+        if (at < 1 || at > 64) return false;
+        String local = email.substring(0, at);
+        if (local.startsWith(".") || local.endsWith(".") || local.contains("..") || email.contains("..")) return false;
         return EMAIL_PATTERN.matcher(email).matches();
     }
 

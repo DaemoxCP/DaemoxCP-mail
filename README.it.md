@@ -178,6 +178,13 @@ servizio è il pacchetto di FreeBSD, gira sotto `rc.d`, con la configurazione do
   - ogni servizio e ogni certificato;
   - l'elenco degli indirizzi di Cloudflare.
 - Registri, percorsi di sistema, utenti dei servizi, riavvii programmati, rapporti periodici via email.
+- **Il rapporto periodico** (*Impostazioni*): prima quello che c'è da fare, in ordine di urgenza, poi lo stato del
+  server. Parte ogni giorno, ogni lunedì o il primo del mese, all'ora che scegli nell'ora del server, da una casella
+  vera del dominio del pannello (un pulsante crea `no-reply@`), attraverso Postfix, quindi firmato con DKIM come
+  ogni altra posta. Se in quel momento il pannello era spento, parte una volta appena torna. Un errore si riprova
+  sei ore dopo, un rimbalzo al prossimo appuntamento. *Invia una prova ora* gira sul server e la pagina la segue,
+  senza spostare la pianificazione. Un controllo delle vulnerabilità che non è riuscito, o un certificato che non si
+  è potuto leggere, sono una riga del rapporto, mai «Tutto a posto».
 - Interfaccia in **italiano e inglese** (un'altra lingua è un file in più: vedi [Lingue](#lingue)), tema chiaro e
   scuro, usabile dal telefono.
 

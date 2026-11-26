@@ -528,6 +528,22 @@ refuse it (the VM has no metadata service: a timeout); another link-local addres
 18/11/2026, the service handed out to any local user the configuration the server was created with, an initial root
 password included. On the live pf of the release before the rule it fails (www waits 4 s, no rule).
 
+**ReportScheduleTest** — when the periodic report goes out (PeriodicReport.isTheMoment, 26/11/2026): every day, every
+Monday or on the 1st at the hour, once per period, once again after the panel was off; six hours after a failure (also
+with the Italian prefix of earlier versions), the next period after a bounce, an interrupted send as a failure; the
+values of earlier versions in local time; the night summer time starts; a clock that went back. Before, weekly went
+out every six days.
+
+**ReportTextsTest** — the words of the report: the forms of a number in English and Italian ("in 1 day", "from
+yesterday", "1 package cannot find"), "within a day" for a certificate, "(today)" for the end of support, the end of
+support as a date of the report's language, a long to-do title indented under itself, and the addresses accepted as
+recipient and sender.
+
+**report-card-browser-test.js** — the report's card in Settings with the simulated server: on a new server the button
+to create the suggested `no-reply@`; the schedule in words; *Send a test now* started on the server and followed with
+`send_status` to its outcome; an answer that is not the panel's (a 524 page of Cloudflare) said in words, no spinner
+forever; Italian; no policy violation. With the script of main it fails.
+
 **CloudflareRangesTest** — Cloudflare's addresses kept up to date by the panel (CloudflareRanges, 26/11/2026), with
 Cloudflare as a local HTTP server and the files in a temporary folder; pf's table in the kernel is never touched. The
 list a new server starts from (the ranges in the code); lists taken and lists refused: too few, a line that is not a
@@ -607,6 +623,7 @@ copied to the Mac, and the browser tests run there (also with the installed Chro
     NODE_PATH=$(npm root -g) node tests/csp-browser-test.js $D
     NODE_PATH=$(npm root -g) node tests/home-panel-browser-test.js $D [screenshot-folder]
     NODE_PATH=$(npm root -g) node tests/cloudflare-card-browser-test.js $D [screenshot-folder]
+    NODE_PATH=$(npm root -g) node tests/report-card-browser-test.js $D [screenshot-folder]
     NODE_PATH=$(npm root -g) node tests/update-center-browser-test.js $D [screenshot-folder]
 
 On the Mac the Playwright package is enough, without its Chromium: with `CHROMIUM` the tests use

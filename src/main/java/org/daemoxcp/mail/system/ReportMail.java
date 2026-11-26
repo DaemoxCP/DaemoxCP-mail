@@ -64,7 +64,8 @@ public final class ReportMail {
     static String plural(String lang, String key, long n, Map<String, ?> params) {
         Map<String, Object> values = new java.util.HashMap<>(params);
         values.put("n", n);
-        return I18n.t(lang, key + (n == 1 ? ".one" : ".other"), values);
+        // The language's own rule (I18n.PLURAL_RULES), not "n == 1": the panel can have more languages.
+        return I18n.t(lang, key + "." + ("one".equals(I18n.pluralCategory(lang, n)) ? "one" : "other"), values);
     }
 
     // ===================== the sections =====================
@@ -86,7 +87,7 @@ public final class ReportMail {
     static List<Section> sections(String lang, JSONObject d) {
         List<Section> out = new ArrayList<>();
 
-        // --- sistema ---
+        // --- system ---
         JSONObject os = d.optJSONObject("system");
         JSONObject branch = d.optJSONObject("branch");
         if (os != null || branch != null) {
@@ -98,15 +99,16 @@ public final class ReportMail {
                 // The key is "arch" (operatingSystem): with "architecture" the report always wrote "?".
                 rows.add(new String[]{I18n.t(lang, "mail.report.fact.architecture"), os.optString("arch", "?")});
                 long days = d.optLong("daysToEndOfSupport", -1);
-                rows.add(new String[]{I18n.t(lang, "mail.report.fact.endOfSupport"), os.optString("endOfSupport", "?")
-                        + (days >= 0 ? " " + I18n.t(lang, "mail.report.fact.inDays", Map.of("n", days)) : "")});
+                rows.add(new String[]{I18n.t(lang, "mail.report.fact.endOfSupport"), tableDate(lang, os.optString("endOfSupport", "?"))
+                        + (days == 0 ? " " + I18n.t(lang, "mail.report.fact.today", Map.of())
+                           : days > 0 ? " " + plural(lang, "mail.report.fact.inDays", days, Map.of()) : "")});
             }
             if (branch != null)
                 rows.add(new String[]{I18n.t(lang, "mail.report.fact.branch"), branch.optString("branch", "?")});
             out.add(new Section(I18n.t(lang, "mail.report.section.system"), List.of(new Facts(rows))));
         }
 
-        // --- pacchetti ---
+        // --- packages ---
         if (d.has("totalPackages")) {
             List<Block> b = new ArrayList<>();
             b.add(new Facts(List.of(
@@ -127,7 +129,7 @@ public final class ReportMail {
             long gv = d.optLong("vulnDbDays", -1), gc = d.optLong("catalogDays", -1);
             String db = (gv < 0 ? I18n.t(lang, "mail.report.fact.ageUnknown")
                          : gv == 0 ? I18n.t(lang, "mail.report.fact.updatedToday")
-                         : I18n.t(lang, "mail.report.fact.daysAgo", Map.of("n", gv)))
+                         : plural(lang, "mail.report.fact.daysAgo", gv, Map.of()))
                     + " " + (d.optBoolean("vulnDbUpdatedNow", false)
                              ? I18n.t(lang, "mail.report.fact.downloadedNow") : I18n.t(lang, "mail.report.fact.notDownloadedNow"));
             // For the catalog we say when it was PUBLISHED on the pkg server (see PkgCatalog).
@@ -172,8 +174,8 @@ public final class ReportMail {
             } else {
                 String expiry = cert.optBoolean("expired")
                         ? I18n.t(lang, "mail.report.fact.certExpired", Map.of("date", cert.optString("expiresOn", "?")))
-                        : I18n.t(lang, "mail.report.fact.certExpiresIn",
-                                 Map.of("n", cert.optInt("days"), "date", cert.optString("expiresOn", "?")));
+                        : cert.optInt("days") == 0 ? I18n.t(lang, "mail.report.fact.certExpiresToday", Map.of("date", cert.optString("expiresOn", "?")))
+                        : plural(lang, "mail.report.fact.certExpiresIn", cert.optInt("days"), Map.of("date", cert.optString("expiresOn", "?")));
                 b.add(new Facts(List.of(
                         new String[]{I18n.t(lang, "mail.report.fact.certName"), cert.optString("name", "-")},
                         new String[]{I18n.t(lang, "mail.report.fact.certIssuer"), cert.optString("issuer", "-")},
@@ -201,7 +203,7 @@ public final class ReportMail {
             out.add(new Section(I18n.t(lang, "mail.report.section.libraries"), List.of(new Note(
                     broken == null || broken.length() == 0
                             ? I18n.t(lang, "mail.report.librariesOk")
-                            : I18n.t(lang, "mail.report.librariesMissing", Map.of("n", broken.length()))))));
+                            : plural(lang, "mail.report.librariesMissing", broken.length(), Map.of())))));
         }
 
         // --- space ---
@@ -270,7 +272,8 @@ public final class ReportMail {
             for (int i = 0; i < n; i++) {
                 JSONObject x = toDo.getJSONObject(i);
                 String label = I18n.t(lang, "mail.report.urgency." + Math.min(3, Math.max(0, x.optInt("urgency", 3))));
-                t.append(PanelMail.wrap((i + 1) + ". [" + label + "] " + title(x), 72, "").stripTrailing()).append('\n');
+                // A long title goes on under itself, not at column 0.
+                t.append(PanelMail.wrap((i + 1) + ". [" + label + "] " + title(x), 72, "", "   ").stripTrailing()).append('\n');
                 String what = x.optString("what", "");
                 if (!what.isEmpty() && !what.equals(title(x))) t.append(PanelMail.wrap(what, 72, "   "));
                 if (!x.optString("where").isEmpty())
@@ -351,5 +354,15 @@ public final class ReportMail {
             case Bullets l -> "<p style=\"margin:8px 0 2px;font-size:14px;line-height:20px;\">" + PanelMail.esc(l.label()) + "</p>\n"
                               + PanelMail.list(l.lines());
         };
+    }
+
+    /** A date of the support table (dd/MM/yyyy, copied by hand) as a long date in the report's language. */
+    static String tableDate(String lang, String d) {
+        try {
+            return PanelMail.longDate(lang, java.time.LocalDate.parse(d, java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    .atStartOfDay(java.time.ZoneId.systemDefault()));
+        } catch (Exception e) {
+            return String.valueOf(d);
+        }
     }
 }
