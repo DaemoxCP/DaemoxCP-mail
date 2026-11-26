@@ -40,6 +40,15 @@ import java.util.regex.Pattern;
  * those that were listening on the production server: POP3 (off until chosen), ManageSieve from outside
  * (Roundcube uses it from the machine itself, and the loopback is not filtered), ntpd as a server.
  *
+ * <p>The panel's port only from Cloudflare (26/11/2026, the owner's decision, as in DaemoxCP Web): when the panel's name
+ * ({@code panel_host}) goes through Cloudflare's proxy (it resolves only to Cloudflare's addresses), pf lets the panel's
+ * port in only from Cloudflare's addresses, the table {@code <cloudflare>} that {@link CloudflareRanges} keeps up to
+ * date. Then whoever knows the server's address cannot reach the panel straight, skipping Cloudflare and its rules. Where
+ * the name does not go through Cloudflare nothing changes, so no panel is shut out of reach. The addresses of the
+ * panel's own allow list (anchor panel-fw) still get in everywhere, as they always did. The choice is in
+ * {@link #FROM_FILE}; to let every address in, from the server's terminal, as root, in the panel's folder:
+ * {@code java -jar daemoxcp-mail.jar --panel-port everyone} (and {@code cloudflare} to turn it on again).
+ *
  * <p>Only a pf.conf of the panel is transformed, recognised by its first line and made only of lines
  * the panel writes. One with someone else's rules stays as it is, and the log says so. Before loading:
  * a copy, the syntax test; after: the rules in the kernel are checked, and if SSH does not turn out
@@ -98,10 +107,24 @@ public final class PfPolicy {
     /** Mail that does not go out over IPv6 (IPv4 only): Postfix can send over both, pf decides the family. */
     static final String SMTP_OUT6_RULE = "block return out inet6 proto tcp to port 25";
 
+    /** pf's table of Cloudflare's addresses, and the rule of the panel's port that uses it (with the family before "proto"). */
+    static final String TABLE = "<" + CloudflareRanges.PF_TABLE + ">";
+    static final String FROM_CLOUDFLARE = " proto tcp from " + TABLE + " to port ";
+
     private static final List<String> POLICY_PREFIXES = List.of("block in all", "pass out all keep state", METADATA_RULE,
             "pass in inet proto icmp ", "pass in inet6 proto icmp6", "pass in inet proto udp from port 67 to port 68",
             "pass in proto tcp to port {", "pass in inet proto tcp to port {", "pass in inet6 proto tcp to port {",
-            "block return in inet proto tcp to port {", "block return in inet6 proto tcp to port {", SMTP_OUT6_RULE);
+            "block return in inet proto tcp to port {", "block return in inet6 proto tcp to port {", SMTP_OUT6_RULE,
+            "table " + TABLE + " persist file ", "pass in" + FROM_CLOUDFLARE, "pass in inet" + FROM_CLOUDFLARE,
+            "pass in inet6" + FROM_CLOUDFLARE);
+
+    /**
+     * Where the panel's port is let in from: the word {@link #EVERYONE} or {@link #CLOUDFLARE} (the default, also when the
+     * file is missing). A root file and not a setting in the database: the way back from the terminal must work with the
+     * database down too, and the web part, which reads the database, must not be able to change it.
+     */
+    static Path FROM_FILE = Path.of("/var/db/" + org.daemoxcp.mail.system.Product.SLUG, "panel-port-from");
+    public static final String CLOUDFLARE = "cloudflare", EVERYONE = "everyone";
 
 
     /** Mail and the web: always. */
@@ -146,6 +169,17 @@ public final class PfPolicy {
      * timeout. smtpOut6Blocked: mail does not go out over IPv6 (IPv4 only).
      */
     static String render(Ports p, String tableLimit, String family, boolean smtpOut6Blocked) {
+        return render(p, tableLimit, family, smtpOut6Blocked, -1);
+    }
+
+    /**
+     * As above, with the panel's port only from Cloudflare: {@code cloudflareOnly} is that port (it leaves the list open to
+     * everyone and gets a rule of its own from the table), or -1. Pure.
+     */
+    static String render(Ports p, String tableLimit, String family, boolean smtpOut6Blocked, int cloudflareOnly) {
+        String fam = family == null ? "" : family;
+        SortedSet<Integer> open = new TreeSet<>(p.services());
+        if (cloudflareOnly > 0) open.remove(cloudflareOnly);
         StringBuilder b = new StringBuilder();
         b.append(HEADER).append('\n');
         b.append("#\n");
@@ -158,6 +192,10 @@ public final class PfPolicy {
         b.append("# fail2ban's blocks (block in quick, from the pf action of its jails).\nanchor \"f2b/*\"\n\n");
         b.append("# The panel's permanent blocks.\n");
         b.append("table <permaban> persist file \"/var/db/daemoxcp-mail/permaban.list\"\nblock in quick from <permaban>\n\n");
+        if (cloudflareOnly > 0) {
+            b.append("# Cloudflare's addresses, kept up to date by the panel from cloudflare.com/ips-v4 and ips-v6.\n");
+            b.append("table ").append(TABLE).append(" persist file \"").append(CloudflareRanges.TABLE_FILE).append("\"\n\n");
+        }
         b.append("# The panel's rules: address lists and countries (PfFirewallManager).\nanchor \"panel-fw\"\n\n");
         b.append("# The rest: incoming, only what is needed.\n");
         b.append("block in all\n");
@@ -172,7 +210,14 @@ public final class PfPolicy {
         b.append("# SSH: sshd's ports, open to everyone as before.\n");
         b.append("pass in proto tcp to port ").append(list(p.ssh())).append(" keep state\n\n");
         b.append("# Mail, web (the certificates' HTTP challenge, MTA-STS), webmail, panel.\n");
-        b.append("pass in ").append(family == null ? "" : family).append("proto tcp to port ").append(list(p.services())).append(" keep state\n");
+        b.append("pass in ").append(fam).append("proto tcp to port ").append(list(open)).append(" keep state\n");
+        if (cloudflareOnly > 0) {
+            b.append("\n# The panel: its name goes through Cloudflare's proxy, so only Cloudflare's addresses reach its port.\n");
+            b.append("# To let every address in (from the server's terminal, as root, in the panel's folder):\n");
+            b.append("#   java -jar ").append(org.daemoxcp.mail.system.Product.SLUG).append(".jar --panel-port everyone\n");
+            b.append("pass in").append(fam.isEmpty() ? "" : " " + fam.trim()).append(FROM_CLOUDFLARE)
+                    .append(list(new TreeSet<>(List.of(cloudflareOnly)))).append(" keep state\n");
+        }
         String refusal = closedRefusal(p, family, false);
         if (refusal != null) {
             b.append("\n# The closed family: a refusal at once, not silence (whoever tries moves to the other without waiting).\n");
@@ -226,6 +271,11 @@ public final class PfPolicy {
 
     /** As above, and with mail not going out over IPv6 (IpFamily.pfBlocksSmtpOut6). */
     static String transform(String current, Ports p, String family, boolean smtpOut6Blocked) {
+        return transform(current, p, family, smtpOut6Blocked, -1);
+    }
+
+    /** As above, with the panel's port only from Cloudflare when {@code cloudflareOnly} is a port. Pure. */
+    static String transform(String current, Ports p, String family, boolean smtpOut6Blocked, int cloudflareOnly) {
         if (current == null) return null;
         String first = current.lines().filter(l -> !l.isBlank()).findFirst().orElse("").trim();
         // The first line written in Italian by the earlier versions counts as the current one (EnglishComments).
@@ -245,12 +295,15 @@ public final class PfPolicy {
             if (ours && POLICY_PREFIXES.stream().anyMatch(t::startsWith)) continue;
             return null;
         }
-        return render(p, tableLimit, family, smtpOut6Blocked);
+        return render(p, tableLimit, family, smtpOut6Blocked, cloudflareOnly);
     }
 
     /** The panel's pf.conf with the current ports (the button that creates a missing pf.conf). */
     public static String renderNow() {
-        return render(currentPorts(), null, org.daemoxcp.mail.system.IpFamily.pfKeyword(), org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6());
+        int cloudflareOnly = cloudflareOnlyPort();
+        if (cloudflareOnly > 0) CloudflareRanges.writeTableAtBoot();
+        return render(currentPorts(), null, org.daemoxcp.mail.system.IpFamily.pfKeyword(), org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6(),
+                cloudflareOnly);
     }
 
     /** The TCP ports sshd listens on now, from the output of sockstat -46l -P tcp. */
@@ -323,6 +376,8 @@ public final class PfPolicy {
      * the current ports. On the second startup, if nothing has changed, it does nothing.
      */
     public static synchronized void ensureAtBoot() {
+        // Cloudflare's list in pf's table file and in the web part's copy, pf or not: TrustedProxy uses it too.
+        boolean tableChanged = CloudflareRanges.writeTableAtBoot();
         try {
             Path conf = Path.of(PF_CONF);
             if (!Files.isRegularFile(conf) || !Files.isExecutable(Path.of(PFCTL))) return;
@@ -330,19 +385,26 @@ public final class PfPolicy {
             if (!Shell.run(Duration.ofSeconds(15), PFCTL, "-s", "info").output().contains("Status: Enabled")) return;
             String current = Files.readString(conf, StandardCharsets.UTF_8);
             Ports ports = currentPorts();
-            String next = transform(current, ports, org.daemoxcp.mail.system.IpFamily.pfKeyword(), org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6());
+            int cloudflareOnly = cloudflareOnlyPort();
+            // The list changed while the panel was off: the table pf holds is the old one (found on DaemoxCP Web's VM).
+            if (tableChanged && cloudflareOnly > 0) {
+                String r = CloudflareRanges.reloadPfTable();
+                if (!r.isEmpty()) LOGGER.info("[PfPolicy] Cloudflare's addresses changed while the panel was off" + r);
+            }
+            String next = transform(current, ports, org.daemoxcp.mail.system.IpFamily.pfKeyword(), org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6(),
+                    cloudflareOnly);
             if (next == null) {
                 LOGGER.info("[PfPolicy] /etc/pf.conf has rules the panel does not write: left as it is, every port it lets in stays open");
                 return;
             }
             if (next.equals(current)) return;
-            apply(conf, current, next, ports);
+            apply(conf, current, next, ports, cloudflareOnly);
         } catch (Exception e) {
             LOGGER.warning("[PfPolicy] not applied: " + e.getMessage());
         }
     }
 
-    private static void apply(Path conf, String current, String next, Ports ports) throws Exception {
+    private static void apply(Path conf, String current, String next, Ports ports, int cloudflareOnly) throws Exception {
         Path backup = org.daemoxcp.mail.system.ConfigBackups.copy(conf, StandardCopyOption.COPY_ATTRIBUTES);
         Path tmp = Path.of(PF_CONF + ".panel-new");
         Files.writeString(tmp, next, StandardCharsets.UTF_8);
@@ -357,14 +419,140 @@ public final class PfPolicy {
         Shell.Result load = Shell.run(Duration.ofSeconds(30), PFCTL, "-f", PF_CONF);
         String rules = Shell.run(Duration.ofSeconds(15), PFCTL, "-sr").output();
         boolean sshOpen = load.success() && ports.ssh().stream().allMatch(p -> letsIn(rules, p));
-        if (!sshOpen || !rules.contains("block drop in all")) {
+        // With the panel's port only from Cloudflare, the table must hold the list: an empty one would shut the panel out.
+        int inTable = cloudflareOnly > 0 ? tableSize() : -1;
+        boolean table = cloudflareOnly <= 0 || inTable >= CloudflareRanges.MIN_CREDIBLE;
+        if (!sshOpen || !rules.contains("block drop in all") || !table) {
             Files.writeString(conf, current, StandardCharsets.UTF_8);
             Shell.run(Duration.ofSeconds(30), PFCTL, "-f", PF_CONF);
-            LOGGER.warning("[PfPolicy] after loading, SSH or the policy did not show in pf's rules: back to the previous pf.conf ("
+            LOGGER.warning("[PfPolicy] after loading, " + (table ? "SSH or the policy did not show in pf's rules"
+                    : "pf's table of Cloudflare's addresses had " + inTable + " ranges") + ": back to the previous pf.conf ("
                     + (load.success() ? "rules checked" : load.outputTrim()) + ")");
             return;
         }
-        LOGGER.info("[PfPolicy] DONE: pf lets in only SSH " + list(ports.ssh()) + ", " + list(ports.services())
+        SortedSet<Integer> open = new TreeSet<>(ports.services());
+        if (cloudflareOnly > 0) open.remove(cloudflareOnly);
+        LOGGER.info("[PfPolicy] DONE: pf lets in only SSH " + list(ports.ssh()) + ", " + list(open)
+                + (cloudflareOnly > 0 ? ", the panel's port " + cloudflareOnly + " only from Cloudflare's addresses [" + inTable + " ranges]" : "")
                 + ", essential ICMP, IPv6 neighbours and DHCP replies; the rest is dropped. The previous pf.conf is " + backup);
+    }
+
+    /** The number of ranges in pf's table of Cloudflare's addresses, or -1 if pf does not have it. */
+    static int tableSize() {
+        Shell.Result r = Shell.run(Duration.ofSeconds(15), PFCTL, "-t", CloudflareRanges.PF_TABLE, "-T", "show");
+        return r.success() ? (int) r.output().lines().filter(l -> !l.isBlank()).count() : -1;
+    }
+
+    /*
+     * ===================================================================
+     * The panel's port: only from Cloudflare, or from everyone
+     * ===================================================================
+     */
+
+    /** Where the panel's port is let in from, by {@link #FROM_FILE}: {@link #CLOUDFLARE} unless it says everyone. */
+    public static String panelFrom() {
+        try {
+            if (Files.isRegularFile(FROM_FILE) && EVERYONE.equals(Files.readString(FROM_FILE, StandardCharsets.UTF_8).trim())) return EVERYONE;
+        } catch (Exception ignored) {
+            // unreadable: the default
+        }
+        return CLOUDFLARE;
+    }
+
+    /** The panel's name and port, from its configuration, or empty and -1. */
+    static String panelHost() {
+        String v = configValue("panel_host");
+        return v == null ? "" : v.trim();
+    }
+
+    static int panelPort() {
+        String v = configValue("panel_port");
+        if (v == null || !v.trim().matches("[0-9]{1,5}")) return -1;
+        int p = Integer.parseInt(v.trim());
+        return p > 0 && p < 65536 ? p : -1;
+    }
+
+    /**
+     * The panel's port when only Cloudflare's addresses may reach it (the choice and the name say so), otherwise -1. If
+     * the name cannot be resolved now (the DNS does not answer, often right after a reboot), pf keeps what it has: a
+     * moment without DNS must not open the panel to everyone, nor close it.
+     */
+    static int cloudflareOnlyPort() {
+        int port = panelPort();
+        if (port <= 0 || EVERYONE.equals(panelFrom())) return -1;
+        Boolean via = CloudflareRanges.throughCloudflare(panelHost());
+        if (via == null) return ruleInPf() ? port : -1;
+        return via ? port : -1;
+    }
+
+    /** True if /etc/pf.conf has the rule of the panel's port from Cloudflare's table. */
+    static boolean ruleInPf() {
+        try {
+            Path conf = Path.of(PF_CONF);
+            return Files.isRegularFile(conf) && Files.readString(conf, StandardCharsets.UTF_8).contains(FROM_CLOUDFLARE + "{");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Every hour, from CloudflareRanges' scheduler: if the name started or stopped going through Cloudflare's proxy (or
+     * the DNS did not answer at boot), pf is written again. Quiet when nothing changes.
+     */
+    static void follow() {
+        try {
+            int port = cloudflareOnlyPort();
+            if (ruleInPf() == port > 0) return;
+            // A pf.conf with rules of someone else stays as it is, and is not said again every hour.
+            String current = Files.readString(Path.of(PF_CONF), StandardCharsets.UTF_8);
+            if (transform(current, currentPorts(), org.daemoxcp.mail.system.IpFamily.pfKeyword(),
+                    org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6(), port) == null) return;
+            ensureAtBoot();
+        } catch (Exception e) {
+            // no pf.conf, or unreadable: nothing to follow
+        }
+    }
+
+    /**
+     * What the page and the terminal say about the panel's port: the choice, the name and whether it goes through
+     * Cloudflare now, and whether pf.conf has the rule.
+     */
+    public static org.json.JSONObject panelPortStatus() {
+        String host = panelHost();
+        Boolean via = CloudflareRanges.throughCloudflare(host);
+        return new org.json.JSONObject().put("success", true).put("port", panelPort()).put("from", panelFrom())
+                .put("name", host).put("viaCloudflare", Boolean.TRUE.equals(via)).put("resolved", via != null)
+                .put("cloudflareOnly", ruleInPf());
+    }
+
+    /** The choice changed (the page, the terminal), and pf written again with it at once. */
+    public static synchronized org.json.JSONObject setPanelFrom(String value) {
+        String error = saveFrom(value);
+        if (error != null) return new org.json.JSONObject().put("success", false).put("error", error);
+        ensureAtBoot();
+        return panelPortStatus();
+    }
+
+    /**
+     * Only the choice, in {@link #FROM_FILE}: null if saved, otherwise why not. The terminal uses it alone when MySQL is
+     * down: without it the ports and the family pf needs are not known, and the panel writes pf when it starts.
+     */
+    public static String saveFrom(String value) {
+        if (!CLOUDFLARE.equals(value) && !EVERYONE.equals(value)) return org.daemoxcp.mail.i18n.I18n.tr("console.panelPort.usage");
+        try {
+            Files.createDirectories(FROM_FILE.getParent());
+            Path tmp = FROM_FILE.resolveSibling("." + FROM_FILE.getFileName() + ".tmp");
+            Files.writeString(tmp, value + "\n", StandardCharsets.UTF_8);
+            try {
+                Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
+            } catch (UnsupportedOperationException ignored) {
+                // not a POSIX file system (a test on another system)
+            }
+            Files.move(tmp, FROM_FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return null;
+        } catch (Exception e) {
+            return org.daemoxcp.mail.i18n.I18n.tr("cfi.panelPort.notSaved", java.util.Map.of("file", String.valueOf(FROM_FILE),
+                    "e", org.daemoxcp.mail.util.ErrorText.detail("PfPolicy", e)));
+        }
     }
 }

@@ -475,6 +475,7 @@ public class Main {
         //   java -jar daemoxcp-mail.jar --create-admin <name> <email>   the first administrator
         //   java -jar daemoxcp-mail.jar --access-code [name]            a one-time access code
         //   java -jar daemoxcp-mail.jar --ip-family both|ipv4|ipv6|ipv6out   IPv4, IPv6, both, or IPv6 outbound (root)
+        //   java -jar daemoxcp-mail.jar --panel-port everyone|cloudflare   the panel's port open to all, or only from Cloudflare (root)
         //   java -jar daemoxcp-mail.jar --empty-folders junk|trash|both all|<mailbox>...   emergency emptying (root)
         // The first administrator is not created from the web panel: whoever reached the page
         // first would become administrator.
@@ -496,6 +497,10 @@ public class Main {
             }
             if ("--ip-family".equals(args[i])) {
                 System.exit(setIpFamily(i + 1 < args.length ? args[i + 1] : null));
+            }
+            // The panel's port only from Cloudflare, off (everyone) or on (cloudflare): see setPanelPort.
+            if ("--panel-port".equals(args[i])) {
+                System.exit(setPanelPort(i + 1 < args.length ? args[i + 1] : null));
             }
             if ("--addresses".equals(args[i])) {
                 System.exit(addresses(i + 1 < args.length ? args[i + 1] : null));
@@ -2075,6 +2080,57 @@ public class Main {
             });
             for (String w : o.warnings()) System.out.println("  " + w);
             return 0;
+        } finally {
+            org.daemoxcp.mail.i18n.I18n.clearCurrent();
+        }
+    }
+
+    /**
+     * The panel's port only from Cloudflare, off or on again from the server's terminal (26/11/2026, as in DaemoxCP
+     * Web): to get into the panel when Cloudflare is in the way (a name that changed, a proxy that is down), set things
+     * right from the panel, then turn it on again. As root, from the panel's folder, with the service running or not:
+     * pf is written again at once. With MySQL down only the choice is saved, and the panel writes pf when it starts.
+     *   java -jar daemoxcp-mail.jar --panel-port everyone|cloudflare
+     * Exit: 0 done, 64 usage, 77 not root, 2 not saved, 3 saved but pf does not have it.
+     */
+    static int setPanelPort(String value) {
+        boolean everyone = org.daemoxcp.mail.security.PfPolicy.EVERYONE.equals(value);
+        if (!everyone && !org.daemoxcp.mail.security.PfPolicy.CLOUDFLARE.equals(value)) {
+            System.err.println(org.daemoxcp.mail.i18n.I18n.tr("console.panelPort.usage"));
+            return 64;
+        }
+        if (!"root".equals(System.getProperty("user.name"))) {
+            System.err.println(org.daemoxcp.mail.i18n.I18n.tr("console.panelPort.root"));
+            return 77;
+        }
+        java.util.logging.Logger rootLogger = java.util.logging.Logger.getLogger("");
+        rootLogger.setLevel(java.util.logging.Level.WARNING);
+        for (java.util.logging.Handler h : rootLogger.getHandlers()) h.setLevel(java.util.logging.Level.WARNING);
+        String notConnected = connectFromConfig();
+        org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
+        try {
+            if (notConnected != null) {
+                String error = org.daemoxcp.mail.security.PfPolicy.saveFrom(value);
+                if (error != null) {
+                    System.err.println(error);
+                    return 2;
+                }
+                System.err.println(notConnected);
+                System.out.println(org.daemoxcp.mail.i18n.I18n.tr("console.panelPort.savedOnly"));
+                return 3;
+            }
+            org.json.JSONObject r = org.daemoxcp.mail.security.PfPolicy.setPanelFrom(value);
+            if (!r.optBoolean("success")) {
+                System.err.println(r.optString("error"));
+                return 2;
+            }
+            mailDatabase.logAuditEvent("PANEL_PORT_FROM", "127.0.0.1", value + " (console)", "console");
+            java.util.Map<String, String> v = java.util.Map.of("port", String.valueOf(r.optInt("port")), "name", r.optString("name"));
+            String key = everyone ? (r.optBoolean("cloudflareOnly") ? "console.panelPort.notWritten" : "console.panelPort.everyone")
+                    : r.optBoolean("cloudflareOnly") ? "console.panelPort.cloudflare"
+                    : !r.optBoolean("viaCloudflare") ? "console.panelPort.notViaCloudflare" : "console.panelPort.notWritten";
+            System.out.println(org.daemoxcp.mail.i18n.I18n.tr(key, v));
+            return key.endsWith("notWritten") ? 3 : 0;
         } finally {
             org.daemoxcp.mail.i18n.I18n.clearCurrent();
         }

@@ -53,8 +53,8 @@
                 + '</div>';
         }
 
-        // This one does NOT: it makes two downloads from cloudflare.com, and loading Home must not
-        // depend on an external network. It is pressed when needed.
+        // Who the panel recognizes as Cloudflare: the list in use and its last check, read without the network (the panel
+        // keeps the list up to date by itself, CloudflareRanges). It is pressed when needed.
         async function homeTrust() {
             const el = document.getElementById('home-trust');
             el.innerHTML = '<span class="text-muted small"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>'
@@ -66,11 +66,16 @@
                              + homeEsc((r && r.error) || t('hs.checkFailed')) + '</div>';
                 return;
             }
-            const missingOnes = r.missing || [], extraOnes = r.extra || [];
-            const cls = missingOnes.length ? 'danger' : (extraOnes.length ? 'warning' : 'success');
+            const l = r.last, n = { v4: (r.v4 || []).length, v6: (r.v6 || []).length };
+            const when = iso => { const d = new Date(iso || ''); return isNaN(d.getTime()) ? String(iso || '') : d.toLocaleString(document.documentElement.lang || undefined); };
+            let cls = 'success', text;
+            if (l && l.refused) { cls = 'warning'; text = t('hs.cfRefused', { date: when(l.checkedAt) }); }
+            else if (l && l.ok === false) { cls = 'secondary'; text = t('hs.cfUnread', { date: when(l.checkedAt) }); }
+            else if (l) text = t('hs.cfChecked', Object.assign({ date: when(l.checkedAt) }, n));
+            else { cls = 'secondary'; text = t('hs.cfNever', n); }
             el.innerHTML = '<div class="alert alert-' + cls + ' py-2 small mb-0">'
                 + '<i class="fas fa-' + (cls === 'success' ? 'check-circle' : 'triangle-exclamation') + ' me-1" aria-hidden="true"></i>'
-                + homeEsc(r.note) + ' <a href="/diagnostics#cf-body" class="alert-link">' + homeEsc(t('hs.seeList')) + '</a></div>';
+                + homeEsc(text) + ' <a href="/diagnostics#cf-body" class="alert-link">' + homeEsc(t('hs.seeList')) + '</a></div>';
         }
 
         document.addEventListener('DOMContentLoaded', () => {
@@ -78,8 +83,7 @@
                 homeState();
                 const f = document.getElementById('home-trust');
                 if (f) f.innerHTML = '<button class="btn btn-sm btn-outline-secondary" data-on-click="homeTrust()">'
-                    + '<i class="fas fa-user-shield me-1" aria-hidden="true"></i>' + homeEsc(t('hs.checkCf')) + '</button>'
-                    + '<div class="small text-muted mt-1">' + homeEsc(t('hs.checkCfHint')) + '</div>';
+                    + '<i class="fas fa-user-shield me-1" aria-hidden="true"></i>' + homeEsc(t('hs.checkCf')) + '</button>';
             }
         });
 

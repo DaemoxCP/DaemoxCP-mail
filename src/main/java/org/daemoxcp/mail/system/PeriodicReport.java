@@ -226,6 +226,8 @@ public final class PeriodicReport {
             if (cert != null) toDo.put(cert);
             JSONObject release = releaseWarning();
             if (release != null) toDo.put(release);
+            JSONObject cloudflare = cloudflareWarning();
+            if (cloudflare != null) toDo.put(cloudflare);
             data.put("toDo", sortedByUrgency(toDo)).put("certificate", certificateState());
             String server = PanelMail.serverName();
             String sender = setting("report_from", "no-reply@" + panelDomain());
@@ -521,6 +523,9 @@ public final class PeriodicReport {
         // A new version of the panel on GitHub: from the last saved check, without the network.
         JSONObject release = releaseWarning();
         if (release != null) df.put(release);
+        // Cloudflare's lists not taken, or unreadable for three days (CloudflareRanges): the panel keeps the list it had.
+        JSONObject cloudflare = cloudflareWarning();
+        if (cloudflare != null) df.put(cloudflare);
         data.put("toDo", sortedByUrgency(df)).put("certificate", certificateState());
 
         String server = PanelMail.serverName();
@@ -1051,6 +1056,54 @@ public final class PeriodicReport {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /**
+     * Cloudflare's address lists not taken on the last check, or not read for three days (CloudflareRanges.problem):
+     * the panel keeps the list it had, and a person looks. From the saved state, without the network.
+     */
+    static JSONObject cloudflareWarning() {
+        try {
+            JSONObject cf = org.daemoxcp.mail.security.CloudflareRanges.problem();
+            if (cf == null) return null;
+            if (cf.has("refused"))
+                return new JSONObject().put("urgency", 2)
+                        .put("title", I18n.tr("mail.report.title.cloudflareRefused"))
+                        .put("what", I18n.tr("server.rp.c.cloudflareRefused", java.util.Map.of("reason", cloudflareReason(cf.optString("refused")))))
+                        .put("where", I18n.tr("mail.report.where.cloudflare"));
+            return new JSONObject().put("urgency", 2)
+                    .put("title", I18n.tr("mail.report.title.cloudflareUnread"))
+                    .put("what", I18n.tr("server.rp.c.cloudflareUnread", java.util.Map.of("error", cloudflareError(cf))))
+                    .put("where", I18n.tr("mail.report.where.cloudflare"));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Why the lists could not be read, in words: the same texts as the Diagnostics page. */
+    static String cloudflareError(JSONObject last) {
+        java.util.Map<String, String> v = java.util.Map.of("url", last.optString("url"), "status", String.valueOf(last.optInt("status")),
+                "valid", String.valueOf(last.optInt("valid")), "detail", last.optString("detail"));
+        return switch (last.optString("error")) {
+            case "status" -> I18n.tr("cfi.error.status", v);
+            case "few" -> I18n.tr("cfi.error.few", v);
+            case "network" -> I18n.tr("cfi.error.network", v);
+            default -> last.optString("error");
+        };
+    }
+
+    /** Why a list was not taken, in words: the same texts as the Diagnostics page. Every key written in full (I18nTest). */
+    static String cloudflareReason(String code) {
+        String family = code != null && code.endsWith("v6") ? "IPv6" : "IPv4";
+        String base = code == null ? "" : code.replaceAll("_v[46]$", "");
+        java.util.Map<String, String> v = java.util.Map.of("family", family);
+        return switch (base) {
+            case "too_few" -> I18n.tr("cfi.refused.tooFew", v);
+            case "invalid" -> I18n.tr("cfi.refused.invalid", v);
+            case "too_wide" -> I18n.tr("cfi.refused.tooWide", v);
+            case "half_gone" -> I18n.tr("cfi.refused.halfGone", v);
+            default -> String.valueOf(code);
+        };
     }
 
     static JSONObject certificateWarning() {

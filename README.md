@@ -142,6 +142,7 @@ It is **careful**. The panel never changes anything it cannot check, and it says
 - **pf** firewall:
   - a default-deny policy;
   - blocking by country, over IPv4 and IPv6;
+  - the panel's port only from Cloudflare's addresses, a list the panel keeps up to date by itself;
   - a card that keeps your provider's firewall in step with Cloudflare's address list.
 - **IPv4, IPv6 or both**: one choice in *Settings* that Postfix, Dovecot, the webmail, the public site on 443 and pf
   follow; SSH never changes. Before anything changes the panel checks that the server has an address and a
@@ -351,6 +352,36 @@ Each user can do exactly its job, and no more.
   *Firewall* page keeps your provider's firewall rule limited to Cloudflare's addresses.
 - **Only your addresses (recommended)**: a custom rule at Cloudflare blocks every address but yours on the panel's
   name (step 2 of the installation), so nobody else even sees its sign-in page.
+- **Cloudflare's addresses, kept up to date.** The panel uses Cloudflare's addresses twice: to believe the visitor's
+  real address (`CF-Connecting-IP`) only when the connection comes from Cloudflare, and in pf. Once a day, ten minutes
+  after it starts and then every day, it downloads <https://www.cloudflare.com/ips-v4> and
+  <https://www.cloudflare.com/ips-v6>, compares them with the list in use, adds the new ranges and removes the ones
+  that are gone. *Diagnostics* › *Who the panel recognizes as Cloudflare* shows the list, the last check and what it
+  changed, and *Check now* does it at once. A list of whom to trust must not change on any answer, so a new list is
+  taken only if both downloads answered properly, every line is a valid range no wider than any of Cloudflare's, and
+  no family loses more than half of its ranges at once. Otherwise the list stays as it is, and the page and the
+  periodic report say why. When the only reason is that more than half of a family would go (Cloudflare may really do
+  it one day), the card shows what the new lists add and remove, and *Take the new lists* takes them after you
+  confirm who you are. The rule in your provider's firewall is yours and stays by hand (step 1 of the installation).
+- **The panel's port only from Cloudflare.** When the panel's name goes through Cloudflare's proxy (it resolves only
+  to Cloudflare's addresses), pf lets 2096 in only from Cloudflare's addresses, a table the update above refreshes at
+  once without reloading the rest of pf. Then whoever knows the server's address cannot reach the panel straight,
+  even if the rule at your provider were missing. The rule follows the IPv4/IPv6 choice like the other services, and
+  the addresses in the allow list of the *Firewall* page still get in. Where the name does not go through Cloudflare
+  nothing changes, so no panel is shut out of reach; if the name cannot be resolved for a moment (right after a
+  reboot), pf keeps what it has. To let every address in again (a name that changed, Cloudflare's proxy turned off),
+  from the server's terminal, as root:
+
+  ```bash
+  cd /home/panel && java -jar daemoxcp-mail.jar --panel-port everyone
+  ```
+
+  It writes pf again at once, with the panel running or not. Get into the panel, set things right, then turn it on
+  again, from the terminal or from the switch in *Diagnostics* › *Who the panel recognizes as Cloudflare*:
+
+  ```bash
+  cd /home/panel && java -jar daemoxcp-mail.jar --panel-port cloudflare
+  ```
 - **fail2ban** reads the panel's own sign-in log, `/var/log/daemoxcp-mail-auth.log`, along with the mail logs.
 
 ### Reporting a vulnerability
@@ -421,7 +452,8 @@ minutes. Opening outgoing port 25 (step 1) depends on your provider and can take
    Cloud firewall is stateful, so the answers to the server's own queries come back on their own, and an open
    123 would only expose the clock service.
 
-   **Cloudflare's list changes from time to time, and you update it by hand.** Hetzner Cloud tokens are "Read"
+   **Cloudflare's list changes from time to time, and in your provider's firewall you update it by hand** (on the
+   server itself the panel keeps pf's list up to date: see [Network](#network)). Hetzner Cloud tokens are "Read"
    or "Read & Write" on the whole project: a token that can change the firewall can also delete the server,
    and it does not belong on a mail server. When you have put the list in the firewall, press "I have put this
    list in my provider's firewall": when Cloudflare changes its list, the card and *Diagnostics* tell you.
@@ -766,8 +798,9 @@ settings:
   It downloads and installs nothing: the update stays the step above. The check sends GitHub nothing but the request
   itself (GitHub sees the server's address). It can be turned off on the *Updates* page. A beta panel (0.x) is also
   told about pre-releases; a 1.x panel only about releases.
-- **Cloudflare's addresses**: when *Diagnostics* says Cloudflare changed its list, update the panel and webmail
-  rule in your provider's firewall and confirm it on the *Firewall* page.
+- **Cloudflare's addresses**: the panel keeps the list it trusts, and pf's, up to date by itself (see
+  [Network](#network)). The one in your provider's firewall is yours: when *Diagnostics* says Cloudflare changed its
+  list, update the panel and webmail rule there and confirm it on the *Firewall* page.
 
 > [!NOTE]
 > Installing a release from the panel itself, with the same checks as `upgrade-panel.sh`, is planned.
@@ -793,6 +826,7 @@ in [`tests/README.md`](tests/README.md).
 | `java -jar daemoxcp-mail.jar --ip-family both\|ipv4\|ipv6\|ipv6out` | IPv4, IPv6, both, or both with mail over IPv6 only going out, as in *Settings*, as root: the way back when a choice cut you off from the panel |
 | `java -jar daemoxcp-mail.jar --addresses show\|ipv6-off\|ipv4-dhcp` | the server's addresses, as root: show them, remove the IPv6 the panel added (the previous `rc.conf` lines come back), or take IPv4 again by DHCP |
 | `java -jar daemoxcp-mail.jar --empty-folders junk\|trash\|both all\|<mailbox>...` | empties *Junk*, *Trash* or both, in every mailbox or in the ones named, as root: it shows how many messages it deletes and asks you to type that number |
+| `java -jar daemoxcp-mail.jar --panel-port everyone\|cloudflare` | the panel's port open to every address, or only to Cloudflare's when the panel's name goes through Cloudflare's proxy, as root: pf is written again at once |
 | `service daemoxcp_mail start\|stop\|restart\|status` | the panel as a service |
 
 The console commands must run from `/home/panel`: the panel's database is in `database/` next to the jar.
@@ -818,6 +852,26 @@ The jar is called `daemoxcp-mail.jar`, without the version: the version is insid
 
 Option 6 brings back the boot environment taken before the last installation, and reboots after asking.
 
+### In an emergency, from the server's terminal
+
+What to do when the panel cannot be reached or you cannot sign in. Everything here is done as root over SSH: the
+panel never closes SSH, in pf or anywhere else, so the terminal is always the way in. The commands that start with
+`java` are run from the panel's folder, `/home/panel`, with the panel running or not.
+
+| What happened | What to do |
+|---|---|
+| **The panel does not open, and its name goes through Cloudflare**: the name changed, Cloudflare's proxy was turned off, or Cloudflare is down, so pf, which lets the panel's port in only from Cloudflare, keeps you out | `cd /home/panel && java -jar daemoxcp-mail.jar --panel-port everyone` lets every address in at once. Set things right from the panel, then turn it on again: `java -jar daemoxcp-mail.jar --panel-port cloudflare` (or the switch in *Diagnostics*). With MySQL stopped only the choice is saved, and the command says how to open the port meanwhile |
+| **Cloudflare shows its block page**: your address changed and is no longer in your list at Cloudflare | not on the server: add the new address to the list in Cloudflare's dashboard (*Configurations* › *Lists*), which you reach from anywhere |
+| **You cannot sign in**: the passkey is lost, the email code does not arrive | `cd /home/panel && java -jar daemoxcp-mail.jar --access-code` (or `--access-code <name>` for a given administrator): a one-time code for the sign-in page, *Code from the server console*. The same command gives the code when a dangerous action asks to confirm who you are |
+| **The panel stopped answering after choosing IPv4 only or IPv6 only** | `cd /home/panel && java -jar daemoxcp-mail.jar --ip-family both` |
+| **The panel stopped answering after a step of *Server addresses*** | `cd /home/panel && java -jar daemoxcp-mail.jar --addresses show`, then `--addresses ipv6-off` or `--addresses ipv4-dhcp`. Without network, your provider's web console still reaches the server |
+| **The panel does not answer at all** | `service daemoxcp_mail status`, then `service daemoxcp_mail restart`. What it did is in its log: `tail -n 50 /var/db/daemoxcp-mail/panel.log` |
+| **An upgrade of the panel went wrong** | `sh /root/panel-upgrade/rollback-panel.sh /home/panel-upgrade-<date>`, then `shutdown -r now`: see [tools/upgrade/README.md](tools/upgrade/README.md) |
+| **A reinstallation from the menu went wrong** | the terminal menu, option 6: the boot environment taken before it, then a reboot after asking |
+| **Junk or Trash filled the mailboxes** | `cd /home/panel && java -jar daemoxcp-mail.jar --empty-folders junk all` (or `trash`, `both`, or the mailboxes by name): it says how many messages it deletes and asks you to type that number |
+| **pf seems to block something it should not** | `pfctl -sr` shows the rules in use; the panel keeps a copy of every `/etc/pf.conf` it replaced next to it, as `/etc/pf.conf.bak.<time>`. `pfctl -d` turns pf off for the moment and `pfctl -e` on again: turn it on yourself, because the panel keeps a pf that someone turned off as it is |
+| **You need the terminal menu** (change the panel's name, port or certificate) | `service daemoxcp_mail stop`, then `cd /home/panel && java -jar daemoxcp-mail.jar`; when you are done, `service daemoxcp_mail start` |
+
 ### Where things are
 
 | Path | What |
@@ -842,7 +896,7 @@ Option 6 brings back the boot environment taken before the last installation, an
 | 143, 993 | IMAP (STARTTLS, TLS) | everyone |
 | 110, 995 | POP3, only if turned on | everyone |
 | 80, 443 | certificates, MTA-STS | everyone |
-| 2096 | the panel | Cloudflare only |
+| 2096 | the panel | Cloudflare only (at your provider; in pf too, when its name goes through Cloudflare) |
 | 8443 | the webmail | Cloudflare only |
 | 3306, 11332–11334, 53 | MySQL, Rspamd, the resolver | the server itself |
 
@@ -912,6 +966,7 @@ next, in order of importance. Then:
 | mail arrives as spam at the other side | *DNS*: DKIM, SPF and DMARC in place (*Set up everything*); the reverse DNS of the server's address is the mail name |
 | a client cannot sign in | the user name is the full address; *Fail2ban*: the address may be banned; the mailbox may be disabled |
 | the webmail or the panel does not open | the name is **Proxied** in Cloudflare, SSL/TLS is **Full (strict)**, and the provider's firewall lets Cloudflare's addresses reach 2096 and 8443 |
+| the panel does not open after its name changed, or after Cloudflare's proxy was turned off | as root, from `/home/panel`: `java -jar daemoxcp-mail.jar --panel-port everyone`, then `--panel-port cloudflare` when it is set right ([In an emergency](#in-an-emergency-from-the-servers-terminal)) |
 | the panel does not answer | `service daemoxcp_mail status`, then `/var/db/daemoxcp-mail/panel.log` |
 | `421 Misdirected Request` | the panel was reached by IP or by another name: use its own name |
 | the 8-digit code expired, or was lost | a new one, from `/home/panel`: `java -jar daemoxcp-mail.jar --access-code [name]` (the name when there are several administrators) |
