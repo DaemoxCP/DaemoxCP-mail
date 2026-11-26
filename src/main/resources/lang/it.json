@@ -7593,6 +7593,7 @@
   "console.panelPort.savedOnly": "È salvata solo la scelta: senza MySQL il pannello non sa quali porte servono a pf. Scrive pf quando parte con MySQL acceso; fino ad allora pf resta com'è. Per aprire la porta subito: pfctl -d (pf spento), poi pfctl -e quando hai finito.",
   "console.panelPort.notWritten": "La scelta è salvata, ma pf non ce l'ha: pf è spento, /etc/pf.conf non è del pannello, oppure pf non si è potuto scrivere. Il registro del pannello dice perché.",
   "console.panelPort.notViaCloudflare": "Salvato, ma la porta {port} resta aperta a tutti gli indirizzi: {name} non passa dal proxy di Cloudflare (non punta agli indirizzi di Cloudflare). Si applica quando ci passa.",
+  "console.panelPort.unresolved": "Salvato, ma la porta {port} resta come la tiene il pf: adesso {name} non si risolve, quindi il pannello non sa se passa dal proxy di Cloudflare. Ogni ora il pannello guarda di nuovo.",
   "console.panelPort.cloudflare": "Adesso solo gli indirizzi di Cloudflare arrivano alla porta {port}: {name} passa dal proxy di Cloudflare.",
   "console.panelPort.everyone": "La porta {port} adesso è aperta a tutti gli indirizzi. Per far entrare di nuovo solo Cloudflare: java -jar daemoxcp-mail.jar --panel-port cloudflare",
   "console.panelPort.root": "Questo comando cambia pf: lancialo da root.",

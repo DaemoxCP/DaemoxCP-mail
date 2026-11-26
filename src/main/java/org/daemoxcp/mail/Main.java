@@ -2128,7 +2128,8 @@ public class Main {
             java.util.Map<String, String> v = java.util.Map.of("port", String.valueOf(r.optInt("port")), "name", r.optString("name"));
             String key = everyone ? (r.optBoolean("cloudflareOnly") ? "console.panelPort.notWritten" : "console.panelPort.everyone")
                     : r.optBoolean("cloudflareOnly") ? "console.panelPort.cloudflare"
-                    : !r.optBoolean("viaCloudflare") ? "console.panelPort.notViaCloudflare" : "console.panelPort.notWritten";
+                    : !r.optBoolean("resolved", true) ? "console.panelPort.unresolved"
+                : !r.optBoolean("viaCloudflare") ? "console.panelPort.notViaCloudflare" : "console.panelPort.notWritten";
             System.out.println(org.daemoxcp.mail.i18n.I18n.tr(key, v));
             return key.endsWith("notWritten") ? 3 : 0;
         } finally {
