@@ -7551,13 +7551,20 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     csrf_token: document.getElementById('csrf_token').value
                 })
             }).then(r => r.json()).then(data => {
-                output.querySelector('pre').textContent = data.output || data.message;
+                output.querySelector('pre').textContent = orderText(data);
                 if (data.success) {
                     loadSslStatus();
                     panelSay('success', t('ssl.generated'));
+                } else {
+                    panelSay('danger', t('common.error', { message: data.message }));
                 }
             });
         });
+
+        // What an order did: its message (in the page's language), then the panel's own lines of each step
+        function orderText(data) {
+            return [data.message, data.output].filter(Boolean).join('\\n\\n');
+        }
 
         // DNS-01 challenge generation
         function generateDnsChallenge() {
@@ -7714,11 +7721,13 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     csrf_token: document.getElementById('csrf_token').value
                 })
             }).then(r => r.json()).then(data => {
-                output.querySelector('pre').textContent = data.output || data.message;
+                output.querySelector('pre').textContent = orderText(data);
                 if (data.success) {
                     loadSslStatus();
                     panelSay('success', t('ssl.generated'));
                     resetDnsChallenge();
+                } else {
+                    panelSay('danger', t('common.error', { message: data.message }));
                 }
             });
         }
