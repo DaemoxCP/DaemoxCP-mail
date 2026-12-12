@@ -54,7 +54,10 @@ public class ReportScheduleTest {
         String tried = utc("2026-11-23T09:00");
         check("a failure at 09:00: not at 11:00", !due("weekly", 8, "", tried, PeriodicReport.FAILED_PREFIX + "auth", "2026-11-23T11:00"));
         check("  yes at 15:00, six hours later", due("weekly", 8, "", tried, PeriodicReport.FAILED_PREFIX + "auth", "2026-11-23T15:00"));
-        check("  the Italian prefix of earlier versions counts too", !due("weekly", 8, "", tried, "fallito: auth", "2026-11-23T11:00"));
+        // The old prefix from legacy-names.json, the only place old names are written (LegacyNamesTest)
+        java.util.List<String> oldPrefixes = LegacyNames.oldNamesOf("reportFailedPrefix", PeriodicReport.FAILED_PREFIX);
+        check("  the Italian prefix of earlier versions counts too (" + oldPrefixes.size() + ")", !oldPrefixes.isEmpty()
+                && oldPrefixes.stream().allMatch(old -> !due("weekly", 8, "", tried, old + "auth", "2026-11-23T11:00")));
         check("a refusal for good (a bounce) on Monday: not on Tuesday, though more than six hours passed",
                 !due("weekly", 8, "", tried, PeriodicReport.REFUSED_PREFIX + "550 no such user", "2026-11-24T09:00"));
         check("  yes on the next Monday", due("weekly", 8, "", tried, PeriodicReport.REFUSED_PREFIX + "550 no such user", "2026-11-30T08:00"));

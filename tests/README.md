@@ -552,7 +552,7 @@ password included. On the live pf of the release before the rule it fails (www w
 
 **ReportScheduleTest** — when the periodic report goes out (PeriodicReport.isTheMoment, 26/11/2026): every day, every
 Monday or on the 1st at the hour, once per period, once again after the panel was off; six hours after a failure (also
-with the Italian prefix of earlier versions), the next period after a bounce, an interrupted send as a failure; the
+with the Italian prefix of earlier versions, read from legacy-names.json), the next period after a bounce, an interrupted send as a failure; the
 values of earlier versions in local time; the night summer time starts; a clock that went back. Before, weekly went
 out every six days.
 
@@ -2161,9 +2161,12 @@ it also checks that the server's name comes from Postfix and not from hostname(1
 
 `PanelMailE2ETest` sends real mail: the report and the three code emails, through Postfix's
 sendmail, to a mailbox of the server; then it finds them again in the Maildir and checks the
-message as it arrived. Only on a test machine, with `-De2e.vm=yes`:
+message as it arrived. The report goes out only from a chosen sender: the test saves the test mailbox as the
+sender in a database of its own (`panel_mail_e2e`) on the suite's test MySQL, never the panel's, and checks that the
+report came from it; without the test MySQL, or without `-Dpanelmail.to` and `-Dpanelmail.maildir`, it says what it
+needs and exits with 2. Only on a test machine, with `-De2e.vm=yes`:
 
-    java -De2e.vm=yes -Dpanelmail.to=alice@rehearsal.test \
+    java -De2e.vm=yes -Dpanelmail.to=alice@rehearsal.test -Dmysql.port=33062 -Dmysql.user=... -Dmysql.password=... \
          -Dpanelmail.maildir=/var/vmail/rehearsal.test/alice -Dpanelmail.copies=/var/tmp/panel-emails/copies \
          -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PanelMailE2ETest
 
