@@ -50,8 +50,8 @@ public class InstallScriptVersionTest {
         try {
             String other = sh("sha256 -q " + serviceJar).outputTrim();
             if (other.equals(InstallScripts.jarSha256())) {
-                System.out.println("FAILED: the service already uses this same jar, case A cannot be tested here.");
-                System.exit(1);
+                System.out.println("NOT TRIED: the service already uses this same jar, case A cannot be tested here (it needs the service on another jar).");
+                System.exit(2);
             }
 
             System.out.println("== A. The service uses another jar ==");

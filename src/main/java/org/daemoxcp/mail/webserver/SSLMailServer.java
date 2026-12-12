@@ -11490,9 +11490,17 @@ public class SSLMailServer {
                     response.put("success", true);
                     response.put("limits", limits);
                     response.put("global", global);
-                    // Whether the limits apply, and how much each mailbox sent in the last hour and in the last 24
-                    // (SendingLimits).
-                    response.put("enforcement", org.daemoxcp.mail.system.SendingLimits.status());
+                    // Whether the limits apply, how much each mailbox sent in the last hour and in the last 24, and
+                    // which ones were stopped, with when the latest refusal was (SendingLimits).
+                    JSONObject enforcement = org.daemoxcp.mail.system.SendingLimits.status();
+                    JSONObject refusals = enforcement.optJSONObject("refused");
+                    if (refusals != null) for (String mailbox : refusals.keySet()) {
+                        JSONObject x = refusals.getJSONObject(mailbox);
+                        long last = x.optLong("last", 0);
+                        if (last > 0) x.put("last_human", humanizeDateTime(java.time.LocalDateTime.ofInstant(
+                                java.time.Instant.ofEpochSecond(last), java.time.ZoneId.systemDefault()).toString()));
+                    }
+                    response.put("enforcement", enforcement);
                 }
                 case "POST" -> {
                     String body = readRequestBodyWithLimit(exchange);
@@ -11543,6 +11551,20 @@ public class SSLMailServer {
                             if (problem != null) {
                                 response.put("success", false).put("error", problem);
                                 break;
+                            }
+                            // Mailboxes that sent more than these limits in the last hour or day, without a limit of
+                            // their own: said before saving, because a site sending through one of them would lose
+                            // its messages from the next one on. Saved only once confirmed.
+                            if (!req.optBoolean("confirmed", false)) {
+                                List<org.daemoxcp.mail.system.SendingLimits.Usage> stop = org.daemoxcp.mail.system.SendingLimits.wouldStop(hourly, daily);
+                                if (!stop.isEmpty()) {
+                                    // The first 10, and how many more: a list that stops without saying so hides some
+                                    String list = stop.stream().limit(10).map(u -> I18n.tr("server.rl.usageItem",
+                                            Map.of("mailbox", u.mailbox(), "hour", u.hour(), "day", u.day()))).collect(java.util.stream.Collectors.joining(", "));
+                                    if (stop.size() > 10) list += ", " + I18n.tr("server.rl.andMore", Map.of("n", stop.size() - 10));
+                                    response.put("success", false).put("confirm", I18n.tr("server.rl.wouldStop", Map.of("list", list)));
+                                    break;
+                                }
                             }
                             // The count of recipients per message is not in this form:
                             // the one already saved is kept instead of being silently reset.

@@ -60,8 +60,9 @@ public class ServerAddressesTest {
                 for (Path p : s.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
             }
         }
-        System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
+        System.out.println(failed == 0 ? (notTried ? "\nALL OK, section 7 NOT TRIED" : "\nALL OK") : "\n" + failed + " CHECKS FAILED");
         if (failed > 0) System.exit(1);
+        if (notTried) System.exit(2);
     }
 
     // ===================== 1 =====================
@@ -347,8 +348,16 @@ public class ServerAddressesTest {
         String iface = ServerAddresses.outsideInterface();
         String before = live(iface);
         String rcBefore = Files.readString(ServerAddresses.rcConf);
-        check("the interface: " + iface + "; no global IPv6 and no IPv6 default route to start with",
-                iface != null && ServerAddresses.read().v6().addresses().isEmpty() && !ServerAddresses.read().v6().route());
+        if (iface == null || !ServerAddresses.read().v6().addresses().isEmpty() || ServerAddresses.read().v6().route()) {
+            // A network with router advertisements gives the VM IPv6 by itself: then the panel refuses, rightly, and
+            // there is nothing this section can add and take away. Not tried, and said so in the exit code.
+            System.out.println("  NOT TRIED: the interface " + iface + " already has IPv6 or an IPv6 default route ("
+                    + before.trim().replace("\n", "; ") + "); this section needs a VM without them");
+            ServerAddresses.acceptTestAddresses = false;
+            notTried = true;
+            return;
+        }
+        check("the interface: " + iface + "; no global IPv6 and no IPv6 default route to start with", true);
 
         ServerAddresses.probe = family -> false;
         ServerAddresses.Result r = ServerAddresses.addIpv6("2001:db8:dead::5", 64, "fe80::1");
@@ -372,6 +381,8 @@ public class ServerAddressesTest {
         check("  rc.conf (the copy) as before", Files.readString(ServerAddresses.rcConf).equals(rcBefore));
         ServerAddresses.acceptTestAddresses = false;
     }
+
+    static boolean notTried;
 
     /** What matters of the live network: the inet6 lines of the interface (without the lifetimes) and the default routes. */
     static String live(String iface) throws Exception {

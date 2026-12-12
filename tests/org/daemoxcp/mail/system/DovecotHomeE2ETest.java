@@ -84,8 +84,8 @@ public class DovecotHomeE2ETest {
         // Read here, not with DovecotHome: the code under test does not decide where the test starts from.
         if (!Pattern.compile("(?m)(home=/var/vmail/%d/%n|home = /var/vmail/%\\{user \\| domain\\}/%\\{user \\| username\\})[ \\t]*$")
                 .matcher(savedConf).find()) {
-            System.out.println("The VM must have the home of before (home = the mail root) in " + DovecotHome.authSql + ": nothing done.");
-            System.exit(1);
+            System.out.println("STOPPED: the VM must have the home of before (home = the mail root) in " + DovecotHome.authSql + ": nothing done.");
+            System.exit(2);
         }
         work = Files.createTempDirectory(Path.of("/var/tmp"), "dovecot-home-e2e");
         try {

@@ -141,6 +141,9 @@ public class QuickHardeningTest {
         capture(MysqlListen.class);
         capture(SyslogNetwork.class);
         capture(VmailPermissions.class);
+        // Each section first puts back what an older panel left (not hardened), so the repair has work to do on any VM,
+        // and at the end puts rc.conf back byte for byte: sysrc writes a value again at the end of the file.
+        byte[] rcFound = Files.readAllBytes(RC_CONF);
 
         System.out.println("\n== 3. MySQL on the VM ==");
         Path cnf = MysqlListen.myCnf;
@@ -150,6 +153,13 @@ public class QuickHardeningTest {
         String lookups = MysqlListen.lookups();
         System.out.println("    mail lookups at the start: " + lookups);
         try {
+            Files.writeString(cnf, "[mysqld]\n");
+            Shell.run(Duration.ofSeconds(180), "service", "mysql-server", "restart");
+            MysqlListen.waitForMysql();
+            List<String> open = mysqlListeners();
+            System.out.println("    not hardened first (my.cnf without the two lines): MySQL listens on " + open);
+            check("not hardened first: MySQL listens beyond 127.0.0.1 or on 33060 (" + open + ")",
+                    open.stream().anyMatch(a -> !a.startsWith("127.0.0.1:") || a.endsWith(":33060")));
             logged.clear();
             MysqlListen.ensureAtBoot();
             System.out.println("    log: " + logged);
@@ -192,6 +202,10 @@ public class QuickHardeningTest {
         boolean inRc = Shell.run(Duration.ofSeconds(10), "sh", "-c", "grep -q '^[[:space:]]*syslogd_flags=' /etc/rc.conf").success();
         System.out.println("    syslogd_flags at the start: '" + flags + "'" + (inRc ? " (in rc.conf)" : " (FreeBSD's default)"));
         try {
+            Shell.run(Duration.ofSeconds(10), "sysrc", "syslogd_flags=-s");
+            Shell.run(Duration.ofSeconds(30), "service", "syslogd", "restart");
+            check("not hardened first: FreeBSD's -s, syslogd has a network socket", !Shell.run(Duration.ofSeconds(15), "sh", "-c",
+                    "sockstat -46l | grep -c syslogd").outputTrim().equals("0"));
             logged.clear();
             SyslogNetwork.ensureAtBoot();
             System.out.println("    log: " + logged);
@@ -207,18 +221,24 @@ public class QuickHardeningTest {
             String problem = SyslogNetwork.verify();
             check("syslogd listening again: the check sees it (" + problem + ")", problem != null && problem.contains("network socket"));
         } finally {
-            if (inRc) Shell.run(Duration.ofSeconds(10), "sysrc", "syslogd_flags=" + flags);
-            else Shell.run(Duration.ofSeconds(10), "sysrc", "-x", "syslogd_flags");
+            putBack(rcFound);
             Shell.run(Duration.ofSeconds(30), "service", "syslogd", "restart");
             System.out.println("    syslogd put back: flags '" + Shell.run(Duration.ofSeconds(10), "sysrc", "-n", "syslogd_flags").outputTrim() + "'");
         }
 
         System.out.println("\n== 6. rspamd on the VM ==");
         String to = System.getProperty("test.mailbox", "");
+        String mainBefore = RspamdUser.mainUser();
         boolean rcSet = Shell.run(Duration.ofSeconds(10), "sh", "-c", "sysrc -n rspamd_user >/dev/null 2>&1").success();
-        System.out.println("    main process as '" + RspamdUser.mainUser() + "', rspamd_user " + (rcSet ? "set" : "not set")
+        System.out.println("    main process as '" + mainBefore + "', rspamd_user " + (rcSet ? "set" : "not set")
                 + ", a scan says '" + RspamdUser.scan() + "'");
         try {
+            // Not hardened first: stopped with the current setting, the setting removed, started as root
+            RspamdUser.stop();
+            Shell.run(Duration.ofSeconds(10), "sysrc", "-x", "rspamd_user");
+            Shell.run(Duration.ofSeconds(120), "service", "rspamd", "start");
+            Thread.sleep(3000);
+            check("not hardened first: the main process as root (" + RspamdUser.mainUser() + ")", "root".equals(RspamdUser.mainUser()));
             logged.clear();
             capture(RspamdUser.class);
             RspamdUser.ensureAtBoot();
@@ -241,11 +261,14 @@ public class QuickHardeningTest {
             String problem = RspamdUser.verify();
             check("the main process as root again: the check sees it (" + problem + ")", problem != null && problem.contains("root"));
         } finally {
+            // Stopped with the setting it has now, then rc.conf as found, then started: the main process as before
             RspamdUser.stop();
-            if (!rcSet) Shell.run(Duration.ofSeconds(10), "sysrc", "-x", "rspamd_user");
+            putBack(rcFound);
             Shell.run(Duration.ofSeconds(120), "service", "rspamd", "start");
             Thread.sleep(3000);
             System.out.println("    rspamd put back: main process as '" + RspamdUser.mainUser() + "', a scan says '" + RspamdUser.scan() + "'");
+            check("rspamd put back: the main process as it was ('" + mainBefore + "')", java.util.Objects.equals(RspamdUser.mainUser(), mainBefore));
+            check("rc.conf put back byte for byte", java.util.Arrays.equals(Files.readAllBytes(RC_CONF), rcFound));
         }
 
         System.out.println("\n== 5. /var/vmail, on a copy ==");
@@ -305,6 +328,18 @@ public class QuickHardeningTest {
             }
         }
         return "the message " + id + (qid == null ? " never reached cleanup" : " (" + qid + ") was not delivered") + " within 40 seconds";
+    }
+
+    static final Path RC_CONF = Path.of("/etc/rc.conf");
+
+    /** rc.conf as it was found, byte for byte, written whole and moved in place (same owner and mode). */
+    static void putBack(byte[] found) throws Exception {
+        if (java.util.Arrays.equals(Files.readAllBytes(RC_CONF), found)) return;
+        Path t = Files.createTempFile(RC_CONF.getParent(), ".rc.conf.", ".test");
+        Files.write(t, found);
+        Shell.run(Duration.ofSeconds(10), "chown", "root:wheel", t.toString());
+        Shell.run(Duration.ofSeconds(10), "chmod", "644", t.toString());
+        Files.move(t, RC_CONF, java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }
 
     static String mode(Path p) {

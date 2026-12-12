@@ -76,10 +76,17 @@ public class PhpRoundcubeE2ETest {
         String iniBefore = Files.readString(ini), poolBefore = Files.readString(pool), configBefore = Files.readString(config);
         String rotBefore = Files.exists(rot) ? Files.readString(rot) : null;
 
+        // It needs the state of before (a server installed before 238 and 239) and changes PHP and Roundcube for good:
+        // anywhere else it stops before touching anything.
+        if (PhpHardening.hasLimit(poolBefore) || configBefore.contains("cipher_method")) {
+            System.out.println("STOPPED: this server is not in the state of before (the pool already has the limit, or"
+                    + " config.inc.php already has cipher_method). Nothing was changed. The test needs a VM installed before 238 and 239.");
+            System.exit(2);
+        }
         System.out.println("== 1. 238 as on the real server: no php.ini");
-        check("before: the pool without the limit, config.inc.php without cipher_method", !PhpHardening.hasLimit(poolBefore)
-                && !configBefore.contains("cipher_method"));
-        Files.move(ini, Path.of("/var/tmp/php.ini.e2e-238"));
+        Path kept = Files.createTempFile(Path.of("/var/tmp"), "php.ini.e2e-238-", "");
+        Files.writeString(kept, iniBefore);
+        Files.delete(ini);
         PhpHardening.real().fpmReload();
         Thread.sleep(2000);
         check("without php.ini the webmail answers with X-Powered-By (the fault)", poweredBy());
@@ -133,7 +140,7 @@ public class PhpRoundcubeE2ETest {
         Thread.sleep(3000);
         check("then DONE again, and the real login works", c.outcome() == RoundcubeCipher.Outcome.DONE && webmailLogin(probe));
 
-        System.out.println("\n(php.ini of before kept in /var/tmp/php.ini.e2e-238, " + iniBefore.length() + " bytes)");
+        System.out.println("\n(php.ini of before kept in " + kept + ", " + iniBefore.length() + " bytes)");
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }

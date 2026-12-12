@@ -78,8 +78,10 @@ public class LocalResolverTest {
             check("the piece names " + r.getKey(), piece.contains(r.getKey()));
             piece = piece.replace(r.getKey(), r.getValue());
         }
+        // The fake folder itself may be under /var/tmp (java.io.tmpdir): only what lies outside it counts
+        String outside = piece.replace(home.toString(), "<fake>");
         check("after the replacement it no longer names any system path",
-                !piece.contains("/etc/") && !piece.contains("/var/") && !piece.contains("mktemp /tmp/daemoxcp-mail"));
+                !outside.contains("/etc/") && !outside.contains("/var/") && !outside.contains("mktemp /tmp/daemoxcp-mail"));
         Path pieceFile = home.resolve("local-resolver.sh");
         Files.writeString(pieceFile, piece, StandardCharsets.UTF_8);
 
