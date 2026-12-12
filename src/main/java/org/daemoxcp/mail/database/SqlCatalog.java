@@ -2482,7 +2482,7 @@ public final class SqlCatalog {
     // In SQL an identifier is not a parameter: the users' previous names are here, in the text of the statements, and
     // they are the only previous names in the code (the other migrations read them from legacy-names.json). The
     // previous database's name is not here: the tables are moved with the connection opened on it
-    // (RENAME TABLE tabella TO daemoxcp_mail.tabella).
+    // (RENAME TABLE a_table TO daemoxcp_mail.a_table).
 
     /** MysqlRename: the two databases, if they exist, with character set and collation */
     public static final String RENAME_SCHEMAS = "SELECT schema_name, default_character_set_name, default_collation_name FROM information_schema.schemata WHERE schema_name IN (?, ?)";

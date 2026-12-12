@@ -674,7 +674,7 @@ public class MailDatabase {
      */
     public void ensureCloudflareAccountsSchema() {
         try (Statement stmt = getConnection().createStatement()) {
-            // 1) tabella cloudflare_accounts
+            // 1) the cloudflare_accounts table
             stmt.execute(SqlCatalog.MAIL_ENSURE_CLOUDFLARE_ACCOUNTS_SCHEMA);
 
             // 2) column domains.cloudflare_account_id

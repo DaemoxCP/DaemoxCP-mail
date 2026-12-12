@@ -165,7 +165,7 @@
             const fixBtn = document.getElementById('paliasFixBtn');
             const overall = data.overall || 'UNKNOWN';
 
-            // Badge nell'header
+            // The badge in the card's header
             if (overall === 'OK') {
                 badge.innerHTML = '<span class="badge bg-success"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>OK</span>';
                 fixBtn.classList.add('d-none');

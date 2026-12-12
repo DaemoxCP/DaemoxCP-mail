@@ -5280,7 +5280,7 @@ public class PanelContent {
             const badge = document.getElementById('tzDiagStatusBadge');
             const table = document.getElementById('tzDiagTable');
 
-            // Badge nell'header
+            // The badge in the card's header
             const alignment = data.alignment || 'UNKNOWN';
             if (alignment === 'OK') {
                 badge.innerHTML = '<span class="badge bg-success"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + escHtml(t('dns.tzAligned')) + '</span>';
@@ -5291,7 +5291,7 @@ public class PanelContent {
                 badge.innerHTML = '<span class="badge bg-secondary">?</span>';
             }
 
-            // Tabella
+            // The table
             let html = '<table class="table table-sm align-middle mb-0">';
             html += '<thead><tr><th scope="col">' + escHtml(t('dns.tzSource')) + '</th><th scope="col">' + escHtml(t('dns.tzTimestamp')) + '</th><th scope="col">' + escHtml(t('dns.tzZone')) + '</th></tr></thead><tbody>';
 
