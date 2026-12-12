@@ -550,6 +550,23 @@ refuse it (the VM has no metadata service: a timeout); another link-local addres
 18/11/2026, the service handed out to any local user the configuration the server was created with, an initial root
 password included. On the live pf of the release before the rule it fails (www waits 4 s, no rule).
 
+**CloudflareRangesTest** — Cloudflare's addresses kept up to date by the panel (CloudflareRanges, 26/11/2026), with
+Cloudflare as a local HTTP server and the files in a temporary folder; pf's table in the kernel is never touched. The
+list a new server starts from (the ranges in the code); lists taken and lists refused: too few, a line that is not a
+range, a range far too wide, more than half of a family gone at once; what a check writes (the state, pf's table file,
+the web part's copy) and the list surviving a restart; no answer and an error page; only "half gone" keeps the lists
+aside, and a person takes them (`acceptPending`), never a broken answer; the web part reading its copy when it cannot
+read the state, and again when the copy changes; the "name through Cloudflare" decision, with "not known" when the
+name cannot be resolved. Usage: `java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.CloudflareRangesTest`.
+
+**PfPolicyTest**, part 7 — the panel's port only from Cloudflare: the table from the file the panel keeps up to date,
+declared before the rule; the port out of the list open to everyone and in a rule of its own from the table, with the
+services' family (IPv6 only, then IPv4 only); back to everyone, the file of before; someone else's table leaves the
+file alone; `pfctl -sr`'s line with the table seen by `letsIn`; the choice in its root file (missing, everyone,
+cloudflare, a word that is not a choice, a file that says something else). With `-De2e.vm=yes` as root, the real
+`pfctl -nvf` accepts the file with the table in the three families and prints the panel's rule (syntax only, nothing
+loaded; the permanent bans' file is an empty one in the temporary folder, so it runs on a VM without the mail panel).
+
 **ServerAddressesTest** — the server's addresses (ServerAddresses): ifconfig and netstat read (only global IPv6 counts,
 not link-local, local fd00::/8 or tentative), Hetzner's network configuration read for the IPv6 suggestion, the short
 form of RFC 5952, the checks of what is typed (an address with other characters never reaches a command). On a
@@ -611,6 +628,7 @@ copied to the Mac, and the browser tests run there (also with the installed Chro
     NODE_PATH=$(npm root -g) node tests/way-back-browser-test.js $D [screenshot-folder]
     NODE_PATH=$(npm root -g) node tests/csp-browser-test.js $D
     NODE_PATH=$(npm root -g) node tests/home-panel-browser-test.js $D [screenshot-folder]
+    NODE_PATH=$(npm root -g) node tests/cloudflare-card-browser-test.js $D [screenshot-folder]
     NODE_PATH=$(npm root -g) node tests/update-center-browser-test.js $D [screenshot-folder]
 
 On the Mac the Playwright package is enough, without its Chromium: with `CHROMIUM` the tests use
@@ -1678,6 +1696,14 @@ without a recorded build or with changes outside the commit says so; in English,
 horizontal scrolling and with 44 px touch buttons. With `REMOTE` it runs on the real server
 (**HomePanelE2EServer**, on the VM) and compares the card with the machine's data: the jar's
 fingerprint, commit, FreeBSD, port.
+
+**cloudflare-card-browser-test.js** — *Diagnostics* › *Who the panel recognizes as Cloudflare* and the Home button
+(CloudflareRanges, PfPolicy, 26/11/2026), with the simulated server: the list in use when the page opens, read without
+the network; *Check now* that updated (what was added and removed), that could not read (the reason in words), that
+refused a range far too wide (nothing to take), and that refused because more than half of a family would go (what
+it changes, *Take the new lists*, a confirmation in the panel's window, the list taken); the panel's port switch off,
+on, and an error that puts it back; a name that does not go through Cloudflare, and one that cannot be resolved now;
+Home's button; Italian, 375 px without horizontal scrolling, no policy violation. With the script of main it fails.
 
 **sieve-rules-browser-test.js** — the page when the mail server did not get the rules (finding 223), only against the
 real server: **SieveRulesE2EServer** on the VM (as root, the test MySQL, the REAL SieveGenerator; it seeds

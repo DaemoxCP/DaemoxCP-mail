@@ -222,7 +222,7 @@ public class SSLMailServer {
     static final Map<String, String> UPDATES_ACTIONS = Access.actions(SYSTEM_VIEW,
         "packages_status", "packages_overview", "updates_status", "compatibility", "dovecot_config_dump", "maintenance_preview", "plan",
         "mysql84_preflight", "dovecot24_preflight", "broken_libs", "mysql_client_diag", "defaults_check", "branch_status", "branch_preview",
-        "system_report", "os_status", "reboot_preview", "reboot_state", "rc_state", "system_summary", "cf_intervals",
+        "system_report", "os_status", "reboot_preview", "reboot_state", "rc_state", "system_summary", "cf_intervals", "cf_check",
         "rc_remove_preview", "rc_preview", "os_upgrade_targets", "os_upgrade_preflight", "os_upgrade_instructions",
         "os_upgrade_verify", "jump_state", "be_list", "ssl_usage", "removal_candidates", "panel_uses", "deep_scan",
         "panel_env", "dovecot24_preview", "rspamd_timeout", "web_diagnosis", "web443_status", "web443_config",
@@ -1037,6 +1037,10 @@ public class SSLMailServer {
             // A new version of the panel among the GitHub releases, once a day (ReleaseCheck): the dashboard, the
             // Updates page and the periodic report say so. Nothing is downloaded and nothing is installed.
             org.daemoxcp.mail.system.ReleaseCheck.start();
+
+            // Cloudflare's addresses kept up to date, once a day (CloudflareRanges): the trust in CF-Connecting-IP
+            // and pf's table of the panel's port follow the official lists, when they pass the checks.
+            org.daemoxcp.mail.security.CloudflareRanges.start();
 
             // Auto-install/update Roundcube SSO plugin if Roundcube is installed
             // (and the webmail password change that goes through the panel)
@@ -7988,7 +7992,27 @@ public class SSLMailServer {
                 }
                 case "rc_state" -> response = UpdateManager.autoStart();
                 case "system_summary" -> response = UpdateManager.systemSummary();
-                case "cf_intervals" -> response = UpdateManager.cloudflareRanges();
+                // Cloudflare's addresses (CloudflareRanges): "cf_intervals" shows the list in use without the network,
+                // "cf_check" downloads the official lists and takes them if they pass the checks, as the daily check
+                // does; "panel_port_from" chooses where the panel's port is let in from (PfPolicy).
+                case "cf_intervals" -> response = org.daemoxcp.mail.security.CloudflareRanges.status()
+                        .put("panelPort", org.daemoxcp.mail.security.PfPolicy.panelPortStatus());
+                case "cf_check" -> response = org.daemoxcp.mail.security.CloudflareRanges.checkNow()
+                        .put("panelPort", org.daemoxcp.mail.security.PfPolicy.panelPortStatus());
+                case "cf_accept" -> {
+                    response = org.daemoxcp.mail.security.CloudflareRanges.acceptPending()
+                            .put("panelPort", org.daemoxcp.mail.security.PfPolicy.panelPortStatus());
+                    logAudit("CLOUDFLARE_LIST_TAKEN", ip, response.optBoolean("success")
+                            ? "Cloudflare's lists kept aside (more than half of a family gone) taken by hand"
+                            : "NOT taken: " + response.optString("error", "?"));
+                }
+                case "panel_port_from" -> {
+                    String from = req.optString("from", "");
+                    response = org.daemoxcp.mail.security.PfPolicy.setPanelFrom(from);
+                    if (response.optBoolean("success"))
+                        logAudit("PANEL_PORT_FROM", ip, from + (response.optBoolean("cloudflareOnly") ? ": only Cloudflare's addresses reach the panel's port"
+                                : ": the panel's port open to every address"));
+                }
                 // The provider's firewall: the Cloudflare list to put in it, and whether it is the
                 // confirmed one (finding 245).
                 case "provider_firewall" -> response = org.daemoxcp.mail.security.ProviderFirewall.state();
