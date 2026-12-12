@@ -179,8 +179,8 @@ public class PanelContent {
         .content { flex: 1 0 auto; }
         .footer { flex-shrink: 0; }
         .content-container { background-color: var(--bg-card); border-radius: 10px; box-shadow: 0 0 20px var(--shadow-color); padding: 30px; margin-top: 30px; }
-        .btn-mail { background-color: #e94560; border-color: #e94560; color: white; }
-        .btn-mail:hover { background-color: #d63850; border-color: #d63850; color: white; }
+        .btn-mail { background-color: var(--accent-bg); border-color: var(--accent-bg); color: white; }
+        .btn-mail:hover { background-color: var(--accent-bg-hover); border-color: var(--accent-bg-hover); color: white; }
         .btn-logout { background-color: #dc3545; border-color: #dc3545; }
         .btn-logout:hover { background-color: #c82333; border-color: #bd2130; color: white; }
         .stat-card { border-left: 4px solid #e94560; }
@@ -218,8 +218,6 @@ public class PanelContent {
         [data-theme="dark"] h1, [data-theme="dark"] h2, [data-theme="dark"] h3, [data-theme="dark"] h4, [data-theme="dark"] h5, [data-theme="dark"] h6 { color: var(--text-primary); }
         [data-theme="dark"] .input-group-text { background-color: var(--table-stripe); border-color: var(--border-color); color: var(--text-primary); }
         [data-theme="dark"] .btn-secondary { background-color: var(--table-stripe); border-color: var(--border-color); color: var(--text-primary); }
-        [data-theme="dark"] .btn-outline-secondary { border-color: var(--border-color); color: var(--text-secondary); }
-        [data-theme="dark"] .btn-outline-secondary:hover { background-color: var(--table-hover); color: var(--text-primary); }
         [data-theme="dark"] pre, [data-theme="dark"] code { background-color: var(--table-stripe); color: #f8f9fa; }
         [data-theme="dark"] .table-light { --bs-table-bg: var(--table-stripe) !important; --bs-table-color: var(--text-primary) !important; }
         [data-theme="dark"] .table-light th { background-color: var(--table-stripe) !important; color: var(--text-primary) !important; border-color: var(--border-color) !important; }
@@ -371,7 +369,7 @@ public class PanelContent {
         /* Scheduled restart: the page in read-only mode (panel-reboot.js). The strip and the notice say so too. */
         body.panel-restart-locked #main .btn:not(.btn-close):not([data-bs-toggle]):not([data-bs-dismiss]) { opacity: .55; cursor: not-allowed; }
         body.panel-restart-locked #panelRebootBanner .btn { opacity: 1; cursor: pointer; }
-        """;
+        """ + ReadableColors.CSS;
     }
 
     /**
@@ -721,20 +719,20 @@ public class PanelContent {
         .validation-error { color: #dc3545; font-size: 0.8rem; margin-top: 4px; display: none; }
         .input-valid { border-color: #198754 !important; }
         .input-invalid { border-color: #dc3545 !important; }
-        .btn-mail { background-color: #e94560; border-color: #e94560; }
-        .btn-mail:hover { background-color: #d63850; border-color: #d63850; }
+        .btn-mail { background-color: var(--accent-bg); border-color: var(--accent-bg); }
+        .btn-mail:hover { background-color: var(--accent-bg-hover); border-color: var(--accent-bg-hover); }
         /*
          * The passkey uses the panel's color, not a color of its own: it is an action like the
          * others, and a foreign accent made it look like a piece of another application.
          */
         .btn-passkey {
-            background-color: #e94560; border-color: #e94560; color: #fff;
+            background-color: var(--accent-bg); border-color: var(--accent-bg); color: #fff;
             font-weight: 600; letter-spacing: .2px;
             padding: .7rem 1rem; border-radius: 10px;
             display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
             transition: background-color .15s ease, border-color .15s ease, transform .06s ease;
         }
-        .btn-passkey:hover, .btn-passkey:focus { background-color: #d63850; border-color: #d63850; color: #fff; }
+        .btn-passkey:hover, .btn-passkey:focus { background-color: var(--accent-bg-hover); border-color: var(--accent-bg-hover); color: #fff; }
         .btn-passkey:active { transform: translateY(1px); }
         .btn-passkey:focus-visible { outline: 3px solid rgba(233, 69, 96, .45); outline-offset: 2px; }
         /*
@@ -746,7 +744,7 @@ public class PanelContent {
         .step.active { display: block; }
         .code-input { letter-spacing: 8px; font-size: 1.5rem; }
         .login-links { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; font-size: .9rem; }
-        .login-links a, .login-link { color: #e94560; }
+        .login-links a, .login-link { color: var(--accent-text); }
         .passkey-prompt { text-align: center; padding: 26px 20px 22px; }
         /*
          * The fingerprint was floating in the void. Inside a circle it becomes an object, and it
@@ -787,6 +785,7 @@ public class PanelContent {
         .login-actions .btn-group { background: var(--bg-card); border-radius: .25rem; }
         .theme-toggle-login { cursor: pointer; padding: 10px 14px; border-radius: 50%; background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-primary); font-size: 1.2rem; box-shadow: 0 2px 10px var(--shadow-color); z-index: 1000; }
         .theme-toggle-login:hover { background: var(--bg-input); }
+    """ + ReadableColors.CSS + """
     </style>
     <script>
         // Theme management for login page (uses localStorage before login)
@@ -1049,8 +1048,9 @@ public class PanelContent {
             font-size: .95rem; white-space: pre-wrap; word-break: break-word; margin: 0 0 1rem;
         }
         .setup-cmd var { color: #ffb4c1; font-style: normal; }
-        .btn-setup { background: linear-gradient(90deg, #e94560 0%, #0f3460 100%); border: none; color: #fff; padding: 12px 30px; }
+        .btn-setup { background: linear-gradient(90deg, #c42d47 0%, #0f3460 100%); border: none; color: #fff; padding: 12px 30px; }
         .btn-setup:hover, .btn-setup:focus { opacity: 0.9; color: #fff; }
+    """ + ReadableColors.CSS + """
     </style>
 </head>
 <body>
@@ -1080,7 +1080,7 @@ public class PanelContent {
     // ============== HOME.HTML ==============
     public static String getHomeHtml() {
         String extraStyles = """
-        .welcome-banner { background: linear-gradient(135deg, #e94560 0%, #0f3460 100%); color: #ffffff; padding: 20px; border-radius: 10px; margin-bottom: 30px; }
+        .welcome-banner { background: linear-gradient(135deg, var(--accent-bg) 0%, #0f3460 100%); color: #ffffff; padding: 20px; border-radius: 10px; margin-bottom: 30px; }
         .action-btn { padding: 0.25rem 0.5rem; font-size: 0.875rem; line-height: 1.5; border-radius: 0.2rem; margin-right: 5px; }
         """;
         return getHead("nav.home", "home", extraStyles) + """
@@ -5595,7 +5595,7 @@ public class PanelContent {
                 <div class="card-header bg-success text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <span><i class="fas fa-virus-slash me-2" aria-hidden="true"></i><strong>{{t:sec.clamav}}</strong> <small class="ms-2" id="cavOverallStatus"></small></span>
                     <div class="d-flex gap-2">
-                        <button class="btn btn-sm btn-info text-white" id="btnCavTestEicar" data-on-click="runCavTestEicar()" title="{{t:sec.eicarHint}}">
+                        <button class="btn btn-sm btn-info" id="btnCavTestEicar" data-on-click="runCavTestEicar()" title="{{t:sec.eicarHint}}">
                             <i class="fas fa-flask me-1" aria-hidden="true"></i>{{t:sec.eicar}}
                         </button>
                         <button class="btn btn-sm btn-warning d-none" id="btnCavFixAll" data-on-click="runCavFixAll()">
@@ -6544,18 +6544,18 @@ public class PanelContent {
             <h2 class="mb-3"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:dns.title}}</h2>
 
             <!-- BANNER: current domain always visible, with a switcher -->
-            <div class="card text-white mb-3" data-style="background:linear-gradient(135deg,#e94560 0%,#a52a45 100%)">
+            <div class="card text-white mb-3" data-style="background:linear-gradient(135deg,#c42d47 0%,#a52a45 100%)">
                 <div class="card-body py-3">
                     <div class="row align-items-center g-3">
                         <div class="col-md-7">
-                            <div class="small text-uppercase opacity-75 mb-1" data-style="letter-spacing:1px">{{t:dns.managing}}</div>
+                            <div class="small text-uppercase mb-1" data-style="letter-spacing:1px">{{t:dns.managing}}</div>
                             <h3 class="mb-0">
                                 <i class="fas fa-globe me-2" aria-hidden="true"></i>
                                 <span id="currentDomainBanner" data-style="font-family:monospace">{{t:dns.noDomain}}</span>
                             </h3>
                         </div>
                         <div class="col-md-5">
-                            <label class="small opacity-75 mb-1" for="domainSelect"><i class="fas fa-exchange-alt me-1" aria-hidden="true"></i>{{t:dns.changeDomain}}</label>
+                            <label class="small mb-1" for="domainSelect"><i class="fas fa-exchange-alt me-1" aria-hidden="true"></i>{{t:dns.changeDomain}}</label>
                             <select class="form-select" id="domainSelect">
                                 <option value="">{{t:dns.chooseDomain}}</option>
                             </select>
@@ -7952,6 +7952,8 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
         .log-warning { color: #cca700; }
         .log-info { color: #3794ff; }
         .log-viewer { background: #1e1e1e; color: #d4d4d4; font-family: 'Consolas', monospace; font-size: 0.85rem; padding: 15px; border-radius: 8px; max-height: 500px; overflow-y: auto; }
+        /* Dark in both themes: its quieter text light, as in the dark theme */
+        .log-viewer .text-muted { color: #adb5bd !important; }
         /* Force-reset line-through wherever it comes from (Bootstrap, log html, etc) */
         .log-entry, .log-entry *, .log-viewer, .log-viewer * {
             text-decoration: none !important;
@@ -12358,11 +12360,10 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
         .path-entry.directory { border-color: #0dcaf0; }
         .path-label { font-weight: 600; }
         .path-code { font-family: monospace; word-break: break-all; padding: 4px 8px; background: rgba(0,0,0,0.05); border-radius: 3px; user-select: all; }
-        .path-meta { font-size: 0.8rem; color: #6c757d; }
+        .path-meta { font-size: 0.8rem; color: var(--text-muted); }
         .path-desc { font-size: 0.85rem; }
         [data-theme="dark"] .path-entry { background: var(--table-stripe); color: var(--text-primary); }
         [data-theme="dark"] .path-code { background: rgba(255,255,255,0.05); color: var(--text-primary); }
-        [data-theme="dark"] .path-meta { color: var(--text-muted); }
         .copy-btn { cursor: pointer; padding: 2px 8px; font-size: 0.75rem; border: 1px solid #ced4da; background: white; border-radius: 3px; }
         .copy-btn:hover { background: #e9ecef; }
         [data-theme="dark"] .copy-btn { background: var(--bg-input); color: var(--text-primary); border-color: var(--border-color); }
