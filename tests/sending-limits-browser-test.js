@@ -269,11 +269,14 @@ const READER_FILE = '/tmp/sending-limits-read-' + TOKEN + '.py';
         await page.fill('#globalHourly', '2');
         await page.fill('#globalDaily', '3');
         await page.click('[data-on-click="saveGlobalLimits()"]');
-        await page.waitForSelector('#panelAskModal.show', { timeout: 15000 });
+        // Either the question or the outcome of a save: the first is right, the second means it saved without asking
+        await page.waitForSelector('#panelAskModal.show, #rlMsg .alert', { timeout: 15000 });
+        check('asked first, not saved at once', await page.locator('#panelAskModal.show').count() === 1);
         const ask = (await page.locator('#panelAskBody').innerText()).trim();
         const use = ((await api('/api/ratelimits', 'GET')).enforcement.usage || {})[SENDER] || {};
-        check('asked first: the sender, with what it sent (' + ask.slice(0, 200) + ')', pattern('server.rl.wouldStop', {}).test(ask)
-            && ask.includes(fill('server.rl.usageItem', { mailbox: SENDER, hour: use.hour, day: use.day })));
+        const item = fill('server.rl.usageItem', { mailbox: SENDER, hour: use.hour, day: use.day });
+        check('the question says these limits would have stopped mailboxes (' + ask.slice(0, 80) + '...)', pattern('server.rl.wouldStop', {}).test(ask));
+        check('among them the sender, with what it sent: "' + item + '"', ask.includes(item));
         check('the mailbox that sent 1 is not among them', !ask.includes(FREE));
         await page.click('#panelAskModal .modal-footer [data-bs-dismiss="modal"]');
         await page.waitForSelector('#panelAskModal', { state: 'hidden', timeout: 10000 });
