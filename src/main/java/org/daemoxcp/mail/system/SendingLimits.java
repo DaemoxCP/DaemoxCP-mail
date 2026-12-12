@@ -2,6 +2,7 @@ package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.Main;
 import org.daemoxcp.mail.database.MailDatabase;
+import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.Shell;
 import org.json.JSONObject;
 
@@ -26,8 +27,11 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -51,13 +55,20 @@ import java.util.regex.Pattern;
  *   <li>otherwise DUNNO, and the recipients are counted: each one counts as one message.</li>
  * </ul>
  * Incoming mail (without authentication) is not counted and passes. A mailbox's limit is its own, if it exists and
- * is active; otherwise the global one, if it has been saved; otherwise none. With the panel stopped Postfix gets no
- * answer and lets the mail through (default_action=DUNNO): the limits come back with the panel.
+ * is active; otherwise the global one, if it has been saved; otherwise none (its messages are counted all the same).
+ * With the panel stopped Postfix gets no answer and lets the mail through (default_action=DUNNO): the limits come
+ * back with the panel.
  *
  * <p>The socket is in the Postfix queue, 0600 owned by postfix, like the LMTP and quota-status ones. Requests are
  * read with tight limits (lines, attributes): the one talking is Postfix, but the process is the panel's root part.
  * The counts are kept in memory and on disk ({@link #STATE}, every minute and at exit): a restart does not reset
  * them.
+ *
+ * <p>A refusal is counted too ({@link #REFUSALS}), and said: on the page, and by email to the recipient of the
+ * panel's report, the first time a mailbox is stopped and then at most once every {@value #ALERT_EVERY} seconds for
+ * the same mailbox. A mail program shows a temporary refusal to whoever is writing and tries again; a site usually
+ * does not, and the message (a sign-in code, a confirmation) is lost: whoever runs the server has to know at once,
+ * not from the site's users.
  *
  * <p>At the start of the root part: the service, then Postfix (smtpd_data_restrictions with the query at the top) if
  * the service answers, with postfix check and reload, and main.cf put back as it was if they fail.
@@ -68,6 +79,9 @@ public final class SendingLimits {
 
     static final Path SOCKET = Path.of("/var/spool/postfix/private/daemoxcp-sending-limits");
     static final Path STATE = Path.of("/var/db/daemoxcp-mail/sending-counts.txt");
+    static final Path REFUSALS = Path.of("/var/db/daemoxcp-mail/sending-refusals.txt");
+    /** The administrator told about the same mailbox at most this often (seconds). */
+    static final long ALERT_EVERY = 6 * 3_600;
     static final String POSTCONF = "/usr/local/sbin/postconf";
     static final String POSTFIX = "/usr/local/sbin/postfix";
     /** In smtpd_data_restrictions. */
@@ -84,6 +98,9 @@ public final class SendingLimits {
     /** The limit of a mailbox. maxRecipients 0 = no per-message maximum. */
     public record Limit(int perHour, int perDay, int maxRecipients) {}
 
+    /** A message refused: whose, which limit ("hour", "day", "recipients"), that limit, its recipients. */
+    public record Refusal(String user, String kind, int max, int count) {}
+
     /**
      * How many messages each mailbox has sent, with the instant: the last hour and the last 24 hours are
      * counted from here.
@@ -98,6 +115,12 @@ public final class SendingLimits {
             int n = 0;
             for (long[] e : q) if (e[0] > from) n += (int) e[1];
             return n;
+        }
+
+        /** The instant of the latest entry of a mailbox, 0 if none. */
+        synchronized long last(String user) {
+            ArrayDeque<long[]> q = sent.get(user);
+            return q == null || q.isEmpty() ? 0 : q.peekLast()[0];
         }
 
         synchronized void add(String user, long at, int count) {
@@ -146,33 +169,89 @@ public final class SendingLimits {
         }
     }
 
+    static String decide(Map<String, String> a, Function<String, Limit> limits, Counter counter, long now) {
+        return decide(a, limits, counter, null, now);
+    }
+
     /**
      * The answer to a Postfix request (the attributes already read): the part after "action=". It counts the
-     * recipients only when it answers DUNNO to a message that has a limit.
+     * recipients when it answers DUNNO to a message from a mailbox, with a limit or without; a refusal goes to refused
+     * (if not null).
      */
-    static String decide(Map<String, String> a, Function<String, Limit> limits, Counter counter, long now) {
+    static String decide(Map<String, String> a, Function<String, Limit> limits, Counter counter, Consumer<Refusal> refused,
+                         long now) {
         if (!"smtpd_access_policy".equals(a.get("request"))) return "DUNNO";
         if (!"DATA".equals(a.get("protocol_state"))) return "DUNNO";
         String user = a.getOrDefault("sasl_username", "").trim().toLowerCase(Locale.ROOT);
         if (user.isEmpty()) return "DUNNO";
         Limit l = limits.apply(user);
-        if (l == null) return "DUNNO";
         int n;
         try {
             n = Math.max(1, Integer.parseInt(a.getOrDefault("recipient_count", "1").trim()));
         } catch (NumberFormatException e) {
             n = 1;
         }
-        if (l.maxRecipients() > 0 && n > l.maxRecipients())
+        // Without a limit it passes, and it is counted all the same: the page shows who sends, and before a global
+        // limit is saved the panel can say which mailboxes it would stop (a site's no-reply address, say).
+        if (l == null) {
+            counter.add(user, now, n);
+            return "DUNNO";
+        }
+        if (l.maxRecipients() > 0 && n > l.maxRecipients()) {
+            tell(refused, new Refusal(user, "recipients", l.maxRecipients(), n));
             return "550 5.5.3 Too many recipients: at most " + l.maxRecipients() + " per message from " + user;
+        }
         synchronized (counter) {
-            if (counter.since(user, now - 3_600) + n > l.perHour())
+            if (counter.since(user, now - 3_600) + n > l.perHour()) {
+                tell(refused, new Refusal(user, "hour", l.perHour(), n));
                 return "450 4.7.1 Sending limit reached: at most " + l.perHour() + " messages per hour from " + user + ". Try again later.";
-            if (counter.since(user, now - 86_400) + n > l.perDay())
+            }
+            if (counter.since(user, now - 86_400) + n > l.perDay()) {
+                tell(refused, new Refusal(user, "day", l.perDay(), n));
                 return "450 4.7.1 Sending limit reached: at most " + l.perDay() + " messages per day from " + user + ". Try again later.";
+            }
             counter.add(user, now, n);
         }
         return "DUNNO";
+    }
+
+    private static void tell(Consumer<Refusal> refused, Refusal r) {
+        if (refused != null) refused.accept(r);
+    }
+
+    /** Whether the administrator is told now about this mailbox: the first time, then once every ALERT_EVERY. */
+    static boolean alertDue(Map<String, Long> alerted, String user, long now) {
+        synchronized (alerted) {
+            Long last = alerted.get(user);
+            if (last != null && now - last < ALERT_EVERY) return false;
+            alerted.put(user, now);
+            return true;
+        }
+    }
+
+    /** One mailbox and how much it sent in the last hour and in the last 24 hours. */
+    public record Usage(String mailbox, int hour, int day) {}
+
+    /**
+     * The mailboxes these global limits would have stopped in the last hour or 24 hours: the ones without an
+     * active limit of their own (the global one is theirs) that sent more.
+     */
+    static List<Usage> wouldStop(List<MailDatabase.RateLimit> rows, Map<String, int[]> usage, int perHour, int perDay) {
+        java.util.Set<String> own = new java.util.HashSet<>();
+        for (MailDatabase.RateLimit r : rows)
+            if ("mailbox".equalsIgnoreCase(r.targetType) && r.enabled && r.targetName != null)
+                own.add(r.targetName.trim().toLowerCase(Locale.ROOT));
+        List<Usage> out = new ArrayList<>();
+        usage.forEach((u, n) -> {
+            if (!own.contains(u) && (n[0] > perHour || n[1] > perDay)) out.add(new Usage(u, n[0], n[1]));
+        });
+        out.sort((x, y) -> Integer.compare(y.day(), x.day()));
+        return out;
+    }
+
+    /** The same, with the limits saved now and what each mailbox has sent. */
+    public static List<Usage> wouldStop(int perHour, int perDay) throws Exception {
+        return wouldStop(Main.mailDatabase.getRateLimits(), COUNTER.usage(Instant.now().getEpochSecond()), perHour, perDay);
     }
 
     /**
@@ -226,6 +305,10 @@ public final class SendingLimits {
     // ===================== the service =====================
 
     private static final Counter COUNTER = new Counter();
+    private static final Counter REFUSED = new Counter();
+    private static final Map<String, Long> ALERTED = new ConcurrentHashMap<>();
+    /** Who tells the administrator that a mailbox was stopped: the panel's own mail (replaced by the tests). */
+    static volatile Consumer<Refusal> alerter = SendingLimits::alertByMail;
     private static volatile Function<String, Limit> limits = u -> null;
     private static volatile long limitsAt;
     private static volatile ServerSocketChannel server;
@@ -254,11 +337,12 @@ public final class SendingLimits {
         if (server != null) return true;
         try {
             if (!Files.isDirectory(SOCKET.getParent())) return false;
-            try {
-                if (Files.exists(STATE)) COUNTER.load(Files.readString(STATE, StandardCharsets.UTF_8), Instant.now().getEpochSecond());
-            } catch (IOException e) {
-                LOGGER.warning("[SendingLimits] cannot read " + STATE + ": counting starts again");
-            }
+            load(COUNTER, STATE);
+            load(REFUSED, REFUSALS);
+            // After a restart a mailbox stopped a moment ago is not announced again: its latest refusal stands for
+            // the notice (which went out at that refusal or before).
+            long started = Instant.now().getEpochSecond();
+            REFUSED.usage(started).keySet().forEach(u -> ALERTED.put(u, REFUSED.last(u)));
             // A socket left over from an earlier startup: the panel's lock (PanelInstanceLock) says it is not
             // another instance's.
             if (Files.exists(SOCKET, LinkOption.NOFOLLOW_LINKS) && !Files.isDirectory(SOCKET, LinkOption.NOFOLLOW_LINKS)) Files.delete(SOCKET);
@@ -302,7 +386,8 @@ public final class SendingLimits {
              OutputStream out = Channels.newOutputStream(c)) {
             Map<String, String> a;
             while ((a = read(in)) != null) {
-                String action = decide(a, currentLimits(), COUNTER, Instant.now().getEpochSecond());
+                long now = Instant.now().getEpochSecond();
+                String action = decide(a, currentLimits(), COUNTER, r -> refused(r, now), now);
                 if (!action.equals("DUNNO"))
                     LOGGER.info("[SendingLimits] " + a.getOrDefault("sasl_username", "") + ": " + action);
                 out.write(("action=" + action + "\n\n").getBytes(StandardCharsets.US_ASCII));
@@ -313,17 +398,67 @@ public final class SendingLimits {
         }
     }
 
-    static void save() {
+    /** A refusal: counted, and the administrator told if it is the first in a while for that mailbox. */
+    static void refused(Refusal r, long now) {
+        REFUSED.add(r.user(), now, r.count());
+        if (!alertDue(ALERTED, r.user(), now)) return;
+        Consumer<Refusal> a = alerter;
+        Thread.ofVirtual().name("sending-limits-alert").start(() -> {
+            try {
+                a.accept(r);
+            } catch (RuntimeException e) {
+                LOGGER.warning("[SendingLimits] the notice of a stopped mailbox did not go out: " + e.getMessage());
+            }
+        });
+    }
+
+    /** The notice by email, to the report's recipient; nobody while the report is off. */
+    static void alertByMail(Refusal r) {
+        String to = PeriodicReport.alertRecipient();
+        if (to.isEmpty()) {
+            LOGGER.info("[SendingLimits] " + r.user() + " stopped (" + r.kind() + "): the report is off, nobody told by email");
+            return;
+        }
+        boolean sent = PeriodicReport.sendPanelMessage(to, alertMessage(PeriodicReport.reportLanguage(), PanelMail.serverName(), r));
+        LOGGER.info("[SendingLimits] " + r.user() + " stopped (" + r.kind() + "): the report's recipient "
+                + (sent ? "told by email" : "NOT told, Postfix did not take the message"));
+    }
+
+    /** The notice: what happened, what it means for a site, what to do, why it arrives. */
+    static PanelMail.Message alertMessage(String lang, String server, Refusal r) {
+        Map<String, Object> v = Map.of("server", server, "mailbox", r.user(), "n", r.max());
+        String subject = I18n.t(lang, "mail.limitStop.subject", v);
+        List<String> parts = List.of(I18n.t(lang, "mail.limitStop.what." + r.kind(), v), I18n.t(lang, "mail.limitStop.sites", v),
+                I18n.t(lang, "mail.limitStop.todo", v), I18n.t(lang, "mail.limitStop.why", v));
+        StringBuilder html = new StringBuilder();
+        for (String p : parts) html.append("<p>").append(PanelMail.esc(p)).append("</p>\n");
+        return new PanelMail.Message(subject, String.join("\n\n", parts) + "\n", html.toString(), lang);
+    }
+
+    private static void load(Counter counter, Path file) {
         try {
-            if (!COUNTER.dirty()) return;
-            String text = COUNTER.dump(Instant.now().getEpochSecond());
-            Path tmp = STATE.resolveSibling("." + STATE.getFileName() + ".tmp");
+            if (Files.exists(file)) counter.load(Files.readString(file, StandardCharsets.UTF_8), Instant.now().getEpochSecond());
+        } catch (IOException e) {
+            LOGGER.warning("[SendingLimits] cannot read " + file + ": counting starts again");
+        }
+    }
+
+    static void save() {
+        save(COUNTER, STATE);
+        save(REFUSED, REFUSALS);
+    }
+
+    private static void save(Counter counter, Path file) {
+        try {
+            if (!counter.dirty()) return;
+            String text = counter.dump(Instant.now().getEpochSecond());
+            Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
             Files.deleteIfExists(tmp);
             Files.createFile(tmp, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
             Files.writeString(tmp, text, StandardCharsets.UTF_8);
-            Files.move(tmp, STATE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (Exception e) {
-            LOGGER.warning("[SendingLimits] cannot save the counts: " + e.getMessage());
+            LOGGER.warning("[SendingLimits] cannot save " + file.getFileName() + ": " + e.getMessage());
         }
     }
 
@@ -413,9 +548,12 @@ public final class SendingLimits {
             why = org.daemoxcp.mail.i18n.I18n.tr("server.limits.notAsked");
         r.put("applied", why == null);
         if (why != null) r.put("reason", why);
+        long now = Instant.now().getEpochSecond();
         JSONObject usage = new JSONObject();
-        COUNTER.usage(Instant.now().getEpochSecond()).forEach((u, n) -> usage.put(u, new JSONObject().put("hour", n[0]).put("day", n[1])));
-        return r.put("usage", usage);
+        COUNTER.usage(now).forEach((u, n) -> usage.put(u, new JSONObject().put("hour", n[0]).put("day", n[1])));
+        JSONObject refusals = new JSONObject();
+        REFUSED.usage(now).forEach((u, n) -> refusals.put(u, new JSONObject().put("hour", n[0]).put("day", n[1]).put("last", REFUSED.last(u))));
+        return r.put("usage", usage).put("refused", refusals).put("alerts", !PeriodicReport.alertRecipient().isEmpty());
     }
 
     private static String postconf(String... args) {

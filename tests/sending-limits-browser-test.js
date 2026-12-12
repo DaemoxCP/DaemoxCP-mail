@@ -3,15 +3,21 @@
 // the panel is the test machine's own, through an ssh tunnel.
 //
 //   1. A domain of this run (sl-<token>.test), a sender and a receiver; Postfix asks the panel (smtpd_data_restrictions).
-//   2. The sender gets a limit of 3 messages per hour, from the panel.
-//   3. Three messages go; the fourth gets 450 4.7.1 at DATA, saying the hourly limit.
+//   2. The sender gets a limit of 3 messages per hour, from the panel. The periodic report is turned on for this run,
+//      to the receiver (its settings put back exactly as they were at the end).
+//   3. Three messages go; the fourth gets 450 4.7.1 at DATA, saying the hourly limit. The receiver gets the panel's
+//      notice that the sender was stopped. A mailbox without any limit sends: it passes and is counted.
 //   4. Incoming mail for the sender (no authentication, from outside mynetworks) is not counted and goes.
-//   5. The Sending limits page: "Applied", the sender's row says 3 in the hour, and it is among the senders of the day.
+//   5. The Sending limits page: "Applied", the sender's row says 3 in the hour and the refusal, it is among the senders
+//      of the day, and the stopped mailboxes are listed with what it means for a site and that the report's recipient
+//      is told.
 //   6. The limit raised to 10 from the panel: the fourth goes at once.
 //   7. The counts are saved on disk within a minute.
 //   8. The panel stopped: Postfix gets no answer and lets the mail pass (default_action=DUNNO). Started again, the
-//      counts are back from the disk.
-//   9. Everything removed: the limit, mailboxes, domain, mail folder.
+//      counts are back from the disk, the refusals too, and a refusal right after does not send a second notice.
+//   9. Global limits the sender went over, once its own limit is gone: the page says so before saving, and Cancel
+//      saves nothing; confirmed, they are saved (and removed again).
+//  10. Everything removed: the limit, mailboxes, domain, mail folder, the report's settings as they were.
 //
 // ONLY on the test machine: it stops and starts the panel. Usage:
 //   HOST=<panel name> CHROMIUM=<chrome binary> REMOTE=root@<test machine> REMOTE_KEY=<ssh key> \
@@ -28,6 +34,44 @@ const TOKEN = 'sl' + Date.now().toString(36);
 const OUTSIDE = REMOTE.split('@').pop();
 const PW = 'Limit' + TOKEN + 'Pw4Rt6';
 const STATE = '/var/db/daemoxcp-mail/sending-counts.txt';
+const REFUSALS = '/var/db/daemoxcp-mail/sending-refusals.txt';
+const fs = require('fs'), path = require('path');
+const LANG = l => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'resources', 'lang', l + '.json'), 'utf8'));
+const EN = LANG('en'), IT = LANG('it');
+// The panel's database as root, only for the report's settings and the global limit: read before the run, put back
+// after it. A small script on the test machine (written through stdin, so nothing is quoted through ssh) that reads
+// the password from root's file into a client file of its own and removes it.
+const SQL_HELPER = String.raw`umask 077
+f=$(mktemp /root/.slsql.XXXXXX) || exit 1
+pw=$(sed -n 's/^mysql_root_password=//p' /usr/local/etc/daemoxcp-mail/root-secrets.properties | sed 's/\\\(.\)/\1/g')
+printf '[client]\nuser=root\npassword="%s"\n' "$pw" > "$f"
+/usr/local/bin/mysql --defaults-extra-file="$f" -N -B daemoxcp_mail
+rc=$?
+rm -f "$f"
+exit $rc
+`;
+const SQL_FILE = '/root/.sending-limits-sql-' + Date.now().toString(36) + '.sh';
+const SQL = q => remote('/bin/sh ' + SQL_FILE, q);
+// The messages in a folder: subject, then the plain text, one line each (Python's email parser decodes them).
+const READER = String.raw`import sys, os, email
+from email import policy
+for d, _, files in os.walk(sys.argv[1]):
+    if os.path.basename(d) not in ('new', 'cur'): continue
+    for f in files:
+        with open(os.path.join(d, f), 'rb') as fh:
+            m = email.message_from_binary_file(fh, policy=policy.default)
+        b = m.get_body(preferencelist=('plain',))
+        print(d + '	' + str(m['subject']).replace('
+', ' ') + '	' + (b.get_content() if b else '').replace('
+', ' '))
+`;
+// A text of the language file with its values; {name} left without a value matches anything.
+const fill = (key, v) => EN[key].replace(/\{(\w+)\}/g, (m, k) => k in v ? String(v[k]) : m);
+const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const pattern = (key, v) => new RegExp('^' + EN[key].split(/(\{\w+\})/).map(x => {
+    const k = (x.match(/^\{(\w+)\}$/) || [])[1];
+    return k ? (k in v ? esc(String(v[k])) : '.*') : esc(x);
+}).join('') + '$');
 let failures = 0;
 function check(what, ok) { console.log((ok ? '  OK     ' : '  FAILED ') + what); if (!ok) failures++; }
 function remote(cmd, input) { return execFileSync('ssh', SSH.concat([REMOTE, cmd]), { encoding: 'utf8', input: input }); }
@@ -59,13 +103,14 @@ except smtplib.SMTPRecipientsRefused as e:
     c, t = list(e.recipients.values())[0]; print(c, t.decode())
 `;
 const HELPER_FILE = '/tmp/sending-limits-' + TOKEN + '.py';
+const READER_FILE = '/tmp/sending-limits-read-' + TOKEN + '.py';
 
 (async () => {
     let tunnel = spawn('ssh', SSH.concat(['-N', '-o', 'ExitOnForwardFailure=yes', '-L', PORT + ':127.0.0.1:2096', REMOTE]), { stdio: 'ignore' });
     for (let i = 0; i < 40 && !(await portOpen(PORT)); i++) await sleep(250);
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--host-resolver-rules=MAP ' + HOST + ' 127.0.0.1'] });
     const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-GB' });
-    const made = { mailboxes: [], domain: 0, folder: '', limit: 0 };
+    const made = { mailboxes: [], domain: 0, folder: '', limit: 0, report: null, globalSet: false, globalBefore: null };
     let page;
     const api = (path, method, body) => page.evaluate(({ path, method, body }) => fetch(path, {
         method, headers: { 'Content-Type': 'application/json' },
@@ -81,25 +126,30 @@ const HELPER_FILE = '/tmp/sending-limits-' + TOKEN + '.py';
     }
     const submit = (from, to, subject) => remote('/usr/local/bin/python3.12 ' + HELPER_FILE + ' submit ' + from + ' ' + to + ' ' + subject, PW).trim();
     const fromOutside = (from, to, subject) => remote('/usr/local/bin/python3.12 ' + HELPER_FILE + ' ' + OUTSIDE + ' ' + from + ' ' + to + ' ' + subject).trim();
-    let SENDER = '', RCV = '';
+    let SENDER = '', RCV = '', FREE = '';
+    // The panel's notices in the receiver's folder: those whose subject names the sender as stopped.
+    const notices = () => remote('/usr/local/bin/python3.12 ' + READER_FILE + ' "' + made.folder + '" 2>/dev/null || true').split('\n')
+        .map(l => l.split('\t')).filter(x => x.length === 3 && x[0].includes('/rcv-' + TOKEN + '/') && pattern('mail.limitStop.subject', { mailbox: SENDER }).test(x[1]));
     const setLimit = async (hourly) => {
         const box = ((await api('/api/mailboxes', 'GET')).mailboxes || []).find(b => b.email === SENDER);
         return api('/api/ratelimits', 'POST', { action: 'save_mailbox', mailbox_id: box.id, hourly: hourly, daily: 100, enabled: true });
     };
     try {
         remote('cat > ' + HELPER_FILE, HELPER);
+        remote('cat > ' + READER_FILE, READER);
+        remote('umask 077; cat > ' + SQL_FILE, SQL_HELPER);
         await signIn('/ratelimits');
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));
 
         console.log('== 1. The mailboxes of this run (' + TOKEN + ') ==');
         const D = TOKEN + '.test';
-        SENDER = 'sender-' + TOKEN + '@' + D; RCV = 'rcv-' + TOKEN + '@' + D;
+        SENDER = 'sender-' + TOKEN + '@' + D; RCV = 'rcv-' + TOKEN + '@' + D; FREE = 'free-' + TOKEN + '@' + D;
         const dom = await api('/api/domains', 'POST', { domain: D, description: 'sending limits test' });
         check('domain ' + D + ' created', dom.success === true);
         made.domain = dom.id || 0;
         made.folder = '/var/vmail/' + D;
-        for (const email of [SENDER, RCV]) {
+        for (const email of [SENDER, RCV, FREE]) {
             const r = await api('/api/mailboxes', 'POST', { email, password: PW, name: 'Limits test', quota_mb: 50, receive_enabled: true });
             check('mailbox ' + email + (r.success ? '' : ' (' + r.error + ')'), r.success === true);
         }
@@ -107,7 +157,15 @@ const HELPER_FILE = '/tmp/sending-limits-' + TOKEN + '.py';
         check('Postfix asks the panel at DATA (' + remote('postconf -h smtpd_data_restrictions').trim() + ')',
             remote('postconf -h smtpd_data_restrictions').includes('private/daemoxcp-sending-limits'));
 
-        console.log('\n== 2. A limit of 3 per hour ==');
+        console.log('\n== 2. A limit of 3 per hour, and the report on to the receiver ==');
+        made.globalBefore = (await api('/api/ratelimits', 'GET')).global || {};
+        check('no global limit on the test machine before the run (the mailbox without a limit has none)', made.globalBefore.notSet === true);
+        made.report = SQL("SELECT setting_key, HEX(setting_value) FROM panel_settings WHERE setting_key LIKE 'report%' ORDER BY setting_key;");
+        SQL("INSERT INTO panel_settings (setting_key, setting_value) VALUES ('report_enabled', '0'), ('report_to', '" + RCV + "'), ('report_lang', 'en')"
+            + " ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value);");
+        check('the report off, even with a recipient: nobody is told', (await api('/api/ratelimits', 'GET')).enforcement.alerts === false);
+        SQL("UPDATE panel_settings SET setting_value = '1' WHERE setting_key = 'report_enabled';");
+        check('the report on, to ' + RCV + ': the recipient is told', (await api('/api/ratelimits', 'GET')).enforcement.alerts === true);
         const saved = await setLimit(3);
         check('saved from the panel', saved.success === true);
         const lim = ((await api('/api/ratelimits', 'GET')).limits || []).find(l => l.email === SENDER);
@@ -118,6 +176,15 @@ const HELPER_FILE = '/tmp/sending-limits-' + TOKEN + '.py';
         check('three messages go (' + sent.join(', ') + ')', sent.every(s => s === '250'));
         const fourth = submit(SENDER, RCV, 'M4' + TOKEN);
         check('the fourth: 450 4.7.1, the hourly limit (' + fourth + ')', /^450 4\.7\.1 .*3 messages per hour/.test(fourth));
+        let told = [];
+        for (let i = 0; i < 60 && !told.length; i++) { told = notices(); if (!told.length) await sleep(1000); }
+        check('the receiver, the report\'s recipient, got the notice that the sender was stopped (' + (told[0] || [])[1] + ')', told.length === 1);
+        const said = (told[0] || ['', '', ''])[2];
+        check('it says the hourly limit with its number, in English', said.includes(fill('mail.limitStop.what.hour', { mailbox: SENDER, n: 3 })));
+        check('and what it means for a site, and what to do', said.includes(EN['mail.limitStop.sites']) && said.includes(fill('mail.limitStop.todo', { mailbox: SENDER })));
+        const free = submit(FREE, RCV, 'F1' + TOKEN);
+        const freeUse = ((await api('/api/ratelimits', 'GET')).enforcement.usage || {})[FREE] || {};
+        check('a mailbox without any limit: it goes (' + free + ') and is counted all the same (' + JSON.stringify(freeUse) + ')', free === '250' && freeUse.day === 1);
 
         console.log('\n== 4. Incoming mail ==');
         const inbound = fromOutside(RCV, SENDER, 'IN' + TOKEN);
@@ -129,8 +196,20 @@ const HELPER_FILE = '/tmp/sending-limits-' + TOKEN + '.py';
         const enf = (await page.locator('#rlEnforcement').innerText()).trim();
         check('"Applied" (' + enf.slice(0, 60) + '...)', /^Applied/.test(enf) && /alert-success/.test(await page.locator('#rlEnforcement').getAttribute('class')));
         const row = page.locator('#limitsBody tr', { hasText: SENDER });
-        const sentCell = (await row.locator('td').nth(4).innerText()).trim();
-        check('the sender\'s row: 3 in the hour, 3 in the day (' + sentCell + ')', sentCell === '3 / 3');
+        const sentCell = (await row.locator('td').nth(4).innerText()).trim().split('\n').map(x => x.trim());
+        check('the sender\'s row: 3 in the hour, 3 in the day, and 1 refused (' + sentCell.join(' | ') + ')',
+            sentCell[0] === '3 / 3' && sentCell[1] === fill('rl.refusedCell', { n: 1 }));
+        await page.waitForSelector('#rlRefused:not([hidden])', { timeout: 10000 });
+        const stopped = page.locator('#rlRefusedList li', { hasText: SENDER });
+        const stoppedText = (await stopped.innerText()).trim();
+        const stoppedButton = (await stopped.locator('button').innerText()).trim();
+        check('the stopped mailboxes: the sender, 1 refused in 24 hours, 1 in the hour, and when (' + stoppedText + ')',
+            pattern('rl.refusedLine', { mailbox: SENDER, day: 1, hour: 1 }).test(stoppedText.slice(0, stoppedText.length - stoppedButton.length).trim()));
+        const when = ((((await api('/api/ratelimits', 'GET')).enforcement || {}).refused || {})[SENDER] || {}).last_human || '';
+        check('"the latest" says when, in words (' + when + ')', when !== '' && stoppedText.includes(' ' + when + '.'));
+        check('with the button that opens its own limit (' + stoppedButton + ')', stoppedButton === fill('rl.editOf', { mailbox: SENDER }));
+        check('what it means for a site, and that the report\'s recipient is told', (await page.locator('#rlRefused').innerText()).includes(EN['rl.refusedWhat'])
+            && (await page.locator('#rlRefusedAlerts').innerText()).trim() === EN['rl.refusedAlerts']);
         const top = (await page.locator('#rlTopSenders').innerText()).trim();
         check('among the senders of the day (' + top + ')', top.includes(SENDER + ' (3)'));
 
@@ -143,6 +222,8 @@ const HELPER_FILE = '/tmp/sending-limits-' + TOKEN + '.py';
         for (let i = 0; i < 75 && !onDisk; i++) { onDisk = remote('grep -c "^' + SENDER + ' " ' + STATE + ' 2>/dev/null || true').trim() !== '0' && remote('test -f ' + STATE + ' && echo y || true').trim() === 'y'; if (!onDisk) await sleep(1000); }
         check('the counts are in ' + STATE + ' within a minute', onDisk);
         check('only root reads them (' + remote('stat -f "%Sp %Su" ' + STATE).trim() + ')', remote('stat -f "%Sp %Su" ' + STATE).trim() === '-rw------- root');
+        check('the refusals too, in ' + REFUSALS + ', only root (' + remote('stat -f "%Sp %Su" ' + REFUSALS + ' 2>&1').trim() + ')',
+            remote('grep -c "^' + SENDER + ' " ' + REFUSALS + ' 2>/dev/null || true').trim() !== '0' && remote('stat -f "%Sp %Su" ' + REFUSALS).trim() === '-rw------- root');
 
         console.log('\n== 8. The panel stopped ==');
         await setLimit(5);
@@ -163,19 +244,73 @@ const HELPER_FILE = '/tmp/sending-limits-' + TOKEN + '.py';
         const after = await api('/api/ratelimits', 'GET');
         const u = ((after.enforcement || {}).usage || {})[SENDER] || {};
         check('the counts are back from the disk (' + JSON.stringify(u) + ': the 5 counted before the stop)', u.hour === 5);
+        const r = ((after.enforcement || {}).refused || {})[SENDER] || {};
+        check('the refusals are back from the disk (' + JSON.stringify(r) + ': the fourth and M7, M7 saved at the stop)', r.day === 2);
         const again = submit(SENDER, RCV, 'M9' + TOKEN);
         check('and the limit holds again (' + again + ')', again.startsWith('450'));
+        await sleep(20000);
+        check('a refusal right after the restart: no second notice (' + notices().length + ')', notices().length === 1);
+
+        console.log('\n== 9. Global limits that would stop the sender ==');
+        await api('/api/ratelimits', 'POST', { action: 'delete', id: made.limit });
+        made.limit = 0;
+        await page.goto(BASE + '/ratelimits');
+        await page.waitForSelector('#rlRefused:not([hidden])', { timeout: 30000 });
+        const give = page.locator('#rlRefusedList li', { hasText: SENDER }).locator('button');
+        check('without its own limit the button gives it one (' + (await give.innerText()).trim() + ')', (await give.innerText()).trim() === fill('rl.giveLimit', { mailbox: SENDER }));
+        await give.click();
+        await page.waitForSelector('#addLimitModal.show', { timeout: 10000 });
+        const box = ((await api('/api/mailboxes', 'GET')).mailboxes || []).find(b => b.email === SENDER);
+        check('the dialog opens with the sender already chosen', (await page.locator('#limitMailbox').inputValue()) === String(box.id));
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#addLimitModal', { state: 'hidden', timeout: 10000 });
+        await page.fill('#globalHourly', '2');
+        await page.fill('#globalDaily', '3');
+        await page.click('[data-on-click="saveGlobalLimits()"]');
+        await page.waitForSelector('#panelAskModal.show', { timeout: 15000 });
+        const ask = (await page.locator('#panelAskBody').innerText()).trim();
+        const use = ((await api('/api/ratelimits', 'GET')).enforcement.usage || {})[SENDER] || {};
+        check('asked first: the sender, with what it sent (' + ask.slice(0, 200) + ')', pattern('server.rl.wouldStop', {}).test(ask)
+            && ask.includes(fill('server.rl.usageItem', { mailbox: SENDER, hour: use.hour, day: use.day })));
+        check('the mailbox that sent 1 is not among them', !ask.includes(FREE));
+        await page.click('#panelAskModal .modal-footer [data-bs-dismiss="modal"]');
+        await page.waitForSelector('#panelAskModal', { state: 'hidden', timeout: 10000 });
+        await sleep(1000);
+        check('Cancel: nothing saved', ((await api('/api/ratelimits', 'GET')).global || {}).notSet === true);
+        await page.click('[data-on-click="saveGlobalLimits()"]');
+        await page.waitForSelector('#panelAskModal.show', { timeout: 15000 });
+        made.globalSet = true;
+        await page.click('#panelAskGo');
+        await page.waitForFunction(() => /alert-success/.test((document.querySelector('#rlMsg .alert') || {}).className || ''), null, { timeout: 15000 });
+        const g = (await api('/api/ratelimits', 'GET')).global || {};
+        check('confirmed: saved, 2 per hour and 3 per day (' + JSON.stringify(g) + ')', g.hourly === 2 && g.daily === 3 && !g.notSet);
+        await page.waitForFunction(t => document.getElementById('rlGlobalState').textContent === t, EN['rl.globalSet'], { timeout: 15000 }).catch(() => {});
+        check('and the page reads the state again: "' + (await page.locator('#rlGlobalState').innerText()).trim().slice(0, 50) + '..."',
+            (await page.locator('#rlGlobalState').innerText()).trim() === EN['rl.globalSet']);
         check('no script errors (' + errors.join(' | ').slice(0, 160) + ')', errors.length === 0);
     } catch (e) {
         check('the run went to the end (' + e.message.split('\n')[0] + ')', false);
     } finally {
-        console.log('\n== 9. Everything removed ==');
+        console.log('\n== 10. Everything removed ==');
         try {
             if (made.limit) await api('/api/ratelimits', 'POST', { action: 'delete', id: made.limit });
+            // The global limit of this run, removed through the panel (which reads the limits again at once)
+            if (made.globalSet && made.globalBefore && made.globalBefore.notSet) {
+                const id = SQL("SELECT id FROM rate_limits WHERE target_type = 'global';").trim();
+                if (/^\d+$/.test(id)) await api('/api/ratelimits', 'POST', { action: 'delete', id: Number(id) });
+            }
+            // The report's settings as they were: the same keys with the same bytes, the others removed
+            if (made.report !== null) {
+                const rows = made.report.split('\n').filter(Boolean).map(l => l.split('\t'));
+                SQL("DELETE FROM panel_settings WHERE setting_key LIKE 'report%'" + rows.map(x => " AND setting_key <> '" + x[0] + "'").join('') + ';'
+                    + rows.map(x => "UPDATE panel_settings SET setting_value = UNHEX('" + x[1] + "') WHERE setting_key = '" + x[0] + "';").join(''));
+                check('the report\'s settings as they were', SQL("SELECT setting_key, HEX(setting_value) FROM panel_settings WHERE setting_key LIKE 'report%' ORDER BY setting_key;") === made.report);
+            }
+            check('no global limit left of this run', !made.globalBefore || !made.globalBefore.notSet || ((await api('/api/ratelimits', 'GET')).global || {}).notSet === true);
             for (const id of made.mailboxes) await api('/api/mailboxes?id=' + id, 'DELETE', {});
             if (made.domain) await api('/api/domains?id=' + made.domain, 'DELETE', {});
             if (made.folder.includes(TOKEN)) remote('rm -rf -- "' + made.folder + '"');
-            remote('rm -f ' + HELPER_FILE);
+            remote('rm -f ' + HELPER_FILE + ' ' + READER_FILE + ' ' + SQL_FILE);
             const left = ((await api('/api/mailboxes', 'GET')).mailboxes || []).filter(b => b.email.includes(TOKEN));
             const leftLimits = ((await api('/api/ratelimits', 'GET')).limits || []).filter(l => String(l.email).includes(TOKEN));
             check('limit, mailboxes, domain and mail folder of this run removed', left.length === 0 && leftLimits.length === 0

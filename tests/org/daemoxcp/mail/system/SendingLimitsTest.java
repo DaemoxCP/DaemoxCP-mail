@@ -96,6 +96,80 @@ public class SendingLimitsTest {
         check("a bad recipient_count counts as 1", "DUNNO".equals(SendingLimits.decide(Map.of("request", "smtpd_access_policy",
                 "protocol_state", "DATA", "sasl_username", "x@example.test", "recipient_count", "lots"), lim, c, t)) && c.since("x@example.test", 0) == 1);
 
+        System.out.println("\n== Counted without a limit ==");
+        SendingLimits.Counter free = new SendingLimits.Counter();
+        Function<String, SendingLimits.Limit> none = u -> null;
+        check("no limit at all: DUNNO, and its recipients counted all the same",
+                "DUNNO".equals(SendingLimits.decide(req("noreply@site.test", 3, "DATA"), none, free, t)) && free.since("noreply@site.test", 0) == 3);
+        check("incoming mail still not counted", "DUNNO".equals(SendingLimits.decide(req(null, 4, "DATA"), none, free, t))
+                && free.usage(t).keySet().equals(java.util.Set.of("noreply@site.test")));
+
+        System.out.println("\n== Refusals said ==");
+        SendingLimits.Counter c3 = new SendingLimits.Counter();
+        List<SendingLimits.Refusal> seen = new java.util.ArrayList<>();
+        SendingLimits.decide(req("busy@example.test", 3, "DATA"), lim, c3, seen::add, t);
+        check("too many recipients: said, with its limit and the recipients (" + seen + ")",
+                seen.equals(List.of(new SendingLimits.Refusal("busy@example.test", "recipients", 2, 3))));
+        SendingLimits.decide(req("busy@example.test", 2, "DATA"), lim, c3, seen::add, t);
+        check("a message that goes: nothing said", seen.size() == 1);
+        SendingLimits.decide(req("busy@example.test", 2, "DATA"), lim, c3, seen::add, t + 10);
+        check("over the hour: said, per hour, its limit 3 (" + seen.get(seen.size() - 1) + ")",
+                seen.size() == 2 && seen.get(1).equals(new SendingLimits.Refusal("busy@example.test", "hour", 3, 2)));
+        SendingLimits.decide(req("busy@example.test", 1, "DATA"), lim, c3, seen::add, t + 20);
+        SendingLimits.decide(req("busy@example.test", 2, "DATA"), lim, c3, seen::add, t + 3_601);
+        SendingLimits.decide(req("busy@example.test", 1, "DATA"), lim, c3, seen::add, t + 3_700);
+        check("over the day: said, per day, its limit 5 (" + seen.get(seen.size() - 1) + ")",
+                seen.size() == 3 && seen.get(2).equals(new SendingLimits.Refusal("busy@example.test", "day", 5, 1)));
+        SendingLimits.Counter refusals = new SendingLimits.Counter();
+        refusals.add("a@example.test", t - 50, 1);
+        refusals.add("a@example.test", t - 5, 2);
+        check("the latest refusal of a mailbox, 0 for one never refused", refusals.last("a@example.test") == t - 5 && refusals.last("b@example.test") == 0);
+
+        System.out.println("\n== The administrator told once in a while ==");
+        Map<String, Long> alerted = new java.util.HashMap<>();
+        check("the first time a mailbox is stopped: told", SendingLimits.alertDue(alerted, "a@example.test", t));
+        check("a minute later: not again", !SendingLimits.alertDue(alerted, "a@example.test", t + 60));
+        check("another mailbox: told", SendingLimits.alertDue(alerted, "b@example.test", t + 60));
+        check("a second before 6 hours: not again", !SendingLimits.alertDue(alerted, "a@example.test", t + 6 * 3_600 - 1));
+        check("6 hours after: told again", SendingLimits.alertDue(alerted, "a@example.test", t + 6 * 3_600));
+
+        System.out.println("\n== Who global limits would stop ==");
+        Map<String, int[]> usage = new java.util.LinkedHashMap<>();
+        usage.put("busy@example.test", new int[]{10, 20});
+        usage.put("off@example.test", new int[]{6, 6});
+        usage.put("quiet@example.test", new int[]{1, 2});
+        usage.put("noreply@site.test", new int[]{3, 40});
+        List<SendingLimits.Usage> stop = SendingLimits.wouldStop(List.of(row("mailbox", "Busy@Example.test", 3, 5, 2, true),
+                row("mailbox", "off@example.test", 1, 1, 1, false), row("global", "Global", 50, 500, 50, true)), usage, 5, 30);
+        check("over the hour or the day, without an active limit of its own, most in the day first (" + stop + ")",
+                stop.equals(List.of(new SendingLimits.Usage("noreply@site.test", 3, 40), new SendingLimits.Usage("off@example.test", 6, 6))));
+        check("exactly at the limit: not stopped", SendingLimits.wouldStop(List.of(), Map.of("a@example.test", new int[]{5, 30}), 5, 30).isEmpty());
+
+        System.out.println("\n== The notice ==");
+        for (String lang : List.of("en", "it")) {
+            Map<String, Object> v = Map.of("server", "mail.example.test", "mailbox", "noreply@site.test", "n", 50);
+            org.daemoxcp.mail.system.PanelMail.Message m = SendingLimits.alertMessage(lang, "mail.example.test",
+                    new SendingLimits.Refusal("noreply@site.test", "hour", 50, 1));
+            check(lang + ": the subject names the server and the mailbox (" + m.subject() + ")",
+                    m.subject().equals(org.daemoxcp.mail.i18n.I18n.t(lang, "mail.limitStop.subject", v))
+                    && m.subject().contains("mail.example.test") && m.subject().contains("noreply@site.test"));
+            check(lang + ": what happened with the limit, what it means for a site, what to do, why it arrives",
+                    m.text().contains(org.daemoxcp.mail.i18n.I18n.t(lang, "mail.limitStop.what.hour", v)) && m.text().contains("50")
+                    && m.text().contains(org.daemoxcp.mail.i18n.I18n.t(lang, "mail.limitStop.sites", v))
+                    && m.text().contains(org.daemoxcp.mail.i18n.I18n.t(lang, "mail.limitStop.todo", v))
+                    && m.text().contains(org.daemoxcp.mail.i18n.I18n.t(lang, "mail.limitStop.why", v)) && lang.equals(m.lang()));
+        }
+        org.daemoxcp.mail.system.PanelMail.Message en = SendingLimits.alertMessage("en", "mail.example.test",
+                new SendingLimits.Refusal("noreply@site.test", "day", 400, 1));
+        check("in English, in words: the daily limit (" + en.text().lines().findFirst().orElse("") + ")",
+                en.text().startsWith("noreply@site.test went over its sending limit, 400 messages per day")
+                && en.text().contains("A site usually does not"));
+        check("the recipients' limit: said as a refusal of that message",
+                SendingLimits.alertMessage("en", "s", new SendingLimits.Refusal("a@b.test", "recipients", 2, 3)).text().contains("2 per message"));
+        org.daemoxcp.mail.system.PanelMail.Message odd = SendingLimits.alertMessage("en", "mail.example.test",
+                new SendingLimits.Refusal("a<b>@site.test", "hour", 5, 1));
+        check("in the HTML a name is text, not markup", odd.html().contains("a&lt;b&gt;@site.test") && !odd.html().contains("<b>"));
+
         System.out.println("\n== Kept across a restart ==");
         SendingLimits.Counter a = new SendingLimits.Counter();
         a.add("a@example.test", t - 100, 2);

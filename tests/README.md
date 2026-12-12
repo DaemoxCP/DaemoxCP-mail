@@ -299,14 +299,21 @@ LMTP and the bounce says the quota; IMAP's GETQUOTAROOT gives 1024 KB; the Mailb
 limit applies (the mailbox's own if active, else the global one, else none); what is not counted (another request,
 another stage, incoming mail without sasl_username); recipients per message (550), per hour and per day (450), with
 the windows moving; the counts saved and read back after a restart; the limits on a request (line length, attribute
-names and number); the question first in smtpd_data_restrictions; and a real Unix socket with two requests on one
-connection, as Postfix sends them.
+names and number); the question first in smtpd_data_restrictions; a mailbox without any limit counted all the same;
+each refusal said, with its kind and limit; the administrator told at most once every 6 hours per mailbox; which
+mailboxes global limits would stop (over them, without an active limit of their own); the notice's texts in both
+languages read by key, with names escaped in the HTML; and a real Unix socket with two requests on one connection, as
+Postfix sends them.
 
 `sending-limits-browser-test.js` (Playwright, VM; it stops and starts the panel) is the sending limits with real
 submissions on 587, on a domain of its own: Postfix asks the panel at DATA; with a limit of 3 per hour the fourth gets
 450 4.7.1 saying why; incoming mail for the sender is not counted; the Sending limits page says "Applied", the sender's
 3 / 3 and the senders of the day; raised to 10 the fourth goes at once; the counts are on disk within a minute, root
 only; with the panel stopped Postfix lets the mail pass, and started again the counts are back and the limit holds.
+With the periodic report turned on for the run (its settings put back byte for byte at the end) the receiver gets the
+panel's notice that the sender was stopped, and only one, even after a restart; a mailbox without a limit is counted;
+the page lists the stopped mailboxes with when, what it means for a site and the button to their limit; and global
+limits the sender went over are said before saving: Cancel saves nothing, confirmed they are saved, then removed.
 
 `MailLogStatsTest` (anywhere; the .bz2 part where bzip2 is) is the sent and received counts read from Postfix's log,
 without the real log: a message a mailbox sent (received by the local mailbox, sent once per recipient, outside too),
