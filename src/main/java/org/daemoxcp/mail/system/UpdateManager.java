@@ -9978,10 +9978,22 @@ public final class UpdateManager {
         //
         // "-F" downloads the vulnerability database from the network, so only the real send
         // does it: the preview promises a read and must remain a read.
+        long beforeAudit = System.currentTimeMillis() / 1000L;
         String audit = sh("pkg audit" + (updateDatabase ? " -F" : "") + " 2>&1", 180);
         r.put("audit", audit);
         r.put("vulnDbDays", daysSince("/var/db/pkg/vuln.xml"));
-        r.put("vulnDbUpdatedNow", updateDatabase);
+        // "Downloaded just now" only if the file really changed now: before, it was said whenever a download was
+        // asked for, and a failed one read as a fresh database (and "None reported", and "All good").
+        // pkg 2.9 does not rewrite the file when the server has nothing newer: it says "vulnxml file up-to-date"
+        // (measured on the VM, 26/11/2026). That is a check just made too.
+        boolean downloaded = updateDatabase && (modifiedSince("/var/db/pkg/vuln.xml", beforeAudit - 5)
+                || audit.contains("vulnxml file up-to-date"));
+        r.put("vulnDbUpdatedNow", downloaded);
+        if (updateDatabase && !downloaded)
+            toDo.put(new JSONObject().put("urgency", 2)
+                    .put("title", I18n.tr("mail.report.title.vulnDbNotDownloaded"))
+                    .put("what", I18n.tr("server.um.x.vulnDbNotDownloaded"))
+                    .put("where", I18n.tr("server.um.reportData.8")));
         // With "-U" the queries to the repository read the catalog that is there: its age
         // is part of the result, otherwise "the repository has version X" sounds like
         // a check just made on the pkg servers, which it is not.
@@ -10055,6 +10067,12 @@ public final class UpdateManager {
                 r.put("vulnCountMismatch", I18n.tr("server.um.reportData.6", java.util.Map.of("declaredPackages", String.valueOf(declaredPackages), "foundCount", String.valueOf(found))));
         } else {
             r.put("vulnCountMismatch", I18n.tr("server.um.reportData.7"));
+            // Without its totals line the list may be cut or empty for a reason that is not "no vulnerability": not
+            // "All good".
+            toDo.put(new JSONObject().put("urgency", 2)
+                    .put("title", I18n.tr("mail.report.title.vulnUnchecked"))
+                    .put("what", I18n.tr("server.um.reportData.7"))
+                    .put("where", I18n.tr("server.um.reportData.8")));
         }
         if (notUnderstood.length() > 0) r.put("vulnNotUnderstood", notUnderstood);
 
@@ -11353,6 +11371,16 @@ public final class UpdateManager {
     }
 
     /** For how many days a file has not been touched. -1 if it does not exist or cannot be read. */
+    /** True if the file was modified at or after {@code epochSeconds}. */
+    private static boolean modifiedSince(String path, long epochSeconds) {
+        try {
+            String m = sh("stat -f %m " + path + " 2>/dev/null", 15).trim();
+            return !m.isEmpty() && Long.parseLong(m) >= epochSeconds;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static long daysSince(String path) {
         try {
             String m = sh("stat -f %m " + path + " 2>/dev/null", 15).trim();

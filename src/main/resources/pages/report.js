@@ -4,12 +4,17 @@
         // deciding it is a different thing from reading it.
         async function repApi(actionItem, extra) {
             const bodyText = Object.assign({ action: actionItem }, extra || {});
-            const r = await fetch('/api/report', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(bodyText)
-            });
-            return await r.json();
+            try {
+                const r = await fetch('/api/report', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(bodyText)
+                });
+                return await r.json();
+            } catch (e) {
+                // Not an answer of the panel (a proxy's page, no network): said, never a spinner forever.
+                return { success: false, error: t('common.networkError', { message: e.message }) };
+            }
         }
 
         // The confirmation: the panel's window (finding 198), not the browser's prompt with the word to type. The
@@ -56,7 +61,8 @@
             if (!id.success) {
                 h += '<div class="alert alert-warning py-2 small mb-2">' + repEsc(id.error) + '</div>';
             } else {
-                const cls = id.exists ? 'success' : (id.managedDomain ? 'warning' : 'danger');
+                // A real sender whose domain has no DKIM key: the reports leave unsigned, so not green
+                const cls = id.exists && id.dkim !== false ? 'success' : (id.managedDomain ? 'warning' : 'danger');
                 h += '<div class="alert alert-' + cls + ' py-2 small mb-2">'
                    + '<code>' + repEsc(id.sender || t('rep.toSet')) + '</code><br>' + repEsc(id.note) + '</div>';
                 // The button to create appears ONLY if the address is really free:
@@ -64,6 +70,11 @@
                 if (id.creatable && !id.exists && id.sender) {
                     h += '<button class="btn btn-sm btn-outline-success mb-2" data-address="' + escHtml(id.sender) + '" data-on-click="repCreateIdentity(this.dataset.address)">'
                        + '<i class="fas fa-user-plus me-1" aria-hidden="true"></i>' + escHtml(t('rep.createMailbox', { address: id.sender })) + '</button>';
+                } else if (!id.sender && id.suggested && !id.suggestedExists) {
+                    // A new server: no sender yet, and no mailbox on the panel's domain to choose. The suggested one,
+                    // no-reply@ of the panel's domain, created with one button.
+                    h += '<button class="btn btn-sm btn-outline-success mb-2" data-address="' + escHtml(id.suggested) + '" data-on-click="repCreateIdentity(this.dataset.address)">'
+                       + '<i class="fas fa-user-plus me-1" aria-hidden="true"></i>' + escHtml(t('rep.createMailbox', { address: id.suggested })) + '</button>';
                 }
                 const dm = id.managedDomains || [];
                 if (dm.length) h += '<div class="small text-muted mb-2">' + escHtml(t('rep.managedDomains', { domains: dm.join(', ') })) + '</div>';
@@ -132,8 +143,19 @@
             if (!a) { panelSay('warning', t('rep.needTo')); return; }
             if (!await repConfirm(t('rep.confirmSend', { address: a }), t('rep.wordSend'))) return;
             const el = document.getElementById('rep-outcome');
-            el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('rep.sending')) + '';
-            const r = await repApi('send', { confirm: 'SEND', recipient: a });
+            el.innerHTML = '<span role="status"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('rep.sending')) + '</span>';
+            const started = await repApi('send', { confirm: 'SEND', recipient: a });
+            let r = started;
+            if (started.success && started.started) {
+                // The send runs on the server: followed every 2 seconds, up to 10 minutes.
+                r = null;
+                for (let i = 0; i < 300 && !r; i++) {
+                    await new Promise(ok => setTimeout(ok, 2000));
+                    const st = await repApi('send_status');
+                    if (st.success && !st.running && st.result) r = st.result;
+                }
+                if (!r) r = { success: false, error: t('rep.stillSending') };
+            }
             // Yellow when Postfix has accepted it but it has not arrived yet, or it is unknown: it is not
             // an error, but not the confirmation that green would promise either.
             const cls = !r.success ? 'danger' : (r.warning ? 'warning' : 'success');
