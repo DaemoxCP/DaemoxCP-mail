@@ -1088,6 +1088,9 @@ public class SSLMailServer {
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Schema upgrade failed", e);
         }
+        // The dates earlier versions wrote an hour early, when MySQL's session was not in UTC: once, after the columns
+        // and before anything below writes one
+        org.daemoxcp.mail.database.UtcSession.atBoot(Main.mailDatabase);
         // The asymmetric-key vault: the key pair, then the earlier copies re-encrypted with the public key.
         try {
             org.daemoxcp.mail.security.PasswordVault.ensureKeyPair();
@@ -3277,9 +3280,6 @@ public class SSLMailServer {
      * PackageQueue): one at a time. If another job is changing the packages, or the list
      * of one that never closed is still there, it does not start and the response says why.
      */
-    /** A time zone for MySQL: offset (+02:00), SYSTEM or an IANA name (Europe/Rome). */
-    private static final java.util.regex.Pattern TIME_ZONE_VALUE =
-            java.util.regex.Pattern.compile("[+-](0\\d|1[0-4]):[0-5]\\d|SYSTEM|[A-Za-z][A-Za-z0-9_+-]{0,30}(/[A-Za-z0-9_+-]{1,30}){0,2}");
 
     private static JSONObject onPackageTurn(String description, java.util.function.Supplier<JSONObject> work) {
         String id = "install-" + System.nanoTime();
@@ -4905,109 +4905,30 @@ public class SSLMailServer {
         sendJsonResponse(exchange, response);
     }
 
-    // ============== Timezone diagnostics & fix ==============
+    // ============== Server clock diagnostics ==============
 
     /**
-     * Endpoint /api/timezone-diag -- diagnostic tool to align time zones.
+     * Endpoint /api/timezone-diag, GET: the clocks of the operating system, Java and MySQL side by side, and whether
+     * MySQL's agrees with Java's within a minute ("alignment").
      *
-     * GET -> returns the current state:
-     *   - server OS time (epoch ms) and JVM tz
-     *   - MySQL @@global.time_zone, @@session.time_zone, NOW(), UTC_TIMESTAMP()
-     *   - "alignment": OK if mysql NOW() ~= jvm now (delta < 60s), MISMATCH otherwise
-     *
-     * POST { action: "sync_to_system" } -> sets MySQL global+session time_zone
-     *   to the current JVM offset (e.g. "+02:00"). Requires the SUPER privilege on MySQL.
-     *
-     * POST { action: "set", value: "+02:00" | "SYSTEM" | "Europe/Rome" } -> manual.
+     * <p>Until 12/12/2026 a POST set MySQL's global and session time zone to Java's offset of the moment ("+01:00"),
+     * offered as the fix for wrong DKIM rotation dates. It fixed nothing: the dates were wrong because the panel's
+     * sessions were not in UTC (CatalogGuard.utcSession fixes that), and the verdict compares the two clocks, which no
+     * time zone moves; and a fixed offset in MySQL's global zone is wrong half the year for whoever else uses MySQL
+     * (Roundcube). Gone.
      */
     private void handleApiTimezoneDiag(HttpExchange exchange) throws IOException {
         if (!isAuthenticated(exchange)) {
             sendJsonError(exchange, 401, I18n.tr("server.unauthorized"));
             return;
         }
-        String method = exchange.getRequestMethod();
-        org.json.JSONObject response = new org.json.JSONObject();
-
+        if (!"GET".equals(exchange.getRequestMethod())) {
+            sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed"));
+            return;
+        }
         try {
-            if ("GET".equals(method)) {
-                fillTimezoneDiagnostics(response);
-                sendJsonResponse(exchange, response);
-                return;
-            }
-            if (!"POST".equals(method)) {
-                sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed"));
-                return;
-            }
-            String body = readRequestBodyWithLimit(exchange);
-            if (body == null) { sendJsonError(exchange, 413, I18n.tr("server.requestTooLarge")); return; }
-            org.json.JSONObject req = new org.json.JSONObject(body);
-            String action = req.optString("action", "");
-
-            if ("sync_to_system".equals(action) || "set".equals(action)) {
-                String desired;
-                if ("set".equals(action)) {
-                    desired = req.optString("value", "").trim();
-                    if (desired.isEmpty()) {
-                        response.put("success", false);
-                        response.put("error", I18n.tr("server.tz.valueRequired"));
-                        sendJsonResponse(exchange, response);
-                        return;
-                    }
-                } else {
-                    // Compute the JVM's current offset from UTC in "+HH:MM" format
-                    java.time.ZoneOffset off = java.time.ZonedDateTime.now().getOffset();
-                    int sec = off.getTotalSeconds();
-                    String sign = sec >= 0 ? "+" : "-";
-                    int abs = Math.abs(sec);
-                    desired = String.format("%s%02d:%02d", sign, abs / 3600, (abs % 3600) / 60);
-                }
-
-                StringBuilder log = new StringBuilder();
-                boolean ok = true;
-                String errMsg = null;
-                if (!TIME_ZONE_VALUE.matcher(desired).matches()) {
-                    response.put("success", false);
-                    response.put("error", I18n.tr("server.tz.badValue"));
-                    sendJsonResponse(exchange, response);
-                    return;
-                }
-                // The value is passed as a parameter, never pasted into the query
-                try (java.sql.PreparedStatement global = Main.mailDatabase.getConnection().prepareStatement(SqlCatalog.SERVER_HANDLE_API_TIMEZONE_DIAG);
-                     java.sql.PreparedStatement session = Main.mailDatabase.getConnection().prepareStatement(SqlCatalog.SERVER_HANDLE_API_TIMEZONE_DIAG_2)) {
-                    // Try global (requires SUPER), then session
-                    try {
-                        global.setString(1, desired);
-                        global.executeUpdate();
-                        log.append("✓ ").append(I18n.tr("server.tz.globalSet", Map.of("value", desired))).append("\n");
-                    } catch (Exception ex) {
-                        log.append("✗ ").append(I18n.tr("server.tz.globalFailed", Map.of("error", String.valueOf(ex.getMessage())))).append("\n");
-                        // Go on setting session for the current connection anyway
-                    }
-                    try {
-                        session.setString(1, desired);
-                        session.executeUpdate();
-                        log.append("✓ ").append(I18n.tr("server.tz.sessionSet", Map.of("value", desired))).append("\n");
-                    } catch (Exception ex) {
-                        log.append("✗ ").append(I18n.tr("server.tz.sessionFailed", Map.of("error", String.valueOf(ex.getMessage())))).append("\n");
-                        ok = false;
-                        errMsg = ErrorText.forPage("handleApiTimezoneDiag", ex);
-                    }
-                } catch (Exception e) {
-                    ok = false;
-                    errMsg = ErrorText.forPage("handleApiTimezoneDiag", e);
-                }
-
-                response.put("success", ok);
-                if (errMsg != null) response.put("error", errMsg);
-                response.put("log", log.toString());
-                response.put("desired_value", desired);
-                fillTimezoneDiagnostics(response);
-                sendJsonResponse(exchange, response);
-                return;
-            }
-
-            response.put("success", false);
-            response.put("error", I18n.tr("server.badAction"));
+            org.json.JSONObject response = new org.json.JSONObject();
+            fillTimezoneDiagnostics(response);
             sendJsonResponse(exchange, response);
         } catch (Exception e) {
             sendJsonError(exchange, 500, I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("handleApiTimezoneDiag", e))));

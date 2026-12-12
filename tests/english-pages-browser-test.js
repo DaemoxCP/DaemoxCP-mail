@@ -232,7 +232,7 @@ const VISITS = [
         await page.waitForFunction(() => !document.querySelector('.record-status-badge .fa-spinner'));
         await page.click('#verifyDnsBtn');
         await page.waitForSelector('#verificationResults:not(.d-none) table');
-        await page.click('.card-header[data-on-click="toggleTzDiag()"]');
+        await page.click('#tzDiagToggle');
         await page.waitForSelector('#tzDiagTable table');
         await page.evaluate(() => { autoDnsLoad(); acLoad(); stsLoad(); });
         await page.waitForTimeout(800);
