@@ -171,6 +171,8 @@ public class SpamLearningTest {
         if (user == null) { check("a mailbox to try with", false); return; }
         String password = org.daemoxcp.mail.security.PanelSecrets.reread(org.daemoxcp.mail.security.PanelSecrets.RSPAMD_CONTROLLER_PASSWORD);
         if (password == null) { check("the controller password in the root secrets", false); return; }
+        // Only what the mail log gets from here on: other tests leave Sieve errors of their own test domains in it
+        long logFrom = Files.size(Path.of("/var/log/maillog"));
         try {
             StringBuilder words = new StringBuilder();
             for (int i = 0; i < 60; i++) words.append("word").append(i).append(Long.toString(System.nanoTime() % 100000, 36)).append(' ');
@@ -198,7 +200,7 @@ public class SpamLearningTest {
             move(user, "Junk", "Trash");
             Thread.sleep(3000);
             check("Junk -> Trash: nothing in the spool", count("ham") == 0 && count("spam") == 0);
-            String log = sh("tail -n 200 /var/log/maillog | grep -i -e 'sieve' | grep -i -e error -e fail | tail -3");
+            String log = sh("tail -c +" + (logFrom + 1) + " /var/log/maillog | grep -i -e 'sieve' | grep -i -e error -e fail | tail -3");
             check("no Sieve error in the mail log" + (log.isBlank() ? "" : " (" + log.trim() + ")"), log.isBlank());
         } finally {
             sh("doveadm expunge -u " + user + " mailbox '*' header Subject " + SUBJECT);

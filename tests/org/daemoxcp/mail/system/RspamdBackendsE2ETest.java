@@ -108,10 +108,15 @@ public class RspamdBackendsE2ETest {
         String redisConf = Files.readString(RedisSocket.REDIS_CONF), rspamdRedis = Files.readString(RedisSocket.RSPAMD_REDIS);
         String clamdConf = Files.readString(ClamdSocket.CLAMD_CONF);
 
+        // It needs the state of before and leaves the VM as an upgraded server: anywhere else it stops before touching anything
+        if (!(RedisSocket.packageLike(redisConf) && RedisSocket.OLD_RSPAMD.contains(rspamdRedis) && ClamdSocket.packageLike(clamdConf)
+                && !Files.exists(RspamdController.OVERRIDE))) {
+            System.out.println("STOPPED: this server is not in the state of before (redis.conf as the package's, rspamd on 127.0.0.1,"
+                    + " clamd.conf without group or mode, no override). Nothing was changed. The test needs a VM installed before 235-237.");
+            System.exit(2);
+        }
         System.out.println("== 1. Before");
-        check("redis.conf as the package's, rspamd on 127.0.0.1, clamd.conf without group or mode, no override",
-                RedisSocket.packageLike(redisConf) && RedisSocket.OLD_RSPAMD.contains(rspamdRedis) && ClamdSocket.packageLike(clamdConf)
-                        && !Files.exists(RspamdController.OVERRIDE));
+        check("redis.conf as the package's, rspamd on 127.0.0.1, clamd.conf without group or mode, no override", true);
         check("rspamd in neither group", !RspamdUser.members("redis").contains("rspamd") && !RspamdUser.members("clamav").contains("rspamd"));
         check("port 6379 listening, and `nobody` gets PONG (the fault 235 fixes)", !sh("sockstat -46lq -p 6379").isEmpty() && nobodyRedis());
         check("clamd's socket 0666, and `nobody` gets VERSION (237)", sh("stat -f %Sp " + ClamdSocket.SOCKET).equals("srw-rw-rw-") && nobodyClamd());
