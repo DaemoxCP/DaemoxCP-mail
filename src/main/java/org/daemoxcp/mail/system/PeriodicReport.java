@@ -139,6 +139,21 @@ public final class PeriodicReport {
         return d;
     }
 
+    /**
+     * Who receives the panel's notices (a mailbox stopped by its sending limit): the report's recipient, while the
+     * report is on; "" otherwise.
+     */
+    public static String alertRecipient() {
+        if (!"1".equals(setting("report_enabled", "0"))) return "";
+        String to = setting("report_to", "").trim();
+        return org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail(to) ? to : "";
+    }
+
+    /** The language the report is written in, and with it the panel's notices. */
+    public static String reportLanguage() {
+        return setting("report_lang", "it");
+    }
+
     public static JSONObject state() {
         String domain = panelDomain();
         String last = setting("report_last", "");

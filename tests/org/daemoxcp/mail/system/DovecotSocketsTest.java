@@ -56,16 +56,21 @@ public class DovecotSocketsTest {
         } else {
             System.out.println("\n== 3. The migration takes back a file Dovecot refuses at the restart");
             Path file = Path.of(DovecotAuthWorker.CONF_D, DovecotSockets.FILE_NAME);
-            check("before: Dovecot answers, no file of the panel's, the sockets open", DovecotSockets.verifyRunning() == null
-                    && !Files.exists(file) && !DovecotSockets.wrong(DovecotSockets.RUN).isEmpty());
+            // From either state: before the migration (no file, the sockets open) or after it (the file, the sockets
+            // closed). Whatever it found must be there again after the rollback.
+            byte[] fileBefore = Files.exists(file) ? Files.readAllBytes(file) : null;
+            int wrongBefore = DovecotSockets.wrong(DovecotSockets.RUN).size();
+            check("before: Dovecot answers (" + (fileBefore == null ? "no file of the panel's" : "the panel's file there") + ", "
+                    + wrongBefore + " sockets not as the panel wants)", DovecotSockets.verifyRunning() == null);
             String mistake = right.replace("service imap-urlauth-login {", "service imap-urlauth {");
             long t0 = System.currentTimeMillis();
             boolean applied = DovecotSockets.apply(file, mistake);
             System.out.println("    (" + (System.currentTimeMillis() - t0) / 1000 + " s)");
             check("the mistake is not applied", !applied);
-            check("the file is taken away", !Files.exists(file));
+            check(fileBefore == null ? "the file is taken away" : "the file is put back byte for byte",
+                    fileBefore == null ? !Files.exists(file) : Files.exists(file) && java.util.Arrays.equals(Files.readAllBytes(file), fileBefore));
             check("Dovecot runs again: authentication, LMTP and IMAP answer", DovecotSockets.verifyRunning() == null);
-            check("the sockets as before (open, Dovecot's own)", DovecotSockets.wrong(DovecotSockets.RUN).size() == DovecotSockets.WANTED.size());
+            check("the sockets as before (" + wrongBefore + " not as the panel wants)", DovecotSockets.wrong(DovecotSockets.RUN).size() == wrongBefore);
         }
         System.out.println("\n" + (failed == 0 ? "ALL OK" : failed + " CHECKS FAILED"));
         System.exit(failed == 0 ? 0 : 1);
