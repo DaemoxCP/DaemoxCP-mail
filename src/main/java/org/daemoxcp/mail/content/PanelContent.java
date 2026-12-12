@@ -7250,21 +7250,8 @@ public class PanelContent {
 
                     <!-- Step 2: Add DNS record -->
                     <div id="dns01Step2" class="d-none">
-                        <h5><span class="step-number">2</span>{{t:dns.recAddYourself}}</h5>
-                        <div class="mb-3">
-                            <label class="form-label">{{t:ssl.recordName}}</label>
-                            <div class="dns-record">
-                                <span id="dnsRecordName">_acme-challenge.mail.example.com</span>
-                                <button type="button" class="btn btn-link p-0 copy-btn float-end" data-on-click="copyToClipboard('dnsRecordName')" aria-label="{{t:common.copy}}" title="{{t:common.copy}}"><i class="fas fa-copy" aria-hidden="true"></i></button>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">{{t:ssl.recordValue}}</label>
-                            <div class="dns-record">
-                                <span id="dnsRecordValue">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</span>
-                                <button type="button" class="btn btn-link p-0 copy-btn float-end" data-on-click="copyToClipboard('dnsRecordValue')" aria-label="{{t:common.copy}}" title="{{t:common.copy}}"><i class="fas fa-copy" aria-hidden="true"></i></button>
-                            </div>
-                        </div>
+                        <h5><span class="step-number">2</span>{{t:ssl.recordsToAdd}}</h5>
+                        <div id="dnsRecords"></div>
                         <div class="alert alert-warning">
                             <i class="fas fa-clock me-2" aria-hidden="true"></i>
                             {{t:ssl.waitPropagation}}
@@ -7589,11 +7576,15 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     csrf_token: document.getElementById('csrf_token').value
                 })
             }).then(r => r.json()).then(data => {
-                if (data.success) {
+                if (data.success && !(data.records && data.records.length)) {
+                    // Every name still validated: the certificate is already issued and installed
+                    panelSay('success', data.message);
+                    loadSslStatus();
+                    resetDnsChallenge();
+                } else if (data.success) {
                     currentDnsChallenge = data;
                     currentDnsChallenge.hostname = hostname;
-                    document.getElementById('dnsRecordName').textContent = data.txt_domain;
-                    document.getElementById('dnsRecordValue').textContent = data.txt_value;
+                    showDnsRecords(data.records);
 
                     document.getElementById('dns01Step1').classList.add('d-none');
                     document.getElementById('dns01CertExists').classList.add('d-none');
@@ -7607,6 +7598,49 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     panelSay('danger', t('common.error', { message: data.message }));
                 }
             });
+        }
+
+        // The TXT records of a manual order, one block per name, each with its copy buttons
+        function showDnsRecords(records) {
+            const box = document.getElementById('dnsRecords');
+            box.replaceChildren();
+            (records || []).forEach(function(r, i) {
+                const block = document.createElement('div');
+                block.className = 'border rounded p-2 mb-3';
+                block.appendChild(dnsRecordField(t('ssl.recordName'), 'dnsRecordName' + i, r.name));
+                block.appendChild(dnsRecordField(t('ssl.recordValue'), 'dnsRecordValue' + i, r.value));
+                box.appendChild(block);
+            });
+        }
+
+        function dnsRecordField(label, id, text) {
+            const wrap = document.createElement('div');
+            wrap.className = 'mb-2';
+            const title = document.createElement('div');
+            title.className = 'form-label';
+            title.id = id + 'Label';
+            title.textContent = label;
+            const row = document.createElement('div');
+            row.className = 'dns-record';
+            const value = document.createElement('span');
+            value.id = id;
+            value.setAttribute('aria-labelledby', title.id);
+            value.textContent = text;
+            const copy = document.createElement('button');
+            copy.type = 'button';
+            copy.className = 'btn btn-link p-0 copy-btn float-end';
+            copy.setAttribute('data-on-click', "copyToClipboard('" + id + "')");
+            copy.setAttribute('aria-label', t('common.copy') + ': ' + label);
+            copy.title = t('common.copy');
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-copy';
+            icon.setAttribute('aria-hidden', 'true');
+            copy.appendChild(icon);
+            row.appendChild(value);
+            row.appendChild(copy);
+            wrap.appendChild(title);
+            wrap.appendChild(row);
+            return wrap;
         }
 
         function deployExistingCert() {
@@ -7642,11 +7676,15 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     csrf_token: document.getElementById('csrf_token').value
                 })
             }).then(r => r.json()).then(data => {
-                if (data.success) {
+                if (data.success && !(data.records && data.records.length)) {
+                    // Every name still validated: the certificate is already issued and installed
+                    panelSay('success', data.message);
+                    loadSslStatus();
+                    resetDnsChallenge();
+                } else if (data.success) {
                     currentDnsChallenge = data;
                     currentDnsChallenge.hostname = hostname;
-                    document.getElementById('dnsRecordName').textContent = data.txt_domain;
-                    document.getElementById('dnsRecordValue').textContent = data.txt_value;
+                    showDnsRecords(data.records);
 
                     document.getElementById('dns01CertExists').classList.add('d-none');
                     document.getElementById('dns01Step2').classList.remove('d-none');

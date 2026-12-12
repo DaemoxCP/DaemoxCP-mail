@@ -318,7 +318,9 @@ public class SSLMailServer {
         context("/api/dkim", Access.api(DNS_VIEW, DNS_MANAGE).reading("domains_summary", "orphans_scan", "rotate_status", "schedule_get"),
                 this::handleApiDkim);
         context("/ssl", Access.page(DNS_VIEW), this::handleProtectedPage);
-        context("/api/ssl", Access.api(DNS_VIEW, DNS_MANAGE, Access.actions(DNS_VIEW, "get_auto_renewal_settings", "check_self_signed")), this::handleApiSsl);
+        // install_acme installs a package and registers an account: the system's, not the DNS's.
+        context("/api/ssl", Access.api(DNS_VIEW, DNS_MANAGE, Access.actions(DNS_VIEW, "get_auto_renewal_settings", "check_self_signed",
+                SYSTEM_MANAGE, "install_acme")), this::handleApiSsl);
         context("/cloudflare", Access.page(DNS_VIEW), this::handleProtectedPage);
         context("/api/cloudflare", Access.api(DNS_VIEW, DNS_MANAGE), this::handleApiCloudflare);
         context("/api/autodns", Access.api(DNS_VIEW, DNS_MANAGE, Access.actions(
@@ -5257,24 +5259,6 @@ public class SSLMailServer {
                             for (String k : outcome.keySet()) response.put(k, outcome.get(k));
                         }
                     }
-                    case "issue" -> {
-                        String domain = req.optString("domain", "");
-                        String mailHostname = req.optString("mail_hostname", "mail." + domain);
-                        String challengeType = req.optString("challenge_type", "http");
-                        String webroot = req.optString("webroot", "");
-
-                        if (domain.isEmpty()) {
-                            response.put("success", false);
-                            response.put("error", I18n.tr("server.domain.required"));
-                        } else {
-                            AcmeManager.CertificateResult result = acmeManager.issueCertificate(domain, mailHostname, challengeType, webroot);
-                            response.put("success", result.success);
-                            response.put("message", result.message);
-                            if (result.output != null) {
-                                response.put("output", result.output);
-                            }
-                        }
-                    }
                     case "renew" -> {
                         String mailHostname = req.optString("mail_hostname", "");
                         if (mailHostname.isEmpty()) {
@@ -5386,15 +5370,13 @@ public class SSLMailServer {
                     // ============== NEW SSL OPTIONS ==============
 
                     case "issue_http01" -> {
-                        // Let's Encrypt HTTP-01 (standalone, requires port 80)
+                        // Let's Encrypt HTTP-01: port 80 opened by the panel for the order
                         String hostname = req.optString("hostname", "");
                         if (hostname.isEmpty()) {
                             response.put("success", false);
                             response.put("error", I18n.tr("server.ssl.hostnameRequired"));
                         } else {
-                            // Extract domain from hostname
-                            String domain = hostname.replaceFirst("^[^.]+\\.", "");
-                            AcmeManager.CertificateResult result = acmeManager.issueCertificate(domain, hostname, "http", "");
+                            AcmeManager.CertificateResult result = acmeManager.issueHttp(hostname);
                             response.put("success", result.success);
                             response.put("message", result.message);
                             if (result.output != null) {
@@ -5416,12 +5398,9 @@ public class SSLMailServer {
                             AcmeManager.DnsChallengeResult result = acmeManager.generateDnsChallenge(hostname, forceRegenerate);
                             response.put("success", result.success);
                             response.put("message", result.message);
-                            if (result.txtDomain != null) {
-                                response.put("txt_domain", result.txtDomain);
-                            }
-                            if (result.txtValue != null) {
-                                response.put("txt_value", result.txtValue);
-                            }
+                            JSONArray records = new JSONArray();
+                            for (var t : result.records) records.put(new JSONObject().put("name", t.name()).put("value", t.value()));
+                            if (!records.isEmpty()) response.put("records", records);
                         }
                     }
 
