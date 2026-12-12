@@ -61,9 +61,7 @@ for d, _, files in os.walk(sys.argv[1]):
         with open(os.path.join(d, f), 'rb') as fh:
             m = email.message_from_binary_file(fh, policy=policy.default)
         b = m.get_body(preferencelist=('plain',))
-        print(d + '	' + str(m['subject']).replace('
-', ' ') + '	' + (b.get_content() if b else '').replace('
-', ' '))
+        print(d + '\t' + str(m['subject']).replace('\n', ' ') + '\t' + (b.get_content() if b else '').replace('\n', ' '))
 `;
 // A text of the language file with its values; {name} left without a value matches anything.
 const fill = (key, v) => EN[key].replace(/\{(\w+)\}/g, (m, k) => k in v ? String(v[k]) : m);
@@ -262,7 +260,7 @@ const READER_FILE = '/tmp/sending-limits-read-' + TOKEN + '.py';
         await page.waitForSelector('#addLimitModal.show', { timeout: 10000 });
         const box = ((await api('/api/mailboxes', 'GET')).mailboxes || []).find(b => b.email === SENDER);
         check('the dialog opens with the sender already chosen', (await page.locator('#limitMailbox').inputValue()) === String(box.id));
-        await page.keyboard.press('Escape');
+        await page.click('#addLimitModal [data-bs-dismiss="modal"]');
         await page.waitForSelector('#addLimitModal', { state: 'hidden', timeout: 10000 });
         await page.fill('#globalHourly', '2');
         await page.fill('#globalDaily', '3');
