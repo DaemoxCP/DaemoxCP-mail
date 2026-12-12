@@ -9,14 +9,16 @@ import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 
 /**
- * A certificate renewal's deploy, for real, on the test machine with Dovecot 2.4 (the real server's case of
- * 17/11/2026): a new certificate where acme.sh would leave it, AcmeManager.deployCertificate as the renewal calls it,
- * then what the machine says.
+ * A certificate's install, for real, on the test machine with Dovecot 2.4 (the real server's case of 17/11/2026): a
+ * new certificate installed through AcmeManager (the same install every order ends with: MailCertificate, then the
+ * services' checks, reloads and live look), then what the machine says.
  *
- *   1. The deploy reports success.
+ *   1. The install reports success.
  *   2. Dovecot's conf.d/10-ssl.conf is byte for byte as before (the old deploy rewrote it with Dovecot 2.3's syntax).
  *   3. doveconf accepts the configuration.
  *   4. Dovecot (993) and Postfix (465) present the new certificate.
+ *   5. With a Dovecot configuration that does not pass its check, the install is refused, said, and the previous
+ *      certificate is back on 993 at once (before, the new files stayed with a service that had not reloaded).
  *   At the end everything goes back: the certificate files, 10-ssl.conf, the services reloaded on them, and 993
  *   presents the original certificate again.
  *
@@ -53,18 +55,19 @@ public class AcmeDeployVmTest {
         check("before: 993 presents the installed certificate (" + beforeSeen + ")", before != null && before.equals(beforeSeen));
 
         try {
-            // What acme.sh leaves: <host>.cer, <host>.key, fullchain.cer, ca.cer.
+            // A new certificate for the host (self-signed: pasted by hand, no trusted root is asked).
             Shell.Result made = Shell.runShell(T, "cd " + acme + " && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
                     + " -days 2 -subj /CN=" + host + " -addext subjectAltName=DNS:" + host
-                    + " -keyout " + host + ".key -out " + host + ".cer 2>&1 && cp " + host + ".cer fullchain.cer && cp " + host + ".cer ca.cer");
-            check("a new certificate where acme.sh would leave it", made.success());
+                    + " -keyout " + host + ".key -out " + host + ".cer 2>&1");
+            check("a new certificate", made.success());
             String fresh = serialOf(acme.resolve(host + ".cer"));
+            String cert = Files.readString(acme.resolve(host + ".cer")), key = Files.readString(acme.resolve(host + ".key"));
 
-            System.out.println("\n== The deploy, as the renewal calls it ==");
-            AcmeManager.DeployResult r = new AcmeManager(null).deployCertificate(host, "Your cert is in: " + acme.resolve(host + ".cer"));
+            System.out.println("\n== The install, as every order ends ==");
+            AcmeManager.CertificateResult r = new AcmeManager(null).installManualCertificate(cert, key, host);
             System.out.println("  (" + r.message + ")");
             if (r.output != null) for (String l : r.output.split("\n")) if (!l.isBlank()) System.out.println("    " + l);
-            check("the deploy reports success", r.success);
+            check("the install reports success", r.success);
             check("Dovecot's 10-ssl.conf is byte for byte as before",
                     java.util.Arrays.equals(Files.readAllBytes(conf), Files.readAllBytes(saved.resolve("10-ssl.conf"))));
             check("doveconf accepts the configuration", Shell.runShell(T, "doveconf -n >/dev/null").success());
@@ -74,11 +77,19 @@ public class AcmeDeployVmTest {
             System.out.println("\n== A Dovecot configuration that does not pass its check: said, not \"deployed\" ==");
             // What the old deploy wrote: Dovecot 2.3's name, which 2.4 refuses.
             Files.writeString(conf, Files.readString(saved.resolve("10-ssl.conf")) + "ssl_cert = </usr/local/etc/ssl/mail/fullchain.pem\n");
-            AcmeManager.DeployResult broken = new AcmeManager(null).deployCertificate(host, "Your cert is in: " + acme.resolve(host + ".cer"));
+            String fresh2 = null;
+            made = Shell.runShell(T, "cd " + acme + " && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
+                    + " -days 2 -subj /CN=" + host + " -addext subjectAltName=DNS:" + host + " -keyout second.key -out second.cer 2>&1");
+            if (made.success()) fresh2 = serialOf(acme.resolve("second.cer"));
+            AcmeManager.CertificateResult broken = new AcmeManager(null).installManualCertificate(
+                    Files.readString(acme.resolve("second.cer")), Files.readString(acme.resolve("second.key")), host);
             System.out.println("  (" + broken.message + ")");
-            check("the deploy does not report success", !broken.success);
+            check("the install does not report success", !broken.success);
             check("and says it is Dovecot's configuration", broken.message != null && broken.message.contains("Dovecot")
                     && broken.message.contains("its own check"));
+            check("the certificate installed before is back in the file", fresh != null && fresh.equals(serialOf(ssl.resolve("fullchain.pem")))
+                    && fresh2 != null && !fresh2.equals(fresh));
+            check("and Postfix (465) still presents it", fresh.equals(servedSerial("127.0.0.1", 465, null, 5000)));
         } finally {
             System.out.println("\n== Everything back ==");
             for (String f : new String[]{"fullchain.pem", "privkey.pem", "ca.pem"})

@@ -377,13 +377,15 @@ other people's files (finding 252). On FreeBSD anyone can hard-link another user
 What is safe to change (a folder, a file with one name; not a file with two names, a link, a FIFO); the script piece
 on a real tree with a root file hard-linked and one behind a link (both stay root's, the hard link is said); names
 that are not a panel folder refused; the installation scripts, the mail folders' regeneration (created as vmail),
-Roundcube's folders and acme.sh's walk use it; RoundcubeUser.apply on a tree with a hard link. Falsified with the old
+Roundcube's folders use it (acme.sh's folders are no longer walked: root does nothing in them); RoundcubeUser.apply on a tree with a hard link. Falsified with the old
 SafeOwnership: 10 FAILED.
 
 `AcmeCloudflareCopyTest` (as root on the VM, from the project root): the clear copy of the Cloudflare token that
-acme.sh saves in its account.conf (SAVED_CF_Token, SAVED_CF_Account_ID) removed after every run the panel gives the
-token to, and at boot: only those lines go, the rest stays byte for byte with owner and permissions; a link or a file
-with two names is left; a second run has nothing to do. Falsified with a version that removes nothing: 4 FAILED.
+acme.sh saved in its account.conf in earlier versions (SAVED_CF_Token, SAVED_CF_Account_ID) removed at boot: only those
+lines go, the rest stays byte for byte with owner and permissions; a link or a file with two names is left; a second
+run has nothing to do. acme's own file changed as acme, and a link planted there to a file of root's leaves root's file
+untouched. acme.sh never gets the token any more: the panel writes the records itself. Falsified with a version that
+removes nothing: 4 FAILED.
 
 `DovecotSocketsTest`: the three Dovecot sockets open to anyone that the panel does not use, closed (indexer 0660
 root:vmail, imap-urlauth and auth-token 0600; dns-client stays). The decision (only on 2.4; write, restart or nothing),
@@ -2003,13 +2005,46 @@ the refusals, the link put in `logs` (not followed), the second time, the drifts
 putting `logs` back to `www`, php84 copying `www.conf.default` again) and the three install
 scripts. It touches real owners and creates the `roundcube` user: **as root, on the VM**.
 
-**AcmeUserTest** — acme.sh from `/root/.acme.sh` to the `acme` user (AcmeUser.migrate) in temporary
-folders, with fake pkg, cron and `--list` and a fault for every step (the package that does not
-install, a certificate acme.sh does not see, the cron that cannot be read or rewritten,
-`/root/.acme.sh` that does not move); the HTTP challenge's door (tokens, paths outside the folder,
-links, methods); and the real run as `acme` (user, home, empty environment, Cloudflare's token
-arriving, `acme.sh --version`). This last part wants the `security/acme.sh` package and is skipped,
-saying so. **As root, on the VM.**
+**AcmeUserTest** — acme.sh of earlier versions away from `/root/.acme.sh` (AcmeUser.migrate) in temporary
+folders, with fake pkg and cron and a fault for every step (the package that does not install, the cron that cannot be
+read, written, or is written and ignored, `/root/.acme.sh` that does not move): its line out of root's cron, the folder
+renamed byte for byte and never copied into acme's home, everything put back on a fault. And the HTTP challenge's door:
+port 80 answering `TOKEN.THUMBPRINT` for a base64url token and nothing else (paths, methods, a busy port), with no file
+read. **As root, on the VM.**
+
+**AcmeShTest** — acme.sh run as `acme` (AcmeSh) with a fake acme.sh: the command (chroot to acme, `env -i`, its folders
+and the server), the user, groups, home and the two variables it gets, exit 3 passed back; an output past a megabyte and
+a run past its time stopped with every process they started; the chain and acme.sh's saved file read as acme with
+`head -c` (a link planted in acme's folder, a file over a megabyte: nothing read); acme's own old key removed as acme,
+the target of a link untouched; nothing runs while acme.sh is still in `/root`; the real `acme.sh --version`. Wants the
+`security/acme.sh` package. **As root, on the VM.**
+
+**AcmeKeysTest** — the certificate's key made by root at every order (AcmeKeys): EC P-256, in root's folder (700, the
+key 600), its request in the folder acme reads (root:acme 750, 640) with every name; acme reads the request and not
+the key; the key read only when it is a file of root's alone (a link, a second name, another owner, too big: not read);
+the folders put right, a link in their place refused. **As root, on the VM.**
+
+**AcmeOrderTest** — acme.sh's output read for the TXT records of a DNS order (AcmeOrder): only names of the order with
+the prefix, only values of a challenge's shape, duplicates and case folded; anything else refuses the whole output. Pure.
+
+**AcmeDnsTest** — the challenge's records written by the panel at Cloudflare (AcmeDns), against a Cloudflare in memory:
+each name's zone at whichever account has it; each record remembered before it is written, so the next start removes
+what a stopped run left, even a record whose answer was lost; removed only when Cloudflare shows the order's name and
+value; entries planted in the settings dropped, never acted on; every name server polled for the value. Pure.
+
+**MailCertificateTest** — the mail certificate checked and installed (MailCertificate) with certificates made by
+openssl: names, dates, the key (EC and RSA), a root the system trusts; the install in a folder of the test's with modes
+and owner, the previous files kept and put back byte for byte when the services refuse the new ones; a file there that
+is not root's own (a link, a second name, another owner), a folder that cannot be written (`chflags schg`), a folder
+that is a link: nothing written. **As root, on the VM.**
+
+**AcmeManagerPebbleTest** — the orders end to end with the real acme.sh as `acme` against Pebble (Let's Encrypt's
+test server) and pebble-challtestsrv, built in `/root/acme-bench`: port 80 answered by the panel; the port in use; a
+root the system does not trust; the services refusing the new certificate (the previous one back, the new one offered
+and installed after the fix); Cloudflare's records written, seen, removed, the token never given to acme.sh; a record
+that never shows; the renewal's choice; records by hand in two steps; one order at a time; a certificate pasted by hand;
+records left by a stopped run; the ACME log. It touches no file of the services. Never together with another bench
+user. **As root, on the VM.**
 
 **ServiceUsersTest** — the check of who runs every service (ServiceUsers.examine) on the VM's `ps`
 output before and after, with a planted fault for every warning and the cases that must NOT warn
@@ -2023,6 +2058,12 @@ installs (none for a user it does not know). It calls nothing.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.RoundcubeUserTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeUserTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeShTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeKeysTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeOrderTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeDnsTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.MailCertificateTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeManagerPebbleTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.ServiceUsersTest
 
 **ErrorTextTest** — what an exception says to the page (ErrorText, finding 231). The routes used to put

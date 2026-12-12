@@ -101,7 +101,8 @@ public class SafeOwnershipTest {
                     && regen.contains("SafeOwnership.shell(\"/var/vmail\", \"vmail\", \"vmail\")") && !regen.contains("append(\"chown -R"));
             check("Roundcube's folders in the installation: no chown -R", !RoundcubeUser.shellOwnership().contains("chown -R"));
             String acme = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/security/AcmeUser.java"));
-            check("acme.sh's walk checks each file", acme.contains("if (!SafeOwnership.safeToChange(x)) continue;"));
+            check("acme.sh's folders: root no longer walks, copies or gives anything there (the migration only renames root's own)",
+                    !acme.contains("chown") && !acme.contains("Files.copy") && !acme.contains("Files.walk") && !acme.contains("setOwner"));
 
             System.out.println("\n== 4. RoundcubeUser.apply on a tree with a hard link");
             Path rc = base.resolve("roundcube-temp");
