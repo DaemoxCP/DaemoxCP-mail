@@ -16,18 +16,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The plaintext copy of the Cloudflare token that acme.sh keeps for itself: removed.
+ * The plaintext copy of the Cloudflare token that acme.sh kept for itself: removed.
  *
- * When the challenge goes through Cloudflare (dns_cf), acme.sh saves the token it receives (SAVED_CF_Token, and
- * SAVED_CF_Account_ID) in its account.conf, for the renewals it would do on its own. But acme.sh renews nothing on
- * its own: its cron is removed by AcmeUser, and every issuance and renewal is launched by the panel, which passes it
- * the token every time (CF_Token, decrypted from MySQL: CloudflareTokens). That copy was only useful to whoever found
- * it: a token that writes the DNS of all the zones of the account, in plaintext on disk. Seen on the production
- * server on 2026-11-17, in /var/db/acme/.acme.sh/account.conf, after the one in the database had been encrypted.
+ * When the challenge went through acme.sh's Cloudflare module (dns_cf), acme.sh saved the token it received
+ * (SAVED_CF_Token, and SAVED_CF_Account_ID) in its account.conf. Seen on the production server on 2026-11-17, in
+ * /var/db/acme/.acme.sh/account.conf, after the one in the database had been encrypted: a token that writes the DNS of
+ * every zone of the account, in plaintext on disk. acme.sh no longer gets the token (the panel writes the records
+ * itself: AcmeDns), so no new copy is made; the start removes the ones written before.
  *
- * Only the SAVED_CF_ lines are removed; the rest of the file stays as it was, with owner and permissions, written
- * alongside and renamed into place. An account.conf that is a link, or a file with several names, is left alone
- * and reported.
+ * Only the SAVED_CF_ lines are removed; the rest of the file stays as it was. acme's own file is changed as acme
+ * (sed run by acme: root never writes in acme's folders, where acme could put a link to a file of root's); the copy in
+ * root's old folder (/root/.acme.sh, renamed by AcmeUser) by root, written alongside and renamed into place. A file that
+ * is a link, or has several names, is left alone and reported.
  */
 public final class AcmeCloudflareCopy {
 
@@ -68,15 +68,45 @@ public final class AcmeCloudflareCopy {
         return new Report(Outcome.DONE, accountConf + ": removed " + keys);
     }
 
-    /** After every acme.sh run to which the panel passed the token. */
-    static void afterRun(AcmeUser.Layout l) {
-        if (l != null) report(Path.of(l.home(), "account.conf"));
+    /** At startup: the copies written before this version, in acme's home and in root's old folder. */
+    public static void ensureAtBoot() {
+        report(Path.of(AcmeUser.MOVED_HOME, "account.conf"));
+        report(Path.of(AcmeUser.OLD_HOME, "account.conf"));
+        if (AcmeSh.installed()) {
+            try {
+                Report r = forgetAsAcme(AcmeSh.acmeHome().resolve("account.conf"));
+                if (r.outcome() != Outcome.NOTHING) {
+                    String line = "[AcmeCloudflareCopy] " + r.outcome() + ": " + r.detail();
+                    if (r.outcome() == Outcome.DONE) LOGGER.info(line); else LOGGER.warning(line);
+                }
+            } catch (Throwable t) {
+                LOGGER.warning("[AcmeCloudflareCopy] acme's account.conf: " + t);
+            }
+        }
     }
 
-    /** At startup: the copies written before this version. */
-    public static void ensureAtBoot() {
-        AcmeUser.Layout l = AcmeUser.layout();
-        if (l != null) report(Path.of(l.home(), "account.conf"));
+    /**
+     * acme's account.conf without the SAVED_CF_ lines, read and changed as acme. The token is never logged: only the
+     * names of the keys.
+     */
+    static Report forgetAsAcme(Path accountConf) {
+        AcmeSh.Run read = AcmeSh.asAcme(java.time.Duration.ofSeconds(30), "/usr/bin/head", "-c", String.valueOf(AcmeKeys.MAX_FILE + 1), accountConf.toString());
+        if (!read.ok()) return new Report(Outcome.NOTHING, "");
+        List<String> keys = savedKeys(read.output());
+        if (keys.isEmpty()) return new Report(Outcome.NOTHING, "");
+        AcmeSh.Run sed = AcmeSh.asAcme(java.time.Duration.ofSeconds(30), "/usr/bin/sed", "-i", "", "-E", "/^SAVED_CF_[A-Za-z_]+=/d", accountConf.toString());
+        AcmeSh.Run again = AcmeSh.asAcme(java.time.Duration.ofSeconds(30), "/usr/bin/head", "-c", String.valueOf(AcmeKeys.MAX_FILE + 1), accountConf.toString());
+        if (!sed.ok() || !again.ok() || !savedKeys(again.output()).isEmpty())
+            return new Report(Outcome.LEFT, accountConf + ": " + keys + " not removed (" + sed.why() + ")");
+        return new Report(Outcome.DONE, accountConf + ": removed " + keys);
+    }
+
+    /** The names of the SAVED_CF_ keys in an account.conf. Pure. */
+    static List<String> savedKeys(String text) {
+        List<String> keys = new ArrayList<>();
+        Matcher m = SAVED.matcher(text == null ? "" : text);
+        while (m.find()) keys.add("SAVED_CF_" + m.group(1));
+        return keys;
     }
 
     private static void report(Path accountConf) {

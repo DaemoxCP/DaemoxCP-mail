@@ -6936,6 +6936,10 @@ public class PanelContent {
         .cert-expiring { border-left: 4px solid #ffc107; }
         .cert-expired { border-left: 4px solid #dc3545; }
         .option-card { transition: all 0.3s; cursor: pointer; }
+        /* The three choices are buttons (keyboard and screen readers reach them): a card's look, the focus visible. */
+        button.option-card { color: inherit; font: inherit; padding: 0; }
+        .option-card:focus-visible { outline: 3px solid #0d6efd; outline-offset: 2px; }
+        @media (prefers-reduced-motion: reduce) { .option-card, .option-card:hover { transition: none; transform: none; } }
         .option-card:hover { transform: translateY(-5px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
         .option-card.selected { border: 2px solid #0d6efd; }
         .step-number { width: 30px; height: 30px; background: #0d6efd; color: white; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-right: 10px; }
@@ -7140,38 +7144,38 @@ public class PanelContent {
             <div class="row mb-4">
                 <!-- Option 1: Let's Encrypt HTTP-01 -->
                 <div class="col-md-4 mb-3">
-                    <div class="card option-card h-100" data-on-click="selectOption(1)">
-                        <div class="card-body text-center">
+                    <button type="button" class="card option-card h-100 w-100" data-on-click="selectOption(1)" aria-controls="option1Form" aria-pressed="false">
+                        <span class="card-body d-block text-center">
                             <i class="fas fa-bolt fa-3x text-warning mb-3" aria-hidden="true"></i>
-                            <h5>Let's Encrypt (HTTP-01)</h5>
-                            <p class="text-muted small">{{t:ssl.http01Hint}}</p>
+                            <span class="d-block h5">Let's Encrypt (HTTP-01)</span>
+                            <span class="d-block text-muted small mb-3">{{t:ssl.http01Hint}}</span>
                             <span class="badge bg-danger">{{t:ssl.notAdvised}}</span>
-                        </div>
-                    </div>
+                        </span>
+                    </button>
                 </div>
 
                 <!-- Option 2: Let's Encrypt DNS-01 -->
                 <div class="col-md-4 mb-3">
-                    <div class="card option-card h-100" data-on-click="selectOption(2)">
-                        <div class="card-body text-center">
+                    <button type="button" class="card option-card h-100 w-100" data-on-click="selectOption(2)" aria-controls="option2Form" aria-pressed="false">
+                        <span class="card-body d-block text-center">
                             <i class="fas fa-globe fa-3x text-success mb-3" aria-hidden="true"></i>
-                            <h5>Let's Encrypt (DNS-01)</h5>
-                            <p class="text-muted small">{{t:ssl.dns01Hint}}</p>
+                            <span class="d-block h5">Let's Encrypt (DNS-01)</span>
+                            <span class="d-block text-muted small mb-3">{{t:ssl.dns01Hint}}</span>
                             <span class="badge bg-success">{{t:ssl.advised}}</span>
-                        </div>
-                    </div>
+                        </span>
+                    </button>
                 </div>
 
                 <!-- Option 3: Manual Certificate -->
                 <div class="col-md-4 mb-3">
-                    <div class="card option-card h-100" data-on-click="selectOption(3)">
-                        <div class="card-body text-center">
+                    <button type="button" class="card option-card h-100 w-100" data-on-click="selectOption(3)" aria-controls="option3Form" aria-pressed="false">
+                        <span class="card-body d-block text-center">
                             <i class="fas fa-upload fa-3x text-warning mb-3" aria-hidden="true"></i>
-                            <h5>{{t:ssl.manualCert}}</h5>
-                            <p class="text-muted small">{{t:ssl.manualHint}}</p>
+                            <span class="d-block h5">{{t:ssl.manualCert}}</span>
+                            <span class="d-block text-muted small mb-3">{{t:ssl.manualHint}}</span>
                             <span class="badge bg-warning text-dark">{{t:ssl.advanced}}</span>
-                        </div>
-                    </div>
+                        </span>
+                    </button>
                 </div>
             </div>
 
@@ -7250,21 +7254,8 @@ public class PanelContent {
 
                     <!-- Step 2: Add DNS record -->
                     <div id="dns01Step2" class="d-none">
-                        <h5><span class="step-number">2</span>{{t:dns.recAddYourself}}</h5>
-                        <div class="mb-3">
-                            <label class="form-label">{{t:ssl.recordName}}</label>
-                            <div class="dns-record">
-                                <span id="dnsRecordName">_acme-challenge.mail.example.com</span>
-                                <button type="button" class="btn btn-link p-0 copy-btn float-end" data-on-click="copyToClipboard('dnsRecordName')" aria-label="{{t:common.copy}}" title="{{t:common.copy}}"><i class="fas fa-copy" aria-hidden="true"></i></button>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">{{t:ssl.recordValue}}</label>
-                            <div class="dns-record">
-                                <span id="dnsRecordValue">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</span>
-                                <button type="button" class="btn btn-link p-0 copy-btn float-end" data-on-click="copyToClipboard('dnsRecordValue')" aria-label="{{t:common.copy}}" title="{{t:common.copy}}"><i class="fas fa-copy" aria-hidden="true"></i></button>
-                            </div>
-                        </div>
+                        <h5><span class="step-number">2</span>{{t:ssl.recordsToAdd}}</h5>
+                        <div id="dnsRecords"></div>
                         <div class="alert alert-warning">
                             <i class="fas fa-clock me-2" aria-hidden="true"></i>
                             {{t:ssl.waitPropagation}}
@@ -7532,12 +7523,12 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
             document.getElementById('option2Form').classList.add('d-none');
             document.getElementById('option3Form').classList.add('d-none');
 
-            // Remove selected class from all cards
-            document.querySelectorAll('.option-card').forEach(c => c.classList.remove('selected'));
-
-            // Show selected form and highlight card
+            // The choice made, said by the look and to screen readers (aria-pressed)
+            document.querySelectorAll('.option-card').forEach(function(c, i) {
+                c.classList.toggle('selected', i === num - 1);
+                c.setAttribute('aria-pressed', i === num - 1 ? 'true' : 'false');
+            });
             document.getElementById('option' + num + 'Form').classList.remove('d-none');
-            document.querySelectorAll('.option-card')[num-1].classList.add('selected');
         }
 
         function copyToClipboard(elementId) {
@@ -7564,13 +7555,20 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     csrf_token: document.getElementById('csrf_token').value
                 })
             }).then(r => r.json()).then(data => {
-                output.querySelector('pre').textContent = data.output || data.message;
+                output.querySelector('pre').textContent = orderText(data);
                 if (data.success) {
                     loadSslStatus();
                     panelSay('success', t('ssl.generated'));
+                } else {
+                    panelSay('danger', t('common.error', { message: data.message }));
                 }
             });
         });
+
+        // What an order did: its message (in the page's language), then the panel's own lines of each step
+        function orderText(data) {
+            return [data.message, data.output].filter(Boolean).join('\\n\\n');
+        }
 
         // DNS-01 challenge generation
         function generateDnsChallenge() {
@@ -7589,11 +7587,15 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     csrf_token: document.getElementById('csrf_token').value
                 })
             }).then(r => r.json()).then(data => {
-                if (data.success) {
+                if (data.success && !(data.records && data.records.length)) {
+                    // Every name still validated: the certificate is already issued and installed
+                    panelSay('success', data.message);
+                    loadSslStatus();
+                    resetDnsChallenge();
+                } else if (data.success) {
                     currentDnsChallenge = data;
                     currentDnsChallenge.hostname = hostname;
-                    document.getElementById('dnsRecordName').textContent = data.txt_domain;
-                    document.getElementById('dnsRecordValue').textContent = data.txt_value;
+                    showDnsRecords(data.records);
 
                     document.getElementById('dns01Step1').classList.add('d-none');
                     document.getElementById('dns01CertExists').classList.add('d-none');
@@ -7607,6 +7609,49 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     panelSay('danger', t('common.error', { message: data.message }));
                 }
             });
+        }
+
+        // The TXT records of a manual order, one block per name, each with its copy buttons
+        function showDnsRecords(records) {
+            const box = document.getElementById('dnsRecords');
+            box.replaceChildren();
+            (records || []).forEach(function(r, i) {
+                const block = document.createElement('div');
+                block.className = 'border rounded p-2 mb-3';
+                block.appendChild(dnsRecordField(t('ssl.recordName'), 'dnsRecordName' + i, r.name));
+                block.appendChild(dnsRecordField(t('ssl.recordValue'), 'dnsRecordValue' + i, r.value));
+                box.appendChild(block);
+            });
+        }
+
+        function dnsRecordField(label, id, text) {
+            const wrap = document.createElement('div');
+            wrap.className = 'mb-2';
+            const title = document.createElement('div');
+            title.className = 'form-label';
+            title.id = id + 'Label';
+            title.textContent = label;
+            const row = document.createElement('div');
+            row.className = 'dns-record';
+            const value = document.createElement('span');
+            value.id = id;
+            value.setAttribute('aria-labelledby', title.id);
+            value.textContent = text;
+            const copy = document.createElement('button');
+            copy.type = 'button';
+            copy.className = 'btn btn-link p-0 copy-btn float-end';
+            copy.setAttribute('data-on-click', "copyToClipboard('" + id + "')");
+            copy.setAttribute('aria-label', t('common.copy') + ': ' + label);
+            copy.title = t('common.copy');
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-copy';
+            icon.setAttribute('aria-hidden', 'true');
+            copy.appendChild(icon);
+            row.appendChild(value);
+            row.appendChild(copy);
+            wrap.appendChild(title);
+            wrap.appendChild(row);
+            return wrap;
         }
 
         function deployExistingCert() {
@@ -7642,11 +7687,15 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     csrf_token: document.getElementById('csrf_token').value
                 })
             }).then(r => r.json()).then(data => {
-                if (data.success) {
+                if (data.success && !(data.records && data.records.length)) {
+                    // Every name still validated: the certificate is already issued and installed
+                    panelSay('success', data.message);
+                    loadSslStatus();
+                    resetDnsChallenge();
+                } else if (data.success) {
                     currentDnsChallenge = data;
                     currentDnsChallenge.hostname = hostname;
-                    document.getElementById('dnsRecordName').textContent = data.txt_domain;
-                    document.getElementById('dnsRecordValue').textContent = data.txt_value;
+                    showDnsRecords(data.records);
 
                     document.getElementById('dns01CertExists').classList.add('d-none');
                     document.getElementById('dns01Step2').classList.remove('d-none');
@@ -7676,11 +7725,13 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     csrf_token: document.getElementById('csrf_token').value
                 })
             }).then(r => r.json()).then(data => {
-                output.querySelector('pre').textContent = data.output || data.message;
+                output.querySelector('pre').textContent = orderText(data);
                 if (data.success) {
                     loadSslStatus();
                     panelSay('success', t('ssl.generated'));
                     resetDnsChallenge();
+                } else {
+                    panelSay('danger', t('common.error', { message: data.message }));
                 }
             });
         }
