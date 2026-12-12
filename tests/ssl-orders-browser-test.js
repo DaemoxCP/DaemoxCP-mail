@@ -45,12 +45,17 @@ const tr = (key, values) => (EN[key] || key).replace(/\{(\w+)\}/g, (m, k) => (va
         page.on('pageerror', e => errors.push(String(e)));
         page.on('dialog', async d => { dialogs.push(d.message()); await d.dismiss(); });
 
-        // The orders' answers: the next one queued per action; what the page sent is kept. The status (GET) is the panel's.
+        // The orders' answers: the next one queued per action; what the page sent is kept. An action that orders,
+        // installs or renews never reaches the panel (it would reach Let's Encrypt): answered by the test, or refused.
+        // The rest (the status, the automatic renewal's settings) is the panel's own.
+        const ORDERS = ['issue_http01', 'generate_dns_challenge', 'verify_dns_and_issue', 'deploy_existing_cert', 'install_acme',
+            'upload_manual', 'renew', 'trigger_manual_check', 'set_auto_renewal_settings'];
         const answers = {}, sent = [];
         await page.route('**/api/ssl', async route => {
             const req = route.request();
             if (req.method() !== 'POST') return route.continue();
             const body = JSON.parse(req.postData() || '{}');
+            if (!ORDERS.includes(body.action)) return route.continue();
             sent.push(body);
             const queue = answers[body.action] || [];
             if (!queue.length) return route.fulfill({ status: 500, contentType: 'application/json', body: '{"success":false,"message":"no answer planted"}' });
@@ -69,10 +74,17 @@ const tr = (key, values) => (EN[key] || key).replace(/\{(\w+)\}/g, (m, k) => (va
         await page.fill('#consoleCode', code);
         await page.click('#btnConsole');
         await page.waitForURL(u => !String(u).includes('/index'), { timeout: 30000 });
+        const renewal = page.waitForResponse(r => r.url().endsWith('/api/ssl') && (r.request().postData() || '').includes('get_auto_renewal_settings'));
         await page.goto(BASE + '/ssl');
+        const renewalAnswer = await (await renewal).json();
         await page.waitForSelector('#certInfo .cert-info, #certInfo .alert', { timeout: 30000 });
         const host = await page.inputValue('#dns01Hostname');
         check('the page knows the mail name (' + host + ')', /^[a-z0-9.-]+\.[a-z]+$/.test(host));
+        await page.waitForTimeout(500);
+        const lastCheck = (await page.textContent('#autoRenewLastCheck')).trim();
+        console.log('  (the panel\'s automatic renewal: ' + JSON.stringify(renewalAnswer) + ')');
+        check('the automatic renewal as the panel has it: on, checked at the start (' + lastCheck + ')',
+            await page.isChecked('#autoRenewEnabled') && lastCheck !== tr('ssl.never') && /[0-9]/.test(lastCheck));
 
         console.log('\n== 1. The three choices');
         const cards = await page.$$eval('.option-card', els => els.map(e => ({ tag: e.tagName, type: e.type, pressed: e.getAttribute('aria-pressed'), controls: e.getAttribute('aria-controls') })));
