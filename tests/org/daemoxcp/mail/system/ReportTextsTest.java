@@ -69,6 +69,20 @@ public class ReportTextsTest {
                 && !org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail("a@" + "b".repeat(250) + ".org")
                 && !org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail("x".repeat(65) + "@example.org"));
 
+        System.out.println("\n== When the sender's mailbox was made ==");
+        java.time.Instant made = java.time.Instant.parse("2026-12-12T18:15:43Z");
+        java.time.ZonedDateTime here = made.atZone(java.time.ZoneId.systemDefault());
+        org.daemoxcp.mail.i18n.I18n.setCurrent("en");
+        String madeEn = PeriodicReport.createdText(java.sql.Timestamp.from(made));
+        org.daemoxcp.mail.i18n.I18n.setCurrent("it");
+        String madeIt = PeriodicReport.createdText(java.sql.Timestamp.from(made));
+        org.daemoxcp.mail.i18n.I18n.clearCurrent();
+        check("as the report writes its dates, in the server's time zone (" + madeEn + "), not the raw 2026-12-12 ...:43.0",
+                madeEn.equals(PanelMail.longDateTime("en", here)) && madeEn.contains("12 December 2026") && !madeEn.contains(".0")
+                        && !madeEn.contains("2026-12-12"));
+        check("  in Italian, an Italian date (" + madeIt + ")", madeIt.equals(PanelMail.longDateTime("it", here)) && madeIt.contains("12 dicembre 2026"));
+        check("  nothing when it is not known", PeriodicReport.createdText(null).isEmpty());
+
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }

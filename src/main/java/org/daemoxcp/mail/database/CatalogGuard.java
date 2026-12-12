@@ -94,15 +94,31 @@ public final class CatalogGuard {
     }
 
     public static Connection open(String url) throws SQLException {
-        return guard(DriverManager.getConnection(utcSession(url)));
+        return guard(driver(url, new Properties()));
     }
 
     public static Connection open(String url, String user, String password) throws SQLException {
-        return guard(DriverManager.getConnection(utcSession(url), user, password));
+        return guard(driver(url, credentials(user, password)));
     }
 
     public static Connection open(String url, Properties properties) throws SQLException {
-        return guard(DriverManager.getConnection(utcSession(url), properties));
+        return guard(driver(url, properties));
+    }
+
+    /**
+     * The one way to the driver, for the guarded connections and the web part's (openRoutines): every one with its
+     * session in UTC ({@link #utcSession}), none forgotten by an opener of its own.
+     */
+    private static Connection driver(String url, Properties properties) throws SQLException {
+        return DriverManager.getConnection(utcSession(url), properties);
+    }
+
+    /** User and password as DriverManager.getConnection(url, user, password) passes them: a null one is left out. */
+    private static Properties credentials(String user, String password) {
+        Properties p = new Properties();
+        if (user != null) p.put("user", user);
+        if (password != null) p.put("password", password);
+        return p;
     }
 
     /** The time zone options of a MySQL URL, which {@link #utcSession} replaces with its own. */
@@ -156,7 +172,7 @@ public final class CatalogGuard {
      * same columns, a write the rows touched and, if it is an insert, the new key (getGeneratedKeys).
      */
     public static Connection openRoutines(String url, String user, String password) throws SQLException {
-        Connection raw = DriverManager.getConnection(utcSession(url), user, password);
+        Connection raw = driver(url, credentials(user, password));
         if (raw == null) return null;
         return (Connection) Proxy.newProxyInstance(CatalogGuard.class.getClassLoader(),
                 new Class<?>[]{Connection.class}, new RoutineConnectionHandler(raw));

@@ -1890,11 +1890,13 @@ MySQL as the panel user: FAILED").
 the upgrade VM: every URL said `serverTimezone=UTC` while the session stayed in MySQL's zone (`SYSTEM`, Europe/Rome),
 so the dates MySQL writes read an hour late in the pages and the dates the panel writes went in an hour early. Pure
 part: every MySQL URL gets `connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true` and loses its other time
-zone options, SQLite's stay as they are; a zone is UTC all year only when winter and summer both give midnight. With
+zone options, SQLite's stay as they are; a zone is UTC all year only when winter and summer both give midnight; in the
+sources the panel calls DriverManager in one place, the guard's, with the UTC session (the web part's openRoutines
+too). With
 `-De2e.vm=yes`, on the suite's test MySQL as its root (`-Dmysql.port`; without it, the server's MySQL as root), in a
 database of its own (`e2e_utc_session`, dropped at the end): a
-connection of before writes winter and summer dates as the panel did, the bug shown as it was, the guard's session
-at `+00:00` also after a killed connection comes back, a session not in UTC refused, UtcSession moving the six dates
+connection of before writes winter and summer dates as the panel did, the bug shown as it was, the guard's connections
+at `+00:00` (with its URL also after a killed connection comes back), a session not in UTC refused, UtcSession moving the six dates
 of before through the catalog and leaving the one written after the start, the mark saved, a second run that moves
 nothing.
 

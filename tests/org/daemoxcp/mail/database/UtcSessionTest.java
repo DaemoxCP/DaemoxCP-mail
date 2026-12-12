@@ -1,6 +1,8 @@
 package org.daemoxcp.mail.database;
 
 import java.io.FileInputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -11,7 +13,10 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
+import java.util.stream.Stream;
 
 /**
  * MySQL's sessions of the panel in UTC, and the dates earlier versions wrote an hour early put right once.
@@ -21,7 +26,9 @@ import java.util.Properties;
  * "created on 18:18" made at 17:18), and a date the panel wrote went into MySQL an hour early.
  *
  * <p>Pure: CatalogGuard.utcSession puts connectionTimeZone=UTC and forceConnectionTimeZoneToSession=true in every MySQL
- * URL, drops any other time zone option, leaves the other options and SQLite's URLs as they are.
+ * URL, drops any other time zone option, leaves the other options and SQLite's URLs as they are. In the sources (from
+ * the project folder): the panel calls DriverManager in one place, the guard's, with the UTC session, so no opener
+ * (the web part's openRoutines included) can forget it.
  *
  * <p>With real MySQL (-De2e.vm=yes, its global zone not UTC; database e2e_utc_session, removed at the end): the suite's
  * test MySQL when -Dmysql.port is given (its root, -Dmysql.root.password, empty by default), otherwise the server's,
@@ -30,7 +37,8 @@ import java.util.Properties;
  *   <li>a connection of before (the old URL, opened without the guard) writes dates as the panel did: a mailbox's
  *       password copy in winter and one in summer, the three DKIM rotation dates, a rotation event; MySQL writes a
  *       mailbox's created_at itself;</li>
- *   <li>through the guard the session is +00:00, also after autoReconnect opens it again, and created_at reads as
+ *   <li>through the guard's connections (with user and password, with properties) the session is +00:00, and with the
+ *       guard's URL also after autoReconnect opens it again, and created_at reads as
  *       the moment it was written, while the connection of before reads it an hour late;</li>
  *   <li>the dates of before read an hour early (two in summer) until UtcSession moves them; a session not in UTC is
  *       refused, touching nothing;</li>
@@ -64,6 +72,28 @@ public class UtcSessionTest {
                 .contains("serverTimezoneX=1&"));
         check("SQLite's URL as it is", "jdbc:sqlite:database/daemoxcp-mail.db".equals(CatalogGuard.utcSession("jdbc:sqlite:database/daemoxcp-mail.db")));
         check("the same URL twice gives the same", CatalogGuard.utcSession(u).equals(u));
+
+        System.out.println("\n== In the sources: one way to the driver");
+        // Every opener of the guard and the web part's openRoutines go through CatalogGuard.driver, which puts the
+        // session in UTC: a DriverManager call anywhere else would open a session of its own, in MySQL's zone
+        Path sources = Path.of("src/main/java");
+        if (!Files.isDirectory(sources)) {
+            System.out.println("  (skipped: no src/main/java in " + Path.of("").toAbsolutePath() + ")");
+        } else {
+            List<String> calls = new ArrayList<>();
+            try (Stream<Path> walk = Files.walk(sources)) {
+                for (Path f : walk.filter(x -> x.toString().endsWith(".java")).toList()) {
+                    List<String> lines = Files.readAllLines(f);
+                    for (int i = 0; i < lines.size(); i++) {
+                        String code = lines.get(i).replaceAll("//.*", "");
+                        if (code.trim().startsWith("*") || code.trim().startsWith("/*")) continue;
+                        if (code.contains("DriverManager.getConnection(")) calls.add(f.getFileName() + ":" + (i + 1) + " " + code.trim());
+                    }
+                }
+            }
+            check("the panel calls the driver in one place, the guard's, with the UTC session (" + calls + ")", calls.size() == 1
+                    && calls.get(0).startsWith("CatalogGuard.java:") && calls.get(0).contains("DriverManager.getConnection(utcSession(url), properties)"));
+        }
 
         System.out.println("\n== MySQL's global zone: UTC all year, or not");
         check("UTC in winter and in summer: nothing to move", UtcSession.isUtc("2000-01-01 00:00:00", "2000-07-01 00:00:00"));
@@ -118,6 +148,13 @@ public class UtcSessionTest {
         }
     }
 
+    /** The session's zone of a guarded connection, by the catalog's own query (its fourth column). */
+    static String sessionZone(Connection guarded) throws SQLException {
+        try (PreparedStatement ps = guarded.prepareStatement(SqlCatalog.UTC_SESSION_GLOBAL_ZONE); ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getString(4) : null;
+        }
+    }
+
     static String text(Connection c, String sql) throws SQLException {
         try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(sql)) {
             return rs.next() ? rs.getString(1) : null;
@@ -164,8 +201,16 @@ public class UtcSessionTest {
 
         System.out.println("\n== 2. Through the guard: the session in UTC");
         String fixed = CatalogGuard.utcSession(oldUrl);
-        try (Connection now = DriverManager.getConnection(fixed, "root", password); Connection guarded = CatalogGuard.open(oldUrl, "root", password)) {
-            check("the guard's connection: session +00:00", "+00:00".equals(text(now, "SELECT @@session.time_zone")));
+        Properties credentials = new Properties();
+        credentials.put("user", "root");
+        credentials.put("password", password);
+        try (Connection now = DriverManager.getConnection(fixed, "root", password); Connection guarded = CatalogGuard.open(oldUrl, "root", password);
+             Connection guardedToo = CatalogGuard.open(oldUrl, credentials)) {
+            // Through the guard only the catalog's text: its zone query, whose last column is the session's
+            check("the guard's connections, with user and password or with properties: session +00:00 ("
+                    + sessionZone(guarded) + ", " + sessionZone(guardedToo) + ")",
+                    "+00:00".equals(sessionZone(guarded)) && "+00:00".equals(sessionZone(guardedToo)));
+            check("the guard's URL: session +00:00", "+00:00".equals(text(now, "SELECT @@session.time_zone")));
             long id = Long.parseLong(text(now, "SELECT CONNECTION_ID()"));
             try (Connection k = DriverManager.getConnection(fixed, "root", password); Statement st = k.createStatement()) {
                 st.execute("KILL " + id);
