@@ -144,7 +144,8 @@ public class SendingLimitsTest {
         check("over the hour or the day, without an active limit of its own, most in the day first (" + stop + ")",
                 stop.equals(List.of(new SendingLimits.Usage("noreply@site.test", 3, 40), new SendingLimits.Usage("off@example.test", 6, 6))));
         check("exactly at the limit: not stopped", SendingLimits.wouldStop(List.of(), Map.of("a@example.test", new int[]{5, 30}), 5, 30).isEmpty());
-        Map<String, int[]> ties = new java.util.HashMap<>();
+        // Put in the opposite order: a sort by the day alone keeps it (c, a, b), by the day and the hour gives b, c, a
+        Map<String, int[]> ties = new java.util.LinkedHashMap<>();
         ties.put("c@example.test", new int[]{6, 9});
         ties.put("a@example.test", new int[]{6, 9});
         ties.put("b@example.test", new int[]{8, 9});
