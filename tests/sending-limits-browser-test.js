@@ -220,12 +220,15 @@ const READER_FILE = '/tmp/sending-limits-read-' + TOKEN + '.py';
         check('the fourth goes at once (' + submit(SENDER, RCV, 'M5' + TOKEN) + ')', submit(SENDER, RCV, 'M6' + TOKEN) === '250');
 
         console.log('\n== 7. Saved on disk ==');
-        let onDisk = false;
-        for (let i = 0; i < 75 && !onDisk; i++) { onDisk = remote('grep -c "^' + SENDER + ' " ' + STATE + ' 2>/dev/null || true').trim() !== '0' && remote('test -f ' + STATE + ' && echo y || true').trim() === 'y'; if (!onDisk) await sleep(1000); }
-        check('the counts are in ' + STATE + ' within a minute', onDisk);
-        check('only root reads them (' + remote('stat -f "%Sp %Su" ' + STATE).trim() + ')', remote('stat -f "%Sp %Su" ' + STATE).trim() === '-rw------- root');
-        check('the refusals too, in ' + REFUSALS + ', only root (' + remote('stat -f "%Sp %Su" ' + REFUSALS + ' 2>&1').trim() + ')',
-            remote('grep -c "^' + SENDER + ' " ' + REFUSALS + ' 2>/dev/null || true').trim() !== '0' && remote('stat -f "%Sp %Su" ' + REFUSALS).trim() === '-rw------- root');
+        // This run's sender in each file: a file of an earlier run (or of the version before) may already be there, and
+        // the two are written by the same periodic save, which may come between the counts and the refusal
+        const has = f => remote('grep -c "^' + SENDER + ' " ' + f + ' 2>/dev/null || true').trim() !== '0';
+        const mode = f => remote('stat -f "%Sp %Su" ' + f + ' 2>&1 || true').trim();
+        let counts = false, refusals = false;
+        for (let i = 0; i < 75 && !(counts && refusals); i++) { counts = has(STATE); refusals = has(REFUSALS); if (!(counts && refusals)) await sleep(1000); }
+        check('the counts are in ' + STATE + ' within a minute', counts);
+        check('only root reads them (' + mode(STATE) + ')', mode(STATE) === '-rw------- root');
+        check('the refusals too, in ' + REFUSALS + ', only root (' + mode(REFUSALS) + ')', refusals && mode(REFUSALS) === '-rw------- root');
 
         console.log('\n== 8. The panel stopped ==');
         await setLimit(5);
