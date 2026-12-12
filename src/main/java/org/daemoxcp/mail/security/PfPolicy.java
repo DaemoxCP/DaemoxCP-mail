@@ -397,7 +397,10 @@ public final class PfPolicy {
                 LOGGER.info("[PfPolicy] /etc/pf.conf has rules the panel does not write: left as it is, every port it lets in stays open");
                 return;
             }
-            if (next.equals(current)) return;
+            if (next.equals(current)) {
+                dropUnusedTable(current);
+                return;
+            }
             apply(conf, current, next, ports, cloudflareOnly);
         } catch (Exception e) {
             LOGGER.warning("[PfPolicy] not applied: " + e.getMessage());
@@ -430,11 +433,23 @@ public final class PfPolicy {
                     + (load.success() ? "rules checked" : load.outputTrim()) + ")");
             return;
         }
+        dropUnusedTable(next);
         SortedSet<Integer> open = new TreeSet<>(ports.services());
         if (cloudflareOnly > 0) open.remove(cloudflareOnly);
         LOGGER.info("[PfPolicy] DONE: pf lets in only SSH " + list(ports.ssh()) + ", " + list(open)
                 + (cloudflareOnly > 0 ? ", the panel's port " + cloudflareOnly + " only from Cloudflare's addresses [" + inTable + " ranges]" : "")
                 + ", essential ICMP, IPv6 neighbours and DHCP replies; the rest is dropped. The previous pf.conf is " + backup);
+    }
+
+    /**
+     * Back to everyone, the table goes too: declared persist, pf keeps it in the kernel after a ruleset without it,
+     * full and unused, until it is killed (measured on the VM: "cloudflare" still listed by pfctl -s Tables after
+     * --panel-port everyone). Only when the panel's pf.conf, just loaded, no longer names it.
+     */
+    private static void dropUnusedTable(String loaded) {
+        if (loaded.contains(TABLE) || tableSize() < 0) return;
+        Shell.Result kill = Shell.run(Duration.ofSeconds(15), PFCTL, "-t", CloudflareRanges.PF_TABLE, "-T", "kill");
+        if (!kill.success()) LOGGER.warning("[PfPolicy] pf's table of Cloudflare's addresses, no longer used, not removed: " + kill.outputTrim());
     }
 
     /** The number of ranges in pf's table of Cloudflare's addresses, or -1 if pf does not have it. */
