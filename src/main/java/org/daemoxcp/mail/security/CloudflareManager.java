@@ -176,7 +176,7 @@ public class CloudflareManager {
      */
     public ZoneLookup findZone(String token, String domain) {
         try {
-            if (token == null || token.isBlank()) return new ZoneLookup(false, null, null, I18n.tr("server.cfm.noToken"));
+            if (token == null || token.isBlank()) return new ZoneLookup(false, null, null, I18n.tr("server.cfm.noToken"), true);
 
             String candidate = domain;
             while (candidate != null && candidate.contains(".")) {
@@ -190,7 +190,7 @@ public class CloudflareManager {
                         return new ZoneLookup(true, z.getString("id"), z.getString("name"), null);
                     }
                 } else {
-                    return new ZoneLookup(false, null, null, extractErrorMessage(body));
+                    return new ZoneLookup(false, null, null, extractErrorMessage(body), true);
                 }
                 int dot = candidate.indexOf('.');
                 if (dot < 0) break;
@@ -198,7 +198,77 @@ public class CloudflareManager {
             }
             return new ZoneLookup(false, null, null, I18n.tr("server.cfm.noZone", java.util.Map.of("d", String.valueOf(domain))));
         } catch (Exception e) {
-            return new ZoneLookup(false, null, null, I18n.tr("server.cfm.error", java.util.Map.of("err", org.daemoxcp.mail.util.ErrorText.detail("CloudflareManager", e))));
+            return new ZoneLookup(false, null, null, I18n.tr("server.cfm.error", java.util.Map.of("err", org.daemoxcp.mail.util.ErrorText.detail("CloudflareManager", e))), true);
+        }
+    }
+
+    /** An identifier of Cloudflare's shape (32 hexadecimal characters): what may go into an API path. Pure. */
+    public static boolean isCloudflareId(String id) {
+        return id != null && id.matches("[0-9a-f]{32}");
+    }
+
+    /**
+     * The name servers Cloudflare gives the zone ({@code name_servers}, at most 8, lowercase without the final dot):
+     * the servers an ACME challenge's record must be on before Let's Encrypt is asked to look.
+     */
+    public NameServers zoneNameServers(String token, String zoneId) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try {
+            if (!isCloudflareId(zoneId)) return new NameServers(false, out, I18n.tr("server.cfm.unknown"));
+            HttpResponse<String> resp = call("GET", "/zones/" + zoneId, token, null);
+            JSONObject body = new JSONObject(resp.body());
+            if (!body.optBoolean("success", false)) return new NameServers(false, out, extractErrorMessage(body));
+            JSONObject zone = body.optJSONObject("result");
+            JSONArray ns = zone == null ? null : zone.optJSONArray("name_servers");
+            if (ns != null) for (int i = 0; i < ns.length() && out.size() < 8; i++) {
+                String n = ns.optString(i, "").trim().toLowerCase(java.util.Locale.ROOT);
+                if (n.endsWith(".")) n = n.substring(0, n.length() - 1);
+                if (n.matches("[a-z0-9.-]{1,253}")) out.add(n);
+            }
+            if (out.isEmpty()) return new NameServers(false, out, I18n.tr("server.cfm.unknown"));
+            return new NameServers(true, out, null);
+        } catch (Exception e) {
+            return new NameServers(false, out, I18n.tr("server.cfm.error", java.util.Map.of("err", org.daemoxcp.mail.util.ErrorText.detail("CloudflareManager", e))));
+        }
+    }
+
+    /**
+     * The TXT records with exactly this name, every page (at most 10).
+     *
+     * @throws ZoneReadException when they could not be read in full: never an empty list in place of an error
+     */
+    public java.util.List<TxtRecordInfo> listTxtNamed(String token, String zoneId, String name) {
+        java.util.List<TxtRecordInfo> out = new java.util.ArrayList<>();
+        if (!isCloudflareId(zoneId)) throw unreadable(I18n.tr("server.cfm.unknown"));
+        try {
+            for (int page = 1; ; page++) {
+                String path = "/zones/" + zoneId + "/dns_records?type=TXT&per_page=100&page=" + page
+                        + "&name=" + URLEncoder.encode(name, StandardCharsets.UTF_8);
+                HttpResponse<String> resp = call("GET", path, token, null);
+                JSONObject body = new JSONObject(resp.body());
+                if (!body.optBoolean("success", false)) throw unreadable(extractErrorMessage(body));
+                JSONArray arr = body.optJSONArray("result");
+                if (arr != null) for (int i = 0; i < arr.length(); i++) {
+                    JSONObject r = arr.getJSONObject(i);
+                    // The API's filter is already exact; checking it again costs nothing.
+                    if (!"TXT".equals(r.optString("type", "TXT")) || !r.optString("name", "").equalsIgnoreCase(name)) continue;
+                    TxtRecordInfo t = new TxtRecordInfo();
+                    t.id = r.optString("id", "");
+                    t.name = r.optString("name", "");
+                    t.content = r.optString("content", "");
+                    t.ttl = r.optInt("ttl", 1);
+                    t.comment = r.optString("comment", "");
+                    out.add(t);
+                }
+                JSONObject info = body.optJSONObject("result_info");
+                int pages = info == null ? 1 : info.optInt("total_pages", 1);
+                if (page >= pages) return out;
+                if (page >= 10) throw new ZoneReadException(I18n.tr("server.cfm.zoneTooBig"));
+            }
+        } catch (ZoneReadException e) {
+            throw e;
+        } catch (Exception e) {
+            throw unreadable(String.valueOf(e.getMessage()));
         }
     }
 
@@ -723,8 +793,23 @@ public class CloudflareManager {
         public final String zoneId;
         public final String zoneName;
         public final String error;
+        /** Cloudflare refused or did not answer: the zone may well be there. Not the same as "no such zone". */
+        public final boolean failed;
         public ZoneLookup(boolean found, String zoneId, String zoneName, String error) {
-            this.found = found; this.zoneId = zoneId; this.zoneName = zoneName; this.error = error;
+            this(found, zoneId, zoneName, error, false);
+        }
+        public ZoneLookup(boolean found, String zoneId, String zoneName, String error, boolean failed) {
+            this.found = found; this.zoneId = zoneId; this.zoneName = zoneName; this.error = error; this.failed = failed;
+        }
+    }
+
+    /** A zone's name servers, as Cloudflare gives them: {@code ok} false with the reason when they could not be read. */
+    public static class NameServers {
+        public final boolean ok;
+        public final java.util.List<String> names;
+        public final String error;
+        public NameServers(boolean ok, java.util.List<String> names, String error) {
+            this.ok = ok; this.names = names; this.error = error;
         }
     }
 

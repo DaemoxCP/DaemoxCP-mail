@@ -159,7 +159,8 @@ public final class DovecotSockets {
             if (problem != null) {
                 putBack(file, saved, true);
                 String after = verifyRunning();
-                LOGGER.warning("[DovecotSockets] ROLLED_BACK: " + problem + "; file removed and Dovecot restarted"
+                LOGGER.warning("[DovecotSockets] ROLLED_BACK: " + problem + "; " + (saved == null ? "file removed" : "file put back as it was")
+                        + " and Dovecot restarted"
                         + (after == null ? " (running again)" : " (" + after + ")"));
                 return false;
             }

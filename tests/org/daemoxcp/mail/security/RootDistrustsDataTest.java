@@ -121,11 +121,12 @@ public class RootDistrustsDataTest {
                 System.out.println("\n== 5. The certificate's DNS challenge, as root ==");
                 String acmeMarker = "/tmp/root-distrust-acme-" + ProcessHandle.current().pid();
                 db.setSetting("dns_challenge_hostname", "mail.good-test.example");
-                db.setSetting("dns_challenge_domain", "x; touch " + acmeMarker + " #");
-                db.setSetting("dns_challenge_value", "planted-value");
+                db.setSetting("dns_challenge_records", "[{\"name\":\"_acme-challenge.x; touch " + acmeMarker + " #\",\"value\":\"planted-value\"}]");
                 AcmeManager.CertificateResult r = new AcmeManager(db).verifyDnsAndIssue("mail.good-test.example");
-                check("the check fails, as the record is not there (" + (r == null ? "null" : r.message) + ")", r != null && !r.success);
+                check("the planted records are not an order's: refused (" + (r == null ? "null" : r.message) + ")", r != null && !r.success);
                 check("and the command in the planted record name did not run", !Files.exists(Path.of(acmeMarker)));
+                db.deleteSetting("dns_challenge_hostname");
+                db.deleteSetting("dns_challenge_records");
                 Files.deleteIfExists(Path.of(acmeMarker));
             }
             db.deleteDomain(evil);

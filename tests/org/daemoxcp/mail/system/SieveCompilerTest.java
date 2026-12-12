@@ -182,6 +182,15 @@ public class SieveCompilerTest {
                 SieveCompiler.Outcome v = SieveCompiler.validate(t[1]);
                 Path f = write(root.resolve("validate.sieve"), t[1]);
                 boolean rootSays = Shell.run("/usr/local/bin/sievec", "-d", f.toString(), "/dev/null").success();
+                if (t[1].contains("vnd.dovecot.pipe")) {
+                    // Root's sievec reads the whole configuration: with the learning from users, pipe is one of
+                    // sieve_global_extensions, for the global scripts only. A user's script never gets it.
+                    String global = Shell.run("doveconf", "sieve_global_extensions").output();
+                    check("validate, " + t[0] + ": " + v.status() + ", a user's script never gets it (root's sievec says "
+                            + (rootSays ? "valid, as a global extension" : "invalid") + ")", v.status() == SieveCompiler.Status.REFUSED
+                            && (!rootSays || global.contains("vnd.dovecot.pipe")));
+                    continue;
+                }
                 check("validate, " + t[0] + ": " + v.status() + ", as root's sievec says (" + (rootSays ? "valid" : "invalid") + ")",
                         v.status() == (rootSays ? SieveCompiler.Status.COMPILED : SieveCompiler.Status.REFUSED));
             }

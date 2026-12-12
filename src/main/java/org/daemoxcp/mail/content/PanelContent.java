@@ -179,8 +179,8 @@ public class PanelContent {
         .content { flex: 1 0 auto; }
         .footer { flex-shrink: 0; }
         .content-container { background-color: var(--bg-card); border-radius: 10px; box-shadow: 0 0 20px var(--shadow-color); padding: 30px; margin-top: 30px; }
-        .btn-mail { background-color: #e94560; border-color: #e94560; color: white; }
-        .btn-mail:hover { background-color: #d63850; border-color: #d63850; color: white; }
+        .btn-mail { background-color: var(--accent-bg); border-color: var(--accent-bg); color: white; }
+        .btn-mail:hover { background-color: var(--accent-bg-hover); border-color: var(--accent-bg-hover); color: white; }
         .btn-logout { background-color: #dc3545; border-color: #dc3545; }
         .btn-logout:hover { background-color: #c82333; border-color: #bd2130; color: white; }
         .stat-card { border-left: 4px solid #e94560; }
@@ -218,8 +218,6 @@ public class PanelContent {
         [data-theme="dark"] h1, [data-theme="dark"] h2, [data-theme="dark"] h3, [data-theme="dark"] h4, [data-theme="dark"] h5, [data-theme="dark"] h6 { color: var(--text-primary); }
         [data-theme="dark"] .input-group-text { background-color: var(--table-stripe); border-color: var(--border-color); color: var(--text-primary); }
         [data-theme="dark"] .btn-secondary { background-color: var(--table-stripe); border-color: var(--border-color); color: var(--text-primary); }
-        [data-theme="dark"] .btn-outline-secondary { border-color: var(--border-color); color: var(--text-secondary); }
-        [data-theme="dark"] .btn-outline-secondary:hover { background-color: var(--table-hover); color: var(--text-primary); }
         [data-theme="dark"] pre, [data-theme="dark"] code { background-color: var(--table-stripe); color: #f8f9fa; }
         [data-theme="dark"] .table-light { --bs-table-bg: var(--table-stripe) !important; --bs-table-color: var(--text-primary) !important; }
         [data-theme="dark"] .table-light th { background-color: var(--table-stripe) !important; color: var(--text-primary) !important; border-color: var(--border-color) !important; }
@@ -371,7 +369,7 @@ public class PanelContent {
         /* Scheduled restart: the page in read-only mode (panel-reboot.js). The strip and the notice say so too. */
         body.panel-restart-locked #main .btn:not(.btn-close):not([data-bs-toggle]):not([data-bs-dismiss]) { opacity: .55; cursor: not-allowed; }
         body.panel-restart-locked #panelRebootBanner .btn { opacity: 1; cursor: pointer; }
-        """;
+        """ + ReadableColors.CSS;
     }
 
     /**
@@ -721,20 +719,20 @@ public class PanelContent {
         .validation-error { color: #dc3545; font-size: 0.8rem; margin-top: 4px; display: none; }
         .input-valid { border-color: #198754 !important; }
         .input-invalid { border-color: #dc3545 !important; }
-        .btn-mail { background-color: #e94560; border-color: #e94560; }
-        .btn-mail:hover { background-color: #d63850; border-color: #d63850; }
+        .btn-mail { background-color: var(--accent-bg); border-color: var(--accent-bg); }
+        .btn-mail:hover { background-color: var(--accent-bg-hover); border-color: var(--accent-bg-hover); }
         /*
          * The passkey uses the panel's color, not a color of its own: it is an action like the
          * others, and a foreign accent made it look like a piece of another application.
          */
         .btn-passkey {
-            background-color: #e94560; border-color: #e94560; color: #fff;
+            background-color: var(--accent-bg); border-color: var(--accent-bg); color: #fff;
             font-weight: 600; letter-spacing: .2px;
             padding: .7rem 1rem; border-radius: 10px;
             display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
             transition: background-color .15s ease, border-color .15s ease, transform .06s ease;
         }
-        .btn-passkey:hover, .btn-passkey:focus { background-color: #d63850; border-color: #d63850; color: #fff; }
+        .btn-passkey:hover, .btn-passkey:focus { background-color: var(--accent-bg-hover); border-color: var(--accent-bg-hover); color: #fff; }
         .btn-passkey:active { transform: translateY(1px); }
         .btn-passkey:focus-visible { outline: 3px solid rgba(233, 69, 96, .45); outline-offset: 2px; }
         /*
@@ -746,7 +744,7 @@ public class PanelContent {
         .step.active { display: block; }
         .code-input { letter-spacing: 8px; font-size: 1.5rem; }
         .login-links { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; font-size: .9rem; }
-        .login-links a, .login-link { color: #e94560; }
+        .login-links a, .login-link { color: var(--accent-text); }
         .passkey-prompt { text-align: center; padding: 26px 20px 22px; }
         /*
          * The fingerprint was floating in the void. Inside a circle it becomes an object, and it
@@ -787,6 +785,7 @@ public class PanelContent {
         .login-actions .btn-group { background: var(--bg-card); border-radius: .25rem; }
         .theme-toggle-login { cursor: pointer; padding: 10px 14px; border-radius: 50%; background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-primary); font-size: 1.2rem; box-shadow: 0 2px 10px var(--shadow-color); z-index: 1000; }
         .theme-toggle-login:hover { background: var(--bg-input); }
+    """ + ReadableColors.CSS + """
     </style>
     <script>
         // Theme management for login page (uses localStorage before login)
@@ -1049,8 +1048,9 @@ public class PanelContent {
             font-size: .95rem; white-space: pre-wrap; word-break: break-word; margin: 0 0 1rem;
         }
         .setup-cmd var { color: #ffb4c1; font-style: normal; }
-        .btn-setup { background: linear-gradient(90deg, #e94560 0%, #0f3460 100%); border: none; color: #fff; padding: 12px 30px; }
+        .btn-setup { background: linear-gradient(90deg, #c42d47 0%, #0f3460 100%); border: none; color: #fff; padding: 12px 30px; }
         .btn-setup:hover, .btn-setup:focus { opacity: 0.9; color: #fff; }
+    """ + ReadableColors.CSS + """
     </style>
 </head>
 <body>
@@ -1080,7 +1080,7 @@ public class PanelContent {
     // ============== HOME.HTML ==============
     public static String getHomeHtml() {
         String extraStyles = """
-        .welcome-banner { background: linear-gradient(135deg, #e94560 0%, #0f3460 100%); color: #ffffff; padding: 20px; border-radius: 10px; margin-bottom: 30px; }
+        .welcome-banner { background: linear-gradient(135deg, var(--accent-bg) 0%, #0f3460 100%); color: #ffffff; padding: 20px; border-radius: 10px; margin-bottom: 30px; }
         .action-btn { padding: 0.25rem 0.5rem; font-size: 0.875rem; line-height: 1.5; border-radius: 0.2rem; margin-right: 5px; }
         """;
         return getHead("nav.home", "home", extraStyles) + """
@@ -5595,7 +5595,7 @@ public class PanelContent {
                 <div class="card-header bg-success text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <span><i class="fas fa-virus-slash me-2" aria-hidden="true"></i><strong>{{t:sec.clamav}}</strong> <small class="ms-2" id="cavOverallStatus"></small></span>
                     <div class="d-flex gap-2">
-                        <button class="btn btn-sm btn-info text-white" id="btnCavTestEicar" data-on-click="runCavTestEicar()" title="{{t:sec.eicarHint}}">
+                        <button class="btn btn-sm btn-info" id="btnCavTestEicar" data-on-click="runCavTestEicar()" title="{{t:sec.eicarHint}}">
                             <i class="fas fa-flask me-1" aria-hidden="true"></i>{{t:sec.eicar}}
                         </button>
                         <button class="btn btn-sm btn-warning d-none" id="btnCavFixAll" data-on-click="runCavFixAll()">
@@ -6544,18 +6544,18 @@ public class PanelContent {
             <h2 class="mb-3"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:dns.title}}</h2>
 
             <!-- BANNER: current domain always visible, with a switcher -->
-            <div class="card text-white mb-3" data-style="background:linear-gradient(135deg,#e94560 0%,#a52a45 100%)">
+            <div class="card text-white mb-3" data-style="background:linear-gradient(135deg,#c42d47 0%,#a52a45 100%)">
                 <div class="card-body py-3">
                     <div class="row align-items-center g-3">
                         <div class="col-md-7">
-                            <div class="small text-uppercase opacity-75 mb-1" data-style="letter-spacing:1px">{{t:dns.managing}}</div>
+                            <div class="small text-uppercase mb-1" data-style="letter-spacing:1px">{{t:dns.managing}}</div>
                             <h3 class="mb-0">
                                 <i class="fas fa-globe me-2" aria-hidden="true"></i>
                                 <span id="currentDomainBanner" data-style="font-family:monospace">{{t:dns.noDomain}}</span>
                             </h3>
                         </div>
                         <div class="col-md-5">
-                            <label class="small opacity-75 mb-1" for="domainSelect"><i class="fas fa-exchange-alt me-1" aria-hidden="true"></i>{{t:dns.changeDomain}}</label>
+                            <label class="small mb-1" for="domainSelect"><i class="fas fa-exchange-alt me-1" aria-hidden="true"></i>{{t:dns.changeDomain}}</label>
                             <select class="form-select" id="domainSelect">
                                 <option value="">{{t:dns.chooseDomain}}</option>
                             </select>
@@ -6936,6 +6936,10 @@ public class PanelContent {
         .cert-expiring { border-left: 4px solid #ffc107; }
         .cert-expired { border-left: 4px solid #dc3545; }
         .option-card { transition: all 0.3s; cursor: pointer; }
+        /* The three choices are buttons (keyboard and screen readers reach them): a card's look, the focus visible. */
+        button.option-card { color: inherit; font: inherit; padding: 0; }
+        .option-card:focus-visible { outline: 3px solid #0d6efd; outline-offset: 2px; }
+        @media (prefers-reduced-motion: reduce) { .option-card, .option-card:hover { transition: none; transform: none; } }
         .option-card:hover { transform: translateY(-5px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
         .option-card.selected { border: 2px solid #0d6efd; }
         .step-number { width: 30px; height: 30px; background: #0d6efd; color: white; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-right: 10px; }
@@ -7140,38 +7144,38 @@ public class PanelContent {
             <div class="row mb-4">
                 <!-- Option 1: Let's Encrypt HTTP-01 -->
                 <div class="col-md-4 mb-3">
-                    <div class="card option-card h-100" data-on-click="selectOption(1)">
-                        <div class="card-body text-center">
+                    <button type="button" class="card option-card h-100 w-100" data-on-click="selectOption(1)" aria-controls="option1Form" aria-pressed="false">
+                        <span class="card-body d-block text-center">
                             <i class="fas fa-bolt fa-3x text-warning mb-3" aria-hidden="true"></i>
-                            <h5>Let's Encrypt (HTTP-01)</h5>
-                            <p class="text-muted small">{{t:ssl.http01Hint}}</p>
+                            <span class="d-block h5">Let's Encrypt (HTTP-01)</span>
+                            <span class="d-block text-muted small mb-3">{{t:ssl.http01Hint}}</span>
                             <span class="badge bg-danger">{{t:ssl.notAdvised}}</span>
-                        </div>
-                    </div>
+                        </span>
+                    </button>
                 </div>
 
                 <!-- Option 2: Let's Encrypt DNS-01 -->
                 <div class="col-md-4 mb-3">
-                    <div class="card option-card h-100" data-on-click="selectOption(2)">
-                        <div class="card-body text-center">
+                    <button type="button" class="card option-card h-100 w-100" data-on-click="selectOption(2)" aria-controls="option2Form" aria-pressed="false">
+                        <span class="card-body d-block text-center">
                             <i class="fas fa-globe fa-3x text-success mb-3" aria-hidden="true"></i>
-                            <h5>Let's Encrypt (DNS-01)</h5>
-                            <p class="text-muted small">{{t:ssl.dns01Hint}}</p>
+                            <span class="d-block h5">Let's Encrypt (DNS-01)</span>
+                            <span class="d-block text-muted small mb-3">{{t:ssl.dns01Hint}}</span>
                             <span class="badge bg-success">{{t:ssl.advised}}</span>
-                        </div>
-                    </div>
+                        </span>
+                    </button>
                 </div>
 
                 <!-- Option 3: Manual Certificate -->
                 <div class="col-md-4 mb-3">
-                    <div class="card option-card h-100" data-on-click="selectOption(3)">
-                        <div class="card-body text-center">
+                    <button type="button" class="card option-card h-100 w-100" data-on-click="selectOption(3)" aria-controls="option3Form" aria-pressed="false">
+                        <span class="card-body d-block text-center">
                             <i class="fas fa-upload fa-3x text-warning mb-3" aria-hidden="true"></i>
-                            <h5>{{t:ssl.manualCert}}</h5>
-                            <p class="text-muted small">{{t:ssl.manualHint}}</p>
+                            <span class="d-block h5">{{t:ssl.manualCert}}</span>
+                            <span class="d-block text-muted small mb-3">{{t:ssl.manualHint}}</span>
                             <span class="badge bg-warning text-dark">{{t:ssl.advanced}}</span>
-                        </div>
-                    </div>
+                        </span>
+                    </button>
                 </div>
             </div>
 
@@ -7250,21 +7254,8 @@ public class PanelContent {
 
                     <!-- Step 2: Add DNS record -->
                     <div id="dns01Step2" class="d-none">
-                        <h5><span class="step-number">2</span>{{t:dns.recAddYourself}}</h5>
-                        <div class="mb-3">
-                            <label class="form-label">{{t:ssl.recordName}}</label>
-                            <div class="dns-record">
-                                <span id="dnsRecordName">_acme-challenge.mail.example.com</span>
-                                <button type="button" class="btn btn-link p-0 copy-btn float-end" data-on-click="copyToClipboard('dnsRecordName')" aria-label="{{t:common.copy}}" title="{{t:common.copy}}"><i class="fas fa-copy" aria-hidden="true"></i></button>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">{{t:ssl.recordValue}}</label>
-                            <div class="dns-record">
-                                <span id="dnsRecordValue">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</span>
-                                <button type="button" class="btn btn-link p-0 copy-btn float-end" data-on-click="copyToClipboard('dnsRecordValue')" aria-label="{{t:common.copy}}" title="{{t:common.copy}}"><i class="fas fa-copy" aria-hidden="true"></i></button>
-                            </div>
-                        </div>
+                        <h5><span class="step-number">2</span>{{t:ssl.recordsToAdd}}</h5>
+                        <div id="dnsRecords"></div>
                         <div class="alert alert-warning">
                             <i class="fas fa-clock me-2" aria-hidden="true"></i>
                             {{t:ssl.waitPropagation}}
@@ -7532,12 +7523,12 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
             document.getElementById('option2Form').classList.add('d-none');
             document.getElementById('option3Form').classList.add('d-none');
 
-            // Remove selected class from all cards
-            document.querySelectorAll('.option-card').forEach(c => c.classList.remove('selected'));
-
-            // Show selected form and highlight card
+            // The choice made, said by the look and to screen readers (aria-pressed)
+            document.querySelectorAll('.option-card').forEach(function(c, i) {
+                c.classList.toggle('selected', i === num - 1);
+                c.setAttribute('aria-pressed', i === num - 1 ? 'true' : 'false');
+            });
             document.getElementById('option' + num + 'Form').classList.remove('d-none');
-            document.querySelectorAll('.option-card')[num-1].classList.add('selected');
         }
 
         function copyToClipboard(elementId) {
@@ -7564,13 +7555,20 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     csrf_token: document.getElementById('csrf_token').value
                 })
             }).then(r => r.json()).then(data => {
-                output.querySelector('pre').textContent = data.output || data.message;
+                output.querySelector('pre').textContent = orderText(data);
                 if (data.success) {
                     loadSslStatus();
                     panelSay('success', t('ssl.generated'));
+                } else {
+                    panelSay('danger', t('common.error', { message: data.message }));
                 }
             });
         });
+
+        // What an order did: its message (in the page's language), then the panel's own lines of each step
+        function orderText(data) {
+            return [data.message, data.output].filter(Boolean).join('\\n\\n');
+        }
 
         // DNS-01 challenge generation
         function generateDnsChallenge() {
@@ -7589,11 +7587,15 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     csrf_token: document.getElementById('csrf_token').value
                 })
             }).then(r => r.json()).then(data => {
-                if (data.success) {
+                if (data.success && !(data.records && data.records.length)) {
+                    // Every name still validated: the certificate is already issued and installed
+                    panelSay('success', data.message);
+                    loadSslStatus();
+                    resetDnsChallenge();
+                } else if (data.success) {
                     currentDnsChallenge = data;
                     currentDnsChallenge.hostname = hostname;
-                    document.getElementById('dnsRecordName').textContent = data.txt_domain;
-                    document.getElementById('dnsRecordValue').textContent = data.txt_value;
+                    showDnsRecords(data.records);
 
                     document.getElementById('dns01Step1').classList.add('d-none');
                     document.getElementById('dns01CertExists').classList.add('d-none');
@@ -7607,6 +7609,49 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     panelSay('danger', t('common.error', { message: data.message }));
                 }
             });
+        }
+
+        // The TXT records of a manual order, one block per name, each with its copy buttons
+        function showDnsRecords(records) {
+            const box = document.getElementById('dnsRecords');
+            box.replaceChildren();
+            (records || []).forEach(function(r, i) {
+                const block = document.createElement('div');
+                block.className = 'border rounded p-2 mb-3';
+                block.appendChild(dnsRecordField(t('ssl.recordName'), 'dnsRecordName' + i, r.name));
+                block.appendChild(dnsRecordField(t('ssl.recordValue'), 'dnsRecordValue' + i, r.value));
+                box.appendChild(block);
+            });
+        }
+
+        function dnsRecordField(label, id, text) {
+            const wrap = document.createElement('div');
+            wrap.className = 'mb-2';
+            const title = document.createElement('div');
+            title.className = 'form-label';
+            title.id = id + 'Label';
+            title.textContent = label;
+            const row = document.createElement('div');
+            row.className = 'dns-record';
+            const value = document.createElement('span');
+            value.id = id;
+            value.setAttribute('aria-labelledby', title.id);
+            value.textContent = text;
+            const copy = document.createElement('button');
+            copy.type = 'button';
+            copy.className = 'btn btn-link p-0 copy-btn float-end';
+            copy.setAttribute('data-on-click', "copyToClipboard('" + id + "')");
+            copy.setAttribute('aria-label', t('common.copy') + ': ' + label);
+            copy.title = t('common.copy');
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-copy';
+            icon.setAttribute('aria-hidden', 'true');
+            copy.appendChild(icon);
+            row.appendChild(value);
+            row.appendChild(copy);
+            wrap.appendChild(title);
+            wrap.appendChild(row);
+            return wrap;
         }
 
         function deployExistingCert() {
@@ -7642,11 +7687,15 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     csrf_token: document.getElementById('csrf_token').value
                 })
             }).then(r => r.json()).then(data => {
-                if (data.success) {
+                if (data.success && !(data.records && data.records.length)) {
+                    // Every name still validated: the certificate is already issued and installed
+                    panelSay('success', data.message);
+                    loadSslStatus();
+                    resetDnsChallenge();
+                } else if (data.success) {
                     currentDnsChallenge = data;
                     currentDnsChallenge.hostname = hostname;
-                    document.getElementById('dnsRecordName').textContent = data.txt_domain;
-                    document.getElementById('dnsRecordValue').textContent = data.txt_value;
+                    showDnsRecords(data.records);
 
                     document.getElementById('dns01CertExists').classList.add('d-none');
                     document.getElementById('dns01Step2').classList.remove('d-none');
@@ -7676,11 +7725,13 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     csrf_token: document.getElementById('csrf_token').value
                 })
             }).then(r => r.json()).then(data => {
-                output.querySelector('pre').textContent = data.output || data.message;
+                output.querySelector('pre').textContent = orderText(data);
                 if (data.success) {
                     loadSslStatus();
                     panelSay('success', t('ssl.generated'));
                     resetDnsChallenge();
+                } else {
+                    panelSay('danger', t('common.error', { message: data.message }));
                 }
             });
         }
@@ -7901,6 +7952,8 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
         .log-warning { color: #cca700; }
         .log-info { color: #3794ff; }
         .log-viewer { background: #1e1e1e; color: #d4d4d4; font-family: 'Consolas', monospace; font-size: 0.85rem; padding: 15px; border-radius: 8px; max-height: 500px; overflow-y: auto; }
+        /* Dark in both themes: its quieter text light, as in the dark theme */
+        .log-viewer .text-muted { color: #adb5bd !important; }
         /* Force-reset line-through wherever it comes from (Bootstrap, log html, etc) */
         .log-entry, .log-entry *, .log-viewer, .log-viewer * {
             text-decoration: none !important;
@@ -8228,7 +8281,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                 </div>
             </div>
 
-            <div class="card mb-4 mb-4 border-success">
+            <div class="card mb-4 border-success" id="report-card" tabindex="-1">
 """ + resource("pages/report-card.html") + """
                 <div class="card-body">
                     <p class="small text-muted mb-2">{{t:set.reportIntro.html}}</p>
@@ -10689,6 +10742,13 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                  message of a mailbox), or why not: the server says so, instead of letting people believe there is a
                  protection. The maximum size is a Postfix parameter. -->
             <div class="alert small" id="rlEnforcement" role="status" hidden></div>
+            <!-- The mailboxes stopped in the last 24 hours: a site sending through one of them lost those messages. -->
+            <div class="alert alert-danger small" id="rlRefused" role="status" hidden>
+                <p class="fw-bold mb-1"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>{{t:rl.refusedTitle}}</p>
+                <ul class="mb-2" id="rlRefusedList"></ul>
+                <p class="mb-1">{{t:rl.refusedWhat}}</p>
+                <p class="mb-0" id="rlRefusedAlerts"></p>
+            </div>
             <div id="rlMsg" role="status" aria-live="polite"></div>
 
             <div class="card mb-4">
@@ -10731,6 +10791,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     <small class="text-muted">{{t:rl.perMailboxHint}}</small>
                 </div>
                 <div class="card-body">
+                    <p class="small mb-3"><i class="fas fa-circle-info me-1" aria-hidden="true"></i>{{t:rl.sitesHint}}</p>
                     <div class="table-responsive">
                         <table class="table table-hover table-cards" aria-labelledby="limitsTitle">
                             <thead>
@@ -10777,7 +10838,8 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="limitHourly">{{t:rl.hourly}}</label>
-                        <input type="number" class="form-control" id="limitHourly" min="1" max="1000000" value="50">
+                        <input type="number" class="form-control" id="limitHourly" min="1" max="1000000" value="50" aria-describedby="limitSitesHint">
+                        <div class="form-text" id="limitSitesHint">{{t:rl.sitesHint}}</div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="limitDaily">{{t:rl.daily}}</label>
@@ -10836,6 +10898,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                     const top = Object.keys(usage).sort((a, b) => usage[b].day - usage[a].day).slice(0, 5);
                     document.getElementById('rlTopSenders').textContent = top.length
                         ? t('rl.topSenders', { list: top.map(u => u + ' (' + usage[u].day + ')').join(', ') }) : t('rl.noSending');
+                    showRefused(enf, data.limits || []);
                     const g = data.global || {};
                     document.getElementById('globalHourly').value = g.hourly || 50;
                     document.getElementById('globalDaily').value = g.daily || 500;
@@ -10857,7 +10920,9 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                             <td data-label="${escHtml(t('rl.colDaily'))}" class="text-center">${escHtml(limit.daily_limit)}</td>
                             <td data-label="${escHtml(t('rl.colRecipients'))}" class="text-center">${escHtml(limit.max_recipients)}</td>
                             <td data-label="${escHtml(t('rl.colSent'))}" class="text-center">${escHtml(t('rl.sentLine', {
-                                hour: (usage[String(limit.email).toLowerCase()] || {}).hour || 0, day: (usage[String(limit.email).toLowerCase()] || {}).day || 0 }))}</td>
+                                hour: (usage[String(limit.email).toLowerCase()] || {}).hour || 0, day: (usage[String(limit.email).toLowerCase()] || {}).day || 0 }))}${
+                                ((enf.refused || {})[String(limit.email).toLowerCase()] || {}).day
+                                    ? '<div class="small text-danger">' + escHtml(t('rl.refusedCell', { n: enf.refused[String(limit.email).toLowerCase()].day })) + '</div>' : ''}</td>
                             <td data-label="${escHtml(t('que.colState'))}" class="text-center">${limit.enabled
                                 ? '<span class="badge bg-success">' + escHtml(t('rl.active')) + '</span>'
                                 : '<span class="badge bg-secondary">' + escHtml(t('mbx.inactive')) + '</span>'}</td>
@@ -10876,6 +10941,41 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
             loadMailboxes();
         }
 
+        // The mailboxes stopped in the last 24 hours, each with the button that gives it a limit of its own (or opens
+        // the one it has), and whether the administrator is told by email.
+        function showRefused(enf, limits) {
+            const refused = enf.refused || {};
+            const who = Object.keys(refused).filter(u => refused[u].day > 0).sort((a, b) => refused[b].day - refused[a].day);
+            const box = document.getElementById('rlRefused');
+            box.hidden = !who.length;
+            const list = document.getElementById('rlRefusedList');
+            list.replaceChildren();
+            for (const u of who) {
+                const li = document.createElement('li');
+                li.className = 'mb-1';
+                li.append(t('rl.refusedLine', { mailbox: u, day: refused[u].day, hour: refused[u].hour, when: refused[u].last_human || '' }) + ' ');
+                const own = limits.find(l => String(l.email).toLowerCase() === u);
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'btn btn-sm btn-outline-danger ms-1';
+                b.textContent = own ? t('rl.editOf', { mailbox: u }) : t('rl.giveLimit', { mailbox: u });
+                b.addEventListener('click', () => own ? openLimitModal(own) : openLimitModal(null, u));
+                li.append(b);
+                list.append(li);
+            }
+            const alerts = document.getElementById('rlRefusedAlerts');
+            alerts.replaceChildren();
+            if (enf.alerts) alerts.textContent = t('rl.refusedAlerts');
+            else {
+                alerts.append(t('rl.refusedNoAlerts') + ' ');
+                const a = document.createElement('a');
+                a.href = '/settings#report-card';
+                a.className = 'alert-link';
+                a.textContent = t('rl.refusedNoAlertsLink');
+                alerts.append(a);
+            }
+        }
+
         function loadMailboxes() {
             fetch('/api/mailboxes')
                 .then(r => r.json())
@@ -10889,21 +10989,34 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                 .catch(() => {});
         }
 
-        function saveGlobalLimits() {
+        // Saved, the page reads the state again (before, it kept saying "not saved yet"). Mailboxes that these limits
+        // would have stopped are said first, and the limits saved only if confirmed.
+        function saveGlobalLimits(confirmed) {
             rlMsg('', '');
             rlPost({
                 action: 'save_global',
                 hourly: parseInt(document.getElementById('globalHourly').value, 10) || 0,
                 daily: parseInt(document.getElementById('globalDaily').value, 10) || 0,
-                max_size_mb: parseInt(document.getElementById('globalMaxSize').value, 10) || 0
-            }).then(data => {
+                max_size_mb: parseInt(document.getElementById('globalMaxSize').value, 10) || 0,
+                confirmed: confirmed === true
+            }).then(async data => {
+                if (!data.success && data.confirm) {
+                    if (await panelAsk({ title: t('gd.confirmTitle'), text: data.confirm, confirm: t('rl.confirmSave') })) saveGlobalLimits(true);
+                    return;
+                }
                 rlMsg(data.success ? (data.message || t('common.done')) : (data.error || t('common.unknownErrorCap')), data.success ? 'success' : 'danger');
+                if (data.success) loadRateLimits();
             }).catch(() => rlMsg(t('common.noAnswer'), 'danger'));
         }
 
-        function openLimitModal(limit) {
+        function openLimitModal(limit, mailbox) {
             const select = document.getElementById('limitMailbox');
             select.value = limit ? String(limit.target_id) : '';
+            // From a stopped mailbox: that mailbox already chosen
+            if (!limit && mailbox) {
+                const o = [...select.options].find(x => x.textContent.toLowerCase() === mailbox);
+                if (o) select.value = o.value;
+            }
             // The limit is tied to the mailbox: for another mailbox a new one is created
             select.disabled = !!limit;
             document.getElementById('limitHourly').value = limit ? limit.hourly_limit : 50;
@@ -12307,11 +12420,10 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
         .path-entry.directory { border-color: #0dcaf0; }
         .path-label { font-weight: 600; }
         .path-code { font-family: monospace; word-break: break-all; padding: 4px 8px; background: rgba(0,0,0,0.05); border-radius: 3px; user-select: all; }
-        .path-meta { font-size: 0.8rem; color: #6c757d; }
+        .path-meta { font-size: 0.8rem; color: var(--text-muted); }
         .path-desc { font-size: 0.85rem; }
         [data-theme="dark"] .path-entry { background: var(--table-stripe); color: var(--text-primary); }
         [data-theme="dark"] .path-code { background: rgba(255,255,255,0.05); color: var(--text-primary); }
-        [data-theme="dark"] .path-meta { color: var(--text-muted); }
         .copy-btn { cursor: pointer; padding: 2px 8px; font-size: 0.75rem; border: 1px solid #ced4da; background: white; border-radius: 3px; }
         .copy-btn:hover { background: #e9ecef; }
         [data-theme="dark"] .copy-btn { background: var(--bg-input); color: var(--text-primary); border-color: var(--border-color); }

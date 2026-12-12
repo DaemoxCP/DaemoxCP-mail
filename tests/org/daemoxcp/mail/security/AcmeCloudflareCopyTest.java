@@ -16,7 +16,9 @@ import java.time.Duration;
  *     left beside it; a second run has nothing to do;
  *  2. an account.conf that is a symbolic link, or a file with two names: left as it is (and its target untouched);
  *     no account.conf: nothing to do;
- *  3. the panel's code: after every acme.sh run that was given CF_Token, and at boot after AcmeUser.
+ *  3. acme's own account.conf changed as acme (sed run by acme), the rest byte for byte; a link planted there to a file
+ *     of root's: the file of root's untouched;
+ *  4. the panel's code: at boot, after AcmeUser, and acme.sh never gets the token any more.
  * As root on the TEST VM (owner nobody, in a temporary folder):
  *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeCloudflareCopyTest
  */
@@ -72,14 +74,39 @@ public class AcmeCloudflareCopyTest {
             check("no account.conf: nothing to do", AcmeCloudflareCopy.forget(dir.resolve("missing/account.conf")).outcome()
                     == AcmeCloudflareCopy.Outcome.NOTHING);
 
-            System.out.println("\n== 3. The panel's code");
+            System.out.println("\n== 3. acme's own file, changed as acme");
+            if (!AcmeUser.userExists()) {
+                System.out.println("  SKIPPED: no acme user (pkg install " + AcmeUser.PACKAGE + ")");
+            } else {
+                Path acmeHome = dir.resolve("acme-home");
+                Files.createDirectories(acmeHome);
+                Shell.run(Duration.ofSeconds(10), "chmod", "755", dir.toString());
+                Path own = acmeHome.resolve("account.conf");
+                Files.writeString(own, CONF);
+                Shell.run(Duration.ofSeconds(10), "chown", "-R", "acme:acme", acmeHome.toString());
+                r = AcmeCloudflareCopy.forgetAsAcme(own);
+                System.out.println("    -> " + r.outcome() + ": " + r.detail());
+                check("DONE, naming the keys and never their values", r.outcome() == AcmeCloudflareCopy.Outcome.DONE
+                        && r.detail().contains("SAVED_CF_Token") && !r.detail().contains("AbCdEf"));
+                check("every other line byte for byte, still acme's", Files.readString(own).equals(KEEP) && attrs(own).startsWith("acme:acme"));
+                check("a second run: nothing to do", AcmeCloudflareCopy.forgetAsAcme(own).outcome() == AcmeCloudflareCopy.Outcome.NOTHING);
+                Path rootsFile = dir.resolve("roots-file.conf");
+                Files.writeString(rootsFile, CONF);
+                Files.setPosixFilePermissions(rootsFile, PosixFilePermissions.fromString("rw-------"));
+                Files.delete(own);
+                Files.createSymbolicLink(own, rootsFile);
+                Shell.run(Duration.ofSeconds(10), "chown", "-h", "acme:acme", own.toString());
+                r = AcmeCloudflareCopy.forgetAsAcme(own);
+                check("a link planted to a file of root's: root's file untouched (" + r.outcome() + ")", Files.readString(rootsFile).equals(CONF)
+                        && Files.isSymbolicLink(own));
+            }
+
+            System.out.println("\n== 4. The panel's code");
             String manager = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/security/AcmeManager.java"));
-            int run = manager.indexOf("return AcmeUser.run(l, args, env);");
-            int after = manager.indexOf("if (env != null && env.containsKey(\"CF_Token\")) AcmeCloudflareCopy.afterRun(l);");
-            check("after every acme.sh run given CF_Token, in a finally", run > 0 && after > run
-                    && manager.substring(run, after).contains("} finally {"));
             int boot = manager.indexOf("AcmeUser.ensureAtBoot();");
             check("at boot, right after AcmeUser", boot > 0 && manager.indexOf("AcmeCloudflareCopy.ensureAtBoot();") > boot);
+            String sh = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/security/AcmeSh.java"));
+            check("acme.sh never gets the token: no CF_ variable in its environment", !sh.contains("CF_") && !manager.contains("CF_Token"));
         } finally {
             Shell.run(Duration.ofSeconds(30), "rm", "-rf", dir.toString());
         }

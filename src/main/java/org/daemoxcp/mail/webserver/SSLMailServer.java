@@ -318,7 +318,9 @@ public class SSLMailServer {
         context("/api/dkim", Access.api(DNS_VIEW, DNS_MANAGE).reading("domains_summary", "orphans_scan", "rotate_status", "schedule_get"),
                 this::handleApiDkim);
         context("/ssl", Access.page(DNS_VIEW), this::handleProtectedPage);
-        context("/api/ssl", Access.api(DNS_VIEW, DNS_MANAGE, Access.actions(DNS_VIEW, "get_auto_renewal_settings", "check_self_signed")), this::handleApiSsl);
+        // install_acme installs a package and registers an account: the system's, not the DNS's.
+        context("/api/ssl", Access.api(DNS_VIEW, DNS_MANAGE, Access.actions(DNS_VIEW, "get_auto_renewal_settings", "check_self_signed",
+                SYSTEM_MANAGE, "install_acme")), this::handleApiSsl);
         context("/cloudflare", Access.page(DNS_VIEW), this::handleProtectedPage);
         context("/api/cloudflare", Access.api(DNS_VIEW, DNS_MANAGE), this::handleApiCloudflare);
         context("/api/autodns", Access.api(DNS_VIEW, DNS_MANAGE, Access.actions(
@@ -5261,24 +5263,6 @@ public class SSLMailServer {
                             for (String k : outcome.keySet()) response.put(k, outcome.get(k));
                         }
                     }
-                    case "issue" -> {
-                        String domain = req.optString("domain", "");
-                        String mailHostname = req.optString("mail_hostname", "mail." + domain);
-                        String challengeType = req.optString("challenge_type", "http");
-                        String webroot = req.optString("webroot", "");
-
-                        if (domain.isEmpty()) {
-                            response.put("success", false);
-                            response.put("error", I18n.tr("server.domain.required"));
-                        } else {
-                            AcmeManager.CertificateResult result = acmeManager.issueCertificate(domain, mailHostname, challengeType, webroot);
-                            response.put("success", result.success);
-                            response.put("message", result.message);
-                            if (result.output != null) {
-                                response.put("output", result.output);
-                            }
-                        }
-                    }
                     case "renew" -> {
                         String mailHostname = req.optString("mail_hostname", "");
                         if (mailHostname.isEmpty()) {
@@ -5390,15 +5374,13 @@ public class SSLMailServer {
                     // ============== NEW SSL OPTIONS ==============
 
                     case "issue_http01" -> {
-                        // Let's Encrypt HTTP-01 (standalone, requires port 80)
+                        // Let's Encrypt HTTP-01: port 80 opened by the panel for the order
                         String hostname = req.optString("hostname", "");
                         if (hostname.isEmpty()) {
                             response.put("success", false);
                             response.put("error", I18n.tr("server.ssl.hostnameRequired"));
                         } else {
-                            // Extract domain from hostname
-                            String domain = hostname.replaceFirst("^[^.]+\\.", "");
-                            AcmeManager.CertificateResult result = acmeManager.issueCertificate(domain, hostname, "http", "");
+                            AcmeManager.CertificateResult result = acmeManager.issueHttp(hostname);
                             response.put("success", result.success);
                             response.put("message", result.message);
                             if (result.output != null) {
@@ -5420,12 +5402,9 @@ public class SSLMailServer {
                             AcmeManager.DnsChallengeResult result = acmeManager.generateDnsChallenge(hostname, forceRegenerate);
                             response.put("success", result.success);
                             response.put("message", result.message);
-                            if (result.txtDomain != null) {
-                                response.put("txt_domain", result.txtDomain);
-                            }
-                            if (result.txtValue != null) {
-                                response.put("txt_value", result.txtValue);
-                            }
+                            JSONArray records = new JSONArray();
+                            for (var t : result.records) records.put(new JSONObject().put("name", t.name()).put("value", t.value()));
+                            if (!records.isEmpty()) response.put("records", records);
                         }
                     }
 
@@ -11535,9 +11514,17 @@ public class SSLMailServer {
                     response.put("success", true);
                     response.put("limits", limits);
                     response.put("global", global);
-                    // Whether the limits apply, and how much each mailbox sent in the last hour and in the last 24
-                    // (SendingLimits).
-                    response.put("enforcement", org.daemoxcp.mail.system.SendingLimits.status());
+                    // Whether the limits apply, how much each mailbox sent in the last hour and in the last 24, and
+                    // which ones were stopped, with when the latest refusal was (SendingLimits).
+                    JSONObject enforcement = org.daemoxcp.mail.system.SendingLimits.status();
+                    JSONObject refusals = enforcement.optJSONObject("refused");
+                    if (refusals != null) for (String mailbox : refusals.keySet()) {
+                        JSONObject x = refusals.getJSONObject(mailbox);
+                        long last = x.optLong("last", 0);
+                        if (last > 0) x.put("last_human", humanizeDateTime(java.time.LocalDateTime.ofInstant(
+                                java.time.Instant.ofEpochSecond(last), java.time.ZoneId.systemDefault()).toString()));
+                    }
+                    response.put("enforcement", enforcement);
                 }
                 case "POST" -> {
                     String body = readRequestBodyWithLimit(exchange);
@@ -11588,6 +11575,20 @@ public class SSLMailServer {
                             if (problem != null) {
                                 response.put("success", false).put("error", problem);
                                 break;
+                            }
+                            // Mailboxes that sent more than these limits in the last hour or day, without a limit of
+                            // their own: said before saving, because a site sending through one of them would lose
+                            // its messages from the next one on. Saved only once confirmed.
+                            if (!req.optBoolean("confirmed", false)) {
+                                List<org.daemoxcp.mail.system.SendingLimits.Usage> stop = org.daemoxcp.mail.system.SendingLimits.wouldStop(hourly, daily);
+                                if (!stop.isEmpty()) {
+                                    // The first 10, and how many more: a list that stops without saying so hides some
+                                    String list = stop.stream().limit(10).map(u -> I18n.tr("server.rl.usageItem",
+                                            Map.of("mailbox", u.mailbox(), "hour", u.hour(), "day", u.day()))).collect(java.util.stream.Collectors.joining(", "));
+                                    if (stop.size() > 10) list += ", " + I18n.tr("server.rl.andMore", Map.of("n", stop.size() - 10));
+                                    response.put("success", false).put("confirm", I18n.tr("server.rl.wouldStop", Map.of("list", list)));
+                                    break;
+                                }
                             }
                             // The count of recipients per message is not in this form:
                             // the one already saved is kept instead of being silently reset.
