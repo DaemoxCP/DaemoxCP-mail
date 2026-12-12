@@ -144,6 +144,13 @@ public class SendingLimitsTest {
         check("over the hour or the day, without an active limit of its own, most in the day first (" + stop + ")",
                 stop.equals(List.of(new SendingLimits.Usage("noreply@site.test", 3, 40), new SendingLimits.Usage("off@example.test", 6, 6))));
         check("exactly at the limit: not stopped", SendingLimits.wouldStop(List.of(), Map.of("a@example.test", new int[]{5, 30}), 5, 30).isEmpty());
+        Map<String, int[]> ties = new java.util.HashMap<>();
+        ties.put("c@example.test", new int[]{6, 9});
+        ties.put("a@example.test", new int[]{6, 9});
+        ties.put("b@example.test", new int[]{8, 9});
+        check("the same in the day: more in the hour first, then by name (" + SendingLimits.wouldStop(List.of(), ties, 5, 30) + ")",
+                SendingLimits.wouldStop(List.of(), ties, 5, 30).stream().map(SendingLimits.Usage::mailbox).toList()
+                        .equals(List.of("b@example.test", "a@example.test", "c@example.test")));
 
         System.out.println("\n== The notice ==");
         for (String lang : List.of("en", "it")) {

@@ -3356,6 +3356,7 @@
   "server.rl.dailyBelowHourly": "Il limite giornaliero ({daily}) è più basso di quello orario ({hourly}): quello orario non si raggiungerebbe mai. Probabilmente non è ciò che vuoi.",
   "server.rl.wouldStop": "Con questi limiti globali sarebbero state fermate queste caselle: {list}. Se un sito manda la posta da una di queste (codici di accesso, avvisi), dalle prima un limite suo.",
   "server.rl.usageItem": "{mailbox} ({hour} nell'ultima ora, {day} in 24 ore)",
+  "server.rl.andMore": "e altre {n}",
   "server.rl.deleteFailed": "Non sono riuscito a eliminare il limite: forse non c'era più.",
   "server.rl.globalSaved": "Limiti globali salvati: {hourly} all'ora, {daily} al giorno.",
   "server.rl.mailboxSaved": "Limite della casella salvato.",

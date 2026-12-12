@@ -276,7 +276,13 @@ const READER_FILE = '/tmp/sending-limits-read-' + TOKEN + '.py';
         const use = ((await api('/api/ratelimits', 'GET')).enforcement.usage || {})[SENDER] || {};
         const item = fill('server.rl.usageItem', { mailbox: SENDER, hour: use.hour, day: use.day });
         check('the question says these limits would have stopped mailboxes (' + ask.slice(0, 80) + '...)', pattern('server.rl.wouldStop', {}).test(ask));
-        check('among them the sender, with what it sent: "' + item + '"', ask.includes(item));
+        // The question names the first 10 (most in the day, then in the hour, then by name) and says how many more:
+        // with earlier runs' mailboxes counted for 24 hours this run's sender can be past the tenth.
+        const more = (ask.match(new RegExp(esc(EN['server.rl.andMore']).replace('\\{n\\}', '(\\d+)'))) || [])[1];
+        const days = [...ask.matchAll(new RegExp(esc(EN['server.rl.usageItem']).replace('\\{mailbox\\}', '\\S+')
+            .replace('\\{hour\\}', '(?<hour>\\d+)').replace('\\{day\\}', '(?<day>\\d+)'), 'g'))].map(m => Number(m.groups.day));
+        check('among them the sender, with what it sent: "' + item + '"' + (more ? ', or the first 10 sent as much or more, and ' + more + ' more' : ''),
+            ask.includes(item) || (Number(more) >= 1 && days.length === 10 && days.every(d => d >= use.day)));
         check('the mailbox that sent 1 is not among them', !ask.includes(FREE));
         await page.click('#panelAskModal .modal-footer [data-bs-dismiss="modal"]');
         await page.waitForSelector('#panelAskModal', { state: 'hidden', timeout: 10000 });

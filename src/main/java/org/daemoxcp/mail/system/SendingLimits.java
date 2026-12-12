@@ -234,7 +234,8 @@ public final class SendingLimits {
 
     /**
      * The mailboxes these global limits would have stopped in the last hour or 24 hours: the ones without an
-     * active limit of their own (the global one is theirs) that sent more.
+     * active limit of their own (the global one is theirs) that sent more. Most in the day first, then most in the
+     * hour, then by name: the page names the first ones.
      */
     static List<Usage> wouldStop(List<MailDatabase.RateLimit> rows, Map<String, int[]> usage, int perHour, int perDay) {
         java.util.Set<String> own = new java.util.HashSet<>();
@@ -245,7 +246,8 @@ public final class SendingLimits {
         usage.forEach((u, n) -> {
             if (!own.contains(u) && (n[0] > perHour || n[1] > perDay)) out.add(new Usage(u, n[0], n[1]));
         });
-        out.sort((x, y) -> Integer.compare(y.day(), x.day()));
+        out.sort(java.util.Comparator.comparingInt(Usage::day).reversed().thenComparing(java.util.Comparator.comparingInt(Usage::hour).reversed())
+                .thenComparing(Usage::mailbox));
         return out;
     }
 

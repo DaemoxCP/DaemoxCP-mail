@@ -3356,6 +3356,7 @@
   "server.rl.dailyBelowHourly": "The daily limit ({daily}) is lower than the hourly one ({hourly}): the hourly one could never be reached. That is probably not what you want.",
   "server.rl.wouldStop": "With these global limits these mailboxes would have been stopped: {list}. If a site sends through one of them (sign-in codes, notices), give it a limit of its own first.",
   "server.rl.usageItem": "{mailbox} ({hour} in the last hour, {day} in 24 hours)",
+  "server.rl.andMore": "and {n} more",
   "server.rl.deleteFailed": "Could not delete the limit: it may have been gone already.",
   "server.rl.globalSaved": "Global limits saved: {hourly} per hour, {daily} per day.",
   "server.rl.mailboxSaved": "Mailbox limit saved.",

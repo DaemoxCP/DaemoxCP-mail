@@ -11558,8 +11558,10 @@ public class SSLMailServer {
                             if (!req.optBoolean("confirmed", false)) {
                                 List<org.daemoxcp.mail.system.SendingLimits.Usage> stop = org.daemoxcp.mail.system.SendingLimits.wouldStop(hourly, daily);
                                 if (!stop.isEmpty()) {
+                                    // The first 10, and how many more: a list that stops without saying so hides some
                                     String list = stop.stream().limit(10).map(u -> I18n.tr("server.rl.usageItem",
                                             Map.of("mailbox", u.mailbox(), "hour", u.hour(), "day", u.day()))).collect(java.util.stream.Collectors.joining(", "));
+                                    if (stop.size() > 10) list += ", " + I18n.tr("server.rl.andMore", Map.of("n", stop.size() - 10));
                                     response.put("success", false).put("confirm", I18n.tr("server.rl.wouldStop", Map.of("list", list)));
                                     break;
                                 }
