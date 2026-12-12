@@ -5257,19 +5257,14 @@ public class PanelContent {
         function toggleTzDiag() {
             const body = document.getElementById('tzDiagBody');
             const isOpen = !body.classList.contains('d-none');
-            if (isOpen) {
-                body.classList.add('d-none');
-            } else {
-                body.classList.remove('d-none');
-                loadTzDiag();
-            }
+            body.classList.toggle('d-none', isOpen);
+            document.getElementById('tzDiagToggle').setAttribute('aria-expanded', String(!isOpen));
+            if (!isOpen) loadTzDiag();
         }
 
         function loadTzDiag() {
             const badge = document.getElementById('tzDiagStatusBadge');
             const table = document.getElementById('tzDiagTable');
-            const logEl = document.getElementById('tzDiagLog');
-            if (logEl) logEl.innerHTML = '';
             badge.innerHTML = '<span class="badge bg-light text-dark"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('dns.checking')) + '</span>';
             table.innerHTML = '<div class="text-muted small"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('common.loading')) + '</div>';
 
@@ -5285,7 +5280,7 @@ public class PanelContent {
             const badge = document.getElementById('tzDiagStatusBadge');
             const table = document.getElementById('tzDiagTable');
 
-            // Badge nell'header
+            // The badge in the card's header
             const alignment = data.alignment || 'UNKNOWN';
             if (alignment === 'OK') {
                 badge.innerHTML = '<span class="badge bg-success"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + escHtml(t('dns.tzAligned')) + '</span>';
@@ -5296,7 +5291,7 @@ public class PanelContent {
                 badge.innerHTML = '<span class="badge bg-secondary">?</span>';
             }
 
-            // Tabella
+            // The table
             let html = '<table class="table table-sm align-middle mb-0">';
             html += '<thead><tr><th scope="col">' + escHtml(t('dns.tzSource')) + '</th><th scope="col">' + escHtml(t('dns.tzTimestamp')) + '</th><th scope="col">' + escHtml(t('dns.tzZone')) + '</th></tr></thead><tbody>';
 
@@ -5344,42 +5339,6 @@ public class PanelContent {
             }
 
             table.innerHTML = html;
-        }
-
-        async function tzSyncToSystem() {
-            if (!await panelConfirm(t('dns.tzConfirmSync'))) return;
-            tzPerformAction({ action: 'sync_to_system' });
-        }
-
-        function tzSetManual() {
-            const v = document.getElementById('tzManualValue').value.trim();
-            if (!v) { panelSay('warning', t('dns.tzNeedValue')); return; }
-            tzPerformAction({ action: 'set', value: v });
-        }
-
-        function tzPerformAction(payload) {
-            const logEl = document.getElementById('tzDiagLog');
-            logEl.innerHTML = '<div class="text-muted"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('dns.running')) + '</div>';
-            fetch('/api/timezone-diag', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            }).then(r => r.json()).then(data => {
-                let html = '';
-                if (data.log) {
-                    html += '<pre class="bg-light p-2 rounded small mb-2" data-style="white-space:pre-wrap">' + escapeHtmlCf(data.log) + '</pre>';
-                }
-                if (data.success) {
-                    html = '<div class="alert alert-success py-2 mb-2"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + escHtml(t('dns.tzDone')) + ' <code>' + escapeHtmlCf(data.desired_value || '') + '</code></div>' + html;
-                } else {
-                    html = '<div class="alert alert-danger py-2 mb-2"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(t('common.error', { message: data.error || t('common.unknownError') })) + '</div>' + html;
-                }
-                logEl.innerHTML = html;
-                // Update the displayed data
-                renderTzDiag(data);
-            }).catch(e => {
-                logEl.innerHTML = '<div class="alert alert-danger py-2 mb-0">' + escHtml(t('common.networkError', { message: e.message })) + '</div>';
-            });
         }
 
         // Load the diagnostics state right away (even if the body is collapsed,
@@ -6801,10 +6760,13 @@ public class PanelContent {
                     <p class="text-muted small mb-0">{{t:dns.blHint}}</p>
                 </div>
             </div>
-            <!-- Server time diagnostics (timezone) -->
+            <!-- Server clock diagnostics -->
             <div class="card mt-4">
-                <div class="card-header d-flex justify-content-between align-items-center" data-style="cursor:pointer" data-on-click="toggleTzDiag()">
-                    <span><i class="fas fa-clock me-2" aria-hidden="true"></i>{{t:dns.tzTitle}}</span>
+                <div class="card-header d-flex justify-content-between align-items-center gap-2">
+                    <button type="button" class="btn btn-link p-0 text-start text-reset text-decoration-none" id="tzDiagToggle"
+                            aria-expanded="false" aria-controls="tzDiagBody" data-on-click="toggleTzDiag()">
+                        <i class="fas fa-clock me-2" aria-hidden="true"></i>{{t:dns.tzTitle}}
+                    </button>
                     <span id="tzDiagStatusBadge"><span class="badge bg-secondary"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:dns.checking}}</span></span>
                 </div>
                 <div class="card-body d-none" id="tzDiagBody">
@@ -6812,15 +6774,9 @@ public class PanelContent {
                     <div id="tzDiagTable">
                         <div class="text-muted small"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:common.loading}}</div>
                     </div>
-                    <div class="mt-3 d-flex gap-2 flex-wrap">
-                        <button class="btn btn-success btn-sm" data-on-click="tzSyncToSystem()"><i class="fas fa-magic me-1" aria-hidden="true"></i>{{t:dns.tzSync}}</button>
-                        <div class="input-group input-group-sm" data-style="width:auto">
-                            <input type="text" class="form-control form-control-sm" id="tzManualValue" placeholder="{{t:dns.tzManualPh}}" aria-label="{{t:dns.tzManual}}" data-style="width:200px">
-                            <button class="btn btn-outline-secondary btn-sm" data-on-click="tzSetManual()"><i class="fas fa-cog me-1" aria-hidden="true"></i>{{t:dns.tzManual}}</button>
-                        </div>
-                        <button class="btn btn-outline-secondary btn-sm" data-on-click="loadTzDiag()"><i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:dns.tzRecheck}}</button>
+                    <div class="mt-3">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-on-click="loadTzDiag()"><i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:dns.tzRecheck}}</button>
                     </div>
-                    <div id="tzDiagLog" class="mt-2 small"></div>
                 </div>
             </div>
         </div>

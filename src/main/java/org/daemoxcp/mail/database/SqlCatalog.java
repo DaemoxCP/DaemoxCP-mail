@@ -383,6 +383,35 @@ public final class SqlCatalog {
     /** MailDatabase.ensureThemeColumn */
     public static final String MAIL_ENSURE_THEME_COLUMN_2 = "ALTER TABLE panel_admin ADD COLUMN theme VARCHAR(10) DEFAULT 'auto'";
 
+    /** UtcSession.migrate: MySQL's global time zone, the one the sessions of earlier versions had */
+    public static final String UTC_SESSION_GLOBAL_ZONE = "SELECT @@global.time_zone, CONVERT_TZ('2000-01-01 00:00:00', '+00:00', @@global.time_zone),"
+            + " CONVERT_TZ('2000-07-01 00:00:00', '+00:00', @@global.time_zone), @@session.time_zone";
+
+    /** UtcSession.migrate: a date of the mailbox's password copy written by an earlier version, moved back */
+    public static final String UTC_SESSION_MOVE_PASSWORD_ENCRYPTED_AT = "UPDATE mailboxes"
+            + " SET password_encrypted_at = CONVERT_TZ(password_encrypted_at, '+00:00', @@global.time_zone)"
+            + " WHERE password_encrypted_at < ? AND CONVERT_TZ(password_encrypted_at, '+00:00', @@global.time_zone) IS NOT NULL";
+
+    /** UtcSession.migrate */
+    public static final String UTC_SESSION_MOVE_DKIM_ROTATION_STARTED_AT = "UPDATE domains"
+            + " SET dkim_rotation_started_at = CONVERT_TZ(dkim_rotation_started_at, '+00:00', @@global.time_zone)"
+            + " WHERE dkim_rotation_started_at < ? AND CONVERT_TZ(dkim_rotation_started_at, '+00:00', @@global.time_zone) IS NOT NULL";
+
+    /** UtcSession.migrate */
+    public static final String UTC_SESSION_MOVE_DKIM_ROTATION_ACTIVATED_AT = "UPDATE domains"
+            + " SET dkim_rotation_activated_at = CONVERT_TZ(dkim_rotation_activated_at, '+00:00', @@global.time_zone)"
+            + " WHERE dkim_rotation_activated_at < ? AND CONVERT_TZ(dkim_rotation_activated_at, '+00:00', @@global.time_zone) IS NOT NULL";
+
+    /** UtcSession.migrate */
+    public static final String UTC_SESSION_MOVE_DKIM_LAST_ROTATION_AT = "UPDATE domains"
+            + " SET dkim_last_rotation_at = CONVERT_TZ(dkim_last_rotation_at, '+00:00', @@global.time_zone)"
+            + " WHERE dkim_last_rotation_at < ? AND CONVERT_TZ(dkim_last_rotation_at, '+00:00', @@global.time_zone) IS NOT NULL";
+
+    /** UtcSession.migrate */
+    public static final String UTC_SESSION_MOVE_DKIM_HISTORY_OCCURRED_AT = "UPDATE dkim_rotation_history"
+            + " SET occurred_at = CONVERT_TZ(occurred_at, '+00:00', @@global.time_zone)"
+            + " WHERE occurred_at < ? AND CONVERT_TZ(occurred_at, '+00:00', @@global.time_zone) IS NOT NULL";
+
     /** MailDatabase.getSetting */
     public static final String MAIL_GET_SETTING = "SELECT setting_value FROM panel_settings WHERE setting_key = ?";
 
@@ -866,12 +895,6 @@ public final class SqlCatalog {
 
     /** WebSessions.count */
     public static final String SESSION_COUNT = "SELECT COUNT(*) FROM panel_sessions WHERE expires_at > ? AND last_seen_at > ?";
-
-    /** SSLMailServer.handleApiTimezoneDiag */
-    public static final String SERVER_HANDLE_API_TIMEZONE_DIAG = "SET GLOBAL time_zone = ?";
-
-    /** SSLMailServer.handleApiTimezoneDiag */
-    public static final String SERVER_HANDLE_API_TIMEZONE_DIAG_2 = "SET SESSION time_zone = ?";
 
     /** SSLMailServer.fillTimezoneDiagnostics */
     public static final String SERVER_FILL_TIMEZONE_DIAGNOSTICS = "SELECT @@global.time_zone, @@session.time_zone, NOW(), UTC_TIMESTAMP(), @@system_time_zone, UNIX_TIMESTAMP() AS unix_ts";
@@ -2459,7 +2482,7 @@ public final class SqlCatalog {
     // In SQL an identifier is not a parameter: the users' previous names are here, in the text of the statements, and
     // they are the only previous names in the code (the other migrations read them from legacy-names.json). The
     // previous database's name is not here: the tables are moved with the connection opened on it
-    // (RENAME TABLE tabella TO daemoxcp_mail.tabella).
+    // (RENAME TABLE a_table TO daemoxcp_mail.a_table).
 
     /** MysqlRename: the two databases, if they exist, with character set and collation */
     public static final String RENAME_SCHEMAS = "SELECT schema_name, default_character_set_name, default_collation_name FROM information_schema.schemata WHERE schema_name IN (?, ?)";

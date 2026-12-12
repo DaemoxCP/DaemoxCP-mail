@@ -94,15 +94,54 @@ public final class CatalogGuard {
     }
 
     public static Connection open(String url) throws SQLException {
-        return guard(DriverManager.getConnection(url));
+        return guard(driver(url, new Properties()));
     }
 
     public static Connection open(String url, String user, String password) throws SQLException {
-        return guard(DriverManager.getConnection(url, user, password));
+        return guard(driver(url, credentials(user, password)));
     }
 
     public static Connection open(String url, Properties properties) throws SQLException {
-        return guard(DriverManager.getConnection(url, properties));
+        return guard(driver(url, properties));
+    }
+
+    /**
+     * The one way to the driver, for the guarded connections and the web part's (openRoutines): every one with its
+     * session in UTC ({@link #utcSession}), none forgotten by an opener of its own.
+     */
+    private static Connection driver(String url, Properties properties) throws SQLException {
+        return DriverManager.getConnection(utcSession(url), properties);
+    }
+
+    /** User and password as DriverManager.getConnection(url, user, password) passes them: a null one is left out. */
+    private static Properties credentials(String user, String password) {
+        Properties p = new Properties();
+        if (user != null) p.put("user", user);
+        if (password != null) p.put("password", password);
+        return p;
+    }
+
+    /** The time zone options of a MySQL URL, which {@link #utcSession} replaces with its own. */
+    private static final java.util.regex.Pattern TIME_ZONE_OPTION =
+            java.util.regex.Pattern.compile("(?i)^(serverTimezone|connectionTimeZone|forceConnectionTimeZoneToSession)=.*");
+
+    /**
+     * Every MySQL connection of the panel in UTC (r13): the driver's time zone UTC and MySQL's session too. Until
+     * 12/12/2026 the URLs said only serverTimezone=UTC: the driver took MySQL's dates for UTC, while the session stayed
+     * in the server's zone (SYSTEM, Europe/Rome), so a date MySQL wrote itself (a column's DEFAULT CURRENT_TIMESTAMP,
+     * NOW()) reached the pages an hour later than it was (two in summer), and a date the panel wrote went into MySQL an
+     * hour earlier than it was (UtcSession moves those back once). With forceConnectionTimeZoneToSession the driver sets
+     * the session to +00:00 at every connection, also the ones autoReconnect opens again (measured on the VM). Any time
+     * zone option of the URL is dropped: UTC only. Not a MySQL URL (SQLite): as it is. Pure.
+     */
+    static String utcSession(String url) {
+        if (url == null || !url.startsWith("jdbc:mysql:")) return url;
+        int q = url.indexOf('?');
+        StringBuilder b = new StringBuilder(q < 0 ? url : url.substring(0, q)).append('?');
+        if (q >= 0)
+            for (String option : url.substring(q + 1).split("&"))
+                if (!option.isEmpty() && !TIME_ZONE_OPTION.matcher(option).matches()) b.append(option).append('&');
+        return b.append("connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true").toString();
     }
 
     // ===================== The web part with its own MySQL user: procedures only =====================
@@ -133,7 +172,7 @@ public final class CatalogGuard {
      * same columns, a write the rows touched and, if it is an insert, the new key (getGeneratedKeys).
      */
     public static Connection openRoutines(String url, String user, String password) throws SQLException {
-        Connection raw = DriverManager.getConnection(url, user, password);
+        Connection raw = driver(url, credentials(user, password));
         if (raw == null) return null;
         return (Connection) Proxy.newProxyInstance(CatalogGuard.class.getClassLoader(),
                 new Class<?>[]{Connection.class}, new RoutineConnectionHandler(raw));

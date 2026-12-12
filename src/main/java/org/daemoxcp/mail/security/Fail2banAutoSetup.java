@@ -92,7 +92,7 @@ public final class Fail2banAutoSetup {
                 LOGGER.info("[Fail2banAutoSetup] Created " + Fail2banManager.PERMABAN_FILE);
             }
 
-            // 2. Anchor / tabella in pf.conf
+            // 2. The anchor and the table in pf.conf
             Path pfConf = Paths.get("/etc/pf.conf");
             if (Files.exists(pfConf)) {
                 String content = Files.readString(pfConf, java.nio.charset.StandardCharsets.UTF_8);

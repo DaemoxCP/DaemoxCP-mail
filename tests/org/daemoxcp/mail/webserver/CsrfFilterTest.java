@@ -23,8 +23,8 @@ import java.util.concurrent.Executors;
  * server, over HTTPS, with a session like the login one and the test MySQL.
  *
  * Twenty-five authenticated routes accepted POST without asking for the token. The probe is
- * /api/timezone-diag, one of them, with a request the handler refuses without touching anything
- * ("set" with an empty value): without the token 403, with the X-CSRF-Token header or the
+ * /api/postfix-aliases-health, one of them, with a request the handler refuses without touching anything
+ * (an action it does not have): without the token 403, with the X-CSRF-Token header or the
  * csrf_token field it reaches the handler, and the body read to look for the token is still
  * there for the handler. A wrong header 403 even with a right body token. Without a session the
  * handler answers (401). GET untouched. The routes used before logging in are not blocked.
@@ -117,30 +117,34 @@ public class CsrfFilterTest {
         }}, new SecureRandom());
         http = HttpClient.newBuilder().sslContext(trustAll).build();
 
-        String probe = "{\"action\":\"set\",\"value\":\"\"}";
-        String probeWithToken = "{\"action\":\"set\",\"value\":\"\",\"csrf_token\":\"" + csrf + "\"}";
+        // Until 12/12/2026 the probe was /api/timezone-diag with "set" and an empty value; that route only reads now
+        String route = "/api/postfix-aliases-health";
+        String probe = "{\"action\":\"probe\"}";
+        String probeWithToken = "{\"action\":\"probe\",\"csrf_token\":\"" + csrf + "\"}";
         try {
             System.out.println("\n== A route that never asked for the token ==");
-            HttpResponse<String> none = send("POST", "/api/timezone-diag", probe, cookie, null);
+            HttpResponse<String> none = send("POST", route, probe, cookie, null);
             check("without the token: 403, with the message in the request language", none.statusCode() == 403
                     && none.body().contains("The page has expired"));
-            check("a wrong header: 403", send("POST", "/api/timezone-diag", probe, cookie, "wrong").statusCode() == 403);
+            check("a wrong header: 403", send("POST", route, probe, cookie, "wrong").statusCode() == 403);
             check("a wrong header wins over a right body token: 403",
-                    send("POST", "/api/timezone-diag", probeWithToken, cookie, "wrong").statusCode() == 403);
-            check("a wrong body token: 403", send("POST", "/api/timezone-diag",
-                    "{\"action\":\"set\",\"value\":\"\",\"csrf_token\":\"wrong\"}", cookie, null).statusCode() == 403);
-            check("a body that is not JSON: 403", send("POST", "/api/timezone-diag", "not json", cookie, null).statusCode() == 403);
+                    send("POST", route, probeWithToken, cookie, "wrong").statusCode() == 403);
+            check("a wrong body token: 403", send("POST", route,
+                    "{\"action\":\"probe\",\"csrf_token\":\"wrong\"}", cookie, null).statusCode() == 403);
+            check("a body that is not JSON: 403", send("POST", route, "not json", cookie, null).statusCode() == 403);
             check("every refusal in the audit log (5 x CSRF_FAILURE)", waitForCount(audit, "CSRF_FAILURE", 5));
 
-            HttpResponse<String> header = send("POST", "/api/timezone-diag", probe, cookie, csrf);
+            HttpResponse<String> header = send("POST", route, probe, cookie, csrf);
             check("with the X-CSRF-Token header: the handler answers (" + header.statusCode() + ")", header.statusCode() == 200
                     && header.body().contains("\"success\":false"));
-            HttpResponse<String> body = send("POST", "/api/timezone-diag", probeWithToken, cookie, null);
+            HttpResponse<String> body = send("POST", route, probeWithToken, cookie, null);
             check("with csrf_token in the body: the handler answers, and it read the same body",
                     body.statusCode() == 200 && body.body().equals(header.body()));
 
             System.out.println("\n== What the filter leaves alone ==");
-            check("without a session: the handler's 401", send("POST", "/api/timezone-diag", probe, null, null).statusCode() == 401);
+            check("without a session: the handler's 401", send("POST", route, probe, null, null).statusCode() == 401);
+            check("POST to /api/timezone-diag, with the token: refused by the handler (405), it only reads now",
+                    send("POST", "/api/timezone-diag", "{\"action\":\"sync_to_system\"}", cookie, csrf).statusCode() == 405);
             check("GET: untouched", send("GET", "/api/timezone-diag", null, cookie, null).statusCode() == 200);
             int before = Files.exists(audit) ? Files.readString(audit).split("CSRF_FAILURE", -1).length - 1 : 0;
             // The login route checks the token of the login page itself, tied to the pre-login cookie.

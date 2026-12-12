@@ -324,16 +324,25 @@ public final class PeriodicReport {
      * for that address ends up. A check that looks at half of the things does not say
      * "I don't know": it says "free", and that is much worse.
      */
+    /**
+     * When a mailbox or alias was made, as the report writes its dates: "12 December 2026 at 19:15 CET", in the server's
+     * time zone and the page's language. Before it was the raw Timestamp, "2026-12-12 20:15:43.0", an hour late too
+     * until the MySQL sessions were in UTC (UtcSession).
+     */
+    static String createdText(java.sql.Timestamp created) {
+        return created == null ? "" : PanelMail.longDateTime(I18n.current(), created.toInstant().atZone(ZoneId.systemDefault()));
+    }
+
     private static JSONObject busy(org.daemoxcp.mail.database.MailDatabase.Domain dom, String address)
             throws Exception {
         for (var m : Main.mailDatabase.getMailboxes(dom.id))
             if (m.email != null && m.email.equalsIgnoreCase(address))
                 return new JSONObject().put("type", "mailbox").put("name", m.name == null ? "" : m.name)
-                        .put("created", m.createdAt == null ? "" : m.createdAt.toString());
+                        .put("created", createdText(m.createdAt));
         for (var a : Main.mailDatabase.getAliases(dom.id))
             if (a.source != null && a.source.equalsIgnoreCase(address))
                 return new JSONObject().put("type", "alias").put("destination", a.destination == null ? "" : a.destination)
-                        .put("created", a.createdAt == null ? "" : a.createdAt.toString());
+                        .put("created", createdText(a.createdAt));
         return null;
     }
 

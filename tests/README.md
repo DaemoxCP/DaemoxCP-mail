@@ -1886,6 +1886,22 @@ With the test MySQL and `-Dmysql.root=yes` its part 5 ends by dropping `'daemoxc
 other MySQL tests sign in with: in a series, run it last (on 18/11/2026 the tests after it all said "connected to
 MySQL as the panel user: FAILED").
 
+**UtcSessionTest** — the panel's MySQL sessions in UTC (CatalogGuard.utcSession, UtcSession, 12/12/2026). Found on
+the upgrade VM: every URL said `serverTimezone=UTC` while the session stayed in MySQL's zone (`SYSTEM`, Europe/Rome),
+so the dates MySQL writes read an hour late in the pages and the dates the panel writes went in an hour early. Pure
+part: every MySQL URL gets `connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true` and loses its other time
+zone options, SQLite's stay as they are; a zone is UTC all year only when winter and summer both give midnight; in the
+sources the panel calls DriverManager in one place, the guard's, with the UTC session (the web part's openRoutines
+too). With
+`-De2e.vm=yes`, on the suite's test MySQL as its root (`-Dmysql.port`; without it, the server's MySQL as root), in a
+database of its own (`e2e_utc_session`, dropped at the end): a
+connection of before writes winter and summer dates as the panel did, the bug shown as it was, the guard's connections
+at `+00:00` (with its URL also after a killed connection comes back), a session not in UTC refused, UtcSession moving the six dates
+of before through the catalog and leaving the one written after the start, the mark saved, a second run that moves
+nothing.
+
+    java $P -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.database.UtcSessionTest
+
 **WebRoutinesTest** — the web part's own MySQL user, on the test MySQL as
 its root. The migration (WebDbAccess): the locked owner of the procedures, the 40 procedures, the web
 user with EXECUTE on its 39 and nothing else, the role permissions, its password in the web's secrets
@@ -2030,11 +2046,12 @@ everything as root), the root part killed with -9 (the next start stops the web 
 
 **CsrfFilterTest** — the CSRF token checked once for all the routes (the filter of
 SSLMailServer.context), on the real server. Twenty-five authenticated routes accepted POST without
-asking for it; the probe is one of them, /api/timezone-diag, with a request the handler refuses
-without touching anything: without a token 403, with the X-CSRF-Token header or with the csrf_token
+asking for it; the probe is one of them, /api/postfix-aliases-health, with an action the handler
+does not have, refused without touching anything: without a token 403, with the X-CSRF-Token header or with the csrf_token
 field it reaches the handler, which reads the same body; a wrong header wins over a right token in
 the body; without a session the handler answers (401); GET and the routes used before signing in
-are not touched; every refusal in the audit log.
+are not touched; every refusal in the audit log. A POST to /api/timezone-diag, with the token, is
+refused by the handler (405): since 12/12/2026 it only reads the clocks.
 
 **english-pages-browser-test.js** — the translated pages in Chromium, IN ENGLISH, with a simulated
 server that answers every API plausibly (and in English). For every page: the scripts run without
