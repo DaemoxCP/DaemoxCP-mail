@@ -92,8 +92,10 @@ public class AcmeManagerPebbleTest {
         int keepPort = AcmeDns.port, keepChallenge = AcmeUser.Challenge.port;
         AcmeDns.TxtQuestion keepTxt = AcmeDns.txt;
         AcmeDns.NsQuestion keepNs = AcmeDns.ns;
+        Path keepLogConf = AcmeLog.conf, keepLogPackage = AcmeLog.packageConf;
         FakeCloudflare cf = null;
         try {
+            photographAcmeHome();
             cleanAcmeHome("before");
             startBench();
             cf = new FakeCloudflare();
@@ -120,7 +122,12 @@ public class AcmeManagerPebbleTest {
                 return new ArrayList<>(ANSWER);
             };
             m.accounts = () -> new ArrayList<>(ACCOUNTS);
+            // acme.sh's log rotation written in a folder of the test's, never the server's newsyslog folder
+            AcmeLog.conf = base.resolve("daemoxcp-mail-acme.conf");
+            AcmeLog.packageConf = base.resolve("acme.sh.conf");
+            Files.copy(Path.of("/usr/local/etc/newsyslog.conf.d/acme.sh.conf.sample"), AcmeLog.packageConf);
 
+            install(m);
             http(m);
             refusedByServices(m);
             cloudflare(m, cf);
@@ -138,13 +145,36 @@ public class AcmeManagerPebbleTest {
             MailCertificate.dir = keepDir; MailCertificate.previous = keepPrev; MailCertificate.systemRoots = keepRoots;
             AcmeDns.waitFor = keepWait; AcmeDns.every = keepEvery; AcmeManager.manualWait = keepManual;
             AcmeDns.port = keepPort; AcmeUser.Challenge.port = keepChallenge; AcmeDns.txt = keepTxt; AcmeDns.ns = keepNs;
+            AcmeLog.conf = keepLogConf; AcmeLog.packageConf = keepLogPackage;
             cleanAcmeHome("afterwards");
+            putBackAcmeHome();
             Shell.run(Duration.ofSeconds(60), "rm", "-rf", base.toString());
         }
         check("acme runs nothing any more", Shell.run(T, "pgrep", "-U", AcmeSh.USER).outputTrim().isEmpty());
         check("port 80 of the test closed", !inUse(5002));
         System.out.println(failed == 0 ? "\nALL OK" : "\nFAILED: " + failed);
         if (failed > 0) System.exit(1);
+    }
+
+    // ===================== 0. installing acme.sh =====================
+
+    static void install(AcmeManager m) throws Exception {
+        System.out.println("== 0. Installing acme.sh from the page");
+        int logs = logCount();
+        AcmeManager.InstallResult bad = m.installAcme("not an address");
+        check("a wrong address: refused, nothing run (" + bad.message + ")", !bad.success && bad.message.equals(I18n.tr("server.acme.badEmail"))
+                && logCount() == logs && SETTINGS.get(AcmeManager.SETTING_EMAIL).isEmpty());
+        newAccount();
+        check("  no account at the server the panel uses yet", !m.hasAccount());
+        AcmeManager.InstallResult r = m.installAcme("admin@bench.test");
+        System.out.println("  (" + r.message + ")");
+        check("the package there, the account registered at the server the panel uses, said", r.success
+                && r.message.equals(I18n.tr("server.acme.installed")) && m.hasAccount() && r.output.contains("acme.sh registered the account"));
+        check("  the address kept for the orders", "admin@bench.test".equals(SETTINGS.get(AcmeManager.SETTING_EMAIL)));
+        check("  acme.sh's log rotated from now on (the panel's newsyslog file)", AcmeLog.text().equals(Files.readString(AcmeLog.conf)));
+        check("  acme.sh's output in the ACME log", logCount() == logs + 1);
+        check("  acme.sh still in acme's hands, nothing in root's home", !Files.exists(Path.of("/root/.acme.sh"))
+                && AcmeUser.layout() != null && AcmeUser.layout().asAcme());
     }
 
     // ===================== 1. port 80 =====================
@@ -511,6 +541,37 @@ public class AcmeManagerPebbleTest {
      * acme.sh's account at Pebble removed (as acme): the next order registers a new one, with no validation to reuse, so
      * it asks for a record for every name. Pebble reuses a valid one 1 time in 100 even with PEBBLE_AUTHZREUSE=0.
      */
+    // acme's home as it was before the test: its entries, account.conf byte for byte (acme.sh adds lines to it at its
+    // first run), and acme.sh's own log cut back to its length (acme.sh only appends to it).
+    static final String KEEP_CONF = "account.conf.test-keep";
+    static final List<String> ACME_HOME_BEFORE = new ArrayList<>();
+    static String acmeConfBefore, acmeLogSize;
+
+    static void photographAcmeHome() {
+        Path home = AcmeSh.acmeHome(), conf = home.resolve("account.conf"), keep = home.resolve(KEEP_CONF);
+        // A copy left by a run that was stopped: it is the original, back first.
+        if (acme("/bin/test", "-f", keep.toString()).ok()) acme("/bin/mv", "-f", keep.toString(), conf.toString());
+        ACME_HOME_BEFORE.clear();
+        for (String n : acme("/bin/ls", "-A", home.toString()).output().split("\n")) if (!n.isBlank()) ACME_HOME_BEFORE.add(n.strip());
+        acmeConfBefore = acme("/sbin/sha256", "-q", conf.toString()).output().strip();
+        acmeLogSize = acme("/usr/bin/stat", "-f", "%z", AcmeLog.LOG).output().strip();
+        check("acme's home photographed (" + ACME_HOME_BEFORE.size() + " entries)", !ACME_HOME_BEFORE.isEmpty()
+                && acme("/bin/cp", "-p", conf.toString(), keep.toString()).ok());
+    }
+
+    static void putBackAcmeHome() {
+        Path home = AcmeSh.acmeHome(), conf = home.resolve("account.conf"), keep = home.resolve(KEEP_CONF);
+        acme("/bin/mv", "-f", keep.toString(), conf.toString());
+        for (String n : acme("/bin/ls", "-A", home.toString()).output().split("\n"))
+            if (!n.isBlank() && !ACME_HOME_BEFORE.contains(n.strip())) acme("/bin/rm", "-rf", home.resolve(n.strip()).toString());
+        if (acmeLogSize != null && acmeLogSize.matches("[0-9]+")) acme("/usr/bin/truncate", "-s", acmeLogSize, AcmeLog.LOG);
+        List<String> now = new ArrayList<>();
+        for (String n : acme("/bin/ls", "-A", home.toString()).output().split("\n")) if (!n.isBlank()) now.add(n.strip());
+        check("acme's home as it was: the same entries, account.conf byte for byte, acme.sh's log its length again",
+                now.equals(ACME_HOME_BEFORE) && acme("/sbin/sha256", "-q", conf.toString()).output().strip().equals(acmeConfBefore)
+                        && acme("/usr/bin/stat", "-f", "%z", AcmeLog.LOG).output().strip().equals(acmeLogSize));
+    }
+
     static void newAccount() {
         acme("/bin/rm", "-rf", AcmeSh.acmeHome().resolve("ca/localhost").toString());
     }

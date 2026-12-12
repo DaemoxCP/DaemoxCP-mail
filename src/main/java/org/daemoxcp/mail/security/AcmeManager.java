@@ -152,6 +152,8 @@ public class AcmeManager {
             // First, on servers installed earlier: away from /root/.acme.sh (AcmeUser). Here and not in the rest of
             // startup, because it may install the package (minutes, if the network is slow), and before the check.
             AcmeUser.ensureAtBoot();
+            // acme.sh's own log rotated, while acme.sh is installed (AcmeLog)
+            AcmeLog.ensureQuietly();
             // The plaintext copies of the Cloudflare token that acme.sh had saved: removed (AcmeCloudflareCopy)
             AcmeCloudflareCopy.ensureAtBoot();
             // Which user each service runs as, and the warnings in the log: after the move of acme.sh.
@@ -170,12 +172,22 @@ public class AcmeManager {
         scheduler.scheduleAtFixedRate(() -> {
             try {
                 LOGGER.info("[ACME] Daily certificate check...");
-                checkAndRenewCertificates();
+                daily();
             } catch (Exception e) {
                 LOGGER.warning("[ACME] Auto-renewal check failed: " + e.getMessage());
             }
         }, 24, 24, TimeUnit.HOURS);
         LOGGER.info("[ACME] Auto-renewal scheduler started (checks at startup + daily)");
+    }
+
+    /**
+     * The daily round: acme.sh's log rotation as acme.sh is now (removed or put back by hand), not while a restart is
+     * scheduled or whether one is cannot be read; then the renewal check, which waits for the restart by itself.
+     */
+    CertificateResult daily() {
+        org.daemoxcp.mail.system.RestartLock.State r = restart.get();
+        if (r.known() && !r.scheduled()) AcmeLog.ensureQuietly();
+        return checkAndRenewCertificates(false);
     }
 
     /**
@@ -232,7 +244,8 @@ public class AcmeManager {
             out.append(r.success() ? "the package is installed\n" : "pkg install did not succeed: " + lastLine(r.outputTrim()) + "\n");
             AcmeUser.ensureAtBoot();
             if (!isAcmeInstalled()) return new InstallResult(false, I18n.tr("server.acme.installFailed"), out.toString());
-            database.setSetting(SETTING_EMAIL, email);
+            AcmeLog.ensureQuietly();
+            if (settings != null) settings.set(SETTING_EMAIL, email);
             AcmeSh.Run reg = AcmeSh.register(email);
             log("install", reg.output());
             out.append(reg.ok() ? "acme.sh registered the account\n" : "acme.sh did not register the account: " + reg.why() + "\n");

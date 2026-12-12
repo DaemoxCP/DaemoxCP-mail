@@ -19,8 +19,8 @@ import java.time.Duration;
  *   4. Dovecot (993) and Postfix (465) present the new certificate.
  *   5. With a Dovecot configuration that does not pass its check, the install is refused, said, and the previous
  *      certificate is back on 993 at once (before, the new files stayed with a service that had not reloaded).
- *   At the end everything goes back: the certificate files, 10-ssl.conf, the services reloaded on them, and 993
- *   presents the original certificate again.
+ *   At the end everything goes back: the certificate files, the panel's copies of the previous ones, 10-ssl.conf, the
+ *   services reloaded on them, and 993 presents the original certificate again.
  *
  * ONLY on a test machine, -De2e.vm=yes, as root, from the panel's folder:
  *   java -De2e.vm=yes -cp "tests:daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeDeployVmTest
@@ -50,6 +50,10 @@ public class AcmeDeployVmTest {
         for (String f : new String[]{"fullchain.pem", "privkey.pem", "ca.pem"})
             if (Files.exists(ssl.resolve(f))) Files.copy(ssl.resolve(f), saved.resolve(f), StandardCopyOption.COPY_ATTRIBUTES);
         Files.copy(conf, saved.resolve("10-ssl.conf"), StandardCopyOption.COPY_ATTRIBUTES);
+        // The panel's copies of the previous files, which every install rewrites: as they were at the end.
+        Path previous = MailCertificate.previous, savedPrevious = work.resolve("previous");
+        boolean hadPrevious = Files.isDirectory(previous);
+        if (hadPrevious) Shell.run(T, "cp", "-Rp", previous.toString(), savedPrevious.toString());
         String before = serialOf(ssl.resolve("fullchain.pem"));
         String beforeSeen = servedSerial("127.0.0.1", 993, null, 5000);
         check("before: 993 presents the installed certificate (" + beforeSeen + ")", before != null && before.equals(beforeSeen));
@@ -105,6 +109,10 @@ public class AcmeDeployVmTest {
             }
             check("993 presents the original certificate again", before != null && before.equals(seen));
             check("doveconf accepts the configuration", Shell.runShell(T, "doveconf -n >/dev/null").success());
+            Shell.run(T, "rm", "-rf", previous.toString());
+            if (hadPrevious) Shell.run(T, "cp", "-Rp", savedPrevious.toString(), previous.toString());
+            check("the panel's copies of the previous certificate as they were (" + (hadPrevious ? "kept" : "none") + ")",
+                    hadPrevious == Files.isDirectory(previous));
             Shell.run(T, "rm", "-rf", work.toString());
         }
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");

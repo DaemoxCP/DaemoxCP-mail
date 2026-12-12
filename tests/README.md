@@ -493,12 +493,16 @@ reaching the panel directly from this computer's address in the VM's private net
 like Cloudflare: another name with Cloudflare's headers gets 421, the panel's own name answers, and a sign-in with a
 forged CF-Connecting-IP leaves this computer's real address in the session. Red on the panel before the fix in all three.
 
-`acme-install-browser-test.js` (Playwright, VM, finding 247): on a server installed from scratch acme.sh is not
-there, and nothing in the pages installed it. The SSL page shows the card "Let's Encrypt is not ready" while acme.sh or
-its Let's Encrypt account is missing; a malformed address is refused in the page; "Install acme.sh" installs the
-package (user acme) and asks for the account. With a test address Let's Encrypt refuses the account, and the panel
-says so with Let's Encrypt's reason (never "account created"), and the card stays. Measured on the VM: the first run
-installed the package from scratch; creating the account for real needs a real address.
+`ssl-orders-browser-test.js` (Playwright, VM): the SSL page's certificate orders, with the orders' answers played by
+the test, so that nothing reaches Let's Encrypt (the orders themselves, and installing acme.sh with its account, are
+proved against Pebble by AcmeManagerPebbleTest). The three choices are buttons, pressed from the keyboard, the one
+chosen said to screen readers, the focus seen. A manual DNS order shows one block per record, name and value with their
+labels and copy buttons, markup in a value stays text, the request carries the action, the host and the CSRF token, and
+Copy puts the text in the clipboard. A refusal shows the message in the page's language and the panel's lines under it,
+with a red notice read at once, and the order keeps waiting; issued, it goes back to step 1. A certificate already
+waiting is installed with one button; every name still validated is issued at once. The HTTP order refused and then
+issued; acme.sh's card refuses a wrong address in the page and sends only the address. No script error, no dialog.
+(It replaces acme-install-browser-test.js, which asked the real Let's Encrypt for an account with a test address.)
 
 `provider-firewall-browser-test.js` (Playwright, VM): the Firewall page's card "Your provider's firewall" with the
 three rules from the server's real ports, Cloudflare's official list ready to paste, "not confirmed yet"; the
@@ -2039,12 +2043,22 @@ is not root's own (a link, a second name, another owner), a folder that cannot b
 that is a link: nothing written. **As root, on the VM.**
 
 **AcmeManagerPebbleTest** — the orders end to end with the real acme.sh as `acme` against Pebble (Let's Encrypt's
-test server) and pebble-challtestsrv, built in `/root/acme-bench`: port 80 answered by the panel; the port in use; a
+test server) and pebble-challtestsrv, built in `/root/acme-bench`: installing acme.sh from the page (a wrong address
+refused before anything runs; the account registered, the address kept, acme.sh's log rotation written); port 80
+answered by the panel; the port in use; a
 root the system does not trust; the services refusing the new certificate (the previous one back, the new one offered
 and installed after the fix); Cloudflare's records written, seen, removed, the token never given to acme.sh; a record
 that never shows; the renewal's choice; records by hand in two steps; one order at a time; a certificate pasted by hand;
-records left by a stopped run; the ACME log. It touches no file of the services. Never together with another bench
-user. **As root, on the VM.**
+records left by a stopped run; the ACME log; the automatic renewal. It touches no file of the services, and puts
+acme's home back as it was (its entries, account.conf byte for byte, acme.sh's log cut back to its length). Never
+together with another bench user. **As root, on the VM.**
+
+**AcmeLogTest** — acme.sh's own log rotated (AcmeLog), in a folder of the test's: the package's newsyslog file as
+installed rotates nothing; with acme.sh installed the panel's file is written, root's 644, and newsyslog reads it
+(acme.sh's log, 14 kept, bzip2, no error); the second time nothing; the package's line turned on by the owner removes
+the panel's file; a comment or another log's line rotates nothing; a link, a second name or a file changed by hand in
+its place is replaced, what a link named untouched; acme.sh not installed removes the file (newsyslog stops at an
+unknown owner); the daily round writes it again, not while a restart is scheduled or unknown. **As root, on the VM.**
 
 **ServiceUsersTest** — the check of who runs every service (ServiceUsers.examine) on the VM's `ps`
 output before and after, with a planted fault for every warning and the cases that must NOT warn
@@ -2064,6 +2078,7 @@ installs (none for a user it does not know). It calls nothing.
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeDnsTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.MailCertificateTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeManagerPebbleTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeLogTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.ServiceUsersTest
 
 **ErrorTextTest** — what an exception says to the page (ErrorText, finding 231). The routes used to put
