@@ -7411,6 +7411,7 @@
   "server.cfm.tokenRefused": "Cloudflare does not accept this token ({m}). Copy it again from Cloudflare, My Profile, API Tokens: all of it, without spaces before or after.",
   "brand.name": "DaemoxCP Mail",
   "server.acme.deployIncomplete": "The new certificate is in place, but not everywhere: {list}",
+  "server.acme.notInstalledPutBack": "The new certificate was not installed, and the previous one is back on every service: {list}",
   "server.acme.notUsing": "{s} does not use {f}: it keeps its own certificate.",
   "server.acme.unreadable": "{f} cannot be read as a certificate.",
   "server.acme.stillOld": "{s} still presents the previous certificate on port {p}.",

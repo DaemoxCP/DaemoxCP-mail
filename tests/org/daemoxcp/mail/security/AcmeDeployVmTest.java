@@ -87,6 +87,8 @@ public class AcmeDeployVmTest {
             check("the install does not report success", !broken.success);
             check("and says it is Dovecot's configuration", broken.message != null && broken.message.contains("Dovecot")
                     && broken.message.contains("its own check"));
+            check("and that the new certificate was not installed, the previous one back (not \"in place\")", broken.message != null
+                    && broken.message.startsWith("The new certificate was not installed") && !broken.message.contains("is in place"));
             check("the certificate installed before is back in the file", fresh != null && fresh.equals(serialOf(ssl.resolve("fullchain.pem")))
                     && fresh2 != null && !fresh2.equals(fresh));
             check("and Postfix (465) still presents it", fresh.equals(servedSerial("127.0.0.1", 465, null, 5000)));

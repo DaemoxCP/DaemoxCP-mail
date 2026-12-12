@@ -127,8 +127,11 @@ public class MailCertificateTest {
             Files.writeString(ssl.resolve("ca.pem"), "-----BEGIN CERTIFICATE-----\nold\n");
             List<String> calls = new ArrayList<>();
             List<String> answer = new ArrayList<>();
+            List<String> lockAfter = new ArrayList<>();
             java.util.function.Function<StringBuilder, List<String>> reload = out -> {
                 calls.add(serial(ssl.resolve("fullchain.pem")));
+                // A folder that turns unwritable after the new files are in: they cannot be put back.
+                if (!lockAfter.isEmpty()) Shell.run("chflags", "schg", ssl.toString());
                 out.append("reloaded\n");
                 return new ArrayList<>(answer);
             };
@@ -154,11 +157,30 @@ public class MailCertificateTest {
             o = MailCertificate.install(withRoot, goodKey, reload);
             answer.clear();
             check("not done, said with the services' words (" + o.problem() + ")", !o.ok() && o.problem().contains("Dovecot refused"));
+            check("  and said as it is: not installed, the previous one back", o.problem().startsWith("The new certificate was not installed")
+                    && !o.problem().contains("is in place"));
             check("the previous files back byte for byte", Files.readString(ssl.resolve("fullchain.pem")).equals(second)
                     && Files.readString(ssl.resolve("privkey.pem")).equals(secondKey) && o.putBack());
             check("the services reloaded twice: on the new, then on the previous", calls.size() == 2
                     && calls.get(0).equals(serial(work.resolve("good.pem"))) && calls.get(1).equals(serial(work.resolve("second.pem"))));
             check("the modes as before", attrs(ssl.resolve("privkey.pem")).equals("root:wheel 600") && attrs(ssl.resolve("fullchain.pem")).equals("root:wheel 644"));
+
+            OUT.println("\n-- the services refuse it and the previous files cannot be put back");
+            calls.clear();
+            answer.add("Dovecot refused");
+            lockAfter.add("yes");
+            o = MailCertificate.install(withRoot, goodKey, reload);
+            Shell.run("chflags", "noschg", ssl.toString());
+            lockAfter.clear();
+            answer.clear();
+            check("not done, and said as it is: the new one in place, not everywhere (" + o.problem() + ")", !o.ok() && !o.putBack()
+                    && o.problem().startsWith("The new certificate is in place, but not everywhere") && o.problem().contains("Dovecot refused"));
+            check("  the new files there, reloaded once (nothing to reload on)", Files.readString(ssl.resolve("fullchain.pem")).equals(withRoot)
+                    && calls.size() == 1 && o.output().contains("NOT put back"));
+            calls.clear();
+            o = MailCertificate.install(second, secondKey, reload);
+            check("  the second certificate installed again for what follows", o.ok() && Files.readString(ssl.resolve("fullchain.pem")).equals(second));
+            calls.clear();
 
             OUT.println("\n-- files that are not root's own: nothing written over them");
             String photo = photo(ssl);

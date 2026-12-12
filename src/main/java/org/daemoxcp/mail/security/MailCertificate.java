@@ -199,7 +199,10 @@ public final class MailCertificate {
         boolean back = putBack(oldChain, oldKey);
         out.append(back ? "the previous certificate put back\n" : "the previous certificate NOT put back\n");
         if (back) reload.apply(out);
-        return new Outcome(I18n.tr("server.acme.deployIncomplete", Map.of("list", String.join(" ", problems))), back, out.toString());
+        // Said as it is: with the previous files back the new certificate is not in place anywhere.
+        String list = String.join(" ", problems);
+        return new Outcome(I18n.tr(back ? "server.acme.notInstalledPutBack" : "server.acme.deployIncomplete", Map.of("list", list)),
+                back, out.toString());
     }
 
     /** The previous files back, as they were; true when they are (or there were none). */
