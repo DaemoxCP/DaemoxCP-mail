@@ -61,7 +61,8 @@
             if (!id.success) {
                 h += '<div class="alert alert-warning py-2 small mb-2">' + repEsc(id.error) + '</div>';
             } else {
-                const cls = id.exists ? 'success' : (id.managedDomain ? 'warning' : 'danger');
+                // A real sender whose domain has no DKIM key: the reports leave unsigned, so not green
+                const cls = id.exists && id.dkim !== false ? 'success' : (id.managedDomain ? 'warning' : 'danger');
                 h += '<div class="alert alert-' + cls + ' py-2 small mb-2">'
                    + '<code>' + repEsc(id.sender || t('rep.toSet')) + '</code><br>' + repEsc(id.note) + '</div>';
                 // The button to create appears ONLY if the address is really free:

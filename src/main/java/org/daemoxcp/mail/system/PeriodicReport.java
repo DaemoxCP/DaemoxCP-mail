@@ -270,6 +270,8 @@ public final class PeriodicReport {
             for (JSONObject x : opensslWarnings()) toDo.put(x);
             String sender = reportSender();
             if (!sender.isEmpty() && setting("report_from", "").isEmpty()) toDo.put(senderWarning(sender));
+            JSONObject unsigned = sender.isEmpty() ? null : dkimWarning(sender);
+            if (unsigned != null) toDo.put(unsigned);
             data.put("toDo", sortedByUrgency(toDo)).put("certificate", certificateState());
             String server = PanelMail.serverName();
             String recipient = setting("report_to", "");
@@ -351,6 +353,26 @@ public final class PeriodicReport {
         String domain = panelDomain();
         String address = "no-reply@" + domain;
         return domain.isEmpty() || !org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail(address) ? "" : address;
+    }
+
+    /**
+     * The report's line when its sender's domain is managed here but has no DKIM key: rspamd signs only the domains
+     * with a key, so the report leaves unsigned. Null otherwise (signed, or a domain of elsewhere, which the line of
+     * senderWarning or the page already explains).
+     */
+    static JSONObject dkimWarning(String sender) {
+        try {
+            String domain = sender.substring(sender.indexOf('@') + 1);
+            for (var d : Main.mailDatabase.getDomains())
+                if (d.domain.equalsIgnoreCase(domain))
+                    return d.hasDkim ? null : new JSONObject().put("urgency", 2)
+                            .put("title", I18n.tr("mail.report.title.noDkim", java.util.Map.of("domain", d.domain)))
+                            .put("what", I18n.tr("server.rp.c.noDkim", java.util.Map.of("sender", sender, "domain", d.domain)))
+                            .put("where", I18n.tr("mail.report.where.dkim"));
+        } catch (Exception e) {
+            return null;
+        }
+        return null;
     }
 
     /** The report's line asking for a real sender while it goes out from the address of earlier versions. */
@@ -435,6 +457,9 @@ public final class PeriodicReport {
 
             JSONObject already = busy(its, sender);
             r.put("busy", already == null ? JSONObject.NULL : already);
+            // A real sender is DKIM-signed only when its domain has a key: said, not promised.
+            r.put("dkim", its.hasDkim);
+            String unsigned = its.hasDkim ? "" : " " + I18n.tr("server.rp.noDkimYet", java.util.Map.of("domain", String.valueOf(domain)));
             boolean itsDomain = !mine.isEmpty() && domain.equalsIgnoreCase(mine);
             r.put("onOwnDomain", itsDomain);
             if (already == null)
@@ -444,12 +469,12 @@ public final class PeriodicReport {
                                 : I18n.tr("server.rp.addressFreeOther", java.util.Map.of("sender", String.valueOf(sender), "domain", String.valueOf(domain), "mine", String.valueOf(mine))));
             if ("alias".equals(already.optString("type")))
                 return r.put("exists", true).put("eAlias", true)
-                        .put("note", I18n.tr("server.rp.isAlias", java.util.Map.of("sender", String.valueOf(sender), "destination", String.valueOf(already.optString("destination")))));
+                        .put("note", I18n.tr("server.rp.isAlias", java.util.Map.of("sender", String.valueOf(sender), "destination", String.valueOf(already.optString("destination")))) + unsigned);
             return r.put("exists", true).put("eAlias", false)
                     .put("note", I18n.tr("server.rp.mailboxExists", java.util.Map.of("sender", String.valueOf(sender)))
                             + (already.optString("name").isEmpty() ? "" : " (\"" + already.optString("name") + "\")")
                             + (already.optString("created").isEmpty() ? "" : ", " + I18n.tr("server.rp.createdOn", java.util.Map.of("d", String.valueOf(already.optString("created")))))
-                            + ": " + I18n.tr("server.rp.realSender"));
+                            + ": " + (its.hasDkim ? I18n.tr("server.rp.realSender") : I18n.tr("server.rp.realSenderUnsigned") + unsigned));
         } catch (Exception e) {
             return new JSONObject().put("success", false)
                     .put("error", I18n.tr("server.rp.readFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e))));
@@ -718,6 +743,8 @@ public final class PeriodicReport {
         // Going out from the address of earlier versions (a server upgraded with the report on): the reader is asked
         // for a real sender in the report itself, not only on a page nobody opens.
         if (setting("report_from", "").isEmpty()) df.put(senderWarning(sender));
+        JSONObject unsigned = dkimWarning(sender);
+        if (unsigned != null) df.put(unsigned);
         data.put("toDo", sortedByUrgency(df)).put("certificate", certificateState());
 
         String server = PanelMail.serverName();
