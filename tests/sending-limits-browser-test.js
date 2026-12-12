@@ -108,7 +108,7 @@ const READER_FILE = '/tmp/sending-limits-read-' + TOKEN + '.py';
     for (let i = 0; i < 40 && !(await portOpen(PORT)); i++) await sleep(250);
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--host-resolver-rules=MAP ' + HOST + ' 127.0.0.1'] });
     const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-GB' });
-    const made = { mailboxes: [], domain: 0, folder: '', limit: 0, report: null, globalSet: false, globalBefore: null };
+    const made = { mailboxes: [], domain: 0, folder: '', limit: 0, report: null, globalBefore: null };
     let page;
     const api = (path, method, body) => page.evaluate(({ path, method, body }) => fetch(path, {
         method, headers: { 'Content-Type': 'application/json' },
@@ -208,8 +208,12 @@ const READER_FILE = '/tmp/sending-limits-read-' + TOKEN + '.py';
         check('with the button that opens its own limit (' + stoppedButton + ')', stoppedButton === fill('rl.editOf', { mailbox: SENDER }));
         check('what it means for a site, and that the report\'s recipient is told', (await page.locator('#rlRefused').innerText()).includes(EN['rl.refusedWhat'])
             && (await page.locator('#rlRefusedAlerts').innerText()).trim() === EN['rl.refusedAlerts']);
+        // The page names the 5 that sent most: earlier runs' mailboxes (counted for 24 hours) can be ahead of this one.
         const top = (await page.locator('#rlTopSenders').innerText()).trim();
-        check('among the senders of the day (' + top + ')', top.includes(SENDER + ' (3)'));
+        const day = (await api('/api/ratelimits', 'GET')).enforcement.usage || {};
+        const ahead = Object.keys(day).filter(k => k !== SENDER && day[k].day >= 3).length;
+        check('among the senders of the day, or after 5 that sent as much or more (' + top + ')', ahead < 5 ? top.includes(SENDER + ' (3)')
+            : (top.match(/\((\d+)\)/g) || []).length === 5 && (top.match(/\((\d+)\)/g) || []).every(x => Number(x.slice(1, -1)) >= 3));
 
         console.log('\n== 6. Raised to 10 ==');
         await setLimit(10);
@@ -277,7 +281,6 @@ const READER_FILE = '/tmp/sending-limits-read-' + TOKEN + '.py';
         check('Cancel: nothing saved', ((await api('/api/ratelimits', 'GET')).global || {}).notSet === true);
         await page.click('[data-on-click="saveGlobalLimits()"]');
         await page.waitForSelector('#panelAskModal.show', { timeout: 15000 });
-        made.globalSet = true;
         await page.click('#panelAskGo');
         await page.waitForFunction(() => /alert-success/.test((document.querySelector('#rlMsg .alert') || {}).className || ''), null, { timeout: 15000 });
         const g = (await api('/api/ratelimits', 'GET')).global || {};
@@ -292,8 +295,9 @@ const READER_FILE = '/tmp/sending-limits-read-' + TOKEN + '.py';
         console.log('\n== 10. Everything removed ==');
         try {
             if (made.limit) await api('/api/ratelimits', 'POST', { action: 'delete', id: made.limit });
-            // The global limit of this run, removed through the panel (which reads the limits again at once)
-            if (made.globalSet && made.globalBefore && made.globalBefore.notSet) {
+            // A global limit saved by this run (confirmed, or saved without asking by a fault), removed through the panel,
+            // which reads the limits again at once
+            if (made.globalBefore && made.globalBefore.notSet && !((await api('/api/ratelimits', 'GET')).global || {}).notSet) {
                 const id = SQL("SELECT id FROM rate_limits WHERE target_type = 'global';").trim();
                 if (/^\d+$/.test(id)) await api('/api/ratelimits', 'POST', { action: 'delete', id: Number(id) });
             }
