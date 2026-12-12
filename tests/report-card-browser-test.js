@@ -8,7 +8,9 @@
 //     until its outcome; before, the page waited for the whole send in one request, which behind Cloudflare ends at
 //     100 seconds with a page of its own, and the spinner stayed forever.
 //  4. An answer that is not the panel's (that page of Cloudflare, HTML): said in words, no spinner forever.
-//  5. Italian; no policy violation, no page error.
+//  5. A real sender whose domain has no DKIM key: yellow, not green (the real panel promised a signature it could not
+//     give); with its key, or from a panel that does not say, green.
+//  6. Italian; no policy violation, no page error.
 //
 // Usage (from the project root, with the pages of PageGenerator in $D, see csp-browser-test.js):
 //   NODE_PATH=$(npm root -g) node tests/report-card-browser-test.js $D [screenshot-folder]
@@ -123,7 +125,21 @@ async function open(ctx, lang, answers) {
         && !(await page.$('#rep-outcome .fa-spinner')));
     await page.close();
 
-    console.log('\n== 5. Italian, the policy ==');
+    console.log('\n== 5. A real sender without a DKIM key: a warning, not green ==');
+    const sender = { success: true, managedDomains: ['example.org'], sender: 'no-reply@example.org', panelDomain: 'example.org', panelDomainManaged: true,
+        availableMailboxes: ['no-reply@example.org'], suggested: 'no-reply@example.org', suggestedExists: true, exists: true, managedDomain: true,
+        toChoose: false, note: 'The mailbox exists.' };
+    ({ page } = await open(ctx, 'en', Object.assign({}, answers, { identity: Object.assign({}, sender, { dkim: false }) })));
+    check('without a key: the sender in yellow, not green', !!(await page.$('#rep-body .alert-warning')) && !(await page.$('#rep-body .alert-success')));
+    await page.close();
+    ({ page } = await open(ctx, 'en', Object.assign({}, answers, { identity: Object.assign({}, sender, { dkim: true }) })));
+    check('with its key: green', !!(await page.$('#rep-body .alert-success')));
+    await page.close();
+    ({ page } = await open(ctx, 'en', Object.assign({}, answers, { identity: sender })));
+    check('an answer of an earlier version, without the dkim field: green as before', !!(await page.$('#rep-body .alert-success')));
+    await page.close();
+
+    console.log('\n== 6. Italian, the policy ==');
     ({ page } = await open(ctx, 'it', answers));
     const freqIt = await page.$$eval('#repFreq option', o => o.map(x => x.textContent));
     check('in Italian: the texts of it.json', freqIt.includes(IT['rep.weekly']) && (await page.innerText('label[for="repHour"]')) === IT['rep.notBefore']);
