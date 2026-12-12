@@ -39,7 +39,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  *     by hand said), acme.sh's own file read when the panel's setting is not one of its values;</li>
  * <li>records by hand in two steps: the records given, the check before they show refused, the certificate after;</li>
  * <li>one order at a time; nothing runs while acme.sh is still in /root; a certificate pasted by hand; records left by a
- *     stopped run removed at the start; the ACME log, root's alone, the last 30 kept.</li>
+ *     stopped run removed at the start; the ACME log, root's alone, the last 30 kept;</li>
+ * <li>the automatic renewal: nothing while a restart is scheduled (or whether one is is not known); after one that
+ *     failed, the next automatic one waits 20 hours, a check from the page does not.</li>
  * </ol>
  * As root on the FreeBSD VM, with acme.sh installed (pkg install security/acme.sh, moved to acme by the panel's start)
  * and the bench of /root/acme-bench (Pebble and pebble-challtestsrv built there), ports 14000, 15000, 5002, 8053-8056
@@ -126,6 +128,7 @@ public class AcmeManagerPebbleTest {
             manual(m);
             oneAtATime(m);
             rest(m, cf);
+            automatic(m);
         } finally {
             if (cf != null) cf.stop();
             stopBench();
@@ -391,6 +394,57 @@ public class AcmeManagerPebbleTest {
         List<Path> all;
         try (var s = Files.list(AcmeManager.logs)) { all = s.sorted().toList(); }
         check("30 kept, the newest among them", all.size() == AcmeManager.KEPT_LOGS && Files.readString(all.get(all.size() - 1)).equals("the newest\n"));
+    }
+
+    // ===================== 10. the automatic renewal =====================
+
+    static void automatic(AcmeManager m) throws Exception {
+        System.out.println("\n== 10. The automatic renewal");
+        // The certificate pasted in 7 ends in 3 days: due.
+        ACCOUNTS.clear();
+        SETTINGS.set(AcmeManager.SETTING_CHALLENGE, "http");
+        int logs = logCount();
+        BigInteger before = installedSerial();
+        m.restart = () -> new org.daemoxcp.mail.system.RestartLock.State(true, System.currentTimeMillis() + 60_000, true);
+        AcmeManager.CertificateResult r = m.checkAndRenewCertificates(false);
+        check("a restart scheduled: nothing run, said (" + r.message + ")", !r.success && r.message.equals(I18n.tr("server.acme.restartAhead"))
+                && logCount() == logs && before.equals(installedSerial()) && m.getLastCheckResult().startsWith("SKIP|"));
+        check("  a check from the page neither", m.checkAndRenewCertificates(true).message.equals(I18n.tr("server.acme.restartAhead")) && logCount() == logs);
+        m.restart = () -> org.daemoxcp.mail.system.RestartLock.State.UNKNOWN;
+        check("whether one is scheduled not known: nothing run", m.checkAndRenewCertificates(false).message.equals(I18n.tr("server.acme.restartAhead"))
+                && logCount() == logs);
+        m.restart = () -> org.daemoxcp.mail.system.RestartLock.State.NONE;
+
+        r = null;
+        try (ServerSocket busy = new ServerSocket()) {
+            busy.bind(new InetSocketAddress(5002));
+            r = m.checkAndRenewCertificates(false);
+        }
+        String failure = SETTINGS.get(AcmeManager.SETTING_AUTO_RENEW_LAST_FAILURE);
+        check("an automatic renewal that fails: said, its time kept (" + failure + ")", !r.success && r.message.equals(I18n.tr("server.acme.port80Busy"))
+                && !failure.isEmpty() && m.getLastCheckResult().startsWith("FAIL|"));
+        logs = logCount();
+        r = m.checkAndRenewCertificates(false);
+        check("the next automatic one within 20 hours: nothing run, said with when (" + r.message + ")", !r.success
+                && r.message.startsWith(I18n.tr("server.acme.retryLater", Map.of("at", "")).substring(0, 30)) && logCount() == logs);
+        java.time.Instant keep = java.time.Instant.parse(failure);
+        m.clock = () -> keep.plus(Duration.ofHours(19));
+        check("  after 19 hours still waiting", m.nextAutomaticTry() != null);
+        m.clock = () -> keep.plus(Duration.ofHours(21));
+        check("  after 21 hours it may run", m.nextAutomaticTry() == null);
+        m.clock = java.time.Instant::now;
+        SETTINGS.set(AcmeManager.SETTING_AUTO_RENEW_LAST_FAILURE, "not a time");
+        check("  a failure time of another shape: no wait", m.nextAutomaticTry() == null);
+        SETTINGS.set(AcmeManager.SETTING_AUTO_RENEW_LAST_FAILURE, failure);
+        r = m.checkAndRenewCertificates(true);
+        check("a check from the page tries at once, and renews (" + r.message + ")", r.success && !before.equals(installedSerial()));
+        check("  the failure's time forgotten, the renewal's kept", SETTINGS.get(AcmeManager.SETTING_AUTO_RENEW_LAST_FAILURE).isEmpty()
+                && !m.getLastRenewalTime().isEmpty());
+        r = m.checkAndRenewCertificates(false);
+        check("a certificate far from its end (Pebble gives years): nothing run, said", r.success && m.getLastCheckResult().startsWith("OK|") && r.output == null);
+        SETTINGS.set(AcmeManager.SETTING_AUTO_RENEW_ENABLED, "0");
+        check("the automatic renewal turned off: skipped", m.checkAndRenewCertificates(false).message.equals(I18n.tr("server.acme.autoOff")));
+        SETTINGS.set(AcmeManager.SETTING_AUTO_RENEW_ENABLED, "");
     }
 
     // ===================== the bench =====================

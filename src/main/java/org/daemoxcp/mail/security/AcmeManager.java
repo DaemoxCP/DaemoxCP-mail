@@ -59,6 +59,14 @@ public class AcmeManager {
     public static final String SETTING_AUTO_RENEW_LAST_CHECK    = "acme_auto_renewal_last_check";
     public static final String SETTING_AUTO_RENEW_LAST_RESULT   = "acme_auto_renewal_last_result";
     public static final String SETTING_AUTO_RENEW_LAST_RENEWAL  = "acme_auto_renewal_last_renewal";
+    /** When the last automatic renewal failed (ISO 8601, UTC): the next automatic try waits {@link #AFTER_FAILURE}. */
+    static final String SETTING_AUTO_RENEW_LAST_FAILURE  = "acme_auto_renewal_last_failure";
+    /**
+     * After an automatic renewal that failed, the next automatic one waits this long: a panel restarted many times
+     * would otherwise ask Let's Encrypt again at every start, and its limits (failed validations per hour) would refuse
+     * the next real order too. A check from the page tries at once.
+     */
+    static final Duration AFTER_FAILURE = Duration.ofHours(20);
     // Cloudflare account chosen for the certificate of the MAIL SERVER (Mail Hostname),
     // whose base domain may not be among the managed mail domains.
     public static final String SETTING_CF_ACCOUNT_ID            = "acme_cf_account_id";
@@ -79,26 +87,32 @@ public class AcmeManager {
     private static final ReentrantLock ORDERS = new ReentrantLock();
 
     public boolean isAutoRenewalEnabled() {
-        String v = database.getSetting(SETTING_AUTO_RENEW_ENABLED, "1");
+        String v = setting(SETTING_AUTO_RENEW_ENABLED, "1");
         return "1".equals(v) || "true".equalsIgnoreCase(v);
     }
 
     public int getRenewalThresholdDays() {
-        try { return Integer.parseInt(database.getSetting(SETTING_AUTO_RENEW_THRESHOLD, String.valueOf(RENEWAL_THRESHOLD_DAYS_DEFAULT))); }
+        try { return Integer.parseInt(setting(SETTING_AUTO_RENEW_THRESHOLD, String.valueOf(RENEWAL_THRESHOLD_DAYS_DEFAULT))); }
         catch (Exception e) { return RENEWAL_THRESHOLD_DAYS_DEFAULT; }
     }
 
     public void setAutoRenewalEnabled(boolean enabled) {
-        database.setSetting(SETTING_AUTO_RENEW_ENABLED, enabled ? "1" : "0");
+        settings.set(SETTING_AUTO_RENEW_ENABLED, enabled ? "1" : "0");
     }
 
     public void setRenewalThresholdDays(int days) {
-        database.setSetting(SETTING_AUTO_RENEW_THRESHOLD, String.valueOf(Math.max(1, Math.min(89, days))));
+        settings.set(SETTING_AUTO_RENEW_THRESHOLD, String.valueOf(Math.max(1, Math.min(89, days))));
     }
 
-    public String getLastCheckTime()    { return database.getSetting(SETTING_AUTO_RENEW_LAST_CHECK, ""); }
-    public String getLastCheckResult()  { return database.getSetting(SETTING_AUTO_RENEW_LAST_RESULT, ""); }
-    public String getLastRenewalTime()  { return database.getSetting(SETTING_AUTO_RENEW_LAST_RENEWAL, ""); }
+    public String getLastCheckTime()    { return setting(SETTING_AUTO_RENEW_LAST_CHECK, ""); }
+    public String getLastCheckResult()  { return setting(SETTING_AUTO_RENEW_LAST_RESULT, ""); }
+    public String getLastRenewalTime()  { return setting(SETTING_AUTO_RENEW_LAST_RENEWAL, ""); }
+
+    /** A setting (the database on the server, a map in the tests), {@code def} when it is missing or empty. */
+    private String setting(String key, String def) {
+        String v = settings == null ? null : settings.get(key);
+        return v == null || v.isEmpty() ? def : v;
+    }
 
     private final MailDatabase database;
     private final ScheduledExecutorService scheduler;
@@ -108,6 +122,10 @@ public class AcmeManager {
     Function<StringBuilder, List<String>> reload = this::reloadAndVerify;
     /** The Cloudflare accounts, the preferred first; the tests give their own. */
     java.util.function.Supplier<List<MailDatabase.CloudflareAccount>> accounts = this::accountsInOrder;
+    /** Whether a restart of the server is scheduled; the tests give their own. */
+    java.util.function.Supplier<org.daemoxcp.mail.system.RestartLock.State> restart = org.daemoxcp.mail.system.RestartLock::current;
+    /** Now, for the wait after a failed automatic renewal; the tests give their own. */
+    java.util.function.Supplier<Instant> clock = Instant::now;
 
     public AcmeManager(MailDatabase database) {
         this(database, new CloudflareManager(database), database == null ? null : AcmeDns.settings(database));
@@ -826,18 +844,21 @@ public class AcmeManager {
             if (!forceRun && !isAutoRenewalEnabled()) {
                 String msg = I18n.tr("server.acme.autoOff");
                 LOGGER.info("[ACME] Auto-renewal disabled: check skipped");
-                database.setSetting(SETTING_AUTO_RENEW_LAST_CHECK, now);
-                database.setSetting(SETTING_AUTO_RENEW_LAST_RESULT, "SKIP|" + msg);
-                return new CertificateResult(true, msg, null);
+                return checked(now, "SKIP", msg, new CertificateResult(true, msg, null));
+            }
+            // A restart scheduled, or whether one is not known: the panel changes nothing until it has happened.
+            org.daemoxcp.mail.system.RestartLock.State r = restart.get();
+            if (!r.known() || r.scheduled()) {
+                String msg = I18n.tr("server.acme.restartAhead");
+                LOGGER.info("[ACME] the renewal waits: a restart is scheduled, or whether one is is not known");
+                return checked(now, "SKIP", msg, new CertificateResult(false, msg, null));
             }
 
             CertificateInfo info = getCertificateInfo();
             if (info == null || info.expiresAt == null) {
                 String msg = I18n.tr("server.acme.noCertInfo");
                 LOGGER.info("[ACME] No certificate installed or expiry date not readable");
-                database.setSetting(SETTING_AUTO_RENEW_LAST_CHECK, now);
-                database.setSetting(SETTING_AUTO_RENEW_LAST_RESULT, "INFO|" + msg);
-                return new CertificateResult(false, msg, null);
+                return checked(now, "INFO", msg, new CertificateResult(false, msg, null));
             }
 
             long daysUntilExpiry = info.daysUntilExpiry;
@@ -845,31 +866,56 @@ public class AcmeManager {
             String host = renewalHost(info);
 
             if (host != null && daysUntilExpiry <= threshold) {
+                Instant next = forceRun ? null : nextAutomaticTry();
+                if (next != null) {
+                    String msg = I18n.tr("server.acme.retryLater", Map.of("at",
+                            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(next.atOffset(ZoneOffset.UTC))));
+                    LOGGER.info("[ACME] the automatic renewal failed less than " + AFTER_FAILURE.toHours() + " hours ago: the next try after " + next);
+                    return checked(now, "SKIP", msg, new CertificateResult(false, msg, null));
+                }
                 boolean expired = info.expired;
                 LOGGER.info("[ACME] Certificate expires in " + daysUntilExpiry + " days (threshold: " + threshold + "), renewing...");
                 CertificateResult result = renewCertificate(host);
-                String resStr = (result.success ? "OK" : "FAIL") + "|" + renewalSummary(result, daysUntilExpiry, expired);
-                database.setSetting(SETTING_AUTO_RENEW_LAST_CHECK, now);
-                database.setSetting(SETTING_AUTO_RENEW_LAST_RESULT, resStr);
-                if (result.success) database.setSetting(SETTING_AUTO_RENEW_LAST_RENEWAL, now);
-                return result;
+                if (result.success) {
+                    settings.set(SETTING_AUTO_RENEW_LAST_RENEWAL, now);
+                    settings.set(SETTING_AUTO_RENEW_LAST_FAILURE, "");
+                } else if (!forceRun) {
+                    settings.set(SETTING_AUTO_RENEW_LAST_FAILURE, clock.get().toString());
+                }
+                return checked(now, result.success ? "OK" : "FAIL", renewalSummary(result, daysUntilExpiry, expired), result);
             }
             String msg = I18n.tr("server.acme.certOk", Map.of("n", String.valueOf(daysUntilExpiry), "cn", String.valueOf(info.commonName)));
             LOGGER.info("[ACME] Certificate: expires in " + daysUntilExpiry + " days (" + info.commonName + ")");
-            database.setSetting(SETTING_AUTO_RENEW_LAST_CHECK, now);
-            database.setSetting(SETTING_AUTO_RENEW_LAST_RESULT, "OK|" + msg);
-            return new CertificateResult(true, msg, null);
+            return checked(now, "OK", msg, new CertificateResult(true, msg, null));
         } catch (Exception e) {
             LOGGER.warning("[ACME] Certificate check failed: " + e.getMessage());
-            database.setSetting(SETTING_AUTO_RENEW_LAST_CHECK, now);
-            database.setSetting(SETTING_AUTO_RENEW_LAST_RESULT, "FAIL|" + I18n.tr("server.acme.error", Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("AcmeManager", e))));
-            return new CertificateResult(false, I18n.tr("server.acme.error", Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("AcmeManager", e))), null);
+            String msg = I18n.tr("server.acme.error", Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("AcmeManager", e)));
+            return checked(now, "FAIL", msg, new CertificateResult(false, msg, null));
+        }
+    }
+
+    /** The check's time and outcome kept for the page, then the result given back. */
+    private CertificateResult checked(String now, String kind, String message, CertificateResult result) {
+        settings.set(SETTING_AUTO_RENEW_LAST_CHECK, now);
+        settings.set(SETTING_AUTO_RENEW_LAST_RESULT, kind + "|" + message);
+        return result;
+    }
+
+    /** When the next automatic renewal may run, after one that failed; null when it may run now. */
+    Instant nextAutomaticTry() {
+        try {
+            String last = setting(SETTING_AUTO_RENEW_LAST_FAILURE, "");
+            if (last.isEmpty()) return null;
+            Instant next = Instant.parse(last).plus(AFTER_FAILURE);
+            return next.isAfter(clock.get()) ? next : null;
+        } catch (RuntimeException e) {
+            return null;   // not a time of the panel's: no wait
         }
     }
 
     /** The name to renew: the panel's saved host when the certificate covers it, else its subject's name. */
     private String renewalHost(CertificateInfo info) {
-        String saved = database.getSetting("ssl_hostname", "");
+        String saved = setting("ssl_hostname", "");
         if (AcmeSh.name(saved) && info.subjectAltNames != null && PemTls.covers(info.subjectAltNames, saved)) return saved.toLowerCase(Locale.ROOT);
         return AcmeSh.name(info.commonName) ? info.commonName.toLowerCase(Locale.ROOT) : null;
     }

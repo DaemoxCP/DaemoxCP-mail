@@ -2106,6 +2106,8 @@
   "server.acme.renewDaysLeft": "Rinnovo ({n}gg restanti):",
   "server.acme.renewed": "Certificato rinnovato",
   "server.acme.renewedCf": "Certificato rinnovato (Cloudflare DNS API)",
+  "server.acme.restartAhead": "È programmato un riavvio del server (o non si riesce a sapere se lo è): il certificato si rinnova dopo.",
+  "server.acme.retryLater": "L'ultimo rinnovo automatico è fallito meno di 20 ore fa: il prossimo tentativo automatico è dopo le {at} (UTC). Un controllo da questa pagina riprova subito.",
   "server.acme.txtGenerated": "Record TXT pronti: scrivili tutti nel tuo DNS, poi premi il pulsante del passo 3.",
   "server.acme.txtWrong": "Record TXT non trovato o valore errato.\\nAtteso: {expected}\\nTrovato: {found}\\nAttendi qualche minuto per la propagazione DNS e riprova.",
   "server.acme.verifiedNotIssued": "Let's Encrypt ha validato i nomi, ma acme.sh non ha salvato il certificato.",
