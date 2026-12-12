@@ -143,6 +143,7 @@ servizio è il pacchetto di FreeBSD, gira sotto `rc.d`, con la configurazione do
 - Firewall **pf**:
   - tutto chiuso tranne quello che serve;
   - blocco per paese, in IPv4 e in IPv6;
+  - la porta del pannello solo dagli indirizzi di Cloudflare, un elenco che il pannello tiene aggiornato da solo;
   - una scheda che tiene il firewall del fornitore al passo con gli indirizzi di Cloudflare.
 - **IPv4, IPv6 o tutte e due**: una scelta in *Impostazioni* che Postfix, Dovecot, la webmail, il sito pubblico sulla
   443 e pf seguono; SSH non cambia mai. Prima di cambiare qualcosa il pannello controlla che il server abbia un
@@ -177,6 +178,13 @@ servizio è il pacchetto di FreeBSD, gira sotto `rc.d`, con la configurazione do
   - ogni servizio e ogni certificato;
   - l'elenco degli indirizzi di Cloudflare.
 - Registri, percorsi di sistema, utenti dei servizi, riavvii programmati, rapporti periodici via email.
+- **Il rapporto periodico** (*Impostazioni*): prima quello che c'è da fare, in ordine di urgenza, poi lo stato del
+  server. Parte ogni giorno, ogni lunedì o il primo del mese, all'ora che scegli nell'ora del server, da una casella
+  vera del dominio del pannello (un pulsante crea `no-reply@`), attraverso Postfix, quindi firmato con DKIM come
+  ogni altra posta. Se in quel momento il pannello era spento, parte una volta appena torna. Un errore si riprova
+  sei ore dopo, un rimbalzo al prossimo appuntamento. *Invia una prova ora* gira sul server e la pagina la segue,
+  senza spostare la pianificazione. Un controllo delle vulnerabilità che non è riuscito, o un certificato che non si
+  è potuto leggere, sono una riga del rapporto, mai «Tutto a posto».
 - Interfaccia in **italiano e inglese** (un'altra lingua è un file in più: vedi [Lingue](#lingue)), tema chiaro e
   scuro, usabile dal telefono.
 
@@ -354,6 +362,38 @@ Ognuno può fare esattamente il suo lavoro, e niente di più.
   pagina *Firewall* tiene la regola del firewall del fornitore limitata agli indirizzi di Cloudflare.
 - **Solo i tuoi indirizzi (consigliato)**: una regola personalizzata di Cloudflare blocca ogni indirizzo tranne i
   tuoi sul nome del pannello (passo 2 dell'installazione), così nessun altro vede nemmeno la sua pagina di accesso.
+- **Gli indirizzi di Cloudflare, sempre aggiornati.** Il pannello usa gli indirizzi di Cloudflare due volte: per
+  credere all'indirizzo vero di chi visita (`CF-Connecting-IP`) solo quando il collegamento arriva da Cloudflare, e
+  nel pf. Una volta al giorno, dieci minuti dopo l'avvio e poi ogni giorno, scarica
+  <https://www.cloudflare.com/ips-v4> e <https://www.cloudflare.com/ips-v6>, li confronta con l'elenco in uso,
+  aggiunge gli intervalli nuovi e toglie quelli spariti. *Diagnostica* › *Chi il pannello riconosce come Cloudflare*
+  mostra l'elenco, l'ultimo controllo e cosa ha cambiato, e *Controlla ora* lo fa subito. Un elenco di chi merita
+  fiducia non deve cambiare per una risposta qualunque, quindi un elenco nuovo si prende solo se tutti e due gli
+  scaricamenti hanno risposto bene, ogni riga è un intervallo valido non più largo di quelli di Cloudflare, e nessuna
+  famiglia perde più di metà dei suoi intervalli in una volta. Altrimenti l'elenco resta com'è, e la pagina e il
+  rapporto periodico dicono perché. Quando l'unico motivo è che sparirebbe più di metà di una famiglia (un giorno
+  Cloudflare potrebbe farlo davvero), la scheda mostra cosa aggiungono e tolgono gli elenchi nuovi, e *Prendi gli
+  elenchi nuovi* li prende dopo che hai confermato chi sei. La regola nel firewall del fornitore è tua e resta a mano
+  (passo 1 dell'installazione).
+- **La porta del pannello solo da Cloudflare.** Quando il nome del pannello passa dal proxy di Cloudflare (si risolve
+  solo in indirizzi di Cloudflare), il pf fa entrare la 2096 solo dagli indirizzi di Cloudflare, una tabella che
+  l'aggiornamento qui sopra rinfresca subito senza ricaricare il resto del pf. Così chi conosce l'indirizzo del
+  server non arriva al pannello direttamente, anche se mancasse la regola del fornitore. La regola segue la scelta
+  IPv4/IPv6 come gli altri servizi, e gli indirizzi dell'elenco dei permessi della pagina *Firewall* entrano comunque.
+  Dove il nome non passa da Cloudflare non cambia niente, così nessun pannello resta irraggiungibile; se per un
+  momento il nome non si risolve (subito dopo un riavvio), il pf tiene quello che ha. Per far entrare di nuovo ogni
+  indirizzo (un nome che è cambiato, il proxy di Cloudflare spento), dal terminale del server, da root:
+
+  ```bash
+  cd /home/panel && java -jar daemoxcp-mail.jar --panel-port everyone
+  ```
+
+  Riscrive subito il pf, col pannello acceso o spento. Entra nel pannello, sistema quello che serve, poi riaccendila,
+  dal terminale o dall'interruttore in *Diagnostica* › *Chi il pannello riconosce come Cloudflare*:
+
+  ```bash
+  cd /home/panel && java -jar daemoxcp-mail.jar --panel-port cloudflare
+  ```
 - **fail2ban** legge, insieme ai registri della posta, il registro degli accessi del pannello,
   `/var/log/daemoxcp-mail-auth.log`.
 
@@ -426,7 +466,8 @@ minuti. L'apertura della porta 25 in uscita (passo 1) dipende dal fornitore e pu
    (NTP)**. Il firewall di Hetzner Cloud tiene lo stato, quindi le risposte alle richieste del server rientrano da
    sole, e una 123 aperta esporrebbe soltanto il servizio dell'orologio.
 
-   **L'elenco di Cloudflare cambia ogni tanto, e lo aggiorni tu.** I token di Hetzner Cloud sono «Read» o
+   **L'elenco di Cloudflare cambia ogni tanto, e nel firewall del fornitore lo aggiorni tu** (sul server il pannello
+   tiene aggiornato da solo quello del pf: vedi [Rete](#rete)). I token di Hetzner Cloud sono «Read» o
    «Read & Write» su tutto il progetto: un token che può cambiare il firewall può anche cancellare il server, e su
    un server di posta non ci deve stare. Quando hai messo l'elenco nel firewall premi «Ho messo questa lista nel
    firewall del mio provider»: quando Cloudflare cambia il suo elenco, la scheda e la *Diagnostica* te lo dicono.
@@ -777,8 +818,9 @@ telefono) con queste impostazioni:
   Non scarica e non installa niente: l'aggiornamento resta il passo qui sopra. Il controllo non manda a GitHub
   nient'altro che la richiesta stessa (GitHub vede l'indirizzo del server). Si spegne dalla pagina *Aggiornamenti*.
   Un pannello in beta (0.x) viene avvisato anche delle pre-release; uno 1.x solo delle release.
-- **Gli indirizzi di Cloudflare**: quando la *Diagnostica* dice che Cloudflare ha cambiato il suo elenco, aggiorna
-  la regola di pannello e webmail nel firewall del fornitore e confermalo nella pagina *Firewall*.
+- **Gli indirizzi di Cloudflare**: il pannello tiene aggiornato da solo l'elenco di cui si fida, e quello del pf (vedi
+  [Rete](#rete)). Quello nel firewall del fornitore è tuo: quando la *Diagnostica* dice che Cloudflare ha cambiato il
+  suo elenco, aggiorna lì la regola di pannello e webmail e confermalo nella pagina *Firewall*.
 
 > [!NOTE]
 > È prevista l'installazione di una release dal pannello stesso, con gli stessi controlli di `upgrade-panel.sh`.
@@ -804,6 +846,7 @@ README: come, in [`tests/README.md`](tests/README.md).
 | `java -jar daemoxcp-mail.jar --ip-family both\|ipv4\|ipv6\|ipv6out` | IPv4, IPv6, tutte e due, o tutte e due con la posta in IPv6 solo in uscita, come in *Impostazioni*, da root: la strada per tornare indietro quando una scelta ti ha chiuso fuori dal pannello |
 | `java -jar daemoxcp-mail.jar --addresses show\|ipv6-off\|ipv4-dhcp` | gli indirizzi del server, da root: vederli, togliere l'IPv6 aggiunto dal pannello (tornano le righe di `rc.conf` di prima), o riprendere l'IPv4 col DHCP |
 | `java -jar daemoxcp-mail.jar --empty-folders junk\|trash\|both all\|<casella>...` | svuota *Junk*, *Trash* o tutte e due, in ogni casella o in quelle indicate, da root: mostra quanti messaggi cancella e chiede di scrivere quel numero |
+| `java -jar daemoxcp-mail.jar --panel-port everyone\|cloudflare` | la porta del pannello aperta a ogni indirizzo, o solo a quelli di Cloudflare quando il nome del pannello passa dal proxy di Cloudflare, da root: il pf si riscrive subito |
 | `service daemoxcp_mail start\|stop\|restart\|status` | il pannello come servizio |
 
 I comandi da console vanno lanciati da `/home/panel`: il database del pannello è in `database/` accanto al jar.
@@ -829,6 +872,26 @@ Il jar si chiama `daemoxcp-mail.jar`, senza la versione: la versione è dentro, 
 
 L'opzione 6 riporta il boot environment preso prima dell'ultima installazione, e riavvia dopo aver chiesto.
 
+### In caso di emergenza, dal terminale del server
+
+Cosa fare quando il pannello non si raggiunge o non riesci a entrare. Tutto qui si fa da root via SSH: il pannello
+non chiude mai SSH, né nel pf né altrove, quindi il terminale è sempre la via d'ingresso. I comandi che cominciano con
+`java` si lanciano dalla cartella del pannello, `/home/panel`, col pannello acceso o spento.
+
+| Cosa è successo | Cosa fare |
+|---|---|
+| **Il pannello non si apre, e il suo nome passa da Cloudflare**: il nome è cambiato, il proxy di Cloudflare è stato spento, o Cloudflare non funziona, quindi il pf, che fa entrare la porta del pannello solo da Cloudflare, ti tiene fuori | `cd /home/panel && java -jar daemoxcp-mail.jar --panel-port everyone` fa entrare subito ogni indirizzo. Sistema quello che serve dal pannello, poi riaccendila: `java -jar daemoxcp-mail.jar --panel-port cloudflare` (o l'interruttore in *Diagnostica*). Con MySQL fermo si salva solo la scelta, e il comando dice come aprire la porta nel frattempo |
+| **Cloudflare mostra la sua pagina di blocco**: il tuo indirizzo è cambiato e non è più nel tuo elenco su Cloudflare | non sul server: aggiungi l'indirizzo nuovo all'elenco nella dashboard di Cloudflare (*Configurations* › *Lists*), che raggiungi da ovunque |
+| **Non riesci a entrare**: la passkey è persa, il codice per email non arriva | `cd /home/panel && java -jar daemoxcp-mail.jar --access-code` (o `--access-code <nome>` per un amministratore preciso): un codice monouso per la pagina di accesso, *Codice dalla console del server*. Lo stesso comando dà il codice quando un'azione pericolosa chiede di confermare chi sei |
+| **Il pannello non risponde più dopo aver scelto solo IPv4 o solo IPv6** | `cd /home/panel && java -jar daemoxcp-mail.jar --ip-family both` |
+| **Il pannello non risponde più dopo un passo di *Indirizzi del server*** | `cd /home/panel && java -jar daemoxcp-mail.jar --addresses show`, poi `--addresses ipv6-off` o `--addresses ipv4-dhcp`. Senza rete, la console web del fornitore raggiunge comunque il server |
+| **Il pannello non risponde proprio** | `service daemoxcp_mail status`, poi `service daemoxcp_mail restart`. Cosa ha fatto è nel suo registro: `tail -n 50 /var/db/daemoxcp-mail/panel.log` |
+| **Un aggiornamento del pannello è andato male** | `sh /root/panel-upgrade/rollback-panel.sh /home/panel-upgrade-<data>`, poi `shutdown -r now`: vedi [tools/upgrade/README.it.md](tools/upgrade/README.it.md) |
+| **Una reinstallazione dal menu è andata male** | il menu nel terminale, opzione 6: il boot environment preso prima, poi un riavvio dopo aver chiesto |
+| **Junk o Trash hanno riempito le caselle** | `cd /home/panel && java -jar daemoxcp-mail.jar --empty-folders junk all` (o `trash`, `both`, o le caselle per nome): dice quanti messaggi cancella e chiede di scrivere quel numero |
+| **Il pf sembra bloccare qualcosa che non dovrebbe** | `pfctl -sr` mostra le regole in uso; il pannello tiene una copia di ogni `/etc/pf.conf` che ha sostituito accanto a lui, come `/etc/pf.conf.bak.<momento>`. `pfctl -d` spegne il pf per il momento e `pfctl -e` lo riaccende: riaccendilo tu, perché il pannello lascia com'è un pf che qualcuno ha spento |
+| **Ti serve il menu del terminale** (cambiare nome, porta o certificato del pannello) | `service daemoxcp_mail stop`, poi `cd /home/panel && java -jar daemoxcp-mail.jar`; quando hai finito, `service daemoxcp_mail start` |
+
 ### Dove stanno le cose
 
 | Percorso | Cosa |
@@ -853,7 +916,7 @@ L'opzione 6 riporta il boot environment preso prima dell'ultima installazione, e
 | 143, 993 | IMAP (STARTTLS, TLS) | tutti |
 | 110, 995 | POP3, solo se acceso | tutti |
 | 80, 443 | certificati, MTA-STS | tutti |
-| 2096 | il pannello | solo Cloudflare |
+| 2096 | il pannello | solo Cloudflare (dal fornitore; anche nel pf, quando il suo nome passa da Cloudflare) |
 | 8443 | la webmail | solo Cloudflare |
 | 3306, 11332–11334, 53 | MySQL, Rspamd, il risolutore | il server stesso |
 
@@ -923,6 +986,7 @@ importanza. Poi:
 | dall'altra parte la posta finisce nello spam | *DNS*: DKIM, SPF e DMARC a posto (*Configura tutto*); il DNS inverso dell'indirizzo del server è il nome della posta |
 | un programma di posta non entra | il nome utente è l'indirizzo completo; *Fail2ban*: l'indirizzo può essere bannato; la casella può essere disattivata |
 | la webmail o il pannello non si aprono | il nome è in **Proxy** su Cloudflare, SSL/TLS è **Full (strict)**, e il firewall del fornitore lascia arrivare gli indirizzi di Cloudflare sulla 2096 e sulla 8443 |
+| il pannello non si apre dopo che il suo nome è cambiato, o dopo aver spento il proxy di Cloudflare | da root, da `/home/panel`: `java -jar daemoxcp-mail.jar --panel-port everyone`, poi `--panel-port cloudflare` quando è a posto ([In caso di emergenza](#in-caso-di-emergenza-dal-terminale-del-server)) |
 | il pannello non risponde | `service daemoxcp_mail status`, poi `/var/db/daemoxcp-mail/panel.log` |
 | `421 Misdirected Request` | il pannello è stato chiamato per IP o con un altro nome: usa il suo nome |
 | il codice di 8 cifre è scaduto, o si è perso | uno nuovo, da `/home/panel`: `java -jar daemoxcp-mail.jar --access-code [nome]` (il nome quando gli amministratori sono più d'uno) |

@@ -8,7 +8,12 @@ import org.daemoxcp.mail.util.Shell;
 
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.TemporalAdjusters;
 import java.time.format.DateTimeFormatter;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -38,6 +43,8 @@ import java.util.concurrent.TimeUnit;
  *     nothing.
  */
 public final class PeriodicReport {
+
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(PeriodicReport.class.getName());
 
     private static final DateTimeFormatter ISO = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
@@ -75,6 +82,10 @@ public final class PeriodicReport {
 
     /** The outcome of a failed send starts like this, and the scheduler recognizes it by this. */
     static final String FAILED_PREFIX = "failed: ";
+    /** A refusal for good (a bounce, a 5xx): the same message would be refused again, so the next period, not 6 h. */
+    static final String REFUSED_PREFIX = "refused: ";
+    /** Written before the send: still there after a restart, the send was interrupted (counts as a failure). */
+    static final String SENDING = "sending";
     /**
      * The outcome with the current prefix. Until 2026-10-24 a different one was written (data file,
      * reportFailedPrefix): an outcome already saved must be recognized.
@@ -94,6 +105,9 @@ public final class PeriodicReport {
         String o = currentOutcome(outcome);
         if (o.startsWith(FAILED_PREFIX))
             return I18n.tr("server.rp.lastFailed", java.util.Map.of("error", o.substring(FAILED_PREFIX.length())));
+        if (o.startsWith(REFUSED_PREFIX))
+            return I18n.tr("server.rp.lastRefused", java.util.Map.of("error", o.substring(REFUSED_PREFIX.length())));
+        if (o.equals(SENDING)) return I18n.tr("server.rp.lastInterrupted");
         return outcome;
     }
 
@@ -148,7 +162,8 @@ public final class PeriodicReport {
         JSONObject r = new JSONObject()
                 .put("success", true)
                 .put("active", "1".equals(setting("report_enabled", "0")))
-                .put("sender", setting("report_from", "no-reply@" + domain))
+                // Empty until one is chosen or created: never a made-up no-reply@ shown as if it were set.
+                .put("sender", setting("report_from", ""))
                 .put("recipient", setting("report_to", ""))
                 .put("frequency", normalizedFrequency(setting("report_freq", "weekly")))
                 .put("now", setting("report_hour", "8"))
@@ -162,13 +177,17 @@ public final class PeriodicReport {
     private static String describeNext(JSONObject s) {
         if (!s.getBoolean("active")) return I18n.tr("server.rp.disabled");
         String freq = s.getString("frequency");
-        String now = s.getString("now");
-        String u = s.getString("lastSend");
+        int hour;
+        try { hour = Integer.parseInt(s.getString("now").trim()); } catch (Exception e) { hour = 8; }
+        ZoneId zone = ZoneId.systemDefault();
+        Instant last = instant(s.getString("lastSend"), zone);
         String every = "daily".equals(freq) ? I18n.tr("server.rp.everyDay")
                     : "monthly".equals(freq) ? I18n.tr("server.rp.everyMonth") : I18n.tr("server.rp.everyWeek");
-        return I18n.tr("server.rp.schedule", java.util.Map.of("every", String.valueOf(every), "now", String.valueOf(now)))
-                + " " + (u.isEmpty() ? I18n.tr("server.rp.neverSent")
-                               : I18n.tr("server.rp.lastSent", java.util.Map.of("when", String.valueOf(u.replace('T', ' ')))));
+        String legacy = s.optString("sender").isEmpty() ? legacySender() : "";
+        return I18n.tr("server.rp.schedule", java.util.Map.of("every", every, "now", String.format("%02d", hour), "zone", zone.getId()))
+                + " " + (last == null ? I18n.tr("server.rp.neverSent")
+                               : I18n.tr("server.rp.lastSent", java.util.Map.of("when", PanelMail.longDateTime(I18n.current(), last.atZone(zone)))))
+                + (legacy.isEmpty() ? "" : " " + I18n.tr("server.rp.legacySenderNext", java.util.Map.of("sender", legacy)));
     }
 
     /**
@@ -185,6 +204,9 @@ public final class PeriodicReport {
 
         if (active && recipient.isEmpty())
             return r.put("success", false).put("error", I18n.tr("server.rp.needRecipient"));
+        // The automatic report needs a real sender: a mailbox of the panel's domain, chosen or created above.
+        if (active && sender.isEmpty() && setting("report_from", "").isEmpty())
+            return r.put("success", false).put("error", I18n.tr("server.rp.noSender"));
         if (!recipient.isEmpty() && !org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail(recipient))
             return r.put("success", false).put("error", I18n.tr("server.rp.badRecipient"));
         if (!sender.isEmpty()) {
@@ -241,16 +263,25 @@ public final class PeriodicReport {
             if (cert != null) toDo.put(cert);
             JSONObject release = releaseWarning();
             if (release != null) toDo.put(release);
+            JSONObject cloudflare = cloudflareWarning();
+            if (cloudflare != null) toDo.put(cloudflare);
+            // OpenSSL's support is local: the preview has it. The standards are read from the RFC Editor over the network,
+            // which a preview does not do: the page says they are added when the email is sent.
+            for (JSONObject x : opensslWarnings()) toDo.put(x);
+            String sender = reportSender();
+            if (!sender.isEmpty() && setting("report_from", "").isEmpty()) toDo.put(senderWarning(sender));
+            JSONObject unsigned = sender.isEmpty() ? null : dkimWarning(sender);
+            if (unsigned != null) toDo.put(unsigned);
             data.put("toDo", sortedByUrgency(toDo)).put("certificate", certificateState());
             String server = PanelMail.serverName();
-            String sender = setting("report_from", "no-reply@" + panelDomain());
             String recipient = setting("report_to", "");
             String lang = I18n.current();
             PanelMail.Message m = ReportMail.message(new ReportMail.Context(lang, server,
                     recipient.isEmpty() ? I18n.tr("server.rp.noRecipient") : recipient, true,
                     normalizedFrequency(setting("report_freq", "weekly")), java.time.ZonedDateTime.now()), data);
             return new JSONObject().put("success", true)
-                    .put("from", PanelMail.address(PanelMail.senderName(lang, server), sender))
+                    .put("from", sender.isEmpty() ? I18n.tr("server.rp.noSenderShort")
+                            : PanelMail.senderName(lang, server) + " <" + sender + ">")
                     .put("subject", m.subject())
                     .put("text", m.text())
                     .put("thingsToDo", data.getJSONArray("toDo").length());
@@ -306,6 +337,76 @@ public final class PeriodicReport {
         return null;
     }
 
+    /**
+     * The address the report goes out from: the saved sender, or, for a report that is on without one, the address
+     * earlier versions used without saving it (legacySender). Only a server upgraded with the report on is in that
+     * case: a report cannot be turned on without a sender any more. "" when there is none.
+     */
+    static String reportSender() {
+        String saved = setting("report_from", "");
+        if (!saved.isEmpty()) return saved;
+        return "1".equals(setting("report_enabled", "0")) ? legacySender() : "";
+    }
+
+    /** no-reply@ of the panel's domain, the sender of earlier versions; "" when the domain is not known. */
+    static String legacySender() {
+        String domain = panelDomain();
+        String address = "no-reply@" + domain;
+        return domain.isEmpty() || !org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail(address) ? "" : address;
+    }
+
+    /**
+     * The report's line when its sender's domain is managed here but has no DKIM key: rspamd signs only the domains
+     * with a key, so the report leaves unsigned. Null otherwise (signed, or a domain of elsewhere, which the line of
+     * senderWarning or the page already explains).
+     */
+    static JSONObject dkimWarning(String sender) {
+        try {
+            String domain = sender.substring(sender.indexOf('@') + 1);
+            for (var d : Main.mailDatabase.getDomains())
+                if (d.domain.equalsIgnoreCase(domain))
+                    return d.hasDkim ? null : new JSONObject().put("urgency", 2)
+                            .put("title", I18n.tr("mail.report.title.noDkim", java.util.Map.of("domain", d.domain)))
+                            .put("what", I18n.tr("server.rp.c.noDkim", java.util.Map.of("sender", sender, "domain", d.domain)))
+                            .put("where", I18n.tr("mail.report.where.dkim"));
+        } catch (Exception e) {
+            return null;
+        }
+        return null;
+    }
+
+    /** The report's line asking for a real sender while it goes out from the address of earlier versions. */
+    static JSONObject senderWarning(String legacy) {
+        return new JSONObject().put("urgency", 2)
+                .put("title", I18n.tr("mail.report.title.legacySender"))
+                .put("what", I18n.tr("server.rp.c.legacySender", java.util.Map.of("sender", legacy, "domain", panelDomain())))
+                .put("where", I18n.tr("mail.report.where.reportSettings"));
+    }
+
+    /**
+     * At start: earlier versions sent the report from no-reply@ of the panel's domain without saving it. If that
+     * address is a mailbox of the panel's domain, it becomes the saved sender and nothing changes for the reader.
+     * Otherwise nothing is saved: a report that is on keeps going out from it, with senderWarning at the top.
+     */
+    public static void ensureSenderAtBoot() {
+        try {
+            if (!setting("report_from", "").isEmpty()) return;
+            String legacy = legacySender();
+            if (legacy.isEmpty()) return;
+            JSONArray choices = identityState().optJSONArray("availableMailboxes");
+            if (choices == null) return;
+            for (int i = 0; i < choices.length(); i++)
+                if (choices.getString(i).equalsIgnoreCase(legacy)) {
+                    storeSetting("report_from", choices.getString(i));
+                    LOGGER.info("[PeriodicReport] DONE: the report's sender saved: no-reply@ of the panel's domain,"
+                            + " which earlier versions used without saving it, is a mailbox of the panel");
+                    return;
+                }
+        } catch (Throwable t) {
+            LOGGER.warning("[PeriodicReport] ensureSenderAtBoot exception: " + t.getClass().getSimpleName());
+        }
+    }
+
     public static JSONObject identityState() {
         JSONObject r = new JSONObject().put("success", true);
         String sender = setting("report_from", "").trim();
@@ -356,6 +457,9 @@ public final class PeriodicReport {
 
             JSONObject already = busy(its, sender);
             r.put("busy", already == null ? JSONObject.NULL : already);
+            // A real sender is DKIM-signed only when its domain has a key: said, not promised.
+            r.put("dkim", its.hasDkim);
+            String unsigned = its.hasDkim ? "" : " " + I18n.tr("server.rp.noDkimYet", java.util.Map.of("domain", String.valueOf(domain)));
             boolean itsDomain = !mine.isEmpty() && domain.equalsIgnoreCase(mine);
             r.put("onOwnDomain", itsDomain);
             if (already == null)
@@ -365,12 +469,12 @@ public final class PeriodicReport {
                                 : I18n.tr("server.rp.addressFreeOther", java.util.Map.of("sender", String.valueOf(sender), "domain", String.valueOf(domain), "mine", String.valueOf(mine))));
             if ("alias".equals(already.optString("type")))
                 return r.put("exists", true).put("eAlias", true)
-                        .put("note", I18n.tr("server.rp.isAlias", java.util.Map.of("sender", String.valueOf(sender), "destination", String.valueOf(already.optString("destination")))));
+                        .put("note", I18n.tr("server.rp.isAlias", java.util.Map.of("sender", String.valueOf(sender), "destination", String.valueOf(already.optString("destination")))) + unsigned);
             return r.put("exists", true).put("eAlias", false)
                     .put("note", I18n.tr("server.rp.mailboxExists", java.util.Map.of("sender", String.valueOf(sender)))
                             + (already.optString("name").isEmpty() ? "" : " (\"" + already.optString("name") + "\")")
                             + (already.optString("created").isEmpty() ? "" : ", " + I18n.tr("server.rp.createdOn", java.util.Map.of("d", String.valueOf(already.optString("created")))))
-                            + ": " + I18n.tr("server.rp.realSender"));
+                            + ": " + (its.hasDkim ? I18n.tr("server.rp.realSender") : I18n.tr("server.rp.realSenderUnsigned") + unsigned));
         } catch (Exception e) {
             return new JSONObject().put("success", false)
                     .put("error", I18n.tr("server.rp.readFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e))));
@@ -431,64 +535,88 @@ public final class PeriodicReport {
             String a = setting("report_to", "");
             if (a.isEmpty()) return;
             if (!isTheMoment()) return;
-            // Outside any request: the report goes out in the language of whoever configured it
-            I18n.setCurrent(setting("report_lang", "it"));
+            // Outside any request: the report goes out in the language of whoever configured it (English if that
+            // was never recorded)
+            String lang = setting("report_lang", "");
+            I18n.setCurrent(lang.isEmpty() ? "en" : lang);
             JSONObject outcome;
             try { outcome = sendNow(a, true); }
             finally { I18n.clearCurrent(); }
-            System.out.println("[Report] automatic send: "
-                    + (outcome.optBoolean("success") ? "succeeded" : "FAILED - " + outcome.optString("error")));
-        } catch (Exception e) {
-            System.out.println("[Report] error in the periodic check: " + e.getMessage());
+            // The log in English: the outcome's own words, in the report's language, stay in the page.
+            System.out.println("[Report] automatic send: " + (outcome.optBoolean("success") ? "succeeded"
+                    : outcome.optBoolean("busy") ? "skipped, another send is running"
+                    : "FAILED" + (outcome.optBoolean("permanent") ? " (refused for good, next try at the next scheduled time)" : "")));
+        } catch (Throwable e) {
+            // Throwable: an Error escaping here would stop the scheduler for good, silently.
+            System.out.println("[Report] error in the periodic check: " + e.getClass().getSimpleName());
         }
     }
 
     /**
-     * True if it is time to send. The comparison is on the ELAPSED INTERVAL, not on a
-     * calendar: this way a panel switched off for two days sends the report when it comes back
-     * up, instead of skipping it because "the right day has passed".
+     * The start of the period {@code now} is in: today at the hour (daily), Monday at the hour (weekly), the 1st at the
+     * hour (monthly), in {@code now}'s time zone; before that moment, the period before. Pure.
+     *
+     * <p>Until 26/11/2026 the check was "N hours since the last one, and not before the hour": weekly went out every six
+     * days (a day earlier each week), monthly every 29, daily every 20 hours with an early hour, and a test sent at 16:30
+     * moved every later report to 16:30. Now each period has its moment, and the report goes out once per moment: if the
+     * panel was off, as soon as it is back, once.
+     */
+    static ZonedDateTime slot(String frequency, int hour, ZonedDateTime now) {
+        ZonedDateTime at;
+        switch (frequency == null ? "" : frequency) {
+            case "daily" -> {
+                at = now.toLocalDate().atTime(hour, 0).atZone(now.getZone());
+                if (now.isBefore(at)) at = now.toLocalDate().minusDays(1).atTime(hour, 0).atZone(now.getZone());
+            }
+            case "monthly" -> {
+                at = now.toLocalDate().withDayOfMonth(1).atTime(hour, 0).atZone(now.getZone());
+                if (now.isBefore(at)) at = now.toLocalDate().withDayOfMonth(1).minusMonths(1).atTime(hour, 0).atZone(now.getZone());
+            }
+            default -> {
+                java.time.LocalDate monday = now.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+                at = monday.atTime(hour, 0).atZone(now.getZone());
+                if (now.isBefore(at)) at = monday.minusWeeks(1).atTime(hour, 0).atZone(now.getZone());
+            }
+        }
+        return at;
+    }
+
+    /** A saved instant: UTC ("...Z") from 26/11/2026, local time without a zone (the server's) before. */
+    static Instant instant(String text, ZoneId zone) {
+        if (text == null || text.isBlank()) return null;
+        try {
+            return Instant.parse(text.trim());
+        } catch (Exception notUtc) {
+            try {
+                return LocalDateTime.parse(text.trim(), ISO).atZone(zone).toInstant();
+            } catch (Exception unreadable) {
+                return null;
+            }
+        }
+    }
+
+    /**
+     * True if the automatic report is due: not sent in the current period, and the last attempt is not waiting. After a
+     * failure the next try comes {@link #HOURS_AFTER_FAILURE} hours later (a failure retried every quarter of an hour
+     * would be 96 attempts a day against the recipient's server); after a refusal for good, the next period; an attempt
+     * that never ended ({@link #SENDING}) counts as a failure. Pure.
      */
     static boolean isTheMoment(String frequency, String nowText, String lastIso,
-                              String lastAttemptIso, String lastOutcome, LocalDateTime now) {
+                              String lastAttemptIso, String lastOutcome, ZonedDateTime now) {
         int hour;
         try { hour = Integer.parseInt(nowText.trim()); } catch (Exception e) { hour = 8; }
         if (hour < 0 || hour > 23) hour = 8;
-        if (now.getHour() < hour) return false;
-
-        // A failed send must not be retried every quarter of an hour forever.
-        //
-        // "report_last" is written only when the send SUCCEEDS, and it was the only date this
-        // method looked at: after a failure it stayed old, the condition "six days have
-        // passed" stayed true, and the scheduler tried again at the next tick. With wrong
-        // credentials that makes 96 attempts a day against someone else's SMTP server, which is
-        // the way to get the address blocked. The defect did not show because each attempt,
-        // taken on its own, was legitimate.
-        //
-        // So the LAST ATTEMPT is looked at too, successful or not. The date of the attempt is
-        // written BEFORE trying, not after: if the process dies halfway through sending, on
-        // restart it must not start again right away.
-        if (lastOutcome != null && isFailedOutcome(lastOutcome)
-                && lastAttemptIso != null && !lastAttemptIso.isBlank()) {
-            try {
-                long fromAttempt = java.time.temporal.ChronoUnit.HOURS.between(
-                        LocalDateTime.parse(lastAttemptIso, ISO), now);
-                if (fromAttempt >= 0 && fromAttempt < HOURS_AFTER_FAILURE) return false;
-            } catch (Exception ignore) {
-                // Unreadable date: sending is not blocked over a value that cannot be read.
-            }
+        Instant start = slot(frequency, hour, now).toInstant();
+        Instant last = instant(lastIso, now.getZone());
+        if (last != null && !last.isBefore(start)) return false;          // already sent in this period
+        Instant tried = instant(lastAttemptIso, now.getZone());
+        String outcome = lastOutcome == null ? "" : currentOutcome(lastOutcome);
+        if (tried != null && !tried.isAfter(now.toInstant())) {
+            if (outcome.startsWith(REFUSED_PREFIX) && !tried.isBefore(start)) return false;
+            if ((outcome.startsWith(FAILED_PREFIX) || outcome.startsWith(REFUSED_PREFIX) || outcome.equals(SENDING))
+                    && java.time.Duration.between(tried, now.toInstant()).toHours() < HOURS_AFTER_FAILURE) return false;
         }
-
-        if (lastIso == null || lastIso.isBlank()) return true;      // never sent
-        LocalDateTime last;
-        try { last = LocalDateTime.parse(lastIso, ISO); }
-        catch (Exception e) { return true; }                            // unreadable date: send
-        long hours = java.time.temporal.ChronoUnit.HOURS.between(last, now);
-        if (hours < 0) return false;                                      // clock went backwards
-        switch (frequency == null ? "" : frequency) {
-            case "daily": return hours >= 20;
-            case "monthly":     return hours >= 24 * 29;
-            default:            return hours >= 24 * 6;                   // settimanale
-        }
+        return true;
     }
 
     /** Hours to wait before retrying after a failed send. */
@@ -497,13 +625,52 @@ public final class PeriodicReport {
     private boolean isTheMoment() {
         return isTheMoment(normalizedFrequency(setting("report_freq", "weekly")), setting("report_hour", "8"),
                 setting("report_last", ""), setting("report_last_try", ""), setting("report_last_result", ""),
-                LocalDateTime.now());
+                ZonedDateTime.now());
     }
 
     // ===================== sending =====================
 
     /** The send requested from the panel ("Send a test now"). */
     public static JSONObject sendNow(String recipient) { return sendNow(recipient, false); }
+
+    /** The send from the page, in the background: its state for the page that follows it. */
+    private static volatile JSONObject manual = new JSONObject().put("running", false);
+
+    /**
+     * "Send a test now" from the page, in the background. The send runs pkg update, pkg audit -F, the standards check and
+     * up to 30 seconds of the mail log: a couple of minutes. Behind Cloudflare a request gives up after 100 seconds with a
+     * page of its own, and the page stayed on the spinner although the email went out. Now the page starts it and asks
+     * how it is going ({@link #manualState}).
+     */
+    public static JSONObject startManualSend(String recipient) {
+        synchronized (PeriodicReport.class) {
+            if (manual.optBoolean("running") || SENDING_NOW.isLocked())
+                return new JSONObject().put("success", false).put("busy", true).put("error", I18n.tr("server.rp.busy"));
+            String lang = I18n.current();
+            manual = new JSONObject().put("running", true).put("recipient", recipient).put("startedAt", Instant.now().toString());
+            Thread t = new Thread(() -> {
+                I18n.setCurrent(lang);
+                JSONObject r;
+                try {
+                    r = sendNow(recipient, false);
+                } catch (Throwable e) {
+                    r = new JSONObject().put("success", false).put("error", I18n.tr("server.rp.sendFailed"));
+                } finally {
+                    I18n.clearCurrent();
+                }
+                manual = new JSONObject().put("running", false).put("recipient", recipient).put("result", r);
+                System.out.println("[Report] send from the page: " + (r.optBoolean("success") ? "succeeded" : "NOT sent"));
+            }, "report-manual-send");
+            t.setDaemon(true);
+            t.start();
+            return new JSONObject().put("success", true).put("started", true);
+        }
+    }
+
+    /** How the send from the page is going: running, or its result. */
+    public static JSONObject manualState() {
+        return new JSONObject(manual.toString()).put("success", true);
+    }
 
     /**
      * Collects the data, composes the report and delivers it. "automatic" only says how the
@@ -512,15 +679,49 @@ public final class PeriodicReport {
      */
     public static JSONObject sendNow(String recipient, boolean automatic) {
         JSONObject r = new JSONObject().put("recipient", recipient);
+        if (!SENDING_NOW.tryLock()) return r.put("success", false).put("busy", true).put("error", I18n.tr("server.rp.busy"));
+        try {
+            return send(r, recipient, automatic);
+        } finally {
+            SENDING_NOW.unlock();
+        }
+    }
+
+    /** One send at a time: the automatic one and the page's never together (each runs pkg update and pkg audit). */
+    private static final java.util.concurrent.locks.ReentrantLock SENDING_NOW = new java.util.concurrent.locks.ReentrantLock();
+
+    /**
+     * A failure: in the answer and, for the automatic report only, in its last outcome. A test from the page does not
+     * touch the automatic schedule nor what the page shows as its last outcome.
+     */
+    private static JSONObject failed(JSONObject r, boolean automatic, String error, boolean permanent) {
+        if (automatic) storeSetting("report_last_result", (permanent ? REFUSED_PREFIX : FAILED_PREFIX) + error);
+        return r.put("success", false).put("error", error).put("permanent", permanent);
+    }
+
+    private static JSONObject send(JSONObject r, String recipient, boolean automatic) {
+        // Before anything, not after: if the panel dies during the send, on restart the attempt is already recorded
+        // and the pause after a failure applies; every early failure is recorded too (before, those retried every
+        // quarter of an hour, with pkg update and pkg audit each time).
+        if (automatic) {
+            storeSetting("report_last_try", Instant.now().toString());
+            storeSetting("report_last_result", SENDING);
+        }
         if (!org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail(recipient))
-            return r.put("success", false).put("error", I18n.tr("server.rp.badRecipientLower"));
-        String sender = setting("report_from", "no-reply@" + panelDomain());
+            return failed(r, automatic, I18n.tr("server.rp.badRecipientLower"), true);
+        // A real mailbox of the panel's domain (Settings): never a made-up no-reply@ that nobody reads, where bounces
+        // and replies get lost and which may have no DKIM key.
+        String sender = reportSender();
+        if (sender.isEmpty())
+            return failed(r, automatic, I18n.tr("server.rp.noSender"), true);
         if (!org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail(sender))
-            return r.put("success", false).put("error", I18n.tr("server.rp.badSenderLower", java.util.Map.of("m", String.valueOf(sender))));
+            return failed(r, automatic, I18n.tr("server.rp.badSenderLower", java.util.Map.of("m", String.valueOf(sender))), true);
 
         JSONObject data;
         try { data = UpdateManager.reportData(); }
-        catch (Exception e) { return r.put("success", false).put("error", I18n.tr("server.rp.collectFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e)))); }
+        catch (Exception e) {
+            return failed(r, automatic, I18n.tr("server.rp.collectFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e))), false);
+        }
         // Only this class knows the certificate: it is added to the things to do here,
         // and the list is sorted again, otherwise "expires in 3 days" would end up at the bottom.
         JSONArray df = data.optJSONArray("toDo");
@@ -536,6 +737,14 @@ public final class PeriodicReport {
         // A new version of the panel on GitHub: from the last saved check, without the network.
         JSONObject release = releaseWarning();
         if (release != null) df.put(release);
+        // Cloudflare's lists not taken, or unreadable for three days (CloudflareRanges): the panel keeps the list it had.
+        JSONObject cloudflare = cloudflareWarning();
+        if (cloudflare != null) df.put(cloudflare);
+        // Going out from the address of earlier versions (a server upgraded with the report on): the reader is asked
+        // for a real sender in the report itself, not only on a page nobody opens.
+        if (setting("report_from", "").isEmpty()) df.put(senderWarning(sender));
+        JSONObject unsigned = dkimWarning(sender);
+        if (unsigned != null) df.put(unsigned);
         data.put("toDo", sortedByUrgency(df)).put("certificate", certificateState());
 
         String server = PanelMail.serverName();
@@ -543,23 +752,20 @@ public final class PeriodicReport {
         PanelMail.Message message = ReportMail.message(new ReportMail.Context(I18n.current(), server, recipient,
                 automatic, normalizedFrequency(setting("report_freq", "weekly")), java.time.ZonedDateTime.now()), data);
 
-        // Before trying, not after: if the panel dies during the send, on restart this
-        // date is already there and the pause after a failure applies all the same.
-        storeSetting("report_last_try", LocalDateTime.now().format(ISO));
-
         JSONObject outcome = delivery(sender, recipient, message, server, "report");
         r.put("subject", message.subject()).put("body", message.text()).put("sender", sender)
          .put("thingsToDo", howMany).put("output", outcome.optString("output", ""));
         if (outcome.optBoolean("success")) {
-            String now = LocalDateTime.now().format(ISO);
-            storeSetting("report_last", now);
-            storeSetting("report_last_result", outcome.optString("outcome", I18n.tr("server.rp.lastSucceeded")));
-            return r.put("success", true).put("when", now)
+            Instant now = Instant.now();
+            if (automatic) {
+                storeSetting("report_last", now.toString());
+                storeSetting("report_last_result", outcome.optString("outcome", I18n.tr("server.rp.lastSucceeded")));
+            }
+            return r.put("success", true).put("when", PanelMail.longDateTime(I18n.current(), now.atZone(ZoneId.systemDefault())))
                     .put("warning", outcome.optBoolean("warning", false))
                     .put("note", outcome.optString("note", ""));
         }
-        storeSetting("report_last_result", FAILED_PREFIX + outcome.optString("error", "?"));
-        return r.put("success", false).put("error", outcome.optString("error", I18n.tr("server.rp.sendFailed")));
+        return failed(r, automatic, outcome.optString("error", I18n.tr("server.rp.sendFailed")), outcome.optBoolean("permanent"));
     }
 
     /**
@@ -601,14 +807,27 @@ public final class PeriodicReport {
             Shell.applyPath(pb);
             pb.redirectErrorStream(true);
             Process p = pb.start();
+            // What sendmail says is read by a thread of its own: reading it here waited for sendmail to end, so the
+            // 60-second limit below was never reached and a hung sendmail froze the scheduler for good.
+            java.io.ByteArrayOutputStream saidBytes = new java.io.ByteArrayOutputStream();
+            Thread reader = new Thread(() -> {
+                try { p.getInputStream().transferTo(saidBytes); } catch (java.io.IOException ignored) { }
+            }, "sendmail-output");
+            reader.setDaemon(true);
+            reader.start();
             try (OutputStream os = p.getOutputStream()) {
                 os.write(message.getBytes(StandardCharsets.UTF_8));
             }
-            String said = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+            boolean finished = p.waitFor(60, TimeUnit.SECONDS);
+            if (!finished) {
+                p.destroyForcibly();
+                reader.join(2000);
+                return r.put("output", output.toString()).put("success", false).put("error", I18n.tr("server.rp.sendmailTimeout"));
+            }
+            reader.join(5000);
+            String said = saidBytes.toString(StandardCharsets.UTF_8).trim();
             if (!said.isEmpty()) output.append(said).append('\n');
             r.put("output", output.toString());
-            boolean finished = p.waitFor(60, TimeUnit.SECONDS);
-            if (!finished) { p.destroyForcibly(); return r.put("success", false).put("error", I18n.tr("server.rp.sendmailTimeout")); }
             int code = p.exitValue();
             r.put("code", code);
             if (code != 0)
@@ -930,12 +1149,12 @@ public final class PeriodicReport {
                         .put("note", I18n.tr("server.rp.deferredNote", java.util.Map.of("queue", String.valueOf(queue), "answer", String.valueOf(answer))));
             }
             case "rejected" -> {
-                return v.put("success", false).put("error", brief(relay.isEmpty() || "none".equals(relay)
+                return v.put("success", false).put("permanent", true).put("error", brief(relay.isEmpty() || "none".equals(relay)
                         ? I18n.tr("server.rp.bounced", java.util.Map.of("answer", String.valueOf(answer)))
                         : I18n.tr("server.rp.bouncedBy", java.util.Map.of("relay", String.valueOf(relay), "answer", String.valueOf(answer)))));
             }
             case "refused" -> {
-                return v.put("success", false).put("error", brief(I18n.tr("server.rp.rejected", java.util.Map.of("answer", String.valueOf(answer)))));
+                return v.put("success", false).put("permanent", true).put("error", brief(I18n.tr("server.rp.rejected", java.util.Map.of("answer", String.valueOf(answer)))));
             }
             case "queued" -> {
                 return v.put("success", true).put("warning", true)
@@ -988,7 +1207,7 @@ public final class PeriodicReport {
             if (c.optInt("unread", 0) > 0)
                 outside.add(new JSONObject().put("urgency", 3)
                         .put("title", I18n.tr("mail.report.title.watchIncomplete"))
-                        .put("what", I18n.tr("server.rp.rfcUnread", java.util.Map.of("n", String.valueOf(c.optInt("unread")))))
+                        .put("what", I18n.trn("server.rp.rfcUnread", c.optInt("unread"), java.util.Map.of()))
                         .put("where", I18n.tr("server.rp.whereSurveillance")));
         } catch (Exception e) {
             outside.add(new JSONObject().put("urgency", 3)
@@ -996,7 +1215,13 @@ public final class PeriodicReport {
                     .put("what", I18n.tr("server.rp.survFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e))))
                     .put("where", I18n.tr("server.rp.whereSurveillance")));
         }
+        outside.addAll(opensslWarnings());
+        return outside;
+    }
 
+    /** The OpenSSL versions going out of support: local, so the preview has them too. */
+    static java.util.List<JSONObject> opensslWarnings() {
+        java.util.List<JSONObject> outside = new java.util.ArrayList<>();
         try {
             JSONObject o = OpensslExpiry.state();
             JSONArray inst = o.optJSONArray("installs");
@@ -1068,6 +1293,56 @@ public final class PeriodicReport {
         }
     }
 
+    /**
+     * Cloudflare's address lists not taken on the last check, or not read for three days (CloudflareRanges.problem):
+     * the panel keeps the list it had, and a person looks. From the saved state, without the network.
+     */
+    static JSONObject cloudflareWarning() {
+        try {
+            JSONObject cf = org.daemoxcp.mail.security.CloudflareRanges.problem();
+            if (cf == null) return null;
+            if (cf.has("refused"))
+                return new JSONObject().put("urgency", 2)
+                        .put("title", I18n.tr("mail.report.title.cloudflareRefused"))
+                        .put("what", I18n.tr("server.rp.c.cloudflareRefused", java.util.Map.of("reason", cloudflareReason(cf.optString("refused")))))
+                        .put("where", I18n.tr("mail.report.where.cloudflare"));
+            return new JSONObject().put("urgency", 2)
+                    .put("title", I18n.tr("mail.report.title.cloudflareUnread"))
+                    .put("what", I18n.tr("server.rp.c.cloudflareUnread", java.util.Map.of("error", cloudflareError(cf),
+                            "since", PanelMail.longDate(I18n.current(), java.time.Instant.parse(cf.optString("failingSince"))
+                                    .atZone(java.time.ZoneId.systemDefault())))))
+                    .put("where", I18n.tr("mail.report.where.cloudflare"));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Why the lists could not be read, in words: the same texts as the Diagnostics page. */
+    static String cloudflareError(JSONObject last) {
+        java.util.Map<String, String> v = java.util.Map.of("url", last.optString("url"), "status", String.valueOf(last.optInt("status")),
+                "valid", String.valueOf(last.optInt("valid")), "detail", last.optString("detail"));
+        return switch (last.optString("error")) {
+            case "status" -> I18n.tr("cfi.error.status", v);
+            case "few" -> I18n.tr("cfi.error.few", v);
+            case "network" -> I18n.tr("cfi.error.network", v);
+            default -> last.optString("error");
+        };
+    }
+
+    /** Why a list was not taken, in words: the same texts as the Diagnostics page. Every key written in full (I18nTest). */
+    static String cloudflareReason(String code) {
+        String family = code != null && code.endsWith("v6") ? "IPv6" : "IPv4";
+        String base = code == null ? "" : code.replaceAll("_v[46]$", "");
+        java.util.Map<String, String> v = java.util.Map.of("family", family);
+        return switch (base) {
+            case "too_few" -> I18n.tr("cfi.refused.tooFew", v);
+            case "invalid" -> I18n.tr("cfi.refused.invalid", v);
+            case "too_wide" -> I18n.tr("cfi.refused.tooWide", v);
+            case "half_gone" -> I18n.tr("cfi.refused.halfGone", v);
+            default -> String.valueOf(code);
+        };
+    }
+
     static JSONObject certificateWarning() {
         if (acme == null) return null;
         try {
@@ -1082,12 +1357,23 @@ public final class PeriodicReport {
                         .put("title", I18n.tr("mail.report.title.certExpired"))
                         .put("what", I18n.tr("server.rp.c.tlsExpired"))
                         .put("where", I18n.tr("mail.report.where.ssl"));
+            if (i.daysUntilExpiry <= 0)
+                return new JSONObject().put("urgency", 0)
+                        .put("title", I18n.tr("mail.report.title.certExpiringToday"))
+                        .put("what", I18n.tr("server.rp.c.tlsExpiresToday"))
+                        .put("where", I18n.tr("mail.report.where.ssl"));
             if (i.daysUntilExpiry <= 15)
                 return new JSONObject().put("urgency", i.daysUntilExpiry <= 5 ? 0 : 1)
-                        .put("title", I18n.tr("mail.report.title.certExpiring", java.util.Map.of("n", String.valueOf(i.daysUntilExpiry))))
-                        .put("what", I18n.tr("server.rp.c.tlsExpiresIn", java.util.Map.of("n", String.valueOf(i.daysUntilExpiry))))
+                        .put("title", I18n.trn("mail.report.title.certExpiring", i.daysUntilExpiry, java.util.Map.of()))
+                        .put("what", I18n.trn("server.rp.c.tlsExpiresIn", i.daysUntilExpiry, java.util.Map.of()))
                         .put("where", I18n.tr("mail.report.where.ssl"));
-        } catch (Exception ignored) { }
+        } catch (Exception e) {
+            // A check that failed is said, not silent: a silent report reads as "all is well".
+            return new JSONObject().put("urgency", 3)
+                    .put("title", I18n.tr("mail.report.title.certUnchecked"))
+                    .put("what", I18n.tr("server.rp.c.certReadFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e))))
+                    .put("where", I18n.tr("mail.report.where.ssl"));
+        }
         return null;
     }
 }

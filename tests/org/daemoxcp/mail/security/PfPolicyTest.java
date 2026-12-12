@@ -20,7 +20,10 @@ import java.util.TreeSet;
  *  5. on the VM, as root (-De2e.vm=yes): the real pfctl accepts the file it writes and the panel firewall's anchor
  *     with the closed family refused first (syntax only, nothing loaded);
  *  6. the provider's metadata service (169.254.169.254) only for root: the rule is in the file once, and a panel
- *     pf.conf from before gets it at the next start (MetadataRootOnlyTest checks the live pf on the VM).
+ *     pf.conf from before gets it at the next start (MetadataRootOnlyTest checks the live pf on the VM);
+ *  7. the panel's port only from Cloudflare (26/11/2026): the table from the file the panel keeps up to date, the port
+ *     out of the list open to everyone and in a rule of its own from the table, with the services' family; back to
+ *     everyone, the file of before; the choice in its root file (on the VM, the real pfctl accepts it too).
  *
  * Usage (on the VM):
  *   java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.PfPolicyTest
@@ -236,11 +239,55 @@ public class PfPolicyTest {
         check("a panel pf.conf from before the rule is still the panel's, and at the next start it gets the rule",
                 !withoutRule.contains("169.254.169.254") && fromServer != null && fromServer.equals(PfPolicy.transform(withoutRule, today)));
 
+        System.out.println("\n== 7. The panel's port only from Cloudflare ==");
+        Path dir = Files.createTempDirectory("pf-policy-cloudflare");
+        Path savedTable = CloudflareRanges.TABLE_FILE, savedFrom = PfPolicy.FROM_FILE;
+        CloudflareRanges.TABLE_FILE = dir.resolve("cloudflare.list");
+        PfPolicy.FROM_FILE = dir.resolve("panel-port-from");
+        String cf = PfPolicy.transform(SERVER, today, "", false, 2096);
+        List<String> cr = cf == null ? List.of() : rules(cf);
+        check("the table, from the file the panel keeps up to date",
+                cr.contains("table <cloudflare> persist file \"" + CloudflareRanges.TABLE_FILE + "\""));
+        check("the panel's port leaves the list open to everyone and gets a rule of its own, from the table",
+                cr.contains("pass in proto tcp to port { 25, 80, 143, 443, 465, 587, 993, 8443 } keep state")
+                        && cr.contains("pass in proto tcp from <cloudflare> to port { 2096 } keep state"));
+        check("  the table before the rule that uses it", cf != null && cf.indexOf("table <cloudflare>") < cf.indexOf("from <cloudflare>"));
+        check("  and the way back is written in the file", cf != null && cf.contains("#   java -jar daemoxcp-mail.jar --panel-port everyone\n"));
+        String cf6 = PfPolicy.transform(SERVER, today, "inet6 ", false, 2096);
+        check("IPv6 only: the panel's rule takes the family, and IPv4 to the panel's port is refused at once like the others",
+                cf6 != null && cf6.contains("\npass in inet6 proto tcp from <cloudflare> to port { 2096 } keep state\n")
+                        && cf6.contains("\nblock return in inet proto tcp to port { 25, 80, 143, 443, 465, 587, 993, 2096, 8443 }\n"));
+        String cf4 = PfPolicy.transform(cf6, today, "inet ", true, 2096);
+        check("  from that file to IPv4 only: the rule follows the family", cf4 != null
+                && cf4.contains("\npass in inet proto tcp from <cloudflare> to port { 2096 } keep state\n") && !cf4.contains("inet6 proto tcp from"));
+        check("a second time the same file", cf != null && cf.equals(PfPolicy.transform(cf, today, "", false, 2096)));
+        check("back to everyone: the table and the rule go, the port is in the list again (the file of before)",
+                fromServer != null && fromServer.equals(PfPolicy.transform(cf, today, "", false, -1)) && fromServer.equals(PfPolicy.transform(cf, today)));
+        check("with a table of someone else the file is not the panel's: left alone",
+                PfPolicy.transform(cf + "table <mine> persist\n", today, "", false, 2096) == null);
+        String sr = """
+                block drop in all
+                pass in proto tcp from any to any port = ssh flags S/SA keep state
+                pass in inet proto tcp from <cloudflare> to any port = 2096 flags S/SA keep state
+                """;
+        check("pfctl -sr prints the rule with the table: letsIn sees the panel's port", PfPolicy.letsIn(sr, 2096));
+        check("the choice: no file, only from Cloudflare", PfPolicy.CLOUDFLARE.equals(PfPolicy.panelFrom()));
+        check("  everyone, saved in its file", PfPolicy.saveFrom("everyone") == null && PfPolicy.EVERYONE.equals(PfPolicy.panelFrom())
+                && "everyone\n".equals(Files.readString(PfPolicy.FROM_FILE)));
+        check("  a word that is not a choice: refused, the file as it was", PfPolicy.saveFrom("all") != null
+                && PfPolicy.EVERYONE.equals(PfPolicy.panelFrom()));
+        check("  cloudflare again", PfPolicy.saveFrom("cloudflare") == null && PfPolicy.CLOUDFLARE.equals(PfPolicy.panelFrom()));
+        Files.writeString(PfPolicy.FROM_FILE, "everyone, please\n");
+        check("  a file that says something else: only from Cloudflare, the safer side", PfPolicy.CLOUDFLARE.equals(PfPolicy.panelFrom()));
+
         boolean e2e = "yes".equals(System.getProperty("e2e.vm")) && "root".equals(System.getProperty("user.name"));
         if (e2e) {
             System.out.println("\n== 5. The real pfctl ==");
+            // The permanent bans' file of a mail server, empty, in the temporary folder: the check is the syntax, and
+            // it holds on a test machine without the mail panel too (the VM of DaemoxCP Web, 26/11/2026).
+            Path permaban = Files.writeString(dir.resolve("permaban.list"), "");
             Path f = Files.createTempFile("pf-policy-", ".conf");
-            Files.writeString(f, fromServer);
+            Files.writeString(f, fromServer.replace("/var/db/daemoxcp-mail/permaban.list", permaban.toString()));
             org.daemoxcp.mail.util.Shell.Result syntax = org.daemoxcp.mail.util.Shell.run("/sbin/pfctl", "-nf", f.toString());
             check("pfctl -nf accepts the file (" + syntax.outputTrim() + ")", syntax.success());
             Files.deleteIfExists(f);
@@ -253,8 +300,29 @@ public class PfPolicyTest {
             check("pfctl -nf accepts the anchor with the refusal first (" + anchorSyntax.outputTrim() + ")", anchorSyntax.success());
             Files.deleteIfExists(a);
             Files.deleteIfExists(zone);
+            // The panel's port only from Cloudflare, with the table file holding the ranges written in the code.
+            List<String> all = new java.util.ArrayList<>(TrustedProxy.cloudflareV4());
+            all.addAll(TrustedProxy.cloudflareV6());
+            Files.writeString(CloudflareRanges.TABLE_FILE, "# test\n" + String.join("\n", all) + "\n");
+            for (String fam : List.of("", "inet ", "inet6 ")) {
+                Path c = Files.createTempFile("pf-policy-cf-", ".conf");
+                Files.writeString(c, PfPolicy.transform(SERVER, today, fam, "inet ".equals(fam), 2096)
+                        .replace("/var/db/daemoxcp-mail/permaban.list", permaban.toString()));
+                org.daemoxcp.mail.util.Shell.Result v = org.daemoxcp.mail.util.Shell.run("/sbin/pfctl", "-nvf", c.toString());
+                check("pfctl -nf accepts the file with the table" + (fam.isEmpty() ? "" : " (" + fam.trim() + ")")
+                        + (v.success() ? "" : " (" + v.outputTrim() + ")"), v.success());
+                check("  it prints the panel's rule from the table, and letsIn sees it",
+                        v.output().contains("from <cloudflare> to any port = 2096") && PfPolicy.letsIn(v.output(), 2096));
+                Files.deleteIfExists(c);
+            }
         } else {
             System.out.println("\n  (part 5 skipped: it needs pfctl as root, turned on with -De2e.vm=yes on the VM)");
+        }
+
+        CloudflareRanges.TABLE_FILE = savedTable;
+        PfPolicy.FROM_FILE = savedFrom;
+        try (java.util.stream.Stream<Path> w = Files.walk(dir)) {
+            w.sorted(java.util.Comparator.reverseOrder()).forEach(x -> x.toFile().delete());
         }
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");

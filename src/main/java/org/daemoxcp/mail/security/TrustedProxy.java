@@ -1,7 +1,5 @@
 package org.daemoxcp.mail.security;
 
-import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.util.Arrays;
 import java.util.List;
 
@@ -16,10 +14,11 @@ import java.util.List;
  * on 443 (nginx passes the client's headers to the panel), to pick one's own address in the logs and
  * in the attempt limits.
  *
- * Cloudflare IP ranges can change over time: the "Who the panel recognises as
- * Cloudflare" tab compares them with the official ones.
+ * Cloudflare IP ranges change over time: since 26/11/2026 the panel keeps them up to date by itself, once a day, from
  *   https://www.cloudflare.com/ips-v4
  *   https://www.cloudflare.com/ips-v6
+ * ({@link CloudflareRanges}, which decides whether a new list can be taken). The ranges below are the list a new
+ * server starts from, until the first good check.
  */
 public final class TrustedProxy {
     private TrustedProxy() {}
@@ -73,21 +72,12 @@ public final class TrustedProxy {
     public static List<String> cloudflareV6() { return List.copyOf(CLOUDFLARE_V6); }
 
     /**
-     * Does the address belong to Cloudflare? Only the published ranges, compared bit by bit.
+     * Does the address belong to Cloudflare? The list in use (CloudflareRanges), compared bit by bit.
      * @param ipString the IP to check in text form (never a name: DNS is not queried)
      */
     public static boolean isCloudflare(String ipString) {
         if (ipString == null || ipString.isEmpty() || !InputValidator.isValidIp(ipString.trim())) return false;
-        try {
-            byte[] addrBytes = InetAddress.getByName(ipString.trim()).getAddress();
-            List<String> ranges = addrBytes.length == 4 ? CLOUDFLARE_V4 : addrBytes.length == 16 ? CLOUDFLARE_V6 : List.of();
-            for (String cidr : ranges) {
-                if (isInRange(addrBytes, cidr)) return true;
-            }
-        } catch (UnknownHostException e) {
-            return false;
-        }
-        return false;
+        return CloudflareRanges.covers(CloudflareRanges.address(ipString.trim()));
     }
 
     /**
@@ -101,34 +91,5 @@ public final class TrustedProxy {
             if (InputValidator.isValidIp(claimed)) return claimed;
         }
         return tcpAddress;
-    }
-
-    /**
-     * Compares the bits of addrBytes against a CIDR (e.g. "173.245.48.0/20").
-     */
-    private static boolean isInRange(byte[] addrBytes, String cidr) {
-        try {
-            int slashIdx = cidr.indexOf('/');
-            if (slashIdx < 0) return false;
-            String network = cidr.substring(0, slashIdx);
-            int prefixLen = Integer.parseInt(cidr.substring(slashIdx + 1));
-
-            byte[] networkBytes = InetAddress.getByName(network).getAddress();
-            if (addrBytes.length != networkBytes.length) return false;
-
-            int fullBytes = prefixLen / 8;
-            int remainingBits = prefixLen % 8;
-
-            for (int i = 0; i < fullBytes; i++) {
-                if (addrBytes[i] != networkBytes[i]) return false;
-            }
-            if (remainingBits > 0 && fullBytes < addrBytes.length) {
-                int mask = 0xFF << (8 - remainingBits);
-                if ((addrBytes[fullBytes] & mask) != (networkBytes[fullBytes] & mask)) return false;
-            }
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
     }
 }

@@ -222,7 +222,7 @@ public class SSLMailServer {
     static final Map<String, String> UPDATES_ACTIONS = Access.actions(SYSTEM_VIEW,
         "packages_status", "packages_overview", "updates_status", "compatibility", "dovecot_config_dump", "maintenance_preview", "plan",
         "mysql84_preflight", "dovecot24_preflight", "broken_libs", "mysql_client_diag", "defaults_check", "branch_status", "branch_preview",
-        "system_report", "os_status", "reboot_preview", "reboot_state", "rc_state", "system_summary", "cf_intervals",
+        "system_report", "os_status", "reboot_preview", "reboot_state", "rc_state", "system_summary", "cf_intervals", "cf_check",
         "rc_remove_preview", "rc_preview", "os_upgrade_targets", "os_upgrade_preflight", "os_upgrade_instructions",
         "os_upgrade_verify", "jump_state", "be_list", "ssl_usage", "removal_candidates", "panel_uses", "deep_scan",
         "panel_env", "dovecot24_preview", "rspamd_timeout", "web_diagnosis", "web443_status", "web443_config",
@@ -361,7 +361,7 @@ public class SSLMailServer {
         // The vault key: exporting or changing it requires vault.manage (and a recent confirmation).
         context("/api/admins", Access.api(ADMINS, ADMINS, Access.actions(VAULT, "vault_backup_key", "vault_rotate_key")), this::handleApiAdmins);
         context("/settings", Access.page(SETTINGS), this::handleProtectedPage);
-        context("/api/report", Access.api(SETTINGS).reading("identity", "preview", "status"), this::handleApiReport);
+        context("/api/report", Access.api(SETTINGS).reading("identity", "preview", "status", "send_status"), this::handleApiReport);
         context("/api/hostname", Access.api(SETTINGS).reading("check_dns"), this::handleApiHostname);
         context("/api/roundcube-domain", Access.api(SETTINGS).reading("check_dns"), this::handleApiRoundcubeDomain);
         // Root's SSH keys: viewing them, adding some, removing some (with a recent confirmation). Never sshd_config.
@@ -957,6 +957,8 @@ public class SSLMailServer {
             // The counts of sent and received mail, from Postfix's log, every minute (MailLogStats): the
             // Statistics page reads them from email_statistics.
             org.daemoxcp.mail.system.MailLogStats.start();
+            // The report's sender of earlier versions, saved when it is a real mailbox (PeriodicReport).
+            org.daemoxcp.mail.system.PeriodicReport.ensureSenderAtBoot();
             org.daemoxcp.mail.system.SyslogNetwork.ensureAtBoot();
             org.daemoxcp.mail.system.VmailPermissions.ensureAtBoot();
             // rspamd entirely with its own user, the main process included: its ports are above 1023 and
@@ -1037,6 +1039,10 @@ public class SSLMailServer {
             // A new version of the panel among the GitHub releases, once a day (ReleaseCheck): the dashboard, the
             // Updates page and the periodic report say so. Nothing is downloaded and nothing is installed.
             org.daemoxcp.mail.system.ReleaseCheck.start();
+
+            // Cloudflare's addresses kept up to date, once a day (CloudflareRanges): the trust in CF-Connecting-IP
+            // and pf's table of the panel's port follow the official lists, when they pass the checks.
+            org.daemoxcp.mail.security.CloudflareRanges.start();
 
             // Auto-install/update Roundcube SSO plugin if Roundcube is installed
             // (and the webmail password change that goes through the panel)
@@ -7909,7 +7915,27 @@ public class SSLMailServer {
                 }
                 case "rc_state" -> response = UpdateManager.autoStart();
                 case "system_summary" -> response = UpdateManager.systemSummary();
-                case "cf_intervals" -> response = UpdateManager.cloudflareRanges();
+                // Cloudflare's addresses (CloudflareRanges): "cf_intervals" shows the list in use without the network,
+                // "cf_check" downloads the official lists and takes them if they pass the checks, as the daily check
+                // does; "panel_port_from" chooses where the panel's port is let in from (PfPolicy).
+                case "cf_intervals" -> response = org.daemoxcp.mail.security.CloudflareRanges.status()
+                        .put("panelPort", org.daemoxcp.mail.security.PfPolicy.panelPortStatus());
+                case "cf_check" -> response = org.daemoxcp.mail.security.CloudflareRanges.checkNow()
+                        .put("panelPort", org.daemoxcp.mail.security.PfPolicy.panelPortStatus());
+                case "cf_accept" -> {
+                    response = org.daemoxcp.mail.security.CloudflareRanges.acceptPending()
+                            .put("panelPort", org.daemoxcp.mail.security.PfPolicy.panelPortStatus());
+                    logAudit("CLOUDFLARE_LIST_TAKEN", ip, response.optBoolean("success")
+                            ? "Cloudflare's lists kept aside (more than half of a family gone) taken by hand"
+                            : "NOT taken: " + response.optString("error", "?"));
+                }
+                case "panel_port_from" -> {
+                    String from = req.optString("from", "");
+                    response = org.daemoxcp.mail.security.PfPolicy.setPanelFrom(from);
+                    if (response.optBoolean("success"))
+                        logAudit("PANEL_PORT_FROM", ip, from + (response.optBoolean("cloudflareOnly") ? ": only Cloudflare's addresses reach the panel's port"
+                                : ": the panel's port open to every address"));
+                }
                 // The provider's firewall: the Cloudflare list to put in it, and whether it is the
                 // confirmed one (finding 245).
                 case "provider_firewall" -> response = org.daemoxcp.mail.security.ProviderFirewall.state();
@@ -10714,10 +10740,18 @@ public class SSLMailServer {
             case "status" -> response = org.daemoxcp.mail.system.PeriodicReport.state();
             case "identity" -> response = org.daemoxcp.mail.system.PeriodicReport.identityState();
             case "preview" -> response = org.daemoxcp.mail.system.PeriodicReport.preview();
-            case "save" -> response = org.daemoxcp.mail.system.PeriodicReport.saveSettings(
-                    req.optString("recipient", ""), req.optString("sender", ""),
-                    req.optString("frequency", ""), req.optString("now", ""),
-                    req.optBoolean("active", false));
+            case "save" -> {
+                response = org.daemoxcp.mail.system.PeriodicReport.saveSettings(
+                        req.optString("recipient", ""), req.optString("sender", ""),
+                        req.optString("frequency", ""), req.optString("now", ""),
+                        req.optBoolean("active", false));
+                // The recipient and the sender of the report (and of the codes): every change in the audit log (r22).
+                if (response.optBoolean("success"))
+                    logAudit("REPORT_SETTINGS", ip, "sender " + response.optString("sender") + ", recipient " + response.optString("recipient")
+                            + ", " + response.optString("frequency") + " at " + response.optString("now") + ", "
+                            + (response.optBoolean("active") ? "on" : "off"));
+            }
+            case "send_status" -> response = org.daemoxcp.mail.system.PeriodicReport.manualState();
             case "identity_create" -> {
                 if (!"CREATE".equals(req.optString("confirm", ""))) {
                     response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
@@ -10732,9 +10766,10 @@ public class SSLMailServer {
                     response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                     break;
                 }
-                response = org.daemoxcp.mail.system.PeriodicReport.sendNow(req.optString("recipient", ""));
+                // In the background: the page follows it with send_status (behind Cloudflare a request ends at 100 s).
+                response = org.daemoxcp.mail.system.PeriodicReport.startManualSend(req.optString("recipient", ""));
                 logAudit("REPORT_SEND", ip, req.optString("recipient", "")
-                        + (response.optBoolean("success") ? " - sent" : " - NOT sent"));
+                        + (response.optBoolean("success") ? " - started" : " - NOT started"));
             }
             default -> response = new JSONObject().put("success", false).put("error", I18n.tr("server.unknownAction"));
         }

@@ -9978,10 +9978,22 @@ public final class UpdateManager {
         //
         // "-F" downloads the vulnerability database from the network, so only the real send
         // does it: the preview promises a read and must remain a read.
+        long beforeAudit = System.currentTimeMillis() / 1000L;
         String audit = sh("pkg audit" + (updateDatabase ? " -F" : "") + " 2>&1", 180);
         r.put("audit", audit);
         r.put("vulnDbDays", daysSince("/var/db/pkg/vuln.xml"));
-        r.put("vulnDbUpdatedNow", updateDatabase);
+        // "Downloaded just now" only if the file really changed now: before, it was said whenever a download was
+        // asked for, and a failed one read as a fresh database (and "None reported", and "All good").
+        // pkg 2.9 does not rewrite the file when the server has nothing newer: it says "vulnxml file up-to-date"
+        // (measured on the VM, 26/11/2026). That is a check just made too.
+        boolean downloaded = updateDatabase && (modifiedSince("/var/db/pkg/vuln.xml", beforeAudit - 5)
+                || audit.contains("vulnxml file up-to-date"));
+        r.put("vulnDbUpdatedNow", downloaded);
+        if (updateDatabase && !downloaded)
+            toDo.put(new JSONObject().put("urgency", 2)
+                    .put("title", I18n.tr("mail.report.title.vulnDbNotDownloaded"))
+                    .put("what", I18n.tr("server.um.x.vulnDbNotDownloaded"))
+                    .put("where", I18n.tr("server.um.reportData.8")));
         // With "-U" the queries to the repository read the catalog that is there: its age
         // is part of the result, otherwise "the repository has version X" sounds like
         // a check just made on the pkg servers, which it is not.
@@ -10055,6 +10067,12 @@ public final class UpdateManager {
                 r.put("vulnCountMismatch", I18n.tr("server.um.reportData.6", java.util.Map.of("declaredPackages", String.valueOf(declaredPackages), "foundCount", String.valueOf(found))));
         } else {
             r.put("vulnCountMismatch", I18n.tr("server.um.reportData.7"));
+            // Without its totals line the list may be cut or empty for a reason that is not "no vulnerability": not
+            // "All good".
+            toDo.put(new JSONObject().put("urgency", 2)
+                    .put("title", I18n.tr("mail.report.title.vulnUnchecked"))
+                    .put("what", I18n.tr("server.um.reportData.7"))
+                    .put("where", I18n.tr("server.um.reportData.8")));
         }
         if (notUnderstood.length() > 0) r.put("vulnNotUnderstood", notUnderstood);
 
@@ -11236,86 +11254,6 @@ public final class UpdateManager {
      * restart, those things do not break - they stop where they are, and nobody reports it.
      */
     /**
-     * Is the list of Cloudflare ranges compiled into the panel still the official one?
-     *
-     * Why it is needed. The panel trusts CF-Connecting-IP only if the request comes from
-     * an address it recognizes as Cloudflare; the list of those addresses is written by hand
-     * inside TrustedProxy and must be kept equal to cloudflare.com/ips-v4 and ips-v6.
-     *
-     * If Cloudflare adds a range and starts serving from there, the panel stops
-     * recognizing it: from that moment ALL visitors become a single address - that
-     * of the edge - and the login attempt limit applies to all of them together. Five
-     * wrong attempts by anyone would lock you out too. It is not a hole, it is a
-     * lockout: it fails by becoming stricter, which is the quietest way of breaking.
-     *
-     * This function only READS: it downloads the two official lists and compares them. It does not
-     * update anything on its own - a list of who is trustworthy is not rewritten without
-     * a human being having looked at it.
-     */
-    public static JSONObject cloudflareRanges() {
-        JSONObject r = new JSONObject().put("updatedOn", org.daemoxcp.mail.security.TrustedProxy.UPDATED_ON);
-        // What the panel BELIEVES is always shown, even if the network does not answer: it is
-        // its own knowledge, it does not depend on cloudflare.com. A list that decides whom to trust and
-        // that nobody can read is a secret rule; and the moment the comparison
-        // fails is exactly when one needs to be able to look at what is written in it.
-        r.put("listV4", new JSONArray(org.daemoxcp.mail.security.TrustedProxy.cloudflareV4()));
-        r.put("listV6", new JSONArray(org.daemoxcp.mail.security.TrustedProxy.cloudflareV6()));
-        try {
-            java.util.List<String> v4 = downloadIntervals("https://www.cloudflare.com/ips-v4", true);
-            java.util.List<String> v6 = downloadIntervals("https://www.cloudflare.com/ips-v6", false);
-
-            // A minimum threshold, not just "not empty".
-            //
-            // Without it, a partial response or an error page from which two lines survive
-            // would give a short official list. No "missing" range - so no
-            // red - and instead a dozen "no longer official": the panel would advise
-            // REMOVING from the trust list ranges that Cloudflare very much uses. A
-            // wrong piece of advice is worse than a wrong green, because whoever follows it breaks
-            // something of their own with their own hands.
-            //
-            // Cloudflare has published at least 15 IPv4 and 7 IPv6 ranges for years. The threshold
-            // is deliberately below that: it must trigger on a broken response, not on a legitimate
-            // update of the list.
-            final int MIN_V4 = 10, MIN_V6 = 5;
-            if (v4.size() < MIN_V4 || v6.size() < MIN_V6)
-                return r.put("success", false).put("verified", false)
-                        .put("officialV4", v4.size()).put("officialV6", v6.size())
-                        .put("error", I18n.tr("server.um.cloudflareRanges.1", java.util.Map.of("size", String.valueOf(v4.size()), "size2", String.valueOf(v6.size()), "minimumV4", String.valueOf(MIN_V4), "minimumV6", String.valueOf(MIN_V6))));
-
-            java.util.List<String> myV4 = org.daemoxcp.mail.security.TrustedProxy.cloudflareV4();
-            java.util.List<String> myV6 = org.daemoxcp.mail.security.TrustedProxy.cloudflareV6();
-
-            // Missing = present at Cloudflare and NOT in the panel. They are the ones that matter:
-            // they are the addresses from which the panel would not recognize the proxy.
-            JSONArray missing = new JSONArray();
-            for (String c : v4) if (!myV4.contains(c)) missing.put(c);
-            for (String c : v6) if (!myV6.contains(c)) missing.put(c);
-
-            // Extra = in the panel and no longer official. They do no direct harm, but they are
-            // trust granted to addresses that Cloudflare no longer uses.
-            JSONArray extra = new JSONArray();
-            for (String c : myV4) if (!v4.contains(c)) extra.put(c);
-            for (String c : myV6) if (!v6.contains(c)) extra.put(c);
-
-            r.put("success", true).put("verified", true)
-             .put("officialV4", v4.size()).put("officialV6", v6.size())
-             .put("compiledV4", myV4.size()).put("compiledV6", myV6.size())
-             .put("missing", missing).put("extra", extra)
-             .put("aligned", missing.length() == 0 && extra.length() == 0);
-
-            r.put("note", missing.length() > 0
-                ? I18n.tr("server.um.cloudflareRanges.2", java.util.Map.of("length", String.valueOf(missing.length())))
-                : extra.length() > 0
-                  ? I18n.tr("server.um.cloudflareRanges.3", java.util.Map.of("length", String.valueOf(extra.length())))
-                  : I18n.tr("server.um.cloudflareRanges.4"));
-            return r;
-        } catch (Exception e) {
-            return r.put("success", false).put("verified", false)
-                    .put("error", I18n.tr("server.um.cloudflareRanges.5", java.util.Map.of("message", ErrorText.detail("cloudflareRanges", e))));
-        }
-    }
-
-    /**
      * One line per range, blank lines and comments discarded.
      *
      * @param ipv4 the expected family: a line of the wrong family is discarded. The
@@ -11433,6 +11371,16 @@ public final class UpdateManager {
     }
 
     /** For how many days a file has not been touched. -1 if it does not exist or cannot be read. */
+    /** True if the file was modified at or after {@code epochSeconds}. */
+    private static boolean modifiedSince(String path, long epochSeconds) {
+        try {
+            String m = sh("stat -f %m " + path + " 2>/dev/null", 15).trim();
+            return !m.isEmpty() && Long.parseLong(m) >= epochSeconds;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static long daysSince(String path) {
         try {
             String m = sh("stat -f %m " + path + " 2>/dev/null", 15).trim();

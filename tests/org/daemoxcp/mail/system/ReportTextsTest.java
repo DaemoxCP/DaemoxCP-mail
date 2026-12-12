@@ -1,0 +1,75 @@
+package org.daemoxcp.mail.system;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+
+/**
+ * The words of the periodic report (26/11/2026): the forms of a number ("in 1 days" and "1 packages cannot find" before),
+ * the end of support as a date of the report's language (31/12/2026 in the English report before), a long to-do title
+ * that goes on under itself (at column 0 before), and the addresses accepted as recipient and sender.
+ *
+ *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.ReportTextsTest
+ */
+public class ReportTextsTest {
+
+    static int failed = 0;
+
+    static void check(String what, boolean ok) {
+        System.out.println((ok ? "  OK     " : "  FAILED ") + what);
+        if (!ok) failed++;
+    }
+
+    static String text(String lang, JSONArray toDo, int days, int libraries) {
+        JSONObject d = PanelMailTest.data(toDo).put("daysToEndOfSupport", days);
+        JSONArray broken = new JSONArray();
+        for (int i = 0; i < libraries; i++) broken.put("lib" + i + ".so");
+        d.put("missingLibraries", broken).put("vulnDbDays", 1).put("vulnDbUpdatedNow", false);
+        d.getJSONObject("certificate").put("days", days);
+        return ReportMail.message(new ReportMail.Context(lang, "mail.example.org", "admin@example.org", true, "weekly",
+                ZonedDateTime.of(2026, 11, 26, 8, 0, 0, 0, ZoneId.of("Europe/Rome"))), d).text();
+    }
+
+    public static void main(String[] args) {
+        System.out.println("== The forms of a number ==");
+        String en1 = text("en", new JSONArray(), 1, 1), en2 = text("en", new JSONArray(), 2, 2), it1 = text("it", new JSONArray(), 1, 1);
+        check("English, 1: \"(in 1 day)\", \"from yesterday\", \"in 1 day, on\", \"1 package cannot find a library it requires\"",
+                en1.contains("(in 1 day)") && en1.contains("from yesterday") && en1.contains("in 1 day, on")
+                        && en1.contains("1 package cannot find a library it requires"));
+        check("  and never \"1 days\" nor \"1 packages\"", !en1.contains("1 days") && !en1.contains("1 packages"));
+        check("English, 2: \"(in 2 days)\", \"2 packages cannot find a library they require\"",
+                en2.contains("(in 2 days)") && en2.contains("2 packages cannot find a library they require"));
+        check("Italian, 1: \"(fra 1 giorno)\", \"di ieri\", \"1 pacchetto non trova\"",
+                it1.contains("(fra 1 giorno)") && it1.contains("di ieri") && it1.contains("1 pacchetto non trova") && !it1.contains("1 giorni"));
+        String en0 = text("en", new JSONArray(), 0, 0);
+        check("a certificate with less than a day left: \"within a day\", not \"in 0 days\"", en0.contains("within a day, on") && !en0.contains("in 0 days"));
+
+        System.out.println("\n== The end of support ==");
+        check("in the English report as an English date (31 December 2026), not 31/12/2026", en1.contains("31 December 2026") && !en1.contains("31/12/2026"));
+        check("  and in the Italian one as an Italian date", it1.contains("31 dicembre 2026"));
+
+        System.out.println("\n== A long to-do title ==");
+        JSONArray one = new JSONArray().put(PanelMailTest.item(1, "Find out why the vulnerability database was not downloaded and what the list below means for the server",
+                "x", "Updates"));
+        String t = text("en", one, 10, 0);
+        String[] lines = t.split("\n");
+        int i = 0;
+        while (i < lines.length && !lines[i].startsWith("1. [")) i++;
+        check("it goes on under itself (indented), not at column 0", i + 1 < lines.length && lines[i + 1].startsWith("   ")
+                && !lines[i + 1].startsWith("    "));
+
+        System.out.println("\n== The addresses ==");
+        check("valid: plain, with a dot and a plus, a sub-domain", org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail("admin@example.org")
+                && org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail("first.last+report@mail.example.co.uk"));
+        check("not valid: a dot at either end, two dots, over 254, over 64 before the @", !org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail(".a@example.org")
+                && !org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail("a.@example.org") && !org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail("a..b@example.org")
+                && !org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail("a@example..org")
+                && !org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail("a@" + "b".repeat(250) + ".org")
+                && !org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail("x".repeat(65) + "@example.org"));
+
+        System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
+        System.exit(failed == 0 ? 0 : 1);
+    }
+}

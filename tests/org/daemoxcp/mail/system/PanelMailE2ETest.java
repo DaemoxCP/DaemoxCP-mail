@@ -1,12 +1,16 @@
 package org.daemoxcp.mail.system;
 
 import org.json.JSONObject;
+import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.LoginCodes;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,8 +31,10 @@ import java.util.stream.Stream;
  * It leaves a copy of every message in -Dpanelmail.copies=<folder>, to open it in a mail
  * program.
  *
+ * The report goes out only from a chosen sender: the test saves the test mailbox as the sender in a database of its
+ * own (panel_mail_e2e) on the suite's test MySQL, never the panel's, and drops it at the end.
  * It touches the system (it sends real mail), so it only runs with -De2e.vm=yes:
- *   java -De2e.vm=yes -Dpanelmail.to=alice@rehearsal.test \
+ *   java -De2e.vm=yes -Dpanelmail.to=alice@rehearsal.test -Dmysql.port=33062 -Dmysql.user=... -Dmysql.password=... \
  *        -Dpanelmail.maildir=/var/vmail/rehearsal.test/alice -Dpanelmail.copies=/var/tmp/panel-emails/copies \
  *        -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PanelMailE2ETest
  * The report gathers the real data (pkg, services, space): it takes a couple of minutes.
@@ -43,9 +49,37 @@ public class PanelMailE2ETest {
             return;
         }
         String to = System.getProperty("panelmail.to");
+        if (to == null || System.getProperty("panelmail.maildir") == null) {
+            // In the suite, which passes neither: said and skipped, as the other tests that need something (exit 2)
+            System.out.println("This test needs -Dpanelmail.to=<a mailbox of this server> and -Dpanelmail.maildir=<its Maildir>.");
+            System.exit(2);
+        }
         Path maildir = Path.of(System.getProperty("panelmail.maildir"));
         Path copies = Path.of(System.getProperty("panelmail.copies", "/var/tmp/panel-emails/copies"));
         Files.createDirectories(copies);
+        // The report goes out only from a chosen sender (report_from), read from the panel's database: a database of
+        // its own on the suite's test MySQL, never the panel's, with the test mailbox as the sender (a real mailbox, as
+        // the panel asks). Without the test MySQL, said and skipped.
+        String port = System.getProperty("mysql.port");
+        if (port == null) {
+            System.out.println("This test needs the test MySQL too (-Dmysql.port, -Dmysql.user, -Dmysql.password, and its root):"
+                    + " the report's sender is read from a database, and it must not be the panel's.");
+            System.exit(2);
+        }
+        String base = "jdbc:mysql://127.0.0.1:" + port + "/";
+        String opts = "?useSSL=true&requireSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
+        String user = System.getProperty("mysql.user", "daemoxcp_mail");
+        rootSql(base + opts, "DROP DATABASE IF EXISTS panel_mail_e2e",
+                "CREATE DATABASE panel_mail_e2e CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+                "GRANT ALL ON panel_mail_e2e.* TO '" + user + "'@'127.0.0.1'");
+        MailDatabase db = new MailDatabase();
+        db.setCredentials(user, System.getProperty("mysql.password", ""));
+        db.setConnection("127.0.0.1", Integer.parseInt(port), "panel_mail_e2e");
+        check("the test database", db.connect());
+        org.daemoxcp.mail.Main.mailDatabase = db;
+        db.createSchema();
+        db.ensureColumnUpgrades();
+        db.setSetting("report_from", to);
         String server = PanelMail.serverName();
         System.out.println("server " + server + ", recipient " + to);
 
@@ -56,6 +90,7 @@ public class PanelMailE2ETest {
         finally { I18n.clearCurrent(); }
         System.out.println("report: " + r.optString("note", r.optString("error")));
         check("report: delivered", r.optBoolean("success") && !r.optBoolean("warning"));
+        check("report: from the chosen sender (" + r.optString("sender") + ")", to.equals(r.optString("sender")));
         String reportId = messageId(r.optString("output"));
         Path report = waitFor(maildir, reportId);
         check("report: arrived in the mailbox", report != null);
@@ -82,8 +117,19 @@ public class PanelMailE2ETest {
             check(kind + ": the code in the text that arrived", PanelMailTest.qpDecode(part(raw, "text/plain")).contains("482913"));
         }
 
+        org.daemoxcp.mail.Main.mailDatabase = null;
+        rootSql(base + opts, "DROP DATABASE IF EXISTS panel_mail_e2e");
+
         System.out.println("\n" + passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
+    }
+
+    /** Statements as the test MySQL's root (empty password unless -Dmysql.root.password). */
+    static void rootSql(String url, String... statements) throws Exception {
+        try (Connection c = DriverManager.getConnection(url, "root", System.getProperty("mysql.root.password", ""));
+             Statement st = c.createStatement()) {
+            for (String sql : statements) st.execute(sql);
+        }
     }
 
     /** The message as it arrived: envelope, signature, parts. */
