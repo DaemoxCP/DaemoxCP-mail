@@ -44,6 +44,8 @@ import java.util.concurrent.TimeUnit;
  */
 public final class PeriodicReport {
 
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(PeriodicReport.class.getName());
+
     private static final DateTimeFormatter ISO = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     private final ScheduledExecutorService scheduler;
@@ -181,9 +183,11 @@ public final class PeriodicReport {
         Instant last = instant(s.getString("lastSend"), zone);
         String every = "daily".equals(freq) ? I18n.tr("server.rp.everyDay")
                     : "monthly".equals(freq) ? I18n.tr("server.rp.everyMonth") : I18n.tr("server.rp.everyWeek");
+        String legacy = s.optString("sender").isEmpty() ? legacySender() : "";
         return I18n.tr("server.rp.schedule", java.util.Map.of("every", every, "now", String.format("%02d", hour), "zone", zone.getId()))
                 + " " + (last == null ? I18n.tr("server.rp.neverSent")
-                               : I18n.tr("server.rp.lastSent", java.util.Map.of("when", PanelMail.longDateTime(I18n.current(), last.atZone(zone)))));
+                               : I18n.tr("server.rp.lastSent", java.util.Map.of("when", PanelMail.longDateTime(I18n.current(), last.atZone(zone)))))
+                + (legacy.isEmpty() ? "" : " " + I18n.tr("server.rp.legacySenderNext", java.util.Map.of("sender", legacy)));
     }
 
     /**
@@ -264,9 +268,10 @@ public final class PeriodicReport {
             // OpenSSL's support is local: the preview has it. The standards are read from the RFC Editor over the network,
             // which a preview does not do: the page says they are added when the email is sent.
             for (JSONObject x : opensslWarnings()) toDo.put(x);
+            String sender = reportSender();
+            if (!sender.isEmpty() && setting("report_from", "").isEmpty()) toDo.put(senderWarning(sender));
             data.put("toDo", sortedByUrgency(toDo)).put("certificate", certificateState());
             String server = PanelMail.serverName();
-            String sender = setting("report_from", "");
             String recipient = setting("report_to", "");
             String lang = I18n.current();
             PanelMail.Message m = ReportMail.message(new ReportMail.Context(lang, server,
@@ -328,6 +333,56 @@ public final class PeriodicReport {
                 return new JSONObject().put("type", "alias").put("destination", a.destination == null ? "" : a.destination)
                         .put("created", a.createdAt == null ? "" : a.createdAt.toString());
         return null;
+    }
+
+    /**
+     * The address the report goes out from: the saved sender, or, for a report that is on without one, the address
+     * earlier versions used without saving it (legacySender). Only a server upgraded with the report on is in that
+     * case: a report cannot be turned on without a sender any more. "" when there is none.
+     */
+    static String reportSender() {
+        String saved = setting("report_from", "");
+        if (!saved.isEmpty()) return saved;
+        return "1".equals(setting("report_enabled", "0")) ? legacySender() : "";
+    }
+
+    /** no-reply@ of the panel's domain, the sender of earlier versions; "" when the domain is not known. */
+    static String legacySender() {
+        String domain = panelDomain();
+        String address = "no-reply@" + domain;
+        return domain.isEmpty() || !org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail(address) ? "" : address;
+    }
+
+    /** The report's line asking for a real sender while it goes out from the address of earlier versions. */
+    static JSONObject senderWarning(String legacy) {
+        return new JSONObject().put("urgency", 2)
+                .put("title", I18n.tr("mail.report.title.legacySender"))
+                .put("what", I18n.tr("server.rp.c.legacySender", java.util.Map.of("sender", legacy, "domain", panelDomain())))
+                .put("where", I18n.tr("mail.report.where.reportSettings"));
+    }
+
+    /**
+     * At start: earlier versions sent the report from no-reply@ of the panel's domain without saving it. If that
+     * address is a mailbox of the panel's domain, it becomes the saved sender and nothing changes for the reader.
+     * Otherwise nothing is saved: a report that is on keeps going out from it, with senderWarning at the top.
+     */
+    public static void ensureSenderAtBoot() {
+        try {
+            if (!setting("report_from", "").isEmpty()) return;
+            String legacy = legacySender();
+            if (legacy.isEmpty()) return;
+            JSONArray choices = identityState().optJSONArray("availableMailboxes");
+            if (choices == null) return;
+            for (int i = 0; i < choices.length(); i++)
+                if (choices.getString(i).equalsIgnoreCase(legacy)) {
+                    storeSetting("report_from", choices.getString(i));
+                    LOGGER.info("[PeriodicReport] DONE: the report's sender saved: no-reply@ of the panel's domain,"
+                            + " which earlier versions used without saving it, is a mailbox of the panel");
+                    return;
+                }
+        } catch (Throwable t) {
+            LOGGER.warning("[PeriodicReport] ensureSenderAtBoot exception: " + t.getClass().getSimpleName());
+        }
     }
 
     public static JSONObject identityState() {
@@ -631,7 +686,7 @@ public final class PeriodicReport {
             return failed(r, automatic, I18n.tr("server.rp.badRecipientLower"), true);
         // A real mailbox of the panel's domain (Settings): never a made-up no-reply@ that nobody reads, where bounces
         // and replies get lost and which may have no DKIM key.
-        String sender = setting("report_from", "");
+        String sender = reportSender();
         if (sender.isEmpty())
             return failed(r, automatic, I18n.tr("server.rp.noSender"), true);
         if (!org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail(sender))
@@ -660,6 +715,9 @@ public final class PeriodicReport {
         // Cloudflare's lists not taken, or unreadable for three days (CloudflareRanges): the panel keeps the list it had.
         JSONObject cloudflare = cloudflareWarning();
         if (cloudflare != null) df.put(cloudflare);
+        // Going out from the address of earlier versions (a server upgraded with the report on): the reader is asked
+        // for a real sender in the report itself, not only on a page nobody opens.
+        if (setting("report_from", "").isEmpty()) df.put(senderWarning(sender));
         data.put("toDo", sortedByUrgency(df)).put("certificate", certificateState());
 
         String server = PanelMail.serverName();
