@@ -1,7 +1,8 @@
 # Splitting the giant classes
 
 13 December 2026. **Status: chosen by the owner on 13/12 ("Mail classes first", before DaemoxCP Web's first release);
-stage 1 done (section 4): `UpdateManager` by what each part does.** Internal work: nothing changes in what the panel
+stage 1 done (section 4): `UpdateManager` by what each part does; stage 2 done (section 5): `SSLMailServer`'s
+handlers by area.** Internal work: nothing changes in what the panel
 does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11 (its CLASS-SPLIT.md); its tools
 come with it.
 
@@ -164,6 +165,61 @@ restart) with the split's jar:
   the first time); `everything` updated everything, the panel's Java included, and its last three checks were red only
   because the VM lacked their helper script (checked by hand: the service, the web part, the Java protected again), then
   with FreeBSD's patches the only step it showed that two of its checks expected a packages step (the test is fixed
-  apart); `contrast` found two light-blue badges with dark text (below), green again once no update was waiting;
+  apart); `contrast` found two light-blue badges with dark text (above), green again once no update was waiting;
 - the four checks of the names that cross two parts (`tests/check_*.py`): the same findings as on e285bb3d, all false
   alarms of the checks, taken out apart.
+
+## 5. Stage 2 in detail (13/12): `SSLMailServer`'s handlers by area
+
+Spec `tools/splits/2026-12-13-mail-server.txt`, run with `tools/JavaSplit.java`'s new mode owner on the VM.
+`SSLMailServer` goes from 13,453 lines to 2,936 and keeps the routes, `accessAllowed`, the CSRF check, the forwarding
+between the parts, TLS, the start and the stop, the managers and what more than one area uses (the audit log, the
+answers, reading a request). Out of it, in `webserver`, 14 classes made with the server, as `AuthHandlers` is:
+- the mail: `MailboxHandlers` (domains, mailboxes, their passwords and quotas, aliases, Postfix's aliases),
+  `MailRuleHandlers` (the autoresponder, Sieve's filters, forwarding, the sending limits), `WebmailHandlers` (Roundcube,
+  its domain, opening it signed in);
+- DNS and certificates: `DnsHandlers` (DNS, DKIM, Cloudflare, the automatic DNS), `CertificateHandlers` (the
+  certificates, autoconfig, the Apple profile, MTA-STS);
+- security: `Fail2banHandlers`, `Fail2banHealthHandlers`, `UnboundHandlers`, `ClamavHandlers`, `FilterHandlers` (the
+  firewall, Rspamd, the blacklists);
+- the system: `UpdateHandlers`, `SystemHandlers` (the services, the versions, the logs, the queue, the statistics, the
+  paths);
+- the settings: `SettingsHandlers` (the name, POP3, the address family, the server's addresses, SSH keys),
+  `AdminHandlers` (the administrators, the report, the theme).
+
+The largest is 1,373 lines (`Fail2banHealthHandlers`, whose report alone is 500); then `MailboxHandlers` 1,163,
+`SystemHandlers` 1,132, `UnboundHandlers` 1,018.
+
+**The mode owner.** Stage 1 moved static members; here the handlers are instance methods that use the server's state
+(its managers, its fields, `this` handed to others). A group is made with the server and holds it in `server`; the
+server holds each group in a field (`final MailboxHandlers mailboxHandlers = new MailboxHandlers(this);`, before its
+first instance field, so that an initializer there could already call it). In a moved method the server's own members
+are reached as `server.x`, its `this` is `server`, another group's method `server.dnsHandlers.m`; in the server and in
+the other files a moved method is reached through its group's field (`systemHandlers::handleApiStatus` in the routes).
+The tool refuses what would change meaning: `super`, `SSLMailServer.this`, a member the server inherits reached
+without a name in front (`wait()`, `getClass()`), a local variable that would hide `server` or a group's field, a
+moved `synchronized` method (it would lock the group instead of the server; there is none, and the one `synchronized
+(VERSIONS_LOCK)` block moved with its lock). The check compares the texts without those names in front, every name to
+the same declaration as before.
+
+Before the split, the server's fields declared several to a line (`HOME = "home.view", ACCOUNT = "account.self"`, the
+permissions' names, two counters) got one declaration each: the tool moves a member with its whole line.
+
+The split's check: 312 of 312 members where the spec says, with the same text and names; nothing else in the server
+and its groups; the other 498 files the same; no moved member looked for by its name through reflection.
+
+**The tests that read the sources follow the code.** Without it, some would have kept passing while looking at less:
+- `tests/check_api.py` skipped every route whose handler is not `this::...` as "served by another class": on the
+  split's code it checked 1 of the page's 185 calls. It now reads the server and the classes of its handlers (each says
+  "Split out of {@link SSLMailServer}"), takes the fields the split wrote as the server's own, reads the methods
+  without a modifier, and fails if a group's class was not read. On the split's code: the same 180 calls checked, the
+  same findings as before; the old check on the old code and the new one on the new code print the same.
+- `tests/check_response.py` found no `case` of the Updates page's actions and called each "not verifiable". It reads
+  the same files, each `case` ending at the end of its file: the same output as before.
+- `ErrorTextTest` looked for an exception's bare text only in `SSLMailServer.java`: it reads the server and the classes
+  of its handlers, and fails if it finds fewer than 15.
+- `MailboxCleanupTest` and `CleanInstallFindingsTest` read the class of their route (`MailboxHandlers`,
+  `WebmailHandlers`), where the audit line now reads `server.logAudit(..., server.getClientIp(exchange), ...)`.
+
+**Tests**: TESTS_STAGE2
+
