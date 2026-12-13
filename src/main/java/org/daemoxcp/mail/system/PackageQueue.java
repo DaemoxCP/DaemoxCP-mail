@@ -82,9 +82,13 @@ public final class PackageQueue {
 
     /**
      * How packages and services were at the start of a job ({"inventory": {name: version}, "services": {name:
-     * running}}): provided by UpdateManager, which knows how to ask the system for it. Empty until someone sets it.
+     * running}}): provided by UpdateManager, which knows how to ask the system for it. Every job that takes the turn
+     * records it: if the job dies halfway, the panel in service knows what it changed and completes it
+     * (InterruptedJobRecovery). Until 13/12/2026 UpdateManager set it here when it was first used; since its split
+     * (CLASS-SPLIT.md stage 1) a job may take the turn from a class of its own before anything uses UpdateManager, so
+     * it is here from the start. A test may put another one in its place.
      */
-    static volatile java.util.function.Supplier<JSONObject> snapshot = JSONObject::new;
+    static volatile java.util.function.Supplier<JSONObject> snapshot = UpdateManager::jobSnapshot;
 
     /**
      * The channel and the lock of whoever holds the turn in THIS process. They are touched only by

@@ -42,13 +42,10 @@ public final class UpdateManager {
 
     static final Logger LOGGER = Logger.getLogger(UpdateManager.class.getName());
 
-    static {
-        // Every job that takes the package turn records what packages and services were like at the start: if it
-        // dies halfway, the panel in service knows what it changed and completes it (InterruptedJobRecovery).
-        PackageQueue.snapshot = UpdateManager::jobSnapshot;
-    }
-
-    /** The installed packages (name -> version) and the services running now: the snapshot at the start of a job. */
+    /**
+     * The installed packages (name -> version) and the services running now: the snapshot at the start of a job, which
+     * PackageQueue takes when a job takes the package turn.
+     */
     static JSONObject jobSnapshot() {
         JSONObject inv = new JSONObject();
         for (Map.Entry<String, String> e : PackagePlan.versionsOnly(PackagePlan.installed()).entrySet()) inv.put(e.getKey(), e.getValue());
