@@ -101,7 +101,11 @@ public class UpdaterRobustnessE2ETest {
             check("at the end: no list of an interrupted job", !PackageQueue.statePresent());
             check("at the end: FreeBSD-ports turned on again",
                     sh("pkg -vv 2>/dev/null | grep -A3 '^  FreeBSD-ports: {' | grep -c 'enabled *: yes'").trim().equals("1"));
-            check("at the end: the same boot environments", bootEnvironments().equals(bootEnvironmentsBefore));
+            String bootEnvironmentsWrong = TestWayBacks.problem(bootEnvironmentsBefore, bootEnvironments());
+            check("at the end: the same boot environments, but the package way backs the panel prunes"
+                    + (bootEnvironmentsWrong == null ? "" : " (" + bootEnvironmentsWrong + ")"), bootEnvironmentsWrong == null);
+            String bootEnvironmentsPruned = TestWayBacks.pruned(bootEnvironmentsBefore, bootEnvironments());
+            if (!bootEnvironmentsPruned.isEmpty()) System.out.println("       " + bootEnvironmentsPruned);
         }
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " CHECKS FAILED");
         if (failures > 0) System.exit(1);
@@ -169,12 +173,17 @@ public class UpdaterRobustnessE2ETest {
             old.add(n);
         }
         StringBuilder pl = new StringBuilder();
+        List<String> ownBefore = ownNotInUse();
         PackageWayBack.prune(l -> pl.append(l).append(" | "), PackageWayBack.KEEP);
         String now = bootEnvironments();
         System.out.println("  pruning: " + pl);
-        // With M1's boot environment (more recent) the last three are: M1, 04, 03.
-        check("M1 the pruning removes the oldest and keeps the last three",
-                !now.contains(old.get(0)) && !now.contains(old.get(1)) && now.contains(old.get(3)) && now.contains(old.get(2))
+        // The last three by name, which starts with the date: M1's, 04 and 03 on a server without other way backs of
+        // the packages; one left by an earlier job (the live test "everything" leaves its own) is newer than 03 and
+        // 04, and counts among the three.
+        List<String> kept = ownBefore.subList(Math.max(0, ownBefore.size() - PackageWayBack.KEEP), ownBefore.size());
+        check("M1 the pruning removes the oldest and keeps the last three (" + kept + ")",
+                ownBefore.stream().allMatch(n -> now.contains(n) == kept.contains(n))
+                && !now.contains(old.get(0)) && !now.contains(old.get(1))
                 && !created.isEmpty() && now.contains(created.get(0)));
         for (String n : old) if (now.contains(n)) PackageWayBack.destroy(n);
         check("M1 the origin snapshots of the removed boot environments go away", sh("zfs list -H -t snapshot -o name | sort")
@@ -564,7 +573,9 @@ public class UpdaterRobustnessE2ETest {
                 sh("pkg query %n-%v | sort | sha256").equals(Files.readString(M7.resolve("packages-before"))));
         check("M7 at the end: the same protected packages",
                 String.join("\n", locked()).equals(Files.readString(M7.resolve("locked-before"))));
-        check("M7 at the end: the same boot environments", bootEnvironments().equals(Files.readString(M7.resolve("boot-environments-before"))));
+        String m7Wrong = TestWayBacks.problem(Files.readString(M7.resolve("boot-environments-before")), bootEnvironments());
+        check("M7 at the end: the same boot environments, but the package way backs the panel prunes"
+                + (m7Wrong == null ? "" : " (" + m7Wrong + ")"), m7Wrong == null);
         sh("rm -rf " + M7);
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " CHECKS FAILED");
         if (failures > 0) System.exit(1);
@@ -701,6 +712,18 @@ public class UpdaterRobustnessE2ETest {
 
     static String bootEnvironments() {
         return sh("bectl list -H | cut -f1 | sort");
+    }
+
+    /** The package way backs the pruning may remove (none in use or chosen for the next boot), by name. */
+    static List<String> ownNotInUse() {
+        List<String> r = new ArrayList<>();
+        for (String line : sh("bectl list -H").split("\n")) {
+            String[] f = line.split("\t");
+            if (f.length >= 2 && PackageWayBack.OWN.matcher(f[0].trim()).matches()
+                    && !f[1].contains("N") && !f[1].contains("R") && !f[1].contains("T")) r.add(f[0].trim());
+        }
+        java.util.Collections.sort(r);
+        return r;
     }
 
     /** The boot environments of the packages that appeared during the test. */

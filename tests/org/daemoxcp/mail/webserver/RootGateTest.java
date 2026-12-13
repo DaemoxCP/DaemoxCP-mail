@@ -117,7 +117,8 @@ public class RootGateTest {
         if (Files.isDirectory(pages)) {
             System.out.println("\n== 4. The pages' calls to the root routes ==");
             List<Path> files = new ArrayList<>();
-            try (Stream<Path> s = Files.list(pages)) { s.filter(p -> p.toString().endsWith(".js")).forEach(files::add); }
+            // the scripts in the pages' HTML too: since CLASS-SPLIT.md stage 3 a page's inline script is in pages/x.html
+            try (Stream<Path> s = Files.list(pages)) { s.filter(p -> p.toString().endsWith(".js") || p.toString().endsWith(".html")).forEach(files::add); }
             files.add(Path.of("src/main/java/org/daemoxcp/mail/content/PanelContent.java"));
             Pattern call = Pattern.compile("fetch\\(['\"`](/api/[a-z_/-]+)");
             Pattern method = Pattern.compile("method:\\s*['\"](GET|POST|PUT|DELETE|PATCH)['\"]");

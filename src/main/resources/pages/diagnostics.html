@@ -1,0 +1,212 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <h2><i class="fas fa-stethoscope me-2" aria-hidden="true"></i>{{t:diag.title}}</h2>
+            <p class="text-muted">{{t:diag.intro}}</p>
+
+            <!-- Check everything (finding 199): one button, the checks reading one after the other, and the list with
+                 first what needs looking at, each with its next step. The cards below remain for the details. -->
+            <section class="card mb-4 border-primary" id="diag-all" aria-labelledby="diagAllTitle">
+                <div class="card-header">
+                    <h3 class="h5 mb-0" id="diagAllTitle"><i class="fas fa-list-check me-2" aria-hidden="true"></i>{{t:diag.all.title}}</h3>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">{{t:diag.all.intro}}</p>
+                    <button type="button" class="btn btn-primary touch-target" id="diagAllGo" data-on-click="diagAll()"><i class="fas fa-play me-1" aria-hidden="true"></i>{{t:diag.all.go}}</button>
+                    <p class="small mt-2 mb-2" id="diagAllState" role="status" aria-live="polite"></p>
+                    <ul class="list-group" id="diagAllList"></ul>
+                    <details class="mt-2" id="diagAllOkBox" hidden>
+                        <summary class="small" id="diagAllOkTitle"></summary>
+                        <ul class="list-group mt-2" id="diagAllOk"></ul>
+                    </details>
+                </div>
+            </section>
+
+            <div id="diag-os" tabindex="-1" class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fab fa-freebsd me-2" aria-hidden="true"></i><strong>{{t:up.os}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.osSub}}</span></span>
+                    <span>
+                        <button class="btn btn-sm btn-outline-danger me-1" data-on-click="rebPrev()"><i class="fas fa-rotate-right me-1" aria-hidden="true"></i>{{t:up.reboot}}</button>
+                        <button class="btn btn-sm btn-outline-secondary me-1" data-on-click="rcPrev()"><i class="fas fa-power-off me-1" aria-hidden="true"></i>{{t:up.autostart}}</button>
+                        <button class="btn btn-sm btn-outline-primary" data-on-click="osState()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.sysState}}</button>
+                    </span>
+                </div>
+                <div class="card-body">
+                    <div id="os-body"><span class="text-muted">{{t:up.phSysState}}</span></div>
+                    <pre id="os-log" class="upd-log mt-2" data-style="display:none"></pre>
+                </div>
+            </div>
+
+            <!-- The on-disk logs of the guided jobs (finding 196): they survive restarts, and say what happened. -->
+            <div class="card mb-4" id="jr-card">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span><i class="fas fa-book me-2" aria-hidden="true"></i><strong>{{t:jr.title}}</strong>
+                        <span class="small text-muted ms-2">{{t:jr.sub}}</span></span>
+                    <button type="button" class="btn btn-sm btn-outline-primary touch-target" data-on-click="jrList()"><i class="fas fa-list me-1" aria-hidden="true"></i>{{t:jr.show}}</button>
+                </div>
+                <div class="card-body">
+                    <div id="jr-list" role="status" aria-live="polite"><span class="text-muted">{{t:jr.placeholder}}</span></div>
+                    <pre id="jr-text" class="upd-log mt-2" tabindex="-1" hidden></pre>
+                </div>
+            </div>
+
+
+            <div class="card mb-4 border-info">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-clipboard-list me-2" aria-hidden="true"></i><strong>{{t:up.report}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.reportSub}}</span></span>
+                    <span>
+                        <button class="btn btn-sm btn-outline-secondary me-1" id="rep-copy" data-on-click="repCopy()" data-style="display:none"><i class="fas fa-copy me-1" aria-hidden="true"></i>{{t:common.copy}}</button>
+                        <button class="btn btn-sm btn-outline-info" data-on-click="repGen()"><i class="fas fa-file-lines me-1" aria-hidden="true"></i>{{t:up.genReport}}</button>
+                    </span>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">{{t:up.reportIntro.html}}</p>
+                    <div id="rep-state"><span class="text-muted">{{t:up.phReport}}</span></div>
+                    <pre id="rep-text" class="upd-log mt-2" data-style="display:none"></pre>
+                </div>
+            </div>
+
+            <div id="diag-svc" tabindex="-1" class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-user-shield me-2" aria-hidden="true"></i><strong>{{t:up.svcUsers}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.svcUsersSub}}</span></span>
+                    <button class="btn btn-sm btn-outline-primary" data-on-click="svcUsersLoad()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.check}}</button>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">{{t:up.svcUsersIntro1.html}}</p>
+                    <div id="upd-svc-users"><span class="text-muted">{{t:up.phSvcUsers}}</span></div>
+                </div>
+            </div>
+
+            <div id="diag-watch" tabindex="-1" class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-binoculars me-2" aria-hidden="true"></i><strong>{{t:up.watch}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.watchSub}}</span></span>
+                    <button class="btn btn-sm btn-outline-primary" data-on-click="watchLoad()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.check}}</button>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">{{t:up.watchIntro1.html}}</p>
+                    <p class="small text-muted mb-2">{{t:up.watchIntro2.html}}</p>
+                    <div id="upd-sorv"><span class="text-muted">{{t:up.phCheck}}</span></div>
+                </div>
+            </div>
+
+            <div id="diag-libs" tabindex="-1" class="card mb-4 border-danger">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-link-slash me-2" aria-hidden="true"></i><strong>{{t:up.libs}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.libsSub}}</span></span>
+<div class="text-nowrap">
+                        <button class="btn btn-sm btn-outline-danger me-1" data-on-click="libsCheck()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.check}}</button>
+                        <button class="btn btn-sm btn-outline-secondary" data-on-click="libsDiag()"><i class="fas fa-stethoscope me-1" aria-hidden="true"></i>{{t:up.mysqlClientDiag}}</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">{{t:up.libsIntro.html}}</p>
+                    <div id="libs-body"><span class="text-muted">{{t:up.phCheck}}</span></div>
+                    <pre id="libs-log" class="upd-log mt-2" data-style="display:none"></pre>
+                </div>
+            </div>
+
+            <div id="diag-compat" tabindex="-1" class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-vial me-2" aria-hidden="true"></i><strong>{{t:up.compat}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.compatSub}}</span></span>
+                    <div class="text-nowrap">
+                        <button class="btn btn-sm btn-outline-primary me-1" data-on-click="updCompat()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:set.verify}}</button>
+                        <button class="btn btn-sm btn-outline-secondary me-1" data-on-click="updDumpDovecot()" title="{{t:up.showDovecotHint}}"><i class="fas fa-file-code me-1" aria-hidden="true"></i>{{t:up.showDovecot}}</button>
+                        <button class="btn btn-sm btn-outline-warning" data-on-click="updRegenDovecot()" title="{{t:up.regenDovecotHint}}"><i class="fas fa-wand-magic-sparkles me-1" aria-hidden="true"></i>{{t:up.regenDovecot}}</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="upd-compat"><span class="text-muted">{{t:up.phCompat}}</span></div>
+                    <div id="upd-dovecot-dump" class="mt-3"></div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span><i class="fas fa-envelope-open-text me-2" aria-hidden="true"></i><strong>{{t:uc.roundcube}}</strong>
+                        <span class="small text-muted ms-2">{{t:diag.rcSub}}</span></span>
+                    <span class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary touch-target" data-on-click="rcDiag()"><i class="fas fa-stethoscope me-1" aria-hidden="true"></i>{{t:up.whyNoAnswer}}</button>
+                        <button type="button" class="btn btn-sm btn-outline-info touch-target" data-on-click="rcNginx()"><i class="fas fa-wrench me-1" aria-hidden="true"></i>{{t:up.assetsNoStyle}}</button>
+                    </span>
+                </div>
+                <div class="card-body">
+                    <div id="rc-pre"><span class="text-muted">{{t:diag.rcPlaceholder}}</span></div>
+                    <pre id="rc-log" class="upd-log mt-2" data-style="display:none"></pre>
+                </div>
+            </div>
+
+            <div id="diag-java" tabindex="-1" class="card mb-4">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span><i class="fab fa-java me-2" aria-hidden="true"></i><strong>{{t:uc.java}}</strong>
+                        <span class="small text-muted ms-2">{{t:diag.jvmSub}}</span></span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary touch-target" data-on-click="jvState()"><i class="fas fa-file-alt me-1" aria-hidden="true"></i>{{t:up.lastReport}}</button>
+                </div>
+                <div class="card-body">
+                    <div id="jv-pre"><span class="text-muted">{{t:diag.jvmPlaceholder}}</span></div>
+                    <pre id="jv-log" class="upd-log mt-2" data-style="display:none"></pre>
+                </div>
+            </div>
+
+            <div id="diag-web" tabindex="-1" class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-globe me-2" aria-hidden="true"></i><strong>{{t:up.web}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.webSub}}</span></span>
+                    <button class="btn btn-sm btn-outline-primary" data-on-click="webDiag()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.diagnose}}</button>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">{{t:up.webIntro1.html}}</p>
+                    <p class="small text-muted mb-2">{{t:up.webIntro2.html}}</p>
+                    <div id="upd-web"><span class="text-muted">{{t:up.phDiagnose}}</span></div>
+                </div>
+            </div>
+
+            <div id="diag-defaults" tabindex="-1" class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-scale-balanced me-2" aria-hidden="true"></i><strong>{{t:up.defaults}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.defaultsSub}}</span></span>
+                    <button class="btn btn-sm btn-outline-primary" data-on-click="defCheck()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.compare}}</button>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">{{t:up.defaultsIntro.html}}</p>
+                    <div id="def-body"><span class="text-muted">{{t:up.phCompare}}</span></div>
+                </div>
+            </div>
+
+            <div id="diag-env" tabindex="-1" class="card mb-4 border-info">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-terminal me-2" aria-hidden="true"></i><strong>{{t:up.env}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.envSub}}</span></span>
+                    <div class="text-nowrap">
+                        <button class="btn btn-sm btn-outline-info" data-on-click="envCheck()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.check}}</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">{{t:up.envIntro.html}}</p>
+                    <div id="env-body"><span class="text-muted">{{t:up.phCheck}}</span></div>
+                </div>
+            </div>
+
+            <div class="card mb-4 border-warning">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-hand me-2" aria-hidden="true"></i><strong>{{t:up.remove}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.removeSub}}</span></span>
+                    <div class="text-nowrap">
+                        <button class="btn btn-sm btn-outline-warning" data-on-click="rmCandidates()"><i class="fas fa-list me-1" aria-hidden="true"></i>{{t:up.listCandidates}}</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">{{t:up.removeIntro.html}}</p>
+                    <div id="rim-body"><span class="text-muted">{{t:up.phCandidates}}</span></div>
+                </div>
+            </div>
+
+{{part:cf-ranges-card}}        </div>
+    </main>
+{{part:footer-section}}    <script>
+{{part:updates-script}}    </script>
+</body>
+</html>

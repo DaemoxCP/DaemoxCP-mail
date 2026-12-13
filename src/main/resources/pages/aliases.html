@@ -1,0 +1,244 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                <h2><i class="fas fa-share me-2" aria-hidden="true"></i>{{t:al.title}}</h2>
+                <button class="btn btn-mail" data-bs-toggle="modal" data-bs-target="#addAliasModal"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:al.add}}</button>
+            </div>
+            <p>{{t:al.intro}}</p>
+            <div id="aliasMsg" role="status" aria-live="polite"></div>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead><tr><th>{{t:al.source}}</th><th>{{t:mbx.fwDest}}</th><th>{{t:home.colActions}}</th></tr></thead>
+                    <tbody id="aliasesTable"><tr><td colspan="3">{{t:common.loading}}</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Add Alias Modal -->
+    <div class="modal fade" id="addAliasModal" tabindex="-1" aria-labelledby="addAliasTitle">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title" id="addAliasTitle">{{t:al.add}}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button></div>
+                <div class="modal-body">
+                    <form id="addAliasForm" data-on-submit="addAlias(); return false;">
+                        <label class="form-label" for="alLocal">{{t:al.source}}</label>
+                        <div class="input-group mb-1">
+                            <input type="text" class="form-control" id="alLocal" placeholder="info" maxlength="64" autocomplete="off" required>
+                            <span class="input-group-text">@</span>
+                            <select class="form-select" id="alDomain" aria-label="{{t:al.sourceDomain}}" required></select>
+                        </div>
+                        <small class="d-block text-muted mb-2">{{t:al.sourceHint}}</small>
+                        <!-- The catch-all: the alias with source @domain, for every address that is neither
+                             an alias nor a mailbox. -->
+                        <div class="form-check mb-1">
+                            <input class="form-check-input" type="checkbox" id="alCatchAll" aria-describedby="alCatchAllHint" data-on-change="aliasCatchAllToggle(this)">
+                            <label class="form-check-label" for="alCatchAll">{{t:al.catchAll}}</label>
+                        </div>
+                        <small class="d-block text-muted mb-3" id="alCatchAllHint">{{t:al.catchAllHint}}</small>
+                        <label class="form-label" for="alDest">{{t:mbx.fwDest}}</label>
+                        <input type="email" class="form-control mb-1" id="alDest" placeholder="{{t:al.destPh}}" maxlength="254" autocomplete="off" required>
+                        <small class="d-block text-muted mb-3">{{t:al.destHint}}</small>
+                        <div class="alert alert-info py-2 small mb-0">
+                            {{t:al.addHint.html}}
+                        </div>
+                        <div id="alErr" class="text-danger small mt-2" role="alert"></div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-mail" data-on-click="addAlias()">{{t:al.create}}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Alias Modal -->
+    <div class="modal fade" id="editAliasModal" tabindex="-1" aria-labelledby="editAliasTitle">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title" id="editAliasTitle">{{t:al.edit}}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button></div>
+                <div class="modal-body">
+                    <form id="editAliasForm" data-on-submit="saveAlias(); return false;">
+                        <input type="hidden" id="edAliasId">
+                        <label class="form-label" for="edSource">{{t:al.source}}</label>
+                        <input type="text" class="form-control mb-1" id="edSource" readonly>
+                        <small class="d-block text-muted mb-3">{{t:al.sourceFixed}}</small>
+                        <label class="form-label" for="edDest">{{t:mbx.fwDest}}</label>
+                        <input type="email" class="form-control mb-1" id="edDest" maxlength="254" autocomplete="off" required>
+                        <small class="d-block text-muted">{{t:al.editHint}}</small>
+                        <div id="edErr" class="text-danger small mt-2" role="alert"></div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-mail" data-on-click="saveAlias()">{{t:common.save}}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+{{part:alias-to-mailbox-modal}}{{part:password-generator-modal}}{{part:footer-section}}    <script>
+        let csrfToken = document.getElementById('csrf_token').value;
+
+        function escAl(v) {
+            const d = document.createElement('div');
+            d.textContent = v === null || v === undefined ? '' : String(v);
+            return d.innerHTML;
+        }
+
+        function aliasMsg(textValue, kindValue) {
+            document.getElementById('aliasMsg').innerHTML = textValue
+                ? '<div class="alert alert-' + kindValue + ' py-2 small">' + escAl(textValue) + '</div>' : '';
+        }
+
+        function loadAliasDomains() {
+            fetch('/api/domains').then(r => r.json()).then(data => {
+                const domainList = data.domains || [];
+                const select = document.getElementById('alDomain');
+                select.innerHTML = domainList.map(d => '<option value="' + escAl(d.domain) + '">' + escAl(d.domain) + '</option>').join('');
+                if (domainList.length === 0) {
+                    select.innerHTML = '<option value="">' + escAl(t('al.noDomain')) + '</option>';
+                    document.getElementById('alErr').textContent = t('al.addDomainFirst');
+                }
+            });
+        }
+
+        let currentAliases = [];
+
+        function loadAliases() {
+            fetch('/api/aliases').then(r => r.json()).then(data => {
+                const tbody = document.getElementById('aliasesTable');
+                if (!data.success) {
+                    tbody.innerHTML = '<tr><td colspan="3" class="text-danger">' + escAl(data.error || t('al.loadError')) + '</td></tr>';
+                    return;
+                }
+                currentAliases = data.aliases || [];
+                if (currentAliases.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3">' + escAl(t('al.none')) + '</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = currentAliases.map(a => {
+                    const id = parseInt(a.id);
+                    const catchAll = String(a.source).startsWith('@');
+                    const shown = catchAll ? t('al.catchAllSource', { domain: String(a.source).slice(1) }) : a.source;
+                    const whoText = escAl(t('al.who', { source: shown, dest: a.destination }));
+                    return '<tr' + (a.active ? '' : ' class="text-muted"') + '><td class="text-long">' + escAl(shown)
+                        + (catchAll ? ' <span class="badge bg-info text-dark ms-1">' + escAl(t('al.catchAllBadge')) + '</span>' : '')
+                        + '</td><td class="text-long">' + escAl(a.destination)
+                        + (a.active ? '' : ' <span class="badge bg-secondary ms-1">' + escAl(t('mbx.inactive')) + '</span>') + '</td>'
+                        + '<td class="text-nowrap">'
+                        + '<button type="button" class="btn btn-sm btn-outline-primary me-1" data-on-click="openEditAlias(' + id + ')" aria-label="' + escAl(t('al.editOf')) + ' ' + whoText + '">' + escAl(t('common.edit')) + '</button>'
+                        + (a.source.startsWith('@') ? '' : '<button type="button" class="btn btn-sm btn-outline-success me-1" data-on-click="openToMailbox(' + id + ')"'
+                            + ' title="' + escAl(t('al.toMailboxHint')) + '" aria-label="' + escAl(t('al.toMailboxOf', { source: a.source })) + '">' + escAl(t('al.toMailboxShort')) + '</button>')
+                        + '<button type="button" class="btn btn-sm btn-outline-secondary me-1" data-on-click="toggleAlias(' + id + ', ' + (a.active ? 'false' : 'true') + ')"'
+                        + ' aria-label="' + escAl(a.active ? t('al.disableOf') : t('al.enableOf')) + ' ' + whoText + '">' + escAl(a.active ? t('al.disable') : t('al.enable')) + '</button>'
+                        + '<button type="button" class="btn btn-sm btn-danger" data-on-click="deleteAlias(' + id + ')" aria-label="' + escAl(t('al.deleteOf')) + ' ' + whoText + '">' + escAl(t('common.delete')) + '</button>'
+                        + '</td></tr>';
+                }).join('');
+            });
+        }
+
+        function openEditAlias(id) {
+            const a = currentAliases.find(x => parseInt(x.id) === id);
+            if (!a) return;
+            document.getElementById('edAliasId').value = id;
+            document.getElementById('edSource').value = String(a.source).startsWith('@')
+                ? t('al.catchAllSource', { domain: String(a.source).slice(1) }) : a.source;
+            document.getElementById('edDest').value = a.destination;
+            document.getElementById('edErr').textContent = '';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('editAliasModal')).show();
+        }
+
+        function saveAlias() {
+            const err = document.getElementById('edErr');
+            err.textContent = '';
+            const id = parseInt(document.getElementById('edAliasId').value);
+            const source = document.getElementById('edSource').value;
+            const dest = document.getElementById('edDest').value.trim().toLowerCase();
+            if (!dest) { err.textContent = t('al.needDest'); return; }
+            fetch('/api/aliases', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: id, destination: dest, csrf_token: csrfToken })
+            }).then(r => r.json()).then(data => {
+                if (data.success) {
+                    bootstrap.Modal.getInstance(document.getElementById('editAliasModal')).hide();
+                    aliasMsg(data.note || t('al.updated', { source: source, dest: dest }), data.note ? 'warning' : 'success');
+                    loadAliases();
+                } else {
+                    err.textContent = data.error || t('common.unknownErrorCap');
+                }
+            }).catch(() => { err.textContent = t('common.noAnswer'); });
+        }
+
+        async function toggleAlias(id, isOn) {
+            const a = currentAliases.find(x => parseInt(x.id) === id);
+            if (!a) return;
+            if (!isOn && !await panelConfirmDanger(t('al.confirmDisable', { source: a.source, dest: a.destination }))) return;
+            fetch('/api/aliases', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: id, active: isOn, csrf_token: csrfToken })
+            }).then(r => r.json()).then(data => {
+                if (data.success) aliasMsg(data.note || (isOn ? t('al.enabled', { source: a.source, dest: a.destination }) : t('al.disabled', { source: a.source, dest: a.destination })), data.note ? 'warning' : 'success');
+                else aliasMsg(data.error || t('common.failed'), 'danger');
+                loadAliases();
+            }).catch(() => aliasMsg(t('common.noAnswer'), 'danger'));
+        }
+
+        // The catch-all has no name before the @: the field is emptied and disabled while the checkbox is ticked.
+        function aliasCatchAllToggle(box) {
+            const local = document.getElementById('alLocal');
+            local.disabled = box.checked;
+            local.required = !box.checked;
+            if (box.checked) local.value = '';
+        }
+
+        function addAlias() {
+            const err = document.getElementById('alErr');
+            err.textContent = '';
+            const catchAll = document.getElementById('alCatchAll').checked;
+            const local = document.getElementById('alLocal').value.trim().toLowerCase();
+            const domain = document.getElementById('alDomain').value;
+            const dest = document.getElementById('alDest').value.trim().toLowerCase();
+            if ((!catchAll && !local) || !domain || !dest) { err.textContent = t('al.fillBoth'); return; }
+            // Source = destination is allowed only on a mailbox (it serves to keep a copy of it):
+            // the server decides, since it knows which addresses are mailboxes. The catch-all is @domain.
+            const source = catchAll ? '@' + domain : local + '@' + domain;
+            fetch('/api/aliases', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ source: source, destination: dest, csrf_token: csrfToken })
+            }).then(r => r.json()).then(data => {
+                if (data.success) {
+                    bootstrap.Modal.getInstance(document.getElementById('addAliasModal')).hide();
+                    document.getElementById('alLocal').value = '';
+                    document.getElementById('alDest').value = '';
+                    document.getElementById('alCatchAll').checked = false;
+                    aliasCatchAllToggle(document.getElementById('alCatchAll'));
+                    aliasMsg(data.note || t('al.created', { source: source, dest: dest }), data.note ? 'warning' : 'success');
+                    loadAliases();
+                } else {
+                    err.textContent = data.error || t('common.unknownErrorCap');
+                }
+            }).catch(() => { err.textContent = t('common.noAnswer'); });
+        }
+
+        async function deleteAlias(id) {
+            if (!await panelConfirmDanger(t('al.confirmDelete'))) return;
+            fetch('/api/aliases?id=' + id, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ csrf_token: csrfToken })
+            }).then(r => r.json()).then(data => {
+                if (data.success) aliasMsg(data.note || t('al.deleted'), data.note ? 'warning' : 'success');
+                else aliasMsg(data.error || t('mbx.deleteFailed'), 'danger');
+                loadAliases();
+            }).catch(() => aliasMsg(t('common.noAnswer'), 'danger'));
+        }
+
+{{part:password-field-js}}{{part:password-generator-js}}{{part:alias-to-mailbox-js}}        loadAliasDomains();
+        loadAliases();
+    </script>
+</body>
+</html>

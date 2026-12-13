@@ -1,0 +1,262 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
+        <!-- Statistics -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card stat-card"><div class="card-body text-center">
+                    <div class="stat-number" id="statSpam">-</div>
+                    <div>{{t:lg.spamBlocked}}</div>
+                </div></div>
+            </div>
+            <div class="col-md-6">
+                <div class="card stat-card"><div class="card-body text-center">
+                    <div class="stat-number" id="statUsers">-</div>
+                    <div>{{t:lg.activeUsers}}</div>
+                </div></div>
+            </div>
+        </div>
+
+        <div class="content-container">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <h2 class="mb-0"><i class="fas fa-file-alt me-2" aria-hidden="true"></i>{{t:lg.title}}</h2>
+                <div class="d-flex gap-2 align-items-center flex-wrap">
+                    <select class="form-select form-select-sm w-auto" id="logSelect" aria-label="{{t:lg.whichLog}}" data-on-change="loadLogs()">
+                        <option value="">{{t:common.loading}}</option>
+                    </select>
+                    <input type="text" class="form-control form-control-sm w-auto" id="logFilter" maxlength="200" placeholder="{{t:lg.filterPlaceholder}}" aria-label="{{t:lg.filter}}" data-on-keyup="loadLogsOnEnter(event)">
+                    <button class="btn btn-sm btn-mail" data-on-click="loadLogs()" title="{{t:lg.reload}}" aria-label="{{t:lg.reload}}"><i class="fas fa-sync" aria-hidden="true"></i></button>
+                </div>
+            </div>
+
+            <!-- Quick filters -->
+            <div class="card mb-3 border-info">
+                <div class="card-header bg-info text-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span><i class="fas fa-filter me-2" aria-hidden="true"></i><strong>{{t:lg.quickFilters}}</strong> <small class="text-white-50 ms-2">{{t:lg.quickFiltersHint}}</small></span>
+                    <button class="btn btn-sm btn-light" data-on-click="applyPreset('all', this)" title="{{t:lg.allDesc}}"><i class="fas fa-eye me-1" aria-hidden="true"></i>{{t:lg.showAll}}</button>
+                </div>
+                <div class="card-body py-2">
+                    <div class="log-preset-group mb-2" role="group" aria-labelledby="lgCat0">
+                        <span class="log-preset-cat text-danger" id="lgCat0"><i class="fas fa-shield-alt me-1" aria-hidden="true"></i>{{t:lg.catSecurity}}</span>
+                        <button type="button" class="btn btn-outline-danger log-preset-btn" data-preset="brute-smtp" aria-pressed="false" data-on-click="applyPreset('brute-smtp', this)">
+                            <i class="fas fa-user-secret me-1" aria-hidden="true"></i>{{t:lg.bruteSmtp}}
+                        </button>
+                        <button type="button" class="btn btn-outline-danger log-preset-btn" data-preset="brute-imap" aria-pressed="false" data-on-click="applyPreset('brute-imap', this)">
+                            <i class="fas fa-inbox me-1" aria-hidden="true"></i>{{t:lg.bruteImap}}
+                        </button>
+                        <button type="button" class="btn btn-outline-danger log-preset-btn" data-preset="brute-panel" aria-pressed="false" data-on-click="applyPreset('brute-panel', this)">
+                            <i class="fas fa-lock me-1" aria-hidden="true"></i>{{t:lg.brutePanel}}
+                        </button>
+                        <button type="button" class="btn btn-outline-danger log-preset-btn" data-preset="banned" aria-pressed="false" data-on-click="applyPreset('banned', this)">
+                            <i class="fas fa-gavel me-1" aria-hidden="true"></i>{{t:lg.banned}}
+                        </button>
+                    </div>
+                    <div class="log-preset-group mb-2" role="group" aria-labelledby="lgCat1">
+                        <span class="log-preset-cat text-warning" id="lgCat1"><i class="fas fa-broom me-1" aria-hidden="true"></i>{{t:lg.catNoise}}</span>
+                        <button type="button" class="btn btn-outline-warning log-preset-btn" data-preset="scanners" aria-pressed="false" data-on-click="applyPreset('scanners', this)">
+                            <i class="fas fa-satellite-dish me-1" aria-hidden="true"></i>{{t:lg.scanners}}
+                        </button>
+                        <button type="button" class="btn btn-outline-warning log-preset-btn" data-preset="known-scanners" aria-pressed="false" data-on-click="applyPreset('known-scanners', this)">
+                            <i class="fas fa-robot me-1" aria-hidden="true"></i>{{t:lg.knownScanners}}
+                        </button>
+                        <button type="button" class="btn btn-outline-warning log-preset-btn" data-preset="anvil" aria-pressed="false" data-on-click="applyPreset('anvil', this)">
+                            <i class="fas fa-chart-line me-1" aria-hidden="true"></i>{{t:lg.anvil}}
+                        </button>
+                    </div>
+                    <div class="log-preset-group mb-2" role="group" aria-labelledby="lgCat2">
+                        <span class="log-preset-cat text-success" id="lgCat2"><i class="fas fa-envelope me-1" aria-hidden="true"></i>{{t:lg.catMail}}</span>
+                        <button type="button" class="btn btn-outline-success log-preset-btn" data-preset="mail-sent" aria-pressed="false" data-on-click="applyPreset('mail-sent', this)">
+                            <i class="fas fa-paper-plane me-1" aria-hidden="true"></i>{{t:lg.mailSent}}
+                        </button>
+                        <button type="button" class="btn btn-outline-success log-preset-btn" data-preset="mail-bounce" aria-pressed="false" data-on-click="applyPreset('mail-bounce', this)">
+                            <i class="fas fa-undo me-1" aria-hidden="true"></i>{{t:lg.mailBounce}}
+                        </button>
+                        <button type="button" class="btn btn-outline-success log-preset-btn" data-preset="spam" aria-pressed="false" data-on-click="applyPreset('spam', this)">
+                            <i class="fas fa-bug me-1" aria-hidden="true"></i>{{t:lg.spam}}
+                        </button>
+                    </div>
+                    <div class="log-preset-group" role="group" aria-labelledby="lgCat3">
+                        <span class="log-preset-cat text-primary" id="lgCat3"><i class="fas fa-exclamation-circle me-1" aria-hidden="true"></i>{{t:lg.catDiag}}</span>
+                        <button type="button" class="btn btn-outline-primary log-preset-btn" data-preset="errors" aria-pressed="false" data-on-click="applyPreset('errors', this)">
+                            <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>{{t:lg.errors}}
+                        </button>
+                        <button type="button" class="btn btn-outline-primary log-preset-btn" data-preset="connections" aria-pressed="false" data-on-click="applyPreset('connections', this)">
+                            <i class="fas fa-plug me-1" aria-hidden="true"></i>{{t:lg.connections}}
+                        </button>
+                        <button type="button" class="btn btn-outline-primary log-preset-btn" data-preset="tls" aria-pressed="false" data-on-click="applyPreset('tls', this)">
+                            <i class="fas fa-lock me-1" aria-hidden="true"></i>{{t:lg.tls}}
+                        </button>
+                    </div>
+                    <div id="filterActiveDesc" class="mt-2 d-none" aria-live="polite"></div>
+                </div>
+            </div>
+
+            <div class="log-viewer" id="logViewer" tabindex="0" aria-label="{{t:lg.viewer}}">
+                <div class="text-muted">{{t:lg.pickLog}}</div>
+            </div>
+
+            <!-- Search -->
+            <div class="card mt-4">
+                <div class="card-header"><i class="fas fa-search me-2" aria-hidden="true"></i>{{t:lg.searchTitle}}</div>
+                <div class="card-body">
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="searchPattern" maxlength="200" placeholder="{{t:lg.searchPlaceholder}}" aria-label="{{t:lg.searchTitle}}" data-on-keyup="searchLogsOnEnter(event)">
+                        <button class="btn btn-primary" data-on-click="searchLogs()">{{t:lg.search}}</button>
+                    </div>
+                    <div id="searchResults" class="mt-3" aria-live="polite"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+{{part:footer-section}}    <script>
+        // Load stats
+        fetch('/api/stats').then(r => r.json()).then(data => {
+            if (data.success) {
+                document.getElementById('statSpam').textContent = data.security.spam_detected;
+                document.getElementById('statUsers').textContent = data.imap.active_users;
+            }
+        });
+
+        // Load available logs -- shows ONLY those actually present
+        fetch('/api/logs').then(r => r.json()).then(data => {
+            const select = document.getElementById('logSelect');
+            select.innerHTML = '';
+            const available = (data.logs || []).filter(log => log.exists);
+            if (available.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = t('lg.noLogs');
+                opt.disabled = true;
+                select.appendChild(opt);
+                return;
+            }
+            available.forEach(log => {
+                const opt = document.createElement('option');
+                opt.value = log.id;
+                opt.textContent = log.description;
+                select.appendChild(opt);
+            });
+        });
+
+        // ===== Preset filters =====
+        // catches: the hint on the button; desc: the explanation under the filters.
+        const LOG_PRESETS = {
+            'all':           { regex: '', catches: t('lg.allDesc'), desc: '' },
+            'brute-smtp':    { regex: 'SASL.*authentication failed', catches: t('lg.bruteSmtpCatch'), desc: t('lg.bruteSmtpDesc.html') },
+            'brute-imap':    { regex: 'dovecot.*(auth failed|Disconnected.*auth)', catches: t('lg.bruteImapCatch'), desc: t('lg.bruteImapDesc.html') },
+            'brute-panel':   { regex: 'daemoxcp-mail-auth|AUTH_FAILED', catches: t('lg.brutePanelCatch'), desc: t('lg.brutePanelDesc.html') },
+            'banned':        { regex: 'fail2ban.*(Ban |Found )', catches: t('lg.bannedCatch'), desc: t('lg.bannedDesc.html') },
+            'scanners':      { regex: 'SSL_accept error|TLS library problem|lost connection after (STARTTLS|EHLO)|http request', catches: t('lg.scannersCatch'), desc: t('lg.scannersDesc.html') },
+            'known-scanners':{ regex: 'censys-scanner|shodan|driftnet|internet-?measurement|securitytrails|binaryedge|shadowserver|stretchoid', catches: t('lg.knownScannersCatch'), desc: t('lg.knownScannersDesc.html') },
+            'anvil':         { regex: 'postfix/anvil|max connection', catches: t('lg.anvilCatch'), desc: t('lg.anvilDesc.html') },
+            'mail-sent':     { regex: 'status=sent|relay=', catches: t('lg.mailSentCatch'), desc: t('lg.mailSentDesc.html') },
+            'mail-bounce':   { regex: 'status=(bounced|deferred|rejected)|NOQUEUE.*reject', catches: t('lg.mailBounceCatch'), desc: t('lg.mailBounceDesc.html') },
+            'spam':          { regex: 'rspamd|spam|virus|clamav', catches: t('lg.spamCatch'), desc: t('lg.spamDesc.html') },
+            'errors':        { regex: 'error|fatal|warning', catches: t('lg.errorsCatch'), desc: t('lg.errorsDesc.html') },
+            'connections':   { regex: 'connect from|disconnect from', catches: t('lg.connectionsCatch'), desc: t('lg.connectionsDesc.html') },
+            'tls':           { regex: 'TLS|SSL|STARTTLS|cipher', catches: t('lg.tlsCatch'), desc: t('lg.tlsDesc.html') }
+        };
+
+        // The hint of each button: the expression and what it finds.
+        document.querySelectorAll('.log-preset-btn').forEach(b => {
+            const preset = LOG_PRESETS[b.dataset.preset];
+            if (preset) b.title = 'REGEX: ' + preset.regex + '\n' + preset.catches;
+        });
+
+        function applyPreset(presetId, btn) {
+            const preset = LOG_PRESETS[presetId];
+            if (!preset) return;
+            document.getElementById('logFilter').value = preset.regex;
+            // Highlight the active button
+            document.querySelectorAll('.log-preset-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+            if (btn && presetId !== 'all') { btn.classList.add('active'); btn.setAttribute('aria-pressed', 'true'); }
+            // Show the filter description
+            const descEl = document.getElementById('filterActiveDesc');
+            if (presetId === 'all') {
+                descEl.classList.add('d-none');
+                descEl.innerHTML = '';
+            } else {
+                descEl.classList.remove('d-none');
+                descEl.innerHTML = '<i class="fas fa-info-circle me-1" aria-hidden="true"></i>' + preset.desc +
+                    ' &nbsp;<code class="ms-1" data-style="font-size:.7rem">' + escHtml(preset.regex) + '</code>';
+            }
+            loadLogs();
+        }
+
+        // Enter in the two search fields. It was an if in the inline handler; the handlers now only call
+        // functions (panel-actions.js, finding 178).
+        function loadLogsOnEnter(event) {
+            if (event.key === 'Enter') loadLogs();
+        }
+        function searchLogsOnEnter(event) {
+            if (event.key === 'Enter') searchLogs();
+        }
+
+        function loadLogs() {
+            const logId = document.getElementById('logSelect').value;
+            const filter = document.getElementById('logFilter').value;
+            if (!logId) return;
+
+            let url = '/api/logs?log=' + encodeURIComponent(logId) + '&lines=200';
+            if (filter) url += '&filter=' + encodeURIComponent(filter);
+
+            fetch(url).then(r => r.json()).then(data => {
+                const viewer = document.getElementById('logViewer');
+                if (!data.entries || data.entries.length === 0) {
+                    viewer.innerHTML = '<div class="text-muted">' + escHtml(t('lg.empty')) + '</div>';
+                    return;
+                }
+
+                // HTML ESCAPE -- mail logs often contain "<user@example.com>" which the
+                // browser interprets as an unknown HTML tag. Without escaping, tags like `<s>`
+                // or `<del>` in the logs would produce an unwanted text-decoration line-through.
+                const escLog = (s) => {
+                    if (s == null) return '';
+                    const d = document.createElement('div');
+                    d.textContent = String(s);
+                    return d.innerHTML;
+                };
+                viewer.innerHTML = data.entries.map(e => {
+                    const levelClass = 'log-' + (e.level || 'INFO');
+                    const ts = escLog(e.timestamp || '');
+                    const proc = e.process ? '[' + escLog(e.process) + '] ' : '';
+                    return '<div class="log-entry ' + levelClass + '">' + ts + ' ' + proc + escLog(e.message) + '</div>';
+                }).join('');
+
+                viewer.scrollTop = viewer.scrollHeight;
+            });
+        }
+
+        function searchLogs() {
+            const pattern = document.getElementById('searchPattern').value;
+            const logId = document.getElementById('logSelect').value || 'maillog';
+
+            fetch('/api/logs', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'search', log_id: logId, pattern: pattern, max_results: 50 })
+            }).then(r => r.json()).then(data => {
+                const results = document.getElementById('searchResults');
+                if (!data.results || data.results.length === 0) {
+                    results.innerHTML = '<div class="alert alert-info">' + escHtml(t('lg.noResults')) + '</div>';
+                    return;
+                }
+
+                // HTML escape here too (the logs often contain "<user@example.com>")
+                const escSearch = (s) => {
+                    if (s == null) return '';
+                    const d = document.createElement('div');
+                    d.textContent = String(s);
+                    return d.innerHTML;
+                };
+                results.innerHTML = '<div class="log-viewer" data-style="max-height:200px">' +
+                    data.results.map(r => '<div class="log-entry">' + escSearch(r.raw) + '</div>').join('') +
+                    '</div>';
+            });
+        }
+
+        // Auto-refresh every 30 seconds
+        setInterval(loadLogs, 30000);
+
+        let csrfToken = document.getElementById('csrf_token').value;
+    </script>
+</body>
+</html>

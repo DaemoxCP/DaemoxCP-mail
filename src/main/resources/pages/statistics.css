@@ -1,0 +1,6 @@
+.stat-card { border-left: 4px solid; }
+.stat-card.sent { border-color: #198754; }
+.stat-card.received { border-color: #0dcaf0; }
+.stat-card.spam { border-color: #dc3545; }
+.stat-card.bounced { border-color: #ffc107; }
+.chart-container { position: relative; height: 300px; }

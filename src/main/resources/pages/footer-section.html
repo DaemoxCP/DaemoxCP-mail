@@ -1,0 +1,98 @@
+    <footer class="footer bg-dark text-white py-3 mt-4">
+        <div class="container text-center">
+            <small>&copy; <span id="footer-year"></span> {{t:footer.text}}</small>
+        </div>
+    </footer>
+    <script>document.getElementById('footer-year').textContent = new Date().getFullYear();</script>
+    <input type="hidden" id="csrf_token" value="{{CSRF_TOKEN}}">
+    <script src="/vendor/bootstrap.bundle.min.js"></script>
+    <script>
+        // ===== THEME MANAGEMENT =====
+        // The theme is already applied from the <head>, with the preference the server wrote into the
+        // page (data-theme-pref). What remains here is the rest: icon, button, and "auto" following the system.
+        (function() {
+            let savedTheme = document.documentElement.getAttribute('data-theme-pref');
+            const writtenByServer = savedTheme === 'auto' || savedTheme === 'light' || savedTheme === 'dark';
+            if (!writtenByServer) savedTheme = 'auto';
+
+            // Get browser preference
+            function getBrowserTheme() {
+                return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+
+            // Apply theme to document
+            function applyTheme(theme) {
+                const effectiveTheme = theme === 'auto' ? getBrowserTheme() : theme;
+                document.documentElement.setAttribute('data-theme', effectiveTheme);
+                updateIcon(theme);
+            }
+
+            // The button's icon shows the choice, as in the web panel: a half circle for
+            // automatic (follows the system), a sun for light, a moon for dark.
+            function updateIcon(theme) {
+                const icon = document.getElementById('themeIcon');
+                if (icon) {
+                    icon.className = theme === 'auto' ? 'fas fa-circle-half-stroke' : theme === 'dark' ? 'fas fa-moon' : 'fas fa-sun';
+                }
+            }
+
+            // Asks the server for the preference. Needed only if the page had not written it, or if the
+            // browser shows it again from the back/forward cache with the theme of that time.
+            function loadTheme() {
+                fetch('/api/theme').then(r => r.json()).then(data => {
+                    if (data.success) {
+                        savedTheme = data.theme || 'auto';
+                        applyTheme(savedTheme);
+                    }
+                }).catch(() => {});
+            }
+
+            // Save theme to server
+            function saveTheme(theme) {
+                fetch('/api/theme', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ theme: theme, csrf_token: document.getElementById('csrf_token').value })
+                });
+            }
+
+            // Cycle through themes: auto -> light -> dark -> auto
+            function cycleTheme() {
+                if (savedTheme === 'auto') savedTheme = 'light';
+                else if (savedTheme === 'light') savedTheme = 'dark';
+                else savedTheme = 'auto';
+                applyTheme(savedTheme);
+                saveTheme(savedTheme);
+            }
+
+            // Listen for browser theme changes (for auto mode)
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+                if (savedTheme === 'auto') applyTheme('auto');
+            });
+
+            // Initialize theme toggle
+            document.addEventListener('DOMContentLoaded', function() {
+                if (!writtenByServer) loadTheme();
+                const toggle = document.getElementById('themeToggle');
+                if (toggle) {
+                    toggle.addEventListener('click', cycleTheme);
+                }
+            });
+            window.addEventListener('pageshow', function(e) { if (e.persisted) loadTheme(); });
+
+            // The same theme as the <head>: here it only serves to set the right icon. Before there was
+            // applyTheme(getBrowserTheme()), which put the SYSTEM theme back over the chosen one
+            // until the /api/theme response: light system and dark panel gave the white flash.
+            applyTheme(savedTheme);
+        })();
+
+        // Logout handler
+        document.getElementById('logoutButton').addEventListener('click', function(e) {
+            e.preventDefault();
+            fetch('/api/logout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ csrf_token: document.getElementById('csrf_token').value })
+            }).then(() => window.location.href = '/');
+        });
+    </script>

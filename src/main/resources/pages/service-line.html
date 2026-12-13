@@ -1,0 +1,10 @@
+                        <tr>
+                            <td data-label="{{t:home.colService}}" class="text-nowrap"><i class="fas %s me-2" aria-hidden="true"></i>%s</td>
+                            <td data-label="{{t:home.colVersion}}" id="ver-%s"><span class="small text-muted">{{t:home.reading}}</span></td>
+                            <td data-label="{{t:home.colState}}"><span class="badge bg-secondary" id="%s-status">-</span></td>
+                            <td data-label="{{t:home.colActions}}" class="text-nowrap">
+                                <button type="button" class="btn btn-success action-btn" data-on-click="serviceAction('%s','start')" aria-label="{{t:home.start}} %s" title="{{t:home.start}}"><i class="fas fa-play" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-warning action-btn" data-on-click="serviceAction('%s','restart')" aria-label="{{t:home.restart}} %s" title="{{t:home.restart}}"><i class="fas fa-redo" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-danger action-btn" data-on-click="serviceAction('%s','stop')" aria-label="{{t:home.stop}} %s" title="{{t:home.stop}}"><i class="fas fa-stop" aria-hidden="true"></i></button>
+                            </td>
+                        </tr>

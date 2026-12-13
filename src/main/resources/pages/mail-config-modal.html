@@ -1,0 +1,176 @@
+    <!-- Mail Client Config Modal -->
+    <div class="modal fade" id="mailConfigModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-mobile-alt me-2" aria-hidden="true"></i>{{t:cfg.title}}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
+                </div>
+                <div class="modal-body">
+
+                    <!-- Credentials box with copy-paste everywhere -->
+                    <div class="card mb-3 border-primary">
+                        <div class="card-header bg-primary text-white"><i class="fas fa-key me-2" aria-hidden="true"></i>{{t:cfg.credentials}}</div>
+                        <div class="card-body">
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold mb-1">{{t:cfg.username}}</label>
+                                <div class="input-group input-group-sm">
+                                    <input type="text" class="form-control font-monospace" id="cfgEmailField" readonly>
+                                    <button class="btn btn-outline-secondary" type="button" data-on-click="copyInputValue('cfgEmailField')" title="{{t:common.copy}}"><i class="fas fa-copy" aria-hidden="true"></i></button>
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold mb-1">Password</label>
+                                <div class="input-group input-group-sm">
+                                    <input type="password" class="form-control font-monospace" id="cfgPasswordField" value="" placeholder="{{t:cfg.passNone}}" readonly>
+                                    <button class="btn btn-outline-secondary" type="button" id="cfgPasswordToggleBtn" data-on-click="toggleCfgPasswordVisibility()" title="{{t:cfg.showHide}}" disabled><i class="fas fa-eye" aria-hidden="true"></i></button>
+                                    <button class="btn btn-outline-secondary" type="button" id="cfgPasswordCopyBtn" data-on-click="copyInputValue('cfgPasswordField')" title="{{t:common.copy}}" disabled><i class="fas fa-copy" aria-hidden="true"></i></button>
+                                    <button class="btn btn-warning" type="button" id="cfgPasswordRevealBtn" data-on-click="revealCfgPassword()" title="{{t:cfg.fromVault}}"><i class="fas fa-unlock me-1" aria-hidden="true"></i>{{t:mbx.reveal}}</button>
+                                </div>
+                                <small class="text-muted" id="cfgPasswordHint">{{t:mbx.revealHint}}</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <ul class="nav nav-tabs mb-3" id="configTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#configGeneral">{{t:cfg.general}}</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#configOutlook">Outlook</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#configApple">iPhone/Mac</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#configAndroid">Android</button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content">
+                        <!-- ===== GENERAL tab ===== -->
+                        <div class="tab-pane fade show active" id="configGeneral">
+                            <h6 class="mb-2 text-success"><i class="fas fa-inbox me-1" aria-hidden="true"></i>{{t:cfg.inImap}}</h6>
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-8"><label class="form-label small mb-1">Server</label>
+                                    <div class="input-group input-group-sm"><input type="text" class="form-control font-monospace" id="cfgImapServer" readonly><button class="btn btn-outline-secondary" data-on-click="copyInputValue('cfgImapServer')"><i class="fas fa-copy" aria-hidden="true"></i></button></div>
+                                </div>
+                                <div class="col-md-2"><label class="form-label small mb-1">{{t:cfg.port}}</label>
+                                    <div class="input-group input-group-sm"><input type="text" class="form-control" value="993" id="cfgImapPort" readonly><button class="btn btn-outline-secondary" data-on-click="copyInputValue('cfgImapPort')"><i class="fas fa-copy" aria-hidden="true"></i></button></div>
+                                </div>
+                                <div class="col-md-2"><label class="form-label small mb-1">{{t:cfg.security}}</label>
+                                    <input type="text" class="form-control form-control-sm" value="SSL/TLS" readonly>
+                                </div>
+                            </div>
+
+                            <div id="cfgPop3Section" class="d-none">
+                            <h6 class="mb-2 text-secondary"><i class="fas fa-inbox me-1" aria-hidden="true"></i>{{t:cfg.inPop}}</h6>
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-8"><label class="form-label small mb-1" for="cfgPop3Server">Server</label>
+                                    <div class="input-group input-group-sm"><input type="text" class="form-control font-monospace" id="cfgPop3Server" readonly><button class="btn btn-outline-secondary" data-on-click="copyInputValue('cfgPop3Server')" aria-label="{{t:common.copy}}"><i class="fas fa-copy" aria-hidden="true"></i></button></div>
+                                </div>
+                                <div class="col-md-2"><label class="form-label small mb-1" for="cfgPop3Port">{{t:cfg.port}}</label>
+                                    <div class="input-group input-group-sm"><input type="text" class="form-control" value="995" id="cfgPop3Port" readonly><button class="btn btn-outline-secondary" data-on-click="copyInputValue('cfgPop3Port')" aria-label="{{t:common.copy}}"><i class="fas fa-copy" aria-hidden="true"></i></button></div>
+                                </div>
+                                <div class="col-md-2"><label class="form-label small mb-1">{{t:cfg.security}}</label>
+                                    <input type="text" class="form-control form-control-sm" value="SSL/TLS" readonly>
+                                </div>
+                            </div>
+                            </div>
+
+                            <h6 class="mb-2 text-primary"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>{{t:cfg.outSmtp}}</h6>
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-8"><label class="form-label small mb-1">Server</label>
+                                    <div class="input-group input-group-sm"><input type="text" class="form-control font-monospace" id="cfgSmtpServer" readonly><button class="btn btn-outline-secondary" data-on-click="copyInputValue('cfgSmtpServer')"><i class="fas fa-copy" aria-hidden="true"></i></button></div>
+                                </div>
+                                <div class="col-md-2"><label class="form-label small mb-1">{{t:cfg.port}}</label>
+                                    <div class="input-group input-group-sm"><input type="text" class="form-control" value="587" id="cfgSmtpPort" readonly><button class="btn btn-outline-secondary" data-on-click="copyInputValue('cfgSmtpPort')"><i class="fas fa-copy" aria-hidden="true"></i></button></div>
+                                </div>
+                                <div class="col-md-2"><label class="form-label small mb-1">{{t:cfg.security}}</label>
+                                    <input type="text" class="form-control form-control-sm" value="STARTTLS" readonly>
+                                </div>
+                            </div>
+                            <small class="text-muted"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:cfg.auth.html}}</small>
+                        </div>
+
+                        <!-- ===== Tab OUTLOOK ===== -->
+                        <div class="tab-pane fade" id="configOutlook">
+                            <h6><i class="fab fa-microsoft me-2" aria-hidden="true"></i>Microsoft Outlook</h6>
+                            <ol class="mt-3 small">
+                                <li class="mb-2">{{t:cfg.ol1.html}}</li>
+                                <li class="mb-3">{{t:cfg.ol2}}
+                                    <table class="table table-sm table-bordered mt-2 mb-0">
+                                        <tr><td class="fw-bold" data-style="width:30%">{{t:cfg.imapServer}}</td><td><div class="input-group input-group-sm"><input type="text" class="form-control font-monospace" id="cfgOutlookImap" readonly><button class="btn btn-outline-secondary" data-on-click="copyInputValue('cfgOutlookImap')"><i class="fas fa-copy" aria-hidden="true"></i></button></div></td></tr>
+                                        <tr><td class="fw-bold">{{t:cfg.imapPortSec}}</td><td><code>993 / SSL-TLS</code></td></tr>
+                                        <tr><td class="fw-bold">{{t:cfg.smtpServer}}</td><td><div class="input-group input-group-sm"><input type="text" class="form-control font-monospace" id="cfgOutlookSmtp" readonly><button class="btn btn-outline-secondary" data-on-click="copyInputValue('cfgOutlookSmtp')"><i class="fas fa-copy" aria-hidden="true"></i></button></div></td></tr>
+                                        <tr><td class="fw-bold">{{t:cfg.smtpPortSec}}</td><td><code>587 / STARTTLS</code></td></tr>
+                                        <tr><td class="fw-bold">{{t:common.username}}</td><td><div class="input-group input-group-sm"><input type="text" class="form-control font-monospace cfg-shared-email" readonly><button class="btn btn-outline-secondary" data-on-click="copySharedField(this)"><i class="fas fa-copy" aria-hidden="true"></i></button></div></td></tr>
+                                        <tr><td class="fw-bold">Password</td><td><small class="text-muted">{{t:cfg.seeCredentials}}</small></td></tr>
+                                    </table>
+                                </li>
+                                <li>{{t:cfg.ol3}}</li>
+                            </ol>
+                        </div>
+
+                        <!-- ===== Tab APPLE ===== -->
+                        <div class="tab-pane fade" id="configApple">
+                            <h6><i class="fab fa-apple me-2" aria-hidden="true"></i>iPhone / iPad / Mac</h6>
+                            <!-- The mailbox's configuration profile: the simplest way, hence first, here
+                                 where the mailbox is configured and not in a separate tab at the bottom of the page. -->
+                            <div class="card mt-3 mb-3 border-success">
+                                <div class="card-body">
+                                    <p class="fw-bold mb-1">{{t:cfg.apProfile}}</p>
+                                    <p class="small text-muted mb-2">{{t:pa.intro2.html}}</p>
+                                    <div class="d-flex gap-2 flex-wrap mb-2">
+                                        <button type="button" class="btn btn-sm btn-mail touch-target" id="cfgAppleProfileBtn" data-on-click="cfgAppleProfile()" disabled><i class="fas fa-download me-1" aria-hidden="true"></i>{{t:pa.download}}</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary touch-target" id="cfgAppleProfileLookBtn" data-on-click="cfgAppleProfilePreview()" disabled><i class="fas fa-eye me-1" aria-hidden="true"></i>{{t:pa.look}}</button>
+                                    </div>
+                                    <div class="small text-muted mb-2" id="cfgAppleProfileSets"></div>
+                                    <div class="small mb-2" id="cfgAppleProfileSigned"></div>
+                                    <div class="alert alert-secondary py-2 small mb-0"><i class="fas fa-circle-info me-1" aria-hidden="true"></i>{{t:pa.after.html}}</div>
+                                    <div id="cfgAppleProfileOutcome" class="mt-2" aria-live="polite"></div>
+                                </div>
+                            </div>
+                            <p class="fw-bold small mb-1">{{t:cfg.apByHand}}</p>
+                            <ol class="small">
+                                <li class="mb-2">{{t:cfg.ap1.html}}</li>
+                                <li class="mb-2">{{t:cfg.ap2.html}}</li>
+                                <li class="mb-3">{{t:cfg.setValues}}
+                                    <table class="table table-sm table-bordered mt-2 mb-0">
+                                        <tr><td class="fw-bold" data-style="width:35%">{{t:cfg.inServerImap}}</td><td><div class="input-group input-group-sm"><input type="text" class="form-control font-monospace" id="cfgAppleImap" readonly><button class="btn btn-outline-secondary" data-on-click="copyInputValue('cfgAppleImap')"><i class="fas fa-copy" aria-hidden="true"></i></button></div></td></tr>
+                                        <tr><td class="fw-bold">{{t:cfg.outServerSmtp}}</td><td><div class="input-group input-group-sm"><input type="text" class="form-control font-monospace" id="cfgAppleSmtp" readonly><button class="btn btn-outline-secondary" data-on-click="copyInputValue('cfgAppleSmtp')"><i class="fas fa-copy" aria-hidden="true"></i></button></div></td></tr>
+                                        <tr><td class="fw-bold">{{t:common.username}}</td><td><div class="input-group input-group-sm"><input type="text" class="form-control font-monospace cfg-shared-email" readonly><button class="btn btn-outline-secondary" data-on-click="copySharedField(this)"><i class="fas fa-copy" aria-hidden="true"></i></button></div></td></tr>
+                                        <tr><td class="fw-bold">Password</td><td><small class="text-muted">{{t:cfg.seeCredentials}}</small></td></tr>
+                                    </table>
+                                </li>
+                                <li>{{t:cfg.ap4}}</li>
+                            </ol>
+                        </div>
+
+                        <!-- ===== Tab ANDROID ===== -->
+                        <div class="tab-pane fade" id="configAndroid">
+                            <h6><i class="fab fa-android me-2" aria-hidden="true"></i>Android ({{t:cfg.gmailApp}})</h6>
+                            <ol class="mt-3 small">
+                                <li class="mb-2">{{t:cfg.an1.html}}</li>
+                                <li class="mb-2">{{t:cfg.an2.html}}</li>
+                                <li class="mb-3">{{t:cfg.setValues}}
+                                    <table class="table table-sm table-bordered mt-2 mb-0">
+                                        <tr><td class="fw-bold" data-style="width:35%">{{t:cfg.inServer}}</td><td><div class="input-group input-group-sm"><input type="text" class="form-control font-monospace" id="cfgAndroidImap" readonly><button class="btn btn-outline-secondary" data-on-click="copyInputValue('cfgAndroidImap')"><i class="fas fa-copy" aria-hidden="true"></i></button></div></td></tr>
+                                        <tr><td class="fw-bold">{{t:cfg.inPortSec}}</td><td><code>993 / SSL</code></td></tr>
+                                        <tr><td class="fw-bold">{{t:cfg.outServer}}</td><td><div class="input-group input-group-sm"><input type="text" class="form-control font-monospace" id="cfgAndroidSmtp" readonly><button class="btn btn-outline-secondary" data-on-click="copyInputValue('cfgAndroidSmtp')"><i class="fas fa-copy" aria-hidden="true"></i></button></div></td></tr>
+                                        <tr><td class="fw-bold">{{t:cfg.outPortSec}}</td><td><code>587 / STARTTLS</code></td></tr>
+                                        <tr><td class="fw-bold">{{t:common.username}}</td><td><div class="input-group input-group-sm"><input type="text" class="form-control font-monospace cfg-shared-email" readonly><button class="btn btn-outline-secondary" data-on-click="copySharedField(this)"><i class="fas fa-copy" aria-hidden="true"></i></button></div></td></tr>
+                                        <tr><td class="fw-bold">Password</td><td><small class="text-muted">{{t:cfg.seeCredentials}}</small></td></tr>
+                                    </table>
+                                </li>
+                                <li>{{t:cfg.an4}}</li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.close}}</button>
+                </div>
+            </div>
+        </div>
+    </div>

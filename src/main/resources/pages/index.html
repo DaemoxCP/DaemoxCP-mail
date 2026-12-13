@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{t:login.title}} - {{t:brand.name}}</title>
+{{part:page-assets-actions}}<script src="/i18n/{{lang}}.js?v={{i18nVersion}}"></script>
+<link rel="icon" type="image/svg+xml" href="/vendor/favicon.svg">
+<link href="/vendor/bootstrap.min.css" rel="stylesheet">
+<link href="/fa/css/all.min.css" rel="stylesheet">
+<style>
+    /* Theme Variables */
+    :root {
+        --bg-body: #f8f9fa;
+        --bg-card: #ffffff;
+        --bg-input: #ffffff;
+        --text-primary: #212529;
+        --text-secondary: #6c757d;
+        --border-color: #dee2e6;
+        --shadow-color: rgba(0, 0, 0, 0.1);
+    }
+    [data-theme="dark"] {
+        --bg-body: #1a1d21;
+        --bg-card: #2d3238;
+        --bg-input: #3d4249;
+        --text-primary: #e9ecef;
+        --text-secondary: #adb5bd;
+        --border-color: #495057;
+        --shadow-color: rgba(0, 0, 0, 0.3);
+    }
+    body { display: flex; flex-direction: column; min-height: 100vh; background-color: var(--bg-body); color: var(--text-primary); transition: background-color 0.3s, color 0.3s; }
+    .content { flex: 1 0 auto; }
+    .footer { flex-shrink: 0; }
+    .login-container { max-width: 450px; margin: 50px auto; padding: 30px; background-color: var(--bg-card); border-radius: 10px; box-shadow: 0 0 20px var(--shadow-color); }
+    .login-logo { text-align: center; margin-bottom: 30px; }
+    .login-logo i { font-size: 64px; color: #e94560; }
+    .char-hint { font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px; }
+    .char-hint code { background-color: var(--bg-input); padding: 1px 4px; border-radius: 3px; font-size: 0.7rem; }
+    .validation-error { color: #dc3545; font-size: 0.8rem; margin-top: 4px; display: none; }
+    .input-valid { border-color: #198754 !important; }
+    .input-invalid { border-color: #dc3545 !important; }
+    .btn-mail { background-color: var(--accent-bg); border-color: var(--accent-bg); }
+    .btn-mail:hover { background-color: #d63850; border-color: #d63850; }
+    /*
+     * The passkey uses the panel's color, not a color of its own: it is an action like the
+     * others, and a foreign accent made it look like a piece of another application.
+     */
+    .btn-passkey {
+        background-color: var(--accent-bg); border-color: var(--accent-bg); color: #fff;
+        font-weight: 600; letter-spacing: .2px;
+        padding: .7rem 1rem; border-radius: 10px;
+        display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
+        transition: background-color .15s ease, border-color .15s ease, transform .06s ease;
+    }
+    .btn-passkey:hover, .btn-passkey:focus { background-color: #d63850; border-color: #d63850; color: #fff; }
+    .btn-passkey:active { transform: translateY(1px); }
+    .btn-passkey:focus-visible { outline: 3px solid rgba(233, 69, 96, .45); outline-offset: 2px; }
+    /*
+     * The icon inside the button must not compete with the word: in the previous
+     * version the key was as large as the text and drew the eye on its own.
+     */
+    .btn-passkey i { font-size: .95em; opacity: .9; }
+    .step { display: none; }
+    .step.active { display: block; }
+    .code-input { letter-spacing: 8px; font-size: 1.5rem; }
+    .login-links { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; font-size: .9rem; }
+    .login-links a, .login-link { color: var(--accent-text); }
+    .passkey-prompt { text-align: center; padding: 26px 20px 22px; }
+    /*
+     * The fingerprint was floating in the void. Inside a circle it becomes an object, and it
+     * reads as "the device is asking" rather than as a decoration.
+     */
+    .passkey-prompt .passkey-badge {
+        width: 76px; height: 76px; margin: 0 auto 18px;
+        display: flex; align-items: center; justify-content: center;
+        border-radius: 50%;
+        background-color: rgba(233, 69, 96, .12);
+        border: 1px solid rgba(233, 69, 96, .28);
+    }
+    .passkey-prompt .passkey-badge i { font-size: 34px; color: #e94560; margin: 0; }
+    /* On the dark background a 12% veil gets lost: it needs more contrast, not the same value. */
+    [data-theme="dark"] .passkey-prompt .passkey-badge {
+        background-color: rgba(233, 69, 96, .18);
+        border-color: rgba(233, 69, 96, .42);
+    }
+    [data-theme="dark"] .passkey-prompt .passkey-badge i { color: #ff6b83; }
+    .passkey-prompt h5 { font-weight: 600; margin-bottom: .35rem; }
+    .passkey-prompt p { font-size: .9rem; line-height: 1.45; max-width: 21rem; margin-left: auto; margin-right: auto; }
+    .divider { display: flex; align-items: center; text-align: center; margin: 20px 0; }
+    .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid var(--border-color); }
+    .divider span { padding: 0 10px; color: var(--text-secondary); font-size: 0.9rem; }
+    /* Dark mode overrides */
+    [data-theme="dark"] .form-control, [data-theme="dark"] .input-group-text { background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-primary); }
+    [data-theme="dark"] .form-control::placeholder { color: var(--text-secondary); }
+    [data-theme="dark"] .form-control:focus { background-color: var(--bg-input); color: var(--text-primary); border-color: #e94560; box-shadow: 0 0 0 0.2rem rgba(233, 69, 96, 0.25); }
+    [data-theme="dark"] .alert { background-color: #343a40; border-color: var(--border-color); }
+    [data-theme="dark"] .alert-success { background-color: rgba(25, 135, 84, 0.15); border-color: rgba(25, 135, 84, 0.3); color: #75d9a3; }
+    [data-theme="dark"] .alert-danger { background-color: rgba(220, 53, 69, 0.15); border-color: rgba(220, 53, 69, 0.3); color: #f1aeb5; }
+    [data-theme="dark"] .text-muted { color: var(--text-secondary) !important; }
+    [data-theme="dark"] h2 { color: var(--text-primary); }
+    [data-theme="dark"] .footer { background-color: var(--bg-card) !important; }
+    /* Theme toggle */
+    /* Top right: the language and the theme, even before logging in. */
+    .login-actions { position: fixed; top: 15px; right: 15px; display: flex; align-items: center; gap: .5rem; z-index: 1000; }
+    .login-actions .btn-group { background: var(--bg-card); border-radius: .25rem; }
+    .theme-toggle-login { cursor: pointer; padding: 10px 14px; border-radius: 50%; background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-primary); font-size: 1.2rem; box-shadow: 0 2px 10px var(--shadow-color); z-index: 1000; }
+    .theme-toggle-login:hover { background: var(--bg-input); }
+{{part:readable-colors-css}}    </style>
+    <script>
+        // Theme management for login page (uses localStorage before login)
+        (function() {
+            function getBrowserTheme() {
+                return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+            function getTheme() {
+                const saved = localStorage.getItem('theme');
+                if (saved === 'light' || saved === 'dark') return saved;
+                return getBrowserTheme(); // auto = follow browser
+            }
+            function applyTheme(theme) {
+                document.documentElement.setAttribute('data-theme', theme);
+                const icon = document.getElementById('themeIconLogin');
+                if (icon) icon.className = theme === 'dark' ? 'fas fa-moon' : 'fas fa-sun';
+            }
+            function toggleTheme() {
+                const current = document.documentElement.getAttribute('data-theme');
+                const newTheme = current === 'dark' ? 'light' : 'dark';
+                localStorage.setItem('theme', newTheme);
+                applyTheme(newTheme);
+            }
+            // Apply immediately
+            applyTheme(getTheme());
+            // Listen for browser changes
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+                if (!localStorage.getItem('theme')) applyTheme(getBrowserTheme());
+            });
+            // Expose toggle function
+            window.toggleLoginTheme = toggleTheme;
+        })();
+    </script>
+</head>
+<body>
+    <div class="login-actions">
+        {{LANGUAGE_SWITCH}}
+        <button type="button" class="theme-toggle-login" data-on-click="toggleLoginTheme()" title="{{t:layout.theme}}" aria-label="{{t:layout.theme}}">
+            <i class="fas fa-sun" id="themeIconLogin" aria-hidden="true"></i>
+        </button>
+    </div>
+    <main class="content">
+        <div class="container">
+            <div class="login-container">
+                <div class="login-logo"><i class="fas fa-envelope" aria-hidden="true"></i></div>
+                <h1 class="h2 text-center mb-4">{{t:brand.name}}</h1>
+                <div class="alert alert-success d-none" id="successAlert" role="status" aria-live="polite">{{t:login.success}}</div>
+                <div class="alert alert-danger d-none" id="errorAlert" role="alert">
+                    <span id="errorMessage">{{t:login.error}}</span>
+                </div>
+                <input type="hidden" id="csrf_token" value="{{CSRF_TOKEN}}">
+
+                <!-- Login with a passkey, or a code by email -->
+                <div id="step-start" class="step active">
+                    <div class="passkey-prompt">
+                        <div class="passkey-badge"><i class="fas fa-fingerprint" aria-hidden="true"></i></div>
+                        <h2 class="h5">{{t:login.usePasskeyTitle}}</h2>
+                        <p class="text-muted mb-3">{{t:login.passkeyHint}}</p>
+                        <button type="button" class="btn btn-passkey w-100" id="btnPasskey">
+                            <i class="fas fa-right-to-bracket" aria-hidden="true"></i><span>{{t:login.usePasskey}}</span>
+                        </button>
+                    </div>
+                    <div class="divider"><span>{{t:login.or}}</span></div>
+                    <form id="emailForm" novalidate>
+                        <label for="email" class="form-label">{{t:login.email}}</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="fas fa-envelope" aria-hidden="true"></i></span>
+                            <input type="email" class="form-control" id="email" maxlength="254" autocomplete="email"
+                                   inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="emailHint">
+                        </div>
+                        <div class="char-hint" id="emailHint">{{t:login.emailHint}}</div>
+                        <div class="d-grid mt-3">
+                            <button type="submit" class="btn btn-outline-secondary" id="btnSendCode">
+                                <i class="fas fa-paper-plane me-2" aria-hidden="true"></i><span>{{t:login.sendCode}}</span>
+                            </button>
+                        </div>
+                    </form>
+                    <p class="text-center mt-3 mb-0"><a href="#" class="login-link small" id="linkConsole">{{t:login.consoleLink}}</a></p>
+                </div>
+
+                <!-- The code that arrived by email -->
+                <div id="step-code" class="step">
+                    <p class="text-muted">{{t:login.codeSentText}}</p>
+                    <form id="codeForm" novalidate>
+                        <label for="emailCode" class="form-label">{{t:login.codeLabel}}</label>
+                        <input type="text" class="form-control text-center code-input" id="emailCode" maxlength="6"
+                               inputmode="numeric" autocomplete="one-time-code" placeholder="000000">
+                        <div class="d-grid mt-3">
+                            <button type="submit" class="btn btn-mail btn-lg text-white" id="btnVerifyCode">{{t:login.verify}}</button>
+                        </div>
+                    </form>
+                    <div class="login-links"><a href="#" data-back>{{t:login.back}}</a><a href="#" id="linkResend">{{t:login.resend}}</a></div>
+                </div>
+
+                <!-- The code generated on the server console -->
+                <div id="step-console" class="step">
+                    <p class="text-muted">{{t:login.consoleText.html}}</p>
+                    <form id="consoleForm" novalidate>
+                        <label for="consoleCode" class="form-label">{{t:login.consoleLabel}}</label>
+                        <input type="text" class="form-control text-center code-input" id="consoleCode" maxlength="9"
+                               inputmode="numeric" autocomplete="one-time-code" placeholder="0000 0000">
+                        <div class="d-grid mt-3">
+                            <button type="submit" class="btn btn-mail btn-lg text-white" id="btnConsole">{{t:login.submit}}</button>
+                        </div>
+                    </form>
+                    <div class="login-links"><a href="#" data-back>{{t:login.back}}</a></div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <footer class="footer bg-light text-center text-lg-start mt-4">
+        <div class="text-center p-3" data-style="background-color: rgba(0, 0, 0, 0.2);">&copy; {{YEAR}} {{t:footer.text}}</div>
+    </footer>
+    <script src="/vendor/bootstrap.bundle.min.js"></script>
+    <script>
+{{part:web-authn-script}}        const el = id => document.getElementById(id);
+        // Printable ASCII only, as the server checks it
+        const EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,}$/;
+
+        function showError(msg) { el('successAlert').classList.add('d-none'); el('errorMessage').textContent = msg; el('errorAlert').classList.remove('d-none'); }
+        function showInfo(msg) { el('errorAlert').classList.add('d-none'); el('successAlert').textContent = msg; el('successAlert').classList.remove('d-none'); }
+        function hideAlerts() { el('errorAlert').classList.add('d-none'); el('successAlert').classList.add('d-none'); }
+        function go(step) {
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            el('step-' + step).classList.add('active');
+            hideAlerts();
+            const first = { start: 'btnPasskey', code: 'emailCode', console: 'consoleCode' }[step];
+            if (first) el(first).focus();
+        }
+        document.querySelectorAll('[data-back]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); go('start'); }));
+        el('linkConsole').addEventListener('click', e => { e.preventDefault(); go('console'); });
+        // Arrived here from an ended session (the jar restarted or the session expired, finding 184):
+        // we say so, and the URL becomes the login page's one again.
+        const sessionParam = new URLSearchParams(location.search).get('session');
+        if (sessionParam === 'ended' || sessionParam === 'rebooted') {
+            showInfo(t(sessionParam === 'rebooted' ? 'login.serverRebooted' : 'login.sessionEnded'));
+            history.replaceState(null, '', '/index');
+        }
+
+        // Everything goes through /api/login with the page's token
+        async function login(action, body) {
+            const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.assign({ action: action, csrf_token: el('csrf_token').value }, body)) });
+            try { return await res.json(); } catch (e) { return {}; }
+        }
+        async function busy(btn, job) {
+            btn.disabled = true;
+            try { await job(); } catch (err) { showError(t('login.connectionError')); }
+            btn.disabled = false;
+        }
+        function enter(d) {
+            showInfo(t('login.success'));
+            window.location.href = d.redirect || '/home';
+        }
+
+        // Passkey: no name to type, the device knows which account the passkey is for
+        el('btnPasskey').addEventListener('click', function() {
+            const btn = this;
+            hideAlerts();
+            if (!window.PublicKeyCredential || !navigator.credentials) { showError(t('login.passkeyUnsupported')); return; }
+            busy(btn, async () => {
+                const o = await login('passkey_options', {});
+                if (!o.success) { showError(o.error || t('login.passkeyStartError')); return; }
+                let cred;
+                try { cred = await navigator.credentials.get(webauthnGetOptions(o.options)); }
+                catch (err) { showError(err && err.name === 'NotAllowedError' ? t('login.cancelled') : t('login.passkeyError', { message: err.message })); return; }
+                const r = await login('passkey_verify', { request: o.request, credential: webauthnCredentialJson(cred) });
+                if (r.success) enter(r); else showError(r.error || t('login.passkeyFailed'));
+            });
+        });
+
+        // Code by email: the response is the same for every address, so the page does not know whether it exists
+        let lastEmail = '';
+        async function requestCode(btn) {
+            const email = el('email').value.trim();
+            if (!EMAIL.test(email) || email.length > 254) { showError(t('login.emailInvalid')); el('email').focus(); return; }
+            await busy(btn, async () => {
+                const r = await login('code_request', { email: email });
+                if (!r.success) { showError(r.error || t('login.error')); return; }
+                lastEmail = email;
+                go('code');
+                showInfo(r.message || t('login.codeSentText'));
+            });
+        }
+        el('emailForm').addEventListener('submit', e => { e.preventDefault(); requestCode(el('btnSendCode')); });
+        el('linkResend').addEventListener('click', e => { e.preventDefault(); el('email').value = lastEmail; requestCode(el('btnVerifyCode')); });
+        el('emailCode').addEventListener('input', function() { this.value = this.value.replace(/[^0-9]/g, ''); });
+        el('codeForm').addEventListener('submit', e => {
+            e.preventDefault();
+            const code = el('emailCode').value;
+            if (!/^[0-9]{6}$/.test(code)) { showError(t('login.enterOtp')); return; }
+            busy(el('btnVerifyCode'), async () => {
+                const r = await login('code_verify', { email: lastEmail, code: code });
+                if (r.success) enter(r); else { showError(r.error || t('login.error')); el('emailCode').select(); }
+            });
+        });
+
+        // Code from the server console: eight digits, the space in the middle does not count
+        el('consoleCode').addEventListener('input', function() { this.value = this.value.replace(/[^0-9 ]/g, ''); });
+        el('consoleForm').addEventListener('submit', e => {
+            e.preventDefault();
+            const code = el('consoleCode').value.replace(/ /g, '');
+            if (!/^[0-9]{8}$/.test(code)) { showError(t('login.consoleEnterValid')); return; }
+            busy(el('btnConsole'), async () => {
+                const r = await login('console_verify', { code: code });
+                if (r.success) enter(r); else { showError(r.error || t('login.error')); el('consoleCode').select(); }
+            });
+        });
+    </script>
+</body>
+</html>

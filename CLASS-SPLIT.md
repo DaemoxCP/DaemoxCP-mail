@@ -2,9 +2,9 @@
 
 13 December 2026. **Status: chosen by the owner on 13/12 ("Mail classes first", before DaemoxCP Web's first release);
 stage 1 done (section 4): `UpdateManager` by what each part does; stage 2 done (section 5): `SSLMailServer`'s
-handlers by area.** Internal work: nothing changes in what the panel
-does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11 (its CLASS-SPLIT.md); its tools
-come with it.
+handlers by area; stage 3 done (section 6): the pages out of `PanelContent`.** Internal work: nothing changes in what
+the panel does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11 (its
+CLASS-SPLIT.md); its tools come with it.
 
 ## In short
 
@@ -86,7 +86,8 @@ languages.
 Only where a natural seam is there, decided class by class after stage 3.
 
 ### How each stage is checked
-- The tool's own check (stages 1, 2, 4), or the pages byte for byte (stage 3).
+- The tool's own check (stages 1, 2, 4; stage 3 has one too, `tools/JavaTexts.java`), and for stage 3 the pages byte
+  for byte.
 - On a VM put back to the clean copy, the panel installed from the README with the new jar: the whole suite, the pages
   checked (`check-pages.sh`), the simulated browser tests and the live ones.
 - The tests that read the sources follow the moved code, each proven red with a fault planted in the new files.
@@ -251,3 +252,103 @@ at boot, a real restart), then the split's jar on the service:
   both places of `MailboxHandlers` (check_api red, as the same fault in the server was before), "changed" renamed where
   `cf_check`'s answer is built (check_response red, through the `case` in `UpdateHandlers`).
 
+## 6. Stage 3 in detail (13/12): the pages out of `PanelContent`
+
+Spec `tools/splits/2026-12-13-panel-content-texts.txt`, run on the VM with a new tool, `tools/JavaTexts.java`.
+`PanelContent` goes from 14,800 lines to 760 and keeps how each page is put together (which parts, in which order, the
+values Java computes for them) and `generateAllContent`. Its 149 text blocks are 74 files of
+`src/main/resources/pages/`, next to the 45 that were there: 119.
+
+**The tool.** JavaTexts reads the class with the compiler.
+- A chain, a string joined with `+` that holds a text block, becomes one file: its text blocks and plain strings in
+  order, and `{{part:name}}` where a part stays in Java (a call, a variable, a field). In the class it becomes
+  `fill("pages/x.html", "name", value, ...)`, the values in the chain's order; a part that is not a String goes in as
+  `String.valueOf(...)`, which is what `+` does with it.
+- A text block alone (returned, given to a method, the receiver of `formatted` or `replace`) becomes a file and
+  `resource("pages/x.html")`.
+- `fill`, written by hand in `PanelContent` before the tool ran, puts each value in its place, in the file's order and
+  each once, and stops on a part it was not given or a value left over. A value goes in as it is and is never read
+  again for parts, as `+` joined it before.
+- The names come from the member and the variable that hold the text, without "html" and "js": the extension says it.
+  The extension is `.css` or `.js` when the parameter, the variable or the member is named for styles or scripts and
+  the text is not a page's markup; `.html` otherwise.
+
+The tool's check is made apart from how the tool writes:
+- it compiles;
+- the class is the text before with each chain and text block replaced by its call, and nothing else;
+- for each of the 79 calls, the file split at its parts gives exactly the chain's strings, the names are the call's,
+  and each value is the chain's part character for character;
+- the other 512 source files and the 45 files of `pages/` are the same;
+- there is no file that no call names, and no text block is left.
+
+Five faults planted in its result are each stopped, naming the place: a letter in `ssl.html`, a value changed in a
+call, two parts swapped with their names, a file that no call names, and a page's name changed elsewhere in the class.
+
+**By hand, after the tool** (a commit of its own):
+- The pieces cut only because a Java constant stopped at 65535 bytes are joined. The security page is one file (it
+  was three). The updates' script is one file, `updates.js`: its parts 1, 1b, 1bb and 2 were chained through a part at
+  the end of each.
+- The DNS page's two scripts are named by what they do: `dkim-check.js` and `dkim-rotation.js` (they were
+  `getDnsJsPart3` and `getDnsJsPart2`).
+- Each page's own styles are `<page>.css`.
+- The comments about the limit go. Three doc comments that sat on the wrong method (the bulk password change, the
+  username card, the vault card) go back to theirs, and the dangling ones of the report tab and of the Install page go.
+
+Both steps are proven:
+- Every static method of `PanelContent` and `Layout` that returns a String is called with the same arguments in the
+  jar before and in the jar after, each jar in a class loader of its own (kit `SameTexts.java`). 67 give the same text
+  character for character. The 6 removed by hand are absent on purpose, and their callers (the DNS, security, updates
+  and diagnostics pages) give the same text.
+- A letter changed in `ssl.html` in a copy of the jar makes it red, at that place.
+- The 45 pages `PageGenerator` writes, with their scripts and the language files, are the same byte for byte as
+  main's (95 files).
+
+**The tests that read the sources follow the files.** Without that, some would have kept passing while looking at
+less:
+- `check_api.py` saw 107 of the pages' 185 fetch calls, and `check_lang.py` 454 of the 540 `t()` calls with
+  placeholders; both still said ALL OK.
+  - Both, and `check_response.py`, now read every file of `pages/`.
+  - `check_api.py` and `check_response.py` print how many files they read, and fail when a file `PanelContent` names
+    was not read (proven by hiding `updates.css`).
+  - The new checks on the new code print what the old ones printed on the old code; `check_dom.py` reads 59 files
+    more.
+- `CleanInstallFindingsTest` looked for yes/no windows without their own text, and for `updApply`, in
+  `PanelContent.java`. It now reads the page files and cuts a JavaScript function at its closing brace. It fails when
+  it reads fewer than 50 files or 5 yes/no windows.
+- `RootGateTest` read only the pages' `.js`; it reads the `.html` too (127 calls before and after).
+- `FixedTextsTest` read the pages' HTML only in `content/*.java`. It reads every file of `pages/` the same way, and
+  fails below 100 files.
+  - Reading the cards too, it found 12 more texts, all of them names or code (FreeBSD, OpenSSL, MTA-STS,
+    `0 && deltaMs`...). They join its technical texts.
+  - Two entries lose Java's escapes (`Let\'s Encrypt`).
+- `LegacyNamesTest` and `RenameDamageTest` read the `.html` and the `.css` too.
+
+Faults planted in the page files, each where only the wider reading sees it. Each one is red, naming its place:
+- a yes/no window without its own text in `updates.js` (`CleanInstallFindingsTest`);
+- the queue's POST sent as PUT in `queue.html` (`RootGateTest`);
+- a column title and a screen reader's label written in the page (`FixedTextsTest`);
+- an inline `onclick` (`PageAssetsTest`);
+- a body key the route does not read, in `aliases.html` (`check_api`);
+- a placeholder the text does not ask for, in `queue.html` (`check_lang`).
+
+**Tests** on the VM of stage 2 (installed from the README with main's jar), with this jar on the service:
+- the suite: 211 passed, and the same 14 not started as in stage 2 (`InstallScriptVersionTest`, not started then,
+  passed). The secrets were the same before and after. One was red, `InstallScriptDriftTest`, and not because of the
+  split: the bench was not as the test assumed (see below);
+- the pages: `check-pages.sh` green (75 pages and script files), and the 15 simulated browser tests green;
+- the live browser tests on the VM's panel: 25 of 25 green at the first run, `contrast` (every page measured in both
+  themes) and `everything` among them.
+
+**The bench, found on the way.** Every package job makes a way back (a boot environment) first, and the panel keeps
+the last three. `InstallScriptDriftTest` runs six jobs, so on a VM where an earlier job had left its way back (stage
+2's live test `everything`, as the panel does), the panel removed that one by its own rule, and the test, which wanted
+the same boot environments at the end as at the start, was red. `PackageReplacementE2ETest` and
+`PostfixMapsJobsE2ETest` make the same comparison; `UpdaterRobustnessE2ETest`'s check of the pruning wanted two of its
+own kept, which an earlier way back pushes out. It was green in the suite only because `InstallScriptDriftTest` ran
+first and had removed it. Now `tests/.../TestWayBacks` holds the rule: nothing the test made is left, and nothing is
+missing but a package way back, which the test names. `UpdaterRobustnessE2ETest` counts the way backs from before
+among the three kept. Measured with a way back from an earlier job made by hand, with the name the panel gives its
+own:
+- the tests as they were: `UpdaterRobustnessE2ETest` and `InstallScriptDriftTest` red;
+- the tests as they are: all green, `InstallScriptDriftTest` naming the way back the panel removed, and at the end no
+  boot environment of theirs left.

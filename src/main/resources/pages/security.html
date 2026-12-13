@@ -1,0 +1,512 @@
+{{part:head}}    <input type="hidden" id="csrf_token" value="{{CSRF_TOKEN}}">
+    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="fas fa-shield-alt me-2" aria-hidden="true"></i>{{t:sec.title}}</h2>
+                <div>
+                    <span class="badge bg-secondary me-2" id="statusBadge">{{t:sec.checkingBadge}}</span>
+                    <button class="btn btn-outline-primary btn-sm" data-on-click="loadStatus()">
+                        <i class="fas fa-sync" aria-hidden="true"></i> {{t:common.refresh}}
+                    </button>
+                </div>
+            </div>
+
+            <!-- Setup Wizard / Health Check -->
+            <div class="card mb-4 border-primary">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-stethoscope me-2" aria-hidden="true"></i><strong>{{t:sec.f2bState}}</strong> <small class="ms-2" id="fhcOverallStatus"></small></span>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button class="btn btn-sm btn-warning d-none" id="btnFixAll" data-on-click="runFhcFixAll()">
+                            <i class="fas fa-magic me-1" aria-hidden="true"></i>{{t:sec.fixAll}}
+                        </button>
+                        <button class="btn btn-sm btn-outline-light" data-on-click="reloadFail2banFromPanel()" title="{{t:sec.reloadHint}}">
+                            <i class="fas fa-sync-alt me-1" aria-hidden="true"></i>{{t:sec.reloadConfig}}
+                        </button>
+                        <button class="btn btn-sm btn-danger" data-on-click="restartFail2banFromPanel()" title="{{t:sec.restartHint}}">
+                            <i class="fas fa-power-off me-1" aria-hidden="true"></i>{{t:sec.restartF2b}}
+                        </button>
+                        <button class="btn btn-sm btn-light" data-on-click="loadFail2banHealth()">
+                            <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:dns.tzRecheck}}
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body" id="fhcContainer">
+                    <p class="text-muted mb-0"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:sec.diagnosing}}</p>
+                </div>
+                <div class="card-body border-top d-none" id="fhcFixAllReport">
+                    <h6 class="mb-2"><i class="fas fa-list-check me-1" aria-hidden="true"></i>{{t:sec.fixReport}}</h6>
+                    <div id="fhcFixAllSteps"></div>
+                </div>
+            </div>
+
+            <!-- Fail2ban Live Jail status (output of fail2ban-client get/status) -->
+            <div class="card mb-4 border-secondary">
+                <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-microscope me-2" aria-hidden="true"></i><strong>{{t:sec.liveTitle}}</strong> <small class="ms-2 text-white-50">{{t:sec.liveHint}}</small></span>
+                    <button class="btn btn-sm btn-light" data-on-click="loadJailLiveState()">
+                        <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:common.refresh}}
+                    </button>
+                </div>
+                <div class="card-body p-2" id="jailLiveBody">
+                    <p class="text-muted small mb-0 p-2"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:common.loading}}</p>
+                </div>
+            </div>
+
+            <!-- Postfix Aliases Health / Auto-fix -->
+            <div class="card mb-4 border-info">
+                <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-at me-2" aria-hidden="true"></i><strong>{{t:sec.paliasTitle}}</strong> <small class="ms-2" id="paliasOverallBadge"></small></span>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-warning d-none" id="paliasFixBtn" data-on-click="paliasFix()">
+                            <i class="fas fa-magic me-1" aria-hidden="true"></i>{{t:sec.fix}}
+                        </button>
+                        <button class="btn btn-sm btn-light" data-on-click="paliasLoad()">
+                            <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:dns.tzRecheck}}
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body" id="paliasBody">
+                    <p class="text-muted mb-0"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:common.loading}}</p>
+                </div>
+                <div class="card-body border-top">
+                    <h6 class="mb-2"><i class="fas fa-share me-1" aria-hidden="true"></i>{{t:sec.rootFwd}}</h6>
+                    <p class="small text-muted mb-2">{{t:sec.rootFwdHint.html}}</p>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text">root →</span>
+                        <input type="text" class="form-control" id="paliasRootForward" aria-label="{{t:sec.rootFwd}}" placeholder="{{t:sec.rootFwdPh}}">
+                        <button class="btn btn-info" type="button" data-on-click="paliasSetRootForward()"><i class="fas fa-save me-1" aria-hidden="true"></i>{{t:sec.saveFwd}}</button>
+                    </div>
+                    <div id="paliasLog" class="mt-2 small"></div>
+                </div>
+            </div>
+
+            <!-- Unbound (resolver DNS locale) Health Check -->
+            <div class="card mb-4 border-info">
+                <div class="card-header bg-info text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span><i class="fas fa-network-wired me-2" aria-hidden="true"></i><strong>{{t:sec.unbound}}</strong> <small class="ms-2" id="ubOverallStatus"></small></span>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-light" id="btnUbTestQuery" data-on-click="runUbTestQuery()" title="{{t:sec.testQueryHint}}">
+                            <i class="fas fa-vial me-1" aria-hidden="true"></i>{{t:sec.testQuery}}
+                        </button>
+                        <button class="btn btn-sm btn-warning d-none" id="btnUbFixAll" data-on-click="runUbFixAll()">
+                            <i class="fas fa-magic me-1" aria-hidden="true"></i>{{t:sec.fixAll}}
+                        </button>
+                        <button class="btn btn-sm btn-light" data-on-click="loadUnboundHealth()">
+                            <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:dns.tzRecheck}}
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body" id="ubContainer">
+                    <p class="text-muted mb-0"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:sec.diagnosing}}</p>
+                </div>
+                <div class="card-body border-top d-none" id="ubTestResult">
+                    <h6 class="mb-2"><i class="fas fa-vial me-1" aria-hidden="true"></i>{{t:sec.testQueryResult}}</h6>
+                    <pre id="ubTestBody" class="small mb-0" data-style="white-space:pre-wrap"></pre>
+                </div>
+                <div class="card-body border-top d-none" id="ubFixAllReport">
+                    <h6 class="mb-2"><i class="fas fa-list-check me-1" aria-hidden="true"></i>{{t:sec.fixReport}}</h6>
+                    <div id="ubFixAllSteps"></div>
+                </div>
+            </div>
+
+{{part:clamav-health-card}}
+            <!-- Status Cards -->
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <h3 class="text-danger" id="totalBanned">-</h3>
+                            <small class="text-muted">{{t:sec.bannedNow}}</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <h3 class="text-info" id="totalJails">-</h3>
+                            <small class="text-muted">{{t:sec.activeJails}}</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <h3 class="text-warning" id="totalBannedAll">-</h3>
+                            <small class="text-muted">{{t:sec.totalBans}}</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <!-- Jails -->
+                <div class="col-md-6">
+                    <div class="card mb-4">
+                        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <span><i class="fas fa-lock me-2" aria-hidden="true"></i>{{t:sec.activeJails}} <span class="badge bg-secondary ms-1" id="jailsCount">-</span></span>
+                            <div class="d-flex align-items-center gap-2">
+                                <small class="text-muted d-none d-md-inline"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:sec.jailsWhere}}</small>
+                                <button class="btn btn-outline-primary btn-sm" id="btnRefreshJails" data-on-click="refreshJails(true)" title="{{t:sec.refreshJails}}">
+                                    <i class="fas fa-sync" id="iconRefreshJails"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body" id="jailsContainer">
+                            <p class="text-muted">{{t:common.loading}}</p>
+                        </div>
+                    </div>
+
+                    <!-- Manual Ban -->
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-ban me-2" aria-hidden="true"></i>{{t:sec.manualBan}}</div>
+                        <div class="card-body">
+                            <div class="row g-2">
+                                <div class="col-5">
+                                    <input type="text" class="form-control" id="banIp" placeholder="{{t:sec.ipAddress}}" aria-label="{{t:sec.ipAddress}}">
+                                </div>
+                                <div class="col-4">
+                                    <select class="form-select" id="banJail" aria-label="Jail"></select>
+                                </div>
+                                <div class="col-3">
+                                    <button class="btn btn-danger w-100" data-on-click="banIp()">{{t:sec.ban}}</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+{{part:jail-configuration-card}}                </div>
+
+                <!-- Recent Bans & Banned IPs -->
+                <div class="col-md-6">
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-history me-2" aria-hidden="true"></i>{{t:sec.recent}}</div>
+                        <div class="card-body" data-style="max-height: 300px; overflow-y: auto;" id="recentBans">
+                            <p class="text-muted">{{t:common.loading}}</p>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-list me-2" aria-hidden="true"></i>{{t:sec.bannedIps}}</div>
+                        <div class="card-body">
+                            <div class="table-responsive" data-style="max-height: 300px; overflow-y: auto;">
+                                <table class="table table-sm" id="bannedTable">
+                                    <thead>
+                                        <tr>
+                                            <th>IP</th>
+                                            <th>Jail</th>
+                                            <th>{{t:home.colActions}}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="bannedBody">
+                                        <tr><td colspan="3" class="text-muted">{{t:common.loading}}</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+{{part:pf-comparison-card}}
+                    <!-- Permaban list (via pf, independent from Fail2ban) -->
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span><i class="fas fa-ban me-2 text-danger" aria-hidden="true"></i>Permaban (pf)</span>
+                            <span class="badge bg-danger" id="permabanCount">0</span>
+                        </div>
+                        <div class="card-body">
+                            <p class="small text-muted mb-2">
+                                <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
+{{t:sec.permabanHint.html}}
+                            </p>
+                            <div class="row g-2 mb-3">
+                                <div class="col-8">
+                                    <input type="text" id="permabanIpInput" class="form-control form-control-sm" placeholder="{{t:sec.ipPh}}" aria-label="{{t:sec.ipAddress}}">
+                                </div>
+                                <div class="col-4">
+                                    <button class="btn btn-danger btn-sm w-100" data-on-click="permabanAddManual()">
+                                        <i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:common.add}}
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="table-responsive" data-style="max-height: 250px; overflow-y: auto;">
+                                <table class="table table-sm mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>IP</th>
+                                            <th>{{t:sec.runtime}}</th>
+                                            <th>{{t:home.colActions}}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="permabanBody">
+                                        <tr><td colspan="3" class="text-muted">{{t:common.loading}}</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="mt-2">
+                                <button class="btn btn-outline-secondary btn-sm" data-on-click="permabanReload()" title="{{t:sec.pfReloadHint}}">
+                                    <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:sec.pfReload}}
+                                </button>
+                                <button class="btn btn-outline-secondary btn-sm" data-on-click="permabanList()" title="{{t:sec.refreshList}}">
+                                    <i class="fas fa-redo me-1" aria-hidden="true"></i>{{t:common.refresh}}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Service Controls -->
+            <div class="card mt-4">
+                <div class="card-header"><i class="fas fa-cogs me-2" aria-hidden="true"></i>{{t:sec.service}}</div>
+                <div class="card-body">
+                    <button class="btn btn-success me-2" data-on-click="serviceAction('start')">
+                        <i class="fas fa-play" aria-hidden="true"></i> {{t:sec.start}}
+                    </button>
+                    <button class="btn btn-danger me-2" data-on-click="serviceAction('stop')">
+                        <i class="fas fa-stop" aria-hidden="true"></i> {{t:sec.stop}}
+                    </button>
+                    <button class="btn btn-warning" data-on-click="serviceAction('reload')">
+                        <i class="fas fa-sync" aria-hidden="true"></i> {{t:sec.reloadCfg}}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- IP Info Modal -->
+    <div class="modal fade" id="ipModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">{{t:sec.ipInfo}}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
+                </div>
+                <div class="modal-body" id="ipInfo"></div>
+            </div>
+        </div>
+    </div>
+{{part:footer-section}}    <script>
+        let csrfToken = document.getElementById('csrf_token').value;
+
+        function loadStatus() {
+            fetch('/api/fail2ban?action=status')
+                .then(r => r.json())
+                .then(data => {
+                    // Update status badge
+                    const badge = document.getElementById('statusBadge');
+                    if (!data.installed) {
+                        badge.className = 'badge bg-danger me-2';
+                        badge.textContent = t('sec.notInstalled');
+                        return;
+                    }
+                    badge.className = data.running ? 'badge bg-success me-2' : 'badge bg-warning me-2';
+                    badge.textContent = data.running ? t('rl.active') : t('sec.stopped');
+
+                    // Update stats
+                    const jailCount = data.jails?.length || data.active_jails?.length || 0;
+                    document.getElementById('totalBanned').textContent = data.total_banned || 0;
+                    document.getElementById('totalJails').textContent = jailCount;
+                    document.getElementById('totalBannedAll').textContent = data.total_banned_total || 0;
+
+                    // Counter on the "Active Jails" card
+                    const cnt = document.getElementById('jailsCount');
+                    if (cnt) {
+                        cnt.textContent = jailCount;
+                        cnt.className = 'badge ms-1 ' + (jailCount > 0 ? 'bg-success' : 'bg-warning text-dark');
+                    }
+
+                    // Update jails
+                    const jailsHtml = (data.jails || []).map(jail => `
+                        <div class="jail-card card mb-2 ${jail.enabled ? 'enabled' : ''}">
+                            <div class="card-body py-2">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <strong>${escapeHtml(jail.name)}</strong>
+                                    <span class="badge bg-danger">${escHtml(tn('sec.bannedN', jail.currently_banned))}</span>
+                                </div>
+                                <small class="text-muted">
+                                    ${escHtml(t('sec.jailCounts', { failed: jail.currently_failed, total: jail.total_banned }))}
+                                </small>
+                                <div class="mt-1">
+                                    <button class="btn btn-sm btn-outline-secondary py-0" data-jail="${escHtml(jail.name)}" data-on-click="checkJailFilter(this.dataset.jail)" title="${escHtml(t('sec.seesHint'))}">
+                                        <i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>${escHtml(t('sec.sees'))}</button>
+                                    <div id="filter-${escapeHtml(jail.name)}" class="small mt-1"></div>
+                                </div>
+                                <div class="small text-muted">
+                                    ${escHtml(t('sec.port'))} ${jail.declared_port
+                                        ? '<code>' + escapeHtml(jail.ports) + '</code>' + (jail.ban_uses_port
+                                            ? ' <span class="badge bg-warning text-dark" title="' + escHtml(t('sec.portBanHint')) + '">' + escHtml(t('sec.portBan')) + '</span>'
+                                            : ' <span class="text-muted" title="' + escHtml(t('sec.portIndicativeHint')) + '">' + escHtml(t('sec.portIndicative')) + '</span>')
+                                        : '<span title="' + escHtml(t('sec.portNoneHint')) + '">' + escHtml(t('sec.portNone')) + '</span>'}
+                                    ${jail.log ? ' &middot; Log: <code>' + escapeHtml(jail.log) + '</code>' : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `).join('') || '<p class="text-muted mb-0">' + escHtml(t('sec.noJails')) + '</p>';
+                    document.getElementById('jailsContainer').innerHTML = jailsHtml;
+
+                    // Populate jail select
+                    const select = document.getElementById('banJail');
+                    select.innerHTML = (data.active_jails || []).map(j => `<option value="${escapeHtml(j)}">${escapeHtml(j)}</option>`).join('');
+
+                    // Recent bans
+                    const recentHtml = (data.recent_bans || []).map(event => `
+                        <div class="ban-event ${event.action}">
+                            <i class="fas fa-${event.action === 'ban' ? 'ban text-danger' : 'unlock text-success'}" aria-hidden="true"></i>
+                            <span class="ip-badge">${escapeHtml(event.ip)}</span>
+                            <span class="text-muted ms-2">${escapeHtml(event.jail)}</span>
+                            <small class="float-end text-muted">${event.timestamp ? new Date(event.timestamp).toLocaleString(window.I18N_LANG) : ''}</small>
+                        </div>
+                    `).join('') || '<p class="text-muted">' + escHtml(t('sec.noRecent')) + '</p>';
+                    document.getElementById('recentBans').innerHTML = recentHtml;
+
+                    // Load banned IPs
+                    loadBannedIps();
+                });
+        }
+
+        function loadBannedIps() {
+            fetch('/api/fail2ban?action=banned')
+                .then(r => r.json())
+                .then(data => {
+                    const tbody = document.getElementById('bannedBody');
+                    if (!data.banned || data.banned.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="3" class="text-muted text-center">' + escHtml(t('sec.noBanned')) + '</td></tr>';
+                        return;
+                    }
+
+                    tbody.innerHTML = data.banned.map(ban => `
+                        <tr>
+                            <td>
+                                <span class="ip-badge">${escapeHtml(ban.ip)}</span>
+                                <button class="btn btn-link btn-sm p-0 ms-1" data-ip="${escHtml(ban.ip)}" data-on-click="showIpInfo(this.dataset.ip)" title="${escHtml(t('sec.ipInfo'))}" aria-label="${escHtml(t('sec.ipInfo'))} ${escapeHtml(ban.ip)}">
+                                    <i class="fas fa-info-circle" aria-hidden="true"></i>
+                                </button>
+                            </td>
+                            <td><small>${escapeHtml(ban.jail)}</small></td>
+                            <td class="d-flex gap-1">
+                                <button class="btn btn-sm btn-outline-success" data-ip="${escHtml(ban.ip)}" data-jail="${escHtml(ban.jail)}" data-on-click="unbanIp(this.dataset.ip, this.dataset.jail)" title="${escHtml(t('sec.unban'))}" aria-label="${escHtml(t('sec.unban'))} ${escapeHtml(ban.ip)}">
+                                    <i class="fas fa-unlock" aria-hidden="true"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" data-ip="${escHtml(ban.ip)}" data-on-click="permabanAdd(this.dataset.ip)" title="${escHtml(t('sec.permaban'))}" aria-label="${escHtml(t('sec.permaban'))} ${escapeHtml(ban.ip)}">
+                                    <i class="fas fa-ban" aria-hidden="true"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `).join('');
+                });
+        }
+
+        function banIp() {
+            const ip = document.getElementById('banIp').value.trim();
+            const jail = document.getElementById('banJail').value;
+
+            if (!ip) { panelSay('warning', t('sec.needIp')); return; }
+            if (!jail) { panelSay('warning', t('sec.needJail')); return; }
+
+            fetch('/api/fail2ban', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'ban', ip: ip, jail: jail })
+            }).then(r => r.json()).then(data => {
+                panelSay('info', data.message);
+                if (data.success) {
+                    document.getElementById('banIp').value = '';
+                    loadStatus();
+                }
+            });
+        }
+
+        async function unbanIp(ip, jail) {
+            if (!await panelConfirmDanger(t('sec.confirmUnban', { ip: ip }))) return;
+
+            fetch('/api/fail2ban', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'unban', ip: ip, jail: jail })
+            }).then(r => r.json()).then(data => {
+                panelSay('info', data.message);
+                loadStatus();
+            });
+        }
+
+        function showIpInfo(ip) {
+            document.getElementById('ipInfo').innerHTML = '<p><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('common.loading')) + '</p>';
+            new bootstrap.Modal(document.getElementById('ipModal')).show();
+
+            fetch('/api/fail2ban?action=ip_info&ip=' + encodeURIComponent(ip))
+                .then(r => r.json())
+                .then(data => {
+                    let html = '<table class="table table-sm mb-2"><tbody>';
+                    html += `<tr><td data-style="width:35%"><strong>IP</strong></td><td><code>${escapeHtml(data.ip || ip)}</code></td></tr>`;
+
+                    // Geographic location (GeoIP)
+                    let country = '';
+                    if (data.country_name && data.country) country = `${escapeHtml(data.country_name)} (${escapeHtml(data.country)})`;
+                    else if (data.country) country = escapeHtml(data.country);
+                    if (country) html += `<tr><td><strong>${escHtml(t('sec.country'))}</strong></td><td>${country}</td></tr>`;
+                    if (data.region) html += `<tr><td><strong>${escHtml(t('sec.region'))}</strong></td><td>${escapeHtml(data.region)}</td></tr>`;
+                    if (data.city) html += `<tr><td><strong>${escHtml(t('sec.city'))}</strong></td><td>${escapeHtml(data.city)}</td></tr>`;
+
+                    // Network / Provider
+                    if (data.isp) html += `<tr><td><strong>ISP</strong></td><td>${escapeHtml(data.isp)}</td></tr>`;
+                    if (data.asn) html += `<tr><td><strong>ASN</strong></td><td><code>${escapeHtml(data.asn)}</code></td></tr>`;
+                    if (data.organization) html += `<tr><td><strong>${escHtml(t('sec.org'))}</strong></td><td>${escapeHtml(data.organization)}</td></tr>`;
+                    if (data.net_range) html += `<tr><td><strong>${escHtml(t('sec.netRange'))}</strong></td><td><code>${escapeHtml(data.net_range)}</code></td></tr>`;
+
+                    html += '</tbody></table>';
+
+                    // Map (if we have coordinates)
+                    if (data.latitude != null && data.longitude != null) {
+                        const lat = data.latitude;
+                        const lon = data.longitude;
+                        const mapsUrl = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=8/${lat}/${lon}`;
+                        html += `<div class="mb-2"><small class="text-muted">${escHtml(t('sec.coords'))} <code>${escapeHtml(lat)}, ${escapeHtml(lon)}</code></small> `;
+                        html += `<a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm ms-2"><i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i>${escHtml(t('sec.openMap'))}</a></div>`;
+                    }
+
+                    if (data.geo_source) {
+                        html += `<div class="text-muted small"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>${escHtml(t('sec.source', { source: data.geo_source }))}</div>`;
+                    }
+                    if (!data.success) {
+                        html += `<div class="alert alert-warning mt-2 mb-0 py-2"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>${escHtml(t('sec.noWhois'))}</div>`;
+                    }
+
+                    document.getElementById('ipInfo').innerHTML = html;
+                })
+                .catch(e => {
+                    document.getElementById('ipInfo').innerHTML = '<div class="alert alert-danger">' + escHtml(t('common.error', { message: e.message })) + '</div>';
+                });
+        }
+
+        function escapeHtml(s) {
+            const d = document.createElement('div');
+            d.textContent = s == null ? '' : String(s);
+            return d.innerHTML;
+        }
+
+        function serviceAction(action) {
+            fetch('/api/fail2ban', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: action })
+            }).then(r => r.json()).then(data => {
+                panelSay('info', data.message);
+                loadStatus();
+            });
+        }
+
+        async function installMailJails() {
+            if (!await panelConfirm(t('sec.confirmMailJails'))) return;
+
+            fetch('/api/fail2ban', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'install_mail_jails' })
+            }).then(r => r.json()).then(data => {
+                panelSay('danger', data.message || data.error);
+                loadStatus();
+            });
+        }
+
+{{part:jail-configuration-js}}{{part:security-jail}}{{part:pf-comparison}}{{part:security-health}}    </script>
+</body>
+</html>

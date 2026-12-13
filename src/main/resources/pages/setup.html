@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{t:su.pageTitle}} - {{t:brand.name}}</title>
+{{part:page-assets-actions}}<script src="/i18n/{{lang}}.js?v={{i18nVersion}}"></script>
+<link rel="icon" type="image/svg+xml" href="/vendor/favicon.svg">
+<link href="/vendor/bootstrap.min.css" rel="stylesheet">
+<link href="/fa/css/all.min.css" rel="stylesheet">
+<style>
+    body {
+        background: linear-gradient(135deg, #16213e 0%, #0f3460 50%, #1a1a2e 100%);
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 72px 16px 24px;
+    }
+    /* The language, top right on the dark background: on a light box, so it can be read. */
+    .setup-lang { position: fixed; top: 15px; right: 15px; background: #fff; border-radius: .375rem; padding: 2px; z-index: 1000; }
+    .setup-card {
+        background: #fff;
+        color: #212529;
+        border-radius: 15px;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        padding: 32px;
+        max-width: 560px;
+        width: 100%;
+    }
+    .setup-header { text-align: center; margin-bottom: 24px; }
+    .setup-header i { font-size: 3rem; color: #e94560; margin-bottom: 15px; }
+    /* The command can be read and copied in full, even on the phone: it wraps instead of overflowing. */
+    .setup-cmd {
+        background: #1a1a2e; color: #e6e6e6; border-radius: 8px; padding: 12px 14px;
+        font-size: .95rem; white-space: pre-wrap; word-break: break-word; margin: 0 0 1rem;
+    }
+    .setup-cmd var { color: #ffb4c1; font-style: normal; }
+    .btn-setup { background: linear-gradient(90deg, #c42d47 0%, #0f3460 100%); border: none; color: #fff; padding: 12px 30px; }
+    .btn-setup:hover, .btn-setup:focus { opacity: 0.9; color: #fff; }
+{{part:readable-colors-css}}    </style>
+</head>
+<body>
+    <div class="setup-lang">{{LANGUAGE_SWITCH}}</div>
+    <main class="setup-card">
+        <div class="setup-header">
+            <i class="fas fa-user-shield" aria-hidden="true"></i>
+            <h1 class="h2">{{t:brand.name}}</h1>
+            <p class="text-muted mb-0">{{t:su.pageTitle}}</p>
+        </div>
+        <p>{{t:su.noAdmin}}</p>
+        <p class="mb-2">{{t:su.runOnServer}}</p>
+        <pre class="setup-cmd" id="setupCommand"><code>java -jar daemoxcp-mail.jar --create-admin <var>{{t:su.argName}}</var> <var>{{t:su.argEmail}}</var></code></pre>
+        <p class="small text-muted">{{t:su.example.html}}</p>
+        <p>{{t:su.thenCode}}</p>
+        <a href="/index" class="btn btn-setup w-100" id="setupDone">
+            <i class="fas fa-right-to-bracket me-2" aria-hidden="true"></i>{{t:su.goToLogin}}
+        </a>
+    </main>
+    <input type="hidden" id="csrf_token" value="{{CSRF_TOKEN}}">
+    <script src="/vendor/bootstrap.bundle.min.js"></script>
+</body>
+</html>

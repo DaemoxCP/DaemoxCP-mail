@@ -1,0 +1,46 @@
+            <!-- Modal for choosing the rotation mode (Cloudflare API vs manual DNS) -->
+            <div class="modal fade" id="rotateModeChooserModal" tabindex="-1" aria-labelledby="rotateModeChooserModalLabel" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="rotateModeChooserModalLabel"><i class="fas fa-sync-alt me-2" aria-hidden="true"></i>{{t:dns.rotModeTitle}}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="mb-3">{{t:dns.rotModeQuestion}}</p>
+
+                            <div class="d-grid gap-2">
+                                <button type="button" class="btn btn-success text-start" data-on-click="rotateDkimStartChooseCloudflare()">
+                                    <div class="d-flex align-items-start">
+                                        <i class="fas fa-cloud fa-2x me-3 mt-1" aria-hidden="true"></i>
+                                        <div>
+                                            <strong>{{t:dns.rotModeCf}}</strong><br>
+                                            <small>{{t:dns.rotModeCfHint}} <strong id="rotateModeAccountLabel">—</strong>.</small>
+                                            <div class="small mt-1 text-muted">{{t:dns.rotModeCfWhen}}</div>
+                                        </div>
+                                    </div>
+                                </button>
+
+                                <button type="button" class="btn btn-outline-secondary text-start" data-on-click="rotateDkimStartChooseManual()">
+                                    <div class="d-flex align-items-start">
+                                        <i class="fas fa-edit fa-2x me-3 mt-1" aria-hidden="true"></i>
+                                        <div>
+                                            <strong>{{t:dns.rotModeManual}}</strong><br>
+                                            <small>{{t:dns.rotModeManualHint}}</small>
+                                            <div class="small mt-1 text-muted">{{t:dns.rotModeManualWhen}}</div>
+                                        </div>
+                                    </div>
+                                </button>
+                            </div>
+
+                            <div class="alert alert-light mt-3 small mb-0">
+                                <i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:dns.rotModeBoth}}
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-link" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+

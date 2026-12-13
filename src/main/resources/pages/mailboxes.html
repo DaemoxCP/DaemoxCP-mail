@@ -1,0 +1,973 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+                <h2><i class="fas fa-inbox me-2" aria-hidden="true"></i>{{t:mbx.title}}</h2>
+                <div class="d-flex gap-2 flex-wrap">
+                    <button class="btn btn-outline-warning" data-on-click="openBulkRotateModal()" title="{{t:mbx.bulkHint}}">
+                        <i class="fas fa-sync-alt me-1" aria-hidden="true"></i>{{t:mbx.bulk}}
+                    </button>
+                    <button class="btn btn-mail" data-bs-toggle="modal" data-bs-target="#addMailboxModal"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:mbx.add}}</button>
+                </div>
+            </div>
+
+            <div id="mbMsg" role="status" aria-live="polite"></div>
+            <!-- Quotas not enforced (DovecotQuota): we say so here, instead of letting people believe the limit applies. -->
+            <p class="small text-muted mb-2" id="mbQuotaNote" role="status" hidden></p>
+            <div class="table-responsive">
+                <table class="table table-hover table-cards">
+                    <thead class="table-light">
+                        <tr><th>Email</th><th>{{t:mbx.colName}}</th><th>{{t:mbx.colQuota}}</th><th>{{t:mbx.colFeatures}}</th><th>{{t:home.colActions}}</th></tr>
+                    </thead>
+                    <tbody id="mailboxesTable">
+                        <tr><td colspan="5" class="text-center">{{t:common.loading}}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Add Mailbox Modal -->
+    <div class="modal fade" id="addMailboxModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">{{t:mbx.add}}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button></div>
+                <div class="modal-body">
+                    <form id="addMailboxForm">
+                        <div class="mb-3">
+                            <label class="form-label" for="mbDomain">{{t:dom.colDomain}}</label>
+                            <select class="form-select" id="mbDomain" required></select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="mbUser">{{t:common.username}}</label>
+                            <input type="text" class="form-control" id="mbUser" placeholder="{{t:mbx.userPh}}" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="mbPass">Password</label>
+{{part:password-field}}                            <small class="d-block text-muted mt-1">{{t:mbx.passHint}}</small>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="mbName">{{t:mbx.fullName}}</label>
+                            <input type="text" class="form-control" id="mbName" placeholder="{{t:mb.namePh}}">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="mbQuota">Quota</label>
+                            <select class="form-select" id="mbQuota">
+                                <option value="1024" selected>1 GB</option>
+                                <option value="256">256 MB</option>
+                                <option value="512">512 MB</option>
+                                <option value="2048">2 GB</option>
+                                <option value="5120">5 GB</option>
+                                <option value="10240">10 GB</option>
+                                <option value="0">{{t:mbx.unlimited}}</option>
+                            </select>
+                        </div>
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" id="mbReceive" checked>
+                            <label class="form-check-label" for="mbReceive">{{t:mbx.receive}}</label>
+                            <small class="d-block text-muted">{{t:mbx.receiveHint}}</small>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-mail" data-on-click="addMailbox()">{{t:mbx.create}}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Mailbox Modal -->
+    <div class="modal fade" id="editMailboxModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-edit me-2" aria-hidden="true"></i>{{t:mbx.edit}}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="editMbId">
+                    <div class="mb-3">
+                        <label class="form-label" for="editMbEmail">Email</label>
+                        <input type="text" class="form-control" id="editMbEmail" readonly disabled>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="editMbName">{{t:mbx.fullName}}</label>
+                        <input type="text" class="form-control" id="editMbName" placeholder="{{t:mb.namePh}}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="editMbPass">{{t:mbx.newPass}} <small class="text-muted">{{t:mbx.newPassHint}}</small></label>
+{{part:password-field-2}}                        <small class="text-muted">{{t:mbx.vaultHint}}</small>
+
+                        <!-- Box for an archived password: revealed with a click -->
+                        <div class="mt-2" id="editMbVaultBox" data-style="display:none">
+                            <div class="border rounded p-2 small" data-style="background:rgba(13,110,253,0.05)">
+                                <i class="fas fa-shield-alt text-primary me-1" aria-hidden="true"></i>
+                                <strong>{{t:mbx.stored}}</strong> {{t:mbx.storedHint}}
+                                <button type="button" class="btn btn-sm btn-link p-0 ms-2" data-on-click="revealMailboxStoredPassword()">
+                                    <i class="fas fa-eye me-1" aria-hidden="true"></i>{{t:mbx.reveal}}
+                                </button>
+                                <div class="mt-1 d-none" id="editMbRevealedBox">
+                                    <div class="input-group input-group-sm">
+                                        <input type="text" class="form-control font-monospace" id="editMbRevealedValue" readonly>
+                                        <button class="btn btn-outline-secondary" type="button" data-on-click="copyRevealedPassword()" title="{{t:common.copy}}"><i class="fas fa-copy" aria-hidden="true"></i></button>
+                                        <button class="btn btn-outline-danger" type="button" data-on-click="hideRevealedPassword()" title="{{t:mbx.hide}}"><i class="fas fa-eye-slash" aria-hidden="true"></i></button>
+                                    </div>
+                                    <div class="small text-muted mt-1"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>{{t:mbx.auditLogged}}</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-2 border rounded p-2 small text-muted" id="editMbNoCopyBox" data-style="display:none">
+                            <i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:mbx.noCopy}}
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="editMbQuota">Quota</label>
+                        <select class="form-select" id="editMbQuota">
+                            <option value="0">{{t:mbx.unlimited}}</option>
+                            <option value="256">256 MB</option>
+                            <option value="512">512 MB</option>
+                            <option value="1024">1 GB</option>
+                            <option value="2048">2 GB</option>
+                            <option value="5120">5 GB</option>
+                            <option value="10240">10 GB</option>
+                            <option value="51200">50 GB</option>
+                            <option value="102400">100 GB</option>
+                        </select>
+                    </div>
+{{part:mailbox-cleanup-fields}}                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="editMbActive" checked>
+                                <label class="form-check-label" for="editMbActive">{{t:mbx.active}}</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="editMbReceive" checked>
+                                <label class="form-check-label" for="editMbReceive">{{t:mbx.receive}}</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2" aria-hidden="true"></i>
+                        {{t:mbx.noReply.html}}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-mail" data-on-click="saveMailbox()">{{t:common.saveChanges}}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+{{part:bulk-rotate-mailboxes-modal}}{{part:password-generator-modal}}{{part:mailbox-to-alias-modal}}    <!-- Mail Client Config Modal -->
+{{part:mail-config-modal}}{{part:mailbox-page-modals}}{{part:footer-section}}    <script>
+        let csrfToken = document.getElementById('csrf_token').value;
+        let domains = [];
+        let currentMailboxes = [];
+
+        // The mailbox name is free text and is NOT validated on input: a strict whitelist
+        // would reject real names such as "D'Amico Real Estate". The right defence is
+        // on output, neutralising the text when it enters the page.
+        function escMbx(v) {
+            const d = document.createElement('div');
+            d.textContent = v === null || v === undefined ? '' : String(v);
+            return d.innerHTML;
+        }
+
+        function loadDomains() {
+            fetch('/api/domains').then(r => r.json()).then(data => {
+                domains = data.domains || [];
+                const select = document.getElementById('mbDomain');
+                select.innerHTML = domains.map(d => `<option value="${d.id}" data-domain="${d.domain}">${d.domain}</option>`).join('');
+            });
+        }
+
+        // How much of its limit each mailbox uses (DovecotQuota, from root with doveadm): under the quota, with a bar
+        // for those that have a limit. If Dovecot does not enforce quotas, a line above the table says so.
+        function quotaSize(kb) {
+            const k = Math.max(0, Number(kb) || 0), mb = k / 1024;
+            const unit = k < 1024 ? 'kilobyte' : mb >= 1024 ? 'gigabyte' : 'megabyte';
+            const value = k < 1024 ? k : mb >= 1024 ? mb / 1024 : mb;
+            try {
+                return new Intl.NumberFormat(window.I18N_LANG || undefined, { style: 'unit', unit: unit,
+                    maximumFractionDigits: unit !== 'kilobyte' && (value < 10 || unit === 'gigabyte') ? 1 : 0 }).format(value);
+            } catch (e) {
+                return Math.round(value) + (unit === 'kilobyte' ? ' KB' : unit === 'gigabyte' ? ' GB' : ' MB');
+            }
+        }
+
+        function loadQuotaUsage() {
+            const note = document.getElementById('mbQuotaNote');
+            fetch('/api/mailbox-quota').then(r => r.json()).then(data => {
+                if (!data.success) {
+                    note.textContent = t('mbx.quotaUsageError', { error: data.error || '?' });
+                    note.hidden = false;
+                    return;
+                }
+                if (!data.applied) {
+                    note.textContent = t('mbx.quotaNotApplied', { reason: data.reason || '?' });
+                    note.hidden = false;
+                    return;
+                }
+                note.hidden = true;
+                (data.mailboxes || []).forEach(u => {
+                    const cell = document.querySelector('.mbx-usage[data-quota-of="' + CSS.escape(u.email) + '"]');
+                    if (!cell) return;
+                    cell.replaceChildren();
+                    const used = quotaSize(u.used_kb);
+                    if (!u.limit_kb) { cell.textContent = t('mbx.quotaUsedOnly', { used: used }); return; }
+                    const pct = Math.max(0, Math.min(100, Number(u.percent) || 0));
+                    const line = document.createElement('div');
+                    line.textContent = pct >= 100 ? t('mbx.quotaFull', { used: used }) : t('mbx.quotaUsed', { used: used, percent: pct });
+                    if (pct >= 100) line.className = 'text-danger fw-semibold';
+                    const bar = document.createElement('div');
+                    bar.className = 'progress mt-1';
+                    bar.setAttribute('role', 'progressbar');
+                    bar.setAttribute('aria-valuemin', '0');
+                    bar.setAttribute('aria-valuemax', '100');
+                    bar.setAttribute('aria-valuenow', String(pct));
+                    bar.setAttribute('aria-label', t('mbx.quotaUsed', { used: used, percent: pct }));
+                    const fill = document.createElement('div');
+                    fill.className = 'progress-bar ' + (pct >= 100 ? 'bg-danger' : pct >= 90 ? 'bg-warning' : 'bg-success');
+                    fill.setAttribute('data-style', 'width: ' + pct + '%');
+                    bar.append(fill);
+                    cell.append(line, bar);
+                });
+            }).catch(() => {});
+        }
+
+        function loadMailboxes() {
+            fetch('/api/mailboxes').then(r => r.json()).then(data => {
+                const tbody = document.getElementById('mailboxesTable');
+                currentMailboxes = data.mailboxes || [];
+                if (currentMailboxes.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center">' + escMbx(t('mbx.none')) + '</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = currentMailboxes.map(m => `
+                    <tr>
+                        <td data-label="Email" class="text-long">
+                            <strong>${escMbx(m.email)}</strong>
+                            ${!m.receive_enabled ? '<span class="badge bg-secondary ms-1" title="' + escMbx(t('mbx.sendOnly')) + '"><i class="fas fa-ban" aria-hidden="true"></i> ' + escMbx(t('mbx.noReplyBadge')) + '</span>' : ''}
+                            ${!m.active ? '<span class="badge bg-danger ms-1">' + escMbx(t('mbx.inactive')) + '</span>' : ''}
+                        </td>
+                        <td data-label="${escMbx(t('mbx.colName'))}">${escMbx(m.name || '-')}</td>
+                        <td data-label="${escMbx(t('mbx.colQuota'))}">${m.quota_mb === 0 ? '<span class="text-success"><i class="fas fa-infinity" aria-hidden="true"></i> ' + escMbx(t('mbx.unlimited')) + '</span>' : m.quota_mb + ' MB'}<div class="small text-muted mbx-usage" data-quota-of="${escMbx(m.email)}"></div></td>
+                        <td data-label="${escMbx(t('mbx.colFeatures'))}">${[
+                            m.autoresponder_enabled ? '<span class="badge bg-info feature-badge" title="' + escMbx(t('mbx.arOn')) + '"><i class="fas fa-reply-all" aria-hidden="true"></i></span>' : '',
+                            m.forwarding_count > 0 ? '<span class="badge bg-warning feature-badge" title="' + escMbx(t('mbx.fwOn')) + '"><i class="fas fa-share" aria-hidden="true"></i> ' + m.forwarding_count + '</span>' : '',
+                            m.filters_count > 0 ? '<span class="badge bg-primary feature-badge" title="' + escMbx(t('mbx.svActive')) + '"><i class="fas fa-filter" aria-hidden="true"></i> ' + m.filters_count + '</span>' : ''
+                        ].join(' ').trim()}</td>
+                        <td data-label="${escMbx(t('home.colActions'))}">
+                            <div class="btn-group">
+                                <button class="btn btn-sm btn-webmail text-white" data-on-click="openWebmail('${m.email}')" title="${escMbx(t('mbx.openWebmail'))}" aria-label="${escMbx(t('mbx.openWebmail'))}">
+                                    <i class="fas fa-envelope-open" aria-hidden="true"></i>
+                                </button>
+                                <button class="btn btn-sm btn-primary" data-on-click="editMailbox(${m.id})" title="${escMbx(t('common.edit'))}" aria-label="${escMbx(t('common.edit'))}">
+                                    <i class="fas fa-edit" aria-hidden="true"></i>
+                                </button>
+                                <button class="btn btn-sm btn-info" data-on-click="showMailConfig('${m.email}', ${m.id})" title="${escMbx(t('mbx.clientConfig'))}" aria-label="${escMbx(t('mbx.clientConfig'))}">
+                                    <i class="fas fa-mobile-alt" aria-hidden="true"></i>
+                                </button>
+                                <button class="btn btn-sm btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="${escMbx(t('mbx.more'))}">
+                                    <i class="fas fa-cog" aria-hidden="true"></i>
+                                </button>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" href="#" data-on-click="openAutoResponder(${m.id}, '${m.email}')">
+                                        <i class="fas fa-reply-all me-2" aria-hidden="true"></i>Auto-Responder
+                                    </a></li>
+                                    <li><a class="dropdown-item" href="#" data-on-click="openForwarding(${m.id}, '${m.email}')">
+                                        <i class="fas fa-share me-2" aria-hidden="true"></i>${escMbx(t('mbx.forwarding'))}
+                                    </a></li>
+                                    <li><a class="dropdown-item" href="#" data-on-click="openSieveFilters(${m.id}, '${m.email}')">
+                                        <i class="fas fa-filter me-2" aria-hidden="true"></i>${escMbx(t('mbx.filters'))}
+                                    </a></li>
+                                    <li><a class="dropdown-item" href="#" data-on-click="openToAlias(${m.id}); return false;">
+                                        <i class="fas fa-share me-2" aria-hidden="true"></i>${escMbx(t('mbx.toAlias'))}
+                                    </a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item text-danger" href="#" data-on-click="deleteMailbox(${m.id})">
+                                        <i class="fas fa-trash me-2" aria-hidden="true"></i>${escMbx(t('common.delete'))}
+                                    </a></li>
+                                </ul>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+                loadQuotaUsage();
+            });
+        }
+
+        function addMailbox() {
+            const passInput = document.getElementById('mbPass');
+            if (!passInput.value) {
+                document.getElementById('mbPassErr').textContent = t('mbx.needPass');
+                passInput.classList.add('is-invalid');
+                return;
+            }
+            if (!pwCheck('mbPass')) return;
+            const domainName = document.getElementById('mbDomain').selectedOptions[0].dataset.domain;
+            const user = document.getElementById('mbUser').value;
+            fetch('/api/mailboxes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email: user + '@' + domainName,
+                    password: document.getElementById('mbPass').value,
+                    name: document.getElementById('mbName').value,
+                    quota_mb: parseInt(document.getElementById('mbQuota').value),
+                    receive_enabled: document.getElementById('mbReceive').checked,
+                    csrf_token: csrfToken
+                })
+            }).then(r => r.json()).then(data => {
+                if (data.success) {
+                    bootstrap.Modal.getInstance(document.getElementById('addMailboxModal')).hide();
+                    loadMailboxes();
+                    // Reset form
+                    document.getElementById('mbUser').value = '';
+                    document.getElementById('mbPass').value = '';
+                    pwCheck('mbPass');
+                    document.getElementById('mbName').value = '';
+                    document.getElementById('mbQuota').value = '1024';
+                    document.getElementById('mbReceive').checked = true;
+                } else {
+                    panelSay('danger', t('common.error', { message: data.error || t('common.unknown') }));
+                }
+            });
+        }
+
+        async function deleteMailbox(id) {
+            const m = currentMailboxes.find(x => x.id === id);
+            // The mail is not in the database: deleting the mailbox leaves it on the server's disk
+            // (before it said "and all the emails").
+            if (!await panelConfirmDanger(t('mbx.confirmDelete', { email: m ? m.email : '' }))) return;
+            fetch('/api/mailboxes?id=' + id, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ csrf_token: csrfToken })
+            }).then(r => r.json()).then(d => {
+                if (!d.success) mbMsg(d.error || t('mbx.deleteFailed'), 'danger');
+                loadMailboxes();
+            }).catch(() => mbMsg(t('common.noAnswer'), 'danger'));
+        }
+
+        function editMailbox(id) {
+            fetch('/api/mailboxes?id=' + id).then(r => r.json()).then(data => {
+                if (data.success && data.mailbox) {
+                    const m = data.mailbox;
+                    document.getElementById('editMbId').value = m.id;
+                    document.getElementById('editMbEmail').value = m.email;
+                    document.getElementById('editMbName').value = m.name || '';
+                    document.getElementById('editMbPass').value = '';
+                    document.getElementById('editMbQuota').value = m.quota_mb;
+                    document.getElementById('editMbActive').checked = m.active;
+                    document.getElementById('editMbReceive').checked = m.receive_enabled;
+                    document.getElementById('editMbJunkDays').value = String(m.junk_expunge_days || 0);
+                    document.getElementById('editMbTrashDays').value = String(m.trash_expunge_days || 0);
+                    // Reset the state of the password field (always hidden on opening)
+                    pwShow('editMbPass', false);
+                    pwCheck('editMbPass');
+                    // Reset the state of the vault box
+                    const vaultBox = document.getElementById('editMbVaultBox');
+                    const revealedBox = document.getElementById('editMbRevealedBox');
+                    revealedBox.classList.add('d-none');
+                    document.getElementById('editMbRevealedValue').value = '';
+                    // Show the "Archived password" box ONLY if there is one in the vault
+                    vaultBox.style.display = m.has_encrypted_password ? '' : 'none';
+                    document.getElementById('editMbNoCopyBox').style.display = m.has_encrypted_password ? 'none' : '';
+                    new bootstrap.Modal(document.getElementById('editMailboxModal')).show();
+                } else {
+                    panelSay('danger', t('mbx.loadFailed'));
+                }
+            });
+        }
+
+{{part:password-field-js}}        // A new mailbox starts with a password already proposed, in clear text (see pwPropose).
+        document.getElementById('addMailboxModal').addEventListener('show.bs.modal', function () {
+            if (!document.getElementById('mbPass').value) pwPropose('mbPass');
+        });
+
+{{part:password-generator-js}}{{part:mailbox-to-alias-js}}        async function revealMailboxStoredPassword() {
+            const id = parseInt(document.getElementById('editMbId').value);
+            if (!id) return;
+            if (!await panelConfirm(t('mbx.confirmReveal'))) return;
+            fetch('/api/mailbox-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: id, csrf_token: csrfToken })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    const revealedBox = document.getElementById('editMbRevealedBox');
+                    revealedBox.classList.remove('d-none');
+                    document.getElementById('editMbRevealedValue').value = data.password || '';
+                } else {
+                    panelSay('danger', data.error || t('mbx.revealFailed'));
+                }
+            })
+            .catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
+        }
+
+        function copyRevealedPassword() {
+            const input = document.getElementById('editMbRevealedValue');
+            if (!input.value) return;
+            navigator.clipboard.writeText(input.value).catch(() => {
+                input.select(); document.execCommand('copy');
+            });
+        }
+
+        function hideRevealedPassword() {
+            const revealedBox = document.getElementById('editMbRevealedBox');
+            revealedBox.classList.add('d-none');
+            document.getElementById('editMbRevealedValue').value = '';
+        }
+
+{{part:bulk-rotate-mailboxes-js}}        function saveMailbox() {
+            if (!pwCheck('editMbPass')) return;
+            const id = parseInt(document.getElementById('editMbId').value);
+            const data = {
+                id: id,
+                name: document.getElementById('editMbName').value,
+                password: document.getElementById('editMbPass').value,
+                quota_mb: parseInt(document.getElementById('editMbQuota').value),
+                active: document.getElementById('editMbActive').checked,
+                receive_enabled: document.getElementById('editMbReceive').checked,
+                junk_expunge_days: parseInt(document.getElementById('editMbJunkDays').value, 10),
+                trash_expunge_days: parseInt(document.getElementById('editMbTrashDays').value, 10),
+                csrf_token: csrfToken
+            };
+
+            fetch('/api/mailboxes', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            }).then(r => r.json()).then(result => {
+                if (result.success) {
+                    bootstrap.Modal.getInstance(document.getElementById('editMailboxModal')).hide();
+                    loadMailboxes();
+                    if (result.warning) {
+                        panelSay('warning', result.warning);
+                    }
+                } else {
+                    panelSay('danger', t('common.error', { message: result.error || t('common.unknown') }));
+                }
+            });
+        }
+
+        // Current state of the mailConfig modal (email + id of the selected mailbox)
+        let __cfgCurrentEmail = '';
+        let __cfgCurrentMailboxId = 0;
+
+        function showMailConfig(email, mailboxId) {
+            __cfgCurrentEmail = email || '';
+            __cfgCurrentMailboxId = mailboxId || 0;
+
+            // Full email in the main Credentials field
+            const emailField = document.getElementById('cfgEmailField');
+            if (emailField) emailField.value = email;
+            // Email replicated in all the tabs (Outlook/Apple/Android)
+            document.querySelectorAll('.cfg-shared-email').forEach(el => { el.value = email; });
+
+            // Reset the password field
+            const pwField = document.getElementById('cfgPasswordField');
+            const pwToggle = document.getElementById('cfgPasswordToggleBtn');
+            const pwCopy = document.getElementById('cfgPasswordCopyBtn');
+            const pwReveal = document.getElementById('cfgPasswordRevealBtn');
+            const pwHint = document.getElementById('cfgPasswordHint');
+            if (pwField) {
+                pwField.value = '';
+                pwField.type = 'password';
+            }
+            if (pwToggle) { pwToggle.innerHTML = '<i class="fas fa-eye" aria-hidden="true"></i>'; pwToggle.disabled = true; }
+            if (pwCopy) pwCopy.disabled = true;
+            if (pwReveal) {
+                pwReveal.disabled = false;
+                pwReveal.innerHTML = '<i class="fas fa-unlock me-1" aria-hidden="true"></i>' + escMbx(t('mbx.reveal'));
+            }
+            if (pwHint) pwHint.textContent = t('mbx.revealHint');
+
+            // This mailbox's Apple profile (iPhone/Mac tab)
+            cfgAppleProfileState(__cfgCurrentEmail);
+
+            // Load server config
+            fetch('/api/mailconfig').then(r => r.json()).then(data => {
+                if (data.success) {
+                    const server = data.server;
+                    // General
+                    setValIfExists('cfgImapServer', server);
+                    // POP3 only if the administrator turned it on ("Settings")
+                    const pop3Section = document.getElementById('cfgPop3Section');
+                    if (pop3Section) pop3Section.classList.toggle('d-none', !data.pop3);
+                    if (data.pop3) setValIfExists('cfgPop3Server', server);
+                    setValIfExists('cfgSmtpServer', server);
+                    // Outlook
+                    setValIfExists('cfgOutlookImap', server);
+                    setValIfExists('cfgOutlookSmtp', server);
+                    // Apple
+                    setValIfExists('cfgAppleImap', server);
+                    setValIfExists('cfgAppleSmtp', server);
+                    // Android
+                    setValIfExists('cfgAndroidImap', server);
+                    setValIfExists('cfgAndroidSmtp', server);
+                }
+                new bootstrap.Modal(document.getElementById('mailConfigModal')).show();
+            });
+        }
+
+        function setValIfExists(id, val) {
+            const el = document.getElementById(id);
+            if (el) el.value = val;
+        }
+
+        // Generic helper: copy the value of an input to the clipboard
+        function copyInputValue(id) {
+            const el = document.getElementById(id);
+            if (!el || !el.value) return;
+            const wasPassword = (el.type === 'password');
+            // If it is a password (masked), we need to reveal it briefly to copy it
+            if (wasPassword) el.type = 'text';
+            navigator.clipboard.writeText(el.value).catch(() => {
+                try { el.select(); document.execCommand('copy'); } catch (e) {}
+            });
+            if (wasPassword) el.type = 'password';
+        }
+
+        // Helper for the "cfg-shared-email" fields replicated in the tabs (Outlook/Apple/Android)
+        function copySharedField(btn) {
+            const input = btn.parentElement.querySelector('input');
+            if (!input || !input.value) return;
+            navigator.clipboard.writeText(input.value).catch(() => {
+                try { input.select(); document.execCommand('copy'); } catch (e) {}
+            });
+        }
+
+        function toggleCfgPasswordVisibility() {
+            const input = document.getElementById('cfgPasswordField');
+            const btn = document.getElementById('cfgPasswordToggleBtn');
+            if (!input || !btn) return;
+            if (input.type === 'password') {
+                input.type = 'text';
+                btn.innerHTML = '<i class="fas fa-eye-slash" aria-hidden="true"></i>';
+            } else {
+                input.type = 'password';
+                btn.innerHTML = '<i class="fas fa-eye" aria-hidden="true"></i>';
+            }
+        }
+
+        async function revealCfgPassword() {
+            if (!__cfgCurrentMailboxId) {
+                panelSay('warning', t('mbx.unknownBox'));
+                return;
+            }
+            const btn = document.getElementById('cfgPasswordRevealBtn');
+            const pwField = document.getElementById('cfgPasswordField');
+            const pwToggle = document.getElementById('cfgPasswordToggleBtn');
+            const pwCopy = document.getElementById('cfgPasswordCopyBtn');
+            const pwHint = document.getElementById('cfgPasswordHint');
+            if (!await panelConfirm(t('mbx.confirmRevealOf', { email: __cfgCurrentEmail }))) return;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>...';
+            fetch('/api/mailbox-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: __cfgCurrentMailboxId, csrf_token: csrfToken })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    pwField.value = data.password || '';
+                    pwField.type = 'text';
+                    if (pwToggle) {
+                        pwToggle.disabled = false;
+                        pwToggle.innerHTML = '<i class="fas fa-eye-slash" aria-hidden="true"></i>';
+                    }
+                    if (pwCopy) pwCopy.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>' + escMbx(t('mbx.revealed'));
+                    if (pwHint) pwHint.innerHTML = '<span class="text-success">' + escMbx(t('mbx.recovered')) + '</span>';
+                } else {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-unlock me-1" aria-hidden="true"></i>' + escMbx(t('mbx.reveal'));
+                    if (pwHint) pwHint.innerHTML = '<span class="text-danger">' + escMbx(data.error || t('common.errorShort')) + '</span>';
+                }
+            })
+            .catch(e => {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-unlock me-1" aria-hidden="true"></i>' + escMbx(t('mbx.reveal'));
+                if (pwHint) pwHint.innerHTML = '<span class="text-danger">' + escMbx(t('common.networkError', { message: e.message })) + '</span>';
+            });
+        }
+
+        function openWebmail(email) {
+            // SSO with master user - no password needed
+            fetch('/api/webmail/open', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: email })
+            }).then(r => r.json()).then(data => {
+                if (data.success && data.redirect_url) {
+                    window.open(data.redirect_url, '_blank');
+                } else {
+                    panelSay('danger', t('mbx.ssoError', { message: data.error || t('mbx.ssoFailed') }));
+                }
+            });
+        }
+
+        // ========== AUTO-RESPONDER ==========
+        function openAutoResponder(mailboxId, email) {
+            document.getElementById('arMailboxId').value = mailboxId;
+            document.querySelector('#autoResponderModal .modal-title').innerHTML =
+                '<i class="fas fa-reply-all me-2" aria-hidden="true"></i>' + escMbx(t('mbx.arFor', { email: email }));
+
+            fetch('/api/autoresponder?mailbox_id=' + mailboxId)
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        document.getElementById('arEnabled').checked = data.enabled || false;
+                        document.getElementById('arSubject').value = data.subject || '';
+                        document.getElementById('arBody').value = data.body || '';
+                        document.getElementById('arStartDate').value = data.start_date || '';
+                        document.getElementById('arEndDate').value = data.end_date || '';
+                        document.getElementById('arInterval').value = data.interval_hours || 24;
+                    }
+                    new bootstrap.Modal(document.getElementById('autoResponderModal')).show();
+                });
+        }
+
+        function saveAutoResponder() {
+            fetch('/api/autoresponder', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    mailbox_id: parseInt(document.getElementById('arMailboxId').value),
+                    enabled: document.getElementById('arEnabled').checked,
+                    subject: document.getElementById('arSubject').value,
+                    body: document.getElementById('arBody').value,
+                    start_date: document.getElementById('arStartDate').value || null,
+                    end_date: document.getElementById('arEndDate').value || null,
+                    interval_hours: parseInt(document.getElementById('arInterval').value)
+                })
+            }).then(r => r.json()).then(data => {
+                if (data.success) {
+                    bootstrap.Modal.getInstance(document.getElementById('autoResponderModal')).hide();
+                    loadMailboxes();
+                } else {
+                    // Saved in the panel but not written to the mail server (finding 223): the list shows the
+                    // panel's version, the dialog stays open to try again.
+                    if (data.saved) loadMailboxes();
+                    panelSay('danger', data.error || t('common.errorShort'));
+                }
+            });
+        }
+
+        async function resetVacationTracking() {
+            if (!await panelConfirmDanger(t('mbx.confirmReset'))) {
+                return;
+            }
+            fetch('/api/autoresponder', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'reset_tracking',
+                    mailbox_id: parseInt(document.getElementById('arMailboxId').value)
+                })
+            }).then(r => r.json()).then(data => {
+                if (data.success) {
+                    panelSay('success', t('mbx.resetDone'));
+                } else {
+                    panelSay('danger', data.error || t('common.errorShort'));
+                }
+            });
+        }
+
+        // ========== FORWARDING ==========
+        function openForwarding(mailboxId, email) {
+            document.getElementById('fwMailboxId').value = mailboxId;
+            document.querySelector('#forwardingModal .modal-title').innerHTML =
+                '<i class="fas fa-share me-2" aria-hidden="true"></i>' + escMbx(t('mbx.fwFor', { email: email }));
+            document.getElementById('fwDestination').value = '';
+            document.getElementById('fwKeepCopy').checked = true;
+
+            loadForwardingRules(mailboxId);
+            new bootstrap.Modal(document.getElementById('forwardingModal')).show();
+        }
+
+        function loadForwardingRules(mailboxId) {
+            fetch('/api/forwarding?mailbox_id=' + mailboxId)
+                .then(r => r.json())
+                .then(data => {
+                    const container = document.getElementById('forwardingRules');
+                    const rules = data.rules || [];
+                    if (rules.length === 0) {
+                        container.innerHTML = '<p class="text-muted">' + escMbx(t('mbx.fwNone')) + '</p>';
+                        return;
+                    }
+                    container.innerHTML = rules.map(r => `
+                        <div class="d-flex justify-content-between align-items-center mb-2 p-2 bg-light rounded">
+                            <div>
+                                <i class="fas fa-arrow-right me-2" aria-hidden="true"></i>${escMbx(r.destination)}
+                                ${r.keep_copy ? '<span class="badge bg-secondary ms-2">' + escMbx(t('mbx.localCopy')) + '</span>' : ''}
+                                ${!r.enabled ? '<span class="badge bg-warning text-dark ms-2">' + escMbx(t('mbx.disabled')) + '</span>' : ''}
+                            </div>
+                            <button class="btn btn-sm btn-outline-danger" data-on-click="deleteForwarding(${r.id})" aria-label="${escMbx(t('common.delete'))}">
+                                <i class="fas fa-trash" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    `).join('');
+                });
+        }
+
+        function addForwarding() {
+            const dest = document.getElementById('fwDestination').value.trim();
+            if (!dest) { panelSay('warning', t('mbx.enterEmail')); return; }
+
+            fetch('/api/forwarding', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'create',
+                    mailbox_id: parseInt(document.getElementById('fwMailboxId').value),
+                    destination: dest,
+                    keep_copy: document.getElementById('fwKeepCopy').checked
+                })
+            }).then(r => r.json()).then(data => {
+                // saved: the rule is in the panel even if the mail server did not receive it (finding 223).
+                // It is shown, otherwise whoever tries again creates it twice.
+                if (data.success || data.saved) {
+                    document.getElementById('fwDestination').value = '';
+                    loadForwardingRules(document.getElementById('fwMailboxId').value);
+                    loadMailboxes();
+                }
+                if (!data.success) panelSay('danger', data.error || t('common.errorShort'));
+            });
+        }
+
+        async function deleteForwarding(id) {
+            if (!await panelConfirmDanger(t('mbx.confirmFwDelete'))) return;
+            fetch('/api/forwarding', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'delete', rule_id: id })
+            }).then(r => r.json()).then(data => {
+                if (data.success || data.saved) {
+                    loadForwardingRules(document.getElementById('fwMailboxId').value);
+                    loadMailboxes();
+                }
+                if (!data.success) panelSay('danger', data.error || t('common.errorShort'));
+            });
+        }
+
+        // ========== SIEVE FILTERS ==========
+        let sieveConditions = [];
+        let sieveActions = [];
+
+        // The filter name is chosen by whoever creates it: free text, hence neutralised
+        // when it enters the page.
+        function escSieve(v) {
+            const d = document.createElement('div');
+            d.textContent = v === null || v === undefined ? '' : String(v);
+            return d.innerHTML;
+        }
+
+        function openSieveFilters(mailboxId, email) {
+            document.getElementById('svMailboxId').value = mailboxId;
+            document.querySelector('#sieveModal .modal-title').innerHTML =
+                '<i class="fas fa-filter me-2" aria-hidden="true"></i>' + escMbx(t('mbx.svFor', { email: email }));
+
+            document.getElementById('sieveEditor').style.display = 'none';
+            document.getElementById('sieveHelp').style.display = 'block';
+            loadSieveFilters(mailboxId);
+            new bootstrap.Modal(document.getElementById('sieveModal')).show();
+        }
+
+        function loadSieveFilters(mailboxId) {
+            fetch('/api/sieve?mailbox_id=' + mailboxId)
+                .then(r => r.json())
+                .then(data => {
+                    const container = document.getElementById('sieveFiltersList');
+                    const filters = data.filters || [];
+                    if (filters.length === 0) {
+                        container.innerHTML = '<p class="text-muted">' + escMbx(t('mbx.svNone')) + '</p>';
+                        return;
+                    }
+                    container.innerHTML = filters.map(f => `
+                        <button type="button" class="filter-rule ${!f.enabled ? 'opacity-50' : ''}" data-on-click="editSieveFilter(${Number(f.id)})">
+                            <span class="d-flex justify-content-between">
+                                <strong>${escSieve(f.name)}</strong>
+                                ${f.enabled ? '<span class="badge bg-success">' + escMbx(t('mbx.on')) + '</span>' : '<span class="badge bg-secondary">' + escMbx(t('mbx.off')) + '</span>'}
+                            </span>
+                        </button>
+                    `).join('');
+                });
+        }
+
+        function newSieveFilter() {
+            document.getElementById('svFilterId').value = '';
+            document.getElementById('svName').value = '';
+            document.getElementById('svEnabled').checked = true;
+            sieveConditions = [];
+            sieveActions = [];
+            renderSieveConditions();
+            renderSieveActions();
+            document.getElementById('svDelete').style.display = 'none';
+            document.getElementById('sieveEditor').style.display = 'block';
+            document.getElementById('sieveHelp').style.display = 'none';
+        }
+
+        // The filter to edit, requested by its number (/api/sieve?id=). Conditions and actions arrive as
+        // arrays (finding 224): before, the page re-read them as JSON text, and the GET did not know id.
+        function editSieveFilter(id) {
+            fetch('/api/sieve?id=' + encodeURIComponent(id))
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.success || !data.filter) {
+                        panelSay('danger', data.error || t('common.errorShort'));
+                        return;
+                    }
+                    const f = data.filter;
+                    document.getElementById('svFilterId').value = f.id;
+                    document.getElementById('svName').value = f.name;
+                    document.getElementById('svEnabled').checked = f.enabled;
+                    sieveConditions = Array.isArray(f.conditions) ? f.conditions : [];
+                    sieveActions = Array.isArray(f.actions) ? f.actions : [];
+                    renderSieveConditions();
+                    renderSieveActions();
+                    document.getElementById('svDelete').style.display = '';
+                    document.getElementById('sieveEditor').style.display = 'block';
+                    document.getElementById('sieveHelp').style.display = 'none';
+                }).catch(() => panelSay('danger', t('common.errorShort')));
+        }
+
+        function addSieveCondition() {
+            sieveConditions.push({ field: 'from', operator: 'contains', value: '' });
+            renderSieveConditions();
+        }
+
+        function addSieveAction() {
+            sieveActions.push({ type: 'move', value: 'INBOX.Filtered' });
+            renderSieveActions();
+        }
+
+        // The rows of conditions and actions change the filter from here: the handlers only call
+        // functions (panel-actions.js, finding 178), they do not assign.
+        function sieveSetCondition(i, field, value) {
+            if (sieveConditions[i] && ['field', 'operator', 'value'].includes(field)) sieveConditions[i][field] = value;
+        }
+        function sieveRemoveCondition(i) {
+            sieveConditions.splice(i, 1);
+            renderSieveConditions();
+        }
+        function sieveSetActionType(i, value) {
+            if (!sieveActions[i]) return;
+            sieveActions[i].type = value;
+            renderSieveActions();
+        }
+        function sieveSetActionValue(i, value) {
+            if (sieveActions[i]) sieveActions[i].value = value;
+        }
+        function sieveRemoveAction(i) {
+            sieveActions.splice(i, 1);
+            renderSieveActions();
+        }
+
+        function renderSieveConditions() {
+            document.getElementById('svConditions').innerHTML = sieveConditions.map((c, i) => `
+                <div class="condition-row d-flex gap-2 align-items-center">
+                    <select class="form-select form-select-sm" data-style="width:120px" data-on-change="sieveSetCondition(${i}, 'field', this.value)">
+                        <option value="from" ${c.field==='from'?'selected':''}>${escHtml(t('mbx.svFrom'))}</option>
+                        <option value="to" ${c.field==='to'?'selected':''}>${escHtml(t('mbx.svTo'))}</option>
+                        <option value="subject" ${c.field==='subject'?'selected':''}>${escHtml(t('mbx.subject'))}</option>
+                        <option value="body" ${c.field==='body'?'selected':''}>${escHtml(t('mbx.svBody'))}</option>
+                    </select>
+                    <select class="form-select form-select-sm" data-style="width:130px" data-on-change="sieveSetCondition(${i}, 'operator', this.value)">
+                        <option value="contains" ${c.operator==='contains'?'selected':''}>${escHtml(t('mbx.svContains'))}</option>
+                        <option value="is" ${c.operator==='is'?'selected':''}>${escHtml(t('mbx.svIs'))}</option>
+                        <option value="matches" ${c.operator==='matches'?'selected':''}>${escHtml(t('mbx.svMatches'))}</option>
+                        <option value="not_contains" ${c.operator==='not_contains'?'selected':''}>${escHtml(t('mbx.svNotContains'))}</option>
+                    </select>
+                    <input type="text" class="form-control form-control-sm" value="${escMbx(c.value)}" aria-label="${escMbx(t('mbx.svValue'))}" data-on-change="sieveSetCondition(${i}, 'value', this.value)">
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-on-click="sieveRemoveCondition(${i})" aria-label="${escMbx(t('common.delete'))}">
+                        <i class="fas fa-times" aria-hidden="true"></i>
+                    </button>
+                </div>
+            `).join('') || '<p class="text-muted">' + escMbx(t('mbx.svNoCond')) + '</p>';
+        }
+
+        function renderSieveActions() {
+            document.getElementById('svActions').innerHTML = sieveActions.map((a, i) => `
+                <div class="action-row d-flex gap-2 align-items-center">
+                    <select class="form-select form-select-sm" data-style="width:150px" data-on-change="sieveSetActionType(${i}, this.value)">
+                        <option value="move" ${a.type==='move'?'selected':''}>${escHtml(t('mbx.svMove'))}</option>
+                        <option value="copy" ${a.type==='copy'?'selected':''}>${escHtml(t('mbx.svCopy'))}</option>
+                        <option value="delete" ${a.type==='delete'?'selected':''}>${escHtml(t('common.delete'))}</option>
+                        <option value="mark_read" ${a.type==='mark_read'?'selected':''}>${escHtml(t('mbx.svMarkRead'))}</option>
+                        <option value="forward" ${a.type==='forward'?'selected':''}>${escHtml(t('mbx.svForward'))}</option>
+                        <option value="reject" ${a.type==='reject'?'selected':''}>${escHtml(t('mbx.svReject'))}</option>
+                    </select>
+                    ${['move','copy','forward','reject'].includes(a.type) ?
+                        `<input type="text" class="form-control form-control-sm" value="${escMbx(a.value||'')}" placeholder="${a.type==='forward'?'email@...':escMbx(t('mbx.svFolder'))}" data-on-change="sieveSetActionValue(${i}, this.value)">` : ''}
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-on-click="sieveRemoveAction(${i})" aria-label="${escMbx(t('common.delete'))}">
+                        <i class="fas fa-times" aria-hidden="true"></i>
+                    </button>
+                </div>
+            `).join('') || '<p class="text-muted">' + escMbx(t('mbx.svNoAct')) + '</p>';
+        }
+
+        function saveSieveFilter() {
+            const name = document.getElementById('svName').value.trim();
+            if (!name) { panelSay('warning', t('mbx.svNeedName')); return; }
+            if (sieveConditions.length === 0) { panelSay('warning', t('mbx.svNeedCond')); return; }
+            if (sieveActions.length === 0) { panelSay('warning', t('mbx.svNeedAct')); return; }
+
+            // Conditions and actions as arrays, the names the server reads (finding 224): before they were
+            // JSON text, which the server reads as nothing, and no filter was created; editing sent id and
+            // not filter_id. One request per action, written in full: check_api.py compares its names with
+            // the server's.
+            const filterId = document.getElementById('svFilterId').value;
+            const enabled = document.getElementById('svEnabled').checked;
+            const request = filterId
+                ? fetch('/api/sieve', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'update', filter_id: parseInt(filterId), name: name, enabled: enabled,
+                                           conditions: sieveConditions, actions: sieveActions })
+                })
+                : fetch('/api/sieve', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'create', mailbox_id: parseInt(document.getElementById('svMailboxId').value),
+                                           name: name, enabled: enabled, conditions: sieveConditions, actions: sieveActions })
+                });
+            request.then(r => r.json()).then(sieveSaved).catch(() => panelSay('danger', t('common.errorShort')));
+        }
+
+        // The response of a save or a deletion. saved: the filter changed in the panel even if the
+        // mail server did not receive the rules (finding 223): the list shows it, the message says so.
+        function sieveSaved(data) {
+            if (data.success || data.saved) {
+                loadSieveFilters(document.getElementById('svMailboxId').value);
+                loadMailboxes();
+                document.getElementById('sieveEditor').style.display = 'none';
+                document.getElementById('sieveHelp').style.display = 'block';
+            }
+            if (!data.success) panelSay('danger', data.error || t('common.errorShort'));
+        }
+
+        async function deleteSieveFilter() {
+            const filterId = document.getElementById('svFilterId').value;
+            if (!filterId) return;
+            if (!await panelConfirmDanger(t('mbx.confirmSvDelete'))) return;
+            fetch('/api/sieve', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'delete', filter_id: parseInt(filterId) })
+            }).then(r => r.json()).then(sieveSaved).catch(() => panelSay('danger', t('common.errorShort')));
+        }
+
+{{part:apple-profile}}        loadDomains();
+        loadMailboxes();
+    </script>
+</body>
+</html>

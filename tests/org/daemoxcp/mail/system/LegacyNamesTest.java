@@ -134,7 +134,9 @@ public class LegacyNamesTest {
             Path d = root.resolve(dir);
             if (!Files.isDirectory(d)) continue;
             try (Stream<Path> s = Files.walk(d)) {
-                s.filter(p -> p.toString().endsWith(".java") || p.toString().endsWith(".js")).forEach(files::add);
+                // the pages' HTML and styles too: since CLASS-SPLIT.md stage 3 they are files, no longer Java text blocks
+                s.filter(p -> p.toString().endsWith(".java") || p.toString().endsWith(".js") || p.toString().endsWith(".html")
+                        || p.toString().endsWith(".css")).forEach(files::add);
             }
         }
         check("sources found in " + root.toAbsolutePath() + " (" + files.size() + " files)", files.size() > 100);

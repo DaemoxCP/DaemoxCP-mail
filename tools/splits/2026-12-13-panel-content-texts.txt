@@ -1,0 +1,8 @@
+# CLASS-SPLIT.md stage 3: PanelContent's text blocks out to src/main/resources/pages/, with tools/JavaTexts.java. The
+# class keeps how a page is put together (which parts, in which order, the values joined to them); the text of each
+# part goes to a file of pages/, next to the 45 cards and scripts already there.
+class   org.daemoxcp.mail.content.PanelContent
+folder  pages
+loader  resource
+filler  fill
+stage   3

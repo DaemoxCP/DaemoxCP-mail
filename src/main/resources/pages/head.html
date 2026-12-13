@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="{{lang}}" data-theme-pref="{{THEME}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="{{COLOR_SCHEME}}">
+    <title>{{t:{{part:title-key}}}} - {{t:brand.name}}</title>
+{{part:page-assets-actions}}    <script>
+        (function () {
+            var d = document.documentElement, pref = d.getAttribute('data-theme-pref');
+            if (pref !== 'light' && pref !== 'dark') pref = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            d.setAttribute('data-theme', pref);
+        })();
+        // Every request that changes something carries the page's CSRF token in the
+        // X-CSRF-Token header, and the server checks it for all routes in a single place
+        // (SSLMailServer.context). Before, the individual pages had to put it in the body, and
+        // twenty-five routes did not ask for it at all.
+        (function () {
+            var send = window.fetch;
+            // The "the database is restarting" strip, among the panel notices: it is there while a request waits.
+            function panelDatabaseWait(on) {
+                var n = document.getElementById('panelDbWait');
+                if (!on) { if (n) n.remove(); return; }
+                if (n) return;
+                var box = document.getElementById('panelNotices');
+                if (!box) {
+                    box = document.createElement('div');
+                    box.id = 'panelNotices';
+                    box.className = 'panel-notices';
+                    document.body.appendChild(box);
+                }
+                n = document.createElement('div');
+                n.id = 'panelDbWait';
+                n.className = 'alert alert-warning shadow-sm mb-2';
+                n.setAttribute('role', 'status');
+                n.textContent = t('panel.dbWait');
+                box.append(n);
+            }
+            window.fetch = function (input, init) {
+                init = init || {};
+                var method = String(init.method || (input && input.method) || 'GET').toUpperCase();
+                var url = typeof input === 'string' ? input : (input && input.url) || String(input);
+                var field = document.getElementById('csrf_token');
+                if (method !== 'GET' && method !== 'HEAD' && field && new URL(url, location.href).origin === location.origin) {
+                    var headers = new Headers(init.headers || (input && input.headers) || {});
+                    if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', field.value);
+                    init = Object.assign({}, init, { headers: headers });
+                }
+                // The 401 with X-Panel-Session: ended means the session no longer exists: the jar
+                // restarted (sessions last for a single start, finding 184) or it expired. The
+                // page goes to the login, which says why, instead of filling up with errors. The other
+                // 401s (a wrong confirmation code) stay with the page.
+                var own = new URL(url, location.href).origin === location.origin;
+                var self = this;
+                // The database restarting (503 with X-Panel-Database, finding 209): the request was stopped before
+                // doing anything, so it is repeated every 2 seconds, for 5 minutes at most, with the strip saying so.
+                // Meanwhile whoever waits for the response keeps waiting: a tracked job stays "in progress", no
+                // fake errors. Only for a URL: a Request already sent is not sent again (its body has been read).
+                var again = typeof input === 'string' || input instanceof URL;
+                var tries = 0;
+                function waitDatabase(res) {
+                    if (own && again && res.status === 503 && res.headers.get('X-Panel-Database') === 'unavailable' && tries < 150) {
+                        tries++;
+                        panelDatabaseWait(true);
+                        return new Promise(function (go) { setTimeout(go, 2000); })
+                            .then(function () { return send.call(self, input, init); }).then(waitDatabase);
+                    }
+                    if (own && res.status !== 503) panelDatabaseWait(false);
+                    return res;
+                }
+                return send.call(this, input, init).then(waitDatabase).then(function (res) {
+                    // A dangerous operation without a recent confirmation: the
+                    // shared dialog (panel-confirm.js) asks for the passkey or a code by email, and the request is
+                    // repeated once. If it is closed, the page receives the response as it was (needs_reauth).
+                    if (own && res.status === 403 && res.headers.get('X-Panel-Confirmation') === 'needed'
+                            && typeof window.panelConfirmIdentity === 'function') {
+                        return window.panelConfirmIdentity().then(function (ok) { return ok ? send.call(self, input, init) : res; });
+                    }
+                    // A change refused because a restart is scheduled (RestartLock): the strip at the top is
+                    // re-read and the page becomes read-only; the page shows the message like any error.
+                    if (own && res.status === 409 && res.headers.get('X-Panel-Restart') === 'scheduled'
+                            && typeof window.panelRebootRefresh === 'function') {
+                        window.panelRebootRefresh();
+                    }
+                    // During a restart requested from the panel the page waits for the server to really come back
+                    // (panel-reboot.js): a 401 while it shuts down would lead to a login page that is about
+                    // to disappear.
+                    if (own && res.status === 401 && res.headers.get('X-Panel-Session') === 'ended' && !window.panelSessionEnded
+                            && !window.panelRebootPending) {
+                        window.panelSessionEnded = true;
+                        location.replace('/index?session=ended');
+                    }
+                    return res;
+                });
+            };
+        })();
+    </script>
+    <script src="/i18n/{{lang}}.js?v={{i18nVersion}}"></script>
+    <link rel="icon" type="image/svg+xml" href="/vendor/favicon.svg">
+    <link href="/vendor/bootstrap.min.css" rel="stylesheet">
+    <link href="/fa/css/all.min.css" rel="stylesheet">
+    <style>
+{{part:common-styles}}
+{{part:extra-styles}}    </style>
+</head>
+<body data-page="{{part:page-name}}">
+{{part:placeholder}}

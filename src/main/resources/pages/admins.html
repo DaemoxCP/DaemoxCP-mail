@@ -1,0 +1,254 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="fas fa-users-cog me-2" aria-hidden="true"></i>{{t:adm.title}}</h2>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addAdminModal">
+                    <i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:adm.new}}
+                </button>
+            </div>
+
+            <!-- Roles Info -->
+            <div class="alert alert-info mb-4">
+                <h6><i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:adm.roles}}</h6>
+                <div class="row mt-2">
+                    <div class="col-md-3">
+                        <span class="badge role-badge superadmin">{{t:adm.rSuperadmin}}</span>
+                        <small class="d-block text-muted">{{t:adm.rSuperadminDesc}}</small>
+                    </div>
+                    <div class="col-md-3">
+                        <span class="badge role-badge admin">{{t:adm.rAdmin}}</span>
+                        <small class="d-block text-muted">{{t:adm.rAdminDesc}}</small>
+                    </div>
+                    <div class="col-md-3">
+                        <span class="badge role-badge operator">{{t:adm.rOperator}}</span>
+                        <small class="d-block text-muted">{{t:adm.rOperatorDesc}}</small>
+                    </div>
+                    <div class="col-md-3">
+                        <span class="badge role-badge viewer">{{t:adm.rViewer}}</span>
+                        <small class="d-block text-muted">{{t:adm.rViewerDesc}}</small>
+                    </div>
+                </div>
+            </div>
+
+
+            <!-- Admins Table -->
+            <div class="card">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-cards">
+                            <thead class="table-light">
+                                <tr>
+                                    <th scope="col">{{t:adm.username}}</th>
+                                    <th scope="col">{{t:adm.role}}</th>
+                                    <th scope="col">{{t:adm.email}}</th>
+                                    <th scope="col">{{t:set.passkeys}}</th>
+                                    <th scope="col">{{t:adm.lastLogin}}</th>
+                                    <th scope="col">{{t:adm.created}}</th>
+                                    <th scope="col">{{t:home.colActions}}</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminsBody">
+                                <tr><td colspan="7" class="text-center text-muted">{{t:common.loading}}</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="card mb-4">
+                <div class="card-header"><i class="fas fa-user-shield me-2" aria-hidden="true"></i>{{t:adm.matrixTitle}}</div>
+                <div class="card-body">
+{{part:role-matrix}}                    <p class="small text-muted mt-3 mb-0">{{t:adm.matrixNote}}</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Add Admin Modal -->
+    <div class="modal fade" id="addAdminModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-user-plus me-2" aria-hidden="true"></i>{{t:adm.newTitle}}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addAdminForm">
+                        <div class="mb-3">
+                            <label class="form-label" for="newUsername">{{t:adm.username}}</label>
+                            <input type="text" class="form-control" id="newUsername" required
+                                   pattern="^[a-zA-Z0-9_\-]{3,50}$" minlength="3" maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false">
+                            <small class="text-muted">{{t:adm.usernameHint}}</small>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="newEmail">{{t:adm.email}}</label>
+                            <input type="email" class="form-control" id="newEmail" required maxlength="254" autocomplete="off"
+                                   inputmode="email" autocapitalize="off" spellcheck="false" aria-describedby="newEmailHint">
+                            <small class="text-muted" id="newEmailHint">{{t:adm.emailHint}}</small>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="newRole">{{t:adm.role}}</label>
+                            <select class="form-select" id="newRole">
+                                <option value="viewer">{{t:adm.rViewer}}</option>
+                                <option value="operator">{{t:adm.rOperator}}</option>
+                                <option value="admin">{{t:adm.rAdmin}}</option>
+                                <option value="superadmin">{{t:adm.rSuperadmin}}</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-primary" data-on-click="createAdmin()">{{t:adm.create}}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Admin Modal -->
+    <div class="modal fade" id="editAdminModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-user-edit me-2" aria-hidden="true"></i>{{t:adm.editTitle}}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="editAdminId">
+                    <div class="mb-3">
+                        <label class="form-label" for="editUsername">{{t:adm.username}}</label>
+                        <input type="text" class="form-control" id="editUsername" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="editEmail">{{t:adm.email}}</label>
+                        <input type="email" class="form-control" id="editEmail" maxlength="254" autocomplete="off"
+                               inputmode="email" autocapitalize="off" spellcheck="false">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="editRole">{{t:adm.role}}</label>
+                        <select class="form-select" id="editRole">
+                            <option value="viewer">{{t:adm.rViewer}}</option>
+                            <option value="operator">{{t:adm.rOperator}}</option>
+                            <option value="admin">{{t:adm.rAdmin}}</option>
+                            <option value="superadmin">{{t:adm.rSuperadmin}}</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-primary" data-on-click="updateAdmin()">{{t:common.save}}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+{{part:footer-section}}    <script>
+        let csrfToken = document.getElementById('csrf_token').value;
+
+        // The role name in the language of the page; the code stays the one from the server.
+        function admRoleLabel(role) {
+            return ({ superadmin: t('adm.rSuperadmin'), admin: t('adm.rAdmin'), operator: t('adm.rOperator'), viewer: t('adm.rViewer') })[role] || role;
+        }
+
+        const ADM_EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,}$/;
+        // Dates arrive in UTC (ISO with the Z): they are shown in the browser's time zone.
+        function admDate(iso) {
+            if (!iso) return '';
+            const d = new Date(iso);
+            return isNaN(d) ? iso : d.toLocaleString(window.I18N_LANG || undefined);
+        }
+        let admList = [];
+        function loadAdmins() {
+            fetch('/api/admins')
+                .then(r => r.json())
+                .then(data => {
+                    const tbody = document.getElementById('adminsBody');
+                    if (!data.success) {
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">' + escHtml(data.error || t('common.failed')) + '</td></tr>';
+                        return;
+                    }
+                    admList = data.admins || [];
+                    if (!admList.length) {
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">' + escHtml(t('adm.none')) + '</td></tr>';
+                        return;
+                    }
+                    // Names and emails come from the database, but they got there from a request: everything
+                    // goes through escHtml, and the buttons carry only the id (data-id), never the text.
+                    tbody.innerHTML = admList.map(admin => `
+                        <tr>
+                            <td data-label="${escHtml(t('adm.username'))}" class="text-long">
+                                <i class="fas fa-user me-1" aria-hidden="true"></i>${escHtml(admin.username)}
+                                ${admin.is_current ? '<span class="badge bg-info ms-1">' + escHtml(t('adm.you')) + '</span>' : ''}
+                            </td>
+                            <td data-label="${escHtml(t('adm.role'))}"><span class="badge role-badge ${escHtml(admin.role)}">${escHtml(admRoleLabel(admin.role))}</span></td>
+                            <td data-label="${escHtml(t('adm.email'))}" class="text-long"><small>${admin.email ? escHtml(admin.email) : '<span class="text-warning">' + escHtml(t('acc.noEmail')) + '</span>'}</small></td>
+                            <td data-label="${escHtml(t('set.passkeys'))}"><small>${Number(admin.passkeys) || 0}</small></td>
+                            <td data-label="${escHtml(t('adm.lastLogin'))}"><small>${escHtml(admDate(admin.last_login) || t('adm.never'))}</small></td>
+                            <td data-label="${escHtml(t('adm.created'))}"><small>${escHtml(admDate(admin.created_at))}</small></td>
+                            <td data-label="${escHtml(t('home.colActions'))}">
+                                <button class="btn btn-sm btn-outline-primary" data-id="${Number(admin.id)}" data-on-click="editAdmin(Number(this.dataset.id))"
+                                        title="${escHtml(t('common.edit'))}" aria-label="${escHtml(t('adm.editOne', { name: admin.username }))}" ${admin.is_current ? 'disabled' : ''}>
+                                    <i class="fas fa-edit" aria-hidden="true"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" data-id="${Number(admin.id)}" data-on-click="deleteAdmin(Number(this.dataset.id))"
+                                        title="${escHtml(t('common.delete'))}" aria-label="${escHtml(t('adm.deleteOne', { name: admin.username }))}" ${admin.is_current ? 'disabled' : ''}>
+                                    <i class="fas fa-trash" aria-hidden="true"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `).join('');
+                });
+        }
+        function admPost(body) {
+            return fetch('/api/admins', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+                .then(r => r.json());
+        }
+        function createAdmin() {
+            const username = document.getElementById('newUsername').value.trim();
+            const email = document.getElementById('newEmail').value.trim();
+            const role = document.getElementById('newRole').value;
+            if (!/^[A-Za-z0-9_-]{3,50}$/.test(username)) { panelSay('danger', t('set.usernameInvalid')); return; }
+            if (!ADM_EMAIL.test(email) || email.length > 254) { panelSay('danger', t('login.emailInvalid')); return; }
+            admPost({ action: 'create', username: username, email: email, role: role }).then(data => {
+                if (data.success) {
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('addAdminModal')).hide();
+                    document.getElementById('addAdminForm').reset();
+                    loadAdmins();
+                } else {
+                    panelSay('danger', data.error || t('common.failed'));
+                }
+            }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
+        }
+        function editAdmin(id) {
+            const admin = admList.find(a => a.id === id);
+            if (!admin) return;
+            document.getElementById('editAdminId').value = id;
+            document.getElementById('editUsername').value = admin.username;
+            document.getElementById('editEmail').value = admin.email || '';
+            document.getElementById('editRole').value = admin.role;
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('editAdminModal')).show();
+        }
+        function updateAdmin() {
+            const id = Number(document.getElementById('editAdminId').value);
+            const role = document.getElementById('editRole').value;
+            const email = document.getElementById('editEmail').value.trim();
+            if (email && (!ADM_EMAIL.test(email) || email.length > 254)) { panelSay('danger', t('login.emailInvalid')); return; }
+            admPost({ action: 'update', id: id, role: role, email: email }).then(data => {
+                if (data.success) {
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('editAdminModal')).hide();
+                    loadAdmins();
+                } else {
+                    panelSay('danger', data.error || t('common.failed'));
+                }
+            }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
+        }
+        async function deleteAdmin(id) {
+            const admin = admList.find(a => a.id === id);
+            if (!admin || !await panelConfirmDanger(t('adm.confirmDelete', { name: admin.username }))) return;
+            admPost({ action: 'delete', id: id }).then(data => {
+                if (data.success) loadAdmins(); else panelSay('danger', data.error || t('common.failed'));
+            }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
+        }
+        // Load on page load
+        loadAdmins();
+    </script>
+</body>
+</html>

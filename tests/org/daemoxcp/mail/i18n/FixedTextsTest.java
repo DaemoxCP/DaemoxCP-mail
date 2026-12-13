@@ -59,9 +59,12 @@ public class FixedTextsTest {
             "30 min", "10 min", "HTTP-01 vs DNS-01", "cert.pem", "ca-bundle.crt", "intermediate.crt", "chain.pem", "privkey.pem", "fullchain.pem",
             "openssl rsa -in privkey-encrypted.key -out privkey.pem", "openssl pkcs12 -in cert.pfx -nocerts -nodes -out privkey.pem",
             "openssl pkcs12 -in cert.pfx -nokeys -clcerts -out cert.crt", "openssl pkcs12 -in cert.pfx -nokeys -cacerts -out ca-bundle.crt",
-            "Let\\\\'s Encrypt", "Java:", "SQLite", "root →", "Jail", "ISP", "ASN", "Token", "Dovecot", "Postfix",
+            "Let\\'s Encrypt", "Java:", "SQLite", "root →", "Jail", "ISP", "ASN", "Token", "Dovecot", "Postfix",
             "postfix check:", "Rspamd", "rspamadm configtest:", "Java", "Jar", "daemoxcp_mail_enable", "Userland", "PID",
-            "task_timeout", "compatibility_level:", "mail", "TTL:", "Hetzner:", "OVH:", "DigitalOcean:", "Vultr:", "Contabo:");
+            "task_timeout", "compatibility_level:", "mail", "TTL:", "Hetzner:", "OVH:", "DigitalOcean:", "Vultr:", "Contabo:",
+            // seen since the pages' files are read whole (CLASS-SPLIT.md stage 3): names, and code that looks like text
+            "FreeBSD", "Kernel", "freebsd-update", "MTA-STS", "Fail2ban", "smtpd_delay_reject", "Log:", "OpenSSL", "LTS",
+            "0 && deltaMs", "limit ? '");
 
     static List<String> textNodes(String file, String src) {
         List<String> out = new ArrayList<>();
@@ -90,7 +93,7 @@ public class FixedTextsTest {
 
     /** The same in every language: commands, technical names, protocol values. */
     static final Set<String> TECHNICAL_SCRIPT_TEXT = Set.of(
-            "TTL   Auto", "OVH:  Manager   Server   IP", "use_secure_urls in Roundcube:", "service daemoxcp_mail rcvar:\\\\n",
+            "TTL   Auto", "OVH:  Manager   Server   IP", "use_secure_urls in Roundcube:", "service daemoxcp_mail rcvar:\\n",
             "fail2ban-client status", "$ fail2ban-client get", "freebsd-update -r", "-RELEASE upgrade",
             "Cloudflare IPv4", "Cloudflare IPv6", "(prefers-color-scheme: dark)", "(min-width: 992px)", "Courier New",
             "SASL.*authentication failed", "dovecot.*(auth failed|Disconnected.*auth)", "fail2ban.*(Ban |Found )",
@@ -296,14 +299,22 @@ public class FixedTextsTest {
             scripts.addAll(scriptTexts(name, src, true));
             attrs.addAll(attributes(name, src));
         }
-        for (Path p : files("src/main/resources/pages", ".js")) {
-            String src = Files.readString(p), name = p.getFileName().toString();
+        // Every file of pages/: since CLASS-SPLIT.md stage 3 the pages' HTML, styles and scripts are there, no longer in
+        // PanelContent's text blocks, and are read the same way (a page's HTML with its inline script as in Java before,
+        // where a double quote was Java's).
+        int pageFiles = 0;
+        for (Path p : files("src/main/resources/pages", "")) {
+            String name = p.getFileName().toString();
             // The interpreter of data-on-* (CSP without inline code): its errors go to the browser's console, for
             // whoever writes a page, never to the person using it.
-            if (name.equals("panel-actions.js")) continue;
-            scripts.addAll(scriptTexts(name, src, false));
+            if (name.equals("panel-actions.js") || !Files.isRegularFile(p)) continue;
+            String src = Files.readString(p);
+            pageFiles++;
+            nodes.addAll(textNodes(name, src));
+            scripts.addAll(scriptTexts(name, src, !name.endsWith(".js")));
             attrs.addAll(attributes(name, src));
         }
+        check("the pages read: the classes of content/ and " + pageFiles + " files of pages/", pageFiles > 100);
         List<String> n = unknown(nodes, TECHNICAL_TEXT), s = unknown(scripts, TECHNICAL_SCRIPT_TEXT), at = unknown(attrs, EXAMPLE_VALUES);
         check("every text between two tags comes from the language files (" + nodes.size() + " technical ones listed)" + show(n), n.isEmpty());
         check("every sentence in the scripts goes through t() (" + scripts.size() + " technical ones listed)" + show(s), s.isEmpty());
