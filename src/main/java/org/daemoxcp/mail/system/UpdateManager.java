@@ -444,15 +444,15 @@ public final class UpdateManager {
     /**
      * The text of the note. Pure function: it receives the list and the moment, so it can be tested.
      *
-     * In Italian like the comments of the other files the panel generates on the machine
-     * (the pkg branch override, the fail2ban filter, the permaban list): it is read by whoever
-     * administers the server, not by the program. Always in the panel's original language, never in
-     * that of whoever triggered the write: the note is rewritten also inside the jobs
-     * started from the pages, and it would change language depending on who clicked. The signature
-     * in English, as in all of them (PanelMarker).
+     * In English like every comment the panel writes on the machine (EnglishComments, 22/11/2026: the pkg branch
+     * override, the fail2ban filter, the permaban list): it is read by whoever administers the server, not by the
+     * program. Never in the language of whoever triggered the write: the note is rewritten also inside the jobs
+     * started from the pages, and it would change language depending on who clicked. Until 1.0.2 it was written in
+     * Italian; it is rewritten at every start (refreshLockTrace), so a server of before gets it in English at the
+     * first start, with no migration of its own.
      */
     static String lockNoteText(java.util.Collection<String> locked, String when) {
-        return lockNoteText(locked, when, I18n.SOURCE_LANGUAGE);
+        return lockNoteText(locked, when, "en");
     }
 
     /**

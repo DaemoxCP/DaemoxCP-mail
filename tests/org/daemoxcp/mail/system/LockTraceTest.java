@@ -22,9 +22,9 @@ import org.daemoxcp.mail.i18n.I18n;
  * Here it is tested that the explanation is there, that it says the things that are needed, and
  * that it does not fall behind the real state.
  *
- * The note is written in the panel's source language (Italian), with its texts in the language
- * files (server.lockNote.*): the English note is checked with English words, the Italian one
- * against it.json by key, so no Italian text is written here.
+ * The note is written in English, like every comment the panel writes on the machine (until 1.0.2 it was in
+ * Italian), with its texts in the language files (server.lockNote.*): the English note is checked with English
+ * words, the Italian translation against it.json by key, so no Italian text is written here.
  */
 public class LockTraceTest {
 
@@ -53,19 +53,21 @@ public class LockTraceTest {
         check("with no locked package it says so",
              UpdateManager.lockNoteText(List.of(), when, "en").contains("(no locked package)"));
 
-        // The file on the machine is in the panel's source language, whoever triggered the writing.
-        String italian = UpdateManager.lockNoteText(three, when);
-        I18n.setCurrent("en");
-        boolean sameInsideAnEnglishRequest = UpdateManager.lockNoteText(three, when).equals(italian);
+        // The file on the machine is in English, like every comment the panel writes there, whoever triggered the
+        // writing: also inside a request in Italian, the panel's source language.
+        String onTheMachine = UpdateManager.lockNoteText(three, when);
+        I18n.setCurrent(I18n.SOURCE_LANGUAGE);
+        boolean sameInsideAnItalianRequest = UpdateManager.lockNoteText(three, when).equals(onTheMachine);
         I18n.clearCurrent();
-        check("the note on the machine is in the source language, even inside an English request",
-             italian.equals(UpdateManager.lockNoteText(three, when, I18n.SOURCE_LANGUAGE)) && sameInsideAnEnglishRequest
-             && !italian.equals(note));
+        check("the note on the machine is in English, even inside a request in Italian",
+             onTheMachine.equals(note) && sameInsideAnItalianRequest);
+        // The Italian translation stays in it.json, whole: read by key, it is not the text written on the machine.
+        String italian = UpdateManager.lockNoteText(three, when, I18n.SOURCE_LANGUAGE);
         boolean allTexts = true;
         for (String k : List.of("title", "why", "how", "warning", "single", "state"))
-            allTexts &= flat(italian).contains(I18n.t(I18n.SOURCE_LANGUAGE, "server.lockNote." + k).replaceAll("\\s+", " "));
-        check("  with every text of it.json, by key", allTexts && flat(UpdateManager.lockNoteText(List.of(), when))
-             .contains(I18n.t(I18n.SOURCE_LANGUAGE, "server.lockNote.none")));
+            allTexts &= flat(italian).contains(I18n.t(I18n.SOURCE_LANGUAGE, "server.lockNote." + k).replaceAll("\\s+", " "))
+                    && !flat(onTheMachine).contains(I18n.t(I18n.SOURCE_LANGUAGE, "server.lockNote." + k).replaceAll("\\s+", " "));
+        check("  the translation in it.json, by key, is not what goes on the machine", allTexts && !italian.equals(note));
 
         // Outside the comments only the package names: that is what a reader of the list takes.
         boolean format = true;

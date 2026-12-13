@@ -34,7 +34,8 @@ import java.util.regex.Pattern;
  *  4. The files of a server installed before, in a temporary folder: after EnglishComments.migrate every file is
  *     identical byte for byte to the one today's code writes, with the same permissions; the administrator's lines stay;
  *     a second pass finds nothing.
- *  5. Today's code writes no comment in Italian: the installation scripts and the files the panel writes at start.
+ *  5. Today's code writes no comment in Italian: the installation scripts and the files the panel writes at start,
+ *     the note of the locked packages included.
  *
  * The "old" texts are built from today's by putting back the Italian lines of the data file: the test writes no
  * Italian. Against fakes; the real files are measured on the VM (upgrade from a server installed before).
@@ -244,6 +245,8 @@ public class EnglishCommentsTest {
         written.put("other scripts", DovecotMasterUser.shell("/x/key", "/x/users") + UnusedMaildir.SCRIPT + OsPatch.installConfig(""));
         written.put("fail2ban", org.daemoxcp.mail.security.Fail2banAutoSetup.filterContent()
                 + org.daemoxcp.mail.security.Fail2banManager.PERMABAN_HEADER);
+        // The note of the locked packages, rewritten at every start: in Italian until 1.0.2.
+        written.put("the locked packages' note", UpdateManager.lockNoteText(List.of("nginx", "postfix"), "2026-12-13T12:00:00Z"));
         for (Map.Entry<String, String> e : written.entrySet()) {
             List<String> it = italianCommentLines(e.getValue());
             it.forEach(x -> System.out.println("        " + x));
