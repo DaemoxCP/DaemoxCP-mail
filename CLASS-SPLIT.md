@@ -231,5 +231,23 @@ with the tool after that fix, the same. A changed text planted in a moved member
 - `MailboxCleanupTest` and `CleanInstallFindingsTest` read the class of their route (`MailboxHandlers`,
   `WebmailHandlers`), where the audit line now reads `server.logAudit(..., server.getClientIp(exchange), ...)`.
 
-**Tests**: TESTS_STAGE2
+**Tests**, on a VM put back to the clean copy, the panel installed from the README with main's jar (steps 5-7, start
+at boot, a real restart), then the split's jar on the service:
+- the suite: 210 passed and the same 15 not started as 1.0.2's; the one more red, `MailboxCleanupTest`, was the first
+  follow-up of the tests, which read the routes' exemptions in `MailboxHandlers` too: they stayed in the server, and it
+  reads each in its file now (green). The secrets the same before and after; the state files changed as in stage 1,
+  and `firewall.json`'s time of its automatic check, written by the panel when the new jar started;
+- faults planted in the classes that came out, each removed after: the daily limit below the hourly accepted in
+  `MailRuleHandlers` (`RateLimitsApiTest` red, "daily below hourly refused"), an exception's bare text in
+  `AdminHandlers` (`ErrorTextTest` red, naming `AdminHandlers:321`), the audit event renamed in `MailboxHandlers`
+  (`MailboxCleanupTest` red), `/api/versions` routed to `systemHandlers::handleApiStatus` (`VersionsApiTest` red, no
+  "services" in the answer);
+- the pages: the 45 pages and their scripts the same byte for byte as main's, `check-pages.sh` green, the 15 simulated
+  browser tests green;
+- the live browser tests on the VM's panel: 25 of 25 green at the first run, `everything` among them (31
+  packages in one plan, then the panel's Java, the panel back by itself);
+- the four checks: check_api and check_response print on the split's code what they printed on the code before;
+  check_lang the same; check_dom the same apart from the 14 files more it reads. Faults planted: a body key renamed in
+  both places of `MailboxHandlers` (check_api red, as the same fault in the server was before), "changed" renamed where
+  `cf_check`'s answer is built (check_response red, through the `case` in `UpdateHandlers`).
 
