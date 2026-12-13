@@ -41,6 +41,30 @@ public class PanelContent {
     }
 
     /**
+     * A file of the jar with each {{part:name}} in it replaced by the value given for that name: the pages' parts
+     * that Java computes (the head, the footer, a card, a script), in the order the file has them, each once
+     * (CLASS-SPLIT.md, stage 3). The value goes in as it is, never read again for parts, as + joined it before.
+     */
+    static String fill(String path, String... namesAndValues) {
+        String text = resource(path);
+        StringBuilder out = new StringBuilder(text.length() + 4096);
+        int at = 0, k = 0;
+        while (true) {
+            int p = text.indexOf("{{part:", at);
+            if (p < 0) break;
+            int q = text.indexOf("}}", p);
+            String name = q < 0 ? "" : text.substring(p + 7, q);
+            if (q < 0 || k + 1 >= namesAndValues.length || !name.equals(namesAndValues[k]))
+                throw new IllegalStateException(path + ": {{part:" + name + "}} is not the next part given");
+            out.append(text, at, p).append(namesAndValues[k + 1]);
+            at = q + 2;
+            k += 2;
+        }
+        if (k != namesAndValues.length) throw new IllegalStateException(path + ": " + (namesAndValues.length - k) / 2 + " parts given that it does not have");
+        return out.append(text, at, text.length()).toString();
+    }
+
+    /**
      * The style of the page the server shows when MySQL does not answer (SSLMailServer), as a
      * file: it is seen even before logging in. It is here because generateAllContent writes the files.
      */
