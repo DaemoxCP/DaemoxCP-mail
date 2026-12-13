@@ -549,7 +549,7 @@ public final class AuthStore {
         }
     }
 
-    // ===================== Utilita' =====================
+    // ===================== Helpers =====================
 
     public static String b64url(byte[] b) { return Base64.getUrlEncoder().withoutPadding().encodeToString(b); }
 }

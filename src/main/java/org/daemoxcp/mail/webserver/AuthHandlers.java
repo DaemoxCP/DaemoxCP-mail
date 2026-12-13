@@ -42,7 +42,7 @@ final class AuthHandlers {
     private static final Logger LOGGER = Logger.getLogger(AuthHandlers.class.getName());
     private static final int MAX_BODY = 32 * 1024;
     /** The minimum response time of "send me a code" and of the checks: it does not tell whether the address exists. */
-    static long codeRequestMinMs = 900;   // i test lo abbassano
+    static long codeRequestMinMs = 900;   // the tests lower it
     /** How long a confirmation (passkey or code) lasts for sensitive operations. */
     static final long REAUTH_SECONDS = 300;
     private static final java.util.regex.Pattern PASSKEY_NAME = java.util.regex.Pattern.compile("[A-Za-z0-9 ._()-]{1,40}");
@@ -51,7 +51,7 @@ final class AuthHandlers {
 
     AuthHandlers(SSLMailServer server) { this.server = server; }
 
-    // ===================== Utilita' =====================
+    // ===================== Helpers =====================
 
     static void send(HttpExchange ex, int status, JSONObject body) throws IOException {
         byte[] b = body.toString().getBytes(StandardCharsets.UTF_8);

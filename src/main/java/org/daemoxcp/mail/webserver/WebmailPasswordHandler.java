@@ -294,7 +294,7 @@ final class WebmailPasswordHandler {
 
     void resetLimits() { attempts.clear(); }
 
-    // ===================== Utilita' =====================
+    // ===================== Helpers =====================
 
     private static String remoteIp(HttpExchange ex) {
         return ex.getRemoteAddress().getAddress().getHostAddress();
