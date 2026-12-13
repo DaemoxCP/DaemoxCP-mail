@@ -112,16 +112,16 @@ public class PlanAfterFetchTest {
         for (String signature : new String[]{"", "   ", "abc", "ZZZZZZZZZZZZZZZZ", "0123456789abcde",
                                          "0123456789abcdef0", "0123456789ABCDEF"}) {
             check("the update of the unprotected ones refuses the signature \"" + signature + "\"",
-                 !UpdateManager.startUnlockedPackagesUpdate(signature).optBoolean("success"));
+                 !PackageMaintenance.startUnlockedPackagesUpdate(signature).optBoolean("success"));
             check("  the maintenance refuses the same",
-                 !UpdateManager.startMaintenance(signature).optBoolean("success"));
+                 !PackageMaintenance.startMaintenance(signature).optBoolean("success"));
             check("  and the guided update too",
-                 !UpdateManager.startGuidedUpdate("nginx", signature).optBoolean("success"));
+                 !GuidedUpdate.startGuidedUpdate("nginx", signature).optBoolean("success"));
         }
         check("and with no signature at all (null) nothing starts",
-             !UpdateManager.startUnlockedPackagesUpdate(null).optBoolean("success")
-             && !UpdateManager.startMaintenance(null).optBoolean("success")
-             && !UpdateManager.startGuidedUpdate("nginx", null).optBoolean("success"));
+             !PackageMaintenance.startUnlockedPackagesUpdate(null).optBoolean("success")
+             && !PackageMaintenance.startMaintenance(null).optBoolean("success")
+             && !GuidedUpdate.startGuidedUpdate("nginx", null).optBoolean("success"));
 
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " CHECKS FAILED");
         if (failures > 0) System.exit(1);

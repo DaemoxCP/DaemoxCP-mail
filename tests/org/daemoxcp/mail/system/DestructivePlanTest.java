@@ -35,11 +35,11 @@ public class DestructivePlanTest {
                 change("install", "lmdb0", "", "0.9.35"),
                 change("upgrade", "postfix-mysql", "3.11.7_1,1", "3.11.7_3,1"),
                 change("remove", "lmdb", "1.0.2,1", ""));
-        String reason = UpdateManager.destructivePlanReason(real);
+        String reason = SignedPlans.destructivePlanReason(real);
         check("the plan measured on the VM does not run", reason != null);
         check("  and the reason names the package and the version",
              reason != null && reason.contains("lmdb 1.0.2,1"));
-        JSONObject d = UpdateManager.destructiveChanges(real);
+        JSONObject d = SignedPlans.destructiveChanges(real);
         check("  one removal, no downgrade",
              d.getJSONArray("removes").length() == 1 && d.getJSONArray("downgrades").isEmpty());
         check("  and the installation and the upgrade have nothing to do with it",
@@ -48,13 +48,13 @@ public class DestructivePlanTest {
 
         // ===== A downgrade =====
         JSONObject downgrade = plan(change("downgrade", "redis", "8.10.2", "8.9.0"));
-        String m2 = UpdateManager.destructivePlanReason(downgrade);
+        String m2 = SignedPlans.destructivePlanReason(downgrade);
         check("a downgrade does not run", m2 != null);
         check("  and the reason says from which version to which",
              m2 != null && m2.contains("8.10.2") && m2.contains("8.9.0"));
 
         // ===== Both together: both are said =====
-        String m3 = UpdateManager.destructivePlanReason(plan(
+        String m3 = SignedPlans.destructivePlanReason(plan(
                 change("remove", "lmdb", "1.0.2,1", ""),
                 change("downgrade", "redis", "8.10.2", "8.9.0")));
         check("removal and downgrade together: the reason says both",
@@ -62,23 +62,23 @@ public class DestructivePlanTest {
 
         // ===== A plan that touches nothing that way: it runs =====
         check("upgrades, installations and reinstallations stop nothing",
-             UpdateManager.destructivePlanReason(plan(
+             SignedPlans.destructivePlanReason(plan(
                  change("upgrade", "nginx", "1.30.5_2,3", "1.30.6,3"),
                  change("install", "lmdb0", "", "0.9.35"),
                  change("reinstall", "cyrus-sasl", "2.1.28_5", "2.1.28_5"))) == null);
 
         // ===== Empty or missing plans: no made-up reason =====
         check("a plan without changes does not stop",
-             UpdateManager.destructivePlanReason(plan()) == null);
+             SignedPlans.destructivePlanReason(plan()) == null);
         check("a plan without the 'changes' key does not stop",
-             UpdateManager.destructivePlanReason(new JSONObject()) == null);
+             SignedPlans.destructivePlanReason(new JSONObject()) == null);
         check("nor does a null plan",
-             UpdateManager.destructivePlanReason(null) == null);
+             SignedPlans.destructivePlanReason(null) == null);
         check("on a null plan the list is empty, not null",
-             UpdateManager.destructiveChanges(null).getJSONArray("removes").isEmpty());
+             SignedPlans.destructiveChanges(null).getJSONArray("removes").isEmpty());
 
         // ===== Many removals: all are named, not only the first =====
-        String m4 = UpdateManager.destructivePlanReason(plan(
+        String m4 = SignedPlans.destructivePlanReason(plan(
                 change("remove", "lmdb", "1.0.2,1", ""),
                 change("remove", "tinycdb", "0.81", ""),
                 change("remove", "libtlsrpt", "0.5.1", "")));
@@ -96,17 +96,17 @@ public class DestructivePlanTest {
                 change("install", "mysql84-server", "", "8.4.11"),
                 change("install", "mysql84-client", "", "8.4.11"));
         check("the removals the job declares do not stop its plan",
-             UpdateManager.destructivePlanReason(migration) == null);
+             SignedPlans.destructivePlanReason(migration) == null);
         check("  and they are not counted as removals",
-             UpdateManager.destructiveChanges(migration).getJSONArray("removes").isEmpty());
-        String m5 = UpdateManager.destructivePlanReason(plan(
+             SignedPlans.destructiveChanges(migration).getJSONArray("removes").isEmpty());
+        String m5 = SignedPlans.destructivePlanReason(plan(
                 change("remove", "mysql80-client", "8.0.46", "").put("intended", true),
                 change("install", "mysql84-client", "", "8.4.11"),
                 change("remove", "postfix-mysql", "3.11.7_3,1", "")));
         check("a removal the job did NOT declare still stops it, and only that one is named",
              m5 != null && m5.contains("postfix-mysql") && !m5.contains("mysql80-client"));
         check("\"intended\": false is an ordinary removal",
-             UpdateManager.destructivePlanReason(plan(
+             SignedPlans.destructivePlanReason(plan(
                  change("remove", "lmdb", "1.0.2,1", "").put("intended", false))) != null);
 
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " CHECKS FAILED");

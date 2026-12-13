@@ -61,7 +61,7 @@ public class PackageTurnAcrossProcessesTest {
         // The locks rule at start: with the panel's database "present" (not connected: the refusal
         // comes before any question), it must lock nothing now, and say so.
         Main.mailDatabase = new MailDatabase();
-        String policy = UpdateManager.applyLockPolicy();
+        String policy = PackageLocks.applyLockPolicy();
         Main.mailDatabase = null;
         check("the locks rule is not applied while the other works, and it says so",
                 policy.contains("not applied") && policy.contains("pid " + h.pid));
@@ -78,7 +78,7 @@ public class PackageTurnAcrossProcessesTest {
         check("the job record next to the list is the other's",
                 PackageQueue.jobRecord().optLong("pid") == h.pid
                 && "test reinstallation".equals(PackageQueue.jobRecord().optString("description")));
-        String restore = UpdateManager.restoreLocksAfterCrash();
+        String restore = LockRecovery.restoreLocksAfterCrash();
         check("this process's start leaves the list alone", restore.contains("the list is not touched"));
         check("and the list is still the other's",
                 Files.readString(list).equals("e2e-turn-probe-a\ne2e-turn-probe-b\n"));
@@ -88,7 +88,7 @@ public class PackageTurnAcrossProcessesTest {
         System.out.println("\n== The other process dies (kill -9) ==");
         h.kill();
         check("the list stays: it is what survives", Files.exists(list));
-        restore = UpdateManager.restoreLocksAfterCrash();
+        restore = LockRecovery.restoreLocksAfterCrash();
         check("now the start recognises it as interrupted and closes it",
                 restore.contains("Interrupted") && !Files.exists(list));
         JSONObject notice = PackageRecovery.notice();
@@ -111,7 +111,7 @@ public class PackageTurnAcrossProcessesTest {
         System.out.println("    (in the log: " + who + ")");
         check("the log names the process that holds the turn", who.contains("pid " + w.pid));
         check("and not the killed job, whose trace is still on disk", !who.contains("killed-job") && !who.contains("pid " + dead));
-        restore = UpdateManager.restoreLocksAfterCrash();
+        restore = LockRecovery.restoreLocksAfterCrash();
         check("the start leaves the list alone and says who holds the turn",
                 restore.contains("another panel process holds the package turn") && restore.contains("pid " + w.pid)
                 && !restore.contains("killed-job") && !restore.contains("a job is running there"));

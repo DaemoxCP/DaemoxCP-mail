@@ -246,7 +246,7 @@ public class EnglishCommentsTest {
         written.put("fail2ban", org.daemoxcp.mail.security.Fail2banAutoSetup.filterContent()
                 + org.daemoxcp.mail.security.Fail2banManager.PERMABAN_HEADER);
         // The note of the locked packages, rewritten at every start: in Italian until 1.0.2.
-        written.put("the locked packages' note", UpdateManager.lockNoteText(List.of("nginx", "postfix"), "2026-12-13T12:00:00Z"));
+        written.put("the locked packages' note", PackageLocks.lockNoteText(List.of("nginx", "postfix"), "2026-12-13T12:00:00Z"));
         for (Map.Entry<String, String> e : written.entrySet()) {
             List<String> it = italianCommentLines(e.getValue());
             it.forEach(x -> System.out.println("        " + x));

@@ -95,7 +95,7 @@ public class UpdaterRobustnessE2ETest {
             if (createdReposDir) sh("rmdir " + Path.of(REPO_CONF).getParent());
             removeOwnBootEnvironments(bootEnvironmentsBefore);
             restoreNotice();
-            UpdateManager.refreshLockTrace();
+            PackageLocks.refreshLockTrace();
             check("at the end: the same packages as before", sh("pkg query %n-%v | sort | sha256").equals(packagesBefore));
             check("at the end: the same protected packages", locked().equals(lockedBefore));
             check("at the end: no list of an interrupted job", !PackageQueue.statePresent());
@@ -139,7 +139,7 @@ public class UpdaterRobustnessE2ETest {
         for (String l : log.split("\n")) if (l.contains("packages-before-") || l.contains("bectl")) System.out.println("    | " + l);
         check("M1 the job succeeds", "completed".equals(job.optString("status")));
         check("M1 one new boot environment, the guided update's", created.size() == 1 && created.get(0).endsWith("-guided-update"));
-        JSONArray envs = UpdateManager.bootEnvironments().optJSONArray("environments");
+        JSONArray envs = BootEnvironments.bootEnvironments().optJSONArray("environments");
         boolean labelled = false;
         for (int i = 0; envs != null && i < envs.length(); i++)
             if (!created.isEmpty() && created.get(0).equals(envs.getJSONObject(i).optString("name")))
@@ -202,9 +202,9 @@ public class UpdaterRobustnessE2ETest {
         System.out.println("\n== M2b. A second start of the jar while the panel updates ==");
         // During pkg upgrade.
         fresh(25);
-        JSONObject pf = UpdateManager.packagePreflight(PKG);
+        JSONObject pf = GuidedUpdate.packagePreflight(PKG);
         if (!pf.optBoolean("canProceed")) { check("M2b: the preflight lets it start (" + firstProblem(pf) + ")", false); return; }
-        JSONObject start = UpdateManager.startGuidedUpdate(PKG, pf.optString("signature"));
+        JSONObject start = GuidedUpdate.startGuidedUpdate(PKG, pf.optString("signature"));
         String id = start.optString("jobId");
         if (id.isEmpty() || !waitFor(STARTED, 240)) { check("M2b: the job reaches the install script (" + start + ")", false); return; }
         String second = runChild(180, "restore").trim();
@@ -245,7 +245,7 @@ public class UpdaterRobustnessE2ETest {
         Process external = new ProcessBuilder("sh", "-c", "pkg install -y " + OTHER + " > " + DIR.resolve("external.log") + " 2>&1")
                 .redirectInput(ProcessBuilder.Redirect.from(new java.io.File("/dev/null"))).start();
         if (!waitFor(STARTED, 60)) { check("M3: the external pkg reached its script", false); external.destroy(); return; }
-        JSONObject pf = UpdateManager.packagePreflight(PKG);
+        JSONObject pf = GuidedUpdate.packagePreflight(PKG);
         System.out.println("  preview of the guided update with the external pkg working: canProceed=" + pf.optBoolean("canProceed"));
         external.waitFor();
         check("M3 the panel's job does not start and touches nothing", !pf.optBoolean("canProceed")
@@ -473,7 +473,7 @@ public class UpdaterRobustnessE2ETest {
         PackageQueue.release("measure-m6");
         sh("pkg unlock -y " + PKG);
         PackageRecovery.recordInterruption(PackageQueue.jobRecord(), List.of(PKG), List.of(PKG), "");
-        JSONArray toDo = UpdateManager.reportData(false).optJSONArray("toDo");
+        JSONArray toDo = UpdatesReport.reportData(false).optJSONArray("toDo");
         List<String> whats = new ArrayList<>();
         for (int i = 0; toDo != null && i < toDo.length(); i++) whats.add(toDo.getJSONObject(i).optInt("urgency") + " " + toDo.getJSONObject(i).optString("what"));
         whats.forEach(w -> System.out.println("    - " + w));
@@ -488,7 +488,7 @@ public class UpdaterRobustnessE2ETest {
         check("M6 the notice does not close while the packages are without protection", !PackageRecovery.dismiss().optBoolean("success"));
         PackageQueue.deleteState();
         // Without a list, but with a stack package unlocked outside the panel.
-        toDo = UpdateManager.reportData(false).optJSONArray("toDo");
+        toDo = UpdatesReport.reportData(false).optJSONArray("toDo");
         boolean loose = false;
         for (int i = 0; toDo != null && i < toDo.length(); i++) if (toDo.getJSONObject(i).optString("what").contains(PKG)) loose = true;
         check("M6 a stack package unlocked outside the panel is in the report", loose);
@@ -548,7 +548,7 @@ public class UpdaterRobustnessE2ETest {
                 + ", install script reached its end: " + (Files.exists(DONE) ? "yes" : "NO"));
         check("M7 locked again at start, list closed", sh("pkg query 'locked=%k' " + PKG).trim().equals("locked=1") && !PackageQueue.statePresent());
         check("M7 the notice says which job was interrupted, and it is locked again", n.optString("description").contains(PKG) && n.has("relockedUtc"));
-        JSONArray toDo = UpdateManager.reportData(false).optJSONArray("toDo");
+        JSONArray toDo = UpdatesReport.reportData(false).optJSONArray("toDo");
         boolean inReport = false;
         for (int i = 0; toDo != null && i < toDo.length(); i++)
             if (toDo.getJSONObject(i).optString("what").contains(PKG) && toDo.getJSONObject(i).optString("what").contains("pkg install -f")) inReport = true;
@@ -559,7 +559,7 @@ public class UpdaterRobustnessE2ETest {
         sh("rm -f " + REPO_CONF + "; rm -rf /var/db/pkg/repos/robustprobe " + DIR);
         if (Files.exists(M7.resolve("created-repos-dir"))) sh("rmdir " + Path.of(REPO_CONF).getParent());
         removeOwnBootEnvironments(Files.readString(M7.resolve("boot-environments-before")));
-        UpdateManager.refreshLockTrace();
+        PackageLocks.refreshLockTrace();
         check("M7 at the end: the same packages as before",
                 sh("pkg query %n-%v | sort | sha256").equals(Files.readString(M7.resolve("packages-before"))));
         check("M7 at the end: the same protected packages",
@@ -584,15 +584,15 @@ public class UpdaterRobustnessE2ETest {
                 System.out.println("child finished: " + (job == null ? "null" : job.optString("status")));
             }
             case "run-unprotected" -> {
-                JSONObject st = UpdateManager.updatesStatus();
-                JSONObject start = UpdateManager.startUnlockedPackagesUpdate(st.optString("signature"));
+                JSONObject st = PackageOverview.updatesStatus();
+                JSONObject start = PackageMaintenance.startUnlockedPackagesUpdate(st.optString("signature"));
                 System.out.println("child started: " + start);
                 String id = start.optString("jobId");
                 if (!id.isEmpty()) System.out.println("child finished: " + waitJob(id).optString("status"));
             }
-            case "restore" -> System.out.println(UpdateManager.restoreLocksAfterCrash());
+            case "restore" -> System.out.println(LockRecovery.restoreLocksAfterCrash());
             case "restore-and-stay" -> {
-                System.out.println(UpdateManager.restoreLocksAfterCrash());
+                System.out.println(LockRecovery.restoreLocksAfterCrash());
                 long until = System.currentTimeMillis() + Long.parseLong(args[1]) * 1000;
                 while (PackageQueue.statePresent() && System.currentTimeMillis() < until) Thread.sleep(1000);
                 if (!PackageQueue.statePresent()) System.out.println("PROTECTED AGAIN IN THE BACKGROUND");
@@ -606,7 +606,7 @@ public class UpdaterRobustnessE2ETest {
                 sh("bectl create " + n);
                 try {
                     String origin = "", explain = "";
-                    JSONArray envs = UpdateManager.bootEnvironments().optJSONArray("environments");
+                    JSONArray envs = BootEnvironments.bootEnvironments().optJSONArray("environments");
                     for (int i = 0; envs != null && i < envs.length(); i++)
                         if (n.equals(envs.getJSONObject(i).optString("name"))) {
                             origin = envs.getJSONObject(i).optString("origin");
@@ -639,12 +639,12 @@ public class UpdaterRobustnessE2ETest {
     }
 
     static JSONObject guided() throws Exception {
-        JSONObject pf = UpdateManager.packagePreflight(PKG);
+        JSONObject pf = GuidedUpdate.packagePreflight(PKG);
         if (!pf.optBoolean("canProceed")) {
             check("the preflight lets it start (" + firstProblem(pf) + ")", false);
             return null;
         }
-        JSONObject start = UpdateManager.startGuidedUpdate(PKG, pf.optString("signature"));
+        JSONObject start = GuidedUpdate.startGuidedUpdate(PKG, pf.optString("signature"));
         String id = start.optString("jobId");
         if (id.isEmpty()) { System.out.println("  the job does not start: " + start); return start; }
         System.out.println("  job " + id + " started");

@@ -64,7 +64,7 @@ public class InterruptionReportTest {
             check("the report text contains it", flat.contains("mail may be stopped") && flat.contains("bectl activate reinstall-before-2026-11-06-120000"));
 
             if ("yes".equals(System.getProperty("e2e.vm"))) {
-                JSONArray toDo = UpdateManager.reportData(false).optJSONArray("toDo");
+                JSONArray toDo = UpdatesReport.reportData(false).optJSONArray("toDo");
                 boolean found = false;
                 for (int i = 0; toDo != null && i < toDo.length(); i++)
                     found |= toDo.getJSONObject(i).optInt("urgency", 9) == 0

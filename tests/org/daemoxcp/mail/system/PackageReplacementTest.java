@@ -122,50 +122,50 @@ public class PackageReplacementTest {
         JSONObject safe = plan(change("install", "lmdb0", "", "0.9.35"), change("upgrade", "postfix-mysql", "3.11.7_1,1", "3.11.7_3,1"),
                 change("remove", "lmdb", "1.0.2,1", ""));
         safe.put("replacements", new JSONArray().put(new JSONObject().put("name", "lmdb").put("version", "1.0.2,1").put("safe", true)));
-        check("a harmless replacement passes on its own", UpdateManager.destructivePlanReason(safe) == null
-                && UpdateManager.removalsRefused(safe).isEmpty());
+        check("a harmless replacement passes on its own", SignedPlans.destructivePlanReason(safe) == null
+                && SignedPlans.removalsRefused(safe).isEmpty());
 
         JSONObject unsafe = new JSONObject(safe.toString());
         unsafe.getJSONArray("replacements").getJSONObject(0).put("safe", false);
-        String reason = UpdateManager.destructivePlanReason(unsafe);
+        String reason = SignedPlans.destructivePlanReason(unsafe);
         check("a removal that is not harmless stops, and the reason names it", reason != null && reason.contains("lmdb 1.0.2,1")
-                && UpdateManager.removalsRefused(unsafe).equals(List.of("lmdb 1.0.2,1")));
+                && SignedPlans.removalsRefused(unsafe).equals(List.of("lmdb 1.0.2,1")));
         JSONObject stale = new JSONObject(unsafe.toString());
         stale.getJSONArray("replacements").getJSONObject(0).put("confirmable", true);
         check("  and a \"confirmable\" left in a verdict (an old one, or built by hand) changes nothing",
-                UpdateManager.destructivePlanReason(stale) != null && UpdateManager.removalsRefused(stale).equals(List.of("lmdb 1.0.2,1")));
+                SignedPlans.destructivePlanReason(stale) != null && SignedPlans.removalsRefused(stale).equals(List.of("lmdb 1.0.2,1")));
 
         JSONObject unjudged = plan(change("remove", "lmdb", "1.0.2,1", ""));
-        check("a removal without a verdict stops (as it always did)", UpdateManager.destructivePlanReason(unjudged) != null
-                && UpdateManager.removalsRefused(unjudged).equals(List.of("lmdb 1.0.2,1")));
+        check("a removal without a verdict stops (as it always did)", SignedPlans.destructivePlanReason(unjudged) != null
+                && SignedPlans.removalsRefused(unjudged).equals(List.of("lmdb 1.0.2,1")));
 
         JSONObject down = plan(change("downgrade", "redis", "8.10.2", "8.9.0"));
-        check("a downgrade stops", UpdateManager.destructivePlanReason(down) != null);
+        check("a downgrade stops", SignedPlans.destructivePlanReason(down) != null);
 
         JSONObject two = plan(change("remove", "fakelib", "1.0", ""), change("remove", "fakeother", "1.0", ""));
         two.put("replacements", new JSONArray()
                 .put(new JSONObject().put("name", "fakelib").put("version", "1.0").put("safe", true))
                 .put(new JSONObject().put("name", "fakeother").put("version", "1.0").put("safe", false)));
         check("two removals, one harmless and one not: it stops, and names only the other",
-                UpdateManager.removalsRefused(two).equals(List.of("fakeother 1.0"))
-                        && UpdateManager.destructivePlanReason(two).contains("fakeother 1.0")
-                        && !UpdateManager.destructivePlanReason(two).contains("fakelib 1.0"));
+                SignedPlans.removalsRefused(two).equals(List.of("fakeother 1.0"))
+                        && SignedPlans.destructivePlanReason(two).contains("fakeother 1.0")
+                        && !SignedPlans.destructivePlanReason(two).contains("fakelib 1.0"));
 
         System.out.println("\n== The plan grown after the download ==");
         JSONObject approved = plan(change("install", "lmdb0", "", "0.9.35"), change("upgrade", "postfix-mysql", "3.11.7_1,1", "3.11.7_3,1"));
         JSONObject grown = plan(change("install", "lmdb0", "", "0.9.35"), change("upgrade", "postfix-mysql", "3.11.7_1,1", "3.11.7_3,1"),
                 change("remove", "lmdb", "1.0.2,1", ""));
         check("grown by a removal: the removal is the only extra thing",
-                List.of("lmdb 1.0.2,1").equals(UpdateManager.onlyAddedRemovals(approved, grown)));
+                List.of("lmdb 1.0.2,1").equals(SignedPlans.onlyAddedRemovals(approved, grown)));
         check("grown by an upgrade too: it is not only a removal",
-                UpdateManager.onlyAddedRemovals(approved, plan(change("install", "lmdb0", "", "0.9.35"),
+                SignedPlans.onlyAddedRemovals(approved, plan(change("install", "lmdb0", "", "0.9.35"),
                         change("upgrade", "postfix-mysql", "3.11.7_1,1", "3.11.7_3,1"), change("remove", "lmdb", "1.0.2,1", ""),
                         change("upgrade", "icu", "76.1,1", "77.1,1"))) == null);
         check("a version different from the approved one: it is not only a removal",
-                UpdateManager.onlyAddedRemovals(approved, plan(change("install", "lmdb0", "", "0.9.36"),
+                SignedPlans.onlyAddedRemovals(approved, plan(change("install", "lmdb0", "", "0.9.36"),
                         change("upgrade", "postfix-mysql", "3.11.7_1,1", "3.11.7_3,1"), change("remove", "lmdb", "1.0.2,1", ""))) == null);
         check("an approved change gone: it is not only a removal",
-                UpdateManager.onlyAddedRemovals(approved, plan(change("remove", "lmdb", "1.0.2,1", ""))) == null);
+                SignedPlans.onlyAddedRemovals(approved, plan(change("remove", "lmdb", "1.0.2,1", ""))) == null);
 
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " CHECKS FAILED");
         if (failures > 0) System.exit(1);

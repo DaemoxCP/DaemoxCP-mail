@@ -18,15 +18,15 @@ public class RestartServicesTest {
     private static int failures = 0;
 
     public static void main(String[] args) {
-        List<String> clamav = UpdateManager.servicesToRestart("clamav");
+        List<String> clamav = PackageFamilies.servicesToRestart("clamav");
         check("clamav: clamd restarts " + clamav, clamav.contains("clamav_clamd"));
         check("clamav: and freshclam too", clamav.contains("clamav_freshclam"));
         check("clamav: once each", clamav.stream().distinct().count() == clamav.size());
-        check("nginx: only nginx " + UpdateManager.servicesToRestart("nginx"),
-                UpdateManager.servicesToRestart("nginx").contains("nginx")
-                && !UpdateManager.servicesToRestart("nginx").contains("clamav_freshclam"));
+        check("nginx: only nginx " + PackageFamilies.servicesToRestart("nginx"),
+                PackageFamilies.servicesToRestart("nginx").contains("nginx")
+                && !PackageFamilies.servicesToRestart("nginx").contains("clamav_freshclam"));
         check("a package that runs nothing: no direct service",
-                !UpdateManager.servicesToRestart("xorgproto").contains("clamav_clamd"));
+                !PackageFamilies.servicesToRestart("xorgproto").contains("clamav_clamd"));
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " CHECKS FAILED");
         if (failures > 0) System.exit(1);
     }

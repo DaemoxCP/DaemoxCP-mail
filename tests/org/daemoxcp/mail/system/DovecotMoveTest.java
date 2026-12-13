@@ -79,29 +79,29 @@ public class DovecotMoveTest {
         check("the script asks pkg for the 2.4 port (mail/dovecot24) too", fragment.contains("%o = \"mail/dovecot24\""));
         check("  and for 2.4's Pigeonhole, or ManageSieve would be dropped on 2.4", fragment.contains("'dovecot24-pigeonhole*'"));
         check("Diagnostics looks for 2.3's single-letter variables outside comments only (2.4's own file explains %d in one)",
-                UpdateManager.SINGLE_LETTER_VARS.startsWith("^[^#]*") && UpdateManager.outsideComments("imap[-_]zlib").equals("^[^#]*(imap[-_]zlib)")
-                && UpdateManager.outsideComments("^[[:space:]]*ssl_dh").equals("^[[:space:]]*ssl_dh"));
-        check("  with grep, as it runs: a comment with %d is not found, a 2.3 line is, a 2.4 line is not", grepFinds(UpdateManager.SINGLE_LETTER_VARS,
+                CompatibilityChecks.SINGLE_LETTER_VARS.startsWith("^[^#]*") && CompatibilityChecks.outsideComments("imap[-_]zlib").equals("^[^#]*(imap[-_]zlib)")
+                && CompatibilityChecks.outsideComments("^[[:space:]]*ssl_dh").equals("^[[:space:]]*ssl_dh"));
+        check("  with grep, as it runs: a comment with %d is not found, a 2.3 line is, a 2.4 line is not", grepFinds(CompatibilityChecks.SINGLE_LETTER_VARS,
                 "# %d -> %{user | domain}\nmail_path = /var/vmail/%{user | domain}/%{user | username}\n") == false
-                && grepFinds(UpdateManager.SINGLE_LETTER_VARS, "mail_location = maildir:/var/vmail/%d/%n\n"));
+                && grepFinds(CompatibilityChecks.SINGLE_LETTER_VARS, "mail_location = maildir:/var/vmail/%d/%n\n"));
     }
 
     static void packages() {
         System.out.println("\n== 2. What is installed, and what replaces it ==");
-        var m = UpdateManager.dovecotPackages("databases/mysql84-client mysql84-client 8.4.13\n"
+        var m = Dovecot24Move.dovecotPackages("databases/mysql84-client mysql84-client 8.4.13\n"
                 + "mail/dovecot dovecot-mysql 2.3.21.1_3\nmail/dovecot-pigeonhole dovecot-pigeonhole-mysql 0.5.21.1_1\n"
                 + "mail/dovecot-fts-xapian dovecot-fts-xapian 1.9\nmail/postfix postfix-mysql 3.11.7\n");
         check("by origin: the 2.3 server and its Pigeonhole, nothing else (" + m.keySet() + ")",
                 m.keySet().equals(Set.of("mail/dovecot", "mail/dovecot-pigeonhole")) && m.get("mail/dovecot")[0].equals("dovecot-mysql")
                 && m.get("mail/dovecot-pigeonhole")[1].equals("0.5.21.1_1"));
-        var m24 = UpdateManager.dovecotPackages("mail/dovecot24 dovecot24-mysql 2.4.5_2\nmail/dovecot24-pigeonhole dovecot24-pigeonhole-mysql 2.4.5\n");
+        var m24 = Dovecot24Move.dovecotPackages("mail/dovecot24 dovecot24-mysql 2.4.5_2\nmail/dovecot24-pigeonhole dovecot24-pigeonhole-mysql 2.4.5\n");
         check("  and the 2.4 ones", m24.keySet().equals(Set.of("mail/dovecot24", "mail/dovecot24-pigeonhole")));
         check("dovecot-mysql + dovecot-pigeonhole-mysql -> dovecot24-mysql + dovecot24-pigeonhole-mysql",
-                List.of("dovecot24-mysql", "dovecot24-pigeonhole-mysql").equals(UpdateManager.dovecot24Targets("dovecot-mysql", "dovecot-pigeonhole-mysql")));
-        check("  without Pigeonhole, without Pigeonhole", List.of("dovecot24-mysql").equals(UpdateManager.dovecot24Targets("dovecot-mysql", "")));
+                List.of("dovecot24-mysql", "dovecot24-pigeonhole-mysql").equals(Dovecot24Move.dovecot24Targets("dovecot-mysql", "dovecot-pigeonhole-mysql")));
+        check("  without Pigeonhole, without Pigeonhole", List.of("dovecot24-mysql").equals(Dovecot24Move.dovecot24Targets("dovecot-mysql", "")));
         // On the VM, 09/11/2026: dovecot24-mysql wants mysql84-client 8.4.13, the one installed and protected; with the
         // lock, pkg's plan installed mysql267-client next to it.
-        List<String> asTheyAre = UpdateManager.dependenciesAsTheyAre("mysql84-client 8.4.13\nlua54 5.4.8\nzstd 1.5.7_2\nperl5 5.42.4\n",
+        List<String> asTheyAre = Dovecot24Move.dependenciesAsTheyAre("mysql84-client 8.4.13\nlua54 5.4.8\nzstd 1.5.7_2\nperl5 5.42.4\n",
                 Set.of("mysql84-client", "perl5", "postfix-mysql"), java.util.Map.of("mysql84-client", "8.4.13", "lua54", "5.4.8", "perl5", "5.42.3"));
         check("the protected dependencies the new package wants exactly as they are: unlocked for pkg (" + asTheyAre + ")",
                 asTheyAre.equals(List.of("mysql84-client")));
@@ -109,11 +109,11 @@ public class DovecotMoveTest {
                 .put(new org.json.JSONObject().put("type", "install").put("name", "dovecot24-mysql").put("to", "2.4.5_2"))
                 .put(new org.json.JSONObject().put("type", "install").put("name", "mysql267-client").put("to", "26.7.0")));
         check("a plan that puts another MySQL client next to the installed one: named, so the preflight stops it",
-                UpdateManager.otherMysqlInPlan(plan, Set.of("mysql84-client", "mysql84-server", "dovecot-mysql")).equals(List.of("mysql267-client 26.7.0"))
-                && UpdateManager.otherMysqlInPlan(plan, Set.of("dovecot-mysql")).isEmpty());
+                Dovecot24Move.otherMysqlInPlan(plan, Set.of("mysql84-client", "mysql84-server", "dovecot-mysql")).equals(List.of("mysql267-client 26.7.0"))
+                && Dovecot24Move.otherMysqlInPlan(plan, Set.of("dovecot-mysql")).isEmpty());
         check("  another flavor, or a Pigeonhole of another flavor: refused",
-                UpdateManager.dovecot24Targets("dovecot-pgsql", "") == null && UpdateManager.dovecot24Targets("dovecot", "") == null
-                && UpdateManager.dovecot24Targets("dovecot-mysql", "dovecot-pigeonhole") == null && UpdateManager.dovecot24Targets(null, null) == null);
+                Dovecot24Move.dovecot24Targets("dovecot-pgsql", "") == null && Dovecot24Move.dovecot24Targets("dovecot", "") == null
+                && Dovecot24Move.dovecot24Targets("dovecot-mysql", "dovecot-pigeonhole") == null && Dovecot24Move.dovecot24Targets(null, null) == null);
     }
 
     static void lmtpTarget() {

@@ -130,7 +130,7 @@ public class RspamdBackendsE2ETest {
         check("  `nobody` refused both ways", !nobodyRedis());
         check("  rspamd in the group redis, scanning, on the socket", RspamdUser.members("redis").contains("rspamd")
                 && RspamdUser.scan() != null && RedisSocket.real().rspamdOnSocket());
-        String after = sh(UpdateManager.testAfterOf("redis")[1]);
+        String after = sh(ServiceChecks.testAfterOf("redis")[1]);
         check("  the update's data check reads a number (" + after + ")", after.matches("[1-9][0-9]*"));
         r = RedisSocket.run(RedisSocket.real(), RedisSocket.REDIS_CONF, RedisSocket.RSPAMD_REDIS);
         check("  a second run: NOTHING", r.outcome() == RedisSocket.Outcome.NOTHING);

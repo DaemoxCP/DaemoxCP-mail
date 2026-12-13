@@ -35,13 +35,13 @@ public class LockTraceTest {
         // ===== 1. The note's text says everything that is needed =====
         List<String> three = List.of("dovecot", "nginx", "postfix-mysql");
         String when = "2026-10-23T01:00:00Z";
-        String note = UpdateManager.lockNoteText(three, when, "en");
+        String note = PackageLocks.lockNoteText(three, when, "en");
         // The paragraphs are wrapped into "# " lines: joined back, a sentence reads whole.
         String flat = flat(note);
         check("the note lists the locked packages",
              note.contains("dovecot") && note.contains("nginx") && note.contains("postfix-mysql"));
         check("it says when it was written, in UTC", note.contains(when) && note.contains("UTC"));
-        check("it says the exact command that frees them", note.contains(UpdateManager.UNLOCK_ALL_COMMAND));
+        check("it says the exact command that frees them", note.contains(PackageLocks.UNLOCK_ALL_COMMAND));
         check("it says a locked package does not get the security fixes", flat.contains("security fixes"));
         check("it says pkg upgrade skips them exiting with code 0", flat.contains("exiting with code 0"));
         check("it points to the panel to update them", flat.contains("from the panel, Updates page"));
@@ -51,18 +51,18 @@ public class LockTraceTest {
 
         // A note without packages must not look like an empty list by mistake.
         check("with no locked package it says so",
-             UpdateManager.lockNoteText(List.of(), when, "en").contains("(no locked package)"));
+             PackageLocks.lockNoteText(List.of(), when, "en").contains("(no locked package)"));
 
         // The file on the machine is in English, like every comment the panel writes there, whoever triggered the
         // writing: also inside a request in Italian, the panel's source language.
-        String onTheMachine = UpdateManager.lockNoteText(three, when);
+        String onTheMachine = PackageLocks.lockNoteText(three, when);
         I18n.setCurrent(I18n.SOURCE_LANGUAGE);
-        boolean sameInsideAnItalianRequest = UpdateManager.lockNoteText(three, when).equals(onTheMachine);
+        boolean sameInsideAnItalianRequest = PackageLocks.lockNoteText(three, when).equals(onTheMachine);
         I18n.clearCurrent();
         check("the note on the machine is in English, even inside a request in Italian",
              onTheMachine.equals(note) && sameInsideAnItalianRequest);
         // The Italian translation stays in it.json, whole: read by key, it is not the text written on the machine.
-        String italian = UpdateManager.lockNoteText(three, when, I18n.SOURCE_LANGUAGE);
+        String italian = PackageLocks.lockNoteText(three, when, I18n.SOURCE_LANGUAGE);
         boolean allTexts = true;
         for (String k : List.of("title", "why", "how", "warning", "single", "state"))
             allTexts &= flat(italian).contains(I18n.t(I18n.SOURCE_LANGUAGE, "server.lockNote." + k).replaceAll("\\s+", " "))
@@ -72,23 +72,23 @@ public class LockTraceTest {
         // Outside the comments only the package names: that is what a reader of the list takes.
         boolean format = true;
         for (String lang : I18n.LANGUAGES)
-            for (String line : UpdateManager.lockNoteText(three, when, lang).split("\n", -1))
+            for (String line : PackageLocks.lockNoteText(three, when, lang).split("\n", -1))
                 format &= (line.isEmpty() || line.startsWith("#") || three.contains(line)) && line.length() <= 84;
         check("in both languages: comment lines of at most 84 columns, and the package names", format);
 
         // ===== 2. The writing: atomic, and it does not fall behind =====
         Path d = Files.createTempDirectory("lock-note-test");
         Path f = d.resolve("locked-packages.txt");
-        Path original = UpdateManager.lockNotePath;
-        UpdateManager.lockNotePath = f;
+        Path original = PackageLocks.lockNotePath;
+        PackageLocks.lockNotePath = f;
         try {
             if (!hasPkg()) {
                 skip("writing the note: pkg is not on this machine");
             } else {
-                UpdateManager.writeLockNote();
+                PackageLocks.writeLockNote();
                 // How many packages OF THE STACK are locked: it is the count packagesStatus makes,
                 // that is exactly what the note must list.
-                JSONObject state = UpdateManager.packagesStatus();
+                JSONObject state = PackageOverview.packagesStatus();
                 int lockedCount = state.optInt("lockedCount");
                 java.util.List<String> reallyLocked = new java.util.ArrayList<>();
                 org.json.JSONArray lines = state.getJSONArray("packages");
@@ -104,13 +104,13 @@ public class LockTraceTest {
                     final String text = written;
                     check("and it contains the really locked packages ("
                          + reallyLocked.size() + ")", reallyLocked.stream().allMatch(text::contains));
-                    check("and the command to free them", written.contains(UpdateManager.UNLOCK_ALL_COMMAND));
+                    check("and the command to free them", written.contains(PackageLocks.UNLOCK_ALL_COMMAND));
                     check("no temporary file left behind",
                          !Files.exists(f.resolveSibling(f.getFileName() + ".tmp")));
                 }
             }
         } finally {
-            UpdateManager.lockNotePath = original;
+            PackageLocks.lockNotePath = original;
             try { Files.deleteIfExists(f); Files.deleteIfExists(d); } catch (Exception ignored) { }
         }
 
@@ -119,23 +119,23 @@ public class LockTraceTest {
             skip("the warning about the locks that stay: pkg is not on this machine");
             skip("the warning in the removal of the automatic start: pkg is not there");
         } else {
-            String warning = UpdateManager.locksStayWarning();
-            int howMany = UpdateManager.packagesStatus().optInt("lockedCount");
+            String warning = PackageLocks.locksStayWarning();
+            int howMany = PackageOverview.packagesStatus().optInt("lockedCount");
             if (howMany == 0) {
                 check("without locks nothing is warned about", warning.isEmpty());
                 skip("the warning's content: on this machine there is no lock");
             } else {
                 check("the warning is there when there are locks", !warning.isEmpty());
                 check("  it says how many there are", warning.contains(String.valueOf(howMany)));
-                check("  it says the command that frees them", warning.contains(UpdateManager.UNLOCK_ALL_COMMAND));
-                check("  and where the why is written", warning.contains(UpdateManager.LOCK_NOTE));
+                check("  it says the command that frees them", warning.contains(PackageLocks.UNLOCK_ALL_COMMAND));
+                check("  and where the why is written", warning.contains(PackageLocks.LOCK_NOTE));
 
                 // The removal of the automatic start repeats it: it is the moment when the question
                 // "and the locks?" comes up by itself. Read only (execute = false).
-                JSONObject rc = UpdateManager.removePanelRcScript(false);
+                JSONObject rc = PanelBootStart.removePanelRcScript(false);
                 check("the removal of the automatic start warns about the locks",
-                     rc.optString("note").contains(UpdateManager.UNLOCK_ALL_COMMAND)
-                     || rc.optString("locksStay").contains(UpdateManager.UNLOCK_ALL_COMMAND));
+                     rc.optString("note").contains(PackageLocks.UNLOCK_ALL_COMMAND)
+                     || rc.optString("locksStay").contains(PackageLocks.UNLOCK_ALL_COMMAND));
                 check("  and it executed nothing", !rc.optBoolean("executed", false));
             }
         }
@@ -145,12 +145,12 @@ public class LockTraceTest {
         // in this project a quote inside a text has already gone through a here-document intact to
         // break further on.
         check("a non-conforming name produces no command",
-             UpdateManager.markCommand("ngi nx; rm -rf /") == null);
-        String cmd = UpdateManager.markCommand("nginx");
+             PackageLocks.markCommand("ngi nx; rm -rf /") == null);
+        String cmd = PackageLocks.markCommand("nginx");
         check("the command names the key and the package",
-             cmd != null && cmd.contains(UpdateManager.MARK_KEY) && cmd.contains(" nginx "));
+             cmd != null && cmd.contains(PackageLocks.MARK_KEY) && cmd.contains(" nginx "));
         check("  and points to the note and to the unlock command",
-             cmd != null && cmd.contains(UpdateManager.LOCK_NOTE) && cmd.contains(UpdateManager.UNLOCK_ALL_COMMAND));
+             cmd != null && cmd.contains(PackageLocks.LOCK_NOTE) && cmd.contains(PackageLocks.UNLOCK_ALL_COMMAND));
 
         if (!hasPkg()) {
             skip("the annotation on real pkg: pkg is not on this machine");
@@ -160,19 +160,19 @@ public class LockTraceTest {
                 skip("the annotation on real pkg: no package installed");
             } else {
                 boolean executed = org.daemoxcp.mail.util.Shell.runShell(java.time.Duration.ofSeconds(30),
-                        UpdateManager.markCommand(target)).success();
+                        PackageLocks.markCommand(target)).success();
                 String readBack = org.daemoxcp.mail.util.Shell.runShell(java.time.Duration.ofSeconds(30),
                         "pkg info -A " + target).output();
                 // It is put back as it was, whatever the outcome.
                 org.daemoxcp.mail.util.Shell.runShell(java.time.Duration.ofSeconds(30),
-                        "pkg annotate -y -D " + target + " " + UpdateManager.MARK_KEY);
+                        "pkg annotate -y -D " + target + " " + PackageLocks.MARK_KEY);
                 check("the annotation command is run by pkg on " + target, executed);
-                check("  and pkg info -A shows it", readBack.contains(UpdateManager.MARK_KEY));
-                check("  with the pointer to the note", readBack.contains(UpdateManager.LOCK_NOTE));
+                check("  and pkg info -A shows it", readBack.contains(PackageLocks.MARK_KEY));
+                check("  with the pointer to the note", readBack.contains(PackageLocks.LOCK_NOTE));
                 String after = org.daemoxcp.mail.util.Shell.runShell(java.time.Duration.ofSeconds(30),
                         "pkg info -A " + target).output();
                 check("  and it can be removed, so the test leaves no trace",
-                     !after.contains(UpdateManager.MARK_KEY));
+                     !after.contains(PackageLocks.MARK_KEY));
             }
         }
 

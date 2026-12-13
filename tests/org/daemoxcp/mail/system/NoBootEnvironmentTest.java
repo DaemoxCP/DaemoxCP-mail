@@ -71,7 +71,7 @@ public class NoBootEnvironmentTest {
         check("going back: no way back", ReinstallReturn.latest().isEmpty());
         JSONObject r = ReinstallReturn.goBack("reinstall-before-2026-11-06-120000", log::add);
         check("and any name is refused", !r.optBoolean("success") && r.optString("error").contains("not there any more"));
-        JSONObject be = UpdateManager.bootEnvironments();
+        JSONObject be = BootEnvironments.bootEnvironments();
         check("the card says there are no boot environments", !be.optBoolean("success") && !be.optString("error").isEmpty());
         System.out.println(failed == 0 ? "\nAll checks passed." : "\n" + failed + " checks FAILED.");
         System.exit(failed == 0 ? 0 : 1);

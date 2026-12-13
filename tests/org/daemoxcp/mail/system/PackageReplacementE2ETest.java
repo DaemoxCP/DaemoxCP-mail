@@ -86,7 +86,7 @@ public class PackageReplacementE2ETest {
             sh("rm -f " + REPO_CONF + "; rm -rf /var/db/pkg/repos/" + REPO + "; rm -f /var/cache/pkg/fake*");
             if (createdReposDir) sh("rmdir " + Path.of(REPO_CONF).getParent());
             sh("[ -f " + WORK + "/nginx.pid ] && kill $(cat " + WORK + "/nginx.pid); sleep 1; rm -rf " + WORK);
-            UpdateManager.refreshLockTrace();
+            PackageLocks.refreshLockTrace();
             check("at the end: the same boot environments as before",
                     sh("bectl list -H 2>/dev/null | cut -f1 | sort").equals(bootEnvironmentsBefore));
             check("at the end: the same packages as before, at the same versions",
@@ -214,7 +214,7 @@ public class PackageReplacementE2ETest {
         String before = sh("pkg query %n-%v | sort");
         JSONObject pf = preview("guided");
         check("started all the same: the card does not let it start", !pf.optBoolean("canProceed"));
-        JSONObject start = UpdateManager.startGuidedUpdate("fakeapp", pf.optString("signature"));
+        JSONObject start = GuidedUpdate.startGuidedUpdate("fakeapp", pf.optString("signature"));
         String id = start.optString("jobId");
         long deadline = System.currentTimeMillis() + 600_000;
         while (!id.isEmpty() && PackageQueue.holder() != null && System.currentTimeMillis() < deadline) Thread.sleep(1000);
@@ -263,9 +263,9 @@ public class PackageReplacementE2ETest {
     /** The preview of the job's card. */
     static JSONObject preview(String flow) {
         return switch (flow) {
-            case "guided" -> UpdateManager.packagePreflight("fakeapp");
-            case "unprotected" -> UpdateManager.updatesStatus();
-            default -> UpdateManager.maintenancePreview();
+            case "guided" -> GuidedUpdate.packagePreflight("fakeapp");
+            case "unprotected" -> PackageOverview.updatesStatus();
+            default -> PackageOverview.maintenancePreview();
         };
     }
 
@@ -287,9 +287,9 @@ public class PackageReplacementE2ETest {
         }
         String signature = pv.optString("signature");
         JSONObject start = switch (flow) {
-            case "guided" -> UpdateManager.startGuidedUpdate("fakeapp", signature);
-            case "unprotected" -> UpdateManager.startUnlockedPackagesUpdate(signature);
-            default -> UpdateManager.startMaintenance(signature);
+            case "guided" -> GuidedUpdate.startGuidedUpdate("fakeapp", signature);
+            case "unprotected" -> PackageMaintenance.startUnlockedPackagesUpdate(signature);
+            default -> PackageMaintenance.startMaintenance(signature);
         };
         String id = start.optString("jobId");
         if (id.isEmpty()) { check(flow + ": the job starts (" + start + ")", false); return null; }

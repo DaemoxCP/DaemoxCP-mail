@@ -23,6 +23,32 @@ import org.daemoxcp.mail.security.DnsRecordsGenerator;
 import org.daemoxcp.mail.security.Fail2banManager;
 import org.daemoxcp.mail.security.AuthStore;
 import org.daemoxcp.mail.system.UpdateManager;
+import org.daemoxcp.mail.system.BootEnvironments;
+import org.daemoxcp.mail.system.BranchChange;
+import org.daemoxcp.mail.system.CompatibilityChecks;
+import org.daemoxcp.mail.system.ConfigJobs;
+import org.daemoxcp.mail.system.Dovecot24Move;
+import org.daemoxcp.mail.system.EverythingUpdate;
+import org.daemoxcp.mail.system.ForeignClientCleanup;
+import org.daemoxcp.mail.system.FreebsdPatches;
+import org.daemoxcp.mail.system.FreebsdRelease;
+import org.daemoxcp.mail.system.GuidedUpdate;
+import org.daemoxcp.mail.system.JavaUpdate;
+import org.daemoxcp.mail.system.Mysql84Move;
+import org.daemoxcp.mail.system.PackageLocks;
+import org.daemoxcp.mail.system.PackageMaintenance;
+import org.daemoxcp.mail.system.PackageOverview;
+import org.daemoxcp.mail.system.PackageRemoval;
+import org.daemoxcp.mail.system.PanelBootStart;
+import org.daemoxcp.mail.system.PanelUsage;
+import org.daemoxcp.mail.system.PythonTransition;
+import org.daemoxcp.mail.system.Relinking;
+import org.daemoxcp.mail.system.RoundcubeDiagnostics;
+import org.daemoxcp.mail.system.RoundcubeUpdate;
+import org.daemoxcp.mail.system.RspamdCacheCleanup;
+import org.daemoxcp.mail.system.ServerReboot;
+import org.daemoxcp.mail.system.SystemChecks;
+import org.daemoxcp.mail.system.VersionJump;
 
 import javax.net.ssl.*;
 import java.io.*;
@@ -4298,7 +4324,7 @@ public class SSLMailServer {
                         // restart on its own after a reboot, steps 3 and 4 stay stuck. The
                         // card must be able to SAY so, not leave it to be discovered.
                         response.put("auto_start",
-                            UpdateManager.autoStart().optBoolean("active", false));
+                            PanelBootStart.autoStart().optBoolean("active", false));
                         putTs(response, "started_at", info.startedAt);
                         if (info.activatedAt != null) {
                             putTs(response, "activated_at", info.activatedAt);
@@ -4443,7 +4469,7 @@ public class SSLMailServer {
                         // said "linked account: <name>". A value read out of thin air depends
                         // on the order of two requests, and sooner or later that order changes.
                         response.put("auto_start",
-                            UpdateManager.autoStart().optBoolean("active", false));
+                            PanelBootStart.autoStart().optBoolean("active", false));
                         try {
                             response.put("cloudflare_configured",
                                 dkimManager.getRotationInfo(domainId) != null
@@ -7830,7 +7856,7 @@ public class SSLMailServer {
         if (!isAuthenticated(exchange)) { sendJsonError(exchange, 401, I18n.tr("server.unauthorized")); return; }
         try {
             if ("GET".equals(exchange.getRequestMethod())) {
-                sendJsonResponse(exchange, UpdateManager.packagesStatus());
+                sendJsonResponse(exchange, PackageOverview.packagesStatus());
                 return;
             }
             if (!"POST".equals(exchange.getRequestMethod())) {
@@ -7846,11 +7872,11 @@ public class SSLMailServer {
             JSONObject response;
 
             switch (action) {
-                case "packages_status" -> response = UpdateManager.packagesStatus();
-                case "packages_overview" -> response = UpdateManager.packagesOverview();
-                case "updates_status" -> response = UpdateManager.updatesStatus();
-                case "compatibility" -> response = UpdateManager.compatibilityReport();
-                case "dovecot_config_dump" -> response = UpdateManager.dumpDovecotConfig();
+                case "packages_status" -> response = PackageOverview.packagesStatus();
+                case "packages_overview" -> response = PackageOverview.packagesOverview();
+                case "updates_status" -> response = PackageOverview.updatesStatus();
+                case "compatibility" -> response = CompatibilityChecks.compatibilityReport();
+                case "dovecot_config_dump" -> response = CompatibilityChecks.dumpDovecotConfig();
                 case "dovecot_config_regen" -> {
                     // Rewrites only the configuration, without touching the packages. The
                     // confirmation typed by hand is there because the operation reloads a live service.
@@ -7858,23 +7884,23 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startDovecotRegeneration();
+                    response = ConfigJobs.startDovecotRegeneration();
                     logAudit("DOVECOT_CONFIG_REGEN", ip, response.optString("jobId", ""));
                 }
                 case "maintenance_preview" -> {
                     String now = org.daemoxcp.mail.system.PackageQueue.planNotNow();
                     response = now != null ? new JSONObject().put("success", false).put("error", now)
-                             : UpdateManager.maintenancePreview();
+                             : PackageOverview.maintenancePreview();
                 }
-                case "plan" -> response = UpdateManager.maintenancePlan();
-                case "mysql84_preflight" -> response = UpdateManager.mysql84Preflight();
-                case "dovecot24_preflight" -> response = UpdateManager.dovecot24Preflight();
-                case "broken_libs" -> response = UpdateManager.packagesWithMissingLibraries();
-                case "mysql_client_diag" -> response = UpdateManager.mysqlClientDiagnostics();
-                case "defaults_check" -> response = UpdateManager.defaultsConsistency();
-                case "branch_status" -> response = UpdateManager.branchStatus();
+                case "plan" -> response = PackageMaintenance.maintenancePlan();
+                case "mysql84_preflight" -> response = Mysql84Move.mysql84Preflight();
+                case "dovecot24_preflight" -> response = Dovecot24Move.dovecot24Preflight();
+                case "broken_libs" -> response = PackageRemoval.packagesWithMissingLibraries();
+                case "mysql_client_diag" -> response = PanelUsage.mysqlClientDiagnostics();
+                case "defaults_check" -> response = SystemChecks.defaultsConsistency();
+                case "branch_status" -> response = BranchChange.branchStatus();
                 case "package_turn" -> response = UpdateManager.packageTurn();
-                case "branch_preview" -> response = UpdateManager.branchPreview(req.optString("destination", ""));
+                case "branch_preview" -> response = BranchChange.branchPreview(req.optString("destination", ""));
                 case "branch_change" -> {
                     // The confirmation is the name of the branch typed by hand, and the fingerprint is the
                     // one of the preview: only what was seen gets changed.
@@ -7883,7 +7909,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.updates.typeBranch"));
                         break;
                     }
-                    response = UpdateManager.startBranchChange(target, req.optString("fingerprint", ""));
+                    response = BranchChange.startBranchChange(target, req.optString("fingerprint", ""));
                     logAudit("PKG_BRANCH_CHANGE", ip, "to " + target + (response.optBoolean("success")
                             ? " (started, job " + response.optString("jobId") + ")" : " (not started: " + response.optString("error") + ")"));
                 }
@@ -7896,13 +7922,13 @@ public class SSLMailServer {
                     response = org.daemoxcp.mail.system.ReleaseCheck.setEnabled(on);
                     logAudit(on ? "RELEASE_CHECK_ON" : "RELEASE_CHECK_OFF", ip, "daily check of " + org.daemoxcp.mail.system.ReleaseCheck.REPOSITORY + " releases");
                 }
-                case "system_report" -> response = UpdateManager.systemReport();
-                case "os_status" -> response = UpdateManager.operatingSystem();
-                case "reboot_preview" -> response = UpdateManager.restartServer(false, 1);
+                case "system_report" -> response = SystemChecks.systemReport();
+                case "os_status" -> response = SystemChecks.operatingSystem();
+                case "reboot_preview" -> response = ServerReboot.restartServer(false, 1);
                 // For the strip at the top of every page: is a restart needed? (finding 185)
-                case "reboot_state" -> response = UpdateManager.rebootState();
+                case "reboot_state" -> response = ServerReboot.rebootState();
                 case "reboot_cancel" -> {
-                    response = UpdateManager.cancelReboot();
+                    response = ServerReboot.cancelReboot();
                     logAudit("SERVER_REBOOT_CANCEL", ip, response.optString("pid", ""));
                 }
                 case "reboot_now" -> {
@@ -7911,10 +7937,10 @@ public class SSLMailServer {
                         break;
                     }
                     logAudit("SERVER_REBOOT", ip, "requested from the panel");
-                    response = UpdateManager.restartServer(true, req.optInt("minutes", 1));
+                    response = ServerReboot.restartServer(true, req.optInt("minutes", 1));
                 }
-                case "rc_state" -> response = UpdateManager.autoStart();
-                case "system_summary" -> response = UpdateManager.systemSummary();
+                case "rc_state" -> response = PanelBootStart.autoStart();
+                case "system_summary" -> response = SystemChecks.systemSummary();
                 // Cloudflare's addresses (CloudflareRanges): "cf_intervals" shows the list in use without the network,
                 // "cf_check" downloads the official lists and takes them if they pass the checks, as the daily check
                 // does; "panel_port_from" chooses where the panel's port is let in from (PfPolicy).
@@ -7951,33 +7977,33 @@ public class SSLMailServer {
                             ? "Cloudflare list confirmed in the provider firewall"
                             : "NOT confirmed: " + response.optString("error", "?"));
                 }
-                case "rc_remove_preview" -> response = UpdateManager.removePanelRcScript(false);
+                case "rc_remove_preview" -> response = PanelBootStart.removePanelRcScript(false);
                 case "rc_remove" -> {
                     if (!"REMOVE RC".equals(req.optString("confirm", ""))) {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.removePanelRcScript(true);
+                    response = PanelBootStart.removePanelRcScript(true);
                     logAudit("RC_REMOVE", ip, response.optBoolean("success")
                             ? "boot start removed" : "NOT removed: " + response.optString("error", "?"));
                 }
-                case "rc_preview" -> response = UpdateManager.panelRcScript(false);
+                case "rc_preview" -> response = PanelBootStart.panelRcScript(false);
                 case "rc_install" -> {
                     if (!"INSTALL RC".equals(req.optString("confirm", ""))) {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.panelRcScript(true);
+                    response = PanelBootStart.panelRcScript(true);
                     logAudit("RC_SCRIPT_INSTALL", ip, response.optString("path", ""));
                 }
-                case "os_upgrade_targets" -> response = UpdateManager.targetVersions();
-                case "os_upgrade_preflight" -> response = UpdateManager.systemUpgradePreflight(
+                case "os_upgrade_targets" -> response = FreebsdRelease.targetVersions();
+                case "os_upgrade_preflight" -> response = FreebsdRelease.systemUpgradePreflight(
                         req.optString("target", "15.1"));
-                case "os_upgrade_instructions" -> response = UpdateManager.systemUpgradeInstructions(
+                case "os_upgrade_instructions" -> response = FreebsdRelease.systemUpgradeInstructions(
                         req.optString("target", "15.1"));
-                case "os_upgrade_verify" -> response = UpdateManager.verifyAfterUpdate();
-                case "jump_state" -> response = UpdateManager.versionJumpStatus();
-                case "be_list" -> response = UpdateManager.bootEnvironments();
+                case "os_upgrade_verify" -> response = SystemChecks.verifyAfterUpdate();
+                case "jump_state" -> response = VersionJump.versionJumpStatus();
+                case "be_list" -> response = BootEnvironments.bootEnvironments();
                 // An interrupted package job: the warning, and closing it after checking.
                 case "interruption_status" -> response = org.daemoxcp.mail.system.PackageRecovery.status();
                 // Going back to the server as it was before a full reinstall (ReinstallReturn): the
@@ -7993,20 +8019,20 @@ public class SSLMailServer {
                     response.put("log", lines);
                     logAudit("REINSTALL_WAY_BACK", ip, (response.optBoolean("success") ? "activated " : "refused ")
                             + name + (response.optBoolean("success") ? ", " + response.optInt("merged") + " mail files merged" : ": " + response.optString("error")));
-                    if (response.optBoolean("success")) response.put("reboot", UpdateManager.restartServer(true, 1));
+                    if (response.optBoolean("success")) response.put("reboot", ServerReboot.restartServer(true, 1));
                 }
                 case "interruption_dismiss" -> {
                     response = org.daemoxcp.mail.system.PackageRecovery.dismiss();
                     logAudit("PKG_INTERRUPTION_CHECKED", ip, response.optBoolean("success")
                             ? "interrupted package job notice closed" : "close refused: packages still unprotected");
                 }
-                case "ssl_usage" -> response = UpdateManager.opensslUsage();
-                case "removal_candidates" -> response = UpdateManager.removalCandidates();
-                case "panel_uses" -> response = UpdateManager.panelUsage(req.optString("name", ""));
-                case "deep_scan" -> response = UpdateManager.deepAnalysis(req.optString("name", ""));
-                case "panel_env" -> response = UpdateManager.panelBootEnvironment();
-                case "dovecot24_preview" -> response = UpdateManager.dovecot24Preview();
-                case "rspamd_timeout" -> response = UpdateManager.rspamdTimeoutDiagnostics();
+                case "ssl_usage" -> response = PanelUsage.opensslUsage();
+                case "removal_candidates" -> response = PackageRemoval.removalCandidates();
+                case "panel_uses" -> response = PanelUsage.panelUsage(req.optString("name", ""));
+                case "deep_scan" -> response = PackageRemoval.deepAnalysis(req.optString("name", ""));
+                case "panel_env" -> response = BootEnvironments.panelBootEnvironment();
+                case "dovecot24_preview" -> response = Dovecot24Move.dovecot24Preview();
+                case "rspamd_timeout" -> response = CompatibilityChecks.rspamdTimeoutDiagnostics();
                 case "web_diagnosis" -> response = org.daemoxcp.mail.system.WebDiagnostics.state();
                 case "service_users" -> response = org.daemoxcp.mail.system.ServiceUsers.state();
                 case "web443_status" -> response = org.daemoxcp.mail.system.WebProtection.state();
@@ -8022,7 +8048,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startMtaStsActivation();
+                    response = ConfigJobs.startMtaStsActivation();
                     logAudit("MTASTS_ENABLE", ip, "started as job " + response.optString("jobId", ""));
                 }
                 case "web443_include" -> {
@@ -8075,7 +8101,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.raisePostfixCompatibilityLevel(req.optString("level", ""));
+                    response = CompatibilityChecks.raisePostfixCompatibilityLevel(req.optString("level", ""));
                     logAudit("POSTFIX_LEVEL", ip, req.optString("level", "")
                             + (response.optBoolean("success") ? " - done" : " - NOT done: "
                                + response.optString("error", "?")));
@@ -8085,7 +8111,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.removePackage(req.optString("name", ""));
+                    response = PackageRemoval.removePackage(req.optString("name", ""));
                     logAudit("PKG_REMOVE", ip, req.optString("name", "")
                             + (response.optBoolean("success") ? " - removed" : " - NOT removed: "
                                + response.optString("error", "?")));
@@ -8095,7 +8121,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.deleteBootEnvironment(req.optString("name", ""));
+                    response = BootEnvironments.deleteBootEnvironment(req.optString("name", ""));
                     logAudit("BE_DESTROY", ip, req.optString("name", "")
                             + (response.optBoolean("success") ? " - deleted"
                                : " - NOT deleted: " + response.optString("error", "?")));
@@ -8105,7 +8131,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startResumeVersionJump(req.optString("target", ""));
+                    response = VersionJump.startResumeVersionJump(req.optString("target", ""));
                     logAudit("RELEASE_JUMP_CONTINUE", ip, response.optString("jobId", ""));
                 }
                 case "jump_cancel" -> {
@@ -8113,7 +8139,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.cancelVersionJump();
+                    response = VersionJump.cancelVersionJump();
                     logAudit("RELEASE_JUMP_CANCELLED", ip, response.optBoolean("success") ? "cancelled" : "refused");
                 }
                 case "os_upgrade_prepare" -> {
@@ -8121,7 +8147,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startSystemPreparation(req.optString("target", "15.1"));
+                    response = FreebsdRelease.startSystemPreparation(req.optString("target", "15.1"));
                     logAudit("OS_UPGRADE_PREPARE", ip, req.optString("target", ""));
                 }
                 case "updates_search" -> {
@@ -8130,7 +8156,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startUpdatesSearch();
+                    response = FreebsdPatches.startUpdatesSearch();
                     logAudit("UPDATES_SEARCH", ip, response.optString("jobId", response.optString("error", "")));
                 }
                 case "os_patch_install" -> {
@@ -8139,7 +8165,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startOsPatchInstall();
+                    response = FreebsdPatches.startOsPatchInstall();
                     logAudit("OS_PATCH_INSTALL", ip, response.optString("jobId", response.optString("error", "")));
                 }
                 case "os_fetch" -> {
@@ -8147,17 +8173,17 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startSystemUpdateSearch();
+                    response = FreebsdPatches.startSystemUpdateSearch();
                     logAudit("OS_UPDATE_FETCH", ip, response.optString("jobId", ""));
                 }
-                case "python_preflight" -> response = UpdateManager.pythonPreflight();
-                case "python_leftovers" -> response = UpdateManager.pythonLeftovers(false);
+                case "python_preflight" -> response = PythonTransition.pythonPreflight();
+                case "python_leftovers" -> response = PythonTransition.pythonLeftovers(false);
                 case "python_leftovers_clean" -> {
                     if (!"CLEAN PYTHON".equals(req.optString("confirm", ""))) {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.pythonLeftovers(true);
+                    response = PythonTransition.pythonLeftovers(true);
                     logAudit("PYTHON_LEFTOVERS_CLEAN", ip, response.optString("removed", ""));
                 }
                 case "python_move" -> {
@@ -8165,28 +8191,28 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startPythonTransition(req.optString("signature", ""));
+                    response = PythonTransition.startPythonTransition(req.optString("signature", ""));
                     logAudit("PYTHON_MOVE_STARTED", ip, response.optString("jobId", ""));
                 }
-                case "java_preflight" -> response = UpdateManager.javaPreflight();
-                case "java_status" -> response = UpdateManager.javaUpdateStatus();
+                case "java_preflight" -> response = JavaUpdate.javaPreflight();
+                case "java_status" -> response = JavaUpdate.javaUpdateStatus();
                 case "java_update" -> {
                     if (!"UPGRADE JAVA".equals(req.optString("confirm", ""))) {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
                     logAudit("JAVA_UPDATE_STARTED", ip, "the panel will shut down");
-                    response = UpdateManager.startJavaUpdate(req.optString("signature", ""));
+                    response = JavaUpdate.startJavaUpdate(req.optString("signature", ""));
                 }
-                case "roundcube_preflight" -> response = UpdateManager.roundcubePreflight();
-                case "roundcube_diag" -> response = UpdateManager.roundcubeDiagnostics();
-                case "roundcube_nginx_preview" -> response = UpdateManager.repairNginxPathInfo(false);
+                case "roundcube_preflight" -> response = RoundcubeUpdate.roundcubePreflight();
+                case "roundcube_diag" -> response = RoundcubeDiagnostics.roundcubeDiagnostics();
+                case "roundcube_nginx_preview" -> response = RoundcubeDiagnostics.repairNginxPathInfo(false);
                 case "roundcube_nginx_fix" -> {
                     if (!"FIX NGINX".equals(req.optString("confirm", ""))) {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.repairNginxPathInfo(true);
+                    response = RoundcubeDiagnostics.repairNginxPathInfo(true);
                     logAudit("ROUNDCUBE_NGINX_FIX", ip, response.optString("backup", ""));
                 }
                 case "roundcube_update" -> {
@@ -8194,7 +8220,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startRoundcubeUpdate(req.optString("signature", ""));
+                    response = RoundcubeUpdate.startRoundcubeUpdate(req.optString("signature", ""));
                     logAudit("ROUNDCUBE_UPDATE_STARTED", ip, response.optString("jobId", ""));
                 }
                 case "clean_client" -> {
@@ -8202,7 +8228,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startForeignClientCleanup(
+                    response = ForeignClientCleanup.startForeignClientCleanup(
                             req.optString("foreign", ""), req.optString("correct", ""));
                     logAudit("MYSQL_CLIENT_CLEANUP", ip, req.optString("foreign", ""));
                 }
@@ -8211,7 +8237,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startRelinking();
+                    response = Relinking.startRelinking();
                     logAudit("RELINK_STARTED", ip, response.optString("jobId", ""));
                 }
                 case "rspamd_clean_cache" -> {
@@ -8221,7 +8247,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startRspamdCacheCleanup();
+                    response = RspamdCacheCleanup.startRspamdCacheCleanup();
                     logAudit("RSPAMD_CACHE_CLEANED", ip, response.optString("jobId", ""));
                 }
                 case "mysql84_migrate" -> {
@@ -8229,7 +8255,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startMysql84Migration(req.optString("signature", ""));
+                    response = Mysql84Move.startMysql84Migration(req.optString("signature", ""));
                     logAudit("MYSQL84_MIGRATION_STARTED", ip, response.optString("jobId", ""));
                 }
                 case "dovecot24_move" -> {
@@ -8237,13 +8263,13 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startDovecot24Move(req.optString("signature", ""));
+                    response = Dovecot24Move.startDovecot24Move(req.optString("signature", ""));
                     logAudit("DOVECOT24_MOVE_STARTED", ip, response.optString("jobId", ""));
                 }
                 case "package_preflight" -> {
                     String now = org.daemoxcp.mail.system.PackageQueue.planNotNow();
                     response = now != null ? new JSONObject().put("success", false).put("error", now)
-                             : UpdateManager.packagePreflight(req.optString("package", ""));
+                             : GuidedUpdate.packagePreflight(req.optString("package", ""));
                 }
                 case "package_update" -> {
                     // The confirmation is the PACKAGE NAME typed by hand: that way you cannot
@@ -8255,7 +8281,7 @@ public class SSLMailServer {
                                 .put("error", I18n.tr("server.updates.typePackage"));
                         break;
                     }
-                    response = UpdateManager.startGuidedUpdate(pk, req.optString("signature", ""));
+                    response = GuidedUpdate.startGuidedUpdate(pk, req.optString("signature", ""));
                     logAudit("GUIDED_UPDATE_STARTED", ip, pk + " -> " + response.optString("jobId", ""));
                 }
                 case "update_everything" -> {
@@ -8266,11 +8292,11 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    java.util.List<UpdateManager.EverythingStep> steps = new java.util.ArrayList<>();
+                    java.util.List<EverythingUpdate.EverythingStep> steps = new java.util.ArrayList<>();
                     JSONArray list = req.optJSONArray("steps");
                     for (int i = 0; list != null && i < list.length(); i++) {
                         JSONObject st = list.optJSONObject(i);
-                        steps.add(st == null ? null : new UpdateManager.EverythingStep(st.optString("kind", ""),
+                        steps.add(st == null ? null : new EverythingUpdate.EverythingStep(st.optString("kind", ""),
                                 st.optString("package", ""), st.optString("signature", "")));
                     }
                     java.util.Map<String, String> approved = new java.util.HashMap<>();
@@ -8279,15 +8305,15 @@ public class SSLMailServer {
                         JSONObject a = shown.optJSONObject(i);
                         if (a != null) approved.put(a.optString("name", ""), a.optString("to", ""));
                     }
-                    response = UpdateManager.startEverything(steps, approved);
+                    response = EverythingUpdate.startEverything(steps, approved);
                     java.util.List<String> names = new java.util.ArrayList<>();
-                    for (UpdateManager.EverythingStep st : steps) if (st != null) names.add(st.name().isEmpty() ? st.kind() : st.name());
+                    for (EverythingUpdate.EverythingStep st : steps) if (st != null) names.add(st.name().isEmpty() ? st.kind() : st.name());
                     logAudit("UPDATE_EVERYTHING_STARTED", ip, String.join(", ", names) + " -> " + response.optString("jobId", ""));
                 }
                 case "packages_lock" -> {
                     boolean lock = req.optBoolean("lock", true);
                     String only = req.optString("package", "");
-                    response = UpdateManager.packagesLock(lock, only);
+                    response = PackageLocks.packagesLock(lock, only);
                     logAudit(lock ? "PACKAGES_LOCKED" : "PACKAGES_UNLOCKED", ip,
                             (only.isEmpty() ? "all" : only) + " -> " + response.optInt("changed", 0) + " changed");
                 }
@@ -8298,7 +8324,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startUnlockedPackagesUpdate(req.optString("signature", ""));
+                    response = PackageMaintenance.startUnlockedPackagesUpdate(req.optString("signature", ""));
                     logAudit("UPDATES_APPLY_STARTED", ip, response.optString("jobId", ""));
                 }
                 case "maintenance_run" -> {
@@ -8306,7 +8332,7 @@ public class SSLMailServer {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = UpdateManager.startMaintenance(req.optString("signature", ""));
+                    response = PackageMaintenance.startMaintenance(req.optString("signature", ""));
                     logAudit("MAINTENANCE_STARTED", ip, response.optString("jobId", ""));
                 }
                 case "job_status" -> response = UpdateManager.jobStatus(req.optString("jobId", ""));
@@ -10694,7 +10720,7 @@ public class SSLMailServer {
                 if (cfc.assigned() != null)
                     logAudit("CLOUDFLARE_ASSIGN", ip, "domain " + domainId + " to Cloudflare account " + cfc.assigned().id
                             + " (the only one whose token sees the zone)");
-                response = UpdateManager.startDomainSetup(domainId);
+                response = ConfigJobs.startDomainSetup(domainId);
                 logAudit("DOMAIN_CONFIGURE", ip, "domain " + domainId
                         + " - started as job " + response.optString("jobId", ""));
             }

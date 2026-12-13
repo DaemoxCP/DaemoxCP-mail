@@ -131,10 +131,10 @@ public class SignedJobsE2ETest {
         System.out.println("\n== 4. With the plan's fingerprint" + (outside.isEmpty() ? "" : ", and " + outside
                 + (outsideBefore ? " installed before the job" : " installed while it runs")) + " ==");
         if (!outside.isEmpty() && !outsideBefore)
-            UpdateManager.PlanWatch.afterTaken = () -> sh("pkg install -y -U " + outside + " 2>&1");
+            SignedPlans.PlanWatch.afterTaken = () -> sh("pkg install -y -U " + outside + " 2>&1");
         JSONObject realStart = start(mode, signature);
         JSONObject job = waitJob(realStart.optString("jobId"));
-        UpdateManager.PlanWatch.afterTaken = null;
+        SignedPlans.PlanWatch.afterTaken = null;
         save(mode, outside.isEmpty() ? "real" : "outside", job);
         String log = job == null ? "" : job.optString("consoleLog");
         for (String l : log.split("\n"))
@@ -169,17 +169,17 @@ public class SignedJobsE2ETest {
 
     static JSONObject preflight(String mode) {
         return switch (mode) {
-            case "roundcube" -> UpdateManager.roundcubePreflight();
-            case "python" -> UpdateManager.pythonPreflight();
-            default -> UpdateManager.mysql84Preflight();
+            case "roundcube" -> RoundcubeUpdate.roundcubePreflight();
+            case "python" -> PythonTransition.pythonPreflight();
+            default -> Mysql84Move.mysql84Preflight();
         };
     }
 
     static JSONObject start(String mode, String signature) {
         return switch (mode) {
-            case "roundcube" -> UpdateManager.startRoundcubeUpdate(signature);
-            case "python" -> UpdateManager.startPythonTransition(signature);
-            default -> UpdateManager.startMysql84Migration(signature);
+            case "roundcube" -> RoundcubeUpdate.startRoundcubeUpdate(signature);
+            case "python" -> PythonTransition.startPythonTransition(signature);
+            default -> Mysql84Move.startMysql84Migration(signature);
         };
     }
 

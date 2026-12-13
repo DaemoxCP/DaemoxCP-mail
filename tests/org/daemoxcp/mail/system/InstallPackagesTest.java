@@ -362,26 +362,26 @@ public class InstallPackagesTest {
         check("updating dovecot-pigeonhole-mysql restarts dovecot",
                 List.of("dovecot").equals(services.invoke(null, "dovecot-pigeonhole-mysql")));
 
-        String family = UpdateManager.familyOf("dovecot-mysql");
+        String family = PackageFamilies.familyOf("dovecot-mysql");
         check("dovecot-mysql and dovecot-pigeonhole-mysql move together (same family)",
-                family != null && family.equals(UpdateManager.familyOf("dovecot-pigeonhole-mysql")));
+                family != null && family.equals(PackageFamilies.familyOf("dovecot-pigeonhole-mysql")));
         // Finding 215: where the catalog offers 2.4, an installation from scratch puts in these two.
         check("dovecot24-pigeonhole-mysql has the role of Sieve too",
                 sieve != null && sieve.equals(role.invoke(null, "dovecot24-pigeonhole-mysql")));
         check("updating dovecot24-mysql or dovecot24-pigeonhole-mysql restarts dovecot",
                 List.of("dovecot").equals(services.invoke(null, "dovecot24-mysql"))
                 && List.of("dovecot").equals(services.invoke(null, "dovecot24-pigeonhole-mysql")));
-        String family24 = UpdateManager.familyOf("dovecot24-mysql");
+        String family24 = PackageFamilies.familyOf("dovecot24-mysql");
         check("dovecot24-mysql and dovecot24-pigeonhole-mysql move together (same family)",
-                family24 != null && family24.equals(UpdateManager.familyOf("dovecot24-pigeonhole-mysql")));
+                family24 != null && family24.equals(PackageFamilies.familyOf("dovecot24-pigeonhole-mysql")));
         // Finding 203: the overview hands the family to the page, which makes it ONE step of the Packages row. On the
         // real server 27 of the 30 mail server updates were php84 and its extensions.
-        String php = UpdateManager.familyOf("php84");
+        String php = PackageFamilies.familyOf("php84");
         check("php84 and its extensions are one family (php84-ctype, php84-pdo_mysql)", php != null
-                && php.equals(UpdateManager.familyOf("php84-ctype")) && php.equals(UpdateManager.familyOf("php84-pdo_mysql")));
-        check("  with the reason the page can say", !UpdateManager.familyReason("php84-ctype").isEmpty());
-        check("  but Roundcube for PHP 8.4 is not in it, nor is a package alone", UpdateManager.familyOf("roundcube-php84") == null
-                && UpdateManager.familyOf("nginx") == null && UpdateManager.familyOf("redis") == null);
+                && php.equals(PackageFamilies.familyOf("php84-ctype")) && php.equals(PackageFamilies.familyOf("php84-pdo_mysql")));
+        check("  with the reason the page can say", !PackageFamilies.familyReason("php84-ctype").isEmpty());
+        check("  but Roundcube for PHP 8.4 is not in it, nor is a package alone", PackageFamilies.familyOf("roundcube-php84") == null
+                && PackageFamilies.familyOf("nginx") == null && PackageFamilies.familyOf("redis") == null);
     }
 
     // ------------------------------------------------------------------ tools

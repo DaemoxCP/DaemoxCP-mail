@@ -603,7 +603,7 @@ final class InstallSideEffects {
     private static JSONArray shown(List<String> lines) {
         JSONArray r = new JSONArray();
         for (int i = 0; i < lines.size() && i < MAX_SHOWN_LINES; i++) {
-            String l = UpdateManager.maskCredentials(lines.get(i)).replace('\t', ' ');
+            String l = CompatibilityChecks.maskCredentials(lines.get(i)).replace('\t', ' ');
             r.put(l.length() > 160 ? l.substring(0, 160) + "..." : l);
         }
         return r;

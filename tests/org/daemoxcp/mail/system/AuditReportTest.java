@@ -56,8 +56,8 @@ public class AuditReportTest {
     public static void main(String[] args) {
 
         // ===== 1. A vulnerable package: the report says how many problems, and which =====
-        JSONObject v = UpdateManager.readAuditReport(VULNERABLE_REPORT, "php84",
-                UpdateManager.emptyAuditReport("php84", "8.4.26"));
+        JSONObject v = PackageOverview.readAuditReport(VULNERABLE_REPORT, "php84",
+                PackageOverview.emptyAuditReport("php84", "8.4.26"));
         check("the report was made", v.optBoolean("done"));
         check("it counts 1 problem, like pkg's final line", v.optInt("problems") == 1);
         check("it reads the CVE", v.getJSONArray("cve").toString().contains("CVE-2026-11111"));
@@ -65,14 +65,14 @@ public class AuditReportTest {
         check("it reads the reference", v.getJSONArray("references").toString().contains("vuxml.FreeBSD.org"));
 
         // ===== 2. A clean package: zero problems, but the check happened =====
-        JSONObject p = UpdateManager.readAuditReport(CLEAN_REPORT, "nginx",
-                UpdateManager.emptyAuditReport("nginx", "1.30.6,3"));
+        JSONObject p = PackageOverview.readAuditReport(CLEAN_REPORT, "nginx",
+                PackageOverview.emptyAuditReport("nginx", "1.30.6,3"));
         check("the report of a clean package was made", p.optBoolean("done"));
         check("and it says zero problems", p.optInt("problems") == 0);
 
         // ===== 3. Without the database: "no vulnerability" is NOT said =====
-        JSONObject s = UpdateManager.readAuditReport(REPORT_WITHOUT_DATABASE, "nginx",
-                UpdateManager.emptyAuditReport("nginx", "1.30.6,3"));
+        JSONObject s = PackageOverview.readAuditReport(REPORT_WITHOUT_DATABASE, "nginx",
+                PackageOverview.emptyAuditReport("nginx", "1.30.6,3"));
         check("without the database the report does NOT show as made", !s.optBoolean("done"));
         check("and the reason names pkg audit -F", s.optString("error").contains("pkg audit -F"));
         check("and the problems are not counted as a reassuring zero",
@@ -80,26 +80,26 @@ public class AuditReportTest {
 
         // ===== 4. Empty output (command not run, timeout): the same =====
         check("an empty output is not a report",
-             !UpdateManager.readAuditReport("", "nginx", UpdateManager.emptyAuditReport("nginx", "1.0")).optBoolean("done"));
+             !PackageOverview.readAuditReport("", "nginx", PackageOverview.emptyAuditReport("nginx", "1.0")).optBoolean("done"));
         check("nor is a null output",
-             !UpdateManager.readAuditReport(null, "nginx", UpdateManager.emptyAuditReport("nginx", "1.0")).optBoolean("done"));
+             !PackageOverview.readAuditReport(null, "nginx", PackageOverview.emptyAuditReport("nginx", "1.0")).optBoolean("done"));
 
         // ===== 5. The report of the NAME ALONE: why the two fixes go together =====
         // Here the final line is there, so "done" is true, but the header does not carry the version
         // and the details stay empty: counting the CVEs would have given zero while pkg said "is
         // vulnerable". Asking with name and version is what makes the details readable; requiring
         // the final line is what tells a report from an error.
-        JSONObject nameOnlyReport = UpdateManager.readAuditReport(NAME_ONLY_REPORT, "php84",
-                UpdateManager.emptyAuditReport("php84", "8.4.26"));
+        JSONObject nameOnlyReport = PackageOverview.readAuditReport(NAME_ONLY_REPORT, "php84",
+                PackageOverview.emptyAuditReport("php84", "8.4.26"));
         check("from the report of the name alone the details cannot be read", nameOnlyReport.getJSONArray("cve").isEmpty());
         check("  and the count would be 3 instead of 1", nameOnlyReport.optInt("problems") == 3);
 
         // ===== 6. A version that does not pass the filter does not become a command line =====
-        JSONObject malformed = UpdateManager.auditReport("nginx", "1.0; rm -rf /");
+        JSONObject malformed = PackageOverview.auditReport("nginx", "1.0; rm -rf /");
         check("a non-conforming version is not run", !malformed.optBoolean("done"));
         check("  and it says so", !malformed.optString("error").isEmpty());
         check("a non-conforming name is not run",
-             !UpdateManager.auditReport("ngi nx", "1.0").optBoolean("done"));
+             !PackageOverview.auditReport("ngi nx", "1.0").optBoolean("done"));
 
         // ===== 7. Against real pkg: whoever is vulnerable for pkg is for the report too =====
         if (!hasPkg()) {
@@ -117,7 +117,7 @@ public class AuditReportTest {
                 for (String name : byPackage.keySet()) {
                     String[] iv = inst.get(name);
                     if (iv == null) continue;
-                    JSONObject report = UpdateManager.auditReport(name, iv[0]);
+                    JSONObject report = PackageOverview.auditReport(name, iv[0]);
                     checked++;
                     if (report.optBoolean("done") && report.optInt("problems") > 0) agreeing++;
                     else disagreeing.append(' ').append(name).append('(')
@@ -137,7 +137,7 @@ public class AuditReportTest {
                 // is nginx, just brought to 1.30.6,3: 25 problems against 0.
                 String withHistory = null;
                 int nameOnly = 0;
-                org.json.JSONArray stack = UpdateManager.packagesStatus().optJSONArray("packages");
+                org.json.JSONArray stack = PackageOverview.packagesStatus().optJSONArray("packages");
                 for (int i = 0; stack != null && i < stack.length() && withHistory == null; i++) {
                     String name = stack.getJSONObject(i).optString("name");
                     if (byPackage.has(name) || !inst.containsKey(name)) continue;
@@ -149,7 +149,7 @@ public class AuditReportTest {
                     skip("the case of the name alone: on this machine no healthy package has entries"
                         + " in VuXML, so the difference cannot be measured");
                 } else {
-                    JSONObject report = UpdateManager.auditReport(withHistory, inst.get(withHistory)[0]);
+                    JSONObject report = PackageOverview.auditReport(withHistory, inst.get(withHistory)[0]);
                     check(withHistory + " " + inst.get(withHistory)[0] + ": pkg with the name alone says "
                          + nameOnly + " problems, the report for the installed version says "
                          + report.optInt("problems"),

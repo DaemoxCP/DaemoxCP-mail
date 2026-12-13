@@ -143,7 +143,7 @@ public class InstallScriptDriftTest {
 
     private static void messages() {
         System.out.println("A. The messages filter on the real output of the postfix-mysql update");
-        List<String> m = UpdateManager.messagesAskingForAction(POSTFIX_UPGRADE_OUTPUT);
+        List<String> m = PkgMessages.messagesAskingForAction(POSTFIX_UPGRADE_OUTPUT);
         System.out.println("     messages found: " + m.size());
         check("the COMPATIBILITY notice, outside any \"Message from\" block, is picked up",
                 any(m, "COMPATIBILITY: editing /usr/local/etc/postfix/main.cf") && any(m, "inet_protocols=ipv4"));
@@ -162,11 +162,11 @@ public class InstallScriptDriftTest {
         // What the filter already knew how to do must not be lost.
         String rspamd = "[1/1] Upgrading rspamd from 3.12 to 4.1...\n[1/1] Extracting rspamd-4.1: .... done\n"
                 + "=====\nMessage from rspamd-4.1:\n\n--\nThe statistics format changed.\nIt is recommended to remove\nthe old cache files:\n  rm /var/db/rspamd/*.hs*\n";
-        List<String> r = UpdateManager.messagesAskingForAction(rspamd);
+        List<String> r = PkgMessages.messagesAskingForAction(rspamd);
         check("a \"Message from\" block that asks for an action is still picked up, whole",
                 r.size() == 1 && r.get(0).contains("It is recommended") && r.get(0).contains("rm /var/db/rspamd"));
         check("an output with nothing to do gives no messages",
-                UpdateManager.messagesAskingForAction("[1/1] Upgrading nginx from 1.30.5_2,3 to 1.30.6,3...\n"
+                PkgMessages.messagesAskingForAction("[1/1] Upgrading nginx from 1.30.5_2,3 to 1.30.6,3...\n"
                         + "[1/1] Extracting nginx-1.30.6,3: .......... done\n"
                         + "You may need to manually remove /usr/local/etc/nginx/nginx.conf if it is no longer needed.\n").isEmpty());
     }
@@ -242,7 +242,7 @@ public class InstallScriptDriftTest {
                 if (!d.isBlank() && !savedBefore.contains(d.trim())) sh("rm -rf " + SAVED_DIR + "/" + d.trim());
             if (!savedDirExisted) sh("rmdir " + SAVED_DIR + " 2>/dev/null");
             // And the note and the signs of the locked packages, which need realigning after the package is removed.
-            UpdateManager.refreshLockTrace();
+            PackageLocks.refreshLockTrace();
             String after = sh("pkg query %n-%v | sort | sha256");
             check("at the end: the same boot environments as before",
                     sh("bectl list -H 2>/dev/null | cut -f1 | sort").equals(bootEnvironmentsBefore));
@@ -279,7 +279,7 @@ public class InstallScriptDriftTest {
         String signature;
         switch (flow) {
             case "guided" -> {
-                JSONObject pf = UpdateManager.packagePreflight(PKG);
+                JSONObject pf = GuidedUpdate.packagePreflight(PKG);
                 plan = pf.optJSONObject("plan");
                 signature = pf.optString("signature");
                 if (!pf.optBoolean("canProceed")) {
@@ -289,12 +289,12 @@ public class InstallScriptDriftTest {
                 }
             }
             case "unprotected" -> {
-                JSONObject st = UpdateManager.updatesStatus();
+                JSONObject st = PackageOverview.updatesStatus();
                 plan = st.optJSONObject("plan");
                 signature = st.optString("signature");
             }
             default -> {
-                JSONObject pv = UpdateManager.maintenancePreview();
+                JSONObject pv = PackageOverview.maintenancePreview();
                 plan = pv.optJSONObject("plan");
                 signature = pv.optString("signature");
             }
@@ -308,9 +308,9 @@ public class InstallScriptDriftTest {
             return;
         }
         start = switch (flow) {
-            case "guided" -> UpdateManager.startGuidedUpdate(PKG, signature);
-            case "unprotected" -> UpdateManager.startUnlockedPackagesUpdate(signature);
-            default -> UpdateManager.startMaintenance(signature);
+            case "guided" -> GuidedUpdate.startGuidedUpdate(PKG, signature);
+            case "unprotected" -> PackageMaintenance.startUnlockedPackagesUpdate(signature);
+            default -> PackageMaintenance.startMaintenance(signature);
         };
         String id = start.optString("jobId");
         if (id.isEmpty()) { check(flow + " " + version + ": the job starts (" + start + ")", false); return; }

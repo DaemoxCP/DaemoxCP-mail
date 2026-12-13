@@ -98,7 +98,7 @@ public class ReinstallWayBackE2ETest {
             check("it stays", bootEnvironments().contains(p.name()));
             check("and the message says how to go back to it", String.join("\n", log).contains("bectl activate " + p.name()));
             String origin = "";
-            org.json.JSONArray list = UpdateManager.bootEnvironments().optJSONArray("environments");
+            org.json.JSONArray list = BootEnvironments.bootEnvironments().optJSONArray("environments");
             for (int k = 0; list != null && k < list.length(); k++)
                 if (p.name().equals(list.getJSONObject(k).optString("name"))) origin = list.getJSONObject(k).optString("origin");
             check("the boot environments card presents it as the way back of a reinstallation (" + origin + ")",
@@ -167,7 +167,7 @@ public class ReinstallWayBackE2ETest {
             }
             check("the 50 MB deleted stay taken by the way back (" + PackageWayBack.mb(pinned) + " MB)", pinned >= 45L * 1048576);
             String explain = "";
-            org.json.JSONArray list2 = UpdateManager.bootEnvironments().optJSONArray("environments");
+            org.json.JSONArray list2 = BootEnvironments.bootEnvironments().optJSONArray("environments");
             for (int k = 0; list2 != null && k < list2.length(); k++)
                 if (p.name().equals(list2.getJSONObject(k).optString("name"))) explain = list2.getJSONObject(k).optString("explanation");
             check("and the card says so: " + explain.replaceAll(".*(It keeps [0-9]+ MB).*", "$1"), explain.matches(".*It keeps ([4-9][0-9]|[0-9]{3,}) MB taken.*"));
