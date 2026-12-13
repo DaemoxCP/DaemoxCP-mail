@@ -180,7 +180,7 @@ public class PanelContent {
         .footer { flex-shrink: 0; }
         .content-container { background-color: var(--bg-card); border-radius: 10px; box-shadow: 0 0 20px var(--shadow-color); padding: 30px; margin-top: 30px; }
         .btn-mail { background-color: var(--accent-bg); border-color: var(--accent-bg); color: white; }
-        .btn-mail:hover { background-color: var(--accent-bg-hover); border-color: var(--accent-bg-hover); color: white; }
+        .btn-mail:hover { background-color: #d63850; border-color: #d63850; color: white; }
         .btn-logout { background-color: #dc3545; border-color: #dc3545; }
         .btn-logout:hover { background-color: #c82333; border-color: #bd2130; color: white; }
         .stat-card { border-left: 4px solid #e94560; }
@@ -720,7 +720,7 @@ public class PanelContent {
         .input-valid { border-color: #198754 !important; }
         .input-invalid { border-color: #dc3545 !important; }
         .btn-mail { background-color: var(--accent-bg); border-color: var(--accent-bg); }
-        .btn-mail:hover { background-color: var(--accent-bg-hover); border-color: var(--accent-bg-hover); }
+        .btn-mail:hover { background-color: #d63850; border-color: #d63850; }
         /*
          * The passkey uses the panel's color, not a color of its own: it is an action like the
          * others, and a foreign accent made it look like a piece of another application.
@@ -732,7 +732,7 @@ public class PanelContent {
             display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
             transition: background-color .15s ease, border-color .15s ease, transform .06s ease;
         }
-        .btn-passkey:hover, .btn-passkey:focus { background-color: var(--accent-bg-hover); border-color: var(--accent-bg-hover); color: #fff; }
+        .btn-passkey:hover, .btn-passkey:focus { background-color: #d63850; border-color: #d63850; color: #fff; }
         .btn-passkey:active { transform: translateY(1px); }
         .btn-passkey:focus-visible { outline: 3px solid rgba(233, 69, 96, .45); outline-offset: 2px; }
         /*
@@ -5945,7 +5945,7 @@ public class PanelContent {
                                     <label class="form-label small mb-1" for="cfgMaxRetry">{{t:jc.maxRetry}}</label>
                                     <input type="number" class="form-control form-control-sm" id="cfgMaxRetry" min="1" max="100" value="5">
                                     <div class="mt-1 d-flex gap-1 flex-wrap">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',2)">2 <span class="text-success">★</span></button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',2)">2 <span class="text-success" aria-hidden="true">★</span><span class="visually-hidden">{{t:jc.recommendedValue}}</span></button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',3)">3</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',5)">5</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',10)">10</button>
@@ -5959,7 +5959,7 @@ public class PanelContent {
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',300)">5 min</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',1200)">20 min</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',1800)">30 min</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',3600)">1 h <span class="text-success">★</span></button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',3600)">1 h <span class="text-success" aria-hidden="true">★</span><span class="visually-hidden">{{t:jc.recommendedValue}}</span></button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',10800)">3 h</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',21600)">6 h</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',86400)">24 h</button>
@@ -5973,7 +5973,7 @@ public class PanelContent {
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',600)">10 min</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',3600)">1 h</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',21600)">6 h</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',86400)">24 h <span class="text-success">★</span></button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',86400)">24 h <span class="text-success" aria-hidden="true">★</span><span class="visually-hidden">{{t:jc.recommendedValue}}</span></button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',604800)">{{t:jc.week}}</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',2592000)">{{t:jc.days30}}</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',-1)">{{t:jc.permanent}}</button>
