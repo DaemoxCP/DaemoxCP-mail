@@ -353,9 +353,13 @@ public class JavaSplit {
         final Map<Element, Member> members = new LinkedHashMap<>();
         final Map<String, String> movedKeys = new HashMap<>();   // old key -> new key
         final Map<String, String> movedTypes = new LinkedHashMap<>();   // a moved type's old names -> new names
-        /** A key of before as it must read after: a moved member's, or one that names a moved type. */
+        /**
+         * A key of before as it must read after: a moved member's, or one that names a moved type. Both at once too: a
+         * moved method that takes a moved type (DaemoxCP Mail's stage 1, 13/12/2026: SignedPlans.checkPlanOutcome takes
+         * PlanWatch, which moved with it) has its new class in front and the type's new name among its parameters.
+         */
         String mapKey(String k) {
-            if (movedKeys.containsKey(k)) return movedKeys.get(k);
+            if (movedKeys.containsKey(k)) k = movedKeys.get(k);
             for (Map.Entry<String, String> t : movedTypes.entrySet())
                 k = k.replaceAll(java.util.regex.Pattern.quote(t.getKey()) + "(?![A-Za-z0-9_])", java.util.regex.Matcher.quoteReplacement(t.getValue()));
             return k;
