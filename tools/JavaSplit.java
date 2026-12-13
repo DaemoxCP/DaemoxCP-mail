@@ -121,6 +121,22 @@ import java.util.stream.Stream;
  * file that used it through the handler (simple in the same package, in full elsewhere), and the check compares that
  * file without the split classes' names in front, every name to the same declaration.
  *
+ * Mode owner (DaemoxCP Mail's stage 2, 13/12/2026), mode members for a handler with state (SSLMailServer's handlers):
+ *   class   <the handler's qualified name>
+ *   mode    owner
+ *   owner   <the field of each group that holds the handler>        (as AuthHandlers holds SSLMailServer in "server")
+ *   group   <a group's qualified name, in the handler's package> <the handler's methods it takes>
+ *   field   <the handler's field that holds the group>              (optional, after its group line: lowerCamel)
+ *   doc     ...
+ * The groups name methods only: the fields stay, they are the handler's state. A moved instance method stays one, in
+ * a group made with the handler ("final G g = new G(this);" before the handler's first instance field, so that an
+ * initializer there can already call it). In a moved method the handler's own members are reached through the owner
+ * field ("server.x"), its "this" is the owner field, another group's method is "server.g2.m"; in the handler and in
+ * the other files a moved method is reached through the group's field ("g.m", "srv.g.m", "g::m"). Refused: "super",
+ * "Handler.this", a member the handler inherits reached without a name in front, a variable that would hide the owner
+ * field or a group's field. The check compares the texts without those names in front (and the owner field alone as
+ * "this"), every name to the same declaration.
+ *
  * A static initializer stays in the handler, and what it uses stays with it; a group may not name that (stage 4e). It
  * runs when the handler is first used, which a moved member no longer does: the report says so, and what it
  * registers is checked by hand (stage 4e: MysqlTlsActions' Let's Encrypt watchers went with the class that fills them).
@@ -145,6 +161,8 @@ public class JavaSplit {
         final String qualified;
         final List<String> actions = new ArrayList<>();
         String doc = "";
+        /** Mode owner: the handler's field that holds this group, made with the handler. */
+        String field;
         Group(String q) { qualified = q; }
         String pkg() { return qualified.substring(0, qualified.lastIndexOf('.')); }
         String simple() { return qualified.substring(qualified.lastIndexOf('.') + 1); }
@@ -155,6 +173,12 @@ public class JavaSplit {
         String cls, method, answer, call, action;
         /** "mode members": no switch; each group names the handler's members it takes (CLASS-SPLIT.md, stage 3c). */
         boolean members;
+        /**
+         * "mode owner" (DaemoxCP Mail's stage 2, 13/12/2026): mode members for a handler with state. The groups take
+         * its instance methods and stay instances, each made with the handler, which it holds in this field (as
+         * AuthHandlers holds SSLMailServer in "server"); the handler holds each group in the group's field.
+         */
+        String owner;
         /** The stage of CLASS-SPLIT.md the new files name ("stage 4"); 3, the stage the tool was made for, without one. */
         String stage = "3";
         final List<Group> groups = new ArrayList<>();
@@ -183,8 +207,19 @@ public class JavaSplit {
                     s.stage = rest;
                 }
                 case "mode" -> {
-                    if (!rest.equals("members")) throw new IllegalArgumentException("the only mode is members: " + l);
+                    if (!rest.equals("members") && !rest.equals("owner")) throw new IllegalArgumentException("the modes are members and owner: " + l);
                     s.members = true;
+                    if (rest.equals("owner")) s.owner = "";
+                }
+                case "owner" -> {
+                    if (s.owner == null) throw new IllegalArgumentException("owner before mode owner: " + l);
+                    if (!rest.matches("[a-z][A-Za-z0-9]*")) throw new IllegalArgumentException("an owner field's name: " + l);
+                    s.owner = rest;
+                }
+                case "field" -> {
+                    if (last == null || s.owner == null) throw new IllegalArgumentException("field: after a group, in mode owner: " + l);
+                    if (!rest.matches("[a-z][A-Za-z0-9]*")) throw new IllegalArgumentException("a group field's name: " + l);
+                    last.field = rest;
                 }
                 case "group" -> {
                     String[] g = rest.split("\\s+");
@@ -206,6 +241,14 @@ public class JavaSplit {
         if (s.members) {
             if (s.cls == null || s.cls.isEmpty() || s.method != null || s.answer != null || s.call != null || s.action != null)
                 throw new IllegalArgumentException("mode members needs class and groups only");
+            if (s.owner != null) {
+                if (s.owner.isEmpty()) throw new IllegalArgumentException("mode owner needs an owner line");
+                Set<String> fields = new HashSet<>();
+                for (Group g : s.groups) {
+                    if (g.field == null) g.field = Character.toLowerCase(g.simple().charAt(0)) + g.simple().substring(1);
+                    if (!fields.add(g.field) || g.field.equals(s.owner)) throw new IllegalArgumentException("a group field named twice: " + g.field);
+                }
+            }
             return s;
         }
         for (String f : new String[]{s.cls, s.method, s.answer, s.call, s.action})
@@ -637,6 +680,8 @@ public class JavaSplit {
                             if (m.root != null) throw new IllegalStateException(n + " named by two groups");
                             if (overrides(a, m) || m.tree instanceof MethodTree mt && mt.getName().contentEquals("<init>"))
                                 throw new IllegalStateException(n + " overrides or builds: it cannot move");
+                            if (spec.owner != null && !(m.tree instanceof MethodTree))
+                                throw new IllegalStateException(n + ": in mode owner a group names methods only (the state stays the handler's)");
                             m.root = g;
                             any = true;
                         }
@@ -669,7 +714,8 @@ public class JavaSplit {
                 throw new IllegalStateException("a static initializer uses " + m.name + ", which " + m.root.simple() + " names: it stays with the initializer");
         for (Member m : p.members.values())
             if (m.root == null && (m.initializer || m.external || m == methodMember || m.reachedBy.size() != 1 || overrides(a, m)
-                    || m.tree instanceof MethodTree mt && mt.getName().contentEquals("<init>")))
+                    || m.tree instanceof MethodTree mt && mt.getName().contentEquals("<init>")
+                    || spec.owner != null && !(m.tree instanceof MethodTree) && !m.element.getModifiers().contains(Modifier.STATIC)))
                 stayTodo.add(m);
         while (!stayTodo.isEmpty()) {
             Member m = stayTodo.pop();
@@ -679,7 +725,7 @@ public class JavaSplit {
         }
         for (Member m : p.members.values()) {
             m.to = m.root != null ? m.root : m.stays ? null : m.reachedBy.iterator().next();
-            if (!m.reachedBy.isEmpty() && m.tree instanceof MethodTree mt && !m.element.getModifiers().contains(Modifier.STATIC)) {
+            if (spec.owner == null && !m.reachedBy.isEmpty() && m.tree instanceof MethodTree mt && !m.element.getModifiers().contains(Modifier.STATIC)) {
                 if (overrides(a, m) || m == methodMember) throw new IllegalStateException(m.name + " is used by a group but cannot become static");
                 m.makeStatic = true;
             }
@@ -691,9 +737,12 @@ public class JavaSplit {
             if ((m.to != null || m.makeStatic) && m.tree instanceof MethodTree && m.element.getModifiers().contains(Modifier.SYNCHRONIZED))
                 throw new IllegalStateException(m.name + " is synchronized: " + (m.makeStatic ? "made static it would lock the class instead of its object"
                         : "moved it would lock " + m.to.simple() + " instead of " + p.simple) + ". Make the lock explicit first: java tools/JavaSplit.java lock <classpath> " + spec.cls);
-        // A static method may use no instance member that stays one.
+        // A static method may use no instance member that stays one. (Mode owner: a moved instance method stays one,
+        // and reaches the handler's instance members through the owner field: checkOwner.)
+        if (spec.owner != null) checkOwner(a, p);
         for (Member m : p.members.values()) {
             if (!m.makeStatic && !(m.to != null)) continue;
+            if (spec.owner != null && !m.element.getModifiers().contains(Modifier.STATIC)) continue;
             for (Element r : m.refs) {
                 Member x = p.members.get(r);
                 if (x != null && !(r instanceof TypeElement) && !r.getModifiers().contains(Modifier.STATIC) && !x.makeStatic)
@@ -808,12 +857,23 @@ public class JavaSplit {
                     }
                     @Override public Void visitMemberSelect(MemberSelectTree node, Void v) {
                         Member m = moved();
+                        if (m != null && spec.owner != null && instanceMember(m)) {
+                            // mode owner: a handler's instance method reached through a handler: the group's field after it
+                            int id = a.end(other, node) - node.getIdentifier().length();
+                            fe.add(new Edit(id, id, m.to.field + "."));
+                            return super.visitMemberSelect(node, v);
+                        }
                         if (m != null) { requalify(node.getExpression(), m); return null; }
                         if (a.trees.getElement(getCurrentPath()) == p.cls && a.end(other, node) >= 0) handlerUses[0]++;
                         return super.visitMemberSelect(node, v);
                     }
                     @Override public Void visitMemberReference(MemberReferenceTree node, Void v) {
                         Member m = moved();
+                        if (m != null && spec.owner != null && instanceMember(m)) {
+                            int qe = a.end(other, node.getQualifierExpression());
+                            fe.add(new Edit(qe, qe, "." + m.to.field));
+                            return super.visitMemberReference(node, v);
+                        }
                         if (m != null) { requalify(node.getQualifierExpression(), m); scan(node.getTypeArguments(), v); return null; }
                         return super.visitMemberReference(node, v);
                     }
@@ -923,6 +983,53 @@ public class JavaSplit {
     static CaseTree caseOf(SwitchTree sw, StatementTree st) {
         for (CaseTree c : sw.getCases()) if (c.getStatements().contains(st)) return c;
         throw new IllegalStateException("statement in no case");
+    }
+
+    /**
+     * Mode owner: what a moved instance method may not do, because it reads differently from the group's class. "super"
+     * and "Handler.this" are refused; so is a member the handler inherits, reached without a name in front (hashCode()
+     * would become the group's); so is a variable named like the owner field (it would hide it) or, anywhere in the
+     * handler, like a group's field. A group's field must not be a name the handler already has.
+     */
+    static void checkOwner(Analysis a, Plan p) {
+        Spec spec = p.spec;
+        for (Group g : spec.groups)
+            if (!g.pkg().equals(p.pkg)) throw new IllegalStateException("mode owner: " + g.qualified + " not in " + p.pkg + ", where the handler's fields reach it");
+        Set<String> groupFields = new HashSet<>();
+        for (Group g : spec.groups) groupFields.add(g.field);
+        for (Member m : p.members.values())
+            if (groupFields.contains(m.name)) throw new IllegalStateException("a group's field is already a name of " + p.simple + ": " + m.name);
+        javax.lang.model.util.Types types = a.task.getTypes();
+        for (Member m : p.members.values()) {
+            boolean moved = m.to != null && !m.element.getModifiers().contains(Modifier.STATIC);
+            new TreePathScanner<Void, Void>() {
+                boolean nested() {
+                    for (TreePath x = getCurrentPath().getParentPath(); x != null && x.getLeaf() != m.tree; x = x.getParentPath())
+                        if (x.getLeaf() instanceof ClassTree) return true;
+                    return false;
+                }
+                @Override public Void visitVariable(VariableTree node, Void v) {
+                    String n = node.getName().toString();
+                    if (moved && n.equals(spec.owner)) throw new IllegalStateException(m.name + ": a variable named " + n + " would hide the owner field");
+                    if (groupFields.contains(n)) throw new IllegalStateException(m.name + ": a variable named " + n + " would hide a group's field");
+                    return super.visitVariable(node, v);
+                }
+                @Override public Void visitIdentifier(IdentifierTree node, Void v) {
+                    if (!moved) return super.visitIdentifier(node, v);
+                    if (node.getName().contentEquals("super")) throw new IllegalStateException(m.name + " uses super");
+                    Element e = a.trees.getElement(getCurrentPath());
+                    if (e != null && (e.getKind() == ElementKind.METHOD || e.getKind() == ElementKind.FIELD) && !e.getModifiers().contains(Modifier.STATIC)
+                            && e.getEnclosingElement() instanceof TypeElement owner && owner != p.cls && !nested()
+                            && types.isSubtype(types.erasure(p.cls.asType()), types.erasure(owner.asType())))
+                        throw new IllegalStateException(m.name + " uses " + node + ", which " + p.simple + " inherits, without a name in front");
+                    return super.visitIdentifier(node, v);
+                }
+                @Override public Void visitMemberSelect(MemberSelectTree node, Void v) {
+                    if (moved && node.getIdentifier().contentEquals("this")) throw new IllegalStateException(m.name + " uses " + node);
+                    return super.visitMemberSelect(node, v);
+                }
+            }.scan(new TreePath(p.classPath, m.tree), null);
+        }
     }
 
     static boolean overrides(Analysis a, Member m) {
@@ -1230,6 +1337,7 @@ public class JavaSplit {
     /** The edits every piece needs: a class's name in front of a member that lives elsewhere, breaks, modifiers. */
     static List<Edit> edits(Analysis a, Plan p) {
         List<Edit> edits = new ArrayList<>();
+        String owner = p.spec.owner;
         // the class in front of a member that will live in another class than the code using it
         new TreePathScanner<Void, Void>() {
             Member target(TreePath path) {
@@ -1239,6 +1347,19 @@ public class JavaSplit {
             @Override public Void visitIdentifier(IdentifierTree node, Void v) {
                 Member x = target(getCurrentPath());
                 int pos = a.start(p.cu, node);
+                if (owner != null && pos >= 0) {
+                    Group here = homeOf(p, pos);
+                    // the handler's "this" in a moved method is the owner field (inside a class there, that class's)
+                    if (node.getName().contentEquals("this")) {
+                        if (here != null && !nestedClass(p, getCurrentPath(), pos)) edits.add(new Edit(pos, a.end(p.cu, node), owner));
+                        return null;
+                    }
+                    if (x != null && instanceMember(x)) {
+                        String q = ownerPrefix(p, here, x.to);
+                        if (!q.isEmpty()) edits.add(new Edit(pos, pos, q));
+                        return super.visitIdentifier(node, v);
+                    }
+                }
                 if (x != null && pos >= 0 && !(pos >= p.switchStart && pos < p.switchEnd && homeOf(p, pos) == null && !inDefault(p, pos))) {
                     Group here = homeOf(p, pos);
                     if (here != x.to) edits.add(new Edit(pos, pos, simpleOf(p, x.to) + "."));
@@ -1247,6 +1368,28 @@ public class JavaSplit {
             }
             @Override public Void visitMemberSelect(MemberSelectTree node, Void v) {
                 Member x = target(getCurrentPath());
+                if (owner != null) {
+                    ExpressionTree q = node.getExpression();
+                    int qs = a.start(p.cu, q), qe = a.end(p.cu, q);
+                    boolean viaThis = q instanceof IdentifierTree id && id.getName().contentEquals("this");
+                    Group here = homeOf(p, qs);
+                    if (x != null && instanceMember(x)) {
+                        if (viaThis) {
+                            // this.m: the handler's this, which reads as where m lives now from where the code lives now
+                            String rep = ownerPrefix(p, here, x.to);
+                            if (!rep.isEmpty()) edits.add(new Edit(qs, qe + 1, rep));
+                            return null;
+                        }
+                        // through another expression that is a handler: the group's field after it
+                        if (x.to != null) {
+                            int id = a.end(p.cu, node) - node.getIdentifier().length();
+                            edits.add(new Edit(id, id, x.to.field + "."));
+                        }
+                        return super.visitMemberSelect(node, v);
+                    }
+                    if (viaThis && x == null && here != null && !nestedClass(p, getCurrentPath(), qs))
+                        throw new IllegalStateException("this." + node.getIdentifier() + " in a moved method: not a member of " + p.simple);
+                }
                 if (x != null && x.to != null) {
                     Element q = a.trees.getElement(new TreePath(getCurrentPath(), node.getExpression()));
                     if (q != p.cls) throw new IllegalStateException("a moved member reached through " + node.getExpression() + ": " + node);
@@ -1264,6 +1407,16 @@ public class JavaSplit {
                     boolean viaThis = node.getQualifierExpression() instanceof IdentifierTree id && id.getName().contentEquals("this");
                     boolean viaClass = q == p.cls;
                     int qs = a.start(p.cu, node.getQualifierExpression()), qe = a.end(p.cu, node.getQualifierExpression());
+                    if (owner != null && instanceMember(x)) {
+                        Group here = homeOf(p, qs);
+                        if (viaThis) {
+                            String rep = ownerPrefix(p, here, x.to);
+                            if (!rep.isEmpty()) edits.add(new Edit(qs, qe, rep.substring(0, rep.length() - 1)));
+                            return null;
+                        }
+                        if (x.to != null) edits.add(new Edit(qe, qe, "." + x.to.field));
+                        return super.visitMemberReference(node, v);
+                    }
                     if (viaClass && x.to != null) edits.add(new Edit(qs, qe, x.to.simple()));
                     else if (viaThis && (x.makeStatic || x.to != null)) edits.add(new Edit(qs, qe, simpleOf(p, x.to)));
                     else if (!viaClass && !viaThis && (x.to != null || x.makeStatic))
@@ -1325,6 +1478,31 @@ public class JavaSplit {
             }
         }
         return edits;
+    }
+
+    /** Mode owner: a field or method of the handler's instances (not static, not a type). */
+    static boolean instanceMember(Member x) {
+        return !(x.element instanceof TypeElement) && !x.element.getModifiers().contains(Modifier.STATIC);
+    }
+
+    /**
+     * Mode owner: what code living in `here` (a group, or the handler when null) writes in front of an instance member
+     * living in `to`: nothing in the same class; the group's field from the handler; the owner field from a group, and
+     * the other group's field after it.
+     */
+    static String ownerPrefix(Plan p, Group here, Group to) {
+        if (here == to) return "";
+        if (here == null) return to.field + ".";
+        return p.spec.owner + "." + (to == null ? "" : to.field + ".");
+    }
+
+    /** Whether the code at path, in a member of the handler, is inside a class declared in that member. */
+    static boolean nestedClass(Plan p, TreePath path, int pos) {
+        Tree member = null;
+        for (Member m : p.members.values()) if (pos >= m.regionStart && pos < m.regionEnd) member = m.tree;
+        for (TreePath x = path.getParentPath(); x != null && x.getLeaf() != member; x = x.getParentPath())
+            if (x.getLeaf() instanceof ClassTree) return true;
+        return false;
     }
 
     static boolean inDefault(Plan p, int pos) {
@@ -1569,10 +1747,15 @@ public class JavaSplit {
             Set<String> extra = new TreeSet<>();
             if (away) extra.add(p.pkg + "." + p.simple);
             String imports = importBlock(importsFor(a, p, g.pkg(), ranges, extra));
+            String head = spec.owner == null ? "    private " + g.simple() + "() {}\n\n"
+                    : "    private final " + p.simple + " " + spec.owner + ";\n\n    " + g.simple() + "(" + p.simple + " " + spec.owner + ") {\n        this."
+                      + spec.owner + " = " + spec.owner + ";\n    }\n\n";
+            String made = spec.owner == null ? "" : " Made with it, which it holds in " + spec.owner + "; it holds this in "
+                    + g.field + ".";
             String text = "package " + g.pkg() + ";\n\n" + imports + (imports.isEmpty() ? "" : "\n")
-                    + "/**\n * " + wrap(g.doc, " * ") + "\n *\n * <p>Split out of {@link " + (away ? p.pkg + "." : "") + p.simple
-                    + "} (CLASS-SPLIT.md, stage " + spec.stage + ").\n */\n"
-                    + (pub ? "public " : "") + "final class " + g.simple() + " {\n\n    private " + g.simple() + "() {}\n\n"
+                    + "/**\n * " + wrap(g.doc, " * ") + "\n *\n * <p>" + wrap("Split out of {@link " + (away ? p.pkg + "." : "") + p.simple
+                    + "} (CLASS-SPLIT.md, stage " + spec.stage + ")." + made, " * ") + "\n */\n"
+                    + (pub ? "public " : "") + "final class " + g.simple() + " {\n\n" + head
                     + body.toString().stripTrailing() + "\n}\n";
             out.put(g.file(), text);
         }
@@ -1583,6 +1766,16 @@ public class JavaSplit {
             if (!moved) handlerEdits.add(e);
         }
         for (Member m : p.members.values()) if (m.to != null) handlerEdits.add(new Edit(m.regionStart, m.regionEnd, ""));
+        if (spec.owner != null) {
+            // the groups' fields, before the handler's first instance field: an initializer there may call a moved method
+            int at = -1;
+            for (Member m : p.members.values())
+                if (m.tree instanceof VariableTree && !m.element.getModifiers().contains(Modifier.STATIC)) { at = m.regionStart; break; }
+            if (at < 0) throw new IllegalStateException("mode owner: " + p.simple + " has no instance field to put the groups' fields before");
+            StringBuilder f = new StringBuilder("    // The groups split out of this class (CLASS-SPLIT.md, stage " + spec.stage + "), each made with it\n");
+            for (Group g : spec.groups) f.append("    final ").append(g.simple()).append(' ').append(g.field).append(" = new ").append(g.simple()).append("(this);\n");
+            handlerEdits.add(new Edit(at, at, f.append('\n').toString()));
+        }
         String handler = apply(p.text, 0, p.text.length(), handlerEdits);
         Set<String> groupImports = new TreeSet<>();
         for (Group g : spec.groups) if (!g.pkg().equals(p.pkg)) groupImports.add(g.qualified);
@@ -1645,6 +1838,9 @@ public class JavaSplit {
 
     static int failures = 0;
 
+    /** Mode owner, while the check runs: the spec, whose owner and groups' fields piece() leaves out. */
+    static Spec ownerSpec;
+
     static void ok(String what, boolean good, String detail) {
         System.out.println((good ? "  OK     " : "  FAILED ") + what + (good || detail == null || detail.isEmpty() ? "" : "\n           " + detail));
         if (!good) failures++;
@@ -1685,11 +1881,69 @@ public class JavaSplit {
                 String k = key(a.trees.getElement(path), a.elements);
                 names.add(n + "=" + (map != null ? map.apply(k) : k));
             }
+            /** Mode owner: the groups' owner field (a field of a group named like the spec's owner). */
+            boolean ownerField(TreePath path) {
+                if (ownerSpec == null) return false;
+                Element e = a.trees.getElement(path);
+                return e != null && e.getKind() == ElementKind.FIELD && e.getSimpleName().contentEquals(ownerSpec.owner)
+                        && e.getEnclosingElement() instanceof TypeElement t && !t.getQualifiedName().contentEquals(ownerSpec.cls)
+                        && splitClasses.contains(t.getQualifiedName().toString());
+            }
+            /** Mode owner: a group's field in the handler. */
+            boolean groupField(TreePath path) {
+                if (ownerSpec == null) return false;
+                Element e = a.trees.getElement(path);
+                if (e == null || e.getKind() != ElementKind.FIELD || !(e.getEnclosingElement() instanceof TypeElement t)
+                        || !t.getQualifiedName().contentEquals(ownerSpec.cls)) return false;
+                for (Group g : ownerSpec.groups) if (g.field.contentEquals(e.getSimpleName())) return true;
+                return false;
+            }
+            boolean isThis(ExpressionTree q) { return q instanceof IdentifierTree id && id.getName().contentEquals("this"); }
+            /**
+             * Mode owner: the length of what is in front of a handler's or group's member and goes when compared: "this.",
+             * the owner field, a group's field (with the owner field or this before it). -1: nothing to leave out; -2: only
+             * ".field" after another expression, which stays.
+             */
+            int ownerQualifier(TreePath sel, ExpressionTree q) {
+                if (ownerSpec == null || !splitMember(sel)) return -1;
+                TreePath qp = new TreePath(sel, q);
+                if (isThis(q) || ownerField(qp)) return 0;
+                if (groupField(qp)) {
+                    if (q instanceof IdentifierTree) return 0;
+                    if (q instanceof MemberSelectTree ms) {
+                        ExpressionTree inner = ms.getExpression();
+                        return isThis(inner) || ownerField(new TreePath(qp, inner)) ? 0 : -2;
+                    }
+                }
+                return -1;
+            }
             @Override public Void visitIdentifier(IdentifierTree node, Void v) {
+                if (in(node) && ownerSpec != null && (node.getName().contentEquals("this") || ownerField(getCurrentPath()))) {
+                    // the handler's this, written as the owner field in a group: compared as "this"
+                    if (!node.getName().contentEquals("this")) edits.add(new Edit(a.start(cu, node), a.end(cu, node), "this"));
+                    names.add("this=<this>");
+                    return null;
+                }
                 if (in(node)) name(node.getName().toString(), getCurrentPath());
                 return super.visitIdentifier(node, v);
             }
             @Override public Void visitMemberSelect(MemberSelectTree node, Void v) {
+                if (in(node) && a.end(cu, node) >= 0) {
+                    int oq = ownerQualifier(getCurrentPath(), node.getExpression());
+                    int id = a.end(cu, node) - node.getIdentifier().length();
+                    if (oq == 0) {
+                        edits.add(new Edit(a.start(cu, node.getExpression()), id, ""));
+                        name(node.getIdentifier().toString(), getCurrentPath());
+                        return null;
+                    }
+                    if (oq == -2) {
+                        MemberSelectTree ms = (MemberSelectTree) node.getExpression();
+                        edits.add(new Edit(a.end(cu, ms) - ms.getIdentifier().length(), id, ""));
+                        scan(new TreePath(new TreePath(getCurrentPath(), ms), ms.getExpression()), v);
+                        name(node.getIdentifier().toString(), getCurrentPath());
+                        return null;
+                    }
+                }
                 // (a tree javac wrote itself, as an implicit lambda parameter's type, has no end: it is not text)
                 if (in(node) && a.end(cu, node) >= 0 && splitMember(getCurrentPath()) && splitClass(new TreePath(getCurrentPath(), node.getExpression()))) {
                     // the class's name, simple or in full
@@ -1705,6 +1959,21 @@ public class JavaSplit {
             }
             @Override public Void visitMemberReference(MemberReferenceTree node, Void v) {
                 ExpressionTree q = node.getQualifierExpression();
+                if (in(node) && a.end(cu, q) >= 0) {
+                    int oq = ownerQualifier(getCurrentPath(), q);
+                    if (oq == 0) {
+                        edits.add(new Edit(a.start(cu, q), a.end(cu, q), ""));
+                        name(node.getName().toString(), getCurrentPath());
+                        return null;
+                    }
+                    if (oq == -2) {
+                        MemberSelectTree ms = (MemberSelectTree) q;
+                        edits.add(new Edit(a.end(cu, ms.getExpression()), a.end(cu, ms), ""));
+                        scan(new TreePath(new TreePath(getCurrentPath(), ms), ms.getExpression()), v);
+                        name(node.getName().toString(), getCurrentPath());
+                        return null;
+                    }
+                }
                 if (in(node) && a.end(cu, q) >= 0 && splitMember(getCurrentPath())
                         && (splitClass(new TreePath(getCurrentPath(), q)) || q instanceof IdentifierTree id && id.getName().contentEquals("this"))) {
                     edits.add(new Edit(a.start(cu, q), a.end(cu, q), ""));
@@ -1821,6 +2090,7 @@ public class JavaSplit {
     static int check(Analysis before, Plan p, Analysis after) {
         failures = 0;
         Spec spec = p.spec;
+        ownerSpec = spec.owner != null ? spec : null;
         Elements el = after.elements;
         System.out.println("\n== The check of " + spec.cls + " split into " + spec.groups.size() + " groups ==");
         ok("it compiles (src/main/java and tests together)", true, null);
@@ -1989,7 +2259,16 @@ public class JavaSplit {
                 boolean theTable = isHandler && n.equals("ACTIONS") && e.getKind() == ElementKind.FIELD;
                 boolean constructor = !isHandler && e.getKind() == ElementKind.CONSTRUCTOR && e.getModifiers().contains(Modifier.PRIVATE)
                         && ((ExecutableElement) e).getParameters().isEmpty();
-                if (!action && !theTable && !constructor) extra.add(t.getSimpleName() + "." + n);
+                // mode owner: a group's constructor taking the handler, its owner field, the handler's field of a group
+                boolean ownerParts = false;
+                if (spec.owner != null) {
+                    if (!isHandler && e.getKind() == ElementKind.CONSTRUCTOR && ((ExecutableElement) e).getParameters().size() == 1
+                            && ((ExecutableElement) e).getParameters().get(0).asType().toString().equals(spec.cls)) ownerParts = true;
+                    if (!isHandler && e.getKind() == ElementKind.FIELD && n.equals(spec.owner) && e.asType().toString().equals(spec.cls)) ownerParts = true;
+                    if (isHandler && e.getKind() == ElementKind.FIELD)
+                        for (Group g : spec.groups) if (g.field.equals(n) && e.asType().toString().equals(g.qualified)) ownerParts = true;
+                }
+                if (!action && !theTable && !constructor && !ownerParts) extra.add(t.getSimpleName() + "." + n);
             }
         }
         ok("nothing else in the handler and its groups", extra.isEmpty(), "not from before: " + extra);

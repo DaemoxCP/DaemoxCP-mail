@@ -1,0 +1,55 @@
+# CLASS-SPLIT.md stage 2: SSLMailServer's handlers by area, with tools/JavaSplit.java in mode owner. Each group is
+# made with the server and holds it in "server", as AuthHandlers does; the server holds each group in its field. The
+# helpers only a group uses go with it; what more than one group uses stays in the server.
+class   org.daemoxcp.mail.webserver.SSLMailServer
+mode    owner
+owner   server
+stage   2
+
+group   org.daemoxcp.mail.webserver.MailboxHandlers handleApiDomains handleApiMailboxes handleApiMailConfig handleApiAliases handleApiPostfixAliases handleApiMailboxQuota handleApiMailboxPassword
+doc     The mail's addresses: the domains, the mailboxes and their passwords and quotas, the aliases (the catch-all
+doc     included) and Postfix's own aliases, the mail configuration written from them.
+
+group   org.daemoxcp.mail.webserver.MailRuleHandlers handleApiAutoResponder handleApiSieve handleApiForwarding handleApiRateLimits
+doc     What happens to a mailbox's mail: the autoresponder, the Sieve filters, forwarding, the sending limits.
+
+group   org.daemoxcp.mail.webserver.WebmailHandlers handleApiWebmail handleApiWebmailOpen handleApiSso handleApiRoundcubeDomain
+doc     The webmail: Roundcube's state, opening it signed in, its own domain and nginx's configuration for it.
+
+group   org.daemoxcp.mail.webserver.DnsHandlers handleApiDns handleApiDkim handleApiCloudflare handleApiAutoDns
+doc     DNS: the records the server needs, DKIM's keys and their rotation, Cloudflare's token and records, the
+doc     automatic DNS.
+
+group   org.daemoxcp.mail.webserver.CertificateHandlers handleApiSsl handleApiAutoconfig handlePublicAutoconfig handleApiAppleProfile handleDownloadAppleProfile handlePublicMtaSts
+doc     Certificates and what clients read to set themselves up: the TLS certificates, autoconfig, the Apple profile,
+doc     MTA-STS.
+
+group   org.daemoxcp.mail.webserver.Fail2banHandlers handleApiFail2ban
+doc     fail2ban: its jails, the addresses they ban and the lists the administrator keeps.
+
+group   org.daemoxcp.mail.webserver.Fail2banHealthHandlers handleApiFail2banHealth
+doc     fail2ban's health: the report of what works and what does not, with pf, and the repairs it offers.
+
+group   org.daemoxcp.mail.webserver.UnboundHandlers handleApiUnboundHealth
+doc     Unbound, the local resolver the blacklists need: its health and the repairs it offers.
+
+group   org.daemoxcp.mail.webserver.ClamavHandlers handleApiClamavHealth
+doc     ClamAV: its health, the signatures, the EICAR test and the repairs it offers.
+
+group   org.daemoxcp.mail.webserver.FilterHandlers handleApiFirewall handleApiRspamd handleApiBlacklistCheck
+doc     The filters in front of the mail: the firewall's lists, Rspamd, the check of the server's address against
+doc     the blacklists.
+
+group   org.daemoxcp.mail.webserver.UpdateHandlers handleApiUpdates
+doc     The Updates page: the packages, FreeBSD, the jobs it starts and their logs.
+
+group   org.daemoxcp.mail.webserver.SystemHandlers handleApiStatus handleApiService handleApiVersions handleApiLogs handleApiStats handleApiQueue handleApiStatistics handleApiSystemPaths handleApiPanelInfo handleApiTimezoneDiag
+doc     The system: the services' state and their commands, the versions, the logs, the mail queue, the statistics,
+doc     the paths, the panel's own details, the time zone's diagnostics.
+
+group   org.daemoxcp.mail.webserver.SettingsHandlers handleApiHostname handleApiPop3 handleApiIpFamily handleApiServerAddresses handleApiSshKeys
+doc     The server's settings: its name, POP3, the address family, the server's addresses and their guide, the SSH
+doc     keys.
+
+group   org.daemoxcp.mail.webserver.AdminHandlers handleApiAdmins handleApiReport handleApiTheme
+doc     The administrators, the periodic report and the page's theme.
