@@ -1016,7 +1016,9 @@ public class JavaSplit {
                 }
                 @Override public Void visitIdentifier(IdentifierTree node, Void v) {
                     if (!moved) return super.visitIdentifier(node, v);
-                    if (node.getName().contentEquals("super")) throw new IllegalStateException(m.name + " uses super");
+                    // A super inside a class nested in the method (an anonymous class's own constructor calls one,
+                    // unseen) is that class's: the move does not touch it
+                    if (node.getName().contentEquals("super") && !nested()) throw new IllegalStateException(m.name + " uses super");
                     Element e = a.trees.getElement(getCurrentPath());
                     if (e != null && (e.getKind() == ElementKind.METHOD || e.getKind() == ElementKind.FIELD) && !e.getModifiers().contains(Modifier.STATIC)
                             && e.getEnclosingElement() instanceof TypeElement owner && owner != p.cls && !nested()
@@ -1025,7 +1027,9 @@ public class JavaSplit {
                     return super.visitIdentifier(node, v);
                 }
                 @Override public Void visitMemberSelect(MemberSelectTree node, Void v) {
-                    if (moved && node.getIdentifier().contentEquals("this")) throw new IllegalStateException(m.name + " uses " + node);
+                    // H.this and H.super (or an interface's I.super) name the handler from inside: refused, nested or not
+                    if (moved && (node.getIdentifier().contentEquals("this") || node.getIdentifier().contentEquals("super")))
+                        throw new IllegalStateException(m.name + " uses " + node);
                     return super.visitMemberSelect(node, v);
                 }
             }.scan(new TreePath(p.classPath, m.tree), null);
