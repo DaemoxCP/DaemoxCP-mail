@@ -1561,7 +1561,8 @@ the server's answers (a fixed "message" or "error", `sendJsonError` with a fixed
 labels, buttons, titles and menu items; an error for the page is a ShownException, and no raw `e.getMessage()` goes
 into a translated text or an answer (`ErrorText.detail`). The technical texts, the same in every language, are listed,
 and a list may not keep an entry no longer used. Every check first finds a fixed text in a sample made wrong on
-purpose. Logs, journals and the output of other programs are not checked: they stay in English.
+purpose. The pages are read from the classes of `content/` and every file of `src/main/resources/pages/` (fewer than 100
+fails). Logs, journals and the output of other programs are not checked: they stay in English.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.FixedTextsTest
 
@@ -1570,7 +1571,8 @@ the installation ends with pf closed and MySQL on 127.0.0.1 (before, they waited
 sets the time zone with tzsetup, never with cp through the /etc/localtime link; MySQL not installed yet does not read
 like a failure; every yes/no window has its own text and Upgrade asks once; the menu stays on the item just used and
 Enter confirms a window with one field; the README names the start item as the menu does and mentions freebsd-update's
-pager. On the sources before the fixes it fails on exactly those points.
+pager. On the sources before the fixes it fails on exactly those points. The yes/no windows are read in the files of
+`src/main/resources/pages/` (fewer than 50 files or 5 windows fails).
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.CleanInstallFindingsTest
 
@@ -1713,8 +1715,10 @@ exits 1 with the faults it finds; ALL OK on main since 13/12/2026, when the fals
 read from the language files, Roundcube's ids). check_api and check_response read the routes in SSLMailServer and in
 the classes of its handlers (each says "Split out of {@link SSLMailServer}", CLASS-SPLIT.md stage 2), a route handled
 through one of the server's fields for them being the server's own; check_api fails if one of those classes was not
-read. Usage, from the project root: `python3 tests/check_api.py` and the same for the others; check_response takes
-about a minute and a half.
+read. The pages' side is `PanelContent` and every file of `src/main/resources/pages/` (since CLASS-SPLIT.md stage 3 a
+page's HTML and inline script are in pages/x.html): check_api and check_response print how many files they read and
+fail when a file `PanelContent` names was not read. Usage, from the project root: `python3 tests/check_api.py` and the
+same for the others; check_response takes about a minute and a half.
 
 **OsPatchTest** — the decisions behind installing FreeBSD patches (OsPatch): the target version from
 freebsd-update's tag file, its outputs (nothing to fetch, nothing to install, reboot then install
@@ -2021,7 +2025,8 @@ record name (test MySQL, as root). With the jar before the fix both planted comm
 shape of every value (control characters, field names, lengths, nesting), the strict shapes of the
 fields that end up in commands and configurations (a host name starting with a dash, an IP with a
 command after it, jails, ports, packages, services, countries, logs, PEM blocks with something else
-inside); from the project folder, every call the pages make to a root route uses a method in the list.
+inside); from the project folder, every call the pages make to a root route (in the pages' `.js` and `.html`) uses a
+method in the list.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.webserver.RootGateTest
 
