@@ -124,11 +124,21 @@ public class ErrorTextTest {
 
         System.out.println("\n== In the sources");
         List<String> bare = new ArrayList<>();
-        String[] server = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SSLMailServer.java")).split("\n");
-        for (int i = 0; i < server.length; i++) {
-            String l = server[i];
-            if (!l.contains("getMessage()") || l.contains("LOGGER") || l.contains("System.") || l.contains(".append(")) continue;
-            if (l.contains(".put(") || l.contains("sendJsonError(")) bare.add("SSLMailServer:" + (i + 1));
+        // The routes' answers: SSLMailServer and, since its split (CLASS-SPLIT.md stage 2), the classes of its handlers
+        List<Path> webserver;
+        try (var files = Files.list(Path.of("src/main/java/org/daemoxcp/mail/webserver"))) {
+            webserver = files.filter(f -> f.getFileName().toString().equals("SSLMailServer.java") || f.toString().endsWith(".java")
+                    && read(f).contains("Split out of {@link SSLMailServer}")).sorted().toList();
+        }
+        check("the server and the classes of its handlers read (" + webserver.size() + ")", webserver.size() >= 15);
+        for (Path f : webserver) {
+            String[] server = read(f).split("\n");
+            String name = f.getFileName().toString().replace(".java", "");
+            for (int i = 0; i < server.length; i++) {
+                String l = server[i];
+                if (!l.contains("getMessage()") || l.contains("LOGGER") || l.contains("System.") || l.contains(".append(")) continue;
+                if (l.contains(".put(") || l.contains("sendJsonError(")) bare.add(name + ":" + (i + 1));
+            }
         }
         // The jobs' answers: UpdateManager and, since its split (CLASS-SPLIT.md stage 1), the classes that came out of it,
         // so every class of system wherever the code goes
@@ -151,5 +161,13 @@ public class ErrorTextTest {
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    private static String read(Path f) {
+        try {
+            return Files.readString(f);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 }

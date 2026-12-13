@@ -1710,8 +1710,11 @@ files' keys and placeholders against the code that uses them (check_lang), the i
 against those the panel makes, Roundcube's own and its plugin's included (check_dom). Each prints its counts and
 exits 1 with the faults it finds; ALL OK on main since 13/12/2026, when the false alarms of before were taken out
 (a Map built in a variable, `I18n.t("en", ...)`, a response two methods down or copied from a field, a test's table
-read from the language files, Roundcube's ids). Usage, from the project root: `python3 tests/check_api.py` and the
-same for the others; check_response takes about a minute and a half.
+read from the language files, Roundcube's ids). check_api and check_response read the routes in SSLMailServer and in
+the classes of its handlers (each says "Split out of {@link SSLMailServer}", CLASS-SPLIT.md stage 2), a route handled
+through one of the server's fields for them being the server's own; check_api fails if one of those classes was not
+read. Usage, from the project root: `python3 tests/check_api.py` and the same for the others; check_response takes
+about a minute and a half.
 
 **OsPatchTest** — the decisions behind installing FreeBSD patches (OsPatch): the target version from
 freebsd-update's tag file, its outputs (nothing to fetch, nothing to install, reboot then install
@@ -2177,8 +2180,10 @@ IllegalArgumentException, both TranslatedError) and PasskeyException's key. Any 
 IllegalArgumentException or IllegalStateException with an English text written in the code or wrapping another one,
 an IOException with a path, an SQLException naming a table, a NullPointerException or no message give the generic
 text, with one WARNING line in the log carrying the route's method and the exception; a MySQL duplicate (1062, also wrapped) says "it
-already exists" without the key. Then in the sources: no route answer of SSLMailServer and no "success" answer of
-UpdateManager puts `getMessage()` by itself. It calls nothing; run from the project root (it reads `src/`).
+already exists" without the key. Then in the sources: no route answer of SSLMailServer or of the classes of its
+handlers (CLASS-SPLIT.md stage 2; it fails if it finds fewer than 15 files), and no "success" answer of a class of
+`system` (UpdateManager and the classes split out of it, stage 1), puts `getMessage()` by itself. It calls nothing; run
+from the project root (it reads `src/`).
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.util.ErrorTextTest
 
