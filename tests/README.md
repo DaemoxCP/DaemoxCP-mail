@@ -1320,7 +1320,7 @@ Postfix's copy for the servers broken by the previous version (adopted only if M
 only if it belongs to the same user). It runs anywhere, but it is run on the VM like the others.
 
 **PendingDbPasswordE2ETest** — the same with real MySQL and the real body of the installation
-(`Main.installOnTurn`): in place of `install_mail_server.sh` a planted script that exits before
+(`ServerInstallation.installOnTurn`): in place of `install_mail_server.sh` a planted script that exits before
 MySQL, fails after it, succeeds, or kills the panel with kill -9 before or after changing the
 password; then the start (`settleAtStartup`), also with the turn of the packages held by another process
 and with MySQL not answering (port 1). After every round: does the panel get into MySQL
@@ -1349,7 +1349,7 @@ secrets file now, not with the one from the start. Real MySQL, test user `e2e_re
 the end; `-De2e.vm=yes`, as root.
 
 **InstallWayBackTest** — the reinstallation's way back without bectl: the step that creates it runs
-with the turn and before the unlock, a refusal of it stops everything, and `Main.installOnTurn` says
+with the turn and before the unlock, a refusal of it stops everything, and `ServerInstallation.installOnTurn` says
 "it changed the system" only if the (planted) script reaches phase 1.
 
 **ReinstallWayBackE2ETest** — the same with real bectl: when the boot environment stays and when it
@@ -1582,6 +1582,13 @@ pager. On the sources before the fixes it fails on exactly those points. The yes
 `src/main/resources/pages/` (fewer than 50 files or 5 windows fails).
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.CleanInstallFindingsTest
+
+**RehearsalSourcesTest** — the rehearsal's drivers for this panel (`tools/rehearsal/src/org/daemoxcp`) still compile
+against the panel's jar. They are compiled only on the day of a rehearsal, so nothing else saw that CLASS-SPLIT.md
+stage 1 had moved what `RehearsalCurrentSetup` called (found by hand in stage 4a). It first compiles a driver that
+calls what is gone, which must not compile; the old panel's drivers are left out (they go with the old jar).
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.RehearsalSourcesTest
 
 **EnglishLogsTest** — the panel's log lines stay in English, the same for everyone. The texts written in a log call
 (a java.util.logging logger, `System.out`, `System.err`) and in the message of an exception created in the code have
