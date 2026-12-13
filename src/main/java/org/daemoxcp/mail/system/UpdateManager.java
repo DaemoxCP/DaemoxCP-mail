@@ -355,12 +355,14 @@ public final class UpdateManager {
     }
 
     /** Remembers (or forgets) that an administrator unlocked this package on purpose. */
-    static synchronized void rememberUnlock(String name, boolean unlocked) {
-        if (org.daemoxcp.mail.Main.mailDatabase == null) return;
-        Set<String> r = unlockedByHand();
-        if (unlocked) r.add(name); else r.remove(name);
-        if (r.isEmpty()) org.daemoxcp.mail.Main.mailDatabase.deleteSetting(UNLOCKED_BY_HAND);
-        else org.daemoxcp.mail.Main.mailDatabase.setSetting(UNLOCKED_BY_HAND, String.join(",", r));
+    static void rememberUnlock(String name, boolean unlocked) {
+        synchronized (UpdateManager.class) {
+            if (org.daemoxcp.mail.Main.mailDatabase == null) return;
+            Set<String> r = unlockedByHand();
+            if (unlocked) r.add(name); else r.remove(name);
+            if (r.isEmpty()) org.daemoxcp.mail.Main.mailDatabase.deleteSetting(UNLOCKED_BY_HAND);
+            else org.daemoxcp.mail.Main.mailDatabase.setSetting(UNLOCKED_BY_HAND, String.join(",", r));
+        }
     }
 
     /**
@@ -500,25 +502,27 @@ public final class UpdateManager {
      * a note listing locks that no longer exist would send people looking for a problem
      * that is not there.
      */
-    static synchronized void writeLockNote() {
-        try {
-            Set<String> locked = new TreeSet<>();
-            for (String n : lockedNames()) if (roleOf(n) != null) locked.add(n);
-            Path f = lockNotePath;
-            if (locked.isEmpty()) { Files.deleteIfExists(f); return; }
-            if (f.getParent() != null) Files.createDirectories(f.getParent());
-            String when = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
-            // Atomic write: a file read halfway by someone investigating a stopped server
-            // would be a way to go wrong precisely at the worst moment.
-            Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
-            Files.writeString(tmp, lockNoteText(locked, when), StandardCharsets.UTF_8);
-            Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-        } catch (Exception e) {
-            // The note is an explanation, not a mechanism: if it cannot be written, the panel
-            // works anyway. But it is said, because without it the machine no longer
-            // explains its own locks.
-            LOGGER.log(Level.WARNING, "Cannot write " + lockNotePath, e);
+    static void writeLockNote() {
+        synchronized (UpdateManager.class) {
+            try {
+                Set<String> locked = new TreeSet<>();
+                for (String n : lockedNames()) if (roleOf(n) != null) locked.add(n);
+                Path f = lockNotePath;
+                if (locked.isEmpty()) { Files.deleteIfExists(f); return; }
+                if (f.getParent() != null) Files.createDirectories(f.getParent());
+                String when = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+                // Atomic write: a file read halfway by someone investigating a stopped server
+                // would be a way to go wrong precisely at the worst moment.
+                Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
+                Files.writeString(tmp, lockNoteText(locked, when), StandardCharsets.UTF_8);
+                Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (Exception e) {
+                // The note is an explanation, not a mechanism: if it cannot be written, the panel
+                // works anyway. But it is said, because without it the machine no longer
+                // explains its own locks.
+                LOGGER.log(Level.WARNING, "Cannot write " + lockNotePath, e);
+            }
         }
     }
 
@@ -2470,23 +2474,25 @@ public final class UpdateManager {
      * notice: the restore was done only by its next startup, that is, even days later. The
      * same for any job of another panel process (the menu, a console command).
      */
-    public static synchronized void startInterruptionWatch() {
-        if (interruptionWatch != null && interruptionWatch.isAlive()) return;
-        interruptionWatch = new Thread(() -> {
-            while (true) {
-                try {
-                    Thread.sleep(watchSeconds * 1000L);
-                    watchOnce();      // whatever it finds, the restore already writes in the log
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return;
-                } catch (RuntimeException e) {
-                    LOGGER.warning("Watching for interrupted package jobs failed: " + e.getMessage());
+    public static void startInterruptionWatch() {
+        synchronized (UpdateManager.class) {
+            if (interruptionWatch != null && interruptionWatch.isAlive()) return;
+            interruptionWatch = new Thread(() -> {
+                while (true) {
+                    try {
+                        Thread.sleep(watchSeconds * 1000L);
+                        watchOnce();      // whatever it finds, the restore already writes in the log
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    } catch (RuntimeException e) {
+                        LOGGER.warning("Watching for interrupted package jobs failed: " + e.getMessage());
+                    }
                 }
-            }
-        }, "package-job-watch");
-        interruptionWatch.setDaemon(true);
-        interruptionWatch.start();
+            }, "package-job-watch");
+            interruptionWatch.setDaemon(true);
+            interruptionWatch.start();
+        }
     }
 
     /**
