@@ -11,8 +11,8 @@ and the route reads).
 
 How it works:
   1. from the routes: case "action" -> which server methods build the response;
-  2. from the server: the keys those methods put, plus those of the methods they call (one
-     level, because a response is made of nested objects);
+  2. from the server: the keys those methods put, plus those of the methods they call (two
+     levels, because a response is made of nested objects);
   3. from the page: in the function that calls updApi('action'), the fields read from the
      variable that receives the response.
 A field read that nobody puts is reported.
@@ -54,6 +54,21 @@ for rel in SERVER:
         server[os.path.basename(p)] = open(p, encoding="utf-8", errors="replace").read()
 
 
+import functools
+
+
+@functools.lru_cache(maxsize=None)
+def bodies_of(name):
+    """(file's text, the method's bodies) for each server file that declares the method: read once per name. With two
+    levels the same names come back thousands of times, and reading every file again for each took minutes."""
+    out = []
+    for text in server.values():
+        body = method_body(text, name)
+        if body:
+            out.append((text, body))
+    return tuple(out)
+
+
 def method_body(text, name):
     """The bodies of a method and its overloads, balancing the braces from the signature. '' if it is not there."""
     bodies = []
@@ -74,18 +89,24 @@ def method_body(text, name):
     return "\n".join(bodies)
 
 
-def keys_of(name, depth=1, seen=None):
-    """The keys the method puts, plus those of the methods it calls (one level)."""
+def keys_of(name, depth=2, seen=None):
+    """The keys the method puts, plus those of the methods it calls, two levels down.
+
+    Two levels since 13/12/2026: cf_check's CloudflareRanges.checkNow() returns check(), which returns result(), and
+    "changed" is put there; with one level the page's read of it was a fault nobody had made."""
     seen = seen or set()
     if name in seen or depth < 0:
         return set()
     seen.add(name)
     outside = set()
-    for text in server.values():
-        body = method_body(text, name)
-        if not body:
-            continue
+    for text, body in bodies_of(name):
         outside |= set(re.findall(r'\.put\("([A-Za-z_][A-Za-z0-9_]*)"', body))
+        # A copy of a field (PeriodicReport.manualState: new JSONObject(manual.toString())): the keys are those put
+        # where the same class assigns the field (manual = new JSONObject().put("running", ...)...;).
+        for field in set(re.findall(r"new JSONObject\(\s*([a-z][A-Za-z0-9_]*)\.toString\(\)\s*\)", body)):
+            for a in re.finditer(r"(?<![.\w])" + re.escape(field) + r"\s*=\s*new JSONObject\(\)", text):
+                statement = text[a.end():text.find(";", a.end())]
+                outside |= set(re.findall(r'\.put\("([A-Za-z_][A-Za-z0-9_]*)"', statement))
         if depth > 0:
             for called in set(re.findall(r"\b([a-z][A-Za-z0-9_]*)\s*\(", body)):
                 outside |= keys_of(called, depth - 1, seen)
@@ -190,7 +211,10 @@ fakes = {}
 for f in sorted(glob.glob(os.path.join(root, "tests/*.js"))):
     t = open(f, encoding="utf-8", errors="replace").read()
     blocks = [object_text(t, m.end()) for m in re.finditer(r"json\(\s*route\s*,", t)]
-    blocks += [object_text(t, m.end()) for m in re.finditer(r"^const\s+[A-Z][A-Z0-9_]*\s*=\s*", t, re.M)]
+    # An uppercase constant read from the repository's files is not a response's shape: address-guide-browser-test.js's
+    # LANG = { en: <en.json>, it: <it.json> } read as a fake that sends "en" and "it" (13/12/2026).
+    blocks += [b for b in (object_text(t, m.end()) for m in re.finditer(r"^const\s+[A-Z][A-Z0-9_]*\s*=\s*", t, re.M))
+               if "readFileSync" not in b]
     for b in blocks:
         for k in set(re.findall(r"[{,]\s*([a-z][A-Za-z0-9_]*)\s*:", b)):
             if k in vocabulary or k in actions or k in OUT_OF_VOCABULARY:
