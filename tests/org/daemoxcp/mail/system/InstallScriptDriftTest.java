@@ -244,8 +244,12 @@ public class InstallScriptDriftTest {
             // And the note and the signs of the locked packages, which need realigning after the package is removed.
             PackageLocks.refreshLockTrace();
             String after = sh("pkg query %n-%v | sort | sha256");
-            check("at the end: the same boot environments as before",
-                    sh("bectl list -H 2>/dev/null | cut -f1 | sort").equals(bootEnvironmentsBefore));
+            String bootEnvironmentsAfter = sh("bectl list -H 2>/dev/null | cut -f1 | sort");
+            String bootEnvironmentsWrong = TestWayBacks.problem(bootEnvironmentsBefore, bootEnvironmentsAfter);
+            check("at the end: the same boot environments as before, but the package way backs the panel prunes"
+                    + (bootEnvironmentsWrong == null ? "" : " (" + bootEnvironmentsWrong + ")"), bootEnvironmentsWrong == null);
+            String bootEnvironmentsPruned = TestWayBacks.pruned(bootEnvironmentsBefore, bootEnvironmentsAfter);
+            if (!bootEnvironmentsPruned.isEmpty()) System.out.println("       " + bootEnvironmentsPruned);
             check("at the end: the same packages as before, at the same versions", after.equals(packagesBefore));
             check("at the end: the same protected packages as before", locked().equals(lockedBefore));
             check("at the end: FreeBSD-ports turned on again",

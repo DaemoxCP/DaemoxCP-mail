@@ -342,7 +342,14 @@ was used on the VM, with the concurrency attempts halfway: finding 154.
     cd <copy of the panel folder> && java -De2e.vm=yes -cp "<compiled tests>:daemoxcp-mail.jar" org.daemoxcp.mail.system.MenuReinstall
 
 The four tests that run real jobs (this one, `InstallScriptDriftTest`, `PackageReplacementE2ETest`,
-`PostfixMapsJobsE2ETest`) remove at the end the boot environments their jobs created.
+`PostfixMapsJobsE2ETest`) remove at the end the boot environments their jobs created. A package way back that was
+there before them may be gone at the end: every job makes one and the panel keeps the last three, so a test with more
+jobs removes the older ones by the panel's own rule (the live test "everything" leaves its own). They check that
+with `TestWayBacks`: nothing of theirs left, and nothing missing but a package way back, which they name; the class
+alone checks the rule on its cases. `UpdaterRobustnessE2ETest` does the same, and its check of the pruning counts
+the way backs that were there before among the three kept.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.TestWayBacks
 
 `HeldUpdatesReportTest` and `AuditReportTest` need the vulnerability database (`pkg audit -F`):
 without it, they say which checks they skipped and why.
