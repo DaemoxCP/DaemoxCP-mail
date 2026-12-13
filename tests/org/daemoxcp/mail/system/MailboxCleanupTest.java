@@ -92,12 +92,14 @@ public class MailboxCleanupTest {
         check("opened: the mailbox's days; saved: sent as numbers", page.contains("document.getElementById('editMbJunkDays').value = String(m.junk_expunge_days || 0);")
                 && page.contains("junk_expunge_days: parseInt(document.getElementById('editMbJunkDays').value, 10),")
                 && page.contains("trash_expunge_days: parseInt(document.getElementById('editMbTrashDays').value, 10),"));
-        // the route's handler, in MailboxHandlers since SSLMailServer's split (CLASS-SPLIT.md stage 2)
-        String server = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/MailboxHandlers.java"));
+        // the route's handler, in MailboxHandlers since SSLMailServer's split (CLASS-SPLIT.md stage 2); the routes stay
+        // in SSLMailServer
+        String handler = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/MailboxHandlers.java"));
+        String server = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SSLMailServer.java"));
         check("the API refuses other days, and keeps them when a client of before does not send them",
-                server.contains("if (!MailDatabase.cleanupDaysAllowed(junkDays) || !MailDatabase.cleanupDaysAllowed(trashDays)) {")
-                && server.contains("req.has(\"junk_expunge_days\") ? req.optInt(\"junk_expunge_days\", -1) : current != null ? current.junkExpungeDays : 0"));
-        check("  a change goes to the audit log, before and after", server.contains("server.logAudit(\"MAILBOX_CLEANUP_CHANGED\", server.getClientIp(exchange), \"mailbox_id=\" + id"));
+                handler.contains("if (!MailDatabase.cleanupDaysAllowed(junkDays) || !MailDatabase.cleanupDaysAllowed(trashDays)) {")
+                && handler.contains("req.has(\"junk_expunge_days\") ? req.optInt(\"junk_expunge_days\", -1) : current != null ? current.junkExpungeDays : 0"));
+        check("  a change goes to the audit log, before and after", handler.contains("server.logAudit(\"MAILBOX_CLEANUP_CHANGED\", server.getClientIp(exchange), \"mailbox_id=\" + id"));
 
         System.out.println("\n== 5. The webmail");
         String block = WebmailPasswordConfig.apply("<?php\n$config['plugins'] = ['archive'];\n", 2096, "TestKey_0123456789-abcdefgh");
