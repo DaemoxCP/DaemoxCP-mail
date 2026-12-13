@@ -2049,6 +2049,29 @@ public class JavaSplit {
         ok("the other files the same (" + (before.sources.size() - 1 - p.outside.size()) + ")", changed.isEmpty(), "changed: " + changed);
         ok(spec.members ? "the new files: the groups" : "the new files: the groups, the call and the action", added.equals(expectedAdded),
                 "added " + added + ", expected " + expectedAdded);
+        // A member reached by its name in a string, through reflection on the handler's class (getDeclaredMethod("x")):
+        // the compiler does not tie the string to the member, so the check of the names cannot see it, and after the
+        // split the member is not there. DaemoxCP Mail's stage 1, 13/12/2026: InstallPackagesTest looked for
+        // directServices in UpdateManager, which had gone to PackageFamilies with familyOf; only the suite saw it.
+        Set<String> movedNames = new TreeSet<>(), stayingNames = new TreeSet<>();
+        for (Member m : p.members.values()) (m.to != null ? movedNames : stayingNames).add(m.name);
+        movedNames.removeAll(stayingNames);
+        Set<String> lookups = Set.of("getDeclaredMethod", "getMethod", "getDeclaredField", "getField");
+        List<String> reflective = new ArrayList<>();
+        for (CompilationUnitTree cu : after.units)
+            new TreePathScanner<Void, Void>() {
+                @Override public Void visitMethodInvocation(MethodInvocationTree node, Void v) {
+                    if (node.getMethodSelect() instanceof MemberSelectTree ms && lookups.contains(ms.getIdentifier().toString())
+                            && ms.getExpression() instanceof MemberSelectTree c && c.getIdentifier().contentEquals("class")
+                            && after.trees.getElement(new TreePath(new TreePath(new TreePath(getCurrentPath(), ms), c), c.getExpression()))
+                                    instanceof TypeElement t && t.getQualifiedName().contentEquals(p.spec.cls)
+                            && !node.getArguments().isEmpty() && node.getArguments().get(0) instanceof LiteralTree lit
+                            && lit.getValue() instanceof String name && movedNames.contains(name))
+                        reflective.add(after.file(cu) + ": " + name);
+                    return super.visitMethodInvocation(node, v);
+                }
+            }.scan(new TreePath(cu), null);
+        ok("no moved member looked for by its name on " + p.simple + " (reflection)", reflective.isEmpty(), "looked for: " + reflective);
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " CHECKS FAILED");
         return failures == 0 ? 0 : 1;
     }
