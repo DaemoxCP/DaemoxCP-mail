@@ -12,7 +12,7 @@ import java.time.ZonedDateTime;
  * with an early hour. A failure waits six hours (the defect of September: on a failed send only the outcome was written,
  * and the scheduler retried at every tick, ninety-six a day towards somebody else's server); a refusal for good (a
  * bounce, a 5xx) waits for the next period; a send interrupted by a stop of the panel counts as a failure. The values of
- * earlier versions (local time without a zone, the Italian "fallito: ") are still read.
+ * earlier versions (local time without a zone, the Italian {@code "fallito: "}) are still read.
  */
 public class ReportScheduleTest {
 
