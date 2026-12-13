@@ -1,8 +1,9 @@
 # Splitting the giant classes
 
 13 December 2026. **Status: chosen by the owner on 13/12 ("Mail classes first", before DaemoxCP Web's first release);
-stage 1 under way (section 4).** Internal work: nothing changes in what the panel does, on the pages or on the server.
-DaemoxCP Web did the same between 27/11 and 30/11 (its CLASS-SPLIT.md); its tools come with it.
+stage 1 done (section 4): `UpdateManager` by what each part does.** Internal work: nothing changes in what the panel
+does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11 (its CLASS-SPLIT.md); its tools
+come with it.
 
 ## In short
 
@@ -94,6 +95,75 @@ Only where a natural seam is there, decided class by class after stage 3.
 
 None open: the order is his (13/12), and the class names are chosen by what each part does, in English (r26).
 
-## 4. Stage 1 in detail (13/12)
+## 4. Stage 1 in detail (13/12): `UpdateManager` by what each part does
 
-Spec `tools/splits/2026-12-13-update-manager.txt`. Under way.
+Spec `tools/splits/2026-12-13-update-manager.txt`, run with `tools/JavaSplit.java` on the VM. `UpdateManager` goes from
+13,454 lines to about 900 and keeps what the parts share: the jobs (`Job`, `runLogged`, the package turn), the commands
+run through the shell, the MySQL queries, the services' state and the checks of the mail more than one move runs. Out
+of it, in `system`, 32 classes:
+- the packages: `PackageLocks` (the locks, their note and pkg's marks), `PackageOverview` (what the Updates page shows,
+  the audit), `PackageFamilies`, `PkgMessages` (what pkg asks the administrator), `ServiceChecks`, `PackageRemoval`;
+- the jobs on packages: `SignedPlans` (the plan signed on the page, checked before and after), `GuidedUpdate` (one
+  package), `EverythingUpdate`, `PackageMaintenance`, `LockRecovery` (the locks put back after a job that stopped),
+  `Relinking`, `ForeignClientCleanup`, `RspamdCacheCleanup`, `BranchChange`;
+- the moves of a version: `CompatibilityChecks`, `Mysql84Move`, `Dovecot24Move`, `RoundcubeUpdate`,
+  `RoundcubeDiagnostics`, `JavaUpdate`, `PythonTransition`, `ConfigJobs`;
+- FreeBSD and the server: `FreebsdPatches`, `FreebsdRelease`, `VersionJump`, `BootEnvironments`, `ServerReboot`,
+  `PanelBootStart`, `SystemChecks`;
+- the report: `UpdatesReport`, `PanelUsage`.
+
+The largest is 854 lines (`PackageMaintenance`).
+
+First, its three static synchronized methods got their lock in their body (`JavaSplit lock`): moved, they still exclude
+each other on `UpdateManager.class`. The lock's check: 3 of 3 methods with the same body, the rest of the file and the
+other 465 files the same.
+
+The split's check: 387 of 387 members where the spec says, with the same text and every name pointing to the same
+declaration; 37 files that use a moved member the same apart from its class's name; the other 428 files the same. A
+changed command planted in a moved member (`"pkg lock"` to `"pkx lock"` in `Relinking`) stops it: 386 of 387.
+
+What the tool learned, two things:
+- a moved method that takes a moved type (`SignedPlans.checkPlanOutcome` takes `PlanWatch`, which moved with it) has
+  its new class in front and the type's new name among its parameters; its check expected only the class;
+- a member looked for by its name in a string, through reflection on the handler's class, escapes the compiler and so
+  the check of the names: `InstallPackagesTest` looked for `directServices` in `UpdateManager`, which had gone to
+  `PackageFamilies`, and only the suite saw it. The check now fails on a `getDeclaredMethod`, `getMethod`,
+  `getDeclaredField` or `getField` on the handler's class with the name of a moved member: on the split's result it
+  names `InstallPackagesTest: directServices`, and once the test looks in `PackageFamilies` it passes.
+
+**Found on the way.**
+- **The snapshot of a job.** `UpdateManager`'s static initializer gave `PackageQueue` the snapshot each job records when
+  it takes the package turn (packages and services as they were, what `InterruptedJobRecovery` completes a job from). It
+  ran when `UpdateManager` was first used, which every job was. After the split five jobs (FreeBSD's patches, the
+  search for updates, Python's leftovers, Java's update, a package's removal) take the turn first thing from a class of
+  their own: the first of them after a start would have recorded nothing. The snapshot is `PackageQueue`'s from the
+  start now, and the initializer is gone. `JobSnapshotTest` takes the turn in a JVM where nothing has used
+  `UpdateManager`; with the default of before it fails.
+- **A broken Javadoc link.** `InstallSideEffects` linked `owners(String)`, which does not exist: `owners(String,
+  List)`. The tool reads the documentation with the compiler and stopped on it.
+- **A stale line of tests/README.md.** `RcScriptRepairTest` has not read `UpdateManager.java` since b57d79b9.
+- **Two badges hard to read.** The live contrast test found, on Updates, two light-blue badges with dark text on the
+  panel's darker blue (2.8:1, 4.5 needed): not from the split (the pages are the same byte for byte), they show only
+  with packages whose update is the panel's own procedure. Fixed apart, for the sixteen places that write them.
+
+The tests that read the sources follow the code: `JarVerdictTest` reads `panelUsage` in `PanelUsage.java`;
+`ErrorTextTest` looks for an exception's bare text in every class of `system`, not only in `UpdateManager.java`.
+
+**Tests**, on a VM put back to the clean copy, the panel installed from the README (steps 5-7, start at boot, a real
+restart) with the split's jar:
+- the suite: 211 passed, the same 15 not started as 1.0.2's (`JobSnapshotTest` the one more); the secrets the same
+  before and after. Its first run had seven more red: five because the VM had no bench mailbox yet (made, then green),
+  `PanelMailE2ETest` green the second time, `InstallPackagesTest` the reflection above;
+- faults planted, each removed after: `PackageQueue`'s snapshot back to an empty one (`JobSnapshotTest` red), a verdict
+  renamed in `PanelUsage` (`JarVerdictTest` red), an exception's bare text in `Relinking` (`ErrorTextTest` red, naming
+  `Relinking:125`);
+- the pages: the 45 pages and their scripts the same byte for byte as e285bb3d's, `check-pages.sh` green, the 15
+  simulated browser tests green;
+- the live browser tests on the VM's panel: 22 of 25 green at the first run, the three others for reasons of their
+  own, then run again: `running-job` green (its search had 2,148 FreeBSD patches to fetch, more than its three minutes,
+  the first time); `everything` updated everything, the panel's Java included, and its last three checks were red only
+  because the VM lacked their helper script (checked by hand: the service, the web part, the Java protected again), then
+  with FreeBSD's patches the only step it showed that two of its checks expected a packages step (the test is fixed
+  apart); `contrast` found two light-blue badges with dark text (below), green again once no update was waiting;
+- the four checks of the names that cross two parts (`tests/check_*.py`): the same findings as on e285bb3d, all false
+  alarms of the checks, taken out apart.
