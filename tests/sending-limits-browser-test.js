@@ -221,8 +221,10 @@ const READER_FILE = '/tmp/sending-limits-read-' + TOKEN + '.py';
 
         console.log('\n== 7. Saved on disk ==');
         // This run's sender in each file: a file of an earlier run (or of the version before) may already be there, and
-        // the two are written by the same periodic save, which may come between the counts and the refusal
-        const has = f => remote('grep -c "^' + SENDER + ' " ' + f + ' 2>/dev/null || true').trim() !== '0';
+        // the two are written by the same periodic save, which may come between the counts and the refusal. A file not
+        // written yet (the first save on a new server, or just after an upgrade) is not there: grep then prints nothing,
+        // not 0, and until 13/12/2026 that empty answer passed as "there" and the test did not wait for the save
+        const has = f => !['', '0'].includes(remote('grep -c "^' + SENDER + ' " ' + f + ' 2>/dev/null || true').trim());
         const mode = f => remote('stat -f "%Sp %Su" ' + f + ' 2>&1 || true').trim();
         let counts = false, refusals = false;
         for (let i = 0; i < 75 && !(counts && refusals); i++) { counts = has(STATE); refusals = has(REFUSALS); if (!(counts && refusals)) await sleep(1000); }
