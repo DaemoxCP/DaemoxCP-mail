@@ -202,11 +202,21 @@ moved `synchronized` method (it would lock the group instead of the server; ther
 (VERSIONS_LOCK)` block moved with its lock). The check compares the texts without those names in front, every name to
 the same declaration as before.
 
+The mode was tried first on small handlers, one case each: `super.b()`, `H.this.n` and `H.super.b()` from an anonymous
+class, an inherited `b()` and an inherited field reached without a name, a local `int server`, a `synchronized` method
+are each refused with their reason and write nothing; a method with `this`, `this::keep`, `synchronized (this)`, a
+lambda and an anonymous class splits and passes its check (`this` becomes `server`, the lock stays the handler's). The
+good case found a fault of the mode itself: an anonymous class's constructor calls `super()` unseen, and the tool
+refused it as the handler's `super`. A `super` inside a class nested in the method is that class's now; `H.super`
+written from inside is refused, like `H.this`.
+
 Before the split, the server's fields declared several to a line (`HOME = "home.view", ACCOUNT = "account.self"`, the
 permissions' names, two counters) got one declaration each: the tool moves a member with its whole line.
 
 The split's check: 312 of 312 members where the spec says, with the same text and names; nothing else in the server
-and its groups; the other 498 files the same; no moved member looked for by its name through reflection.
+and its groups; the other 498 files the same; no moved member looked for by its name through reflection. Run again
+with the tool after that fix, the same. A changed text planted in a moved member (`"server.rl.dailyBelowHourly"` in
+`MailRuleHandlers.rateLimitProblem`) stops it: 311 of 312, naming the member and the line.
 
 **The tests that read the sources follow the code.** Without it, some would have kept passing while looking at less:
 - `tests/check_api.py` skipped every route whose handler is not `this::...` as "served by another class": on the
