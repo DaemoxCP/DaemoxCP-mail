@@ -155,7 +155,7 @@ final class InstallSideEffects {
      *
      * @param recursive files or folders to look at entirely
      * @param flat      folders to look at without going down into subfolders
-     * @param owners    path -> package, from {@link #owners(String)}
+     * @param owners    path -> package, from {@link #owners(String, List)}
      */
     static ConfigSnapshot configSnapshot(List<Path> recursive, List<Path> flat, Map<String, String> owners) {
         Map<String, FileState> files = new TreeMap<>();
