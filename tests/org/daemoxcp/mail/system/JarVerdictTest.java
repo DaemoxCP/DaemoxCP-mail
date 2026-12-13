@@ -31,7 +31,7 @@ public class JarVerdictTest {
 
     public static void main(String[] args) throws Exception {
         Path root = Path.of(args.length > 0 ? args[0] : ".");
-        String src = Files.readString(root.resolve("src/main/java/org/daemoxcp/mail/system/UpdateManager.java"));
+        String src = Files.readString(root.resolve("src/main/java/org/daemoxcp/mail/system/PanelUsage.java"));
 
         // The verdicts panelUsage produces: the strings assigned to "verdict" in its body.
         int from = src.indexOf("static JSONObject panelUsage(");

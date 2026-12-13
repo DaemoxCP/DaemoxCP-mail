@@ -401,7 +401,7 @@ not start), the installer and the move to 2.4 write it. With -De2e.vm=yes, befor
 written by the migration, accepted by doveconf and refused at the restart, is taken away and Dovecot brought back with
 authentication, LMTP and IMAP answering. Falsified with a decision that always writes: 3 FAILED.
 
-`RcScriptRepairTest` (from the project root, it reads UpdateManager.java): the start script the panel wrote, with the
+`RcScriptRepairTest`: the start script the panel wrote, with the
 old file names and the old Italian messages, repaired at boot (whole lines only, sh -n, same owner and mode, atomic
 rename; a script without the panel's signature left alone); the script the panel writes today has today's messages.
 
