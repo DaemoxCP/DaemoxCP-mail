@@ -243,7 +243,7 @@ function families(sock, port) {
             if (!(await page.locator('#ipfApply').isDisabled())) break;
             await page.waitForTimeout(500);
         }
-        const said = await page.locator('#ipfMessage, #ipfStatus').first().innerText().catch(() => '');
+        const said = await page.locator('#ipfStatus').first().innerText().catch(() => '');
         check('the card says it is done (' + said.replace(/\s+/g, ' ').slice(0, 120) + ')', !(await page.locator('#ipfApply').isDisabled()));
         await looks('both', 'Both');
         d = await api(null);

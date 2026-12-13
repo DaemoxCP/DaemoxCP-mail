@@ -110,6 +110,10 @@ for m in re.finditer(r"function\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*\{", A):
                     created.add(lit.group(1))
 # built prefixes: 'ver-' + k, 'pk-det-' + i
 prefixes = set(re.findall(r"""['"]([A-Za-z0-9_-]*-)['"]\s*\+""", A))
+# and in the PHP the panel writes for the webmail (WebmailCleanupPlugin: $id = 'rcmfd_daemoxcp_' . $folder): a literal
+# joined with a dot to a variable. Until 13/12/2026 they were not seen, and the tests' rcmfd_daemoxcp_junk and
+# rcmfd_daemoxcp_trash read as dead.
+prefixes |= set(re.findall(r"""'([A-Za-z][A-Za-z0-9_-]*_)'\s*\.\s*\$""", A))
 # ids written with a String.format placeholder: id="%s-status", id="%1$s"
 patterns = []
 wildcard = []
@@ -149,7 +153,19 @@ for f, s in test_sources:
             if i in own: continue
             if neg or NULL_AFTER.match(line, m.end()): negatives.add(i)
             else: from_tests.setdefault(i, set()).add(os.path.basename(f))
-dead = {i: v for i, v in from_tests.items() if not resolved(i)}
+# The webmail's pages are Roundcube's, not the panel's: the tests that sign in to it (mailbox-cleanup,
+# webmail-password) look for its ids. Its own, by name (Roundcube 1.6, measured 13/12/2026): the sign-in form, the
+# message area, the password plugin's three fields.
+ROUNDCUBE_IDS = {"rcmloginuser", "rcmloginpwd", "rcmloginsubmit", "messagestack", "curpasswd", "newpasswd", "confpasswd"}
+def roundcube(i):
+    """Roundcube's own id, or the row Roundcube makes in Settings for a section of the panel's plugin: "rcmrow" + the
+    section's id, which must be in the plugin ('id' => self::SECTION, SECTION = 'daemoxcp_cleanup'): renamed there
+    and not in the test, the test's id is still dead."""
+    if i in ROUNDCUBE_IDS:
+        return True
+    m = re.fullmatch(r"rcmrow([a-z][a-z0-9_]*)", i)
+    return bool(m) and re.search(r"SECTION\s*=\s*'" + re.escape(m.group(1)) + "'", A) is not None
+dead = {i: v for i, v in from_tests.items() if not resolved(i) and not roundcube(i)}
 
 # ---- the links' anchors ----
 # A link to a card carries its id after the hash: href="/updates#branch",
