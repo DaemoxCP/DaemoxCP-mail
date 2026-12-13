@@ -97,7 +97,7 @@ public class RenameDamageTest {
         }
         List<Path> pages;
         try (Stream<Path> s = Files.walk(root.resolve("src/main/resources/pages"))) {
-            pages = s.filter(p -> p.toString().endsWith(".js") || p.toString().endsWith(".html")).sorted().toList();
+            pages = s.filter(p -> p.toString().endsWith(".js") || p.toString().endsWith(".html") || p.toString().endsWith(".css")).sorted().toList();
         }
         Set<String> codeWords = codeWords(root);
         int examined = 0;

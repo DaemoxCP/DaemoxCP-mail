@@ -37,6 +37,17 @@ public class CleanInstallFindingsTest {
     }
 
     /** The code of a method, from its declaration to the next one at the same indentation. */
+    /**
+     * A JavaScript function of the pages: from its declaration to the closing brace at the declaration's indentation.
+     */
+    static String jsFunction(String src, String declaration) {
+        int i = src.indexOf(declaration);
+        if (i < 0) return "";
+        String indent = src.substring(src.lastIndexOf('\n', i) + 1, i);
+        int end = src.indexOf("\n" + indent + "}", i);
+        return end < 0 ? "" : src.substring(i, end + indent.length() + 2);
+    }
+
     static String method(String src, String declaration) {
         int i = src.indexOf(declaration);
         if (i < 0) return "";
@@ -59,7 +70,16 @@ public class CleanInstallFindingsTest {
 
     public static void main(String[] a) throws Exception {
         String main = read("src/main/java/org/daemoxcp/mail/Main.java");
-        String content = read("src/main/java/org/daemoxcp/mail/content/PanelContent.java");
+        // The pages' HTML and scripts: files of src/main/resources/pages since CLASS-SPLIT.md stage 3
+        StringBuilder pages = new StringBuilder(read("src/main/java/org/daemoxcp/mail/content/PanelContent.java"));
+        int pageFiles = 0;
+        try (java.util.stream.Stream<Path> s = Files.list(Path.of("src/main/resources/pages"))) {
+            for (Path p : s.sorted().toList()) {
+                pages.append('\n').append(Files.readString(p));
+                pageFiles++;
+            }
+        }
+        String content = pages.toString();
         String readme = read("README.md"), readmeIt = read("README.it.md");
 
         System.out.println("== 0. The checks find the old texts");
@@ -88,8 +108,10 @@ public class CleanInstallFindingsTest {
         check("installed but not answering: the detail stays", down.equals("MySQL not available: Could not create connection"));
 
         System.out.println("\n== 4. The yes/no windows");
+        int confirms = content.split("updConfirm\\(", -1).length - 1;
+        check("the pages read: PanelContent and " + pageFiles + " files of pages/, " + confirms + " yes/no windows", pageFiles > 50 && confirms > 5);
         check("no generic yes/no window without its own text (" + confirmWithoutText(content) + ")", confirmWithoutText(content) == 0);
-        String apply = method(content, "async function updApply()");
+        String apply = jsFunction(content, "async function updApply()");
         check("Upgrade asks once: the first confirmation, not a second generic one",
                 apply.contains("panelConfirm(t('up.confirmApply'))") && !apply.contains("updConfirm("));
         for (String lang : new String[] {"en", "it"}) {

@@ -210,7 +210,9 @@ print(f"  texts asking for a placeholder the code does not pass: {without}")
 # t('ad.reportsToFwd', { address: ... }) with the text asking for `{indirizzo}`. The object's
 # top-level keys are looked at, and they must be among the text's placeholders (tn also has n).
 JS_CALL = re.compile(r"""\b(t|tn|tNodes)\(\s*\\?['"]([A-Za-z0-9_.\-]+)\\?['"]\s*,\s*(?:[^,{}()'"]+,\s*)?\{""")
+# The pages' HTML too: since CLASS-SPLIT.md stage 3 a page's inline script is in pages/x.html, no longer in PanelContent
 js_sources = glob.glob(os.path.join(root, "src/main/resources/pages/*.js")) + \
+              glob.glob(os.path.join(root, "src/main/resources/pages/*.html")) + \
               glob.glob(os.path.join(root, "src/main/java/**/*.java"), recursive=True)
 js_calls, js_different = 0, 0
 for f in js_sources:

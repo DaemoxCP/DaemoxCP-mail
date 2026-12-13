@@ -44,7 +44,10 @@ ENVELOPE = {"success", "error", "jobId", "async", "job", "warning"}
 page = open(PAGE, encoding="utf-8", errors="replace").read()
 # And the pages written as separate files (see check_api.py: the same hole).
 import glob as _glob
-for _f in sorted(_glob.glob(os.path.join(root, "src/main/resources/pages/*.js"))):
+# Since CLASS-SPLIT.md stage 3 every page is a file there too, its inline script in pages/x.html: every file of the
+# folder is read, and the count is printed, so that a page that stops being read shows.
+PAGE_FILES = sorted(_glob.glob(os.path.join(root, "src/main/resources/pages/*")))
+for _f in PAGE_FILES:
     page += "\n" + open(_f, encoding="utf-8", errors="replace").read()
 import glob as _routes_glob
 # SSLMailServer and, since its split (CLASS-SPLIT.md stage 2), the classes of its handlers ("Split out of {@link
@@ -171,6 +174,12 @@ for n, (fn_name, start) in enumerate(starts):
 
 print(f"  actions with a response read by the page: {len(read_fields)}")
 failures = []
+# Every file of pages/ that PanelContent names was read (a page that stops being read would leave its calls unchecked)
+_named = set(re.findall(r'"pages/([a-z0-9.-]+)"', open(PAGE, encoding="utf-8", errors="replace").read()))
+_read = set(os.path.basename(f) for f in PAGE_FILES)
+print(f"  the pages' files: PanelContent and {len(PAGE_FILES)} files of pages/, {len(_named)} named by PanelContent")
+for _f in sorted(_named - _read):
+    failures.append(f"PanelContent names pages/{_f}, which was not read")
 for action in sorted(read_fields):
     if action not in methods or not methods[action]:
         # No method recognised: the response is built in the route itself. Nothing can be said,
