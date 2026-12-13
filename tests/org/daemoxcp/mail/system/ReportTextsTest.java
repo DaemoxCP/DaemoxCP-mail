@@ -3,8 +3,14 @@ package org.daemoxcp.mail.system;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import org.daemoxcp.mail.i18n.I18n;
+
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * The words of the periodic report (26/11/2026): the forms of a number ("in 1 days" and "1 packages cannot find" before),
@@ -20,6 +26,16 @@ public class ReportTextsTest {
     static void check(String what, boolean ok) {
         System.out.println((ok ? "  OK     " : "  FAILED ") + what);
         if (!ok) failed++;
+    }
+
+    /** Spaces and line breaks as one space: the report wraps its long lines. */
+    static String flat(String s) {
+        return s.replaceAll("\\s+", " ");
+    }
+
+    /** A date as the Italian report writes it: it.json's pattern with Italian month names. */
+    static String itDate(LocalDate d) {
+        return DateTimeFormatter.ofPattern(I18n.t("it", "mail.common.datePattern"), Locale.ITALIAN).format(d);
     }
 
     static String text(String lang, JSONArray toDo, int days, int libraries) {
@@ -41,14 +57,24 @@ public class ReportTextsTest {
         check("  and never \"1 days\" nor \"1 packages\"", !en1.contains("1 days") && !en1.contains("1 packages"));
         check("English, 2: \"(in 2 days)\", \"2 packages cannot find a library they require\"",
                 en2.contains("(in 2 days)") && en2.contains("2 packages cannot find a library they require"));
-        check("Italian, 1: \"(fra 1 giorno)\", \"di ieri\", \"1 pacchetto non trova\"",
-                it1.contains("(fra 1 giorno)") && it1.contains("di ieri") && it1.contains("1 pacchetto non trova") && !it1.contains("1 giorni"));
+        // The Italian texts come from it.json by key, never written here.
+        String certOn = PanelMailTest.data(new JSONArray()).getJSONObject("certificate").getString("expiresOn");
+        String it1Flat = flat(it1);
+        check("Italian, 1: the singular forms of it.json (in days, days ago, expiry, missing libraries)",
+                it1Flat.contains(I18n.t("it", "mail.report.fact.inDays.one", Map.of("n", 1)))
+                        && it1Flat.contains(I18n.t("it", "mail.report.fact.daysAgo.one", Map.of("n", 1)))
+                        && it1Flat.contains(I18n.t("it", "mail.report.fact.certExpiresIn.one", Map.of("n", 1, "date", certOn)))
+                        && it1Flat.contains(I18n.t("it", "mail.report.librariesMissing.one", Map.of("n", 1))));
+        check("  and never the plural forms with 1",
+                !it1Flat.contains(I18n.t("it", "mail.report.fact.inDays.other", Map.of("n", 1)))
+                        && !it1Flat.contains(I18n.t("it", "mail.report.fact.certExpiresIn.other", Map.of("n", 1, "date", certOn)))
+                        && !it1Flat.contains(I18n.t("it", "mail.report.librariesMissing.other", Map.of("n", 1))));
         String en0 = text("en", new JSONArray(), 0, 0);
         check("a certificate with less than a day left: \"within a day\", not \"in 0 days\"", en0.contains("within a day, on") && !en0.contains("in 0 days"));
 
         System.out.println("\n== The end of support ==");
         check("in the English report as an English date (31 December 2026), not 31/12/2026", en1.contains("31 December 2026") && !en1.contains("31/12/2026"));
-        check("  and in the Italian one as an Italian date", it1.contains("31 dicembre 2026"));
+        check("  and in the Italian one as an Italian date", it1.contains(itDate(LocalDate.of(2026, 12, 31))));
 
         System.out.println("\n== A long to-do title ==");
         JSONArray one = new JSONArray().put(PanelMailTest.item(1, "Find out why the vulnerability database was not downloaded and what the list below means for the server",
@@ -80,7 +106,7 @@ public class ReportTextsTest {
         check("as the report writes its dates, in the server's time zone (" + madeEn + "), not the raw 2026-12-12 ...:43.0",
                 madeEn.equals(PanelMail.longDateTime("en", here)) && madeEn.contains("12 December 2026") && !madeEn.contains(".0")
                         && !madeEn.contains("2026-12-12"));
-        check("  in Italian, an Italian date (" + madeIt + ")", madeIt.equals(PanelMail.longDateTime("it", here)) && madeIt.contains("12 dicembre 2026"));
+        check("  in Italian, an Italian date (" + madeIt + ")", madeIt.equals(PanelMail.longDateTime("it", here)) && madeIt.contains(itDate(here.toLocalDate())));
         check("  nothing when it is not known", PeriodicReport.createdText(null).isEmpty());
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
