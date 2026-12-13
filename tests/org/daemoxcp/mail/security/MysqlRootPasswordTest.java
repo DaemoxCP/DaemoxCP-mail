@@ -47,7 +47,7 @@ public class MysqlRootPasswordTest {
         if (!ok) failed++;
     }
 
-    /** The order of the positionals Main.installMailServer passes to the script, in order. */
+    /** The order of the positionals ServerInstallation.installMailServer passes to the script, in order. */
     static final List<String> ARGUMENTS_FROM_THE_PANEL = List.of(
             "MYSQL_HOST", "MYSQL_PORT", "MYSQL_USER", "MYSQL_DATABASE", "MAIL_HOSTNAME",
             "ROUNDCUBE_DOMAIN", "ROUNDCUBE_PORT", "ROUNDCUBE_SSL_CERT", "ROUNDCUBE_SSL_KEY",

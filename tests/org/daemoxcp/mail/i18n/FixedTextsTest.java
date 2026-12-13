@@ -189,6 +189,9 @@ public class FixedTextsTest {
             + "\\.set(Title|Text|Description)\\(|showTextInputDialog(WithDefault)?\\(gui,\\s*|addItem\\(|new ConsoleResult\\((true|false),\\s*|"
             + "message\\(gui,\\s*(title,\\s*)?)\"([^\"]*)\"");
     static final Set<String> CONSOLE_EXAMPLES = Set.of("webmail.example.com, roundcube.example.com");
+    /** Main and what came out of it (CLASS-SPLIT.md stage 4a), besides gui/: the console and what it starts. */
+    static final Set<String> CONSOLE_CLASSES = Set.of("Main.java", "ServerInstallation.java", "RootPartStart.java",
+            "WebPartMain.java", "ConsoleCommands.java");
 
     static List<String> consoleTexts(String file, String src) {
         List<String> out = new ArrayList<>();
@@ -335,7 +338,16 @@ public class FixedTextsTest {
 
         System.out.println("\n== 6. The console ==");
         List<String> console = new ArrayList<>();
-        console.addAll(consoleTexts("Main.java", Files.readString(Path.of("src/main/java/org/daemoxcp/mail/Main.java"))));
+        // Main and the classes that came out of it (CLASS-SPLIT.md stage 4a): the menu, the installation, the start, the
+        // console's commands
+        int consoleClasses = 0;
+        for (String name : CONSOLE_CLASSES) {
+            Path p = Path.of("src/main/java/org/daemoxcp/mail/" + name);
+            if (!Files.isRegularFile(p)) continue;
+            console.addAll(consoleTexts(name, Files.readString(p)));
+            consoleClasses++;
+        }
+        check("the console's classes read: " + consoleClasses + " of " + CONSOLE_CLASSES.size(), consoleClasses == CONSOLE_CLASSES.size());
         for (Path p : files("src/main/java/org/daemoxcp/mail/gui", ".java")) console.addAll(consoleTexts(p.getFileName().toString(), Files.readString(p)));
         List<String> c = new ArrayList<>();
         for (String f : console) c.add(f.replace('\t', ' '));
@@ -347,7 +359,7 @@ public class FixedTextsTest {
             String name = p.toString().replaceFirst("^src/main/java/org/daemoxcp/mail/", ""), src = Files.readString(p);
             plain.addAll(translatedPlainExceptions(name, src));
             // the console shows its administrator the raw detail; ErrorText is where the detail is turned into text
-            if (name.equals("Main.java") || name.startsWith("gui/") || name.equals("util/ErrorText.java")) continue;
+            if (CONSOLE_CLASSES.contains(name) || name.startsWith("gui/") || name.equals("util/ErrorText.java")) continue;
             raw.addAll(rawDetails(name, src));
         }
         List<String> pl = new ArrayList<>(), rw = new ArrayList<>();

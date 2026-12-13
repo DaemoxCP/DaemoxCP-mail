@@ -14,7 +14,7 @@ import java.util.Map;
  * The driver of the full installation, to try it on a clean machine without going through the
  * on-screen menu (which wants a terminal and a person typing).
  *
- * It takes the same steps as Main.installMailServer, with the same calls: configuration in SQLite,
+ * It takes the same steps as ServerInstallation.installMailServer, with the same calls: configuration in SQLite,
  * the two passwords from the panel's generator, the script written by FullMailServerScript, and the
  * start with Main.executeScriptWithSecrets, that is the very function the panel uses. The list of
  * arguments is the only piece copied, and it is the one MysqlRootPasswordTest compares with the
@@ -34,7 +34,7 @@ public class InstallFromScratch {
         String roundcubeDomain = args.length > 1 ? args[1] : "webmail.test.local";
         String roundcubePort = args.length > 2 ? args[2] : "8443";
 
-        // The same preparations Main makes at start (Main.java, around lines 350 and 374):
+        // The same preparations Main.main makes at start, before the menu:
         // the folders and the columns added by later versions.
         Main.createDirectoryIfNotExists("./database/");
         Main.createDirectoryIfNotExists("./install_scripts/");

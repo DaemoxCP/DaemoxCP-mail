@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Properties;
 
 /**
- * The real body of the full installation (Main.installOnTurn) with real MySQL, and in place of
+ * The real body of the full installation (ServerInstallation.installOnTurn) with real MySQL, and in place of
  * install_mail_server.sh a planted script that exits before MySQL, after, or kills the panel
  * halfway. After every round: does the panel still get into MySQL? (Main.connectFromConfig, the same
  * connection as the console commands.)
@@ -356,7 +356,7 @@ public class PendingDbPasswordE2ETest {
                 if (refusal != null) { System.out.println("TURN " + refusal); System.exit(1); }
                 boolean ok;
                 try {
-                    Method m = Main.class.getDeclaredMethod("installOnTurn", String.class);
+                    Method m = org.daemoxcp.mail.ServerInstallation.class.getDeclaredMethod("installOnTurn", String.class);
                     m.setAccessible(true);
                     ok = (Boolean) m.invoke(null, "mail.e2e.test");
                 } finally {

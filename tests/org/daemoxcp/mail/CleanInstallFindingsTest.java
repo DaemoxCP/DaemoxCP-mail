@@ -87,7 +87,11 @@ public class CleanInstallFindingsTest {
         check("a yes/no window without its own text is found", confirmWithoutText("if (!await updConfirm('', t('up.wRelink'))) return;") == 1);
 
         System.out.println("\n== 1. The installation ends closed");
-        String install = main.substring(0, Math.max(0, main.indexOf("\"Mail server installed successfully!\"")));
+        // The installation's body, in ServerInstallation since Main's split (CLASS-SPLIT.md stage 4a)
+        String installation = read("src/main/java/org/daemoxcp/mail/ServerInstallation.java");
+        int installed = installation.indexOf("\"Mail server installed successfully!\"");
+        check("the installation's end is found («installed successfully»)", installed > 0);
+        String install = installation.substring(0, Math.max(0, installed));
         int mysql = install.lastIndexOf("org.daemoxcp.mail.system.MysqlListen.ensureAtBoot();");
         int pf = install.lastIndexOf("org.daemoxcp.mail.security.PfPolicy.ensureAtBoot();");
         int cert = install.lastIndexOf("[AUTO] Self-signed certificate loaded");

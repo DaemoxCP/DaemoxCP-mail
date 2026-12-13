@@ -36,7 +36,7 @@ public class MenuReinstall {
         Main.dbManager.ensureSslChainColumn();
         Main.dbManager.ensureRoundcubeColumns();
         Main.dbManager.ensurePostfixColumn();
-        // The menu writes the scripts again at every start (generateInstallScripts).
+        // The menu writes the scripts again at every start (ServerInstallation.generateInstallScripts).
         new FullMailServerScript().write_file();
 
         String saved = Main.dbManager.getMailHostname();

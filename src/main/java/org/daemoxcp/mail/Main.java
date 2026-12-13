@@ -15,7 +15,6 @@ import org.daemoxcp.mail.gui.RoundcubeConfig;
 import org.daemoxcp.mail.gui.Welcome;
 import org.daemoxcp.mail.scripts.*;
 import org.daemoxcp.mail.sqli.dataBaseManager;
-import org.daemoxcp.mail.system.InstallLocks;
 import org.daemoxcp.mail.webserver.SSLMailServer;
 import org.daemoxcp.mail.webserver.WebSessions;
 
@@ -113,6 +112,12 @@ import java.sql.ResultSet;
  * ║  Postfix delivers to Dovecot via LMTP on port 24.                             ║
  * ║                                                                               ║
  * ╚══════════════════════════════════════════════════════════════════════════════╝
+ *
+ * Main keeps what every part shares: the databases, the sessions, MySQL's and the setup's flags, the console's
+ * language, the scripts the menu runs and their dialogs, main() with its menu, and the connection from the
+ * configuration. The parts are classes of their own (CLASS-SPLIT.md stage 4a): {@link ServerInstallation} (the
+ * installation and its way back), {@link RootPartStart} (the service's start), {@link WebPartMain} (the web part's
+ * process) and {@link ConsoleCommands} (what the terminal does without the web).
  *
  * @author DaemoxCP Mail Team
  * @version 1.0
@@ -688,7 +693,7 @@ public class Main {
      * It is class state and not a parameter because it used to be a parameter: it reached this
      * function only and the other six waits stayed uncovered, executeScript() included, which is the one
      * that kept a process stuck for seven hours and fifty minutes after an installation that ended well.
-     * Here it is read by waitForEnter() and startWebServer(), which are all the points where the
+     * Here it is read by waitForEnter() and RootPartStart.startWebServer(), which are all the points where the
      * process stops to wait for a person.
      *
      * The terminal decides it, not the command line: Console.isTerminal() is true only if
