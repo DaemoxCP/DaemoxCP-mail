@@ -1,0 +1,36 @@
+    <div class="modal fade" id="aAliasModal" tabindex="-1" aria-labelledby="aAliasTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-long" id="aAliasTitle">{{t:mbx.toAlias}}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="aaLoading" class="mb-0" role="status">{{t:conv.checking}}</p>
+                    <div id="aaNo" class="alert alert-warning d-none mb-0 text-long" role="alert"></div>
+                    <div id="aaSi" class="d-none">
+                        <p><strong id="aaAddress" class="text-long"></strong></p>
+                        <p>{{t:aa.intro}}</p>
+                        <h6 class="text-risk"><i class="fas fa-minus-circle me-1" aria-hidden="true"></i>{{t:conv.lost}}</h6>
+                        <ul id="aaLosses" class="small text-long"></ul>
+                        <h6 class="text-ok"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>{{t:conv.kept}}</h6>
+                        <ul id="aaStays" class="small text-long"></ul>
+                        <div class="mb-3">
+                            <label class="form-label" for="aaDest">{{t:aa.dest}}</label>
+                            <textarea class="form-control font-monospace" id="aaDest" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="aaDestHelp"></textarea>
+                            <small class="text-muted" id="aaDestHelp">{{t:aa.destHint}}</small>
+                        </div>
+                        <div class="mb-1">
+                            <label class="form-label" for="aaConfirm">{{t:conv.typeAddress}} <code id="aaAddressConfirm" class="text-long"></code></label>
+                            <input type="text" class="form-control" id="aaConfirm" autocomplete="off" autocapitalize="off" spellcheck="false">
+                        </div>
+                        <div id="aaErr" class="text-danger small mt-2 text-long" role="alert"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-danger" id="aaVia" data-on-click="transformToAlias()" disabled><i class="fas fa-share me-1" aria-hidden="true"></i>{{t:mbx.toAlias}}</button>
+                </div>
+            </div>
+        </div>
+    </div>

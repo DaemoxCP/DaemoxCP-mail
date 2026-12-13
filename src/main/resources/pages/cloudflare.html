@@ -1,0 +1,319 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4" data-style="max-width: 1100px">
+
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h2 class="mb-0"><i class="fas fa-cloud me-2" data-style="color:#f6821f" aria-hidden="true"></i>Cloudflare <small class="text-muted fs-6">— {{t:cf.subtitle}} (<code>{{MAIL_HOSTNAME}}</code>)</small></h2>
+            <input type="hidden" id="pageMailHostname" value="{{MAIL_HOSTNAME}}">
+            <button class="btn btn-outline-secondary btn-sm" data-on-click="cfLoad()" title="{{t:cf.reload}}">
+                <i class="fas fa-sync" aria-hidden="true"></i> {{t:cf.reload}}
+            </button>
+        </div>
+
+        <p class="text-muted">
+{{t:cf.intro.html}}
+        </p>
+
+        <!-- ===== Form: add / edit account ===== -->
+        <div class="card mb-4 cf-form-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-plus-circle me-2" aria-hidden="true"></i><span id="cfFormTitle">{{t:cf.addTitle}}</span></span>
+                <button class="btn btn-sm btn-outline-secondary" id="cfCancelEditBtn" data-style="display:none" data-on-click="cfResetForm()">
+                    <i class="fas fa-times me-1" aria-hidden="true"></i>{{t:cf.cancelEdit}}
+                </button>
+            </div>
+            <div class="card-body">
+                <input type="hidden" id="cfEditingId" value="0">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="cfLabel">{{t:cf.label}} <span class="text-danger" aria-hidden="true">*</span></label>
+                        <input type="text" class="form-control" id="cfLabel" maxlength="100"
+                               placeholder="{{t:cf.labelPh}}" required>
+                        <small class="text-muted">{{t:cf.labelHint}}</small>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="cfEmail">{{t:cf.email}}</label>
+                        <input type="email" class="form-control" id="cfEmail" maxlength="200"
+                               placeholder="{{t:cf.emailPh}}">
+                        <small class="text-muted">{{t:cf.emailHint}}</small>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="cfToken">{{t:dns.cfToken}} <span class="text-danger" aria-hidden="true">*</span></label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="cfToken" autocomplete="off"
+                                   placeholder="{{t:cf.tokenPh}}">
+                            <button class="btn btn-outline-secondary" type="button" data-on-click="cfToggleToken()" title="{{t:cf.showHide}}" aria-label="{{t:cf.showHide}}">
+                                <i class="fas fa-eye" id="cfTokenEye"></i>
+                            </button>
+                            <button class="btn btn-outline-info" type="button" data-on-click="cfTest()">
+                                <i class="fas fa-vial me-1" aria-hidden="true"></i>{{t:dns.cfTest}}
+                            </button>
+                        </div>
+                        <small class="text-muted" id="cfTokenHint">
+                            {{t:cf.keepToken.html}}
+                        </small>
+                        <div id="cfTestResult" class="mt-2"></div>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <button class="btn btn-primary" data-on-click="cfSave()">
+                        <i class="fas fa-save me-1" aria-hidden="true"></i><span id="cfSaveLabel">{{t:cf.verifySave}}</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Account list ===== -->
+        <div class="card mb-4 cf-account-card">
+            <div class="card-header"><i class="fas fa-key me-2" aria-hidden="true"></i>{{t:dns.cfConfigured}}</div>
+            <div class="card-body">
+                <div id="cfAccountsBox">
+                    <p class="text-muted mb-0"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:common.loading}}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Mail server certificate (Mail Hostname) ===== -->
+        <div class="card mb-4" data-style="border-left:4px solid #198754">
+            <div class="card-header"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:cf.mailCert}}</div>
+            <div class="card-body">
+                <p class="small text-muted mb-2">
+{{t:cf.mailCertIntro.html}}
+                </p>
+                <div id="cfMailServerBox">
+                    <p class="text-muted mb-0"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:common.loading}}</p>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- ===== Help: how to create the token ===== -->
+        <div class="card mb-4 cf-help">
+            <div class="card-header"><i class="fas fa-circle-question me-2" aria-hidden="true"></i>{{t:cf.howToken}}</div>
+            <div class="card-body small">
+                <ol class="mb-2">
+                    <li>{{t:cf.step1.html}}</li>
+                    <li>{{t:cf.step2.html}}</li>
+                    <li>{{t:cf.step3.html}}</li>
+                    <li>{{t:cf.step4.html}}</li>
+                    <li>{{t:cf.step5}}</li>
+                </ol>
+                <div class="alert alert-warning py-2 mb-0">
+                    <i class="fas fa-shield-halved me-1" aria-hidden="true"></i>
+{{t:cf.tokenWarn}}
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+{{part:footer-section}}    <script>
+        let __cfCsrf = '';
+        try { const el = document.getElementById('csrf_token'); if (el && el.value) __cfCsrf = el.value; } catch (e) {}
+
+        // Mail Hostname pre-filled server side (same mechanism as /settings and /ssl)
+        // From the page, not written by the server inside the script: the scripts are files (finding 178).
+        const __cfMailHostname = document.getElementById('pageMailHostname').value;
+
+        let cfState = { accounts: [], mailServer: null };
+
+        function escCf(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function cfPost(body, onDone) {
+            const payload = Object.assign({ csrf_token: __cfCsrf }, body);
+            return fetch('/api/cloudflare', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(r => r.json()).then(data => { if (onDone) onDone(data); })
+              .catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
+        }
+
+        function cfLoad() {
+            fetch('/api/cloudflare').then(r => r.json()).then(data => {
+                cfState.accounts = data.accounts || [];
+                cfState.mailServer = data.mail_server || null;
+                cfRenderAccounts();
+                cfRenderMailServer();
+            }).catch(e => {
+                document.getElementById('cfAccountsBox').innerHTML =
+                    '<div class="alert alert-danger mb-0">' + escHtml(t('common.error', { message: e.message })) + '</div>';
+            });
+        }
+
+        function cfRenderAccounts() {
+            const box = document.getElementById('cfAccountsBox');
+            if (!cfState.accounts.length) {
+                box.innerHTML = '<p class="text-muted mb-0">' + escHtml(t('cf.none')) + '</p>';
+                return;
+            }
+            let html = '<div class="table-responsive"><table class="table table-striped align-middle mb-0">'
+                + '<thead><tr><th scope="col">' + escHtml(t('cf.label')) + '</th><th scope="col">Email</th><th scope="col">Token</th><th scope="col">' + escHtml(t('cf.verified')) + '</th><th scope="col" class="text-end">' + escHtml(t('home.colActions')) + '</th></tr></thead><tbody>';
+            cfState.accounts.forEach(a => {
+                const verified = a.verified_at ? ('<span class="text-success"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>'
+                    + escCf((a.verified_at || '').replace('T', ' ').substring(0, 16)) + '</span>')
+                    : '<span class="text-muted">—</span>';
+                html += '<tr>'
+                    + '<td><strong>' + escCf(a.label || t('cf.noName')) + '</strong></td>'
+                    + '<td>' + (a.email ? escCf(a.email) : '<span class="text-muted">—</span>') + '</td>'
+                    + '<td class="cf-token-cell">' + escCf(a.token_masked || '••••') + '</td>'
+                    + '<td>' + verified + '</td>'
+                    + '<td class="text-end">'
+                    + '<button class="btn btn-sm btn-outline-primary me-1" data-on-click="cfEdit(' + a.id + ')" title="' + escHtml(t('common.edit')) + '" aria-label="' + escHtml(t('common.edit')) + ' ' + escCf(a.label || '') + '"><i class="fas fa-pen" aria-hidden="true"></i></button>'
+                    + '<button class="btn btn-sm btn-outline-danger" data-on-click="cfDelete(' + a.id + ')" title="' + escHtml(t('common.delete')) + '" aria-label="' + escHtml(t('common.delete')) + ' ' + escCf(a.label || '') + '"><i class="fas fa-trash" aria-hidden="true"></i></button>'
+                    + '</td></tr>';
+            });
+            html += '</tbody></table></div>';
+            box.innerHTML = html;
+        }
+
+        function cfRenderMailServer() {
+            const box = document.getElementById('cfMailServerBox');
+            const ms = cfState.mailServer || {};
+            // Hostname: use the value pre-filled server side; fallback to the API
+            let host = __cfMailHostname;
+            if (!host || host === t('server.notConfigured') || host.indexOf('{{') === 0) host = ms.hostname || '';
+            if (!host) {
+                box.innerHTML = '<div class="alert alert-warning py-2 mb-0">' + escHtml(t('cf.noHostname')) + '</div>';
+                return;
+            }
+            const cur = ms.cloudflare_account_id || 0;
+            let opts = '<option value="0"' + (cur === 0 ? ' selected' : '') + '>' + escHtml(t('ssl.manualNoAccount')) + '</option>';
+            cfState.accounts.forEach(a => {
+                opts += '<option value="' + a.id + '"' + (cur === a.id ? ' selected' : '') + '>'
+                    + escCf(a.label || ('account #' + a.id)) + '</option>';
+            });
+            let status = cur > 0
+                ? '<span class="badge bg-success"><i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('cf.autoOn')) + '</span>'
+                : '<span class="badge bg-secondary"><i class="fas fa-hand me-1" aria-hidden="true"></i>' + escHtml(t('cf.manual')) + '</span>';
+            box.innerHTML = '<div class="table-responsive"><table class="table align-middle mb-2">'
+                + '<thead><tr><th scope="col">' + escHtml(t('cf.colHost')) + '</th><th scope="col" data-style="width:340px">' + escHtml(t('cf.colAccount')) + '</th></tr></thead><tbody>'
+                + '<tr>'
+                + '<td><i class="fas fa-server me-1 text-success" aria-hidden="true"></i><strong>' + escCf(host) + '</strong> ' + status + '</td>'
+                + '<td><select class="form-select form-select-sm" id="cfMailServerSelect" aria-label="' + escHtml(t('cf.colAccount')) + '" data-on-change="cfAssignMailServer(this.value)">' + opts + '</select></td>'
+                + '</tr></tbody></table></div>'
+                + '<button class="btn btn-outline-info btn-sm" data-on-click="cfTestMailServer()">'
+                + '<i class="fas fa-plug me-1" aria-hidden="true"></i>' + escHtml(t('ssl.testLink')) + '</button>'
+                + '<div id="cfMailServerTest" class="mt-2"></div>'
+                + '<div class="small text-muted mt-2"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>' + escHtml(t('cf.tokenNeeds', { host: host })) + '</div>';
+        }
+
+        function cfTestMailServer() {
+            const sel = document.getElementById('cfMailServerSelect');
+            const accountId = sel ? (parseInt(sel.value, 10) || 0) : 0;
+            const out = document.getElementById('cfMailServerTest');
+            if (accountId <= 0) {
+                out.innerHTML = '<div class="alert alert-warning py-2 mb-0">' + escHtml(t('ssl.chooseCfFirst')) + '</div>';
+                return;
+            }
+            out.innerHTML = '<span class="text-muted"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('ssl.testingCf')) + '</span>';
+            cfPost({ action: 'test_mailserver', account_id: accountId }, data => {
+                if (data.success) {
+                    out.innerHTML = '<div class="alert alert-success py-2 mb-0"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>'
+                        + escCf(data.message || t('ssl.linkOk')) + '</div>';
+                } else {
+                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>'
+                        + escCf(data.error || data.message || t('dns.checkFailed')) + '</div>';
+                }
+            });
+        }
+
+        function cfAssignMailServer(accountId) {
+            cfPost({ action: 'assign_mailserver', account_id: parseInt(accountId, 10) || 0 }, data => {
+                if (!data.success) { panelSay('danger', '✗ ' + (data.message || data.error || t('cf.assignFailed'))); }
+                else if (data.message) { /* silent feedback, the state updates below */ }
+                cfLoad();
+            });
+        }
+
+        function cfToggleToken() {
+            const inp = document.getElementById('cfToken');
+            const eye = document.getElementById('cfTokenEye');
+            if (inp.type === 'password') { inp.type = 'text'; eye.className = 'fas fa-eye-slash'; }
+            else { inp.type = 'password'; eye.className = 'fas fa-eye'; }
+        }
+
+        function cfTest() {
+            const token = document.getElementById('cfToken').value.trim();
+            const out = document.getElementById('cfTestResult');
+            if (!token) { out.innerHTML = '<div class="alert alert-warning py-2 mb-0">' + escHtml(t('cf.needToken')) + '</div>'; return; }
+            out.innerHTML = '<span class="text-muted"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('dns.checkingRecord')) + '</span>';
+            cfPost({ action: 'test', token: token }, data => {
+                if (data.success) {
+                    out.innerHTML = '<div class="alert alert-success py-2 mb-0"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>'
+                        + escCf(data.message || t('cf.tokenOk')) + '</div>';
+                } else {
+                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>'
+                        + escCf(data.message || data.error || t('cf.tokenBad')) + '</div>';
+                }
+            });
+        }
+
+        function cfEdit(id) {
+            const a = cfState.accounts.find(x => x.id === id);
+            if (!a) return;
+            document.getElementById('cfEditingId').value = id;
+            document.getElementById('cfLabel').value = a.label || '';
+            document.getElementById('cfEmail').value = a.email || '';
+            document.getElementById('cfToken').value = '';
+            document.getElementById('cfFormTitle').textContent = t('cf.editTitle', { name: a.label || ('#' + id) });
+            document.getElementById('cfSaveLabel').textContent = t('common.saveChanges');
+            document.getElementById('cfCancelEditBtn').style.display = '';
+            document.getElementById('cfTokenHint').style.display = '';
+            document.getElementById('cfTestResult').innerHTML = '';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cfResetForm() {
+            document.getElementById('cfEditingId').value = '0';
+            document.getElementById('cfLabel').value = '';
+            document.getElementById('cfEmail').value = '';
+            document.getElementById('cfToken').value = '';
+            document.getElementById('cfFormTitle').textContent = t('cf.addTitle');
+            document.getElementById('cfSaveLabel').textContent = t('cf.verifySave');
+            document.getElementById('cfCancelEditBtn').style.display = 'none';
+            document.getElementById('cfTestResult').innerHTML = '';
+        }
+
+        function cfSave() {
+            const id = parseInt(document.getElementById('cfEditingId').value, 10) || 0;
+            const label = document.getElementById('cfLabel').value.trim();
+            const email = document.getElementById('cfEmail').value.trim();
+            const token = document.getElementById('cfToken').value.trim();
+
+            if (!label) { panelSay('warning', t('cf.needLabel')); return; }
+            if (id === 0 && !token) { panelSay('warning', t('cf.needApiToken')); return; }
+
+            const body = id > 0
+                ? { action: 'update', account_id: id, label: label, email: email }
+                : { action: 'add', label: label, email: email, token: token };
+            if (token) body.token = token;
+
+            cfPost(body, data => {
+                if (data.success) {
+                    cfResetForm();
+                    cfLoad();
+                    panelSay('success', '✓ ' + (data.message || t('ssl.savedShort')));
+                } else {
+                    panelSay('danger', '✗ ' + (data.message || data.error || t('common.failed')));
+                }
+            });
+        }
+
+        async function cfDelete(id) {
+            const a = cfState.accounts.find(x => x.id === id);
+            const name = a ? (a.label || ('#' + id)) : ('#' + id);
+            if (!await panelConfirmDanger(t('dns.cfConfirmDelete', { label: name }))) return;
+            cfPost({ action: 'delete', account_id: id }, data => {
+                panelSay('danger', (data.success ? '✓ ' : '✗ ') + (data.message || data.error || ''));
+                cfLoad();
+            });
+        }
+
+        // Init
+        cfLoad();
+    </script>
+</body>
+</html>

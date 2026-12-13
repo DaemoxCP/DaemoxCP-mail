@@ -1,0 +1,310 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h2 class="mb-0"><i class="fas fa-list-ol me-2" aria-hidden="true"></i>{{t:que.title}}</h2>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-success btn-sm" id="flushBtn" data-on-click="flushQueue()">
+                        <i class="fas fa-play" aria-hidden="true"></i> {{t:que.flush}}
+                    </button>
+                    <button type="button" class="btn btn-warning btn-sm" id="holdBtn" data-on-click="holdAll()">
+                        <i class="fas fa-pause" aria-hidden="true"></i> {{t:que.hold}}
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm" id="releaseBtn" data-on-click="releaseAll()">
+                        <i class="fas fa-play" aria-hidden="true"></i> {{t:que.release}}
+                    </button>
+                    <button type="button" class="btn btn-danger btn-sm" id="purgeBtn" data-on-click="purgePermfails()">
+                        <i class="fas fa-trash" aria-hidden="true"></i> {{t:que.purge}}
+                    </button>
+                </div>
+            </div>
+            <p class="text-muted small mb-3">{{t:que.intro}}</p>
+            <div id="queueMsg" role="status" aria-live="polite"></div>
+
+            <div class="row g-3 mb-4" id="statsRow">
+                <div class="col-6 col-md-3">
+                    <div class="card stat-card stat-total h-100">
+                        <div class="card-body text-center">
+                            <p class="h3 mb-0" id="statTotal">-</p>
+                            <small class="text-muted">{{t:que.statTotal}}</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card stat-card stat-active h-100">
+                        <div class="card-body text-center">
+                            <p class="h3 mb-0" id="statActive">-</p>
+                            <small class="text-muted">{{t:que.statActive}}</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card stat-card stat-deferred h-100">
+                        <div class="card-body text-center">
+                            <p class="h3 mb-0" id="statDeferred">-</p>
+                            <small class="text-muted">{{t:que.statDeferred}}</small>
+                            <small class="d-block text-danger" id="statPermanent"></small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card stat-card stat-hold h-100">
+                        <div class="card-body text-center">
+                            <p class="h3 mb-0" id="statHold">-</p>
+                            <small class="text-muted">{{t:que.statHold}}</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span id="queueTableTitle">{{t:que.messages}}</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-on-click="refreshQueue()">
+                        <i class="fas fa-sync" aria-hidden="true"></i> {{t:common.refresh}}
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-cards" id="queueTable" aria-labelledby="queueTableTitle">
+                            <thead>
+                                <tr>
+                                    <th scope="col">{{t:que.colId}}</th>
+                                    <th scope="col">{{t:que.colState}}</th>
+                                    <th scope="col">{{t:que.colFrom}}</th>
+                                    <th scope="col">{{t:que.colTo}}</th>
+                                    <th scope="col">{{t:que.colSize}}</th>
+                                    <th scope="col">{{t:que.colArrival}}</th>
+                                    <th scope="col">{{t:que.colError}}</th>
+                                    <th scope="col">{{t:home.colActions}}</th>
+                                </tr>
+                            </thead>
+                            <tbody id="queueBody">
+                                <tr><td colspan="8" class="text-center">{{t:common.loading}}</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div class="modal fade" id="messageModal" tabindex="-1" aria-labelledby="messageModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="messageModalTitle">{{t:que.details}}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="messageDetails"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+{{part:footer-section}}    <script>
+        const csrfToken = document.getElementById('csrf_token').value;
+        // The names of the Postfix states (QueueState on the server)
+        const QUEUE_STATES = {
+            ACTIVE: t('que.state.active'), DEFERRED: t('que.state.deferred'), HOLD: t('que.state.hold'),
+            INCOMING: t('que.state.incoming'), CORRUPT: t('que.state.corrupt'), UNKNOWN: t('que.state.unknown')
+        };
+        // The list from the last read, for the envelope details without another request
+        let queueMessages = {};
+
+        // Everything that comes from the queue (sender, subject, deferral reason, text) is
+        // written by whoever sends the mail: it enters the page only by passing through escHtml.
+        function queueMsg(text, kind) {
+            document.getElementById('queueMsg').innerHTML = text
+                ? '<div class="alert alert-' + kind + ' py-2 small">' + escHtml(text) + '</div>' : '';
+        }
+
+        function formatDate(iso) {
+            if (!iso) return '-';
+            const d = new Date(iso);
+            return isNaN(d) ? '-' : d.toLocaleString(window.I18N_LANG);
+        }
+
+        function formatSize(bytes) {
+            if (!bytes) return '-';
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toLocaleString(window.I18N_LANG, { maximumFractionDigits: 1 }) + ' KB';
+            return (bytes / (1024 * 1024)).toLocaleString(window.I18N_LANG, { maximumFractionDigits: 1 }) + ' MB';
+        }
+
+        function loadStats() {
+            fetch('/api/queue?action=stats')
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.success) return;
+                    document.getElementById('statTotal').textContent = data.total || 0;
+                    document.getElementById('statActive').textContent = data.active || 0;
+                    document.getElementById('statDeferred').textContent = data.deferred || 0;
+                    document.getElementById('statHold').textContent = data.hold || 0;
+                    document.getElementById('statPermanent').textContent =
+                        data.permanent ? tn('que.permanentOf', data.permanent) : '';
+                    // Hold only what is not already held, release only if there is something
+                    document.getElementById('holdBtn').disabled = (data.total || 0) - (data.hold || 0) === 0;
+                    document.getElementById('releaseBtn').disabled = !data.hold;
+                    document.getElementById('flushBtn').disabled = !data.total;
+                    document.getElementById('purgeBtn').disabled = !data.permanent;
+                })
+                .catch(() => {});
+        }
+
+        function loadQueue() {
+            fetch('/api/queue')
+                .then(r => r.json())
+                .then(data => {
+                    const tbody = document.getElementById('queueBody');
+                    queueMessages = {};
+                    if (!data.success) {
+                        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-danger">'
+                            + escHtml(data.error || t('common.unknownErrorCap')) + '</td></tr>';
+                        return;
+                    }
+                    if (!data.messages || data.messages.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">' + escHtml(t('que.empty')) + '</td></tr>';
+                        return;
+                    }
+                    tbody.innerHTML = data.messages.map(msg => {
+                        queueMessages[msg.id] = msg;
+                        const state = QUEUE_STATES[msg.state] ? msg.state : 'UNKNOWN';
+                        const to = (msg.recipients || []).map(r => r.address).join(', ');
+                        const id = escHtml(msg.id);
+                        return `<tr>
+                            <td data-label="${escHtml(t('que.colId'))}"><code>${id}</code></td>
+                            <td data-label="${escHtml(t('que.colState'))}"><span class="queue-state state-${state.toLowerCase()}">${escHtml(QUEUE_STATES[state])}</span></td>
+                            <td data-label="${escHtml(t('que.colFrom'))}" class="text-long">${escHtml(msg.sender || t('que.nullSender'))}</td>
+                            <td data-label="${escHtml(t('que.colTo'))}" class="text-long">${escHtml(to || '-')}</td>
+                            <td data-label="${escHtml(t('que.colSize'))}">${escHtml(formatSize(msg.size))}</td>
+                            <td data-label="${escHtml(t('que.colArrival'))}">${escHtml(formatDate(msg.arrival))}</td>
+                            <td data-label="${escHtml(t('que.colError'))}" class="text-danger text-long">${escHtml(msg.error || '')}</td>
+                            <td data-label="${escHtml(t('home.colActions'))}" class="text-nowrap">
+                                <button type="button" class="btn btn-sm btn-outline-info" data-queue-view="${id}" title="${escHtml(t('que.viewOf', { id: msg.id }))}" aria-label="${escHtml(t('que.viewOf', { id: msg.id }))}">
+                                    <i class="fas fa-eye" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success" data-queue-retry="${id}" title="${escHtml(t('que.retryOf', { id: msg.id }))}" aria-label="${escHtml(t('que.retryOf', { id: msg.id }))}">
+                                    <i class="fas fa-redo" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-queue-remove="${id}" title="${escHtml(t('que.removeOf', { id: msg.id }))}" aria-label="${escHtml(t('que.removeOf', { id: msg.id }))}">
+                                    <i class="fas fa-trash" aria-hidden="true"></i>
+                                </button>
+                            </td>
+                        </tr>`;
+                    }).join('');
+                })
+                .catch(() => {
+                    document.getElementById('queueBody').innerHTML = '<tr><td colspan="8" class="text-center text-danger">'
+                        + escHtml(t('common.noAnswer')) + '</td></tr>';
+                });
+        }
+
+        function refreshQueue() {
+            loadStats();
+            loadQueue();
+        }
+
+        // The row buttons: the identifier is in an attribute, not in a hand-written onclick
+        document.getElementById('queueBody').addEventListener('click', async e => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            if (b.dataset.queueView) viewMessage(b.dataset.queueView);
+            else if (b.dataset.queueRetry) queueAction({ action: 'schedule', id: b.dataset.queueRetry });
+            else if (b.dataset.queueRemove && await panelConfirmDanger(t('que.confirmRemove', { id: b.dataset.queueRemove }))) {
+                queueAction({ action: 'remove', id: b.dataset.queueRemove });
+            }
+        });
+
+        function viewMessage(id) {
+            const env = queueMessages[id] || {};
+            fetch('/api/queue?action=message&id=' + encodeURIComponent(id))
+                .then(r => r.json())
+                .then(msg => {
+                    const row = (label, value) => '<dt class="col-sm-4">' + escHtml(label) + '</dt><dd class="col-sm-8 text-break">' + escHtml(value || '-') + '</dd>';
+                    let html = '<div class="row"><div class="col-md-6">';
+                    html += '<h6>' + escHtml(t('que.headers')) + '</h6>';
+                    if (msg.success) {
+                        html += '<dl class="row small">' + row(t('que.hFrom'), msg.from) + row(t('que.hTo'), msg.to)
+                            + row(t('que.hSubject'), msg.subject) + row(t('que.hDate'), msg.date) + '</dl>';
+                    } else {
+                        html += '<p class="small text-danger">' + escHtml(msg.error || t('common.unknownErrorCap')) + '</p>';
+                    }
+                    html += '</div><div class="col-md-6">';
+                    html += '<h6>' + escHtml(t('que.envelope')) + '</h6>';
+                    html += '<dl class="row small">' + row(t('que.colId'), env.id || id)
+                        + row(t('que.colState'), QUEUE_STATES[env.state] || '')
+                        + row(t('que.colFrom'), env.sender || t('que.nullSender'))
+                        + row(t('que.colArrival'), formatDate(env.arrival))
+                        + row(t('que.colSize'), formatSize(env.size)) + '</dl>';
+                    html += '</div></div>';
+                    const recipients = env.recipients || [];
+                    if (recipients.length) {
+                        html += '<h6>' + escHtml(t('que.recipients')) + '</h6><ul class="queue-recipients small mb-3">';
+                        html += recipients.map(r => '<li class="mb-1"><code>' + escHtml(r.address) + '</code>'
+                            + (r.reason ? '<br><span class="text-danger">' + escHtml(r.reason) + '</span>' : '') + '</li>').join('');
+                        html += '</ul>';
+                    }
+                    if (msg.success && msg.body_preview) {
+                        html += '<h6>' + escHtml(t('que.bodyPreview')) + (msg.body_truncated ? ' <small class="text-muted">' + escHtml(t('que.truncated')) + '</small>' : '') + '</h6>';
+                        html += '<pre class="bg-light p-2 border rounded small queue-preview">' + escHtml(msg.body_preview) + '</pre>';
+                    }
+                    document.getElementById('messageDetails').innerHTML = html;
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('messageModal')).show();
+                })
+                .catch(() => queueMsg(t('common.noAnswer'), 'danger'));
+        }
+
+        function queuePost(body) {
+            body.csrf_token = csrfToken;
+            return fetch('/api/queue', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            }).then(r => r.json());
+        }
+
+        function queueAction(body) {
+            queueMsg('', '');
+            return queuePost(body).then(data => {
+                queueMsg(data.message || data.error || t('common.unknownErrorCap'), data.success ? 'success' : 'danger');
+                refreshQueue();
+            }).catch(() => queueMsg(t('common.noAnswer'), 'danger'));
+        }
+
+        async function flushQueue() {
+            if (await panelConfirmDanger(t('que.confirmFlush'))) queueAction({ action: 'flush' });
+        }
+
+        async function holdAll() {
+            if (await panelConfirm(t('que.confirmHold'))) queueAction({ action: 'hold' });
+        }
+
+        function releaseAll() {
+            queueAction({ action: 'release' });
+        }
+
+        function purgePermfails() {
+            // First look, then delete: the confirmation carries the identifiers seen and
+            // their number, typed by hand. A message that arrived in the meantime is not touched.
+            queueMsg('', '');
+            queuePost({ action: 'purge_permfails' }).then(async data => {
+                if (!data.success) { queueMsg(data.error || data.message || t('common.unknownErrorCap'), 'danger'); return; }
+                if (!data.count) { queueMsg(data.message, 'info'); return; }
+                const list = data.messages || [];
+                const lines = list.slice(0, 15)
+                    .map(m => '• ' + (m.recipients || []).map(r => r.address).join(', ') + '  —  ' + (m.error || '')).join('\n');
+                const extra = list.length > 15 ? '\n' + tn('que.andMore', list.length - 15) : '';
+                // The panel dialog with the messages that go away (finding 198); the server receives their number,
+                // which it checks against the ones it really has.
+                if (!await panelAsk({ title: tn('que.purgeTitle', list.length), text: data.message + '\n' + lines + extra,
+                        confirm: tn('que.purgeGo', list.length), danger: true })) return;
+                queueAction({ action: 'purge_permfails', ids: list.map(m => m.id), confirm: String(list.length) });
+            }).catch(() => queueMsg(t('common.noAnswer'), 'danger'));
+        }
+
+        refreshQueue();
+        // The queue changes by itself: it is re-read every 30 seconds
+        setInterval(refreshQueue, 30000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,976 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <h2><i class="fas fa-lock me-2" aria-hidden="true"></i>{{t:ssl.title}}</h2>
+            <p class="text-muted">{{t:ssl.subtitle}} (<strong>{{MAIL_HOSTNAME}}</strong>)</p>
+            <input type="hidden" id="pageMailHostname" value="{{MAIL_HOSTNAME}}">
+
+            <!-- Let's Encrypt guide -->
+            <div class="card mb-4">
+                <div class="card-header bg-secondary text-white" data-style="cursor:pointer;" data-bs-toggle="collapse" data-bs-target="#leGuide" aria-expanded="false">
+                    <i class="fas fa-book me-2" aria-hidden="true"></i><strong>{{t:ssl.guide}}</strong>
+                    <small class="ms-2 text-white-50">{{t:ssl.clickToggle}}</small>
+                    <i class="fas fa-chevron-down float-end mt-1" aria-hidden="true"></i>
+                </div>
+                <div id="leGuide" class="collapse">
+                    <div class="card-body">
+                        <h5><i class="fas fa-clock me-2" aria-hidden="true"></i>{{t:ssl.validity}}</h5>
+                        <ul>
+                            <li>{{t:ssl.g1.html}}</li>
+                            <li>{{t:ssl.g2.html}}</li>
+                            <li>{{t:ssl.g3.html}}</li>
+                        </ul>
+
+                        <h5 class="mt-3"><i class="fas fa-tachometer-alt me-2" aria-hidden="true"></i>{{t:ssl.rateLimits}}</h5>
+                        <ul>
+                            <li>{{t:ssl.rl1.html}}</li>
+                            <li>{{t:ssl.rl2.html}}</li>
+                            <li>{{t:ssl.rl3.html}}</li>
+                            <li>{{t:ssl.rl4.html}}</li>
+                        </ul>
+                        <p class="text-muted small">{{t:ssl.rlBlocked}}</p>
+
+                        <h5 class="mt-3"><i class="fas fa-sliders-h me-2" aria-hidden="true"></i>{{t:ssl.whichThreshold}}</h5>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered align-middle mb-2">
+                                <thead class="table-light">
+                                    <tr><th data-style="width:120px">{{t:ssl.days}}</th><th>{{t:ssl.whenToUse}}</th><th>{{t:dns.colNotes}}</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="table-success"><td><strong>30</strong> ✅</td><td><strong>{{t:ssl.defaultRecommended}}</strong></td><td>{{t:ssl.recommendedBy}}</td></tr>
+                                    <tr><td>14–29</td><td>{{t:ssl.aggressive}}</td><td>{{t:ssl.aggressiveNote}}</td></tr>
+                                    <tr class="table-danger"><td>&lt; 14</td><td>{{t:ssl.risky}}</td><td>{{t:ssl.riskyNote}}</td></tr>
+                                    <tr><td>31–60</td><td>{{t:ssl.conservative}}</td><td>{{t:ssl.conservativeNote}}</td></tr>
+                                    <tr class="table-danger"><td>&gt; 60</td><td>{{t:ssl.notRecommended}}</td><td>{{t:ssl.notRecommendedNote}}</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="mb-0">{{t:ssl.range.html}}</p>
+
+                        <h5 class="mt-3"><i class="fas fa-route me-2" aria-hidden="true"></i>HTTP-01 vs DNS-01</h5>
+                        <ul>
+                            <li>{{t:ssl.h1.html}}</li>
+                            <li>{{t:ssl.h2.html}}</li>
+                            <li>{{t:ssl.h3.html}}</li>
+                        </ul>
+
+                        <h5 class="mt-3"><i class="fas fa-redo me-2" aria-hidden="true"></i>{{t:ssl.autoRenewal}}</h5>
+                        <ul>
+                            <li>{{t:ssl.ar1}}</li>
+                            <li>{{t:ssl.ar2.html}}</li>
+                            <li>{{t:ssl.ar3}}</li>
+                            <li>{{t:ssl.ar4}}</li>
+                        </ul>
+
+                        <h5 class="mt-3"><i class="fas fa-bug me-2" aria-hidden="true"></i>{{t:ssl.existsWhat}}</h5>
+                        <p class="mb-1">{{t:ssl.existsWhy.html}}</p>
+                        <p class="mb-0">{{t:ssl.twoOptions}}</p>
+                        <ul>
+                            <li><strong>{{t:ssl.deployExisting}}</strong> {{t:ssl.opt1}}</li>
+                            <li>{{t:ssl.opt2.html}}</li>
+                        </ul>
+
+                        <h5 class="mt-3"><i class="fas fa-link me-2" aria-hidden="true"></i>{{t:ssl.references}}</h5>
+                        <ul class="mb-0">
+                            <li><a href="https://letsencrypt.org/docs/rate-limits/" target="_blank" rel="noopener">{{t:ssl.officialRl}}</a></li>
+                            <li><a href="https://github.com/acmesh-official/acme.sh/wiki" target="_blank" rel="noopener">{{t:ssl.acmeWiki}}</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SSL Hostname Mismatch Warning -->
+            <div id="sslHostnameMismatch" class="alert alert-danger d-none">
+                <h5><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>{{t:ssl.mismatchTitle}}</h5>
+                <p class="mb-1">{{t:ssl.mismatchIssued}} <strong><code id="sslMismatchCn">-</code></strong>,
+                    {{t:ssl.mismatchButHost}} <strong><code id="sslMismatchExpected">-</code></strong>.</p>
+                <p class="mb-0"><i class="fas fa-arrow-down me-1" aria-hidden="true"></i>{{t:ssl.mismatchGen}} <strong id="sslMismatchTarget">-</strong> {{t:ssl.mismatchGenHow}}</p>
+            </div>
+
+            <!-- Self-Signed Warning -->
+            <div id="selfSignedWarning" class="alert alert-danger d-none">
+                <h5><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>{{t:ssl.selfSignedTitle}}</h5>
+                <p class="mb-0">{{t:ssl.selfSigned.html}}</p>
+                <p class="mb-0">{{t:ssl.selfSignedFix}}</p>
+            </div>
+
+{{part:acme-card}}            <!-- Current Certificate Status -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="fas fa-certificate me-2" aria-hidden="true"></i>{{t:ssl.current}}</div>
+                <div class="card-body" id="certInfo">
+                    <div class="text-center py-3">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <p class="mt-2">{{t:ssl.loadingCert}}</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Auto-Renewal Card -->
+            <div class="card mb-4">
+                <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-sync-alt me-2" aria-hidden="true"></i>{{t:ssl.autoRenewalCard}}</span>
+                    <span id="autoRenewBadge" class="badge bg-secondary">-</span>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="autoRenewEnabled" data-on-change="saveAutoRenewSettings()">
+                                <label class="form-check-label" for="autoRenewEnabled">
+                                    <strong>{{t:ssl.enableAuto}}</strong>
+                                </label>
+                                <div class="text-muted small">{{t:ssl.enableAutoHint}}</div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="autoRenewThreshold">{{t:ssl.threshold}}</label>
+                                <input type="number" class="form-control" id="autoRenewThreshold" value="30" min="1" max="89" data-on-change="saveAutoRenewSettings()">
+                                <div class="text-muted small">{{t:ssl.thresholdDefault}}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <table class="table table-sm">
+                                <tbody>
+                                    <tr><td><strong>{{t:ssl.lastCheck}}</strong></td><td id="autoRenewLastCheck" class="text-muted">{{t:ssl.never}}</td></tr>
+                                    <tr><td><strong>{{t:ssl.result}}</strong></td><td id="autoRenewLastResult" class="text-muted">-</td></tr>
+                                    <tr><td><strong>{{t:ssl.lastRenewal}}</strong></td><td id="autoRenewLastRenewal" class="text-muted">{{t:ssl.never}}</td></tr>
+                                    <tr><td><strong>{{t:ssl.nextCheck}}</strong></td><td id="autoRenewNextCheck" class="text-muted">-</td></tr>
+                                </tbody>
+                            </table>
+                            <button class="btn btn-outline-info btn-sm" id="autoRenewCheckNow" data-on-click="triggerManualCheck()">
+                                <i class="fas fa-play me-1" aria-hidden="true"></i>{{t:ssl.checkNow}}
+                            </button>
+                            <p class="small mt-2 mb-0" id="autoRenewProgress" role="status" aria-live="polite"></p>
+                            <div class="card mt-3 border-0" data-style="background: rgba(246,130,31,0.08)">
+                                <div class="card-body py-3">
+                                    <h6 class="mb-2"><i class="fas fa-cloud me-1" data-style="color:#f6821f"></i>{{t:ssl.autoViaCf}}</h6>
+                                    <p class="small text-muted mb-2">
+                                        {{t:ssl.cfLinkA}}
+                                        (<strong id="autoRenewMailHost">{{MAIL_HOSTNAME}}</strong>){{t:ssl.cfLinkB}}
+                                    </p>
+                                    <label class="form-label small mb-1" for="autoRenewCfAccount">{{t:ssl.cfAccount}}</label>
+                                    <div class="d-flex gap-2 align-items-center flex-wrap">
+                                        <select class="form-select form-select-sm" data-style="max-width:280px" id="autoRenewCfAccount" data-on-change="saveCfMailServerAccount(this.value)">
+                                            <option value="0">{{t:common.loading}}</option>
+                                        </select>
+                                        <button class="btn btn-outline-info btn-sm" type="button" data-on-click="testCfMailServer()">
+                                            <i class="fas fa-plug me-1" aria-hidden="true"></i>{{t:ssl.testLink}}
+                                        </button>
+                                        <a href="/cloudflare" class="btn btn-outline-secondary btn-sm">
+                                            <i class="fas fa-gear me-1" aria-hidden="true"></i>{{t:ssl.manageAccounts}}
+                                        </a>
+                                    </div>
+                                    <div id="autoRenewCfTest" class="mt-2 small"></div>
+                                    <div class="small text-muted mt-1" id="autoRenewCfHint" data-style="display:none">
+                                        <i class="fas fa-exclamation-triangle text-warning me-1" aria-hidden="true"></i>
+                                        {{t:ssl.noCfAccount}}
+                                        <a href="/cloudflare" class="alert-link">{{t:ssl.addOneHere}}</a>.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SSL Configuration Options -->
+            <h4 class="mb-1"><i class="fas fa-cogs me-2" aria-hidden="true"></i>{{t:ssl.configure}} <small class="text-muted fs-6">{{t:ssl.manualOps}}</small></h4>
+            <div class="alert alert-secondary py-2 small">
+                <i class="fas fa-hand me-1" aria-hidden="true"></i>
+                {{t:ssl.manualSection.html}}
+            </div>
+
+            <div class="row mb-4">
+                <!-- Option 1: Let's Encrypt HTTP-01 -->
+                <div class="col-md-4 mb-3">
+                    <button type="button" class="card option-card h-100 w-100" data-on-click="selectOption(1)" aria-controls="option1Form" aria-pressed="false">
+                        <span class="card-body d-block text-center">
+                            <i class="fas fa-bolt fa-3x text-warning mb-3" aria-hidden="true"></i>
+                            <span class="d-block h5">Let's Encrypt (HTTP-01)</span>
+                            <span class="d-block text-muted small mb-3">{{t:ssl.http01Hint}}</span>
+                            <span class="badge bg-danger">{{t:ssl.notAdvised}}</span>
+                        </span>
+                    </button>
+                </div>
+
+                <!-- Option 2: Let's Encrypt DNS-01 -->
+                <div class="col-md-4 mb-3">
+                    <button type="button" class="card option-card h-100 w-100" data-on-click="selectOption(2)" aria-controls="option2Form" aria-pressed="false">
+                        <span class="card-body d-block text-center">
+                            <i class="fas fa-globe fa-3x text-success mb-3" aria-hidden="true"></i>
+                            <span class="d-block h5">Let's Encrypt (DNS-01)</span>
+                            <span class="d-block text-muted small mb-3">{{t:ssl.dns01Hint}}</span>
+                            <span class="badge bg-success">{{t:ssl.advised}}</span>
+                        </span>
+                    </button>
+                </div>
+
+                <!-- Option 3: Manual Certificate -->
+                <div class="col-md-4 mb-3">
+                    <button type="button" class="card option-card h-100 w-100" data-on-click="selectOption(3)" aria-controls="option3Form" aria-pressed="false">
+                        <span class="card-body d-block text-center">
+                            <i class="fas fa-upload fa-3x text-warning mb-3" aria-hidden="true"></i>
+                            <span class="d-block h5">{{t:ssl.manualCert}}</span>
+                            <span class="d-block text-muted small mb-3">{{t:ssl.manualHint}}</span>
+                            <span class="badge bg-warning text-dark">{{t:ssl.advanced}}</span>
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Option 1: HTTP-01 Form -->
+            <div id="option1Form" class="card mb-4 d-none">
+                <div class="card-header bg-success text-white">
+                    <i class="fas fa-bolt me-2" aria-hidden="true"></i>{{t:ssl.http01Title}}
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2" aria-hidden="true"></i>
+                        {{t:ssl.http01Req.html}}
+                    </div>
+                    <form id="http01Form">
+                        <div class="mb-3">
+                            <label class="form-label">{{t:ssl.mailHostname}}</label>
+                            <div class="form-control bg-light">
+                                <strong>{{MAIL_HOSTNAME}}</strong>
+                            </div>
+                            <input type="hidden" id="http01Hostname" value="{{MAIL_HOSTNAME}}">
+                        </div>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-certificate me-1" aria-hidden="true"></i>{{t:ssl.generateCert}}
+                        </button>
+                    </form>
+                    <div id="http01Output" class="mt-3 d-none">
+                        <pre class="bg-dark text-light p-3" data-style="max-height:300px;overflow-y:auto"></pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Option 2: DNS-01 Form -->
+            <div id="option2Form" class="card mb-4 d-none">
+                <div class="card-header bg-primary text-white">
+                    <i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:ssl.dns01Title}}
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2" aria-hidden="true"></i>
+                        {{t:ssl.dns01Intro}}
+                    </div>
+
+                    <!-- Step 1: Hostname display -->
+                    <div id="dns01Step1">
+                        <h5><span class="step-number">1</span>{{t:ssl.step1}}</h5>
+                        <div class="mb-3">
+                            <div class="form-control bg-light">
+                                <strong>{{MAIL_HOSTNAME}}</strong>
+                            </div>
+                            <input type="hidden" id="dns01Hostname" value="{{MAIL_HOSTNAME}}">
+                        </div>
+                        <button class="btn btn-primary" data-on-click="generateDnsChallenge()">
+                            <i class="fas fa-key me-1" aria-hidden="true"></i>{{t:ssl.generateChallenge}}
+                        </button>
+                    </div>
+
+                    <!-- Certificate exists - show options -->
+                    <div id="dns01CertExists" class="d-none">
+                        <div class="alert alert-info">
+                            <i class="fas fa-certificate me-2" aria-hidden="true"></i>
+                            <strong>{{t:ssl.exists}}</strong><br>
+                            {{t:ssl.existsHint}}
+                        </div>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button class="btn btn-success" data-on-click="deployExistingCert()">
+                                <i class="fas fa-download me-1" aria-hidden="true"></i>{{t:ssl.deployExisting}}
+                            </button>
+                            <button class="btn btn-warning" data-on-click="forceRegenerateChallenge()">
+                                <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:ssl.regenChallenge}}
+                            </button>
+                            <button class="btn btn-outline-secondary" data-on-click="resetDnsChallenge()">
+                                <i class="fas fa-times me-1" aria-hidden="true"></i>{{t:common.cancel}}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Add DNS record -->
+                    <div id="dns01Step2" class="d-none">
+                        <h5><span class="step-number">2</span>{{t:ssl.recordsToAdd}}</h5>
+                        <div id="dnsRecords"></div>
+                        <div class="alert alert-warning">
+                            <i class="fas fa-clock me-2" aria-hidden="true"></i>
+                            {{t:ssl.waitPropagation}}
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Verify and generate -->
+                    <div id="dns01Step3" class="d-none">
+                        <h5><span class="step-number">3</span>{{t:ssl.step3}}</h5>
+                        <p>{{t:ssl.step3Hint}}</p>
+                        <button class="btn btn-success" data-on-click="verifyDnsAndGenerate()">
+                            <i class="fas fa-check-circle me-1" aria-hidden="true"></i>{{t:ssl.verifyGenerate}}
+                        </button>
+                        <button class="btn btn-outline-secondary ms-2" data-on-click="resetDnsChallenge()">
+                            <i class="fas fa-redo me-1" aria-hidden="true"></i>{{t:ssl.restart}}
+                        </button>
+                    </div>
+
+                    <div id="dns01Output" class="mt-3 d-none">
+                        <pre class="bg-dark text-light p-3" data-style="max-height:300px;overflow-y:auto"></pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Option 3: Manual Upload Form -->
+            <div id="option3Form" class="card mb-4 d-none">
+                <div class="card-header bg-warning text-dark">
+                    <i class="fas fa-upload me-2" aria-hidden="true"></i>{{t:ssl.uploadManual}}
+                </div>
+                <div class="card-body">
+
+                    <!-- Manual certificate guide -->
+                    <div class="card mb-4 border-info">
+                        <div class="card-header bg-info text-white" data-style="cursor:pointer;" data-bs-toggle="collapse" data-bs-target="#manualGuide" aria-expanded="true">
+                            <i class="fas fa-book me-2" aria-hidden="true"></i><strong>{{t:ssl.mgTitle}}</strong>
+                            <i class="fas fa-chevron-down float-end mt-1" aria-hidden="true"></i>
+                        </div>
+                        <div id="manualGuide" class="collapse show">
+                            <div class="card-body">
+
+                                <h5><i class="fas fa-question-circle me-2" aria-hidden="true"></i>{{t:ssl.mgWhyFull}}</h5>
+                                <p>
+                                    {{t:ssl.mgWhyFullText.html}}
+                                </p>
+
+                                <h5 class="mt-3"><i class="fas fa-folder-open me-2" aria-hidden="true"></i>{{t:ssl.mgWhatCa}}</h5>
+                                <p>{{t:ssl.mgThree.html}}</p>
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered align-middle">
+                                        <thead class="table-light">
+                                            <tr><th>{{t:ssl.mgFile}}</th><th>{{t:ssl.mgWhat}}</th><th>{{t:ssl.mgExample}}</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr><td><strong>{{t:ssl.mgServerCert}}</strong></td><td>{{t:ssl.mgLeaf}}</td><td><code>{{t:ssl.exampleCrt}}</code>, <code>cert.pem</code></td></tr>
+                                            <tr><td><strong>{{t:ssl.mgBundle}}</strong></td><td>{{t:ssl.mgBundleWhat}}</td><td><code>ca-bundle.crt</code>, <code>intermediate.crt</code>, <code>chain.pem</code></td></tr>
+                                            <tr><td><strong>{{t:ssl.mgKey}}</strong></td><td>{{t:ssl.mgKeyWhat}}</td><td><code>{{t:ssl.exampleKey}}</code>, <code>privkey.pem</code></td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <h5 class="mt-3"><i class="fas fa-tools me-2" aria-hidden="true"></i>{{t:ssl.mgBuild}}</h5>
+
+                                <p class="mb-2"><strong>{{t:ssl.mgM1}}</strong></p>
+                                <pre class="bg-dark text-light p-3 mb-3" data-style="font-size:0.85rem;">cat tuodominio.crt ca-bundle.crt > fullchain.pem</pre>
+                                <p class="text-muted small mb-3">{{t:ssl.mgOrder.html}}</p>
+
+                                <p class="mb-2"><strong>{{t:ssl.mgM2}}</strong></p>
+                                <ol>
+                                    <li>{{t:ssl.mgM2s1.html}}</li>
+                                    <li>{{t:ssl.mgM2s2.html}}</li>
+                                    <li>{{t:ssl.mgM2s3}}</li>
+                                    <li>{{t:ssl.mgM2s4}}</li>
+                                    <li>{{t:ssl.mgM2s5.html}}</li>
+                                    <li>{{t:ssl.mgM2s6.html}}</li>
+                                    <li>{{t:ssl.mgM2s7.html}}</li>
+                                </ol>
+
+                                <h5 class="mt-3"><i class="fas fa-eye me-2" aria-hidden="true"></i>{{t:ssl.mgLooks}}</h5>
+<pre class="bg-dark text-light p-3" data-style="font-size:0.85rem;">-----BEGIN CERTIFICATE-----
+MIIE...   ← (1) {{t:ssl.mgYours}}
+... base64 ...
+-----END CERTIFICATE-----
+-----BEGIN CERTIFICATE-----
+MIIE...   ← (2) intermediate CA
+... base64 ...
+-----END CERTIFICATE-----
+-----BEGIN CERTIFICATE-----
+MIIE...   ← (3) {{t:ssl.mgRoot}}
+... base64 ...
+-----END CERTIFICATE-----</pre>
+                                <p class="small">{{t:ssl.mgTwoBlocks.html}}</p>
+
+                                <h5 class="mt-3"><i class="fas fa-clipboard me-2" aria-hidden="true"></i>{{t:ssl.mgFields}}</h5>
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered align-middle mb-2">
+                                        <thead class="table-light"><tr><th data-style="width:35%">{{t:ssl.mgField}}</th><th>{{t:ssl.mgContent}}</th></tr></thead>
+                                        <tbody>
+                                            <tr><td><strong>{{t:ssl.certField}}</strong></td><td>{{t:ssl.mgCertContent.html}}</td></tr>
+                                            <tr><td><strong>{{t:ssl.keyField}}</strong></td><td>{{t:ssl.mgKeyContent.html}}</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <h5 class="mt-3"><i class="fas fa-check-double me-2" aria-hidden="true"></i>{{t:ssl.mgQuick}}</h5>
+                                <ul class="mb-0">
+                                    <li>{{t:ssl.q1.html}}</li>
+                                    <li>{{t:ssl.q2.html}}</li>
+                                    <li>{{t:ssl.q3.html}}</li>
+                                    <li>{{t:ssl.q4.html}}</li>
+                                </ul>
+
+                                <h5 class="mt-3"><i class="fas fa-exclamation-triangle text-warning me-2" aria-hidden="true"></i>{{t:ssl.mgErrors}}</h5>
+                                <ul class="mb-0">
+                                    <li>{{t:ssl.e1.html}}</li>
+                                    <li>{{t:ssl.e2.html}}</li>
+                                    <li>{{t:ssl.e3.html}}
+                                        <code>openssl rsa -in privkey-encrypted.key -out privkey.pem</code></li>
+                                    <li>{{t:ssl.e4.html}}
+                                        <code>openssl pkcs12 -in cert.pfx -nocerts -nodes -out privkey.pem</code><br>
+                                        <code>openssl pkcs12 -in cert.pfx -nokeys -clcerts -out cert.crt</code><br>
+                                        <code>openssl pkcs12 -in cert.pfx -nokeys -cacerts -out ca-bundle.crt</code></li>
+                                </ul>
+
+                                <h5 class="mt-3"><i class="fas fa-balance-scale me-2" aria-hidden="true"></i>{{t:ssl.mgPay}}</h5>
+                                <p class="mb-0">
+                                    {{t:ssl.mgPayText.html}}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form id="manualCertForm">
+                        <div class="mb-3">
+                            <label class="form-label" for="manualCert">{{t:ssl.certField}}</label>
+                            <textarea class="form-control font-monospace" id="manualCert" rows="8" placeholder="-----BEGIN CERTIFICATE-----
+...
+-----END CERTIFICATE-----" required></textarea>
+                            <div class="form-text">{{t:ssl.certFieldHint}}</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="manualKey">{{t:ssl.keyField}}</label>
+                            <textarea class="form-control font-monospace" id="manualKey" rows="8" placeholder="-----BEGIN PRIVATE KEY-----
+...
+-----END PRIVATE KEY-----" required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-warning">
+                            <i class="fas fa-save me-1" aria-hidden="true"></i>{{t:ssl.saveCert}}
+                        </button>
+                    </form>
+                    <div id="manualOutput" class="mt-3 d-none">
+                        <pre class="bg-dark text-light p-3"></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+{{part:footer-section}}    <script>
+        let currentDnsChallenge = null;
+{{part:acme}}
+        function loadSslStatus() {
+            fetch('/api/ssl').then(r => r.json()).then(data => {
+                acmeShow(data.acme_installed && data.acme_account);
+                const certDiv = document.getElementById('certInfo');
+                const warningDiv = document.getElementById('selfSignedWarning');
+
+                if (data.self_signed) {
+                    warningDiv.classList.remove('d-none');
+                    certDiv.innerHTML = `
+                        <div class="cert-info cert-self-signed">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <h5><i class="fas fa-exclamation-triangle text-danger me-2" aria-hidden="true"></i>${escHtml(t('ssl.selfSignedTemp'))}</h5>
+                                    <table class="table table-sm table-borderless mb-0">
+                                        <tr><td data-style="width:150px"><strong>${escHtml(t('ssl.cDomain'))}</strong></td><td>${escHtml(data.common_name || data.hostname || 'N/A')}</td></tr>
+                                        <tr><td><strong>${escHtml(t('ssl.cIssuer'))}</strong></td><td>${escHtml(data.issuer || t('ssl.selfSigned'))}</td></tr>
+                                        <tr><td><strong>${escHtml(t('ssl.cExpires'))}</strong></td><td>${escHtml(data.expires_at || 'N/A')} ${data.days_until_expiry ? escHtml(tn('dns.daysParen', data.days_until_expiry)) : ''}</td></tr>
+                                        <tr><td><strong>${escHtml(t('ssl.cAlgorithm'))}</strong></td><td>${escHtml(data.algorithm || 'RSA')}</td></tr>
+                                    </table>
+                                </div>
+                                <div class="col-md-4 text-center">
+                                    <span class="badge bg-danger fs-6 p-2"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>${escHtml(t('ssl.notValid'))}</span>
+                                    <p class="text-danger mt-2 small"><strong>${escHtml(t('ssl.clientsWarn'))}</strong></p>
+                                </div>
+                            </div>
+                        </div>`;
+                } else if (data.certificate_installed) {
+                    warningDiv.classList.add('d-none');
+                    let statusClass = 'cert-valid';
+                    let statusBadge = '<span class="badge bg-success fs-6 p-2"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + escHtml(t('ssl.valid')) + '</span>';
+                    let statusText = '';
+
+                    if (data.expired) {
+                        statusClass = 'cert-self-signed';
+                        statusBadge = '<span class="badge bg-danger fs-6 p-2"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(t('ssl.expired')) + '</span>';
+                        statusText = '<p class="text-danger mt-2 small"><strong>' + escHtml(t('ssl.expiredText')) + '</strong></p>';
+                    } else if (data.expiring_soon) {
+                        statusClass = 'cert-expiring';
+                        statusBadge = '<span class="badge bg-warning fs-6 p-2"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>' + escHtml(t('ssl.expiring')) + '</span>';
+                        statusText = '<p class="text-warning mt-2 small"><strong>' + escHtml(t('ssl.renewSoon')) + '</strong></p>';
+                    }
+
+                    let certType = data.lets_encrypt ? '<span class="badge bg-info">Let\'s Encrypt</span>' :
+                                   (data.self_signed ? '<span class="badge bg-secondary">' + escHtml(t('ssl.selfSignedShort')) + '</span>' : '<span class="badge bg-primary">' + escHtml(t('ssl.custom')) + '</span>');
+
+                    certDiv.innerHTML = `
+                        <div class="cert-info ${statusClass}">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <h5><i class="fas fa-shield-alt text-success me-2" aria-hidden="true"></i>${escHtml(data.common_name || t('ssl.sslCert'))}</h5>
+                                    <table class="table table-sm table-borderless mb-0">
+                                        <tr><td data-style="width:150px"><strong>${escHtml(t('ssl.cDomain'))}</strong></td><td>${escHtml(data.common_name || 'N/A')}</td></tr>
+                                        <tr><td><strong>${escHtml(t('ssl.cIssuer'))}</strong></td><td>${escHtml(data.issuer || 'N/A')} ${certType}</td></tr>
+                                        <tr><td><strong>${escHtml(t('ssl.cFrom'))}</strong></td><td>${escHtml(data.valid_from || 'N/A')}</td></tr>
+                                        <tr><td><strong>${escHtml(t('ssl.cExpires'))}</strong></td><td>${escHtml(data.expires_at || 'N/A')} <strong>${data.days_until_expiry ? escHtml(tn('dns.daysParen', data.days_until_expiry)) : ''}</strong></td></tr>
+                                        <tr><td><strong>${escHtml(t('ssl.cAlgorithm'))}</strong></td><td>${escHtml(data.algorithm || 'N/A')}</td></tr>
+                                        ${data.serial ? '<tr><td><strong>' + escHtml(t('ssl.cSerial')) + '</strong></td><td><code>' + escHtml(data.serial) + '</code></td></tr>' : ''}
+                                    </table>
+                                </div>
+                                <div class="col-md-4 text-center">
+                                    ${statusBadge}
+                                    ${statusText}
+                                </div>
+                            </div>
+                        </div>`;
+                } else {
+                    warningDiv.classList.add('d-none');
+                    certDiv.innerHTML = `
+                        <div class="alert alert-secondary">
+                            <i class="fas fa-info-circle me-2" aria-hidden="true"></i>${escHtml(t('ssl.noCert'))}
+                        </div>`;
+                }
+                // Check hostname mismatch
+                const mismatchDiv = document.getElementById('sslHostnameMismatch');
+                // From the page, not written by the server inside the script: the scripts are files (finding 178).
+                const currentMailHostname = document.getElementById('pageMailHostname').value;
+                const certCn = data.common_name || '';
+                if (currentMailHostname && certCn && currentMailHostname !== t('server.notConfigured')) {
+                    // Check CN and SANs
+                    let matches = certCn.toLowerCase() === currentMailHostname.toLowerCase();
+                    if (!matches && data.san) {
+                        matches = data.san.some(s => s.toLowerCase() === currentMailHostname.toLowerCase());
+                    }
+                    if (!matches) {
+                        document.getElementById('sslMismatchCn').textContent = certCn || 'self-signed';
+                        document.getElementById('sslMismatchExpected').textContent = currentMailHostname;
+                        document.getElementById('sslMismatchTarget').textContent = currentMailHostname;
+                        mismatchDiv.classList.remove('d-none');
+                    } else {
+                        mismatchDiv.classList.add('d-none');
+                    }
+                } else {
+                    mismatchDiv.classList.add('d-none');
+                }
+            }).catch(err => {
+                document.getElementById('certInfo').innerHTML =
+                    '<div class="alert alert-warning"><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>' + escHtml(t('ssl.stateError')) + '</div>';
+            });
+        }
+
+        function selectOption(num) {
+            // Hide all forms
+            document.getElementById('option1Form').classList.add('d-none');
+            document.getElementById('option2Form').classList.add('d-none');
+            document.getElementById('option3Form').classList.add('d-none');
+
+            // The choice made, said by the look and to screen readers (aria-pressed)
+            document.querySelectorAll('.option-card').forEach(function(c, i) {
+                c.classList.toggle('selected', i === num - 1);
+                c.setAttribute('aria-pressed', i === num - 1 ? 'true' : 'false');
+            });
+            document.getElementById('option' + num + 'Form').classList.remove('d-none');
+        }
+
+        function copyToClipboard(elementId) {
+            const text = document.getElementById(elementId).textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                panelSay('success', t('dns.copiedClipboard'));
+            });
+        }
+
+        // HTTP-01 form
+        document.getElementById('http01Form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const hostname = document.getElementById('http01Hostname').value;
+            const output = document.getElementById('http01Output');
+            output.classList.remove('d-none');
+            output.querySelector('pre').textContent = t('ssl.generating');
+
+            fetch('/api/ssl', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'issue_http01',
+                    hostname: hostname,
+                    csrf_token: document.getElementById('csrf_token').value
+                })
+            }).then(r => r.json()).then(data => {
+                output.querySelector('pre').textContent = orderText(data);
+                if (data.success) {
+                    loadSslStatus();
+                    panelSay('success', t('ssl.generated'));
+                } else {
+                    panelSay('danger', t('common.error', { message: data.message }));
+                }
+            });
+        });
+
+        // What an order did: its message (in the page's language), then the panel's own lines of each step
+        function orderText(data) {
+            return [data.message, data.output].filter(Boolean).join('\n\n');
+        }
+
+        // DNS-01 challenge generation
+        function generateDnsChallenge() {
+            const hostname = document.getElementById('dns01Hostname').value;
+            if (!hostname) {
+                panelSay('warning', t('ssl.needHostname'));
+                return;
+            }
+
+            fetch('/api/ssl', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'generate_dns_challenge',
+                    hostname: hostname,
+                    csrf_token: document.getElementById('csrf_token').value
+                })
+            }).then(r => r.json()).then(data => {
+                if (data.success && !(data.records && data.records.length)) {
+                    // Every name still validated: the certificate is already issued and installed
+                    panelSay('success', data.message);
+                    loadSslStatus();
+                    resetDnsChallenge();
+                } else if (data.success) {
+                    currentDnsChallenge = data;
+                    currentDnsChallenge.hostname = hostname;
+                    showDnsRecords(data.records);
+
+                    document.getElementById('dns01Step1').classList.add('d-none');
+                    document.getElementById('dns01CertExists').classList.add('d-none');
+                    document.getElementById('dns01Step2').classList.remove('d-none');
+                    document.getElementById('dns01Step3').classList.remove('d-none');
+                } else if (data.message === 'CERT_EXISTS') {
+                    // Certificate exists - show options
+                    document.getElementById('dns01Step1').classList.add('d-none');
+                    document.getElementById('dns01CertExists').classList.remove('d-none');
+                } else {
+                    panelSay('danger', t('common.error', { message: data.message }));
+                }
+            });
+        }
+
+        // The TXT records of a manual order, one block per name, each with its copy buttons
+        function showDnsRecords(records) {
+            const box = document.getElementById('dnsRecords');
+            box.replaceChildren();
+            (records || []).forEach(function(r, i) {
+                const block = document.createElement('div');
+                block.className = 'border rounded p-2 mb-3';
+                block.appendChild(dnsRecordField(t('ssl.recordName'), 'dnsRecordName' + i, r.name));
+                block.appendChild(dnsRecordField(t('ssl.recordValue'), 'dnsRecordValue' + i, r.value));
+                box.appendChild(block);
+            });
+        }
+
+        function dnsRecordField(label, id, text) {
+            const wrap = document.createElement('div');
+            wrap.className = 'mb-2';
+            const title = document.createElement('div');
+            title.className = 'form-label';
+            title.id = id + 'Label';
+            title.textContent = label;
+            const row = document.createElement('div');
+            row.className = 'dns-record';
+            const value = document.createElement('span');
+            value.id = id;
+            value.setAttribute('aria-labelledby', title.id);
+            value.textContent = text;
+            const copy = document.createElement('button');
+            copy.type = 'button';
+            copy.className = 'btn btn-link p-0 copy-btn float-end';
+            copy.setAttribute('data-on-click', "copyToClipboard('" + id + "')");
+            copy.setAttribute('aria-label', t('common.copy') + ': ' + label);
+            copy.title = t('common.copy');
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-copy';
+            icon.setAttribute('aria-hidden', 'true');
+            copy.appendChild(icon);
+            row.appendChild(value);
+            row.appendChild(copy);
+            wrap.appendChild(title);
+            wrap.appendChild(row);
+            return wrap;
+        }
+
+        function deployExistingCert() {
+            const hostname = document.getElementById('dns01Hostname').value;
+            fetch('/api/ssl', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'deploy_existing_cert',
+                    hostname: hostname,
+                    csrf_token: document.getElementById('csrf_token').value
+                })
+            }).then(r => r.json()).then(data => {
+                if (data.success) {
+                    panelSay('success', t('ssl.deployed'));
+                    loadSslStatus();
+                    resetDnsChallenge();
+                } else {
+                    panelSay('danger', t('common.error', { message: data.message }));
+                }
+            });
+        }
+
+        function forceRegenerateChallenge() {
+            const hostname = document.getElementById('dns01Hostname').value;
+            fetch('/api/ssl', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'generate_dns_challenge',
+                    hostname: hostname,
+                    force: true,
+                    csrf_token: document.getElementById('csrf_token').value
+                })
+            }).then(r => r.json()).then(data => {
+                if (data.success && !(data.records && data.records.length)) {
+                    // Every name still validated: the certificate is already issued and installed
+                    panelSay('success', data.message);
+                    loadSslStatus();
+                    resetDnsChallenge();
+                } else if (data.success) {
+                    currentDnsChallenge = data;
+                    currentDnsChallenge.hostname = hostname;
+                    showDnsRecords(data.records);
+
+                    document.getElementById('dns01CertExists').classList.add('d-none');
+                    document.getElementById('dns01Step2').classList.remove('d-none');
+                    document.getElementById('dns01Step3').classList.remove('d-none');
+                } else {
+                    panelSay('danger', t('common.error', { message: data.message }));
+                }
+            });
+        }
+
+        function verifyDnsAndGenerate() {
+            if (!currentDnsChallenge) {
+                panelSay('warning', t('ssl.challengeFirst'));
+                return;
+            }
+
+            const output = document.getElementById('dns01Output');
+            output.classList.remove('d-none');
+            output.querySelector('pre').textContent = t('ssl.verifying');
+
+            fetch('/api/ssl', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'verify_dns_and_issue',
+                    hostname: currentDnsChallenge.hostname,
+                    csrf_token: document.getElementById('csrf_token').value
+                })
+            }).then(r => r.json()).then(data => {
+                output.querySelector('pre').textContent = orderText(data);
+                if (data.success) {
+                    loadSslStatus();
+                    panelSay('success', t('ssl.generated'));
+                    resetDnsChallenge();
+                } else {
+                    panelSay('danger', t('common.error', { message: data.message }));
+                }
+            });
+        }
+
+        function resetDnsChallenge() {
+            currentDnsChallenge = null;
+            document.getElementById('dns01Step1').classList.remove('d-none');
+            document.getElementById('dns01CertExists').classList.add('d-none');
+            document.getElementById('dns01Step2').classList.add('d-none');
+            document.getElementById('dns01Step3').classList.add('d-none');
+            document.getElementById('dns01Output').classList.add('d-none');
+        }
+
+        // Manual certificate form
+        document.getElementById('manualCertForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const cert = document.getElementById('manualCert').value;
+            const key = document.getElementById('manualKey').value;
+            const output = document.getElementById('manualOutput');
+            output.classList.remove('d-none');
+            output.querySelector('pre').textContent = t('ssl.saving');
+
+            fetch('/api/ssl', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'upload_manual',
+                    certificate: cert,
+                    private_key: key,
+                    csrf_token: document.getElementById('csrf_token').value
+                })
+            }).then(r => r.json()).then(data => {
+                output.querySelector('pre').textContent = data.message;
+                if (data.success) {
+                    loadSslStatus();
+                    panelSay('success', t('ssl.saved'));
+                }
+            });
+        });
+
+        loadSslStatus();
+        loadAutoRenewSettings();
+        loadCfMailServerAccount();
+
+        // ===== Cloudflare account for the mail server certificate =====
+        function escSslCf(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function loadCfMailServerAccount() {
+            fetch('/api/cloudflare').then(r => r.json()).then(data => {
+                const sel = document.getElementById('autoRenewCfAccount');
+                const hint = document.getElementById('autoRenewCfHint');
+                if (!sel) return;
+                const accounts = data.accounts || [];
+                const ms = data.mail_server || {};
+                const cur = ms.cloudflare_account_id || 0;
+                if (ms.hostname) {
+                    const hostEl = document.getElementById('autoRenewMailHost');
+                    if (hostEl) hostEl.textContent = ms.hostname;
+                }
+                let opts = '<option value="0"' + (cur === 0 ? ' selected' : '') + '>' + escHtml(t('ssl.manualNoAccount')) + '</option>';
+                accounts.forEach(a => {
+                    opts += '<option value="' + a.id + '"' + (cur === a.id ? ' selected' : '') + '>'
+                        + escSslCf(a.label || ('account #' + a.id)) + '</option>';
+                });
+                sel.innerHTML = opts;
+                if (hint) hint.style.display = accounts.length ? 'none' : '';
+            }).catch(e => console.error('loadCfMailServerAccount error:', e));
+        }
+
+        function saveCfMailServerAccount(accountId) {
+            fetch('/api/cloudflare', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'assign_mailserver', account_id: parseInt(accountId, 10) || 0,
+                    csrf_token: document.getElementById('csrf_token').value })
+            }).then(r => r.json()).then(data => {
+                const out = document.getElementById('autoRenewCfTest');
+                if (data.success) {
+                    out.innerHTML = '<span class="text-success"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>'
+                        + escSslCf(data.message || t('ssl.savedShort')) + '</span>';
+                } else {
+                    out.innerHTML = '<span class="text-danger"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>'
+                        + escSslCf(data.message || data.error || t('common.errorShort')) + '</span>';
+                }
+            }).catch(e => panelSay('danger', t('common.error', { message: e.message })));
+        }
+
+        function testCfMailServer() {
+            const sel = document.getElementById('autoRenewCfAccount');
+            const out = document.getElementById('autoRenewCfTest');
+            const accountId = sel ? (parseInt(sel.value, 10) || 0) : 0;
+            if (accountId <= 0) {
+                out.innerHTML = '<span class="text-warning"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>' + escHtml(t('ssl.chooseCfFirst')) + '</span>';
+                return;
+            }
+            out.innerHTML = '<span class="text-muted"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('ssl.testingCf')) + '</span>';
+            fetch('/api/cloudflare', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'test_mailserver', account_id: accountId,
+                    csrf_token: document.getElementById('csrf_token').value })
+            }).then(r => r.json()).then(data => {
+                if (data.success) {
+                    out.innerHTML = '<div class="alert alert-success py-2 mb-0"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>'
+                        + escSslCf(data.message || t('ssl.linkOk')) + '</div>';
+                } else {
+                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>'
+                        + escSslCf(data.error || data.message || t('dns.checkFailed')) + '</div>';
+                }
+            }).catch(e => panelSay('danger', t('common.error', { message: e.message })));
+        }
+
+        // ===== Auto-Renewal =====
+        function loadAutoRenewSettings() {
+            fetch('/api/ssl', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'get_auto_renewal_settings', csrf_token: document.getElementById('csrf_token').value })
+            }).then(r => r.json()).then(data => {
+                if (!data.success) return;
+                const enabled = !!data.enabled;
+                document.getElementById('autoRenewEnabled').checked = enabled;
+                document.getElementById('autoRenewThreshold').value = data.threshold_days || 30;
+                const badge = document.getElementById('autoRenewBadge');
+                if (enabled) {
+                    badge.className = 'badge bg-success';
+                    badge.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('rl.active'));
+                } else {
+                    badge.className = 'badge bg-secondary';
+                    badge.innerHTML = '<i class="fas fa-pause me-1" aria-hidden="true"></i>' + escHtml(t('ssl.off'));
+                }
+                document.getElementById('autoRenewLastCheck').textContent = data.last_check_human || t('ssl.never');
+                document.getElementById('autoRenewLastResult').innerHTML = data.last_result_html || '-';
+                document.getElementById('autoRenewLastRenewal').textContent = data.last_renewal_human || t('ssl.never');
+                document.getElementById('autoRenewNextCheck').textContent = data.next_check_human || '-';
+            }).catch(e => console.error('loadAutoRenewSettings error:', e));
+        }
+
+        function saveAutoRenewSettings() {
+            const enabled = document.getElementById('autoRenewEnabled').checked;
+            const threshold = parseInt(document.getElementById('autoRenewThreshold').value, 10) || 30;
+            fetch('/api/ssl', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'set_auto_renewal_settings',
+                    enabled: enabled,
+                    threshold_days: threshold,
+                    csrf_token: document.getElementById('csrf_token').value
+                })
+            }).then(r => r.json()).then(data => {
+                if (data.success) loadAutoRenewSettings();
+                else panelSay('danger', t('common.error', { message: data.message || data.error || t('common.unknownError') }));
+            });
+        }
+
+        // The renewal takes minutes (Let's Encrypt checks the DNS records of every name): we say so right away,
+        // and the outcome stays written under the button, not only in the notice at the top that goes away
+        // after ten seconds.
+        function autoRenewSay(kind, text) {
+            const el = document.getElementById('autoRenewProgress');
+            if (!el) return;
+            el.className = 'small mt-2 mb-0' + (kind ? ' text-' + kind : '');
+            el.textContent = text || '';
+        }
+
+        function triggerManualCheck() {
+            // The button by id: the data-on-click actions go through a single listener on document, so
+            // event.currentTarget was the document, not the button, and the spinner never appeared (2026-11-17).
+            const btn = document.getElementById('autoRenewCheckNow');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>' + escHtml(t('dns.checkingRecord'));
+            autoRenewSay('', t('ssl.checkRunning'));
+            fetch('/api/ssl', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'trigger_manual_check', csrf_token: document.getElementById('csrf_token').value })
+            }).then(r => r.json()).then(data => {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                if (data.success) {
+                    autoRenewSay('success', data.message || t('ssl.checkDone'));
+                    panelSay('success', data.message || t('ssl.checkDone'));
+                    loadAutoRenewSettings();
+                    loadSslStatus();
+                } else {
+                    const text = t('common.error', { message: data.message || data.error || t('common.unknownError') });
+                    autoRenewSay('danger', text);
+                    panelSay('danger', text);
+                }
+            }).catch(e => {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                autoRenewSay('danger', t('common.error', { message: e.message }));
+                panelSay('danger', t('common.error', { message: e.message }));
+            });
+        }
+
+        let csrfToken = document.getElementById('csrf_token').value;
+    </script>
+</body>
+</html>

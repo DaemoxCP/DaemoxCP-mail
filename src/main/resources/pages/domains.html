@@ -1,0 +1,177 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:dom.title}}</h2>
+                <button class="btn btn-mail" data-bs-toggle="modal" data-bs-target="#addDomainModal"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:dom.add}}</button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover table-cards">
+                    <thead class="table-light">
+                        <tr><th>{{t:dom.colDomain}}</th><th>{{t:dom.colDesc}}</th><th>{{t:nav.mailboxes}}</th><th>{{t:nav.aliases}}</th><th>DKIM</th><th>{{t:home.colActions}}</th></tr>
+                    </thead>
+                    <tbody id="domainsTable">
+                        <tr><td colspan="6" class="text-center">{{t:common.loading}}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Add Domain Modal -->
+    <div class="modal fade" id="addDomainModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">{{t:dom.add}}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button></div>
+                <div class="modal-body">
+                    <form id="addDomainForm">
+                        <div class="mb-3">
+                            <label class="form-label" for="domainName">{{t:dom.name}}</label>
+                            <input type="text" class="form-control" id="domainName" placeholder="example.com" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="domainDesc">{{t:dom.descOptional}}</label>
+                            <input type="text" class="form-control" id="domainDesc" placeholder="{{t:dom.descPh}}">
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-mail" data-on-click="addDomain()">{{t:common.add}}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Description Modal -->
+    <div class="modal fade" id="editDescModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title"><i class="fas fa-edit me-2" aria-hidden="true"></i>{{t:dom.editDesc}}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button></div>
+                <div class="modal-body">
+                    <input type="hidden" id="editDomainId">
+                    <div class="mb-3">
+                        <label class="form-label" for="editDomainName">{{t:dom.colDomain}}</label>
+                        <input type="text" class="form-control" id="editDomainName" readonly disabled>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="editDomainDesc">{{t:dom.colDesc}}</label>
+                        <input type="text" class="form-control" id="editDomainDesc" placeholder="{{t:dom.descPh}}">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-mail" data-on-click="saveDomainDesc()">{{t:common.save}}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+{{part:footer-section}}    <script>
+        let csrfToken = document.getElementById('csrf_token').value;
+
+        function loadDomains() {
+            fetch('/api/domains').then(r => r.json()).then(data => {
+                const tbody = document.getElementById('domainsTable');
+                if (!data.domains || data.domains.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center">' + escDom(t('dom.none')) + '</td></tr>';
+                    return;
+                }
+                // The list is kept: this way the buttons pass an id and go fetch the
+                // record, instead of receiving the text stuffed inside an HTML attribute.
+                currentDomains = data.domains;
+                tbody.innerHTML = data.domains.map(d => `
+                    <tr>
+                        <td data-label="${escDom(t('dom.colDomain'))}" class="text-long"><strong>${escDom(d.domain)}</strong></td>
+                        <td data-label="${escDom(t('dom.colDesc'))}">${escDom(d.description || '-')}</td>
+                        <td data-label="${escDom(t('nav.mailboxes'))}"><span class="badge bg-info">${d.mailbox_count || 0}</span></td>
+                        <td data-label="${escDom(t('nav.aliases'))}"><span class="badge bg-info">${d.alias_count || 0}</span></td>
+                        <td data-label="DKIM">${d.has_dkim ? '<span class="badge bg-success">' + escDom(t('dom.dkimOn')) + '</span>' : '<span class="badge bg-warning text-dark">' + escDom(t('dom.dkimOff')) + '</span>'}</td>
+                        <td data-label="${escDom(t('home.colActions'))}">
+                            <button class="btn btn-sm btn-secondary" data-on-click="editDomain(${d.id})" title="${escDom(t('dom.editDesc'))}" aria-label="${escDom(t('dom.editDescOf', { domain: d.domain }))}"><i class="fas fa-edit" aria-hidden="true"></i></button>
+                            <button class="btn btn-sm btn-primary" data-on-click="viewDnsById(${d.id})"><i class="fas fa-server" aria-hidden="true"></i> DNS</button>
+                            <button class="btn btn-sm btn-danger" data-on-click="deleteDomain(${d.id})" title="${escDom(t('common.delete'))}" aria-label="${escDom(t('dom.deleteOf', { domain: d.domain }))}"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                        </td>
+                    </tr>
+                `).join('');
+            });
+        }
+
+        function addDomain() {
+            const domain = document.getElementById('domainName').value;
+            const desc = document.getElementById('domainDesc').value;
+            fetch('/api/domains', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ domain: domain, description: desc, csrf_token: csrfToken })
+            }).then(r => r.json()).then(data => {
+                if (data.success) {
+                    bootstrap.Modal.getInstance(document.getElementById('addDomainModal')).hide();
+                    loadDomains();
+                } else {
+                    panelSay('danger', t('common.error', { message: data.error || t('common.unknown') }));
+                }
+            });
+        }
+
+        async function deleteDomain(id) {
+            if (!await panelConfirmDanger(t('dom.confirmDelete'))) return;
+            fetch('/api/domains?id=' + id, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: csrfToken }) })
+                .then(() => loadDomains());
+        }
+
+        function viewDns(domain) {
+            window.location.href = '/dns?domain=' + domain;
+        }
+
+        // The description ended up inside an onclick attribute enclosed in double quotes,
+        // protected only against the single quote: a double quote in the description was enough
+        // to escape the attribute and run code in the session of another
+        // administrator. Now the button passes an id and the text no longer goes through the HTML.
+        let currentDomains = [];
+
+        function escDom(v) {
+            const d = document.createElement('div');
+            d.textContent = v === null || v === undefined ? '' : String(v);
+            return d.innerHTML;
+        }
+
+        function findDomain(id) {
+            return (currentDomains || []).find(x => x.id === id) || null;
+        }
+
+        function editDomain(id) {
+            const d = findDomain(id);
+            if (!d) return;
+            document.getElementById('editDomainId').value = d.id;
+            document.getElementById('editDomainName').value = d.domain;
+            document.getElementById('editDomainDesc').value = d.description || '';
+            new bootstrap.Modal(document.getElementById('editDescModal')).show();
+        }
+
+        function viewDnsById(id) {
+            const d = findDomain(id);
+            if (d) viewDns(d.domain);
+        }
+
+        function saveDomainDesc() {
+            const id = document.getElementById('editDomainId').value;
+            const desc = document.getElementById('editDomainDesc').value;
+            fetch('/api/domains', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: parseInt(id), description: desc, csrf_token: csrfToken })
+            }).then(r => r.json()).then(data => {
+                if (data.success) {
+                    bootstrap.Modal.getInstance(document.getElementById('editDescModal')).hide();
+                    loadDomains();
+                } else {
+                    panelSay('danger', t('common.error', { message: data.error || t('common.unknown') }));
+                }
+            });
+        }
+
+        loadDomains();
+    </script>
+</body>
+</html>

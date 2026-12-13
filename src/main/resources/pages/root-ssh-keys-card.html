@@ -1,0 +1,14 @@
+                    <!-- Root's SSH keys -->
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-terminal me-2" aria-hidden="true"></i>{{t:set.sshTitle}}</div>
+                        <div class="card-body">
+                            <p class="small text-muted">{{t:set.sshIntro}}</p>
+                            <div id="sshKeysList" aria-live="polite"><span class="text-muted small">{{t:common.loading}}</span></div>
+                            <label class="form-label small mt-3 mb-1" for="sshNewKey">{{t:set.sshNewKey}}</label>
+                            <textarea class="form-control form-control-sm font-monospace" id="sshNewKey" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="sshNewKeyHint"></textarea>
+                            <small class="text-muted d-block" id="sshNewKeyHint">{{t:set.sshNewKeyHint}}</small>
+                            <button class="btn btn-primary btn-sm mt-2" data-on-click="sshAdd()"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:set.sshAdd}}</button>
+                            <div id="sshMsg" class="mt-2" aria-live="polite"></div>
+                        </div>
+                    </div>
+

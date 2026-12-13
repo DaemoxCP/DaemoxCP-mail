@@ -1,0 +1,14 @@
+.stat-card { border-left: 4px solid transparent; }
+.stat-total { border-left-color: #6c757d; }
+.stat-active { border-left-color: #0dcaf0; }
+.stat-deferred { border-left-color: #fd7e14; }
+.stat-hold { border-left-color: #0d6efd; }
+.queue-state { font-size: 0.75rem; padding: 2px 8px; border-radius: 3px; white-space: nowrap; }
+.state-active { background: #d1ecf1; color: #0c5460; }
+.state-deferred { background: #ffe5d0; color: #8a4600; }
+.state-hold { background: #cce5ff; color: #004085; }
+.state-incoming { background: #fff3cd; color: #856404; }
+.state-corrupt { background: #f8d7da; color: #721c24; }
+.state-unknown { background: #e2e3e5; color: #383d41; }
+.queue-preview { max-height: 240px; overflow: auto; }
+.queue-recipients { list-style: none; padding-left: 0; margin-bottom: 0; }

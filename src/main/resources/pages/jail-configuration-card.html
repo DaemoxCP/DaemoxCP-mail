@@ -1,0 +1,132 @@
+                    <!-- Jail Configuration -->
+                    <div class="card mb-4">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span><i class="fas fa-cog me-2" aria-hidden="true"></i>{{t:jc.title}}</span>
+                            <select class="form-select form-select-sm w-auto" id="cfgJailSelect" aria-label="Jail" data-on-change="loadJailConfig()">
+                                <option value="daemoxcp-mail-auth">daemoxcp-mail-auth</option>
+                            </select>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-2 align-items-start">
+                                <div class="col-md-4">
+                                    <label class="form-label small mb-1" for="cfgMaxRetry">{{t:jc.maxRetry}}</label>
+                                    <input type="number" class="form-control form-control-sm" id="cfgMaxRetry" min="1" max="100" value="5">
+                                    <div class="mt-1 d-flex gap-1 flex-wrap">
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',2)">2 <span class="text-success" aria-hidden="true">★</span><span class="visually-hidden">{{t:jc.recommendedValue}}</span></button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',3)">3</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',5)">5</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',10)">10</button>
+                                    </div>
+                                    <div class="form-text small mt-1">{{t:jc.maxRetryHint.html}}</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small mb-1" for="cfgFindTime">{{t:jc.findTime}}</label>
+                                    <input type="number" class="form-control form-control-sm" id="cfgFindTime" min="30" max="86400" value="600">
+                                    <div class="mt-1 d-flex gap-1 flex-wrap">
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',300)">5 min</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',1200)">20 min</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',1800)">30 min</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',3600)">1 h <span class="text-success" aria-hidden="true">★</span><span class="visually-hidden">{{t:jc.recommendedValue}}</span></button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',10800)">3 h</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',21600)">6 h</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',86400)">24 h</button>
+                                    </div>
+                                    <div class="form-text small mt-1">{{t:jc.findTimeHint.html}}</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small mb-1" for="cfgBanTime">{{t:jc.banTime}}</label>
+                                    <input type="number" class="form-control form-control-sm" id="cfgBanTime" min="60" max="31536000" value="3600">
+                                    <div class="mt-1 d-flex gap-1 flex-wrap">
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',600)">10 min</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',3600)">1 h</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',21600)">6 h</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',86400)">24 h <span class="text-success" aria-hidden="true">★</span><span class="visually-hidden">{{t:jc.recommendedValue}}</span></button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',604800)">{{t:jc.week}}</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',2592000)">{{t:jc.days30}}</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',-1)">{{t:jc.permanent}}</button>
+                                    </div>
+                                    <div class="form-text small mt-1">{{t:jc.banTimeHint.html}}</div>
+                                </div>
+                            </div>
+                            <div class="alert alert-success py-2 px-2 mt-2 mb-0 small">
+                                <i class="fas fa-shield-alt me-1" aria-hidden="true"></i>
+                                {{t:jc.presetTitle.html}}
+                                <button type="button" class="btn btn-success btn-sm py-0 px-2 ms-2" data-style="font-size:.75rem" data-on-click="setCfg('cfgMaxRetry',2);setCfg('cfgFindTime',3600);setCfg('cfgBanTime',86400)">
+                                    <i class="fas fa-magic me-1" aria-hidden="true"></i>{{t:jc.aggressive}}
+                                </button>
+                                <button type="button" class="btn btn-outline-success btn-sm py-0 px-2 ms-1" data-style="font-size:.75rem" data-on-click="setCfg('cfgMaxRetry',3);setCfg('cfgFindTime',1800);setCfg('cfgBanTime',21600)">
+                                    {{t:jc.balanced}}
+                                </button>
+                                <button type="button" class="btn btn-outline-success btn-sm py-0 px-2 ms-1" data-style="font-size:.75rem" data-on-click="setCfg('cfgMaxRetry',5);setCfg('cfgFindTime',600);setCfg('cfgBanTime',3600)">
+                                    {{t:jc.permissive}}
+                                </button>
+                                <div class="text-muted mt-1" data-style="font-size:.75rem">{{t:jc.presetHint}}</div>
+                            </div>
+                            <div class="d-flex gap-2 mt-3 flex-wrap">
+                                <button class="btn btn-primary btn-sm" data-on-click="saveJailConfig()">
+                                    <i class="fas fa-save me-1" aria-hidden="true"></i>{{t:jc.saveOne}}
+                                </button>
+                                <button class="btn btn-warning btn-sm" data-on-click="saveJailConfigAllJails()">
+                                    <i class="fas fa-clone me-1" aria-hidden="true"></i>{{t:jc.applyAll}}
+                                </button>
+                                <button class="btn btn-outline-secondary btn-sm" data-on-click="loadJailConfig()">
+                                    <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:jc.reloadFile}}
+                                </button>
+                                <span id="cfgJailStatus" class="ms-2 small"></span>
+                            </div>
+                            <div class="alert alert-warning py-2 px-2 mt-3 mb-0 small">
+                                <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
+{{t:jc.eachJail.html}}
+                            </div>
+                            <div class="alert alert-info py-1 px-2 mt-2 mb-0 small">
+                                <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
+{{t:jc.whereWritten.html}}
+                            </div>
+
+                            <!-- ============ FILTRO ============ -->
+                            <hr class="my-3">
+                            <h6 class="mb-2"><i class="fas fa-filter me-2" aria-hidden="true"></i>{{t:jc.filterTitle}}</h6>
+                            <p class="small text-muted mb-2">
+{{t:jc.filterIntro.html}}
+                            </p>
+
+                            <div class="small mb-2">
+                                <span class="text-muted">{{t:jc.filterNow}}</span>
+                                <code id="cfgFilterCurrent" class="ms-1">—</code>
+                            </div>
+
+                            <div id="cfgFilterOptions" class="d-grid gap-2 mb-2">
+                                <!-- The options are rendered by JS based on the selected jail -->
+                            </div>
+
+                            <div id="cfgFilterCustom" class="d-none mb-2 mt-2">
+                                <label class="form-label small mb-1" for="cfgFilter">{{t:jc.filterName}}</label>
+                                <input type="text" class="form-control form-control-sm" id="cfgFilter" placeholder="{{t:jc.filterPh}}">
+                                <div class="form-text small">{{t:jc.filterFormat.html}}</div>
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-primary btn-sm" data-on-click="saveJailFilter()">
+                                    <i class="fas fa-save me-1" aria-hidden="true"></i>{{t:jc.saveFilter}}
+                                </button>
+                            </div>
+
+                            <!-- ============ IGNOREIP (WHITELIST) ============ -->
+                            <hr class="my-3">
+                            <h6 class="mb-2"><i class="fas fa-shield-alt me-2" aria-hidden="true"></i>{{t:jc.ignoreTitle}}</h6>
+                            <p class="small text-muted mb-2">
+{{t:jc.ignoreIntro.html}}
+                            </p>
+                            <div id="cfgIgnoreIpList" class="mb-2"><span class="text-muted small">{{t:common.loading}}</span></div>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-9">
+                                    <input type="text" class="form-control form-control-sm" id="cfgIgnoreIpInput" aria-label="{{t:jc.ignoreTitle}}" placeholder="{{t:jc.ignorePh}}">
+                                </div>
+                                <div class="col-md-3">
+                                    <button class="btn btn-success btn-sm w-100" data-on-click="addIgnoreIp()">
+                                        <i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:jc.addIgnore}}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>

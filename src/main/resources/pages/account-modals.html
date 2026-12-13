@@ -1,0 +1,42 @@
+    <!-- Name of the new passkey -->
+    <div class="modal fade" id="passkeyNameModal" tabindex="-1" aria-labelledby="passkeyNameTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="passkeyNameTitle"><i class="fas fa-fingerprint me-2" aria-hidden="true"></i>{{t:set.passkeyName}}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label" for="passkeyName">{{t:set.namePasskey}}</label>
+                    <input type="text" class="form-control" id="passkeyName" maxlength="40" placeholder="{{t:set.passkeyNamePlaceholder}}" aria-describedby="passkeyNameHint">
+                    <small class="text-muted" id="passkeyNameHint">{{t:acc.passkeyNameHint}}</small>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-primary" data-on-click="confirmPasskeyName()">{{t:common.save}}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- New name of a passkey -->
+    <div class="modal fade" id="renamePasskeyModal" tabindex="-1" aria-labelledby="renamePasskeyTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="renamePasskeyTitle"><i class="fas fa-edit me-2" aria-hidden="true"></i>{{t:set.renamePasskey}}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="renamePasskeyId">
+                    <label class="form-label" for="renamePasskeyName">{{t:set.newName}}</label>
+                    <input type="text" class="form-control" id="renamePasskeyName" maxlength="40" aria-describedby="renamePasskeyHint">
+                    <small class="text-muted" id="renamePasskeyHint">{{t:acc.passkeyNameHint}}</small>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-primary" data-on-click="confirmRenamePasskey()">{{t:common.save}}</button>
+                </div>
+            </div>
+        </div>
+    </div>

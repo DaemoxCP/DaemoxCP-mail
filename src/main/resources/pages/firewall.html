@@ -1,0 +1,242 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container-fluid mt-4" data-style="max-width: 1200px">
+
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h2 class="mb-0"><i class="fas fa-fire me-2" aria-hidden="true"></i>{{t:fw.title}}</h2>
+            <div class="d-flex gap-2">
+                <button class="btn btn-outline-secondary btn-sm" data-on-click="loadFirewall()" title="{{t:fw.reload}}" aria-label="{{t:fw.reload}}">
+                    <i class="fas fa-sync" aria-hidden="true"></i>
+                </button>
+                <button class="btn btn-success" data-on-click="fwApply()" title="{{t:fw.applyHint}}">
+                    <i class="fas fa-check-circle me-1" aria-hidden="true"></i>{{t:fw.apply}}
+                </button>
+            </div>
+        </div>
+
+{{part:provider-firewall-card}}        <!-- Stato -->
+        <div class="card mb-3 border-primary">
+            <div class="card-header bg-primary text-white py-2">
+                <i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:fw.statusTitle}}
+            </div>
+            <div class="card-body py-2" id="fwStatusBody" aria-live="polite">
+                <p class="text-muted mb-0"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:common.loading}}</p>
+            </div>
+        </div>
+
+        <!-- Mode -->
+        <div class="card mb-3">
+            <div class="card-header py-2"><i class="fas fa-cog me-2" aria-hidden="true"></i>{{t:fw.mode}}</div>
+            <div class="card-body">
+                <p class="small text-muted mb-3">{{t:fw.modeIntro.html}}</p>
+                <div class="row g-2" id="fwModeContainer"></div>
+
+                <div class="mt-3" id="fwPort25Row" data-style="display:none">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="fwPort25Geo" data-on-change="fwSetPort25Geo(this.checked)">
+                        <label class="form-check-label small" for="fwPort25Geo">
+                            {{t:fw.port25Label.html}}
+                            <i class="fas fa-exclamation-triangle text-warning ms-1" aria-hidden="true"></i>
+                        </label>
+                    </div>
+                    <div class="alert alert-warning py-2 px-2 mt-2 mb-0 small">
+                        <p class="mb-2"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:fw.port25What.html}}</p>
+                        <p class="mb-2">{{t:fw.port25If.html}}</p>
+                        <p class="mb-2"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>{{t:fw.port25When.html}}</p>
+                        <p class="mb-0"><i class="fas fa-lightbulb me-1" aria-hidden="true"></i>{{t:fw.port25Advice.html}}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Automatic GeoIP update -->
+        <div class="card mb-3 border-info">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2 bg-info bg-opacity-10">
+                <span><i class="fas fa-cloud-download-alt me-2" aria-hidden="true"></i>{{t:fw.autoSyncTitle}} <span id="fwAutoSyncStatus"></span></span>
+                <div>
+                    <button class="btn btn-warning btn-sm me-1" data-on-click="fwSyncAll()" title="{{t:fw.syncNowHint}}">
+                        <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:fw.syncNow}}
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="fwAutoSyncSummary" class="small mb-2 text-muted">{{t:common.loading}}</div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <div class="form-check form-switch">
+                            <input type="checkbox" class="form-check-input" id="fwAutoSyncEnabled">
+                            <label class="form-check-label small" for="fwAutoSyncEnabled">
+                                <strong>{{t:fw.autoSyncOn}}</strong>
+                                <span class="d-block text-muted" data-style="font-size:.75rem">{{t:fw.autoSyncOnHint}}</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-1" for="fwAutoSyncInterval">{{t:fw.interval}}</label>
+                        <select class="form-select form-select-sm" id="fwAutoSyncInterval">
+                            <option value="1">{{t:fw.every1}}</option>
+                            <option value="3">{{t:fw.every3}}</option>
+                            <option value="7" selected>{{t:fw.every7}}</option>
+                            <option value="14">{{t:fw.every14}}</option>
+                            <option value="30">{{t:fw.every30}}</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <button class="btn btn-primary btn-sm w-100" data-on-click="fwSaveAutoSync()">
+                            <i class="fas fa-save me-1" aria-hidden="true"></i>{{t:fw.saveAutoSync}}
+                        </button>
+                    </div>
+                </div>
+                <div class="alert alert-info py-2 px-2 mt-2 mb-0 small">
+                    <i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:fw.autoSyncHow.html}}
+                </div>
+            </div>
+        </div>
+
+        <!-- Countries -->
+        <div class="card mb-3" id="fwCountriesCard">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:fw.countries}} <span class="badge bg-secondary ms-1" id="fwCountriesCount">0</span></span>
+                <button class="btn btn-warning btn-sm" data-on-click="fwSyncAll()" title="{{t:fw.syncGeoHint}}">
+                    <i class="fas fa-cloud-download-alt me-1" aria-hidden="true"></i>{{t:fw.syncGeo}}
+                </button>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-2">{{t:fw.countriesIntro.html}}</p>
+
+                <!-- Presets (EU, G7, `NATO`...) -->
+                <div class="mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+                        <strong class="small" id="fwPresetsLabel">{{t:fw.presets}}</strong>
+                        <div class="btn-group btn-group-sm" role="group" aria-label="{{t:fw.presetMode}}">
+                            <input type="radio" class="btn-check" name="fwPresetMode" id="fwPresetModeReplace" value="replace" checked>
+                            <label class="btn btn-outline-primary" for="fwPresetModeReplace" title="{{t:fw.replaceHint}}">
+                                <i class="fas fa-exchange-alt me-1" aria-hidden="true"></i>{{t:fw.replace}}
+                            </label>
+                            <input type="radio" class="btn-check" name="fwPresetMode" id="fwPresetModeAdd" value="add">
+                            <label class="btn btn-outline-success" for="fwPresetModeAdd" title="{{t:fw.addHint}}">
+                                <i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:common.add}}
+                            </label>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1" id="fwPresetGroups" role="group" aria-labelledby="fwPresetsLabel"></div>
+                </div>
+
+                <!-- Bulk selection -->
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                    <button id="fwToggleOnlySelected" class="btn btn-outline-info btn-sm" data-on-click="fwToggleOnlySelected()" title="{{t:fw.onlySelectedHint}}" aria-pressed="false">
+                        <i class="fas fa-filter me-1" aria-hidden="true"></i>{{t:fw.onlySelected}}
+                    </button>
+                    <button class="btn btn-outline-primary btn-sm" data-on-click="fwSelectAllVisible()" title="{{t:fw.selectVisibleHint}}">
+                        <i class="fas fa-check-double me-1" aria-hidden="true"></i>{{t:fw.selectVisible}}
+                    </button>
+                    <button class="btn btn-outline-secondary btn-sm" data-on-click="fwDeselectAllVisible()" title="{{t:fw.deselectVisibleHint}}">
+                        <i class="fas fa-times me-1" aria-hidden="true"></i>{{t:fw.deselectVisible}}
+                    </button>
+                    <button class="btn btn-outline-danger btn-sm" data-on-click="fwClearAllCountries()" title="{{t:fw.clearHint}}">
+                        <i class="fas fa-trash me-1" aria-hidden="true"></i>{{t:fw.clear}}
+                    </button>
+                </div>
+
+                <input type="text" class="form-control form-control-sm mb-2" id="fwCountrySearch" maxlength="60"
+                       placeholder="{{t:fw.searchPlaceholder}}" aria-label="{{t:fw.search}}" data-on-input="fwFilterCountries()">
+                <div class="small mb-2"><strong id="fwGridLabel">{{t:fw.available}}</strong></div>
+                <div class="fw-country-grid" id="fwCountriesGrid" data-style="max-height: 500px" role="group" aria-labelledby="fwGridLabel"></div>
+                <div class="alert alert-info py-2 px-2 mt-2 mb-0 small">
+                    <i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:fw.blueHint}}
+                </div>
+
+                <!-- Code editor, in both directions -->
+                <div class="mt-3 pt-3" data-style="border-top: 1px solid rgba(128,128,128,0.25)">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                        <strong class="small" id="fwCodeEditorLabel"><i class="fas fa-code me-1" aria-hidden="true"></i>{{t:fw.codeEditor}}</strong>
+                        <div class="d-flex gap-1 align-items-center flex-wrap">
+                            <label class="small mb-0" for="fwCodeFormat">{{t:fw.format}}</label>
+                            <select class="form-select form-select-sm" id="fwCodeFormat" data-style="width:auto;max-width:100%" data-on-change="renderFwCodeEditor()">
+                                <option value="cf_ne">{{t:fw.fmtCfNe}}</option>
+                                <option value="cf_eq">{{t:fw.fmtCfEq}}</option>
+                                <option value="csv" selected>{{t:fw.fmtCsv}}</option>
+                                <option value="json">{{t:fw.fmtJson}}</option>
+                                <option value="lines">{{t:fw.fmtLines}}</option>
+                            </select>
+                            <button class="btn btn-sm btn-outline-secondary" data-on-click="fwCopyCodeEditor()" title="{{t:fw.copyClipboard}}" aria-label="{{t:fw.copyClipboard}}">
+                                <i class="fas fa-copy" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <textarea id="fwCodeEditor" class="form-control" rows="4" maxlength="20000"
+                              data-style="font-family: monospace; font-size: .85rem"
+                              placeholder="{{t:fw.editorPlaceholder}}" aria-labelledby="fwCodeEditorLabel"
+                              data-on-input="fwScheduleCodeApply()"></textarea>
+                    <div class="d-flex justify-content-between align-items-center mt-1 flex-wrap gap-1">
+                        <div id="fwCodeEditorStatus" class="small" role="status">{{t:fw.ready}}</div>
+                        <button class="btn btn-primary btn-sm" data-on-click="fwApplyCodeEditorNow()">
+                            <i class="fas fa-check me-1" aria-hidden="true"></i>{{t:fw.applyNow}}
+                        </button>
+                    </div>
+                    <div class="alert alert-info py-2 px-2 mt-2 mb-0 small">
+                        <i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:fw.editorHint.html}}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Whitelist CIDR -->
+        <div class="card mb-3">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-check-circle text-success me-2" aria-hidden="true"></i>{{t:fw.wlTitle}}</span>
+                <span class="badge bg-success" id="fwWlCount">0</span>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-2">{{t:fw.wlIntro.html}}</p>
+                <div id="fwWlList" class="mb-2"><span class="text-muted small">{{t:fw.noWl}}</span></div>
+                <div class="row g-2">
+                    <div class="col-md-9"><input type="text" class="form-control form-control-sm" id="fwWlInput" maxlength="43" placeholder="{{t:fw.wlPlaceholder}}" aria-label="{{t:fw.wlInput}}"></div>
+                    <div class="col-md-3"><button class="btn btn-success btn-sm w-100" data-on-click="fwAddCidr('wl')"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:common.add}}</button></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Blacklist CIDR -->
+        <div class="card mb-3">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-ban text-danger me-2" aria-hidden="true"></i>{{t:fw.blTitle}}</span>
+                <span class="badge bg-danger" id="fwBlCount">0</span>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-2">{{t:fw.blIntro.html}}</p>
+                <div id="fwBlList" class="mb-2"><span class="text-muted small">{{t:fw.noBl}}</span></div>
+                <div class="row g-2">
+                    <div class="col-md-9"><input type="text" class="form-control form-control-sm" id="fwBlInput" maxlength="43" placeholder="{{t:fw.blPlaceholder}}" aria-label="{{t:fw.blInput}}"></div>
+                    <div class="col-md-3"><button class="btn btn-danger btn-sm w-100" data-on-click="fwAddCidr('bl')"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:common.add}}</button></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Warnings before applying -->
+        <!-- Port 443: it was in the updates page, it belongs with the ports (finding 193). -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-shield-halved me-2" aria-hidden="true"></i><strong>{{t:up.w443}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.w443Sub}}</span></span>
+                    <button class="btn btn-sm btn-outline-primary" data-on-click="w443Load()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.state}}</button>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">{{t:up.w443Intro1.html}}</p>
+                    <p class="small text-muted mb-2">{{t:up.w443Intro2.html}}</p>
+                    <div id="upd-443"><span class="text-muted">{{t:up.phState}}</span></div>
+                </div>
+            </div>
+
+        <div class="fw-warning-banner mb-3">
+            <strong><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>{{t:fw.beforeApply}}</strong>
+            <ul class="small mb-0 mt-1 ps-3">
+                <li>{{t:fw.before1.html}}</li>
+                <li>{{t:fw.before2.html}}</li>
+                <li>{{t:fw.before3.html}}</li>
+                <li>{{t:fw.before4.html}}</li>
+            </ul>
+        </div>
+    </main>
+{{part:footer-section}}    <script>
+{{part:firewall-js}}{{part:upd-api}}{{part:web443}}{{part:provider-firewall}}    </script>
+</body>
+</html>

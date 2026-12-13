@@ -1,0 +1,17 @@
+.upd-badge-ok    { background:#198754; }
+.upd-badge-warn  { background:#ffc107; color:#000; }
+.upd-badge-stop  { background:#dc3545; }
+.upd-log { background:#1a1d21; color:#e9ecef; padding:10px; border-radius:6px;
+           max-height:420px; overflow:auto; white-space:pre-wrap; font-size:0.78rem; }
+.upd-cell { font-size:0.85rem; }
+/*
+ * The packages table inside its card (finding 185): the long security labels
+ * ("vulnerable - fix not yet in your catalogue") wrap instead of widening it
+ * until the buttons are hidden, at 1280 px.
+ */
+.pk-table .badge { white-space: normal; text-align: start; }
+/*
+ * The text of a row of "Update the server" next to its icon, even when it is long: without a zero flex
+ * basis it wrapped under the icon (finding 207).
+ */
+.uc-head > .flex-grow-1 { flex: 1 1 0; min-width: 0; }

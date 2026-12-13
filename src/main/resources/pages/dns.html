@@ -1,0 +1,377 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <h2 class="mb-3"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:dns.title}}</h2>
+
+            <!-- BANNER: current domain always visible, with a switcher -->
+            <div class="card text-white mb-3" data-style="background:linear-gradient(135deg,#c42d47 0%,#a52a45 100%)">
+                <div class="card-body py-3">
+                    <div class="row align-items-center g-3">
+                        <div class="col-md-7">
+                            <div class="small text-uppercase mb-1" data-style="letter-spacing:1px">{{t:dns.managing}}</div>
+                            <h3 class="mb-0">
+                                <i class="fas fa-globe me-2" aria-hidden="true"></i>
+                                <span id="currentDomainBanner" data-style="font-family:monospace">{{t:dns.noDomain}}</span>
+                            </h3>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="small mb-1" for="domainSelect"><i class="fas fa-exchange-alt me-1" aria-hidden="true"></i>{{t:dns.changeDomain}}</label>
+                            <select class="form-select" id="domainSelect">
+                                <option value="">{{t:dns.chooseDomain}}</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Global actions (always visible, but they act only if a domain is selected) -->
+            <div class="mb-3 d-flex gap-2 flex-wrap">
+                <button class="btn btn-outline-primary" id="reloadDnsBtn" data-on-click="loadDnsRecords()" disabled>
+                    <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:dns.reload}}
+                </button>
+                <button class="btn btn-success" id="verifyDnsBtn" data-on-click="verifyDns()" disabled>
+                    <i class="fas fa-check me-1" aria-hidden="true"></i>{{t:dns.verify}}
+                </button>
+            </div>
+
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle me-2" aria-hidden="true"></i>
+                {{t:dns.howItWorks.html}}
+            </div>
+
+            <!-- Verification Results -->
+            <div id="verificationResults" class="d-none mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-clipboard-check me-2" aria-hidden="true"></i><strong>{{t:dns.results}}</strong>
+                    </div>
+                    <div class="card-body" id="verificationBody">
+                    </div>
+                </div>
+            </div>
+
+            <!-- The cards of the chosen domain ("Set up everything", autoconfig, MTA-STS) are visible as soon as the
+                 domain is chosen: they were inside the check results, and without "Check DNS" the step of the guide
+                 was not there (finding 249) -->
+            <div id="domainCards" class="d-none">
+{{part:autodns-card}}{{part:autoconfig-card}}{{part:mtasts-card}}            </div>
+
+            <!-- Turning on MTA-STS for the whole server: it was in the updates page (finding 193). Outside the
+                 results of the chosen domain, which stay hidden until one is chosen. -->
+            <div class="card mb-4 border-success">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-wand-magic-sparkles me-2" aria-hidden="true"></i><strong>{{t:up.ams}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.amsSub}}</span></span>
+                    <button class="btn btn-sm btn-outline-primary" data-on-click="amsPlan()"><i class="fas fa-list-check me-1" aria-hidden="true"></i>{{t:up.state}}</button>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">{{t:up.amsIntro1.html}}</p>
+                    <p class="small text-muted mb-2">{{t:up.amsIntro2.html}}</p>
+                    <div id="upd-ams"><span class="text-muted">{{t:up.phState}}</span></div>
+                </div>
+            </div>
+
+            <!-- DNS Records -->
+            <div id="dnsRecordsContainer">
+                <p class="text-muted">{{t:dns.pickToSee}}</p>
+            </div>
+
+            <!-- Cloudflare integration Section -->
+            <div class="card mt-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-cloud me-2" aria-hidden="true"></i>{{t:dns.cfAccounts}}</span>
+                    <small id="cfAccountsCountBadge"></small>
+                </div>
+                <div class="card-body">
+                    <p class="mb-2">{{t:dns.cfIntro}}</p>
+
+                    <details class="mb-3">
+                        <summary>{{t:dns.cfHowTo}}</summary>
+                        <div class="mt-2 p-3 bg-white border rounded small">
+                            <ol class="mb-2">
+                                <li>{{t:dns.cfStep1a}} <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">{{t:dns.cfTokenPath}}</a>{{t:dns.cfStep1b.html}}</li>
+                                <li>{{t:dns.cfStep2.html}}</li>
+                                <li>{{t:dns.cfStep3.html}}</li>
+                                <li>{{t:dns.cfStep4.html}}</li>
+                                <li>{{t:dns.cfStep5}}</li>
+                            </ol>
+                            <div class="text-muted">{{t:dns.cfTokenNote}}</div>
+                        </div>
+                    </details>
+
+                    <!-- ACCOUNT LIST -->
+                    <h6 class="mt-3 mb-2"><i class="fas fa-users me-1" aria-hidden="true"></i>{{t:dns.cfConfigured}}</h6>
+                    <div id="cfAccountsList" class="mb-3">
+                        <div class="text-muted small"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:common.loading}}</div>
+                    </div>
+
+                    <!-- ADD ACCOUNT -->
+                    <h6 class="mt-4 mb-2"><i class="fas fa-plus-circle me-1" aria-hidden="true"></i>{{t:dns.cfAdd}}</h6>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1" for="cfNewLabel">{{t:dns.cfLabel}} <span class="text-danger" aria-hidden="true">*</span></label>
+                            <input type="text" class="form-control" id="cfNewLabel" required placeholder="{{t:dns.cfLabelPh}}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1" for="cfNewEmail">{{t:dns.cfEmail}} <small class="text-muted">{{t:dns.cfEmailHint}}</small></label>
+                            <input type="email" class="form-control" id="cfNewEmail" placeholder="{{t:dns.cfEmailPh}}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1" for="cfNewToken">{{t:dns.cfToken}} <span class="text-danger" aria-hidden="true">*</span></label>
+                            <input type="password" class="form-control" id="cfNewToken" required placeholder="{{t:dns.cfTokenPh}}" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-secondary btn-sm" type="button" data-on-click="cfTestNewToken()"><i class="fas fa-vial me-1" aria-hidden="true"></i>{{t:dns.cfTest}}</button>
+                        <button class="btn btn-primary btn-sm" type="button" data-on-click="cfAddAccount()"><i class="fas fa-save me-1" aria-hidden="true"></i>{{t:dns.cfSave}}</button>
+                    </div>
+
+                    <!-- PER-DOMAIN ASSIGNMENT -->
+                    <h6 class="mt-4 mb-2"><i class="fas fa-link me-1" aria-hidden="true"></i>{{t:dns.cfAssign}}</h6>
+                    <div id="cfDomainAssignments" class="mb-2">
+                        <div class="text-muted small"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:common.loading}}</div>
+                    </div>
+                </div>
+            </div>
+
+{{part:dkim-summary-card}}            <!-- DKIM Section -->
+            <div class="card mt-4">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-key me-2" aria-hidden="true"></i>{{t:dns.dkimTitle}}</span>
+                    <small id="dkimRotationBadge"></small>
+                </div>
+                <div class="card-body">
+                    <p>{{t:dns.dkimIntro}}</p>
+                    <div id="dkimStatus">{{t:dns.dkimPick}}</div>
+
+                    <!-- CF account info for the selected domain -->
+                    <div id="dkimDomainCfInfo" class="mt-2"></div>
+
+                    <!-- Last/Next rotation: always visible when DKIM is configured -->
+                    <div id="dkimRotationTimeline" class="mt-2 d-none">
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <div class="border rounded p-2 h-100" data-style="background:rgba(25,135,84,0.08)">
+                                    <div class="small text-muted mb-1"><i class="fas fa-history me-1" aria-hidden="true"></i>{{t:dns.lastRotation}}</div>
+                                    <div id="dkimLastRotationText"><span class="text-muted">—</span></div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="border rounded p-2 h-100" data-style="background:rgba(13,110,253,0.08)">
+                                    <div class="small text-muted mb-1"><i class="fas fa-calendar-day me-1" aria-hidden="true"></i>{{t:dns.nextRotation}}</div>
+                                    <div id="dkimNextRotationText"><span class="text-muted">—</span></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Scheduled rotation -->
+                    <div id="dkimSchedulePanel" class="mt-3 d-none">
+                        <div class="border rounded p-3" data-style="background:rgba(13,110,253,0.05)">
+                            <h6 class="mb-2"><i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>{{t:dns.scheduled}}</h6>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-5">
+                                    <label class="form-label small mb-1" for="dkimSchedulePreset">{{t:dns.frequency}}</label>
+                                    <select class="form-select form-select-sm" id="dkimSchedulePreset" data-on-change="onSchedulePresetChange()">
+                                        <!-- filled dynamically from the server's presets -->
+                                    </select>
+                                </div>
+                                <div class="col-md-3" id="dkimScheduleCustomWrap" data-style="display:none">
+                                    <label class="form-label small mb-1" for="dkimScheduleCustomDays">{{t:dns.customDays}}</label>
+                                    <input type="number" min="1" max="3650" class="form-control form-control-sm" id="dkimScheduleCustomDays" placeholder="{{t:dns.customDaysPh}}">
+                                </div>
+                                <div class="col-md-4 text-md-end">
+                                    <button class="btn btn-sm btn-primary" data-on-click="saveDkimSchedule()"><i class="fas fa-save me-1" aria-hidden="true"></i>{{t:dns.saveSchedule}}</button>
+                                </div>
+                            </div>
+                            <div class="mt-2 small" id="dkimScheduleInfo"></div>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 d-flex gap-2 flex-wrap">
+                        <button class="btn btn-warning" id="generateDkimBtn" data-on-click="generateDkim()" disabled>
+                            <i class="fas fa-key me-1" aria-hidden="true"></i>{{t:dns.generateDkim}}
+                        </button>
+                        <button class="btn btn-outline-primary" id="rotateDkimBtn" data-on-click="rotateDkimStart()" disabled>
+                            <i class="fas fa-sync-alt me-1" aria-hidden="true"></i>{{t:dns.startRotation}}
+                        </button>
+                        <button class="btn btn-outline-success" id="verifyActiveDkimBtn" data-on-click="verifyActiveDkim()" disabled>
+                            <i class="fas fa-search me-1" aria-hidden="true"></i>{{t:dns.verifyActive}}
+                        </button>
+                    </div>
+
+                    <!-- Result of the active key check -->
+                    <div id="dkimVerifyResult" class="mt-3"></div>
+
+                    <!-- Rotation panel: visible only if in progress -->
+                    <div id="dkimRotationPanel" class="mt-4 d-none">
+                        <hr>
+                        <h5><i class="fas fa-route me-2" aria-hidden="true"></i>{{t:dns.rotationRunning}}</h5>
+                        <div id="dkimRotationStepper" class="my-3"></div>
+                        <div id="dkimRotationBody"></div>
+                    </div>
+
+                    <!-- Old DKIM records (orphan cleanup)
+
+                         Re-read at every opening. A collapsible panel loads only once
+                         and then shows the snapshot of that moment: reopened later it
+                         tells a past that looks like the present. It happened twice in
+                         two days -- the reports mailbox declared missing twenty seconds
+                         after the panel had created it, and the DKIM history without the
+                         rotation just started. Whoever opens a list expects to see
+                         now, not the last time they looked at it. -->
+                    <details class="mt-4"
+                             data-on-toggle="dkimOrphansToggled(this)">
+                        <summary class="text-primary" data-style="cursor:pointer"><i class="fas fa-broom me-1" aria-hidden="true"></i>{{t:dns.orphansSummary}}</summary>
+                        <div class="mt-3">
+                            <p class="small text-muted mb-2">{{t:dns.orphansIntro.html}}</p>
+                            <button class="btn btn-sm btn-outline-primary" data-on-click="scanDkimOrphans()" id="scanDkimOrphansBtn"><i class="fas fa-search me-1" aria-hidden="true"></i>{{t:dns.scanOrphans}}</button>
+                            <div id="dkimOrphansResult" class="mt-3"></div>
+                        </div>
+                    </details>
+
+                    <!-- Rotation history: re-read at every opening, same reason. -->
+                    <details class="mt-4" id="dkimHistoryDetails"
+                             data-on-toggle="dkimHistoryToggled(this)">
+                        <summary class="text-primary" data-style="cursor:pointer"><i class="fas fa-history me-1" aria-hidden="true"></i>{{t:dns.historySummary}}</summary>
+                        <div id="dkimHistoryBody" class="mt-3">
+                            <p class="text-muted small mb-0">{{t:dns.historyPick}}</p>
+                        </div>
+                    </details>
+                </div>
+            </div>
+
+{{part:dns-rotate-mode-chooser-modal}}            <!-- Blacklist Check -->
+            <div class="card mt-4">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span><i class="fas fa-ban me-2" aria-hidden="true"></i><strong>{{t:dns.blTitle}}</strong> <small class="ms-2" id="blOverallStatus"></small></span>
+                    <button class="btn btn-sm btn-outline-secondary" id="btnBlCheck" data-on-click="runBlacklistCheck()">
+                        <i class="fas fa-search me-1" aria-hidden="true"></i>{{t:dns.blCheck}}
+                    </button>
+                </div>
+
+                <div class="card-body" id="blContainer">
+                    <p class="text-muted mb-0">
+                        <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
+                        {{t:dns.blIntro}}
+                    </p>
+                    <p class="text-muted small mb-0">{{t:dns.blHint}}</p>
+                </div>
+            </div>
+            <!-- Server clock diagnostics -->
+            <div class="card mt-4">
+                <div class="card-header d-flex justify-content-between align-items-center gap-2">
+                    <button type="button" class="btn btn-link p-0 text-start text-reset text-decoration-none" id="tzDiagToggle"
+                            aria-expanded="false" aria-controls="tzDiagBody" data-on-click="toggleTzDiag()">
+                        <i class="fas fa-clock me-2" aria-hidden="true"></i>{{t:dns.tzTitle}}
+                    </button>
+                    <span id="tzDiagStatusBadge"><span class="badge bg-secondary"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:dns.checking}}</span></span>
+                </div>
+                <div class="card-body d-none" id="tzDiagBody">
+                    <p class="small text-muted mb-2">{{t:dns.tzIntro}}</p>
+                    <div id="tzDiagTable">
+                        <div class="text-muted small"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:common.loading}}</div>
+                    </div>
+                    <div class="mt-3">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-on-click="loadTzDiag()"><i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:dns.tzRecheck}}</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+{{part:footer-section}}    <script>
+        let currentDomainId = null;
+        let cloudflareConfigured = false;
+
+        // Load domains
+        fetch('/api/domains').then(r => r.json()).then(data => {
+            const select = document.getElementById('domainSelect');
+            (data.domains || []).forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d.domain;
+                opt.dataset.id = d.id;
+                opt.textContent = d.domain;
+                select.appendChild(opt);
+            });
+            // Pre-select if ?domain=... is present in the query string (e.g. a link from /domains)
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const preselect = params.get('domain');
+                if (preselect) {
+                    // Find the option with that value (case-insensitive)
+                    const target = Array.from(select.options).find(o => o.value.toLowerCase() === preselect.toLowerCase());
+                    if (target) {
+                        select.value = target.value;
+                        // Trigger the change event as if the user had clicked
+                        select.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                }
+            } catch (e) {
+                console.warn('Domain preselection failed:', e);
+            }
+        });
+
+        // Helper: update the current domain banner
+        function setCurrentDomainBanner(name) {
+            const el = document.getElementById('currentDomainBanner');
+            if (!el) return;
+            if (name) {
+                el.textContent = name;
+                el.style.opacity = '1';
+            } else {
+                el.textContent = t('dns.noDomain');
+                el.style.opacity = '0.6';
+            }
+        }
+
+        // Domain change: load EVERYTHING automatically (DNS records + DKIM + history + schedule),
+        // so there is no need to click "Reload" to change context.
+        document.getElementById('domainSelect').addEventListener('change', function() {
+            const opt = this.selectedOptions[0];
+            const reloadBtn = document.getElementById('reloadDnsBtn');
+            const verifyBtn = document.getElementById('verifyDnsBtn');
+
+            if (!opt || !opt.dataset || !opt.dataset.id) {
+                // Deselected: clear everything
+                currentDomainId = null;
+                setCurrentDomainBanner(null);
+                if (reloadBtn) reloadBtn.disabled = true;
+                if (verifyBtn) verifyBtn.disabled = true;
+                const tl = document.getElementById('dkimRotationTimeline'); if (tl) tl.classList.add('d-none');
+                const st = document.getElementById('dkimStatus');           if (st) st.textContent = t('dns.dkimPick');
+                const sp = document.getElementById('dkimSchedulePanel');    if (sp) sp.classList.add('d-none');
+                const rp = document.getElementById('dkimRotationPanel');    if (rp) rp.classList.add('d-none');
+                const ci = document.getElementById('dkimDomainCfInfo');     if (ci) ci.innerHTML = '';
+                const hb = document.getElementById('dkimHistoryBody');      if (hb) hb.innerHTML = '<p class="text-muted small mb-0">' + escHtml(t('dns.historyPick')) + '</p>';
+                const rc = document.getElementById('dnsRecordsContainer');  if (rc) rc.innerHTML = '<p class="text-muted">' + escHtml(t('dns.pickToSee')) + '</p>';
+                const vr = document.getElementById('verificationResults');  if (vr) vr.classList.add('d-none');
+                const dc = document.getElementById('domainCards');          if (dc) dc.classList.add('d-none');
+                document.getElementById('generateDkimBtn').disabled = true;
+                document.getElementById('rotateDkimBtn').disabled = true;
+                document.getElementById('verifyActiveDkimBtn').disabled = true;
+                return;
+            }
+
+            currentDomainId = opt.dataset.id;
+            setCurrentDomainBanner(opt.value);
+            if (reloadBtn) reloadBtn.disabled = false;
+            if (verifyBtn) verifyBtn.disabled = false;
+            document.getElementById('generateDkimBtn').disabled = false;
+
+            // The cards of the domain are visible right away, and what they showed was the previous domain's: the
+            // check is hidden, autoconfig and MTA-STS go back to "Update", "Set up everything" reloads by itself
+            // (finding 249)
+            const vr = document.getElementById('verificationResults'); if (vr) vr.classList.add('d-none');
+            const dc = document.getElementById('domainCards');         if (dc) dc.classList.remove('d-none');
+            ['acBody', 'stsBody'].forEach(id => {
+                const b = document.getElementById(id);
+                if (b) b.innerHTML = '<span class="text-muted small">' + escHtml(t('ad.pressRefresh')) + '</span>';
+            });
+            autoDnsLoad();
+
+            // AUTOMATICALLY load everything: DNS records + DKIM state (status, timeline, history, schedule)
+            loadDnsRecords();
+        });
+
+{{part:dns-js-tz-diag}}{{part:dns}}{{part:dns-js-part3}}{{part:dns-js-part2}}{{part:autodns}}{{part:autoconfig}}{{part:mtasts}}{{part:upd-api}}{{part:enable-mtasts}}    </script>
+</body>
+</html>

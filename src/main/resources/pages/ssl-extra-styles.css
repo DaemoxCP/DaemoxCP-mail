@@ -1,0 +1,27 @@
+.cert-info { background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 15px; }
+.cert-valid { border-left: 4px solid #198754; }
+.cert-expiring { border-left: 4px solid #ffc107; }
+.cert-expired { border-left: 4px solid #dc3545; }
+.option-card { transition: all 0.3s; cursor: pointer; }
+/* The three choices are buttons (keyboard and screen readers reach them): a card's look, the focus visible. */
+button.option-card { color: inherit; font: inherit; padding: 0; }
+.option-card:focus-visible { outline: 3px solid #0d6efd; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .option-card, .option-card:hover { transition: none; transform: none; } }
+.option-card:hover { transform: translateY(-5px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+.option-card.selected { border: 2px solid #0d6efd; }
+.step-number { width: 30px; height: 30px; background: #0d6efd; color: white; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-right: 10px; }
+.dns-record { font-family: monospace; background: #f1f1f1; padding: 10px; border-radius: 5px; word-break: break-all; }
+.copy-btn { cursor: pointer; }
+.copy-btn:hover { color: #0d6efd; }
+.cert-self-signed { border-left: 4px solid #dc3545; }
+/* Dark mode overrides */
+[data-theme="dark"] .cert-info { background: var(--table-stripe); color: var(--text-primary); }
+[data-theme="dark"] .dns-record { background: var(--table-stripe); color: var(--text-primary); }
+[data-theme="dark"] .option-card { background: var(--bg-card); }
+[data-theme="dark"] .option-card:hover { box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+[data-theme="dark"] .form-control.bg-light, [data-theme="dark"] .bg-light { background-color: var(--table-stripe) !important; color: var(--text-primary) !important; }
+[data-theme="dark"] .card-body { color: var(--text-primary); }
+[data-theme="dark"] .text-muted { color: var(--text-muted) !important; }
+[data-theme="dark"] .card-header.bg-success { background-color: #198754 !important; }
+[data-theme="dark"] .card-header.bg-primary { background-color: #0d6efd !important; }
+[data-theme="dark"] .card-header.bg-warning { background-color: #ffc107 !important; color: #000 !important; }

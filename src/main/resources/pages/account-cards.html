@@ -1,0 +1,56 @@
+                    <div class="alert alert-warning d-none" id="passkeySetupNotice" role="status">
+                        <i class="fas fa-fingerprint me-2" aria-hidden="true"></i>{{t:acc.setupNotice}}
+                    </div>
+
+                    <!-- Login email -->
+                    <div class="card mb-4" id="accountCard">
+                        <div class="card-header"><i class="fas fa-envelope me-2" aria-hidden="true"></i>{{t:acc.emailTitle}}</div>
+                        <div class="card-body">
+                            <p class="text-muted small">{{t:acc.intro}}</p>
+                            <p class="mb-2">{{t:acc.emailCurrent}} <strong id="accEmailCurrent" class="text-long">…</strong></p>
+                            <label class="form-label" for="accEmailNew">{{t:acc.emailNew}}</label>
+                            <div class="input-group mb-2">
+                                <input type="email" class="form-control" id="accEmailNew" maxlength="254" autocomplete="email"
+                                       inputmode="email" autocapitalize="off" spellcheck="false">
+                                <button class="btn btn-outline-primary" type="button" id="accEmailSend" data-on-click="accEmailRequest()">{{t:login.sendCode}}</button>
+                            </div>
+                            <div id="accEmailCodeBox" class="d-none">
+                                <label class="form-label" for="accEmailCode">{{t:acc.emailCode}}</label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control" id="accEmailCode" maxlength="6" inputmode="numeric"
+                                           autocomplete="one-time-code" placeholder="000000">
+                                    <button class="btn btn-primary" type="button" data-on-click="accEmailConfirm()">{{t:acc.confirm}}</button>
+                                </div>
+                            </div>
+                            <div id="accEmailMsg" class="small mt-2" role="status" aria-live="polite"></div>
+                            <p class="small text-muted mt-3 mb-0">{{t:acc.emailNote.html}}</p>
+                        </div>
+                    </div>
+
+                    <!-- Passkey -->
+                    <div class="card mb-4" id="passkeysCard">
+                        <div class="card-header"><i class="fas fa-fingerprint me-2" aria-hidden="true"></i>{{t:set.passkeys}}</div>
+                        <div class="card-body">
+                            <p class="text-muted">{{t:acc.passkeysIntro}}</p>
+                            <div id="passkeysList" class="mb-3" aria-live="polite">
+                                <div class="text-center text-muted py-3"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> {{t:common.loading}}</div>
+                            </div>
+                            <p id="passkeyDomainNote" class="small text-warning d-none">{{t:acc.needsDomain}}</p>
+                            <button class="btn btn-success" data-on-click="addPasskey()" id="addPasskeyBtn">
+                                <i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:set.addPasskey}}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Sessions -->
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-laptop me-2" aria-hidden="true"></i>{{t:acc.sessionsTitle}}</div>
+                        <div class="card-body">
+                            <p class="text-muted small">{{t:acc.sessionsIntro}}</p>
+                            <div id="sessionsList" class="mb-3" aria-live="polite"></div>
+                            <button class="btn btn-outline-danger btn-sm" type="button" id="btnRevokeOthers" data-on-click="revokeOthers()">
+                                <i class="fas fa-right-from-bracket me-1" aria-hidden="true"></i>{{t:acc.revokeOthers}}
+                            </button>
+                        </div>
+                    </div>
+

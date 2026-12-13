@@ -1,0 +1,19 @@
+                    <!-- Change Username -->
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-user-edit me-2" aria-hidden="true"></i>{{t:set.changeUsername}}</div>
+                        <div class="card-body">
+                            <div class="alert alert-info py-2 mb-3 small">
+                                <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
+                                {{t:set.usernameInfo}}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="newUsername">{{t:set.newUsername}}</label>
+                                <input type="text" class="form-control" id="newUsername" maxlength="50" placeholder="{{t:set.usernamePlaceholder}}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="newUsernameHint">
+                                <small class="text-muted" id="newUsernameHint">{{t:set.usernameHint}}</small>
+                            </div>
+                            <button class="btn btn-primary" data-on-click="changeUsername()">
+                                <i class="fas fa-save me-1" aria-hidden="true"></i>{{t:set.changeUsername}}
+                            </button>
+                        </div>
+                    </div>
+

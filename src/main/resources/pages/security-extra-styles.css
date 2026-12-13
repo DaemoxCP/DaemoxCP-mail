@@ -1,0 +1,13 @@
+.jail-card { border-left: 4px solid #dc3545; }
+.jail-card.enabled { border-color: #198754; }
+.ban-event { font-size: 0.85rem; padding: 8px; border-left: 3px solid; margin-bottom: 5px; }
+.ban-event.ban { border-color: #dc3545; background: #fff5f5; }
+[data-theme="dark"] .ban-event.ban { background: rgba(220, 53, 69, .14); }
+.ban-event.unban { border-color: #198754; background: #f5fff5; }
+[data-theme="dark"] .ban-event.unban { background: rgba(25, 135, 84, .14); }
+.ip-badge { font-family: monospace; background: #f8f9fa; color: #212529; padding: 2px 6px; border-radius: 3px; }
+[data-theme="dark"] .ip-badge { background: var(--table-stripe); color: var(--text-primary); border: 1px solid var(--border-color); }
+/* Form helper text -- readable in both light and dark */
+.form-text, .form-text.small { color: #6c757d; }
+[data-theme="dark"] .form-text, [data-theme="dark"] .form-text.small { color: #adb5bd !important; }
+[data-theme="dark"] small.text-muted, [data-theme="dark"] .text-muted small, [data-theme="dark"] .small.text-muted { color: #adb5bd !important; }

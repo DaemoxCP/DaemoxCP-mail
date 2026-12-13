@@ -1,0 +1,351 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h2 class="mb-0"><i class="fas fa-stopwatch me-2" aria-hidden="true"></i>{{t:rl.title}}</h2>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-on-click="loadRateLimits()">
+                        <i class="fas fa-sync" aria-hidden="true"></i> {{t:common.refresh}}
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm" data-on-click="newLimit()">
+                        <i class="fas fa-plus" aria-hidden="true"></i> {{t:rl.new}}
+                    </button>
+                </div>
+            </div>
+
+            <!-- Whether the hourly and daily limits apply (SendingLimits: Postfix asks the panel before every
+                 message of a mailbox), or why not: the server says so, instead of letting people believe there is a
+                 protection. The maximum size is a Postfix parameter. -->
+            <div class="alert small" id="rlEnforcement" role="status" hidden></div>
+            <!-- The mailboxes stopped in the last 24 hours: a site sending through one of them lost those messages. -->
+            <div class="alert alert-danger small" id="rlRefused" role="status" hidden>
+                <p class="fw-bold mb-1"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>{{t:rl.refusedTitle}}</p>
+                <ul class="mb-2" id="rlRefusedList"></ul>
+                <p class="mb-1">{{t:rl.refusedWhat}}</p>
+                <p class="mb-0" id="rlRefusedAlerts"></p>
+            </div>
+            <div id="rlMsg" role="status" aria-live="polite"></div>
+
+            <div class="card mb-4">
+                <div class="card-header">
+                    <i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:rl.global}}
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label" for="globalHourly">{{t:rl.hourlyPerMailbox}}</label>
+                                <input type="number" class="form-control" id="globalHourly" min="1" max="1000000" value="50">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label" for="globalDaily">{{t:rl.dailyPerMailbox}}</label>
+                                <input type="number" class="form-control" id="globalDaily" min="1" max="10000000" value="500">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label" for="globalMaxSize">{{t:rl.maxSize}}</label>
+                                <input type="number" class="form-control" id="globalMaxSize" min="1" max="1024" value="25" aria-describedby="globalMaxSizeHint">
+                                <div class="form-text" id="globalMaxSizeHint">{{t:rl.maxSizeHint}}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-primary" data-on-click="saveGlobalLimits()">
+                        <i class="fas fa-save me-1" aria-hidden="true"></i>{{t:rl.saveGlobal}}
+                    </button>
+                    <p class="small text-muted mb-0 mt-3" id="rlGlobalState"></p>
+                    <p class="small mb-0 mt-1" id="rlTopSenders"></p>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-1">
+                    <span id="limitsTitle"><i class="fas fa-envelope me-2" aria-hidden="true"></i>{{t:rl.perMailbox}}</span>
+                    <small class="text-muted">{{t:rl.perMailboxHint}}</small>
+                </div>
+                <div class="card-body">
+                    <p class="small mb-3"><i class="fas fa-circle-info me-1" aria-hidden="true"></i>{{t:rl.sitesHint}}</p>
+                    <div class="table-responsive">
+                        <table class="table table-hover table-cards" aria-labelledby="limitsTitle">
+                            <thead>
+                                <tr>
+                                    <th scope="col">{{t:rl.colMailbox}}</th>
+                                    <th scope="col" class="text-center">{{t:rl.colHourly}}</th>
+                                    <th scope="col" class="text-center">{{t:rl.colDaily}}</th>
+                                    <th scope="col" class="text-center">{{t:rl.colRecipients}}</th>
+                                    <th scope="col" class="text-center">{{t:rl.colSent}}</th>
+                                    <th scope="col" class="text-center">{{t:que.colState}}</th>
+                                    <th scope="col">{{t:home.colActions}}</th>
+                                </tr>
+                            </thead>
+                            <tbody id="limitsBody">
+                                <tr><td colspan="7" class="text-center text-muted">{{t:common.loading}}</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- The "Blocked senders" section was REMOVED.
+                 No blocking mechanism existed: neither a table in the database, nor
+                 a rule in Postfix. It was a table that wrote "No active block"
+                 whatever happened, with an "Unblock" button that answered "unknown
+                 action". A screen that claims to watch over something it does not
+                 watch over is worse than its absence: it makes you believe you have a protection. -->
+        </div>
+    </main>
+
+    <div class="modal fade" id="addLimitModal" tabindex="-1" aria-labelledby="addLimitTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addLimitTitle"><i class="fas fa-stopwatch me-2" aria-hidden="true"></i>{{t:rl.modalTitle}}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="limitMailbox">{{t:rl.colMailbox}}</label>
+                        <select class="form-select" id="limitMailbox">
+                            <option value="">{{t:rl.chooseMailbox}}</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="limitHourly">{{t:rl.hourly}}</label>
+                        <input type="number" class="form-control" id="limitHourly" min="1" max="1000000" value="50" aria-describedby="limitSitesHint">
+                        <div class="form-text" id="limitSitesHint">{{t:rl.sitesHint}}</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="limitDaily">{{t:rl.daily}}</label>
+                        <input type="number" class="form-control" id="limitDaily" min="1" max="10000000" value="500">
+                    </div>
+                    <div class="form-check mb-3">
+                        <input type="checkbox" class="form-check-input" id="limitEnabled" checked>
+                        <label class="form-check-label" for="limitEnabled">{{t:rl.enabled}}</label>
+                    </div>
+                    <div id="limitErr" class="text-danger small" role="alert"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-primary" data-on-click="saveLimit()">{{t:common.save}}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+{{part:footer-section}}    <script>
+        const csrfToken = document.getElementById('csrf_token').value;
+        let currentLimits = [];
+
+        function rlMsg(text, kind) {
+            document.getElementById('rlMsg').innerHTML = text
+                ? '<div class="alert alert-' + kind + ' py-2 small">' + escHtml(text) + '</div>' : '';
+        }
+
+        function rlPost(body) {
+            body.csrf_token = csrfToken;
+            return fetch('/api/ratelimits', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            }).then(r => r.json());
+        }
+
+        function loadRateLimits() {
+            // A single request: the global limits are in `globale`, the mailboxes in `limits`.
+            fetch('/api/ratelimits')
+                .then(r => r.json())
+                .then(data => {
+                    const tbody = document.getElementById('limitsBody');
+                    if (!data.success) {
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">' + escHtml(data.error || t('common.unknownErrorCap')) + '</td></tr>';
+                        return;
+                    }
+                    // Whether they apply, or why not; and who sent the most in the last 24 hours.
+                    const enf = data.enforcement || {};
+                    const usage = enf.usage || {};
+                    const box = document.getElementById('rlEnforcement');
+                    box.className = 'alert small ' + (enf.applied ? 'alert-success' : 'alert-warning');
+                    box.textContent = enf.applied ? t('rl.applied') : t('rl.notApplied', { reason: enf.reason || '?' });
+                    box.hidden = false;
+                    document.getElementById('rlGlobalState').textContent = (data.global || {}).notSet ? t('rl.globalNotSet') : t('rl.globalSet');
+                    const top = Object.keys(usage).sort((a, b) => usage[b].day - usage[a].day).slice(0, 5);
+                    document.getElementById('rlTopSenders').textContent = top.length
+                        ? t('rl.topSenders', { list: top.map(u => u + ' (' + usage[u].day + ')').join(', ') }) : t('rl.noSending');
+                    showRefused(enf, data.limits || []);
+                    const g = data.global || {};
+                    document.getElementById('globalHourly').value = g.hourly || 50;
+                    document.getElementById('globalDaily').value = g.daily || 500;
+                    if (g.max_size_mb !== null && g.max_size_mb !== undefined) document.getElementById('globalMaxSize').value = g.max_size_mb;
+                    if (g.max_size_note) rlMsg(g.max_size_note, 'warning');
+                    currentLimits = data.limits || [];
+                    if (!currentLimits.length) {
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">' + escHtml(t('rl.none')) + '</td></tr>';
+                        return;
+                    }
+                    // The "Usage Today" column showed a count that nobody computes: the panel
+                    // does not keep track of the sends per mailbox. In its place there is a figure
+                    // that really exists, the maximum number of recipients.
+                    tbody.innerHTML = currentLimits.map(limit => {
+                        const who = escHtml(limit.email);
+                        return `<tr class="${limit.enabled ? '' : 'limit-disabled'}">
+                            <td data-label="${escHtml(t('rl.colMailbox'))}" class="text-long"><i class="fas fa-envelope me-1" aria-hidden="true"></i>${who}</td>
+                            <td data-label="${escHtml(t('rl.colHourly'))}" class="text-center">${escHtml(limit.hourly_limit)}</td>
+                            <td data-label="${escHtml(t('rl.colDaily'))}" class="text-center">${escHtml(limit.daily_limit)}</td>
+                            <td data-label="${escHtml(t('rl.colRecipients'))}" class="text-center">${escHtml(limit.max_recipients)}</td>
+                            <td data-label="${escHtml(t('rl.colSent'))}" class="text-center">${escHtml(t('rl.sentLine', {
+                                hour: (usage[String(limit.email).toLowerCase()] || {}).hour || 0, day: (usage[String(limit.email).toLowerCase()] || {}).day || 0 }))}${
+                                ((enf.refused || {})[String(limit.email).toLowerCase()] || {}).day
+                                    ? '<div class="small text-danger">' + escHtml(t('rl.refusedCell', { n: enf.refused[String(limit.email).toLowerCase()].day })) + '</div>' : ''}</td>
+                            <td data-label="${escHtml(t('que.colState'))}" class="text-center">${limit.enabled
+                                ? '<span class="badge bg-success">' + escHtml(t('rl.active')) + '</span>'
+                                : '<span class="badge bg-secondary">' + escHtml(t('mbx.inactive')) + '</span>'}</td>
+                            <td data-label="${escHtml(t('home.colActions'))}" class="text-nowrap">
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-limit-edit="${escHtml(limit.id)}" aria-label="${escHtml(t('rl.editOf', { mailbox: limit.email }))}" title="${escHtml(t('common.edit'))}">
+                                    <i class="fas fa-edit" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-limit-delete="${escHtml(limit.id)}" aria-label="${escHtml(t('rl.deleteOf', { mailbox: limit.email }))}" title="${escHtml(t('common.delete'))}">
+                                    <i class="fas fa-trash" aria-hidden="true"></i>
+                                </button>
+                            </td>
+                        </tr>`;
+                    }).join('');
+                })
+                .catch(() => rlMsg(t('common.noAnswer'), 'danger'));
+            loadMailboxes();
+        }
+
+        // The mailboxes stopped in the last 24 hours, each with the button that gives it a limit of its own (or opens
+        // the one it has), and whether the administrator is told by email.
+        function showRefused(enf, limits) {
+            const refused = enf.refused || {};
+            const who = Object.keys(refused).filter(u => refused[u].day > 0).sort((a, b) => refused[b].day - refused[a].day);
+            const box = document.getElementById('rlRefused');
+            box.hidden = !who.length;
+            const list = document.getElementById('rlRefusedList');
+            list.replaceChildren();
+            for (const u of who) {
+                const li = document.createElement('li');
+                li.className = 'mb-1';
+                li.append(t('rl.refusedLine', { mailbox: u, day: refused[u].day, hour: refused[u].hour, when: refused[u].last_human || '' }) + ' ');
+                const own = limits.find(l => String(l.email).toLowerCase() === u);
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'btn btn-sm btn-outline-danger ms-1';
+                b.textContent = own ? t('rl.editOf', { mailbox: u }) : t('rl.giveLimit', { mailbox: u });
+                b.addEventListener('click', () => own ? openLimitModal(own) : openLimitModal(null, u));
+                li.append(b);
+                list.append(li);
+            }
+            const alerts = document.getElementById('rlRefusedAlerts');
+            alerts.replaceChildren();
+            if (enf.alerts) alerts.textContent = t('rl.refusedAlerts');
+            else {
+                alerts.append(t('rl.refusedNoAlerts') + ' ');
+                const a = document.createElement('a');
+                a.href = '/settings#report-card';
+                a.className = 'alert-link';
+                a.textContent = t('rl.refusedNoAlertsLink');
+                alerts.append(a);
+            }
+        }
+
+        function loadMailboxes() {
+            fetch('/api/mailboxes')
+                .then(r => r.json())
+                .then(data => {
+                    const select = document.getElementById('limitMailbox');
+                    const keep = select.value;
+                    select.innerHTML = '<option value="">' + escHtml(t('rl.chooseMailbox')) + '</option>'
+                        + (data.mailboxes || []).map(m => '<option value="' + escHtml(m.id) + '">' + escHtml(m.email) + '</option>').join('');
+                    select.value = keep;
+                })
+                .catch(() => {});
+        }
+
+        // Saved, the page reads the state again (before, it kept saying "not saved yet"). Mailboxes that these limits
+        // would have stopped are said first, and the limits saved only if confirmed.
+        function saveGlobalLimits(confirmed) {
+            rlMsg('', '');
+            rlPost({
+                action: 'save_global',
+                hourly: parseInt(document.getElementById('globalHourly').value, 10) || 0,
+                daily: parseInt(document.getElementById('globalDaily').value, 10) || 0,
+                max_size_mb: parseInt(document.getElementById('globalMaxSize').value, 10) || 0,
+                confirmed: confirmed === true
+            }).then(async data => {
+                if (!data.success && data.confirm) {
+                    if (await panelAsk({ title: t('gd.confirmTitle'), text: data.confirm, confirm: t('rl.confirmSave') })) saveGlobalLimits(true);
+                    return;
+                }
+                rlMsg(data.success ? (data.message || t('common.done')) : (data.error || t('common.unknownErrorCap')), data.success ? 'success' : 'danger');
+                if (data.success) loadRateLimits();
+            }).catch(() => rlMsg(t('common.noAnswer'), 'danger'));
+        }
+
+        function openLimitModal(limit, mailbox) {
+            const select = document.getElementById('limitMailbox');
+            select.value = limit ? String(limit.target_id) : '';
+            // From a stopped mailbox: that mailbox already chosen
+            if (!limit && mailbox) {
+                const o = [...select.options].find(x => x.textContent.toLowerCase() === mailbox);
+                if (o) select.value = o.value;
+            }
+            // The limit is tied to the mailbox: for another mailbox a new one is created
+            select.disabled = !!limit;
+            document.getElementById('limitHourly').value = limit ? limit.hourly_limit : 50;
+            document.getElementById('limitDaily').value = limit ? limit.daily_limit : 500;
+            document.getElementById('limitEnabled').checked = limit ? !!limit.enabled : true;
+            document.getElementById('limitErr').textContent = '';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('addLimitModal')).show();
+        }
+
+        function newLimit() {
+            openLimitModal(null);
+        }
+
+        document.getElementById('limitsBody').addEventListener('click', e => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            const id = parseInt(b.dataset.limitEdit || b.dataset.limitDelete, 10);
+            const limit = currentLimits.find(x => x.id === id);
+            if (!limit) return;
+            if (b.dataset.limitEdit) openLimitModal(limit);
+            else deleteLimit(limit);
+        });
+
+        function saveLimit() {
+            const mailboxId = parseInt(document.getElementById('limitMailbox').value, 10);
+            const err = document.getElementById('limitErr');
+            if (!mailboxId) {
+                err.textContent = t('rl.chooseMailboxFirst');
+                return;
+            }
+            rlPost({
+                action: 'save_mailbox',
+                mailbox_id: mailboxId,
+                hourly: parseInt(document.getElementById('limitHourly').value, 10) || 0,
+                daily: parseInt(document.getElementById('limitDaily').value, 10) || 0,
+                enabled: document.getElementById('limitEnabled').checked
+            }).then(data => {
+                if (data.success) {
+                    bootstrap.Modal.getInstance(document.getElementById('addLimitModal')).hide();
+                    rlMsg(data.message || t('common.done'), 'success');
+                    loadRateLimits();
+                } else {
+                    err.textContent = data.error || t('common.unknownErrorCap');
+                }
+            }).catch(() => { err.textContent = t('common.noAnswer'); });
+        }
+
+        async function deleteLimit(limit) {
+            if (!await panelConfirmDanger(t('rl.confirmDelete', { mailbox: limit.email }))) return;
+            rlPost({ action: 'delete', id: limit.id }).then(data => {
+                rlMsg(data.success ? t('rl.deleted', { mailbox: limit.email }) : (data.error || t('common.unknownErrorCap')), data.success ? 'success' : 'danger');
+                if (data.success) loadRateLimits();
+            }).catch(() => rlMsg(t('common.noAnswer'), 'danger'));
+        }
+
+        loadRateLimits();
+    </script>
+</body>
+</html>

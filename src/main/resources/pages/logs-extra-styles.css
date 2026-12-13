@@ -1,0 +1,35 @@
+.log-container { background: #1e1e1e; color: #d4d4d4; font-family: 'Courier New', monospace; font-size: 12px; padding: 15px; border-radius: 8px; max-height: 500px; overflow-y: auto; }
+.log-line { margin: 0; padding: 2px 0; }
+.log-error { color: #f14c4c; }
+.log-warning { color: #cca700; }
+.log-info { color: #3794ff; }
+.log-viewer { background: #1e1e1e; color: #d4d4d4; font-family: 'Consolas', monospace; font-size: 0.85rem; padding: 15px; border-radius: 8px; max-height: 500px; overflow-y: auto; }
+/* Dark in both themes: its quieter text light, as in the dark theme */
+.log-viewer .text-muted { color: #adb5bd !important; }
+/* Force-reset line-through wherever it comes from (Bootstrap, log html, etc) */
+.log-entry, .log-entry *, .log-viewer, .log-viewer * {
+    text-decoration: none !important;
+    text-decoration-line: none !important;
+    text-decoration-style: none !important;
+}
+/* Vertical padding + faint separator to avoid visual overlap with the text */
+.log-entry {
+    padding: 6px 4px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    word-break: break-word;
+    white-space: pre-wrap;
+    line-height: 1.4;
+}
+.log-entry:last-child { border-bottom: none; }
+.log-entry:hover { background: #2d2d2d; }
+.log-ERROR { color: #f44336; }
+.log-WARNING { color: #ff9800; }
+.log-INFO { color: #4caf50; }
+.log-DEBUG { color: #9e9e9e; }
+.stat-number { font-size: 2rem; font-weight: bold; color: #e94560; }
+.log-preset-btn { font-size: 0.78rem; padding: 2px 8px; }
+.log-preset-btn.active { font-weight: 600; box-shadow: 0 0 0 2px rgba(0,123,255,.35); }
+.log-preset-group { display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; }
+.log-preset-cat { font-size:.7rem; font-weight:600; text-transform:uppercase; color:#6c757d; min-width:90px; }
+#filterActiveDesc { font-size: 0.8rem; padding: 6px 10px; border-radius: 6px; background: #eef5ff; border-left: 3px solid #0d6efd; }
+[data-theme="dark"] #filterActiveDesc { background: rgba(13, 110, 253, .16); }

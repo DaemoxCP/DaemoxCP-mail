@@ -1,0 +1,262 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h2 class="mb-0"><i class="fas fa-chart-line me-2" aria-hidden="true"></i>{{t:st.title}}</h2>
+                <div class="d-flex gap-2 align-items-center">
+                    <label class="visually-hidden" for="periodSelect">{{t:st.period}}</label>
+                    <select class="form-select form-select-sm w-auto" id="periodSelect" data-on-change="loadStats()">
+                        <option value="1">{{t:st.today}}</option>
+                        <option value="7" selected>{{t:st.week}}</option>
+                        <option value="30">{{t:st.month}}</option>
+                        <option value="365">{{t:st.year}}</option>
+                    </select>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-on-click="loadStats()" title="{{t:common.refresh}}" aria-label="{{t:common.refresh}}">
+                        <i class="fas fa-sync" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- What the numbers below count: MailLogStats reads them from the Postfix log every minute and writes them
+                 to email_statistics. We say so, instead of leaving people to guess what a "sent" is. -->
+            <div class="alert alert-info small" role="note">
+                <i class="fas fa-circle-info me-1" aria-hidden="true"></i>{{t:st.collectedHow}}
+            </div>
+            <div id="statsMsg" role="status" aria-live="polite"></div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-md-3">
+                    <div class="card stat-card sent h-100">
+                        <div class="card-body text-center">
+                            <p class="h3 mb-0" id="totalSent">-</p>
+                            <small class="text-muted"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>{{t:st.sent}}</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card stat-card received h-100">
+                        <div class="card-body text-center">
+                            <p class="h3 mb-0" id="totalReceived">-</p>
+                            <small class="text-muted"><i class="fas fa-inbox me-1" aria-hidden="true"></i>{{t:st.received}}</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card stat-card spam h-100">
+                        <div class="card-body text-center">
+                            <p class="h3 mb-0" id="totalSpam">-</p>
+                            <small class="text-muted"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>{{t:st.spam}}</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card stat-card bounced h-100">
+                        <div class="card-body text-center">
+                            <p class="h3 mb-0" id="totalBounced">-</p>
+                            <small class="text-muted"><i class="fas fa-reply me-1" aria-hidden="true"></i>{{t:st.bounced}}</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-lg-8">
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-chart-line me-2" aria-hidden="true"></i>{{t:st.traffic}}</div>
+                        <div class="card-body">
+                            <div class="chart-container">
+                                <canvas id="trafficChart" role="img" aria-label="{{t:st.traffic}}"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-chart-pie me-2" aria-hidden="true"></i>{{t:st.distribution}}</div>
+                        <div class="card-body">
+                            <div class="chart-container">
+                                <canvas id="distributionChart" role="img" aria-label="{{t:st.distribution}}"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-shield-alt me-2" aria-hidden="true"></i>{{t:st.rspamd}}</div>
+                        <div class="card-body">
+                            <div class="row text-center">
+                                <div class="col-4">
+                                    <p class="h4 text-success mb-0" id="rspamdHam">-</p>
+                                    <small class="text-muted">{{t:st.ham}}</small>
+                                </div>
+                                <div class="col-4">
+                                    <p class="h4 text-danger mb-0" id="rspamdSpam">-</p>
+                                    <small class="text-muted">{{t:st.spamShort}}</small>
+                                </div>
+                                <div class="col-4">
+                                    <p class="h4 text-info mb-0" id="rspamdScanned">-</p>
+                                    <small class="text-muted">{{t:st.scanned}}</small>
+                                </div>
+                            </div>
+                            <hr>
+                            <div class="d-flex justify-content-between">
+                                <small class="text-muted">{{t:st.spamShare}}</small>
+                                <span id="rspamdShare">-</span>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <small class="text-muted">{{t:st.rspamdSince}}</small>
+                                <span id="rspamdUptime">-</span>
+                            </div>
+                            <p class="small text-muted mb-0 mt-2" id="rspamdNote">{{t:st.rspamdHint}}</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-graduation-cap me-2" aria-hidden="true"></i>{{t:st.training}}</div>
+                        <div class="card-body">
+                            <div class="row text-center">
+                                <div class="col-6">
+                                    <p class="h4 text-danger mb-0" id="trainedSpam">-</p>
+                                    <small class="text-muted">{{t:st.trainedSpam}}</small>
+                                </div>
+                                <div class="col-6">
+                                    <p class="h4 text-success mb-0" id="trainedHam">-</p>
+                                    <small class="text-muted">{{t:st.trainedHam}}</small>
+                                </div>
+                            </div>
+                            <p class="small text-muted mb-0 mt-3">{{t:st.trainingHint}}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header" id="domainStatsTitle"><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:st.perDomain}}</div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-cards" aria-labelledby="domainStatsTitle">
+                            <thead>
+                                <tr>
+                                    <th scope="col">{{t:st.colDomain}}</th>
+                                    <th scope="col" class="text-end">{{t:st.sent}}</th>
+                                    <th scope="col" class="text-end">{{t:st.received}}</th>
+                                    <th scope="col" class="text-end">{{t:st.spam}}</th>
+                                    <th scope="col" class="text-end">{{t:st.bounced}}</th>
+                                    <th scope="col" class="text-end">{{t:st.total}}</th>
+                                </tr>
+                            </thead>
+                            <tbody id="domainStatsBody">
+                                <tr><td colspan="6" class="text-center text-muted">{{t:common.loading}}</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+{{part:footer-section}}    <script src="/vendor/chart.umd.js"></script>
+    <script>
+        let trafficChart, distributionChart;
+
+        function formatNumber(n) {
+            return Number(n || 0).toLocaleString(window.I18N_LANG, { notation: 'compact', maximumFractionDigits: 1 });
+        }
+
+        function statsMsg(text, kind) {
+            document.getElementById('statsMsg').innerHTML = text
+                ? '<div class="alert alert-' + kind + ' py-2 small">' + escHtml(text) + '</div>' : '';
+        }
+
+        function loadStats() {
+            const days = document.getElementById('periodSelect').value;
+            statsMsg('', '');
+            fetch('/api/statistics?days=' + encodeURIComponent(days))
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.success) { statsMsg(data.error || t('common.unknownErrorCap'), 'danger'); return; }
+                    const tot = data.totals || {};
+                    document.getElementById('totalSent').textContent = formatNumber(tot.sent);
+                    document.getElementById('totalReceived').textContent = formatNumber(tot.received);
+                    document.getElementById('totalSpam').textContent = formatNumber(tot.spam);
+                    document.getElementById('totalBounced').textContent = formatNumber(tot.bounced);
+                    document.getElementById('trainedSpam').textContent = formatNumber(data.spam_trained);
+                    document.getElementById('trainedHam').textContent = formatNumber(data.ham_trained);
+                    updateTrafficChart(data.daily || []);
+                    updateDistributionChart(tot);
+                    updateDomainStats(data.domains || []);
+                })
+                .catch(() => statsMsg(t('common.noAnswer'), 'danger'));
+
+            // Rspamd: the numbers come from Rspamd itself (since its last start), not from the chosen period
+            fetch('/api/rspamd?action=stats')
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.success) {
+                        document.getElementById('rspamdNote').textContent = data.error || t('common.unknownErrorCap');
+                        return;
+                    }
+                    document.getElementById('rspamdHam').textContent = formatNumber(data.ham_count);
+                    document.getElementById('rspamdSpam').textContent = formatNumber(data.spam_count);
+                    document.getElementById('rspamdScanned').textContent = formatNumber(data.scanned);
+                    document.getElementById('rspamdShare').textContent = data.scanned > 0
+                        ? (data.spam_count / data.scanned).toLocaleString(window.I18N_LANG, { style: 'percent', maximumFractionDigits: 1 }) : '-';
+                    document.getElementById('rspamdUptime').textContent = data.uptime > 0
+                        ? new Date(Date.now() - data.uptime * 1000).toLocaleString(window.I18N_LANG) : '-';
+                })
+                .catch(() => { document.getElementById('rspamdNote').textContent = t('common.noAnswer'); });
+        }
+
+        function updateTrafficChart(daily) {
+            if (trafficChart) trafficChart.destroy();
+            if (typeof Chart === 'undefined') return;
+            trafficChart = new Chart(document.getElementById('trafficChart').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: daily.map(d => new Date(d.date + 'T00:00:00').toLocaleDateString(window.I18N_LANG)),
+                    datasets: [
+                        { label: t('st.sent'), data: daily.map(d => d.sent), borderColor: '#198754', backgroundColor: 'rgba(25, 135, 84, 0.1)', fill: true, tension: 0.4 },
+                        { label: t('st.received'), data: daily.map(d => d.received), borderColor: '#0dcaf0', backgroundColor: 'rgba(13, 202, 240, 0.1)', fill: true, tension: 0.4 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } }, scales: { y: { beginAtZero: true } } }
+            });
+        }
+
+        function updateDistributionChart(tot) {
+            if (distributionChart) distributionChart.destroy();
+            if (typeof Chart === 'undefined') return;
+            const delivered = Math.max(0, (tot.sent || 0) + (tot.received || 0) - (tot.spam || 0) - (tot.bounced || 0));
+            distributionChart = new Chart(document.getElementById('distributionChart').getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: [t('st.delivered'), t('st.spam'), t('st.bounced')],
+                    datasets: [{ data: [delivered, tot.spam || 0, tot.bounced || 0], backgroundColor: ['#198754', '#dc3545', '#ffc107'] }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+
+        function updateDomainStats(domains) {
+            const tbody = document.getElementById('domainStatsBody');
+            if (!domains.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">' + escHtml(t('st.noData')) + '</td></tr>';
+                return;
+            }
+            tbody.innerHTML = domains.map(d => `
+                <tr>
+                    <td data-label="${escHtml(t('st.colDomain'))}" class="text-long"><i class="fas fa-globe me-1" aria-hidden="true"></i>${escHtml(d.domain)}</td>
+                    <td data-label="${escHtml(t('st.sent'))}" class="text-end">${escHtml(formatNumber(d.sent))}</td>
+                    <td data-label="${escHtml(t('st.received'))}" class="text-end">${escHtml(formatNumber(d.received))}</td>
+                    <td data-label="${escHtml(t('st.spam'))}" class="text-end text-danger">${escHtml(formatNumber(d.spam))}</td>
+                    <td data-label="${escHtml(t('st.bounced'))}" class="text-end">${escHtml(formatNumber(d.bounced))}</td>
+                    <td data-label="${escHtml(t('st.total'))}" class="text-end"><strong>${escHtml(formatNumber((d.sent || 0) + (d.received || 0)))}</strong></td>
+                </tr>`).join('');
+        }
+
+        loadStats();
+    </script>
+</body>
+</html>

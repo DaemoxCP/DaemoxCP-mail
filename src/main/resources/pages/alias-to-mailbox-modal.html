@@ -1,0 +1,56 @@
+    <div class="modal fade" id="aMailboxModal" tabindex="-1" aria-labelledby="aMailboxTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-long" id="aMailboxTitle">{{t:ac.title}}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="acLoading" class="mb-0" role="status">{{t:conv.checking}}</p>
+                    <div id="acNo" class="alert alert-warning d-none mb-0 text-long" role="alert"></div>
+                    <div id="acSi" class="d-none">
+                        <p><strong id="acAddress" class="text-long"></strong></p>
+                        <p>{{t:ac.intro}}</p>
+                        <p id="acDestinations" class="mb-2 text-long"></p>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="acKeep">
+                            <label class="form-check-label" for="acKeep">{{t:ac.keep}}</label>
+                        </div>
+                        <p id="acToHere" class="small text-muted text-long"></p>
+                        <fieldset id="acMailBlock" class="border rounded p-2 mb-3 d-none">
+                            <legend class="fs-6 float-none w-auto px-1 mb-0">{{t:ac.oldMail}}</legend>
+                            <p class="small mb-2" id="acMailInfo"></p>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="acMail" id="acRecover" value="recover">
+                                <label class="form-check-label" for="acRecover">{{t:ac.recover}}</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="acMail" id="acArchive" value="archive">
+                                <label class="form-check-label" for="acArchive">{{t:ac.archive}}</label>
+                            </div>
+                        </fieldset>
+                        <div class="mb-3">
+                            <label class="form-label" for="acPass">{{t:ac.pass}}</label>
+{{part:password-field}}                            <small class="d-block text-muted mt-1">{{t:ac.passHint}}</small>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-sm-8">
+                                <label class="form-label" for="acName">{{t:mbx.colName}} <span class="text-muted small">{{t:ac.nameHint}}</span></label>
+                                <input type="text" class="form-control" id="acName" maxlength="100" autocomplete="off">
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label" for="acQuota">{{t:ac.quota}}</label>
+                                <input type="number" class="form-control" id="acQuota" min="0" max="1048576" value="1024" aria-describedby="acQuotaHelp">
+                                <small class="text-muted" id="acQuotaHelp">{{t:ac.quotaHint}}</small>
+                            </div>
+                        </div>
+                        <div id="acErr" class="text-danger small mt-2 text-long" role="alert"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-mail" id="acVia" data-on-click="transformToMailbox()" disabled><i class="fas fa-inbox me-1" aria-hidden="true"></i>{{t:ac.title}}</button>
+                </div>
+            </div>
+        </div>
+    </div>

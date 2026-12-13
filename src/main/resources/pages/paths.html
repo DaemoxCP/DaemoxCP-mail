@@ -1,0 +1,128 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2><i class="fas fa-folder-tree me-2" aria-hidden="true"></i>{{t:pt.title}}</h2>
+                <button class="btn btn-outline-primary btn-sm" data-on-click="loadPaths()">
+                    <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:common.refresh}}
+                </button>
+            </div>
+            <p class="text-muted mb-3">{{t:pt.intro}}</p>
+
+            <div class="d-flex gap-3 mb-3 align-items-center flex-wrap">
+                <input type="text" id="pathSearch" class="form-control form-control-sm" data-style="max-width:300px" maxlength="100" placeholder="{{t:pt.filterPlaceholder}}" aria-label="{{t:pt.filter}}" data-on-input="filterPaths()">
+                <span class="small text-muted" id="pathStats" aria-live="polite">-</span>
+            </div>
+
+            <div id="pathsContainer">
+                <p class="text-muted"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:common.loading}}</p>
+            </div>
+        </div>
+    </main>
+{{part:footer-section}}    <script>
+        let allCategories = [];
+
+        function loadPaths() {
+            const c = document.getElementById('pathsContainer');
+            c.innerHTML = '<p class="text-muted"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('common.loading')) + '</p>';
+            fetch('/api/system_paths')
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.success) {
+                        c.innerHTML = '<div class="alert alert-danger">' + escHtml(t('common.error', { message: data.error || t('common.unknownError') })) + '</div>';
+                        return;
+                    }
+                    allCategories = data.categories || [];
+                    renderPaths(allCategories);
+                })
+                .catch(e => {
+                    c.innerHTML = '<div class="alert alert-danger">' + escHtml(t('common.networkError', { message: e.message })) + '</div>';
+                });
+        }
+
+        function renderPaths(categories) {
+            const c = document.getElementById('pathsContainer');
+            let totalEntries = 0, totalExists = 0;
+            let html = '';
+            categories.forEach(cat => {
+                if (!cat.entries || cat.entries.length === 0) return;
+                html += '<div class="card mb-3">';
+                html += '<div class="card-header bg-dark text-white"><strong>' + escapePathHtml(cat.name) + '</strong> <span class="badge bg-secondary ms-2">' + cat.entries.length + '</span></div>';
+                html += '<div class="card-body">';
+                cat.entries.forEach(entry => {
+                    totalEntries++;
+                    let cls = 'path-entry';
+                    if (entry.exists) {
+                        totalExists++;
+                        cls += entry.is_directory ? ' directory' : ' exists';
+                    } else cls += ' missing';
+                    html += '<div class="' + cls + '" data-search="' + escapePathHtml((entry.label + ' ' + entry.path + ' ' + (entry.description || '')).toLowerCase()) + '">';
+                    html += '<div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">';
+                    html += '<div class="flex-grow-1">';
+                    html += '<div class="path-label">';
+                    if (entry.exists) html += '<i class="fas fa-' + (entry.is_directory ? 'folder' : 'file') + ' text-' + (entry.is_directory ? 'info' : 'success') + ' me-1" aria-hidden="true"></i>'
+                        + '<span class="visually-hidden">' + escHtml(entry.is_directory ? t('pt.directory') : t('pt.file')) + ': </span>';
+                    else html += '<i class="fas fa-times-circle text-danger me-1" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('pt.missing')) + ': </span>';
+                    html += escapePathHtml(entry.label) + '</div>';
+                    if (entry.description) html += '<div class="path-desc text-muted">' + escapePathHtml(entry.description) + '</div>';
+                    html += '<div class="mt-1"><code class="path-code">' + escapePathHtml(entry.path) + '</code></div>';
+                    // Meta
+                    let meta = [];
+                    if (entry.exists) {
+                        if (entry.size !== undefined) meta.push(formatSize(entry.size));
+                        if (entry.perms) meta.push(escHtml(t('pt.perms', { perms: entry.perms })));
+                        if (entry.modified) meta.push(escHtml(t('pt.modified', { date: entry.modified.substring(0, 19).replace('T', ' ') })));
+                        if (entry.readable === false) meta.push('<span class="text-warning">' + escHtml(t('pt.unreadable')) + '</span>');
+                    } else {
+                        meta.push('<span class="text-danger">' + escHtml(t('pt.notExists')) + '</span>');
+                    }
+                    if (meta.length > 0) html += '<div class="path-meta mt-1">' + meta.join(' • ') + '</div>';
+                    html += '</div>';
+                    html += '<button type="button" class="copy-btn" data-path="' + escHtml(entry.path) + '" data-on-click="copyPath(this, this.dataset.path)"><i class="fas fa-copy" aria-hidden="true"></i> ' + escHtml(t('common.copy')) + '</button>';
+                    html += '</div>';
+                    html += '</div>';
+                });
+                html += '</div></div>';
+            });
+            c.innerHTML = html;
+            document.getElementById('pathStats').textContent =
+                t('pt.stats', { n: totalExists, total: totalEntries });
+        }
+
+        function filterPaths() {
+            const q = document.getElementById('pathSearch').value.toLowerCase().trim();
+            document.querySelectorAll('.path-entry').forEach(el => {
+                const text = el.dataset.search || '';
+                el.style.display = (q === '' || text.indexOf(q) >= 0) ? '' : 'none';
+            });
+        }
+
+        function copyPath(btn, path) {
+            navigator.clipboard.writeText(path).then(() => {
+                const oldHtml = btn.innerHTML;
+                btn.classList.add('copied');
+                btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> ' + escHtml(t('pt.copied')) + '';
+                setTimeout(() => { btn.classList.remove('copied'); btn.innerHTML = oldHtml; }, 1500);
+            });
+        }
+
+        function formatSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+            if (bytes < 1024*1024*1024) return (bytes/1024/1024).toFixed(1) + ' MB';
+            return (bytes/1024/1024/1024).toFixed(1) + ' GB';
+        }
+
+        function escapePathHtml(s) {
+            const d = document.createElement('div');
+            d.textContent = s == null ? '' : String(s);
+            return d.innerHTML;
+        }
+
+        function escapeForJs(s) {
+            return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+
+        loadPaths();
+    </script>
+</body>
+</html>

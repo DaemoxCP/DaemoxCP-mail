@@ -1,0 +1,348 @@
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <h2><i class="fas fa-cog me-2" aria-hidden="true"></i>{{t:nav.settings}}</h2>
+            <p class="text-muted">{{t:set.intro}}</p>
+
+            <!-- Port 465: it was in the updates page, it belongs with the mail settings (finding 193). -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-lock me-2" aria-hidden="true"></i><strong>{{t:up.p465}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.p465Sub}}</span></span>
+                    <button class="btn btn-sm btn-outline-primary" data-on-click="upd465()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:set.verify}}</button>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">{{t:up.p465Intro1.html}}</p>
+                    <p class="small text-muted mb-2">{{t:up.p465Intro2.html}}</p>
+                    <div id="upd-465"><span class="text-muted">{{t:up.ph465}}</span></div>
+                </div>
+            </div>
+
+            <div class="card mb-4 border-success" id="report-card" tabindex="-1">
+{{part:report-card}}                <div class="card-body">
+                    <p class="small text-muted mb-2">{{t:set.reportIntro.html}}</p>
+                    <div id="rep-body" aria-live="polite"><span class="text-muted">{{t:set.reportPress}}</span></div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+{{part:vault-management-card}}{{part:root-ssh-keys-card}}                </div>
+
+                <div class="col-md-6">
+                    <!-- Mail Hostname -->
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:set.mailHostname}}</div>
+                        <div class="card-body">
+                            <div class="d-flex align-items-center mb-2">
+                                <div class="form-control bg-light flex-grow-1" id="mailHostnameDisplay">
+                                    {{MAIL_HOSTNAME}}
+                                </div>
+                                <button class="btn btn-outline-primary btn-sm ms-2" data-on-click="openChangeHostname()" title="{{t:set.changeHostnameShort}}" aria-label="{{t:set.changeHostnameShort}}">
+                                    <i class="fas fa-edit" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <div id="hostnameConsistency" class="mb-2" data-style="display:none;"></div>
+                            <small class="text-muted"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:set.mailHostnameHint}}</small>
+                        </div>
+                    </div>
+
+                    <!-- Roundcube Domain -->
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-envelope-open-text me-2" aria-hidden="true"></i>{{t:set.rcDomain}}</div>
+                        <div class="card-body">
+                            <div class="d-flex align-items-center mb-2">
+                                <div class="form-control bg-light flex-grow-1" id="rcDomainDisplay">
+                                    {{ROUNDCUBE_DOMAIN}}
+                                </div>
+                                <button class="btn btn-outline-primary btn-sm ms-2" data-on-click="openChangeRcDomain()" title="{{t:set.changeRcShort}}" aria-label="{{t:set.changeRcShort}}">
+                                    <i class="fas fa-edit" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <div id="rcDomainDns" class="mb-2" data-style="display:none;"></div>
+                            <small class="text-muted"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:set.rcDomainHint}}</small>
+                        </div>
+                    </div>
+
+                    <!-- POP3 -->
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-inbox me-2" aria-hidden="true"></i>{{t:set.pop3Title}}</div>
+                        <div class="card-body">
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" role="switch" id="pop3Switch" data-on-change="pop3Toggle()" disabled aria-describedby="pop3Status pop3Hint">
+                                <label class="form-check-label" for="pop3Switch">{{t:set.pop3Label}}</label>
+                            </div>
+                            <div id="pop3Status" class="small mb-2" aria-live="polite"></div>
+                            <small class="text-muted" id="pop3Hint"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:set.pop3Hint}}</small>
+                        </div>
+                    </div>
+
+                    <!-- Server addresses: IPv4 and IPv6, with the guide in both directions (ServerAddresses) -->
+                    <div class="card mb-4" id="addrCard">
+                        <div class="card-header"><i class="fas fa-route me-2" aria-hidden="true"></i>{{t:addr.title}}</div>
+                        <div class="card-body">
+                            <p class="small text-muted">{{t:addr.intro}}</p>
+                            <div class="table-responsive mb-3">
+                                <table class="table table-sm align-middle mb-0">
+                                    <caption class="small">{{t:addr.stateCaption}}</caption>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">{{t:addr.colFamily}}</th>
+                                            <th scope="col">{{t:addr.colAddress}}</th>
+                                            <th scope="col">{{t:addr.colInternet}}</th>
+                                            <th scope="col">{{t:addr.colDns}}</th>
+                                            <th scope="col">{{t:addr.colPtr}}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="addrRows"><tr><td colspan="5" class="text-muted">{{t:addr.loading}}</td></tr></tbody>
+                                </table>
+                            </div>
+                            <fieldset class="mb-2" aria-describedby="addrGoalHint">
+                                <legend class="fs-6">{{t:addr.goalLegend}}</legend>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="addrGoal" id="addrGoalBoth" value="both" checked data-on-change="addrLoad()">
+                                    <label class="form-check-label" for="addrGoalBoth">{{t:addr.goalBoth}}</label>
+                                    <div class="form-check form-switch mt-1">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="addrInbound6" aria-describedby="addrInbound6Hint" data-on-change="addrSwitch()">
+                                        <label class="form-check-label" for="addrInbound6">{{t:addr.inbound6}}</label>
+                                        <small id="addrInbound6Hint" class="text-muted d-block">{{t:addr.inbound6Hint}}</small>
+                                    </div>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="addrGoal" id="addrGoalV4" value="ipv4" data-on-change="addrLoad()">
+                                    <label class="form-check-label" for="addrGoalV4">{{t:addr.goalV4}}</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="addrGoal" id="addrGoalV6" value="ipv6" data-on-change="addrLoad()">
+                                    <label class="form-check-label" for="addrGoalV6">{{t:addr.goalV6}}</label>
+                                </div>
+                            </fieldset>
+                            <small id="addrGoalHint" class="text-muted d-block mb-3">{{t:addr.goalHint}}</small>
+                            <div id="addrReached" class="alert alert-success d-none" role="status">{{t:addr.reached}}</div>
+                            <ol id="addrSteps" class="list-unstyled mb-3" aria-label="{{t:addr.stepsCaption}}"></ol>
+                            <div id="addrStatus" class="small mb-2" role="status" aria-live="polite"></div>
+                            <small class="text-muted d-block"><i class="fas fa-terminal me-1" aria-hidden="true"></i>{{t:addr.console}}</small>
+                        </div>
+                    </div>
+
+                    <!-- IPv4 e IPv6 (IpFamily) -->
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-network-wired me-2" aria-hidden="true"></i>{{t:set.ipfTitle}}</div>
+                        <div class="card-body">
+                            <fieldset class="mb-2" aria-describedby="ipfStatus ipfHint">
+                                <legend class="fs-6">{{t:set.ipfLegend}}</legend>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="ipFamily" id="ipfBoth" value="both" disabled>
+                                    <label class="form-check-label" for="ipfBoth">{{t:set.ipfBoth}}</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="ipFamily" id="ipfOut6" value="ipv6out" disabled>
+                                    <label class="form-check-label" for="ipfOut6">{{t:set.ipfOut6}}</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="ipFamily" id="ipfV4" value="ipv4" disabled>
+                                    <label class="form-check-label" for="ipfV4">{{t:set.ipfV4}}</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="ipFamily" id="ipfV6" value="ipv6" disabled>
+                                    <label class="form-check-label" for="ipfV6">{{t:set.ipfV6}}</label>
+                                </div>
+                            </fieldset>
+                            <button type="button" class="btn btn-primary btn-sm mb-2" id="ipfApply" data-on-click="ipfApply(false)" disabled>{{t:set.ipfApply}}</button>
+                            <div id="ipfStatus" class="small mb-2" aria-live="polite"></div>
+                            <div id="ipfWarnings" class="alert alert-warning d-none" role="alert">
+                                <p class="fw-semibold mb-2">{{t:set.ipfConfirmTitle}}</p>
+                                <ul id="ipfWarningList" class="mb-3"></ul>
+                                <button type="button" class="btn btn-warning btn-sm me-2" data-on-click="ipfApply(true)">{{t:set.ipfConfirm}}</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-on-click="ipfCancel()">{{t:set.ipfCancel}}</button>
+                            </div>
+                            <small class="text-muted" id="ipfHint"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:set.ipfHint}}</small>
+                        </div>
+                    </div>
+
+                    <!-- System Info -->
+                    <div class="card">
+                        <div class="card-header"><i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:set.sysInfo}}</div>
+                        <div class="card-body">
+                            <table class="table table-sm mb-0">
+                                <tr><td><strong>{{t:set.version}}</strong></td><td>1.0</td></tr>
+                                <tr><td><strong>{{t:set.database}}</strong></td><td>{{DATABASE}}</td></tr>
+                                <tr><td><strong>{{t:set.platform}}</strong></td><td>{{PLATFORM}}</td></tr>
+                                <tr><td><strong>Java:</strong></td><td id="javaVersion">{{JAVA_VERSION}}</td></tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Change Hostname Modal -->
+    <div class="modal fade" id="changeHostnameModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-exchange-alt me-2" aria-hidden="true"></i>{{t:set.changeHostnameTitle}}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Step 1: Input -->
+                    <div id="hostnameStep1">
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>
+                            {{t:set.hostnameWarning.html}}
+                        </div>
+
+                        <div id="hostnameCurrentState" class="mb-3">
+                            <h6><i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:set.currentState}}</h6>
+                            <table class="table table-sm table-bordered">
+                                <tr><td><strong>SQLite</strong></td><td id="hsCurSqlite">-</td><td id="hsCurSqliteIcon"></td></tr>
+                                <tr><td><strong>MySQL</strong></td><td id="hsCurMysql">-</td><td id="hsCurMysqlIcon"></td></tr>
+                                <tr><td><strong>Postfix (main.cf)</strong></td><td id="hsCurPostfix">-</td><td id="hsCurPostfixIcon"></td></tr>
+                                <tr><td><strong>{{t:set.sslCert}}</strong></td><td id="hsCurSsl">-</td><td id="hsCurSslIcon"></td></tr>
+                            </table>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="newHostnameInput"><strong>{{t:set.newHostname}}</strong></label>
+                            <input type="text" class="form-control" id="newHostnameInput" placeholder="mail.example.com">
+                            <small class="text-muted">{{t:set.newHostnameHint}}</small>
+                        </div>
+
+                        <button class="btn btn-primary w-100" data-on-click="executeHostnameChange()">
+                            <i class="fas fa-play me-1" aria-hidden="true"></i>{{t:set.changeHostnameShort}}
+                        </button>
+                    </div>
+
+                    <!-- Step 2: Progress -->
+                    <div id="hostnameStep2" data-style="display:none;">
+                        <div class="text-center mb-3">
+                            <div class="spinner-border text-primary" role="status"></div>
+                            <p class="mt-2">{{t:set.hostnameChanging}}</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Results -->
+                    <div id="hostnameStep3" data-style="display:none;">
+                        <h6><i class="fas fa-clipboard-check me-2" aria-hidden="true"></i>{{t:set.autoDone}}</h6>
+                        <div id="hostnameAutoSteps" class="mb-3"></div>
+
+                        <hr>
+                        <h6><i class="fas fa-hand-point-right me-2" aria-hidden="true"></i>{{t:set.manualNeeded}}</h6>
+                        <p class="text-muted">{{t:set.manualIntro}}</p>
+                        <div id="hostnameManualActions" class="mb-3"></div>
+
+                        <hr>
+                        <h6><i class="fas fa-stethoscope me-2" aria-hidden="true"></i>{{t:set.dnsCheck}}</h6>
+                        <p class="text-muted">{{t:set.dnsCheckIntro}}</p>
+                        <button class="btn btn-info w-100 mb-2" data-on-click="checkHostnameDns()">
+                            <i class="fas fa-search me-1" aria-hidden="true"></i>{{t:set.checkDnsRecords}}
+                        </button>
+                        <div id="hostnameDnsChecks" data-style="display:none;"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.close}}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Change Roundcube Domain Modal -->
+    <div class="modal fade" id="changeRcDomainModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-envelope-open-text me-2" aria-hidden="true"></i>{{t:set.changeRcTitle}}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Step 1: Input -->
+                    <div id="rcDomainStep1">
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle me-2" aria-hidden="true"></i>
+                            {{t:set.rcInfo.html}}
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label"><strong>{{t:set.currentDomain}}</strong></label>
+                            <div class="form-control bg-light" id="rcDomainCurrent">-</div>
+                        </div>
+                        <div class="mb-3" id="rcDomainDnsStatus" data-style="display:none;"></div>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="newRcDomainInput"><strong>{{t:set.newDomain}}</strong></label>
+                            <input type="text" class="form-control" id="newRcDomainInput" placeholder="webmail.example.com">
+                            <small class="text-muted">{{t:set.newDomainHint}}</small>
+                        </div>
+
+                        <button class="btn btn-primary w-100 mb-3" data-on-click="executeRcDomainChange()">
+                            <i class="fas fa-play me-1" aria-hidden="true"></i>{{t:set.changeRcTitle}}
+                        </button>
+
+                        <hr>
+                        <h6><i class="fas fa-lock me-2" aria-hidden="true"></i>{{t:set.rcSsl}}</h6>
+                        <p class="text-muted small">{{t:set.rcSslIntro}}</p>
+                        <small class="text-muted mb-2 d-block" id="rcSslPathInfo"></small>
+                        <div class="mb-2">
+                            <label class="form-label small" for="rcSslCertInput"><strong>{{t:set.certFullchain}}</strong></label>
+                            <textarea class="form-control form-control-sm font-monospace" id="rcSslCertInput" rows="4" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small" for="rcSslKeyInput"><strong>{{t:set.privKey}}</strong></label>
+                            <textarea class="form-control form-control-sm font-monospace" id="rcSslKeyInput" rows="4" placeholder="-----BEGIN PRIVATE KEY-----&#10;...&#10;-----END PRIVATE KEY-----"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small" for="rcSslChainInput"><strong>{{t:set.caChain}}</strong></label>
+                            <textarea class="form-control form-control-sm font-monospace" id="rcSslChainInput" rows="3" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
+                        </div>
+                        <button class="btn btn-warning w-100" data-on-click="executeRcSslChange()">
+                            <i class="fas fa-lock me-1" aria-hidden="true"></i>{{t:set.saveSsl}}
+                        </button>
+                    </div>
+
+                    <!-- Step 2: Progress -->
+                    <div id="rcDomainStep2" data-style="display:none;">
+                        <div class="text-center mb-3">
+                            <div class="spinner-border text-primary" role="status"></div>
+                            <p class="mt-2">{{t:set.updating}}</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Results -->
+                    <div id="rcDomainStep3" data-style="display:none;">
+                        <h6><i class="fas fa-clipboard-check me-2" aria-hidden="true"></i>{{t:set.autoDone}}</h6>
+                        <div id="rcDomainAutoSteps" class="mb-3"></div>
+
+                        <hr>
+                        <h6><i class="fas fa-hand-point-right me-2" aria-hidden="true"></i>{{t:set.manualNeeded}}</h6>
+                        <div id="rcDomainManualActions" class="mb-3"></div>
+
+                        <hr>
+                        <h6><i class="fas fa-stethoscope me-2" aria-hidden="true"></i>{{t:set.dnsCheck}}</h6>
+                        <p class="text-muted">{{t:set.dnsCheckIntro2}}</p>
+                        <button class="btn btn-info w-100 mb-2" data-on-click="checkRcDomainDns()">
+                            <i class="fas fa-search me-1" aria-hidden="true"></i>{{t:set.checkRcDns}}
+                        </button>
+                        <div id="rcDomainDnsChecks" data-style="display:none;"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.close}}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+{{part:account-modals}}{{part:footer-section}}    <script>
+{{part:web-authn-script}}{{part:settings-auth-js}}{{part:settings-hostname-js}}        // Load on page load
+{{part:report}}{{part:upd-api}}{{part:port465}}{{part:server-addresses}}        checkHostnameConsistency();
+        checkRcDomainDnsStatus();
+        repLoad();
+        pop3Load();
+        ipfLoad();
+        addrLoad();
+        sshLoad();
+
+        let csrfToken = document.getElementById('csrf_token').value;
+    </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+    <fieldset class="mb-3" aria-describedby="editMbCleanupHelp">
+        <legend class="form-label fs-6 mb-2">{{t:mbx.cleanupTitle}}</legend>
+        <div class="row g-2">
+            <div class="col-md-6">
+                <label class="form-label small" for="editMbJunkDays">{{t:mbx.cleanupJunk}}</label>
+                <select class="form-select" id="editMbJunkDays">
+                <option value="0">{{t:mbx.cleanupNever}}</option>
+                <option value="7">{{t:mbx.cleanupDays7}}</option>
+                <option value="14">{{t:mbx.cleanupDays14}}</option>
+                <option value="30">{{t:mbx.cleanupDays30}}</option>
+                <option value="60">{{t:mbx.cleanupDays60}}</option>
+                <option value="90">{{t:mbx.cleanupDays90}}</option>
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small" for="editMbTrashDays">{{t:mbx.cleanupTrash}}</label>
+                <select class="form-select" id="editMbTrashDays">
+                <option value="0">{{t:mbx.cleanupNever}}</option>
+                <option value="7">{{t:mbx.cleanupDays7}}</option>
+                <option value="14">{{t:mbx.cleanupDays14}}</option>
+                <option value="30">{{t:mbx.cleanupDays30}}</option>
+                <option value="60">{{t:mbx.cleanupDays60}}</option>
+                <option value="90">{{t:mbx.cleanupDays90}}</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-text" id="editMbCleanupHelp">{{t:mbx.cleanupHelp}}</div>
+    </fieldset>
