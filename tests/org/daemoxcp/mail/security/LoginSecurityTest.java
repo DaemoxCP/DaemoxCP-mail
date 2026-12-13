@@ -3,6 +3,7 @@ package org.daemoxcp.mail.security;
 import org.daemoxcp.mail.TestSql;
 
 import org.daemoxcp.mail.Main;
+import org.daemoxcp.mail.ConsoleCommands;
 import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.webserver.WebSessions;
 
@@ -436,9 +437,9 @@ public class LoginSecurityTest {
         LoginCodes.resetLimits();
         java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
         java.io.PrintStream out = new java.io.PrintStream(buf, true, java.nio.charset.StandardCharsets.UTF_8);
-        check("an invalid name: refused, nothing created", Main.createFirstAdmin("bad name", "first@example.org", out, System.err) == 2 && !db.hasAdminUser());
-        check("an invalid email: refused, nothing created", Main.createFirstAdmin("first", "first@exa mple", out, System.err) == 2 && !db.hasAdminUser());
-        check("on a panel without administrators: created", Main.createFirstAdmin("first", "first@example.org", out, System.err) == 0);
+        check("an invalid name: refused, nothing created", ConsoleCommands.createFirstAdmin("bad name", "first@example.org", out, System.err) == 2 && !db.hasAdminUser());
+        check("an invalid email: refused, nothing created", ConsoleCommands.createFirstAdmin("first", "first@exa mple", out, System.err) == 2 && !db.hasAdminUser());
+        check("on a panel without administrators: created", ConsoleCommands.createFirstAdmin("first", "first@example.org", out, System.err) == 0);
         Optional<AuthStore.Admin> first = AuthStore.adminByUsername("first");
         check("superadmin, with its sign-in email", first.isPresent() && "superadmin".equals(first.get().role())
                 && first.get().email().equals("first@example.org"));
@@ -446,7 +447,7 @@ public class LoginSecurityTest {
         check("it prints an eight-digit code", m.find());
         check("the printed code signs in as the new administrator", first.isPresent()
                 && LoginCodes.verifyConsoleCode(m.group(1), "198.51.100.200").map(AuthStore.Admin::id).orElse(-1L) == first.get().id());
-        check("a second time: refused, still one administrator", Main.createFirstAdmin("second", "second@example.org", out, System.err) == 2
+        check("a second time: refused, still one administrator", ConsoleCommands.createFirstAdmin("second", "second@example.org", out, System.err) == 2
                 && AuthStore.admins().size() == 1);
         Main.refreshSetupState();
         check("the running panel notices the new administrator at the next request", !Main.setupRequired);

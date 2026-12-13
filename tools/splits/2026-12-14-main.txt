@@ -1,0 +1,20 @@
+# CLASS-SPLIT.md stage 4a: Main (the start of every part, the console's commands, the menu) by part, as DaemoxCP Web's
+# stage 4a did. Main keeps the shared state (the databases, the sessions, MySQL's and the setup's flags), the console's
+# language, the scripts the menu runs and their dialogs, main() with its menu, the connection from the configuration
+# and its static initializer (the launch mechanism of every command, before anything else).
+# Run: java tools/JavaSplit.java split <jar without org/daemoxcp> <this file>
+class   org.daemoxcp.mail.Main
+mode    members
+stage   4a
+
+group org.daemoxcp.mail.ServerInstallation generateInstallScripts reinstallAttention goBackFromMenu JSONObjectHolder savedPanelHost installMailServer runInstallation installOnTurn
+doc   The mail server's installation from the menu and from a full reinstallation (ReinstallJob): the scripts written again, the panel's name asked, the installation on its turn with the packages unlocked, what the menu says when the last one did not finish, and the way back to the server as it was before it.
+
+group org.daemoxcp.mail.RootPartStart startWebServer separationNotApplied warnIfNoLogin
+doc   The panel's start as the service, in the root part: one panel at a time, the repairs of every start, the database, the web part started apart when the separation applies (and why not when it does not), the web server, and how to get in when no administrator can.
+
+group org.daemoxcp.mail.WebPartMain webPart startWebPart
+doc   The web part's process (--web-part): the pages and the routes, without root, talking to the root part for what needs it.
+
+group org.daemoxcp.mail.ConsoleCommands ConsoleResult accessCode emergencyAccess message printAccessCode emptyFolders setIpFamily setPanelPort addresses createFirstAdmin
+doc   What the server's terminal does without the web: the first administrator, the one-time access code (from the command line and from the menu), the folders emptied in an emergency, the address family, the panel's port, the server's addresses.
