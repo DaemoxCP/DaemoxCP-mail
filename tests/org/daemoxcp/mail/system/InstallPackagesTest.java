@@ -356,7 +356,7 @@ public class InstallPackagesTest {
         check("dovecot-pigeonhole-mysql has the role of Sieve (" + sieve + ")",
                 sieve != null && sieve.equals(role.invoke(null, "dovecot-pigeonhole-mysql")));
 
-        Method services = UpdateManager.class.getDeclaredMethod("directServices", String.class);
+        Method services = PackageFamilies.class.getDeclaredMethod("directServices", String.class);
         services.setAccessible(true);
         check("updating dovecot-mysql restarts dovecot", List.of("dovecot").equals(services.invoke(null, "dovecot-mysql")));
         check("updating dovecot-pigeonhole-mysql restarts dovecot",
