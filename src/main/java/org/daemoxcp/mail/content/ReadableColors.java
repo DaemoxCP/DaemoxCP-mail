@@ -54,6 +54,10 @@ public final class ReadableColors {
         /* On a coloured background the text takes that background's own colour: white, or black on yellow */
         .text-white-50 { color: rgba(255, 255, 255, .85) !important; }
         .bg-warning, .badge.bg-warning, .bg-warning :is(strong, b, p, span, small, label, h1, h2, h3, h4, h5, h6, .modal-title, .text-muted):not(.btn, .btn *) { color: #000 !important; }
+        /* The info background is darker here (#0b7285) so that white reads on it: the dark text Bootstrap pairs with its
+           light cyan (bg-info text-dark, sixteen places in the pages) is 2.8:1 on it, white 5.6:1. Measured 13/12/2026
+           on Updates by contrast-browser-test.js, with packages whose update is the panel's own procedure. */
+        .bg-info.text-dark { color: #fff !important; }
         .btn :is(strong, b, p, label, small, .text-muted, .text-body-secondary) { color: inherit !important; }
         /* A coloured mark inside a button (the recommended value's star) takes the button's own colour when the button
            fills, under the pointer or pressed: green on the filled grey is 1.1:1 */
