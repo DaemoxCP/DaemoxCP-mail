@@ -9,20 +9,20 @@ import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 
 /**
- * HTML content for DaemoxCP Mail
- * Same styling as Web Panel (Bootstrap 5)
+ * The panel's pages, and how each is put together. Their HTML, CSS and JavaScript are files of
+ * src/main/resources/pages/ (CLASS-SPLIT.md, stage 3): here stay which parts a page has, in which order, and the
+ * values that Java computes for them (fill). generateAllContent writes the pages when the panel starts; the server
+ * completes them at every request with the frame and the texts in the language of whoever asks (Layout, I18n).
  */
 public class PanelContent {
 
     /**
      * Reads a piece of interface from the jar's resources.
      *
-     * Why it exists: as long as HTML, CSS and JavaScript live inside Java literals, you crash
-     * into the limit of 65535 bytes per constant of the .class format -- and you crash into it at every
-     * addition, because javac also merges adjacent literals joined by a "+". The cure is not
-     * splitting the methods forever: it is to stop keeping the content inside the code.
-     * A file in the jar has no size limit at all, is read with the right accents, and
-     * can be opened in an editor that knows what it is instead of as a Java string.
+     * The pages' HTML, CSS and JavaScript are all files of the jar (CLASS-SPLIT.md, stage 3), not Java literals: a
+     * literal stops at 65535 bytes per constant of the .class format, and javac merges the literals joined by a "+",
+     * so a page in Java had to be split again at every addition. A file has no such limit, is read with the right
+     * accents, and opens in an editor that knows what it is.
      *
      * The content is fixed at compile time, so no path ever comes
      * from the network: here there is nothing to filter, unlike the /fa and /vendor route.
@@ -222,10 +222,10 @@ public class PanelContent {
     // ============== INDEX.HTML (Login Page) ==============
     public static String getIndexHtml() {
         int year = java.time.Year.now().getValue();
-        return (fill("pages/index.html",
+        return fill("pages/index.html",
                 "page-assets-actions", PageAssets.ACTIONS,
                 "readable-colors-css", ReadableColors.CSS,
-                "web-authn-script", getWebAuthnScript())).replace("{{YEAR}}", String.valueOf(year));
+                "web-authn-script", getWebAuthnScript()).replace("{{YEAR}}", String.valueOf(year));
     }
 
     // ============== SETUP.HTML ==============
@@ -242,7 +242,7 @@ public class PanelContent {
 
     // ============== HOME.HTML ==============
     public static String getHomeHtml() {
-        String extraStyles = resource("pages/home-extra-styles.css");
+        String extraStyles = resource("pages/home.css");
         return fill("pages/home.html",
                 "head", getHead("nav.home", "home", extraStyles),
                 "home-panel-card", resource("pages/home-panel-card.html"),
@@ -322,7 +322,7 @@ public class PanelContent {
      * when the page is generated: it is the same one the server applies, which remains the only one to decide.
      */
     private static String getPasswordFieldJs() {
-        // Normal lines, not a text block: a text block always starts on a new line, and the regex would break.
+        // Built here and not in the file: the rule is SecurityUtils', the one the server applies.
         String rule = "        const PW_CHARACTER = /^" + org.daemoxcp.mail.webserver.SecurityUtils.PASSWORD_CHARACTERS + "$/;\n"
                 + "        const PW_MIN = " + org.daemoxcp.mail.webserver.SecurityUtils.MAILBOX_PASSWORD_MIN
                 + ", PW_MAX = " + org.daemoxcp.mail.webserver.SecurityUtils.PASSWORD_MAX + ";\n"
@@ -361,43 +361,33 @@ public class PanelContent {
         return resource("pages/password-generator.js");
     }
 
-    /**
-     * "Bulk password change" modal of the /mailboxes page.
-     * Extracted as a method so as not to swell the page's constant text block.
-     */
-
-
-    /**
-     * The windows of the Mailboxes page after the client configuration one: a constant of their own. In the same
-     * expression as the page, all the fixed parts end up in a single invokedynamic "recipe", which cannot
-     * exceed 64 KB (reached on 2026-11-20).
-     */
+    /** The windows of the Mailboxes page after the client configuration one. */
     static String mailboxPageModals() {
         return resource("pages/mailbox-page-modals.html");
     }
 
     /**
      * The automatic emptying of Junk and Trash in the mailbox window: never (the default) or after 7-90
-     * days, like MailDatabase.CLEANUP_DAYS. A method of its own: with the rest of the page the constant exceeded 64 KB.
+     * days, like MailDatabase.CLEANUP_DAYS.
      */
     static String mailboxCleanupFields() {
         return resource("pages/mailbox-cleanup-fields.html");
     }
 
+    /** "Bulk password change" modal of the /mailboxes page; {{PW_MIN}}, the least length of a mailbox password. */
     private static String getBulkRotateMailboxesModal() {
         return resource("pages/bulk-rotate-mailboxes-modal.html").replace("{{PW_MIN}}", String.valueOf(org.daemoxcp.mail.webserver.SecurityUtils.MAILBOX_PASSWORD_MIN));
     }
 
     /**
      * JS functions for the mailboxes' "Bulk password change".
-     * Extracted as a separate method to reduce the size of the constant text block.
      */
     private static String getBulkRotateMailboxesJs() {
         return resource("pages/bulk-rotate-mailboxes.js");
     }
 
     public static String getMailboxesHtml() {
-        String extraStyles = resource("pages/mailboxes-extra-styles.css");
+        String extraStyles = resource("pages/mailboxes.css");
         return fill("pages/mailboxes.html",
                 "head", getHead("nav.mailboxes", "mailboxes", extraStyles),
                 "password-field", passwordField("mbPass", ""),
@@ -431,42 +421,18 @@ public class PanelContent {
     }
 
     // ============== DNS.HTML - Full DNS Records Page ==============
-    /**
-     * Second half of the JS block of the /dns page,
-     * extracted to stay under the 65535-byte limit of the Java constant pool.
-     */
-    private static String getDnsJsPart2() {
-        return resource("pages/dns-part2.js");
-    }
-
-    /**
-     * Third JS block of the /dns page (DKIM check in DNS + rotation history + schedule helpers),
-     * extracted to stay under the limit of the Java constant pool.
-     */
-    private static String getDnsJsPart3() {
-        return resource("pages/dns-part3.js");
-    }
-
-    /**
-     * JS block of the DKIM timezone diagnostics (extracted to reduce the size
-     * of the constant text block).
-     */
+    /** JS block of the DKIM timezone diagnostics. */
     private static String getDnsJsTzDiag() {
         return resource("pages/dns-tz-diag.js");
     }
 
     /**
      * HTML markup of the modal for choosing the DKIM rotation mode (Cloudflare vs Manual).
-     * Extracted as a method to reduce the size of the constant text block.
      */
     private static String getDnsRotateModeChooserModal() {
         return resource("pages/dns-rotate-mode-chooser-modal.html");
     }
 
-    /**
-     * HTML markup of the "Change Username" card (extracted to reduce the size of the
-     * constant text block of the admin settings page).
-     */
     /**
      * The access tabs in Settings: the email the codes arrive at, the passkeys and the
      * open sessions. No password: it no longer exists.
@@ -480,13 +446,12 @@ public class PanelContent {
         return resource("pages/account-modals.html");
     }
 
+    /** The "Change username" card of the Account page. */
     private static String getChangeUsernameCard() {
         return resource("pages/change-username-card.html");
     }
 
-    /**
-     * HTML markup of the "Vault master key" card (backup management + rotation).
-     */
+    /** The ClamAV health check card of the Security page. */
     private static String getClamavHealthCard() {
         return resource("pages/clamav-health-card.html");
     }
@@ -499,6 +464,7 @@ public class PanelContent {
         return resource("pages/jail-configuration-card.html");
     }
 
+    /** HTML markup of the "Vault master key" card (backup management + rotation). */
     private static String getVaultManagementCard() {
         return resource("pages/vault-management-card.html");
     }
@@ -521,7 +487,7 @@ public class PanelContent {
     }
 
     public static String getDnsHtml() {
-        String extraStyles = resource("pages/dns-extra-styles.css");
+        String extraStyles = resource("pages/dns.css");
         return fill("pages/dns.html",
                 "head", getHead("nav.dns", "dns", extraStyles),
                 "autodns-card", resource("pages/autodns-card.html"),
@@ -532,8 +498,8 @@ public class PanelContent {
                 "footer-section", getFooterSection(),
                 "dns-js-tz-diag", getDnsJsTzDiag(),
                 "dns", resource("pages/dns.js"),
-                "dns-js-part3", getDnsJsPart3(),
-                "dns-js-part2", getDnsJsPart2(),
+                "dkim-check", resource("pages/dkim-check.js"),
+                "dkim-rotation", resource("pages/dkim-rotation.js"),
                 "autodns", resource("pages/autodns.js"),
                 "autoconfig", resource("pages/autoconfig.js"),
                 "mtasts", resource("pages/mtasts.js"),
@@ -543,7 +509,7 @@ public class PanelContent {
 
     // ============== SSL.HTML - SSL Certificate Management ==============
     public static String getSslHtml() {
-        String extraStyles = resource("pages/ssl-extra-styles.css");
+        String extraStyles = resource("pages/ssl.css");
         return fill("pages/ssl.html",
                 "head", getHead("nav.ssl", "ssl", extraStyles),
                 "acme-card", resource("pages/acme-card.html"),
@@ -553,22 +519,13 @@ public class PanelContent {
 
     // ============== LOGS.HTML - Logs & Monitoring Page ==============
     public static String getLogsHtml() {
-        String extraStyles = resource("pages/logs-extra-styles.css");
+        String extraStyles = resource("pages/logs.css");
         return fill("pages/logs.html",
                 "head", getHead("nav.logs", "logs", extraStyles),
                 "footer-section", getFooterSection());
     }
 
-    // ============== INSTALL.HTML ==============
     // ============== SETTINGS.HTML ==============
-    /**
-     * The JavaScript of the "Periodic report" tab. It is in a method of its own for two
-     * reasons: the Settings page exceeded the 65535 bytes of a single literal
-     * (limit of the .class format), and a method call interrupts the merging that
-     * javac does of adjacent literals, which is why splitting the text
-     * into two side-by-side pieces would not be enough.
-     */
-
     public static String getSettingsHtml() {
         return fill("pages/settings.html",
                 "head", getHead("nav.settings", "settings", ""),
@@ -586,17 +543,14 @@ public class PanelContent {
                 "server-addresses", resource("pages/server-addresses.js"));
     }
 
-    // ============== QUEUE.HTML ==============
-    /**
-     * JS of the Settings page for changing the hostname and the Roundcube domain.
-     * A separate method: with the rest of the page the text block overflowed the constant pool.
-     */
+    /** JS of the Settings page for changing the hostname and the Roundcube domain. */
     private static String getSettingsHostnameJs() {
         return resource("pages/settings-hostname.js");
     }
 
+    // ============== QUEUE.HTML ==============
     public static String getQueueHtml() {
-        String extraStyles = resource("pages/queue-extra-styles.css");
+        String extraStyles = resource("pages/queue.css");
         return fill("pages/queue.html",
                 "head", getHead("nav.queue", "queue", extraStyles),
                 "footer-section", getFooterSection());
@@ -604,27 +558,22 @@ public class PanelContent {
 
     // ============== SECURITY.HTML (FAIL2BAN) ==============
     public static String getSecurityHtml() {
-        String extraStyles = resource("pages/security-extra-styles.css");
-        // NOTE: Java does constant folding on adjacent text blocks -- this creates
-        // a SINGLE string literal in the constant pool. Limit: 65535 bytes UTF-8.
-        // We split into local variables so as not to exceed the limit:
-        String htmlPart1 = resource("pages/security-part1.html");
-        String htmlPart2 = fill("pages/security-part2.html",
+        String extraStyles = resource("pages/security.css");
+        return fill("pages/security.html",
+                "head", getHead("nav.security", "security", extraStyles),
                 "clamav-health-card", getClamavHealthCard(),
                 "jail-configuration-card", getJailConfigurationCard(),
                 "pf-comparison-card", resource("pages/pf-comparison-card.html"),
                 "footer-section", getFooterSection(),
                 "jail-configuration-js", getJailConfigurationJs(),
                 "security-jail", resource("pages/security-jail.js"),
-                "pf-comparison", resource("pages/pf-comparison.js"));
-        String jsPart2 = fill("pages/security-part2-2.html",
+                "pf-comparison", resource("pages/pf-comparison.js"),
                 "security-health", resource("pages/security-health.js"));
-        return getHead("nav.security", "security", extraStyles) + htmlPart1 + htmlPart2 + jsPart2;
     }
 
     // ============== STATISTICS.HTML ==============
     public static String getStatisticsHtml() {
-        String extraStyles = resource("pages/statistics-extra-styles.css");
+        String extraStyles = resource("pages/statistics.css");
         return fill("pages/statistics.html",
                 "head", getHead("nav.statistics", "statistics", extraStyles),
                 "footer-section", getFooterSection());
@@ -714,7 +663,7 @@ public class PanelContent {
         // On a phone five columns of words do not fit: in the roles table the icons
         // remain (screen readers read the text, the legend is below) and the role names
         // at the top of the columns go vertical.
-        String extraStyles = resource("pages/admins-extra-styles.css");
+        String extraStyles = resource("pages/admins.css");
         return fill("pages/admins.html",
                 "head", getHead("nav.admins", "admins", extraStyles),
                 "role-matrix", roleMatrix(),
@@ -723,7 +672,7 @@ public class PanelContent {
 
     // ============== RATELIMITS.HTML ==============
     public static String getRateLimitsHtml() {
-        String extraStyles = resource("pages/rate-limits-extra-styles.css");
+        String extraStyles = resource("pages/rate-limits.css");
         return fill("pages/rate-limits.html",
                 "head", getHead("nav.rateLimits", "ratelimits", extraStyles),
                 "footer-section", getFooterSection());
@@ -731,7 +680,7 @@ public class PanelContent {
 
     // ============== FIREWALL.HTML -- pf geo-firewall with country + CIDR whitelist ==============
     public static String getFirewallHtml() {
-        String extraStyles = resource("pages/firewall-extra-styles.css");
+        String extraStyles = resource("pages/firewall.css");
         return fill("pages/firewall.html",
                 "head", getHead("nav.firewall", "firewall", extraStyles),
                 "provider-firewall-card", resource("pages/provider-firewall-card.html"),
@@ -742,14 +691,14 @@ public class PanelContent {
                 "provider-firewall", resource("pages/provider-firewall.js"));
     }
 
-    /** JS of the /firewall page (extracted so as not to overflow the constant pool). */
+    /** JS of the /firewall page. */
     private static String getFirewallJs() {
         return resource("pages/firewall.js");
     }
 
     // ============== CLOUDFLARE.HTML -- Cloudflare account/API token management ==============
     public static String getCloudflareHtml() {
-        String extraStyles = resource("pages/cloudflare-extra-styles.css");
+        String extraStyles = resource("pages/cloudflare.css");
         return fill("pages/cloudflare.html",
                 "head", getHead("nav.cloudflare", "cloudflare", extraStyles),
                 "footer-section", getFooterSection());
@@ -757,21 +706,16 @@ public class PanelContent {
 
     // ============== PATHS.HTML -- Diagnostic page with all the paths used by the panel ==============
     public static String getPathsHtml() {
-        String extraStyles = resource("pages/paths-extra-styles.css");
+        String extraStyles = resource("pages/paths.css");
         return fill("pages/paths.html",
                 "head", getHead("nav.paths", "paths", extraStyles),
                 "footer-section", getFooterSection());
     }
 
     // ============== UPDATES AND PACKAGE PROTECTION ==============
-    /**
-     * /updates page. The JavaScript is in a separate method: a Java text block cannot
-     * exceed 65535 bytes in the constant pool, and a method call interrupts the
-     * constant concatenation that would make it overflow.
-     */
     /** The styles of the updates and diagnostics pages: the logs, the verdicts, the packages table. */
     private static String updatesStyles() {
-        return resource("pages/updates-styles.css");
+        return resource("pages/updates.css");
     }
 
     public static String getUpdatesHtml() {
@@ -797,41 +741,20 @@ public class PanelContent {
                 "updates-script", getUpdatesScript());
     }
 
+    /** The script of the updates and diagnostics pages: the updates' own, then the one of each card. */
     private static String getUpdatesScript() {
-        // Split into parts because a text literal cannot exceed 65535 bytes
-        // (limit of the .class format). Concatenating two literals is NOT enough: javac merges them
-        // into a single constant and the limit comes back. A method call is not a constant,
-        // so it interrupts the merging -- and that is why the parts are methods.
-        return resource("pages/upd-api.js") + getUpdatesScript1() + getUpdatesScript2() + getUpdatesScriptPackages() + resource("pages/branch.js")
-                + resource("pages/os-update.js") + resource("pages/guided.js") + resource("pages/update-center.js")
-                + resource("pages/diag-all.js") + resource("pages/panel-release.js");
+        return resource("pages/upd-api.js")
+                + fill("pages/updates.js",
+                        "standards-watch", resource("pages/standards-watch.js"),
+                        "web-diagnostics", resource("pages/web-diagnostics.js"),
+                        "service-users", resource("pages/service-users.js"),
+                        "cf-ranges", resource("pages/cf-ranges.js"))
+                + getUpdatesScriptPackages() + resource("pages/branch.js") + resource("pages/os-update.js") + resource("pages/guided.js")
+                + resource("pages/update-center.js") + resource("pages/diag-all.js") + resource("pages/panel-release.js");
     }
 
     /** The packages table and the update window of a package. */
     private static String getUpdatesScriptPackages() {
         return resource("pages/updates-script-packages.js");
     }
-
-    private static String getUpdatesScript1() {
-        return fill("pages/updates-script1.js",
-                "standards-watch", resource("pages/standards-watch.js"),
-                "web-diagnostics", resource("pages/web-diagnostics.js"),
-                "service-users", resource("pages/service-users.js"),
-                "cf-ranges", resource("pages/cf-ranges.js"),
-                "updates-script1b", getUpdatesScript1b());
-    }
-
-    private static String getUpdatesScript1b() {
-        return fill("pages/updates-script1b.js", "updates-script1bb", getUpdatesScript1bb());
-    }
-
-    private static String getUpdatesScript1bb() {
-        return resource("pages/updates-script1bb.js");
-    }
-
-    private static String getUpdatesScript2() {
-        return resource("pages/updates-script2.js");
-    }
-
-
 }

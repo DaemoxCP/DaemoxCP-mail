@@ -1,3 +1,114 @@
+{{part:head}}    <input type="hidden" id="csrf_token" value="{{CSRF_TOKEN}}">
+    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="fas fa-shield-alt me-2" aria-hidden="true"></i>{{t:sec.title}}</h2>
+                <div>
+                    <span class="badge bg-secondary me-2" id="statusBadge">{{t:sec.checkingBadge}}</span>
+                    <button class="btn btn-outline-primary btn-sm" data-on-click="loadStatus()">
+                        <i class="fas fa-sync" aria-hidden="true"></i> {{t:common.refresh}}
+                    </button>
+                </div>
+            </div>
+
+            <!-- Setup Wizard / Health Check -->
+            <div class="card mb-4 border-primary">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-stethoscope me-2" aria-hidden="true"></i><strong>{{t:sec.f2bState}}</strong> <small class="ms-2" id="fhcOverallStatus"></small></span>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button class="btn btn-sm btn-warning d-none" id="btnFixAll" data-on-click="runFhcFixAll()">
+                            <i class="fas fa-magic me-1" aria-hidden="true"></i>{{t:sec.fixAll}}
+                        </button>
+                        <button class="btn btn-sm btn-outline-light" data-on-click="reloadFail2banFromPanel()" title="{{t:sec.reloadHint}}">
+                            <i class="fas fa-sync-alt me-1" aria-hidden="true"></i>{{t:sec.reloadConfig}}
+                        </button>
+                        <button class="btn btn-sm btn-danger" data-on-click="restartFail2banFromPanel()" title="{{t:sec.restartHint}}">
+                            <i class="fas fa-power-off me-1" aria-hidden="true"></i>{{t:sec.restartF2b}}
+                        </button>
+                        <button class="btn btn-sm btn-light" data-on-click="loadFail2banHealth()">
+                            <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:dns.tzRecheck}}
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body" id="fhcContainer">
+                    <p class="text-muted mb-0"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:sec.diagnosing}}</p>
+                </div>
+                <div class="card-body border-top d-none" id="fhcFixAllReport">
+                    <h6 class="mb-2"><i class="fas fa-list-check me-1" aria-hidden="true"></i>{{t:sec.fixReport}}</h6>
+                    <div id="fhcFixAllSteps"></div>
+                </div>
+            </div>
+
+            <!-- Fail2ban Live Jail status (output of fail2ban-client get/status) -->
+            <div class="card mb-4 border-secondary">
+                <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-microscope me-2" aria-hidden="true"></i><strong>{{t:sec.liveTitle}}</strong> <small class="ms-2 text-white-50">{{t:sec.liveHint}}</small></span>
+                    <button class="btn btn-sm btn-light" data-on-click="loadJailLiveState()">
+                        <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:common.refresh}}
+                    </button>
+                </div>
+                <div class="card-body p-2" id="jailLiveBody">
+                    <p class="text-muted small mb-0 p-2"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:common.loading}}</p>
+                </div>
+            </div>
+
+            <!-- Postfix Aliases Health / Auto-fix -->
+            <div class="card mb-4 border-info">
+                <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-at me-2" aria-hidden="true"></i><strong>{{t:sec.paliasTitle}}</strong> <small class="ms-2" id="paliasOverallBadge"></small></span>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-warning d-none" id="paliasFixBtn" data-on-click="paliasFix()">
+                            <i class="fas fa-magic me-1" aria-hidden="true"></i>{{t:sec.fix}}
+                        </button>
+                        <button class="btn btn-sm btn-light" data-on-click="paliasLoad()">
+                            <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:dns.tzRecheck}}
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body" id="paliasBody">
+                    <p class="text-muted mb-0"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:common.loading}}</p>
+                </div>
+                <div class="card-body border-top">
+                    <h6 class="mb-2"><i class="fas fa-share me-1" aria-hidden="true"></i>{{t:sec.rootFwd}}</h6>
+                    <p class="small text-muted mb-2">{{t:sec.rootFwdHint.html}}</p>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text">root →</span>
+                        <input type="text" class="form-control" id="paliasRootForward" aria-label="{{t:sec.rootFwd}}" placeholder="{{t:sec.rootFwdPh}}">
+                        <button class="btn btn-info" type="button" data-on-click="paliasSetRootForward()"><i class="fas fa-save me-1" aria-hidden="true"></i>{{t:sec.saveFwd}}</button>
+                    </div>
+                    <div id="paliasLog" class="mt-2 small"></div>
+                </div>
+            </div>
+
+            <!-- Unbound (resolver DNS locale) Health Check -->
+            <div class="card mb-4 border-info">
+                <div class="card-header bg-info text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span><i class="fas fa-network-wired me-2" aria-hidden="true"></i><strong>{{t:sec.unbound}}</strong> <small class="ms-2" id="ubOverallStatus"></small></span>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-light" id="btnUbTestQuery" data-on-click="runUbTestQuery()" title="{{t:sec.testQueryHint}}">
+                            <i class="fas fa-vial me-1" aria-hidden="true"></i>{{t:sec.testQuery}}
+                        </button>
+                        <button class="btn btn-sm btn-warning d-none" id="btnUbFixAll" data-on-click="runUbFixAll()">
+                            <i class="fas fa-magic me-1" aria-hidden="true"></i>{{t:sec.fixAll}}
+                        </button>
+                        <button class="btn btn-sm btn-light" data-on-click="loadUnboundHealth()">
+                            <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:dns.tzRecheck}}
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body" id="ubContainer">
+                    <p class="text-muted mb-0"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:sec.diagnosing}}</p>
+                </div>
+                <div class="card-body border-top d-none" id="ubTestResult">
+                    <h6 class="mb-2"><i class="fas fa-vial me-1" aria-hidden="true"></i>{{t:sec.testQueryResult}}</h6>
+                    <pre id="ubTestBody" class="small mb-0" data-style="white-space:pre-wrap"></pre>
+                </div>
+                <div class="card-body border-top d-none" id="ubFixAllReport">
+                    <h6 class="mb-2"><i class="fas fa-list-check me-1" aria-hidden="true"></i>{{t:sec.fixReport}}</h6>
+                    <div id="ubFixAllSteps"></div>
+                </div>
+            </div>
+
 {{part:clamav-health-card}}
             <!-- Status Cards -->
             <div class="row mb-4">
@@ -396,4 +507,6 @@
             });
         }
 
-{{part:jail-configuration-js}}{{part:security-jail}}{{part:pf-comparison}}
+{{part:jail-configuration-js}}{{part:security-jail}}{{part:pf-comparison}}{{part:security-health}}    </script>
+</body>
+</html>
