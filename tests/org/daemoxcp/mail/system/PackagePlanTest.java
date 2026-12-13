@@ -398,7 +398,7 @@ public class PackagePlanTest {
                 "mysql84-client", "mysql84-server", "postfix-mysql");
 
         p = PackagePlan.planFor(List.of("postfix-mysql"), mysqlProtected, x -> null,
-                UpdateManager::installedFamilyTwin);
+                PackageFamilies::installedFamilyTwin);
         real("family: the plan is measured", p.optBoolean("measured"));
         real("family: it unlocks the protected twin too",
             p.getJSONArray("unlockedPackages").toList().contains("mysql84-client"));
@@ -414,16 +414,16 @@ public class PackagePlanTest {
 
         // The name's skeleton: two conditions, because a single one gets it wrong.
         real("skeleton: the digits become #",
-            "mysql#-client".equals(UpdateManager.nameSkeleton("mysql84-client"))
-            && "mysql#-client".equals(UpdateManager.nameSkeleton("mysql97-client")));
+            "mysql#-client".equals(PackageFamilies.nameSkeleton("mysql84-client"))
+            && "mysql#-client".equals(PackageFamilies.nameSkeleton("mysql97-client")));
         real("skeleton: the server is NOT the same place as the client",
-            !UpdateManager.nameSkeleton("mysql84-server").equals(UpdateManager.nameSkeleton("mysql97-client")));
+            !PackageFamilies.nameSkeleton("mysql84-server").equals(PackageFamilies.nameSkeleton("mysql97-client")));
         real("twin: mysql84-server is not mysql97-client's twin",
-            "mysql84-client".equals(UpdateManager.installedFamilyTwin("mysql97-client")));
+            "mysql84-client".equals(PackageFamilies.installedFamilyTwin("mysql97-client")));
         real("twin: python312 has no twins, it is not a declared family",
-            UpdateManager.installedFamilyTwin("python313") == null);
+            PackageFamilies.installedFamilyTwin("python313") == null);
         real("twin: a name that does not pass the filter queries nothing",
-            UpdateManager.installedFamilyTwin("mysql97-client; rm -rf /") == null);
+            PackageFamilies.installedFamilyTwin("mysql97-client; rm -rf /") == null);
 
         JSONObject s = PackagePlan.simulate(List.of("ka fka"), List.of("kafka"));
         real("simulation: a name with a space does not reach the shell", !s.optBoolean("success"));
@@ -441,7 +441,7 @@ public class PackagePlanTest {
         Set<String> protectedNames = Set.of("kafka", "openjdk21", "nginx",
                 "mysql84-client", "mysql84-server", "postfix-mysql");
         JSONObject p = PackagePlan.planFor(List.of("postfix-mysql"), protectedNames, x -> null,
-                UpdateManager::installedFamilyTwin);
+                PackageFamilies::installedFamilyTwin);
         real("new catalog: the twin is NOT unlocked", p.getJSONArray("familyUnlocked").isEmpty()
             && !p.getJSONArray("unlockedPackages").toList().contains("mysql84-client"));
         real("new catalog: there is a blocker", p.getJSONArray("blockers").length() == 1);
@@ -464,7 +464,7 @@ public class PackagePlanTest {
         if (System.getenv("FAKE_DB") == null) { real("FAKE_DB set", false); return; }
         Set<String> protectedNames = Set.of("kafka", "openjdk21", "nginx", "postfix-mysql");
         JSONObject p = PackagePlan.planFor(List.of("postfix-mysql"), protectedNames, x -> null,
-                UpdateManager::installedFamilyTwin);
+                PackageFamilies::installedFamilyTwin);
         real("real conflict: nothing is unlocked", p.getJSONArray("familyUnlocked").isEmpty());
         real("real conflict: there is a blocker", p.getJSONArray("blockers").length() == 1);
         String reason = p.getJSONArray("blockers").length() == 1

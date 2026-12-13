@@ -424,7 +424,7 @@ public class Main {
         // until a later update takes away a piece of the mail stack.
         // The recovery must happen here, at startup, before the panel is usable again.
         try {
-            String restore = org.daemoxcp.mail.system.UpdateManager.restoreLocksAfterCrash();
+            String restore = org.daemoxcp.mail.system.LockRecovery.restoreLocksAfterCrash();
             if (!restore.isEmpty()) System.out.println(restore);
         } catch (Exception e) {
             System.out.println("Restoring package locks failed: " + e.getMessage());
@@ -562,7 +562,7 @@ public class Main {
             // The message shared with the panel, in the console language.
             org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
             String created;
-            try { created = org.daemoxcp.mail.system.UpdateManager.createRunSh(); }
+            try { created = org.daemoxcp.mail.system.JavaUpdate.createRunSh(); }
             finally { org.daemoxcp.mail.i18n.I18n.clearCurrent(); }
             if (!created.isEmpty()) System.out.println(created);
         } catch (Exception e) {
@@ -1389,12 +1389,12 @@ public class Main {
                 server.start();
                 // The watchdog of package jobs that died halfway while the service is running
                 // (UpdateManager.startInterruptionWatch): before, only the startup took care of it.
-                org.daemoxcp.mail.system.UpdateManager.startInterruptionWatch();
+                org.daemoxcp.mail.system.LockRecovery.startInterruptionWatch();
 
                 // The lock rule: the mail stack packages stay locked,
                 // except those unlocked on purpose by an administrator.
                 try {
-                    String policy = org.daemoxcp.mail.system.UpdateManager.applyLockPolicy();
+                    String policy = org.daemoxcp.mail.system.PackageLocks.applyLockPolicy();
                     if (!policy.isEmpty()) System.out.println(policy);
                 } catch (Exception e) {
                     System.out.println("Applying the package lock rule failed: " + e.getMessage());

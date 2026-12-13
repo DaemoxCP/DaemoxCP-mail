@@ -79,21 +79,21 @@ public class LegacyNamesTest {
         check("a section that is not there is empty, not an error", LegacyNames.pairs("does-not-exist").isEmpty());
 
         System.out.println("\n== Who uses it ==");
-        String oldBe = LegacyNames.oldNamesOf("bootEnvironmentPrefix", UpdateManager.BE_PREFIX).get(0);
+        String oldBe = LegacyNames.oldNamesOf("bootEnvironmentPrefix", BootEnvironments.BE_PREFIX).get(0);
         check("a boot environment with the old prefix still belongs to the panel",
-                UpdateManager.panelBootEnvironment(oldBe + "151-20261020-101010")
-                        && UpdateManager.panelBootEnvironment(UpdateManager.BE_PREFIX + "151-20261030-101010")
-                        && !UpdateManager.panelBootEnvironment("15.1-RELEASE_2026-10-30_101010")
-                        && !UpdateManager.panelBootEnvironment("default"));
+                BootEnvironments.panelBootEnvironment(oldBe + "151-20261020-101010")
+                        && BootEnvironments.panelBootEnvironment(BootEnvironments.BE_PREFIX + "151-20261030-101010")
+                        && !BootEnvironments.panelBootEnvironment("15.1-RELEASE_2026-10-30_101010")
+                        && !BootEnvironments.panelBootEnvironment("default"));
         String list = "default\tNR\t/\t2G\t2026-10-01 10:00\n"
-                + UpdateManager.BE_PREFIX + "151-20261030-101010\t-\t-\t1G\t2026-10-30 10:10\n"
+                + BootEnvironments.BE_PREFIX + "151-20261030-101010\t-\t-\t1G\t2026-10-30 10:10\n"
                 + oldBe + "151-20261020-101010\t-\t-\t1G\t2026-10-20 10:10\n";
         check("the most recent way back is the one with today's prefix, even if it comes first in the list",
-                (UpdateManager.BE_PREFIX + "151-20261030-101010").equals(UpdateManager.lastPanelBootEnvironment(list)));
+                (BootEnvironments.BE_PREFIX + "151-20261030-101010").equals(BootEnvironments.lastPanelBootEnvironment(list)));
         check("  and without it, the last one with the old prefix",
-                (oldBe + "151-20261020-101010").equals(UpdateManager.lastPanelBootEnvironment(
+                (oldBe + "151-20261020-101010").equals(BootEnvironments.lastPanelBootEnvironment(
                         "default\tNR\t/\t2G\t2026-10-01 10:00\n" + oldBe + "151-20261020-101010\t-\t-\t1G\t2026-10-20 10:10\n")));
-        String cat = UpdateManager.inventoryCat("/var/db/daemoxcp-mail/system/x", "services.txt");
+        String cat = VersionJump.inventoryCat("/var/db/daemoxcp-mail/system/x", "services.txt");
         check("the inventory is read with today's name and then with the old one: " + cat,
                 cat.startsWith("cat /var/db/daemoxcp-mail/system/x/services.txt 2>/dev/null || cat /var/db/daemoxcp-mail/system/x/")
                         && cat.contains(LegacyNames.oldNamesOf("inventoryFiles", "services.txt").get(0)));
@@ -114,10 +114,10 @@ public class LegacyNamesTest {
         check("  but only in the comments: a line that is not a comment stays as it was",
                 PanelMarker.current("x = " + oldSignatures.get(0) + "\n", PanelMarker.SIGNATURE).contains(oldSignatures.get(0)));
         check("the locks note and the branch file have today's signature",
-                UpdateManager.lockNoteText(List.of("nginx"), "2026-10-30T01:00:00Z").startsWith("# " + PanelMarker.WRITTEN)
+                PackageLocks.lockNoteText(List.of("nginx"), "2026-10-30T01:00:00Z").startsWith("# " + PanelMarker.WRITTEN)
                         && PkgBranch.MARK.equals("# " + PanelMarker.WRITTEN));
         String dovecotOld = LegacyNames.oldNamesOf(PanelMarker.DOVECOT, org.daemoxcp.mail.scripts.DovecotConfig.SIGNATURE).get(0);
-        String options = UpdateManager.dovecotSignatureOptions();
+        String options = PackageMaintenance.dovecotSignatureOptions();
         check("maintenance looks in dovecot.conf for today's signature and the old one: " + options,
                 options.contains("-e '" + org.daemoxcp.mail.scripts.DovecotConfig.SIGNATURE + "'") && options.contains("-e '" + dovecotOld + "'"));
         check("the Dovecot generator writes today's signature, in both versions",

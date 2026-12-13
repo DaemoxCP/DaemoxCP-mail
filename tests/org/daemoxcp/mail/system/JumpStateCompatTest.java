@@ -38,7 +38,7 @@ public class JumpStateCompatTest {
         check("  and the test file really is in the old format",
               !oldState.has("phase") && !oldState.has("target") && !step.has("round"));
 
-        JSONObject st = UpdateManager.upgradeOldJumpState(new JSONObject(oldState.toString()));
+        JSONObject st = VersionJump.upgradeOldJumpState(new JSONObject(oldState.toString()));
         check("the phase reads with the new name", "awaiting-restart".equals(st.optString("phase")));
         check("  and the old key does not stay", !st.has(old("jumpKeys", "phase")));
         check("the target version", "15.1-RELEASE".equals(st.optString("target")));
@@ -53,11 +53,11 @@ public class JumpStateCompatTest {
         // Every old phase reads with its name of today.
         boolean phases = true;
         for (String[] p : LegacyNames.pairs("jumpPhases"))
-            phases &= p[1].equals(UpdateManager.upgradeOldJumpState(new JSONObject().put("phase", p[0])).optString("phase"));
+            phases &= p[1].equals(VersionJump.upgradeOldJumpState(new JSONObject().put("phase", p[0])).optString("phase"));
         check("all " + LegacyNames.pairs("jumpPhases").size() + " old phases", phases);
 
         // The "asks" values written before 29/10/2026, also under the old key.
-        JSONObject asks = UpdateManager.upgradeOldJumpState(new JSONObject()
+        JSONObject asks = VersionJump.upgradeOldJumpState(new JSONObject()
                 .put("phase", "awaiting-restart").put("steps", new org.json.JSONArray()
                         .put(new JSONObject().put("round", 1).put("code", 0).put("asks", old("jumpAsks", "again")))
                         .put(new JSONObject().put("round", 2).put("code", 0).put(old("jumpStepKeys", "asks"), old("jumpAsks", "rebuild")))
@@ -70,10 +70,10 @@ public class JumpStateCompatTest {
 
         // A file that is already new does not change
         JSONObject fresh = new JSONObject().put("phase", "finished").put("target", "15.1-RELEASE");
-        check("a file that is already new stays as it is", UpdateManager.upgradeOldJumpState(new JSONObject(fresh.toString())).similar(fresh));
+        check("a file that is already new stays as it is", VersionJump.upgradeOldJumpState(new JSONObject(fresh.toString())).similar(fresh));
 
         // If both are there, the new one wins
-        JSONObject both = UpdateManager.upgradeOldJumpState(new JSONObject()
+        JSONObject both = VersionJump.upgradeOldJumpState(new JSONObject()
                 .put(old("jumpKeys", "phase"), "error").put("phase", "finished"));
         check("with both keys the new one wins", "finished".equals(both.optString("phase")));
 

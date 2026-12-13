@@ -105,7 +105,7 @@ public final class EnglishComments {
         try {
             Set<Path> files = new LinkedHashSet<>(PanelMarker.serviceFiles(MORE_FILES, MORE_FOLDERS));
             files.addAll(CommentRepair.files());
-            String jar = UpdateManager.jarPath();
+            String jar = JavaUpdate.jarPath();
             if (!jar.isEmpty()) {
                 Path parent = Path.of(jar).toAbsolutePath().getParent();
                 if (parent != null) files.add(parent.resolve("run.sh"));

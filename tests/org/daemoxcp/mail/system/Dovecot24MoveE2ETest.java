@@ -52,7 +52,7 @@ public class Dovecot24MoveE2ETest {
         if (!ok("pkg info -e dovecot-mysql")) { System.out.println("Dovecot 2.3 (dovecot-mysql) is needed."); System.exit(2); }
 
         System.out.println("== The checks and the plan ==");
-        JSONObject pf = UpdateManager.dovecot24Preflight();
+        JSONObject pf = Dovecot24Move.dovecot24Preflight();
         JSONArray checks = pf.optJSONArray("checks");
         for (int i = 0; checks != null && i < checks.length(); i++) {
             JSONObject c = checks.getJSONObject(i);
@@ -65,10 +65,10 @@ public class Dovecot24MoveE2ETest {
         Set<String> lockedBefore = locked();
 
         System.out.println("\n== The move, with a problem after the tests on 2.4 ==");
-        UpdateManager.dovecot24ProblemsForTest = () -> List.of("Problem added by Dovecot24MoveE2ETest.");
-        JSONObject started = UpdateManager.startDovecot24Move(pf.optString("signature"));
+        Dovecot24Move.dovecot24ProblemsForTest = () -> List.of("Problem added by Dovecot24MoveE2ETest.");
+        JSONObject started = Dovecot24Move.startDovecot24Move(pf.optString("signature"));
         JSONObject job = waitJob(started.optString("jobId"));
-        UpdateManager.dovecot24ProblemsForTest = null;
+        Dovecot24Move.dovecot24ProblemsForTest = null;
         String log = job == null ? "" : job.optString("consoleLog");
         Files.writeString(Path.of("/var/tmp/dovecot24-move-back.log"), log);
         for (String l : log.split("\n"))

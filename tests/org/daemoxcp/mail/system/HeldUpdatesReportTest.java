@@ -43,7 +43,7 @@ public class HeldUpdatesReportTest {
         catalog.put("redis", "8.11.0");
         catalog.put("libzip", "1.12.1");                     // not part of the stack: not relevant
 
-        JSONObject c = UpdateManager.countUpdates(lines, catalog);
+        JSONObject c = UpdatesReport.countUpdates(lines, catalog);
         check("it counts the stack's packages", c.getInt("totals") == 5);
         check("it counts the protected ones", c.getInt("protectedNames") == 3);
         check("it counts the available updates", c.getInt("withUpdate") == 3);
@@ -55,12 +55,12 @@ public class HeldUpdatesReportTest {
                 || list.contains("redis 8.10.2 -> 8.11.0,"));
 
         // Same version in the catalog: it is not an update.
-        JSONObject same = UpdateManager.countUpdates(
+        JSONObject same = UpdatesReport.countUpdates(
                 new JSONArray().put(line("redis", "8.10.2", false)), Map.of("redis", "8.10.2"));
         check("the same version is not an update", same.getInt("withUpdate") == 0);
 
         // Empty catalog (pkg version did not answer): zero, and zero protected ones held back.
-        JSONObject empty = UpdateManager.countUpdates(lines, Map.of());
+        JSONObject empty = UpdatesReport.countUpdates(lines, Map.of());
         check("without a catalog nothing is made up",
              empty.getInt("withUpdate") == 0 && empty.getInt("heldBack") == 0);
         check("but the packages are counted all the same", empty.getInt("totals") == 5);
@@ -70,7 +70,7 @@ public class HeldUpdatesReportTest {
         JSONArray oldKeys = new JSONArray().put(new JSONObject()
                 .put("name", "nginx").put("current", "1.30.5_2,3").put("available", "1.30.6,3")
                 .put("locked", true));
-        JSONObject old = UpdateManager.countUpdates(oldKeys, catalog);
+        JSONObject old = UpdatesReport.countUpdates(oldKeys, catalog);
         check("a row without the 'version' key cannot tell the installed version",
              old.getJSONArray("toUpdate").getString(0).startsWith("nginx  -> "));
 
@@ -79,7 +79,7 @@ public class HeldUpdatesReportTest {
             skip("the real keys of packagesStatus: pkg is not on this machine");
             skip("the agreement between the report and lockedUpdates: pkg is not on this machine");
         } else {
-            JSONObject st = UpdateManager.packagesStatus();
+            JSONObject st = PackageOverview.packagesStatus();
             JSONArray real = st.optJSONArray("packages");
             if (real == null || real.length() == 0) {
                 skip("the real keys of packagesStatus: no stack package installed");
@@ -93,8 +93,8 @@ public class HeldUpdatesReportTest {
                      !r0.has("available"));
 
                 // ===== 3. The agreement with the other way =====
-                JSONArray heldBackElsewhere = UpdateManager.lockedUpdates();
-                JSONObject report = UpdateManager.reportData(false);
+                JSONArray heldBackElsewhere = PackageOverview.lockedUpdates();
+                JSONObject report = UpdatesReport.reportData(false);
                 int fromReport = report.optInt("heldBackPackages", -1);
                 if (heldBackElsewhere.length() == 0) {
                     skip("the agreement between the report and lockedUpdates: on this machine no"

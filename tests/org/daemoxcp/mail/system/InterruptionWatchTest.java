@@ -54,19 +54,19 @@ public class InterruptionWatchTest {
         PackageRecovery.notice = d.resolve("package-job-interrupted.json");
         try {
             System.out.println("== No list ==");
-            check("nothing to do", UpdateManager.watchOnce().isEmpty());
+            check("nothing to do", LockRecovery.watchOnce().isEmpty());
 
             System.out.println("\n== The list left on purpose by the JVM update ==");
             clearList();
             writeList(deadPid(), true, "java-update");
-            check("it does not touch it (the restart it makes closes it)", UpdateManager.watchOnce().isEmpty() && PackageQueue.statePresent());
+            check("it does not touch it (the restart it makes closes it)", LockRecovery.watchOnce().isEmpty() && PackageQueue.statePresent());
             check("and it writes no notice", !Files.exists(PackageRecovery.notice));
 
             System.out.println("\n== Whoever wrote the list is still working (another process) ==");
             Process alive = new ProcessBuilder("sleep", "60").start();
             clearList();
             writeList(alive.pid(), false, InstallLocks.REINSTALL_TURN_PREFIX + "1");
-            check("it does not touch it", UpdateManager.watchOnce().isEmpty() && PackageQueue.statePresent() && !Files.exists(PackageRecovery.notice));
+            check("it does not touch it", LockRecovery.watchOnce().isEmpty() && PackageQueue.statePresent() && !Files.exists(PackageRecovery.notice));
             alive.destroyForcibly();
             alive.waitFor();
 
@@ -74,7 +74,7 @@ public class InterruptionWatchTest {
             clearList();
             check("this process takes the turn", PackageQueue.take("test-here", "test job") == null);
             writeList(ProcessHandle.current().pid(), false, "test-here");
-            check("it does not touch it", UpdateManager.watchOnce().isEmpty() && PackageQueue.statePresent());
+            check("it does not touch it", LockRecovery.watchOnce().isEmpty() && PackageQueue.statePresent());
             PackageQueue.release("test-here");
 
             System.out.println("\n== Whoever wrote it is dead, but another process holds the turn ==");
@@ -89,7 +89,7 @@ public class InterruptionWatchTest {
             while ((line = out.readLine()) != null) { if (line.contains("HELD")) { held = true; break; } }
             check("the other process holds the turn", held);
             writeList(deadPid(), false, InstallLocks.REINSTALL_TURN_PREFIX + "2");
-            String r = UpdateManager.watchOnce();
+            String r = LockRecovery.watchOnce();
             check("the recovery touches nothing and says why", r.contains("another panel process holds the package turn")
                     && PackageQueue.statePresent() && !Files.exists(PackageRecovery.notice));
             holder.getOutputStream().close();

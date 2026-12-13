@@ -113,7 +113,7 @@ public class PostfixMapsJobsE2ETest {
             if (verifySet.isEmpty()) sh("postconf -X address_verify_map"); else sh("postconf -e '" + verifySet + "'");
             sh("rm -f " + SOURCE + " " + SOURCE + ".lmdb " + CACHE + ".lmdb " + CACHE + ".lmdb-lock");
             sh("postfix reload");
-            UpdateManager.refreshLockTrace();
+            PackageLocks.refreshLockTrace();
             check("at the end: the same boot environments as before",
                     sh("bectl list -H 2>/dev/null | cut -f1 | sort").equals(bootEnvironmentsBefore));
             check("at the end: the same packages as before, at the same versions",
@@ -186,9 +186,9 @@ public class PostfixMapsJobsE2ETest {
         System.out.println("     reason: " + reason);
         check(label + "and the reason names the map without text", reason.contains(SOURCE));
         JSONObject start = switch (flow) {
-            case "guided" -> UpdateManager.startGuidedUpdate(FAKE, pv.optString("signature"));
-            case "unprotected" -> UpdateManager.startUnlockedPackagesUpdate(pv.optString("signature"));
-            default -> UpdateManager.startMaintenance(pv.optString("signature"));
+            case "guided" -> GuidedUpdate.startGuidedUpdate(FAKE, pv.optString("signature"));
+            case "unprotected" -> PackageMaintenance.startUnlockedPackagesUpdate(pv.optString("signature"));
+            default -> PackageMaintenance.startMaintenance(pv.optString("signature"));
         };
         String id = start.optString("jobId");
         long deadline = System.currentTimeMillis() + 600_000;
@@ -258,7 +258,7 @@ public class PostfixMapsJobsE2ETest {
         System.out.println("     reason: " + m);
         check("only in the db, predicted: the card does not let it start", !pv.optBoolean("canProceed"));
         check("only in the db, predicted: and the reason names the map", m.contains(SOURCE));
-        JSONObject start = UpdateManager.startGuidedUpdate(FAKE, pv.optString("signature"));
+        JSONObject start = GuidedUpdate.startGuidedUpdate(FAKE, pv.optString("signature"));
         String id = start.optString("jobId");
         long deadline = System.currentTimeMillis() + 600_000;
         while (!id.isEmpty() && PackageQueue.holder() != null && System.currentTimeMillis() < deadline) Thread.sleep(1000);
@@ -296,9 +296,9 @@ public class PostfixMapsJobsE2ETest {
 
     static JSONObject preview(String flow) {
         return switch (flow) {
-            case "guided" -> UpdateManager.packagePreflight(FAKE);
-            case "unprotected" -> UpdateManager.updatesStatus();
-            default -> UpdateManager.maintenancePreview();
+            case "guided" -> GuidedUpdate.packagePreflight(FAKE);
+            case "unprotected" -> PackageOverview.updatesStatus();
+            default -> PackageOverview.maintenancePreview();
         };
     }
 
@@ -320,9 +320,9 @@ public class PostfixMapsJobsE2ETest {
         }
         String signature = pv.optString("signature");
         JSONObject start = switch (flow) {
-            case "guided" -> UpdateManager.startGuidedUpdate(FAKE, signature);
-            case "unprotected" -> UpdateManager.startUnlockedPackagesUpdate(signature);
-            default -> UpdateManager.startMaintenance(signature);
+            case "guided" -> GuidedUpdate.startGuidedUpdate(FAKE, signature);
+            case "unprotected" -> PackageMaintenance.startUnlockedPackagesUpdate(signature);
+            default -> PackageMaintenance.startMaintenance(signature);
         };
         String id = start.optString("jobId");
         if (id.isEmpty()) { check(flow + ": the job starts (" + start + ")", false); return null; }

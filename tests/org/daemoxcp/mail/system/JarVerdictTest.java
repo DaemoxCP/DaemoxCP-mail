@@ -31,7 +31,7 @@ public class JarVerdictTest {
 
     public static void main(String[] args) throws Exception {
         Path root = Path.of(args.length > 0 ? args[0] : ".");
-        String src = Files.readString(root.resolve("src/main/java/org/daemoxcp/mail/system/UpdateManager.java"));
+        String src = Files.readString(root.resolve("src/main/java/org/daemoxcp/mail/system/PanelUsage.java"));
 
         // The verdicts panelUsage produces: the strings assigned to "verdict" in its body.
         int from = src.indexOf("static JSONObject panelUsage(");
@@ -47,10 +47,10 @@ public class JarVerdictTest {
 
         for (String v : produced)
             check((ACCEPTED.contains(v) ? "lets it proceed " : "stops ") + v,
-                    UpdateManager.removableByJarVerdict(v) == ACCEPTED.contains(v));
+                    PackageRemoval.removableByJarVerdict(v) == ACCEPTED.contains(v));
         check("each of those that let it proceed comes from panelUsage", produced.containsAll(ACCEPTED));
-        check("an empty or unknown verdict stops", !UpdateManager.removableByJarVerdict("")
-                && !UpdateManager.removableByJarVerdict(null) && !UpdateManager.removableByJarVerdict("absent"));
+        check("an empty or unknown verdict stops", !PackageRemoval.removableByJarVerdict("")
+                && !PackageRemoval.removableByJarVerdict(null) && !PackageRemoval.removableByJarVerdict("absent"));
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         if (failed > 0) System.exit(1);

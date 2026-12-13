@@ -130,12 +130,22 @@ public class ErrorTextTest {
             if (!l.contains("getMessage()") || l.contains("LOGGER") || l.contains("System.") || l.contains(".append(")) continue;
             if (l.contains(".put(") || l.contains("sendJsonError(")) bare.add("SSLMailServer:" + (i + 1));
         }
-        String[] updates = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/system/UpdateManager.java")).split("\n");
-        for (int i = 0; i < updates.length; i++) {
-            String l = updates[i];
-            if (l.contains("getMessage()") && l.contains("\"success\"")) bare.add("UpdateManager:" + (i + 1));
-            if (l.contains("getMessage()") && i > 0 && updates[i - 1].contains("\"success\", false") && l.contains(".put(\""))
-                bare.add("UpdateManager:" + (i + 1));
+        // The jobs' answers: UpdateManager and, since its split (CLASS-SPLIT.md stage 1), the classes that came out of it,
+        // so every class of system wherever the code goes
+        List<Path> system;
+        try (var files = Files.list(Path.of("src/main/java/org/daemoxcp/mail/system"))) {
+            system = files.filter(f -> f.toString().endsWith(".java")).sorted().toList();
+        }
+        check("the system classes read (" + system.size() + ")", system.size() > 33);
+        for (Path f : system) {
+            String[] lines = Files.readString(f).split("\n");
+            String name = f.getFileName().toString().replace(".java", "");
+            for (int i = 0; i < lines.length; i++) {
+                String l = lines[i];
+                if (l.contains("getMessage()") && l.contains("\"success\"")) bare.add(name + ":" + (i + 1));
+                if (l.contains("getMessage()") && i > 0 && lines[i - 1].contains("\"success\", false") && l.contains(".put(\""))
+                    bare.add(name + ":" + (i + 1));
+            }
         }
         check("no route answer puts getMessage() by itself " + bare, bare.isEmpty());
 

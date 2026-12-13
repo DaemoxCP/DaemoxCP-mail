@@ -195,7 +195,7 @@ public final class InstallLocks {
             LOGGER.log(Level.WARNING, "Locking the packages again failed", e);
             return I18n.tr("server.reinstall.relockUnknown", java.util.Map.of("file", String.valueOf(PackageQueue.list)));
         } finally {
-            if (refreshTrace) UpdateManager.refreshLockTrace();
+            if (refreshTrace) PackageLocks.refreshLockTrace();
             PackageQueue.release(held.turnId);
         }
     }

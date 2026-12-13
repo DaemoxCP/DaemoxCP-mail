@@ -179,7 +179,7 @@ public class ReinstallJobTest {
             // The ways back made by the test reinstallations.
             for (String n : sh("bectl list -H | cut -f1").split("\n"))
                 if (PackageWayBack.REINSTALL_OWN.matcher(n.trim()).matches()) PackageWayBack.destroy(n.trim());
-            if (PackageQueue.statePresent()) UpdateManager.restoreLocksAfterCrash();
+            if (PackageQueue.statePresent()) LockRecovery.restoreLocksAfterCrash();
             removeTree(base);
         }
         check("at the end: the same boot environments and the same protected packages",
@@ -197,7 +197,7 @@ public class ReinstallJobTest {
             // No outcome: the test goes on with the others, without reading a log it cannot find.
             check(name + ": the reinstallation's log is found", false);
             waitGone(job);
-            if (PackageQueue.statePresent()) UpdateManager.restoreLocksAfterCrash();
+            if (PackageQueue.statePresent()) LockRecovery.restoreLocksAfterCrash();
             Files.deleteIfExists(panel.resolve("script-done"));
             return;
         }
@@ -319,9 +319,9 @@ public class ReinstallJobTest {
             }
             case "service-watch" -> {
                 // The guardian of the --web service, with a 3-second round instead of 60.
-                UpdateManager.watchSeconds = 3;
+                LockRecovery.watchSeconds = 3;
                 PackageRecovery.notice = Path.of(a[2]);
-                UpdateManager.startInterruptionWatch();
+                LockRecovery.startInterruptionWatch();
                 System.out.println("WATCHING");
                 System.out.flush();
                 System.in.read();

@@ -56,7 +56,7 @@ public class JavaUpdateScriptTest {
         System.out.println("== the script as text, in English and in Italian ==");
         for (String lang : List.of("en", "it")) {
             I18n.setCurrent(lang);
-            String s = UpdateManager.javaUpdateScript(plan(root.resolve("static-" + lang), "service", 1234, 2096, "daemoxcp_mail", "/x/web-supervisor.pid"));
+            String s = JavaUpdate.javaUpdateScript(plan(root.resolve("static-" + lang), "service", 1234, 2096, "daemoxcp_mail", "/x/web-supervisor.pid"));
             I18n.setCurrent("en");
             Path f = root.resolve("static-" + lang + ".sh");
             Files.writeString(f, s);
@@ -92,12 +92,12 @@ public class JavaUpdateScriptTest {
         UpdateManager.rcScript = rc.toString();
         UpdateManager.rcPidfile = pidfile.toString();
         try {
-            check("no rc script: no", !UpdateManager.startedByService(4242));
+            check("no rc script: no", !JavaUpdate.startedByService(4242));
             Files.writeString(rc, "#!/bin/sh\n");
-            check("rc script without pidfile: no", !UpdateManager.startedByService(4242));
+            check("rc script without pidfile: no", !JavaUpdate.startedByService(4242));
             Files.writeString(pidfile, "4242\n");
-            check("its pid in the pidfile: yes", UpdateManager.startedByService(4242));
-            check("another pid in the pidfile: no", !UpdateManager.startedByService(4243));
+            check("its pid in the pidfile: yes", JavaUpdate.startedByService(4242));
+            check("another pid in the pidfile: no", !JavaUpdate.startedByService(4243));
         } finally {
             UpdateManager.rcScript = rcBefore;
             UpdateManager.rcPidfile = pidBefore;
@@ -200,12 +200,12 @@ public class JavaUpdateScriptTest {
         // java: broken only between the upgrade and the way back, when asked to be.
         fake(dir.resolve("jdk/bin/java"), "if [ '" + fail + "' = java ] && grep -q '^upgrade -y' '" + calls + "' && ! grep -q '^add -f' '" + calls + "'; then exit 1; fi\n"
                 + "echo 'openjdk version \"25.0.5\"'\n");
-        UpdateManager.JavaScriptPlan p = new UpdateManager.JavaScriptPlan("openjdk25", dir.resolve("jdk").toString(),
+        JavaUpdate.JavaScriptPlan p = new JavaUpdate.JavaScriptPlan("openjdk25", dir.resolve("jdk").toString(),
                 dir.resolve("backup").toString(), dir.resolve("report.log").toString(), panel.pid(), List.of("openjdk25", "libX11"),
                 "touch '" + dir.resolve("started") + "'", dir.toString(), false, 2096, "daemoxcp_mail",
                 dir.resolve("web-supervisor.pid").toString(), dir.resolve("log/panel.log").toString());
         Path script = dir.resolve("upgrade-jdk.sh");
-        Files.writeString(script, UpdateManager.javaUpdateScript(p));
+        Files.writeString(script, JavaUpdate.javaUpdateScript(p));
         ProcessBuilder pb = new ProcessBuilder("sh", script.toString());
         pb.environment().put("PATH", dir.resolve("bin") + ":/bin:/usr/bin:/sbin:/usr/sbin");
         Result r = run(pb, 240);
@@ -220,8 +220,8 @@ public class JavaUpdateScriptTest {
     }
 
     /** The plan of the static checks: only the text matters there. */
-    static UpdateManager.JavaScriptPlan plan(Path dir, String start, long pid, int port, String user, String supervisor) {
-        return new UpdateManager.JavaScriptPlan("openjdk25", "/usr/local/openjdk25", dir.resolve("backup").toString(),
+    static JavaUpdate.JavaScriptPlan plan(Path dir, String start, long pid, int port, String user, String supervisor) {
+        return new JavaUpdate.JavaScriptPlan("openjdk25", "/usr/local/openjdk25", dir.resolve("backup").toString(),
                 dir.resolve("report.log").toString(), pid, List.of("openjdk25", "libX11"),
                 "/usr/sbin/service daemoxcp_mail onestart", dir.toString(), "service".equals(start), port, user, supervisor,
                 dir.resolve("panel.log").toString());

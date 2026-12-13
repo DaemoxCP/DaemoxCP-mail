@@ -256,7 +256,7 @@ public final class PeriodicReport {
     public static JSONObject preview() {
         try {
             // The preview does not touch the network: the tab promises a read, and must stay one.
-            JSONObject data = UpdateManager.reportData(false);
+            JSONObject data = UpdatesReport.reportData(false);
             JSONArray toDo = data.optJSONArray("toDo");
             if (toDo == null) toDo = new JSONArray();
             JSONObject cert = certificateWarning();
@@ -727,7 +727,7 @@ public final class PeriodicReport {
             return failed(r, automatic, I18n.tr("server.rp.badSenderLower", java.util.Map.of("m", String.valueOf(sender))), true);
 
         JSONObject data;
-        try { data = UpdateManager.reportData(); }
+        try { data = UpdatesReport.reportData(); }
         catch (Exception e) {
             return failed(r, automatic, I18n.tr("server.rp.collectFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e))), false);
         }

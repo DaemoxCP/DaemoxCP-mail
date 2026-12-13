@@ -1,0 +1,105 @@
+# CLASS-SPLIT.md stage 1: UpdateManager (the work of the Updates page, 13,454 lines) by what each part does.
+# UpdateManager keeps what the parts share: the jobs (Job, runLogged and the package turn), the snapshot its static
+# initializer registers (with the services' state it reads), the commands run through the shell, the MySQL queries and
+# the checks of the mail that more than one move runs. Its static synchronized methods were given their lock in their
+# body first (java tools/JavaSplit.java lock ...): moved, they still exclude each other on UpdateManager's monitor.
+# Run: java tools/JavaSplit.java split <jar without org/daemoxcp> <this file>
+class   org.daemoxcp.mail.system.UpdateManager
+mode    members
+stage   1
+
+group org.daemoxcp.mail.system.PackageLocks locked changeLocks rememberUnlock UNLOCKED_BY_HAND applyLockPolicy applyLockPolicyOnTurn lockNoteText noteComment writeLockNote LOCK_NOTE lockNotePath UNLOCK_ALL_COMMAND locksStayWarning refreshLockTrace withLockTrace syncLockMarks markedIn staleMarksIn lockMarkCommands markCommand oldKeyCommands removeMarkCommand rewriteMarkCommand MARK_KEY MARK_VALUE packagesLock
+doc   The packages the panel keeps locked: the policy of which ones, locked and unlocked by hand, the note on the server that says why, the marks pkg keeps on each of them, and the trace of a lock changed during a job.
+
+group org.daemoxcp.mail.system.PackageOverview packagesStatus packagesOverview significantJump versionPrefix versionIndependentRisk warningFor lockedUpdates updatesStatus readAuditReport emptyAuditReport auditReport vulnerabilityDetail maintenancePreview WARNINGS VERSION_DEPTH ALWAYS_WAIT FULL_AUDIT
+doc   What the Updates page shows of the packages: the installed ones and their updates, the warnings for a big jump, the ones held back by a lock, the vulnerabilities pkg audit knows and the preview of the maintenance.
+
+group org.daemoxcp.mail.system.CompatibilityChecks fileDovecot fileDovecotIn validDovecotPath dovecotCompatibility mysqlCompatibility webmailCompatibility dumpDovecotConfig maskCredentials postfixCompatibility rspamdTimeoutDiagnostics raisePostfixCompatibilityLevel levelNumber rspamdCompatibility compatibilityReport outsideComments DOVECOT_24_BREAKS SINGLE_LETTER_VARS MYCNF_REMOVED_84 RSPAMD_CONSTRUCTS
+doc   Whether the configuration on the server is ready for the next versions of Dovecot, MySQL, Postfix, Rspamd and the webmail: the settings they no longer accept, the compatibility level of Postfix raised, Rspamd's timeouts.
+
+group org.daemoxcp.mail.system.LockRecovery restoreLocksAfterCrash watchOnce relockOnce RecoveryMachine startInterruptionWatch relockFromState retryRelock watchSeconds interruptionWatch
+doc   The locks put back after a job that stopped halfway (the panel restarted, the server switched off): at the start, and by a watch that looks again while the panel runs.
+
+group org.daemoxcp.mail.system.ConfigJobs startMtaStsActivation startDomainSetup startDovecotRegeneration runDovecotRegeneration
+doc   The jobs that write the mail configuration again: MTA-STS switched on, a domain set up, Dovecot's configuration regenerated and checked.
+
+group org.daemoxcp.mail.system.SignedPlans Recheck fetchAndRecheck onlyAddedRemovals changeKeys changeKey destructiveChanges judged verdictsByKey removalsRefused removalsReason heldBackReason cardBlockedReason destructivePlanReason divergenceList divergenceMessage compareWithInventory addPlanChecks planAccepted withinApproved outsideApproved planRefused approvedPlanMismatch validSignature PlanWatch PlanOutcome checkPlanOutcome planProblems planDownloads relockListed unlockForPlan mysqlFamilyConflict APPROVED_CHANGES
+doc   The plan pkg will follow, signed when the page shows it: read again before the job, refused when it removes or changes what it must not, compared with what was approved, and checked against what really happened after.
+
+group org.daemoxcp.mail.system.Mysql84Move mysql84Preflight startMysql84Migration runMigration84 MYSQL84_PACKAGES MAIL_MYSQL_PACKAGES MYSQL84_BACKUP
+doc   The move from MySQL 8.0 to 8.4: the checks before, the move in a job with its copies and the way back.
+
+group org.daemoxcp.mail.system.Dovecot24Move dovecotPackages dovecot24Targets dovecot24Preflight dovecot24Plan dependenciesAsTheyAre otherMysqlInPlan startDovecot24Move runDovecot24Move startDovecot dovecot23Back dovecot24Preview DOVECOT24_BACKUP dovecot24ProblemsForTest
+doc   The move from Dovecot 2.3 to 2.4: the checks before, the plan, the move in a job with the configuration written for 2.4, and the way back to 2.3.
+
+group org.daemoxcp.mail.system.RoundcubeUpdate rcQuery dsnRoundcube nginxRoundcubeRoots wantsPublicHtml roundcubePreflight roundcubePlan moveNginxRoot mysqlRootAvailable copyConnection gtidState inheritedOptions testCopy rcDump rcDumpOneAttempt startRoundcubeUpdate runRoundcubeUpdate roundcubeSteps COPY_MODES
+doc   The webmail's update: the checks before, the copy of its database, the web server's folder moved where it must be, and the steps of the job.
+
+group org.daemoxcp.mail.system.RoundcubeDiagnostics testWebmailOrigin probePathInfo summarizeOutput testCssAsset repairNginxPathInfo roundcubeDiagnostics
+doc   Whether the webmail answers as it should after an update (its pages, its style sheets, the web server's PATH_INFO), and the repair of the web server's configuration when it does not.
+
+group org.daemoxcp.mail.system.JavaUpdate startCommand jarPath createRunSh restartStrategy listeningPort startedByService jvmPackage javaPreflight startJavaUpdate javaPlan JavaScriptPlan startJavaUpdateNow javaUpdateInProgress javaUpdateStatus javaUpdateScript echo shellQuote JDK_DIR
+doc   The update of the Java the panel runs on: the checks before, the script that replaces it and starts the panel again with the new one, followed while it runs.
+
+group org.daemoxcp.mail.system.PythonTransition analyzeAutoremove pyDefault pythonFamily pythonToMove pythonPreflight interpreterReferences pythonLeftovers pythonLeftoversNow reverseClosure pythonPlan startPythonTransition runPythonTransition
+doc   The move to the next Python: the packages that need it, the checks before, the move in a job and what is left of the old one.
+
+group org.daemoxcp.mail.system.PackageMaintenance maintenancePlan dovecotSignatureOptions startMaintenance startUnlockedPackagesUpdate runUpdateJob updateJobSteps runMaintenanceJob
+doc   The maintenance of the packages: the plan of what it updates, and the jobs that update everything or only what is not locked.
+
+group org.daemoxcp.mail.system.PackageFamilies familyOf familyReason installedFamilyTwin nameSkeleton familyMembers FAMILIES servicesToRestart realServiceName SERVICE_OF
+doc   The families of packages that go together (mysql84-server and mysql84-client) and the services each package belongs to.
+
+group org.daemoxcp.mail.system.PkgMessages messagesAskingForAction outputBlocks closeBlock writeActionMessages PKG_PROGRESS PKG_RESTARTS BOX_EDGE NOTICES_NOT_ACTIONS SCRIPT_EDITS_A_FILE
+doc   What pkg prints after an installation: the messages that ask the administrator to do something, apart from its notices, kept for the page.
+
+group org.daemoxcp.mail.system.ServiceChecks testConfigOf testAfterOf cameUp waitUntil servicePid CONFIG_TEST TEST_AFTER
+doc   A service's configuration checked before it restarts and the service checked after: running, with a new process, within a time.
+
+group org.daemoxcp.mail.system.GuidedUpdate packagePreflight reasonNotToUnlock planForCard startGuidedUpdate runGuidedUpdate guidedUpdateSteps
+doc   One package updated on its own, guided: the checks before, its plan for the card, and the job's steps.
+
+group org.daemoxcp.mail.system.EverythingUpdate startEverything EverythingStep everythingProblem runEverything everythingLabel EVERYTHING_ORDER
+doc   "Update everything": the steps the page lists, each with its approved plan, run one after the other in one job.
+
+group org.daemoxcp.mail.system.PackageRemoval packagesWithMissingLibraries removalCandidates deepAnalysis removableByJarVerdict removePackage removePackageNow
+doc   The packages that can be removed: those left without a library, those nothing uses (with what the panel's jar says of each), and their removal.
+
+group org.daemoxcp.mail.system.RspamdCacheCleanup startRspamdCacheCleanup
+doc   Rspamd's cache emptied in a job.
+
+group org.daemoxcp.mail.system.UpdatesReport reportData countUpdates daysToDate sortByUrgency servicesJson countLines countIn
+doc   What the periodic report says of the updates: what is waiting, how urgent, for how long.
+
+group org.daemoxcp.mail.system.PanelUsage panelUsage analyzeMappings opensslUsage mysqlClientDiagnostics
+doc   What the panel's process really uses (its libraries, OpenSSL, the MySQL client), to tell what an update touches.
+
+group org.daemoxcp.mail.system.FreebsdPatches startSystemUpdateSearch startOsPatchInstall runOsPatchInstall osPatchSteps startUpdatesSearch runUpdatesSearch findSystemUpdates downloadIntervals validCidr osPatchState osPatchConfig
+doc   FreeBSD's patches of the same release: searched, installed in a job, and the addresses freebsd-update downloads from.
+
+group org.daemoxcp.mail.system.ServerReboot rebootState cancelReboot restartServer
+doc   The server's restart: scheduled, refused while a job runs, cancelled.
+
+group org.daemoxcp.mail.system.PanelBootStart autoStart removePanelRcScript panelRcScript
+doc   Whether the panel starts with the server, and its start script written or removed.
+
+group org.daemoxcp.mail.system.FreebsdRelease updateDirection targetVersions systemUpgradePreflight startSystemPreparation runSystemPreparation systemUpgradeInstructions
+doc   The move to another FreeBSD release: the versions there are, the checks and the preparation before, and the steps done on the console.
+
+group org.daemoxcp.mail.system.VersionJump readJumpState whatFreebsdUpdateAsks inventoryCat upgradeOldJumpState writeJumpState versionJumpStatus cancelVersionJump startResumeVersionJump runJumpContinuation VERSION_JUMP_STATE
+doc   The release jump guided across its restarts: where it is, kept on disk, and the continuation after each restart.
+
+group org.daemoxcp.mail.system.BootEnvironments bootEnvironments deleteBootEnvironment panelBootEnvironment lastPanelBootEnvironment BE_PREFIX
+doc   The ways back: the boot environments the panel made, listed and deleted.
+
+group org.daemoxcp.mail.system.SystemChecks operatingSystem systemSummary verifyAfterUpdate systemReport defaultsConsistency
+doc   The system as the Updates page sees it: the release and its support, a summary, the checks after an update and the report of the defaults.
+
+group org.daemoxcp.mail.system.BranchChange branchRepositories branchStatus branchPreview startBranchChange
+doc   The branch of the packages (quarterly or latest): the repositories, the preview of the change and the change in a job.
+
+group org.daemoxcp.mail.system.ForeignClientCleanup startForeignClientCleanup
+doc   A MySQL client of another family removed and the right one put in its place, in a job.
+
+group org.daemoxcp.mail.system.Relinking startRelinking runRelinking
+doc   The packages built against an old library reinstalled, in a job.

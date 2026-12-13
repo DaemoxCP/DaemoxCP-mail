@@ -33,12 +33,12 @@ public class EverythingTest {
 
     private static final String SIG = "0123456789abcdef";
 
-    private static UpdateManager.EverythingStep step(String kind, String name, String sig) {
-        return new UpdateManager.EverythingStep(kind, name, sig);
+    private static EverythingUpdate.EverythingStep step(String kind, String name, String sig) {
+        return new EverythingUpdate.EverythingStep(kind, name, sig);
     }
 
-    private static boolean starts(List<UpdateManager.EverythingStep> steps, Map<String, String> approved) {
-        return UpdateManager.everythingProblem(steps, approved) == null;
+    private static boolean starts(List<EverythingUpdate.EverythingStep> steps, Map<String, String> approved) {
+        return EverythingUpdate.everythingProblem(steps, approved) == null;
     }
 
     private static JSONObject plan(String... changes) {
@@ -54,7 +54,7 @@ public class EverythingTest {
         Map<String, String> shown = new HashMap<>(Map.of("lmdb", "1.0.3,1", "postfix-mysql", "3.11.7_5,1", "nginx", "1.30.6_10,3",
                 "pcre2", "10.47_2", "php84", "8.4.27_2", "php84-ctype", "8.4.27_2"));
         System.out.println("== What may start ==");
-        List<UpdateManager.EverythingStep> real = List.of(step("os", "", ""), step("plain", "", SIG), step("package", "nginx", SIG),
+        List<EverythingUpdate.EverythingStep> real = List.of(step("os", "", ""), step("plain", "", SIG), step("package", "nginx", SIG),
                 step("package", "php84", SIG), step("package", "postfix-mysql", SIG), step("roundcube", "", SIG), step("java", "", SIG));
         check("the real server's: patches, the other packages, three mail server steps, Roundcube, Java", starts(real, shown));
         check("one step alone", starts(List.of(step("package", "nginx", SIG)), shown));
@@ -78,48 +78,48 @@ public class EverythingTest {
         Map<String, String> badVersion = new HashMap<>(shown);
         badVersion.put("nginx", "1.30;rm");
         check("a change shown with a version that is not one", !starts(List.of(step("package", "nginx", SIG)), badVersion));
-        List<UpdateManager.EverythingStep> many = new ArrayList<>();
+        List<EverythingUpdate.EverythingStep> many = new ArrayList<>();
         for (int i = 0; i < 31; i++) many.add(step("package", "p" + i, SIG));
         check("more than 30 steps", !starts(many, shown));
 
         System.out.println("\n== A plan worked out again: within what was shown ==");
         JSONObject postfix = plan("upgrade postfix-mysql 3.11.7_5,1 3.11.7_1,1");
-        check("the signature read: runs, as always", UpdateManager.planAccepted(SIG, SIG, postfix));
-        check("another signature outside the chain: does not run (as before)", !UpdateManager.planAccepted(SIG, "ffffffffffffffff", postfix));
-        UpdateManager.APPROVED_CHANGES.set(shown);
+        check("the signature read: runs, as always", SignedPlans.planAccepted(SIG, SIG, postfix));
+        check("another signature outside the chain: does not run (as before)", !SignedPlans.planAccepted(SIG, "ffffffffffffffff", postfix));
+        SignedPlans.APPROVED_CHANGES.set(shown);
         try {
             check("inside the chain, postfix-mysql without lmdb (done by the step before): runs",
-                    UpdateManager.planAccepted(SIG, "ffffffffffffffff", postfix));
+                    SignedPlans.planAccepted(SIG, "ffffffffffffffff", postfix));
             check("  a package that was not shown: does not run",
-                    !UpdateManager.planAccepted(SIG, "ffffffffffffffff", plan("upgrade postfix-mysql 3.11.7_5,1", "install mysql97-client 9.7.2")));
+                    !SignedPlans.planAccepted(SIG, "ffffffffffffffff", plan("upgrade postfix-mysql 3.11.7_5,1", "install mysql97-client 9.7.2")));
             check("  a version other than the one shown: does not run",
-                    !UpdateManager.planAccepted(SIG, "ffffffffffffffff", plan("upgrade nginx 1.30.6_11,3")));
+                    !SignedPlans.planAccepted(SIG, "ffffffffffffffff", plan("upgrade nginx 1.30.6_11,3")));
             check("  a removal or a downgrade, even of a package shown: does not run",
-                    !UpdateManager.planAccepted(SIG, "ffffffffffffffff", plan("remove lmdb 1.0.3,1"))
-                    && !UpdateManager.planAccepted(SIG, "ffffffffffffffff", plan("downgrade nginx 1.30.6_10,3")));
+                    !SignedPlans.planAccepted(SIG, "ffffffffffffffff", plan("remove lmdb 1.0.3,1"))
+                    && !SignedPlans.planAccepted(SIG, "ffffffffffffffff", plan("downgrade nginx 1.30.6_10,3")));
             check("  a reinstall of a package shown: runs (its dependencies changed)",
-                    UpdateManager.planAccepted(SIG, "ffffffffffffffff", plan("reinstall php84 8.4.27_2")));
+                    SignedPlans.planAccepted(SIG, "ffffffffffffffff", plan("reinstall php84 8.4.27_2")));
             check("  a plan that could not be measured: does not run",
-                    !UpdateManager.planAccepted(SIG, "ffffffffffffffff", new JSONObject().put("measured", false).put("changes", new JSONArray())));
+                    !SignedPlans.planAccepted(SIG, "ffffffffffffffff", new JSONObject().put("measured", false).put("changes", new JSONArray())));
         } finally {
-            UpdateManager.APPROVED_CHANGES.remove();
+            SignedPlans.APPROVED_CHANGES.remove();
         }
-        check("after the chain, outside it again: does not run", !UpdateManager.planAccepted(SIG, "ffffffffffffffff", postfix));
+        check("after the chain, outside it again: does not run", !SignedPlans.planAccepted(SIG, "ffffffffffffffff", postfix));
         check("a step checked at its turn (no signature) runs inside the chain only within what was shown",
-                !UpdateManager.planAccepted("", "ffffffffffffffff", postfix));
+                !SignedPlans.planAccepted("", "ffffffffffffffff", postfix));
 
         System.out.println("\n== What was not shown, said by name (finding 208) ==");
         // The real server: postfix-mysql waited for mysql84-client; at its turn its plan also installed lmdb0.
         JSONObject withLmdb0 = plan("install lmdb0 0.9.36_1", "upgrade postfix-mysql 3.11.7_5,1 3.11.7_1,1");
-        java.util.List<String> outside = UpdateManager.outsideApproved(withLmdb0, shown);
+        java.util.List<String> outside = SignedPlans.outsideApproved(withLmdb0, shown);
         check("the new library not shown is named: " + outside, outside.size() == 1 && outside.get(0).contains("lmdb0") && outside.get(0).contains("0.9.36_1")
-                && !UpdateManager.withinApproved(withLmdb0, shown));
+                && !SignedPlans.withinApproved(withLmdb0, shown));
         Map<String, String> withIt = new HashMap<>(shown);
         withIt.put("lmdb0", "0.9.36_1");
-        check("  shown in the confirmation: nothing outside, it runs", UpdateManager.outsideApproved(withLmdb0, withIt).isEmpty()
-                && UpdateManager.withinApproved(withLmdb0, withIt));
+        check("  shown in the confirmation: nothing outside, it runs", SignedPlans.outsideApproved(withLmdb0, withIt).isEmpty()
+                && SignedPlans.withinApproved(withLmdb0, withIt));
         check("  a version other than the one shown is named too, a removal as well",
-                UpdateManager.outsideApproved(plan("upgrade nginx 1.30.6_11,3", "remove lmdb 1.0.3,1"), shown).size() == 2);
+                SignedPlans.outsideApproved(plan("upgrade nginx 1.30.6_11,3", "remove lmdb 1.0.3,1"), shown).size() == 2);
         // What the step says when it stops, and what its log says (the real server's case, with its fingerprint).
         org.daemoxcp.mail.i18n.I18n.setCurrent("en");
         try {
@@ -127,9 +127,9 @@ public class EverythingTest {
         } catch (java.io.IOException e) { throw new RuntimeException(e); }
         UpdateManager.Job job = new UpdateManager.Job("all-9", "update_everything");
         String why;
-        UpdateManager.APPROVED_CHANGES.set(shown);
-        try { why = UpdateManager.planRefused(job, withLmdb0, "", "ff78b7795ec38548", "server.um.runGuidedUpdate.2"); }
-        finally { UpdateManager.APPROVED_CHANGES.remove(); }
+        SignedPlans.APPROVED_CHANGES.set(shown);
+        try { why = SignedPlans.planRefused(job, withLmdb0, "", "ff78b7795ec38548", "server.um.runGuidedUpdate.2"); }
+        finally { SignedPlans.APPROVED_CHANGES.remove(); }
         String log = job.toJson().getString("consoleLog");
         System.out.println("    " + why + "\n    " + log.trim().replace("\n", "\n    "));
         check("  the reason names it and says nothing of the step was done", why.contains("lmdb0") && why.contains("nothing of this step was done")
@@ -137,7 +137,7 @@ public class EverythingTest {
         check("  the log has the plan as it is now and the line not shown", log.contains("what pkg would do now:") && log.contains("install lmdb0")
                 && log.contains("not in what the confirmation showed: install lmdb0"));
         UpdateManager.Job alone = new UpdateManager.Job("guid-9", "guided_update");
-        String whyAlone = UpdateManager.planRefused(alone, withLmdb0, "0123456789abcdef", "ff78b7795ec38548", "server.um.runGuidedUpdate.2");
+        String whyAlone = SignedPlans.planRefused(alone, withLmdb0, "0123456789abcdef", "ff78b7795ec38548", "server.um.runGuidedUpdate.2");
         check("  outside the chain: «the plan has changed», with the plan in the log, and no button that is not there any more",
                 whyAlone.startsWith("The plan has changed since you read it") && !whyAlone.contains("Prepare")
                 && alone.toJson().getString("consoleLog").contains("install lmdb0"));
@@ -146,8 +146,8 @@ public class EverythingTest {
         // MySQL 8.4.11 -> 8.4.13 on the VM: «not running» right after the restart, running a few seconds later.
         int[] asked = {0};
         long t0 = System.currentTimeMillis();
-        check("up at the third look: it is up (asked 3 times)", UpdateManager.waitUntil(5, 50, () -> ++asked[0] >= 3) && asked[0] == 3);
-        check("never up: no, after the time given and not long after", !UpdateManager.waitUntil(1, 100, () -> false)
+        check("up at the third look: it is up (asked 3 times)", ServiceChecks.waitUntil(5, 50, () -> ++asked[0] >= 3) && asked[0] == 3);
+        check("never up: no, after the time given and not long after", !ServiceChecks.waitUntil(1, 100, () -> false)
                 && System.currentTimeMillis() - t0 < 4000);
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");

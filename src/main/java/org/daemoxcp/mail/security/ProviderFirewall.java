@@ -58,8 +58,8 @@ public final class ProviderFirewall {
     }
 
     static Source source = () -> new Official(
-            org.daemoxcp.mail.system.UpdateManager.downloadIntervals(URL_V4, true),
-            org.daemoxcp.mail.system.UpdateManager.downloadIntervals(URL_V6, false));
+            org.daemoxcp.mail.system.FreebsdPatches.downloadIntervals(URL_V4, true),
+            org.daemoxcp.mail.system.FreebsdPatches.downloadIntervals(URL_V6, false));
     static Path statePath = STATE;
 
     private static Official cached;
