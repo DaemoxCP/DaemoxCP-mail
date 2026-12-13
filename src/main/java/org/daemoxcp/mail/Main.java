@@ -20,7 +20,6 @@ import org.daemoxcp.mail.webserver.SSLMailServer;
 import org.daemoxcp.mail.webserver.WebSessions;
 
 import java.io.*;
-import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -147,11 +146,6 @@ public class Main {
     private static final String ANSI_GREEN = "\u001B[32m";
     private static final String ANSI_YELLOW = "\u001B[33m";
     private static final String ANSI_CYAN = "\u001B[36m";
-
-    private static String getJarDirectory() throws URISyntaxException {
-        String jarPath = Main.class.getProtectionDomain().getCodeSource().getLocation().toURI().getPath();
-        return new File(jarPath).getParent();
-    }
 
     public static void createDirectoryIfNotExists(String directoryPath) throws IOException {
         Path path = Paths.get(directoryPath);
@@ -1554,153 +1548,6 @@ public class Main {
             System.err.println("Web part: " + e.getMessage());
             e.printStackTrace();
             return false;
-        }
-    }
-
-    private static void setupMySQLDatabase() {
-        System.out.println(ANSI_CYAN + "Setting up MySQL database for mail server..." + ANSI_RESET);
-
-        try (ResultSet result = dbManager.get_data_config()) {
-            if (result.next()) {
-                String mysqlHost = result.getString("mysql_host");
-                String mysqlPort = result.getString("mysql_port");
-                String mysqlUser = result.getString("mysql_user");
-                String mysqlPassword = dbManager.mysqlPassword();
-                String mysqlDatabase = result.getString("mysql_database");
-                result.close();     // values read: the SQLite read does not stay open while working on MySQL
-
-                mailDatabase = new MailDatabase();
-
-                mailDatabase.setPasswordSource(dbManager::mysqlPassword);   // reads the password again at every reconnection
-                mailDatabase.setCredentials(mysqlUser, mysqlPassword);
-                mailDatabase.setHost(mysqlHost);
-                mailDatabase.setPort(Integer.parseInt(mysqlPort));
-                mailDatabase.setDatabase(mysqlDatabase);
-
-                if (mailDatabase.connect()) {
-                    mailDatabase.createSchema();
-                    System.out.println(ANSI_GREEN + "MySQL database setup completed!" + ANSI_RESET);
-                } else {
-                    System.out.println(ANSI_RED + "Failed to connect to MySQL" + ANSI_RESET);
-                }
-            }
-        } catch (Exception e) {
-            System.out.println(ANSI_RED + "ERROR: " + e.getMessage() + ANSI_RESET);
-        }
-
-        waitForEnter();
-    }
-
-    private static void resetMySQLDatabase() {
-        resetDatabase();
-        waitForEnter();
-    }
-
-    /**
-     * Empties the panel's database and recreates the empty tables. True only if no table from
-     * before is left: "completed" is written only then, otherwise it says what is left.
-     */
-    private static boolean resetDatabase() {
-        System.out.println(ANSI_RED + "RESETTING MySQL database..." + ANSI_RESET);
-
-        try (ResultSet result = dbManager.get_data_config()) {
-            if (!result.next()) {
-                System.out.println(ANSI_RED + "No MySQL configuration: database not touched." + ANSI_RESET);
-                return false;
-            }
-            String mysqlHost = result.getString("mysql_host");
-            String mysqlPort = result.getString("mysql_port");
-            String mysqlUser = result.getString("mysql_user");
-            String mysqlPassword = dbManager.mysqlPassword();
-            String mysqlDatabase = result.getString("mysql_database");
-            result.close();     // values read: the SQLite read does not stay open while MySQL is reset
-
-            mailDatabase = new MailDatabase();
-
-            mailDatabase.setPasswordSource(dbManager::mysqlPassword);   // reads the password again at every reconnection
-            mailDatabase.setCredentials(mysqlUser, mysqlPassword);
-            mailDatabase.setHost(mysqlHost);
-            mailDatabase.setPort(Integer.parseInt(mysqlPort));
-            mailDatabase.setDatabase(mysqlDatabase);
-
-            if (!mailDatabase.connect()) {
-                System.out.println(ANSI_RED + "Failed to connect to MySQL: database not touched." + ANSI_RESET);
-                return false;
-            }
-            String error = null;
-            java.util.List<String> deleted = java.util.List.of();
-            try {
-                deleted = mailDatabase.dropAllTables();
-            } catch (java.sql.SQLException e) {
-                error = e.getMessage();
-            }
-            try {
-                // Even after a failed reset: the panel gets back the tables that are missing.
-                mailDatabase.createSchema();
-            } catch (java.sql.SQLException e) {
-                error = (error == null ? "" : error + " ") + "Tables not recreated: " + e.getMessage();
-            }
-            if (error != null) {
-                System.out.println(ANSI_RED + "Database NOT reset. " + error + ANSI_RESET);
-                return false;
-            }
-            System.out.println("Tables dropped: "
-                    + (deleted.isEmpty() ? "none, the database was already empty" : String.join(", ", deleted)));
-            System.out.println(ANSI_GREEN + "Database reset completed!" + ANSI_RESET);
-            return true;
-        } catch (Exception e) {
-            System.out.println(ANSI_RED + "Database NOT reset: " + e.getMessage() + ANSI_RESET);
-            return false;
-        }
-    }
-
-    private static void fullReset() {
-        System.out.println(ANSI_RED + "════════════════════════════════════════════════════════" + ANSI_RESET);
-        System.out.println(ANSI_RED + "                    FULL RESET                          " + ANSI_RESET);
-        System.out.println(ANSI_RED + "════════════════════════════════════════════════════════" + ANSI_RESET);
-        System.out.println();
-
-        // Stop all services (try both ClamAV naming conventions for FreeBSD compatibility)
-        System.out.println(ANSI_YELLOW + "Stopping all mail services..." + ANSI_RESET);
-        executeCommand("service postfix stop");
-        executeCommand("service dovecot stop");
-        executeCommand("service rspamd stop");
-        executeCommand("service clamav_clamd stop 2>/dev/null || service clamav-clamd stop");
-        executeCommand("service clamav_freshclam stop 2>/dev/null || service clamav-freshclam stop");
-
-        // Remove configurations
-        System.out.println(ANSI_YELLOW + "Removing configurations..." + ANSI_RESET);
-        executeCommand("rm -rf /usr/local/etc/postfix/* /var/spool/postfix/*");
-        executeCommand("rm -rf /usr/local/etc/dovecot/*");
-        executeCommand("rm -rf /usr/local/etc/rspamd/*");
-
-        // Reset database
-        boolean databaseReset = resetDatabase();
-
-        // Reset service status in SQLite
-        dbManager.resetAllServices();
-
-        if (databaseReset) {
-            System.out.println(ANSI_GREEN + "Full reset completed!" + ANSI_RESET);
-            System.out.println(ANSI_YELLOW + "You can now reinstall services from the menu." + ANSI_RESET);
-        } else {
-            System.out.println(ANSI_RED + "Reset NOT complete: services stopped and configurations removed, "
-                    + "but the panel database was not reset (see above)." + ANSI_RESET);
-        }
-
-        waitForEnter();
-    }
-
-    private static void executeCommand(String command) {
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("sh", "-c", command);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.inheritIO();
-            Process p = pb.start();
-            p.waitFor();
-        } catch (Exception e) {
-            System.out.println(ANSI_YELLOW + "[WARNING] Command failed: " + command + ANSI_RESET);
         }
     }
 
