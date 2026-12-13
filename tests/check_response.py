@@ -46,7 +46,27 @@ page = open(PAGE, encoding="utf-8", errors="replace").read()
 import glob as _glob
 for _f in sorted(_glob.glob(os.path.join(root, "src/main/resources/pages/*.js"))):
     page += "\n" + open(_f, encoding="utf-8", errors="replace").read()
-routes = open(ROUTES, encoding="utf-8", errors="replace").read()
+import glob as _routes_glob
+# SSLMailServer and, since its split (CLASS-SPLIT.md stage 2), the classes of its handlers ("Split out of {@link
+# SSLMailServer}"): one text, a mark between two files, where the block of a file's last case ends.
+WEBSERVER = os.path.dirname(ROUTES)
+FILE_MARK = "\n/* ---- the next file ---- */\n"
+ROUTES_FILES = [ROUTES] + [f for f in sorted(_routes_glob.glob(os.path.join(WEBSERVER, "*.java")))
+                           if f != ROUTES and "Split out of {@link SSLMailServer}" in open(f, encoding="utf-8", errors="replace").read()]
+routes = FILE_MARK.join(open(f, encoding="utf-8", errors="replace").read() for f in ROUTES_FILES)
+# The server's fields that hold those classes, in the block the split wrote ("// The groups split out of this class",
+# then final MailboxHandlers mailboxHandlers = new MailboxHandlers(this); ...): a route handled through one of them is
+# the server's own, as with this::. Not auth or webmail, classes of their own made with the server before the split.
+_groups = re.search(r"// The groups split out of this class[^\n]*\n((?:    final \w+ \w+ = new \w+\(this\);\n)+)",
+                    open(ROUTES, encoding="utf-8", errors="replace").read())
+GROUP_FIELDS = dict((f, c) for c, f in re.findall(r"final (\w+) (\w+) = new \1\(this\);", _groups.group(1))) if _groups else {}
+
+
+def case_end(cases, n):
+    """Where the block of the n-th case ends: at the next case, or at the end of its own file."""
+    end = cases[n + 1][1] if n + 1 < len(cases) else len(routes)
+    mark = routes.find(FILE_MARK, cases[n][1])
+    return end if mark < 0 else min(end, mark)
 server = {}
 for rel in SERVER:
     p = os.path.join(root, rel)
@@ -119,7 +139,7 @@ cases = [(m.group(1), m.start()) for m in CASE.finditer(routes)]
 methods = {}
 in_block = {}
 for n, (action, start) in enumerate(cases):
-    end = cases[n + 1][1] if n + 1 < len(cases) else len(routes)
+    end = case_end(cases, n)
     block = routes[start:end]
     # the response can be built in the route itself: response.put("key", ...)
     in_block.setdefault(action, set()).update(re.findall(r'\.put\("([A-Za-z_][A-Za-z0-9_]*)"', block))

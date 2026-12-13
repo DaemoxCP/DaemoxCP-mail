@@ -57,7 +57,27 @@ page = open(PAGE, encoding="utf-8", errors="replace").read()
 import glob as _glob
 for _f in sorted(_glob.glob(os.path.join(root, "src/main/resources/pages/*.js"))):
     page += "\n" + open(_f, encoding="utf-8", errors="replace").read()
-routes = open(ROUTES, encoding="utf-8", errors="replace").read()
+import glob as _routes_glob
+# SSLMailServer and, since its split (CLASS-SPLIT.md stage 2), the classes of its handlers ("Split out of {@link
+# SSLMailServer}"): one text, a mark between two files, where the block of a file's last case ends.
+WEBSERVER = os.path.dirname(ROUTES)
+FILE_MARK = "\n/* ---- the next file ---- */\n"
+ROUTES_FILES = [ROUTES] + [f for f in sorted(_routes_glob.glob(os.path.join(WEBSERVER, "*.java")))
+                           if f != ROUTES and "Split out of {@link SSLMailServer}" in open(f, encoding="utf-8", errors="replace").read()]
+routes = FILE_MARK.join(open(f, encoding="utf-8", errors="replace").read() for f in ROUTES_FILES)
+# The server's fields that hold those classes, in the block the split wrote ("// The groups split out of this class",
+# then final MailboxHandlers mailboxHandlers = new MailboxHandlers(this); ...): a route handled through one of them is
+# the server's own, as with this::. Not auth or webmail, classes of their own made with the server before the split.
+_groups = re.search(r"// The groups split out of this class[^\n]*\n((?:    final \w+ \w+ = new \w+\(this\);\n)+)",
+                    open(ROUTES, encoding="utf-8", errors="replace").read())
+GROUP_FIELDS = dict((f, c) for c, f in re.findall(r"final (\w+) (\w+) = new \1\(this\);", _groups.group(1))) if _groups else {}
+
+
+def case_end(cases, n):
+    """Where the block of the n-th case ends: at the next case, or at the end of its own file."""
+    end = cases[n + 1][1] if n + 1 < len(cases) else len(routes)
+    mark = routes.find(FILE_MARK, cases[n][1])
+    return end if mark < 0 else min(end, mark)
 
 
 # ---------- reading JavaScript and Java: brackets, strings, comments, object literals ----------
@@ -228,7 +248,7 @@ READING = re.compile(r'(?:req|json|body|request)\.(?:opt|get)[A-Za-z]*\(\s*"([A-
 cases = [(m.group(1), m.start()) for m in CASE.finditer(routes)]
 reads = {}
 for n, (action, start) in enumerate(cases):
-    end = cases[n + 1][1] if n + 1 < len(cases) else len(routes)
+    end = case_end(cases, n)
     reads.setdefault(action, set()).update(READING.findall(routes[start:end]))
 reads_anywhere = set(READING.findall(routes))
 
@@ -237,6 +257,10 @@ print(f"  updApi calls with a literal action: {len(sent)} distinct actions"
 print(f"  case \"...\" routes: {len(reads)} distinct actions")
 
 failures, warnings = [], []
+print(f"  the routes' files: SSLMailServer and {len(ROUTES_FILES) - 1} classes of its handlers")
+for field, cls in sorted(GROUP_FIELDS.items()):
+    if os.path.join(WEBSERVER, cls + ".java") not in ROUTES_FILES:
+        failures.append(f"the server's field {field} holds {cls}, whose handlers were not read (no \"Split out of\" in it)")
 
 for action in sorted(sent):
     if action not in reads:
@@ -292,6 +316,9 @@ for m in re.finditer(r'context\(\s*"(/[^"]*)"', routes):
         handlers[m.group(1)] = (h.group(1), h.group(2))
 methods = {}
 for m in re.finditer(r"(?:private|public|protected|static)[\w<>\[\], ?]*\s(\w+)\(([^)]*)\)\s*(?:throws [\w., ]+)?\{", routes):
+    methods.setdefault(m.group(1), []).append((m.group(2), java_block(routes, m.end() - 1)))
+# The handlers' classes' methods have no modifier (package-private, made with the server): those of a class's body
+for m in re.finditer(r"(?m)^    (?!(?:private|public|protected|static|final|return|throw|new|else)\b)[\w<>\[\], ?.]+\s(\w+)\(([^)]*)\)\s*(?:throws [\w., ]+)?\{", routes):
     methods.setdefault(m.group(1), []).append((m.group(2), java_block(routes, m.end() - 1)))
 
 
@@ -357,7 +384,7 @@ for route, query, body, line in calls:
         fetch_failures.append(f"{where}: no route of SSLMailServer has this path")
         continue
     owner, name = handlers[route]
-    if owner != "this":
+    if owner != "this" and owner not in GROUP_FIELDS:
         elsewhere.add(route)
         continue
     if name not in facts:

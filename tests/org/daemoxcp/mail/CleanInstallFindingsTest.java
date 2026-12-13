@@ -110,7 +110,8 @@ public class CleanInstallFindingsTest {
                 input.indexOf("I18n.tr(\"console.cancel\")") > 0 && input.indexOf("I18n.tr(\"console.cancel\")") < input.indexOf("I18n.tr(\"console.ok\")"));
 
         System.out.println("\n== 7. The webmail's certificate from the page");
-        String server = read("src/main/java/org/daemoxcp/mail/webserver/SSLMailServer.java");
+        // Roundcube's domain and certificate, in WebmailHandlers since SSLMailServer's split (CLASS-SPLIT.md stage 2)
+        String server = read("src/main/java/org/daemoxcp/mail/webserver/WebmailHandlers.java");
         int update = server.indexOf("\"update_ssl\".equals(action)");
         int pairCheck = server.indexOf("PemTls.check(\"webmail\"", update);
         int firstWrite = server.indexOf("Files.createDirectories(Path.of(sslDir))", update);
