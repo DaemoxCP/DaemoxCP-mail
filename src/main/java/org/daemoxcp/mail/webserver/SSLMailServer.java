@@ -216,13 +216,23 @@ public class SSLMailServer {
     }
 
     // The permissions, by name: the same strings as AuthStore.
-    private static final String HOME = "home.view", ACCOUNT = "account.self";
-    private static final String MAIL_VIEW = "mail.view", MAILBOXES = "mailboxes.manage", DOMAINS = "domains.manage";
-    private static final String QUEUE_VIEW = "queue.view", QUEUE_MANAGE = "queue.manage";
-    private static final String DNS_VIEW = "dns.view", DNS_MANAGE = "dns.manage";
-    private static final String SECURITY_VIEW = "security.view", SECURITY_MANAGE = "security.manage";
-    private static final String SYSTEM_VIEW = "system.view", SYSTEM_MANAGE = "system.manage";
-    private static final String SETTINGS = "settings.manage", ADMINS = "admins.manage", VAULT = "vault.manage", SSH_KEYS = "ssh.manage";
+    private static final String HOME = "home.view";
+    private static final String ACCOUNT = "account.self";
+    private static final String MAIL_VIEW = "mail.view";
+    private static final String MAILBOXES = "mailboxes.manage";
+    private static final String DOMAINS = "domains.manage";
+    private static final String QUEUE_VIEW = "queue.view";
+    private static final String QUEUE_MANAGE = "queue.manage";
+    private static final String DNS_VIEW = "dns.view";
+    private static final String DNS_MANAGE = "dns.manage";
+    private static final String SECURITY_VIEW = "security.view";
+    private static final String SECURITY_MANAGE = "security.manage";
+    private static final String SYSTEM_VIEW = "system.view";
+    private static final String SYSTEM_MANAGE = "system.manage";
+    private static final String SETTINGS = "settings.manage";
+    private static final String ADMINS = "admins.manage";
+    private static final String VAULT = "vault.manage";
+    private static final String SSH_KEYS = "ssh.manage";
 
     /**
      * The header of the 403 for a dangerous operation without a recent confirmation: the pages' fetch wrapper
@@ -3260,7 +3270,8 @@ public class SSLMailServer {
     private static final Object VERSIONS_LOCK = new Object();
     private static final java.util.concurrent.atomic.AtomicLong ACTION_VERSIONS = new java.util.concurrent.atomic.AtomicLong();
     private static JSONObject readVersions;
-    private static long readVersionsMs, readActionVersions;
+    private static long readVersionsMs;
+    private static long readActionVersions;
 
     /**
      * The software versions for the Home page (Version column of "Mail Services" and "Other software").
