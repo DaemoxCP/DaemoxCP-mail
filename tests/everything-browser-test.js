@@ -74,8 +74,17 @@ async function topRow(page) {
         const java = steps.some(s => /The panel's Java/.test(s));
         check('the panel\'s Java, if there, is the last step', !java || /The panel's Java/.test(steps[steps.length - 1]));
         const packagesRow = await page.innerText('#uc-packages .uc-head');
-        check('the Packages row does not count the same updates again, nor says "all up to date"', /Their updates are steps of «Update everything», above/.test(packagesRow)
-            && !/packages to update, all together in one plan/.test(packagesRow) && !/All up to date/.test(packagesRow));
+        console.log('    Packages row: ' + packagesRow.replace(/\s+/g, ' ').slice(0, 160));
+        // With only FreeBSD's patches to install (the packages already updated, 13/12/2026) there is no packages step:
+        // the Packages row then sends nobody to «Update everything» and counts nothing to update, but it may still say
+        // what is not up to date otherwise (packages with a known vulnerability no update fixes yet). The check
+        // follows the steps the page lists.
+        const packagesStep = steps.some(s => /\bpackages?, (all together )?in one plan/.test(s));
+        if (packagesStep)
+            check('the Packages row does not count the same updates again, nor says "all up to date"', /Their updates are steps of «Update everything», above/.test(packagesRow)
+                && !/packages? to update, (all )?together in one plan/.test(packagesRow) && !/All up to date/.test(packagesRow));
+        else check('no packages step: the Packages row neither sends to «Update everything» nor counts packages to update',
+            !/Their updates are steps of «Update everything», above/.test(packagesRow) && !/packages? to update, (all )?together in one plan/.test(packagesRow));
         check('no row of its own for Roundcube or the Java, no button on the FreeBSD row', await page.locator('#uc-roundcube').isHidden()
             && await page.locator('#uc-java').isHidden() && await page.$$eval('#uc-os .uc-head button[data-on-click]', b => b.every(x => /panelRebootOpen|ucRelease/.test(x.dataset.onClick))));
         if (OUT) await page.locator('#update-center').screenshot({ path: OUT + '/everything-1-before.png' });
@@ -102,9 +111,12 @@ async function topRow(page) {
         await page.evaluate(() => { window.__sameLoad = true; });
         await page.click('#panelAskGo');
         const body = JSON.parse((await sent).postData());
+        // the changes shown are the packages' (the Java and Roundcube are packages too): none when FreeBSD's patches are
+        // the only step
+        const packageChanges = Array.isArray(body.steps) && body.steps.some(s => s.kind !== 'os');
         check('the request: the steps with the fingerprints read, and the changes shown', Array.isArray(body.steps) && body.steps.length > 0
             && body.steps.every(s => s.kind === 'os' ? s.signature === '' : /^([0-9a-f]{16})?$/.test(s.signature))
-            && Array.isArray(body.approved) && body.approved.length > 0 && body.confirm === 'UPDATE');
+            && Array.isArray(body.approved) && (packageChanges ? body.approved.length > 0 : body.approved.length === 0) && body.confirm === 'UPDATE');
 
         let outcome = '';
         for (let i = 0; i < 360 && !/steps? done|Stopped at/.test(outcome); i++) {
