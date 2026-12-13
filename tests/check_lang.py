@@ -176,7 +176,18 @@ for f in glob.glob(os.path.join(root, "src/main/java/**/*.java"), recursive=True
         stop = tail.find(");")
         if stop > 0:
             tail = tail[:stop]
-        sites.setdefault(m.group(1), set()).update(re.findall(r'"([A-Za-z_][A-Za-z0-9_]*)"\s*,', tail))
+        names = set(re.findall(r'"([A-Za-z_][A-Za-z0-9_]*)"\s*,', tail))
+        # The Map in a variable, built before the call (PeriodicReport.cloudflareError: Map v = Map.of("url", ...),
+        # then I18n.tr("cfi.error.few", v)): the names are those of the nearest Map.of assigned to it before the
+        # call. Until 13/12/2026 they were not looked for, and seven texts read as asking for names nobody passes.
+        var = re.fullmatch(r"\s*([a-z][A-Za-z0-9_]*)\s*", tail)
+        if var:
+            built_at = [b for b in re.finditer(r"\b" + var.group(1) + r"\s*=\s*(?:java\.util\.)?Map\.of\(", t[:m.start()])]
+            if built_at:
+                body = t[built_at[-1].end():built_at[-1].end() + 1500]
+                end = body.find(");")
+                names |= set(re.findall(r'"([A-Za-z_][A-Za-z0-9_]*)"\s*,', body[:end] if end > 0 else body))
+        sites.setdefault(m.group(1), set()).update(names)
         in_echo = re.search(r"\becho\(\s*$", t[max(0, m.start() - 20):m.start()]) is not None
         shell_only[m.group(1)] = shell_only.get(m.group(1), True) and in_echo
 
@@ -234,7 +245,11 @@ print(f"  JavaScript calls with placeholders: {js_calls}, with names the text do
 # {{t:key}} as an example.
 USES = [
     re.compile(r"""\bI18n\.tr(?:In)?\(\s*(?:[^,()"]+,\s*)?"([A-Za-z][\w.\-]*)\""""),
-    re.compile(r"""\b(?:t|tn|tNodes)\(\s*\\?['"]([A-Za-z][\w.\-]*)\\?['"]"""),
+    # The pages' t('key'): a bare call, not I18n.t("en", key) of the Java, whose first argument is the language
+    # (until 13/12/2026 InterruptedJobRecovery's I18n.t("en", ...) read as the key "en").
+    re.compile(r"""(?<![.\w])(?:t|tn|tNodes)\(\s*\\?['"]([A-Za-z][\w.\-]*)\\?['"]"""),
+    # the Java's I18n.t(language, "key", ...), the language a variable or a literal ("en")
+    re.compile(r"""\bI18n\.t\(\s*(?:"[a-z]{2}"|[^,()"]+),\s*"([A-Za-z][\w.\-]*)\""""),
     re.compile(r"""\{\{t:([A-Za-z][\w.\-]*)\}\}"""),
     re.compile(r"""data-i18n(?:-[a-z]+)?=\\?["']([A-Za-z][\w.\-]*)\\?["']"""),
 ]

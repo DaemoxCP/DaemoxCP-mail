@@ -1703,6 +1703,16 @@ every script file it loads (`/assets`, `/i18n`) parses, every element is closed,
 dialogs, `alert`, `confirm` or `prompt` (finding 198: confirmations are the panel's window, messages its notices). A
 folder given as argument is left as it is. Usage: `sh tests/check-pages.sh <folder>`.
 
+**check_api.py, check_response.py, check_lang.py, check_dom.py** — the names that cross two parts, read from the sources
+on the Mac (no Java, nothing on the system): the parameters the pages send and the routes read (check_api), the fields
+of a response the routes put and the pages read, and the fields the tests' fakes send (check_response), the language
+files' keys and placeholders against the code that uses them (check_lang), the ids the pages and the tests look for
+against those the panel makes, Roundcube's own and its plugin's included (check_dom). Each prints its counts and
+exits 1 with the faults it finds; ALL OK on main since 13/12/2026, when the false alarms of before were taken out
+(a Map built in a variable, `I18n.t("en", ...)`, a response two methods down or copied from a field, a test's table
+read from the language files, Roundcube's ids). Usage, from the project root: `python3 tests/check_api.py` and the
+same for the others; check_response takes about a minute and a half.
+
 **OsPatchTest** — the decisions behind installing FreeBSD patches (OsPatch): the target version from
 freebsd-update's tag file, its outputs (nothing to fetch, nothing to install, reboot then install
 again), whether a restart is needed or advised, and the install configuration with CreateBootEnv no.

@@ -87,7 +87,7 @@ const check = (what, ok) => { console.log((ok ? '  OK     ' : '  FAILED ') + wha
     check('the provider firewall: fine after the confirmation', pfw.level === 'ok' && /current one/.test(pfw.text));
     check('outgoing port 25: a verdict (closed on this VM, with what to ask the provider)', so.level === 'problem'
         && /closed/.test(so.text) && /Hetzner/.test(so.text));
-    if (OUT) await page.locator('#diagAllBox, #diagAllList').first().screenshot({ path: OUT + '/diagnostics-new-checks.png' }).catch(() => {});
+    if (OUT) await page.locator('#diagAllList').first().screenshot({ path: OUT + '/diagnostics-new-checks.png' }).catch(() => {});
 
     check('no browser dialog, no page error' + (errors.length + dialogs.length ? ': ' + errors.concat(dialogs).join(' | ') : ''), !errors.length && !dialogs.length);
     await browser.close();
