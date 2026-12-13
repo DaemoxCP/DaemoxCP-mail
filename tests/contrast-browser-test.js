@@ -3,10 +3,12 @@
 // minimum of WCAG 1.4.3 that the panel's template promises.
 //
 // The pages: the first-start page (the one shown while the panel has no administrator: read from the file the panel
-// writes, with its stylesheets from the panel; it has no dark theme), the sign-in page, then every page of the sidebar, each in both themes (the admin's choice is left as it
-// is: the theme follows the system, played by the browser). On each page what is hidden until a click is shown too:
-// the collapsed sections, the tabs, every dialog (shown one at a time, measured inside), and the tables that only a
-// read-only check fills (the services' users).
+// writes, with its stylesheets from the panel; it has no dark theme), the sign-in page, then every page of the sidebar,
+// each in both themes (the admin's choice is left as it is: the theme follows the system, played by the browser). On
+// each page what is hidden until a click is shown too: the collapsed sections, the tabs, every dialog (shown one at a
+// time, measured inside), and the tables that only a read-only check fills (the services' users); everything that
+// lights up under the pointer (buttons, links, list and menu items, the first rows of a table) is measured again there.
+// The account page, reached from the header, too.
 //
 // A text is measured on its own colour against the colours behind it, composed up to the first opaque one; a
 // background image or gradient behind it is said, not guessed. Disabled controls are left out (WCAG leaves them
@@ -84,6 +86,8 @@ function measure(rootSelector) {
     }
     const seen = new Set(), bad = [], images = [];
     let measured = 0;
+    // An element the page drew again meanwhile (a list refreshed by its script) is gone: nothing of it to measure
+    if (!root) return { measured: 0, bad: [], images: [] };
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         if (!n.nodeValue.trim()) continue;
@@ -118,6 +122,33 @@ function measure(rootSelector) {
         }
     }
     return { measured, bad, images };
+}
+
+// Every visible button, link, list or menu item of the page (dialogs aside), and the first rows of each table that
+// lights its rows (table-hover), under the pointer one at a time: their colours on hover measured as the others. The
+// transitions (0.15 s) are waited out.
+async function measureHover(page) {
+    const n = await page.evaluate(() => {
+        let i = 0;
+        const mark = b => {
+            const r = b.getBoundingClientRect();
+            if (!b.dataset.contrastHover && r.width && r.height && !b.closest('.modal') && !b.disabled
+                && getComputedStyle(b).visibility !== 'hidden') b.dataset.contrastHover = String(i++);
+        };
+        document.querySelectorAll('.btn, button, a[href], [role="button"], .list-group-item-action, .dropdown-item').forEach(mark);
+        document.querySelectorAll('.table-hover > tbody').forEach(tb => [...tb.rows].slice(0, 3).forEach(mark));
+        return i;
+    });
+    const all = { measured: 0, bad: [], images: [] };
+    for (let i = 0; i < n; i++) {
+        const sel = '[data-contrast-hover="' + i + '"]';
+        try { await page.hover(sel, { timeout: 2000, force: true }); } catch (e) { continue; }
+        await page.waitForTimeout(200);
+        const r = await page.evaluate(measure, sel);
+        all.measured += r.measured; all.bad.push(...r.bad); all.images.push(...r.images);
+    }
+    await page.mouse.move(0, 0);
+    return all;
 }
 
 (async () => {
@@ -166,6 +197,7 @@ function measure(rootSelector) {
             await page.goto(BASE + '/index');
             check('the sign-in page in the ' + theme + ' theme', await settle() === theme);
             report('  the sign-in page', await page.evaluate(measure, null));
+            report('  the sign-in page, what lights up under the pointer', await measureHover(page));
 
             const code = vm('cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null')
                 .match(/([0-9]{4} [0-9]{4})/)[1];
@@ -177,6 +209,8 @@ function measure(rootSelector) {
             const pages = await page.evaluate(() => [...new Set([...document.querySelectorAll('nav a[href^="/"], .sidebar a[href^="/"], aside a[href^="/"]')]
                 .map(a => a.getAttribute('href').split('#')[0]).filter(h => h && h !== '/logout'))]);
             check('the sidebar\'s pages found (' + pages.length + ')', pages.length >= 10);
+            // The pages reached from the header rather than the sidebar
+            for (const extra of ['/account']) if (!pages.includes(extra)) pages.push(extra);
 
             for (const p of pages) {
                 await page.goto(BASE + p);
@@ -191,6 +225,7 @@ function measure(rootSelector) {
                     document.querySelectorAll('.tab-pane:not(.active)').forEach(e => e.classList.add('show', 'active'));
                 });
                 report('  ' + p, await page.evaluate(measure, null));
+                report('  ' + p + ', what lights up under the pointer', await measureHover(page));
                 const modals = await page.evaluate(() => [...document.querySelectorAll('.modal[id]')].map(m => m.id));
                 for (const id of modals) {
                     await page.evaluate(i => { const m = document.getElementById(i); m.classList.add('show'); m.style.display = 'block'; }, id);

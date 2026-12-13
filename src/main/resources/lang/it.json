@@ -1331,6 +1331,7 @@
   "jc.ignoreTitle": "IP sempre ammessi (ignoreip) da questa jail",
   "jc.inUse": "in uso adesso",
   "jc.maxRetry": "Max tentativi",
+  "jc.recommendedValue": "consigliato",
   "jc.maxRetryHint.html": "Tentativi falliti di fila prima del ban. <strong>Consigliato: 2</strong> (contro i tentativi a forza bruta, aggressivo).",
   "jc.misses": "Non prende:",
   "jc.needIp": "Scrivi un IP o un blocco CIDR.",
