@@ -76,7 +76,7 @@ public final class RoundcubeUser {
     public static final String SOCKET = FPM_RUN_DIR + "/roundcube.sock";
     /** The group that may open the socket: roundcube, which makes it, and nginx's www. Nobody else. */
     public static final String SOCKET_GROUP = "roundcube_fpm";
-    /** The socket up to 1.0.1, in /var/run, made by a master process running as root. */
+    /** The socket before release 1.0.1, in /var/run, made by a master process running as root. */
     public static final String ROOT_MASTER_SOCKET = "/var/run/php-fpm-roundcube.sock";
     /** The www pool's socket, as the earlier installation scripts wrote it. */
     public static final String OLD_SOCKET = "/var/run/php-fpm.sock";

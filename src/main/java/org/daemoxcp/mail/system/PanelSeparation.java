@@ -101,7 +101,7 @@ public final class PanelSeparation {
 
     /**
      * The web part's own run folder, daemoxcp_mail's: its supervisor runs as daemoxcp_mail (2026-11-23) and writes its
-     * two pidfiles here. Up to 1.0.1 the supervisor ran as root and wrote them in {@link #runDir}, root's.
+     * two pidfiles here. Before release 1.0.1 the supervisor ran as root and wrote them in {@link #runDir}, root's.
      */
     static Path webRunDir() { return runDir.resolve("web"); }
 
@@ -109,7 +109,7 @@ public final class PanelSeparation {
 
     static Path webPid() { return webRunDir().resolve("web.pid"); }
 
-    /** Where versions up to 1.0.1 wrote them: read only to stop a supervisor one of them left running. */
+    /** Where versions before 1.0.1 wrote them: read only to stop a supervisor one of them left running. */
     static Path oldSupervisorPid() { return runDir.resolve("web-supervisor.pid"); }
 
     static Path oldWebPid() { return runDir.resolve("web.pid"); }
@@ -522,7 +522,7 @@ public final class PanelSeparation {
 
     /**
      * A web part left over from an earlier start (the root part killed without being able to stop it): it is stopped.
-     * Also the one a version up to 1.0.1 left, with its supervisor as root and its pidfiles in root's folder.
+     * Also the one a version before 1.0.1 left, with its supervisor as root and its pidfiles in root's folder.
      */
     static void stopLeftover() {
         if (supervisor() > 0) {

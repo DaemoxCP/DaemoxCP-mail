@@ -138,7 +138,7 @@ public class PhpFpmMasterTest {
         System.exit(failed == 0 ? 0 : 1);
     }
 
-    /** A pool as 1.0.1 wrote it: the panel's mark, the socket in /var/run, group www. */
+    /** A pool as versions before 1.0.1 wrote it: the panel's mark, the socket in /var/run, group www. */
     static String oldPool(String pm) {
         return RoundcubeUser.poolConf(pm).replace(RoundcubeUser.SOCKET, RoundcubeUser.ROOT_MASTER_SOCKET)
                 .replace("listen.group = " + RoundcubeUser.SOCKET_GROUP, "listen.group = www");
