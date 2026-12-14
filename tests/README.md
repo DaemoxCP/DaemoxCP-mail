@@ -490,6 +490,13 @@ leaves), LoginSecurityTest drops them and creates them again as an old installat
 passwords, and ResetDatabaseTest empties it completely, tables that are not the panel's included.
 SoftwareVersionsTest instead only reads (SELECT VERSION()).
 
+**The security log.** The panel writes its security log where the database's `audit_log_file_path` says, and
+without it to the server's `/var/log/daemoxcp-mail-auth.log`, the one fail2ban reads. The tests that prepare the
+database through `TestSessions` (`prepare`, `open`, `auditLogTo`) write it in a folder of their own, under
+`java.io.tmpdir`, and take the entry out of the database when they end; a test that wants it elsewhere says so with
+`auditLogTo`. Until 14/12/2026 the entry outlived the test that wrote it, and the next one wrote its lines into a
+folder already removed, or with no entry before it into the real log.
+
 ### The guided installation (findings 242-250)
 
 **GuidedInstallTest** — no system: the time zone of menu option 1 (an IANA name known to Java and present as a
