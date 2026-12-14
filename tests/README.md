@@ -632,7 +632,10 @@ minutes; at 28 a modal dialog named by its title, which says the half hour and t
 signed in"; Enter stays (one request to /api/session, answered 200) and the focus goes back where it was, and after it
 the half hour starts again; Esc stays too. Two tabs: the one left alone for 31 minutes while the other is used every
 five neither warns nor signs out. Nobody answers: at 29 minutes the page signs out by itself, the sign-in page says why,
-and /home goes to the sign-in page. SESSION_LIVE_RESULT
+and /home goes to the sign-in page. On the test VM's panel: ALL OK (19 pages, six of them asking by themselves, every
+request marked). With the code before: 8 FAILED. Planted, each red: the mark not set (7 FAILED), the logs back to a
+plain setInterval (1, the logs only), the tabs not told (3), closing the dialog not staying (8), no sign-out by itself
+(3), the sign-in page silent (1).
 
 `webmail-key-browser-test.js` (Playwright and Node, VM): the webmail's private key stays on the server.
 `/api/roundcube-domain`, which Home asks at every visit, has the certificate and the chain and only whether a key is
