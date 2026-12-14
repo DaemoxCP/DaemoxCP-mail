@@ -26,17 +26,17 @@
                              + '<div class="small mt-1">' + escHtml(t('dns.notVerifiableFix')) + '</div></div>';
                 }
                 html += '<table class="table table-sm mb-0 small"><tbody>';
-                html += '<tr><th data-style="width:180px">' + escHtml(t('dns.queriedRecord')) + '</th><td><code>' + escHtml(data.dns_record_name || '') + '</code></td></tr>';
-                html += '<tr><th>' + escHtml(t('dns.activeSelector')) + '</th><td><code>' + escHtml(data.selector || '') + '</code></td></tr>';
+                html += '<tr><th scope="row" data-style="width:180px">' + escHtml(t('dns.queriedRecord')) + '</th><td><code>' + escHtml(data.dns_record_name || '') + '</code></td></tr>';
+                html += '<tr><th scope="row">' + escHtml(t('dns.activeSelector')) + '</th><td><code>' + escHtml(data.selector || '') + '</code></td></tr>';
                 if (data.expected_public_key) {
                     const exp = data.expected_public_key;
                     const trunc = exp.length > 60 ? exp.substring(0, 60) + '…' : exp;
-                    html += '<tr><th>' + escHtml(t('dns.expectedKey')) + '</th><td><code data-style="word-break:break-all">' + escHtml(trunc) + '</code> <small class="text-muted">' + escHtml(t('dns.chars', { n: exp.length })) + '</small></td></tr>';
+                    html += '<tr><th scope="row">' + escHtml(t('dns.expectedKey')) + '</th><td><code data-style="word-break:break-all">' + escHtml(trunc) + '</code> <small class="text-muted">' + escHtml(t('dns.chars', { n: exp.length })) + '</small></td></tr>';
                 }
                 if (data.actual_public_key) {
                     const act = data.actual_public_key;
                     const trunc = act.length > 60 ? act.substring(0, 60) + '…' : act;
-                    html += '<tr><th>' + escHtml(t('dns.foundKey')) + '</th><td><code data-style="word-break:break-all">' + escHtml(trunc) + '</code> <small class="text-muted">' + escHtml(t('dns.chars', { n: act.length })) + '</small></td></tr>';
+                    html += '<tr><th scope="row">' + escHtml(t('dns.foundKey')) + '</th><td><code data-style="word-break:break-all">' + escHtml(trunc) + '</code> <small class="text-muted">' + escHtml(t('dns.chars', { n: act.length })) + '</small></td></tr>';
                 }
                 html += '</tbody></table>';
                 if (data.raw_output) {
