@@ -131,72 +131,72 @@ public class MailboxPasswordTest {
         // Show password asks a recent confirmation every time: given here (the checks of the request itself are in
         // RolesTest and SeparatedPanelTest).
         TestSessions.confirm(login[0], UA);
-        db.ensureMailboxPasswordVaultColumns();
+        db.schema.ensureMailboxPasswordVaultColumns();
         String session = "__Host-DaemoxCPMail=" + login[0] + "; __Host-lang=en";
         String csrf = login[1];
 
         String suffix = Long.toString(System.nanoTime() % 1_000_000);
         String domain = "vault" + suffix + ".example";
-        int domainId = db.addDomain(domain, "test");
+        int domainId = db.domainStore.addDomain(domain, "test");
 
         System.out.println("\n== Hash and copy together ==");
         String first = "First-Password-2026";
         String email = "anna@" + domain;
-        int id = db.addMailbox(domainId, email, first, "Anna", 512);
+        int id = db.mailboxStore.addMailbox(domainId, email, first, "Anna", 512);
         check("the new mailbox has a bcrypt hash", id > 0 && column("password", id).startsWith("$2a$"));
         check("and the encrypted copy of the same password", first.equals(copyOf(id)));
-        check("the hash matches the right password only", db.mailboxPasswordMatches(id, first) && !db.mailboxPasswordMatches(id, "Other-Password-2026"));
+        check("the hash matches the right password only", db.mailboxStore.mailboxPasswordMatches(id, first) && !db.mailboxStore.mailboxPasswordMatches(id, "Other-Password-2026"));
         String second = "Second-Password-2026";
-        db.updateMailboxPassword(id, second);
-        check("a change rewrites both", db.mailboxPasswordMatches(id, second) && second.equals(copyOf(id)));
+        db.mailboxStore.updateMailboxPassword(id, second);
+        check("a change rewrites both", db.mailboxStore.mailboxPasswordMatches(id, second) && second.equals(copyOf(id)));
 
         // The vault cannot encrypt (its public key is not one): nothing is saved
         String goodKey = org.daemoxcp.mail.security.PanelSecrets.text(org.daemoxcp.mail.security.PanelSecrets.VAULT_PUBLIC_KEY);
         org.daemoxcp.mail.security.PanelSecrets.setText(org.daemoxcp.mail.security.PanelSecrets.VAULT_PUBLIC_KEY, "AAAA");
         boolean refused = false;
         try {
-            db.addMailbox(domainId, "nocopy@" + domain, "Without-Copy-2026", "", 512);
+            db.mailboxStore.addMailbox(domainId, "nocopy@" + domain, "Without-Copy-2026", "", 512);
         } catch (java.sql.SQLException e) {
             refused = true;
         }
-        check("vault broken: the new mailbox is refused", refused && db.getMailboxByEmail("nocopy@" + domain) == null);
+        check("vault broken: the new mailbox is refused", refused && db.mailboxStore.getMailboxByEmail("nocopy@" + domain) == null);
         refused = false;
         try {
-            db.updateMailboxPassword(id, "Third-Password-2026");
+            db.mailboxStore.updateMailboxPassword(id, "Third-Password-2026");
         } catch (java.sql.SQLException e) {
             refused = true;
         }
         org.daemoxcp.mail.security.PanelSecrets.setText(org.daemoxcp.mail.security.PanelSecrets.VAULT_PUBLIC_KEY, goodKey);
-        check("vault broken: the change is refused and the old password stays", refused && db.mailboxPasswordMatches(id, second) && second.equals(copyOf(id)));
+        check("vault broken: the change is refused and the old password stays", refused && db.mailboxStore.mailboxPasswordMatches(id, second) && second.equals(copyOf(id)));
 
         System.out.println("\n== Passwords the panel did not write ==");
         String clear = "Written-By-Webmail-1";
         setColumn("password", id, clear);
-        check("clear text in the column (old webmail plugin): it still matches", db.mailboxPasswordMatches(id, clear) && !db.mailboxPasswordMatches(id, "x" + clear));
+        check("clear text in the column (old webmail plugin): it still matches", db.mailboxStore.mailboxPasswordMatches(id, clear) && !db.mailboxStore.mailboxPasswordMatches(id, "x" + clear));
         String y = "$2y$" + BCrypt.hashpw(second, BCrypt.gensalt(10)).substring(4);
         setColumn("password", id, "{BLF-CRYPT}" + y);
-        check("{BLF-CRYPT}$2y$ from doveadm pw: it matches", db.mailboxPasswordMatches(id, second) && !db.mailboxPasswordMatches(id, clear));
+        check("{BLF-CRYPT}$2y$ from doveadm pw: it matches", db.mailboxStore.mailboxPasswordMatches(id, second) && !db.mailboxStore.mailboxPasswordMatches(id, clear));
         setColumn("password", id, "{SHA512-CRYPT}$6$abc$def");
-        check("an unknown scheme: never a match", !db.mailboxPasswordMatches(id, second));
+        check("an unknown scheme: never a match", !db.mailboxStore.mailboxPasswordMatches(id, second));
 
         System.out.println("\n== Repair of clear-text rows ==");
         String bobPass = "Password-Of-Bob-2026";
-        int bob = db.addMailbox(domainId, "bob@" + domain, bobPass, "Bob", 512);
+        int bob = db.mailboxStore.addMailbox(domainId, "bob@" + domain, bobPass, "Bob", 512);
         setColumn("password", bob, "Plain-Text-Bob-2026");
         setColumn("password_encrypted", bob, null);
         setColumn("password", id, BCrypt.hashpw(second, BCrypt.gensalt(10)));
-        int repaired = db.repairPlaintextMailboxPasswords();
+        int repaired = db.mailboxStore.repairPlaintextMailboxPasswords();
         check("one row repaired (" + repaired + ")", repaired == 1);
         check("now a bcrypt hash of the same password, with its copy", column("password", bob).startsWith("$2a$")
-                && db.mailboxPasswordMatches(bob, "Plain-Text-Bob-2026") && "Plain-Text-Bob-2026".equals(copyOf(bob)));
-        check("the other rows untouched", db.mailboxPasswordMatches(id, second) && second.equals(copyOf(id)));
-        check("a second run finds nothing", db.repairPlaintextMailboxPasswords() == 0);
+                && db.mailboxStore.mailboxPasswordMatches(bob, "Plain-Text-Bob-2026") && "Plain-Text-Bob-2026".equals(copyOf(bob)));
+        check("the other rows untouched", db.mailboxStore.mailboxPasswordMatches(id, second) && second.equals(copyOf(id)));
+        check("a second run finds nothing", db.mailboxStore.repairPlaintextMailboxPasswords() == 0);
 
         System.out.println("\n== Filling a missing copy ==");
         setColumn("password_encrypted", bob, null);
-        check("wrong password: no copy", !db.fillMissingVaultCopy(bob, "Wrong-Password-2026-xx") && column("password_encrypted", bob) == null);
-        check("right password: the copy is written", db.fillMissingVaultCopy(bob, "Plain-Text-Bob-2026") && "Plain-Text-Bob-2026".equals(copyOf(bob)));
-        check("already the same copy: nothing written", !db.fillMissingVaultCopy(bob, "Plain-Text-Bob-2026"));
+        check("wrong password: no copy", !db.mailboxStore.fillMissingVaultCopy(bob, "Wrong-Password-2026-xx") && column("password_encrypted", bob) == null);
+        check("right password: the copy is written", db.mailboxStore.fillMissingVaultCopy(bob, "Plain-Text-Bob-2026") && "Plain-Text-Bob-2026".equals(copyOf(bob)));
+        check("already the same copy: nothing written", !db.mailboxStore.fillMissingVaultCopy(bob, "Plain-Text-Bob-2026"));
 
         // The real server
         Process cert = new ProcessBuilder("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
@@ -251,7 +251,7 @@ public class MailboxPasswordTest {
             r = reveal.apply(id);
             check("unreadable copy: the master-key message", !r.optBoolean("success") && r.optString("error").contains("master key"));
             check("an unknown mailbox", reveal.apply(999999).optString("error").equals("Mailbox not found."));
-            db.updateMailboxPassword(id, second);
+            db.mailboxStore.updateMailboxPassword(id, second);
 
             System.out.println("\n== /api/internal/mailbox-password ==");
             String type = "application/x-www-form-urlencoded";
@@ -263,17 +263,17 @@ public class MailboxPasswordTest {
             check("through a proxy (X-Forwarded-For): 404", send("POST", path, change, type, "X-DaemoxCP-Key", key,
                     "X-Forwarded-For", "203.0.113.9").statusCode() == 404);
             check("GET with the key: 405", send("GET", path, null, type, "X-DaemoxCP-Key", key).statusCode() == 405);
-            check("nothing changed so far", db.mailboxPasswordMatches(id, second));
+            check("nothing changed so far", db.mailboxStore.mailboxPasswordMatches(id, second));
             HttpResponse<String> wrong = send("POST", path, form("user", email, "curpass", "Not-This-One-2026", "newpass", "From-Webmail-2026"), type, "X-DaemoxCP-Key", key);
-            check("wrong current password: 403, unchanged", wrong.statusCode() == 403 && db.mailboxPasswordMatches(id, second));
+            check("wrong current password: 403, unchanged", wrong.statusCode() == 403 && db.mailboxStore.mailboxPasswordMatches(id, second));
             HttpResponse<String> weak = send("POST", path, form("user", email, "curpass", second, "newpass", "short"), type, "X-DaemoxCP-Key", key);
-            check("new password outside the rule: 400, unchanged", weak.statusCode() == 400 && db.mailboxPasswordMatches(id, second));
+            check("new password outside the rule: 400, unchanged", weak.statusCode() == 400 && db.mailboxStore.mailboxPasswordMatches(id, second));
             check("accented letters: 400", send("POST", path, form("user", email, "curpass", second, "newpass", "Password-café-2026"), type,
                     "X-DaemoxCP-Key", key).statusCode() == 400);
             check("a repeated field: 400", send("POST", path, change + "&newpass=Yet-Another-2026", type, "X-DaemoxCP-Key", key).statusCode() == 400);
             HttpResponse<String> ok = send("POST", path, change, type, "X-DaemoxCP-Key", key);
             check("the right one: 200 ok (what Roundcube expects)", ok.statusCode() == 200 && ok.body().equals("ok"));
-            check("hash and copy are the new password", db.mailboxPasswordMatches(id, "From-Webmail-2026") && "From-Webmail-2026".equals(copyOf(id)));
+            check("hash and copy are the new password", db.mailboxStore.mailboxPasswordMatches(id, "From-Webmail-2026") && "From-Webmail-2026".equals(copyOf(id)));
             r = reveal.apply(id);
             check("and the panel shows it", r.optBoolean("success") && "From-Webmail-2026".equals(r.optString("password")));
             String log = Files.exists(audit) ? Files.readString(audit) : "";
@@ -281,7 +281,7 @@ public class MailboxPasswordTest {
                     && !log.contains("From-Webmail-2026") && !log.contains(second) && !log.contains("Not-This-One-2026"));
             for (int i = 0; i < 6; i++) send("POST", path, form("user", "bob@" + domain, "curpass", "Attempt-" + i + "-2026", "newpass", "Bobs-New-One-2026"), type, "X-DaemoxCP-Key", key);
             HttpResponse<String> limited = send("POST", path, form("user", "bob@" + domain, "curpass", "Plain-Text-Again-26", "newpass", "Bobs-New-One-2026"), type, "X-DaemoxCP-Key", key);
-            check("after 5 wrong current passwords: 429 even for the right one", limited.statusCode() == 429 && db.mailboxPasswordMatches(bob, "Plain-Text-Again-26"));
+            check("after 5 wrong current passwords: 429 even for the right one", limited.statusCode() == 429 && db.mailboxStore.mailboxPasswordMatches(bob, "Plain-Text-Again-26"));
             srv.webmail.resetLimits();
 
             System.out.println("\n== /api/internal/mailbox-vault (after a webmail login) ==");
@@ -315,8 +315,8 @@ public class MailboxPasswordTest {
                 System.out.println(out.indent(4).stripTrailing());
                 check("php ran the driver and the hook", exit == 0 && out.contains("hook_unreachable:done"));
                 check("the panel's block selects httpapi (the old sql line is gone)", out.contains("driver:httpapi"));
-                check("a wrong current password: PASSWORD_ERROR (2), unchanged", out.contains("wrong_current:2") && !db.mailboxPasswordMatches(id, "Another-New-2026"));
-                check("the change: PASSWORD_SUCCESS (0), hash is the new password", out.contains("change:0") && db.mailboxPasswordMatches(id, "Real-Roundcube-2026"));
+                check("a wrong current password: PASSWORD_ERROR (2), unchanged", out.contains("wrong_current:2") && !db.mailboxStore.mailboxPasswordMatches(id, "Another-New-2026"));
+                check("the change: PASSWORD_SUCCESS (0), hash is the new password", out.contains("change:0") && db.mailboxStore.mailboxPasswordMatches(id, "Real-Roundcube-2026"));
                 check("the copy too (written by the change, then confirmed by the login hook)", "Real-Roundcube-2026".equals(copyOf(id)));
                 check("panel unreachable: the login goes on, one line in the log without the password",
                         out.contains("log:daemoxcp_mail_sso: DaemoxCP Mail did not answer") && !out.contains("Real-Roundcube-2026"));
@@ -330,8 +330,8 @@ public class MailboxPasswordTest {
             }
         } finally {
             https.stop(0);
-            db.deleteMailbox(id);
-            db.deleteMailbox(bob);
+            db.mailboxStore.deleteMailbox(id);
+            db.mailboxStore.deleteMailbox(bob);
         }
 
         System.out.println("\n== The Roundcube configuration ==");

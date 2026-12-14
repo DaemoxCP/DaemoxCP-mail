@@ -158,9 +158,9 @@ public class SieveDialogFieldsTest {
         db.setConnection("127.0.0.1", Integer.parseInt(port), System.getProperty("mysql.database", "daemoxcp_mail_test"));
         check("connected to MySQL", db.connect());
         TestSessions.auditLogTo(db, dir.resolve("audit.log"));
-        db.ensureMailboxPasswordVaultColumns();
-        MailDatabase.Domain dom = db.getDomainByName(DOMAIN);
-        int domainId = dom != null ? dom.id : db.addDomain(DOMAIN, "test");
+        db.schema.ensureMailboxPasswordVaultColumns();
+        MailDatabase.Domain dom = db.domainStore.getDomainByName(DOMAIN);
+        int domainId = dom != null ? dom.id : db.domainStore.addDomain(DOMAIN, "test");
         String boxAddress = "box@" + DOMAIN, otherAddress = "other@" + DOMAIN;
         int box = mailbox(db, domainId, boxAddress), other = mailbox(db, domainId, otherAddress);
         clear(db, box);
@@ -344,11 +344,11 @@ public class SieveDialogFieldsTest {
             clear(db, box);
             clear(db, other);
             for (String a : new String[]{boxAddress, otherAddress}) {
-                MailDatabase.Mailbox m = db.getMailboxByEmail(a);
-                if (m != null) db.deleteMailbox(m.id);
+                MailDatabase.Mailbox m = db.mailboxStore.getMailboxByEmail(a);
+                if (m != null) db.mailboxStore.deleteMailbox(m.id);
             }
-            MailDatabase.Domain d = db.getDomainByName(DOMAIN);
-            if (d != null) db.deleteDomain(d.id);
+            MailDatabase.Domain d = db.domainStore.getDomainByName(DOMAIN);
+            if (d != null) db.domainStore.deleteDomain(d.id);
             db.close();
         }
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
@@ -356,8 +356,8 @@ public class SieveDialogFieldsTest {
     }
 
     static int mailbox(MailDatabase db, int domainId, String address) throws Exception {
-        MailDatabase.Mailbox m = db.getMailboxByEmail(address);
-        return m != null ? m.id : db.addMailbox(domainId, address, "A-long-test-password-42", "Test", 100);
+        MailDatabase.Mailbox m = db.mailboxStore.getMailboxByEmail(address);
+        return m != null ? m.id : db.mailboxStore.addMailbox(domainId, address, "A-long-test-password-42", "Test", 100);
     }
 
     // Read through the lists, which the server had before finding 224 too: the test runs against the jar of before.

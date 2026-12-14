@@ -72,17 +72,17 @@ public class SieveRulesE2EServer {
         db.setConnection("127.0.0.1", Integer.parseInt(mysqlPort), database);
         if (!db.connect()) throw new IllegalStateException("MySQL not reachable");
         TestSessions.auditLogTo(db, dir.resolve("audit.log"));
-        db.ensureMailboxPasswordVaultColumns();
+        db.schema.ensureMailboxPasswordVaultColumns();
         Main.mysqlAvailable = true;
         Main.setupRequired = false;
 
-        MailDatabase.Domain dom = db.getDomainByName(DOMAIN);
-        int domainId = dom != null ? dom.id : db.addDomain(DOMAIN, "finding 223");
-        if (db.getMailboxByEmail("alice@" + DOMAIN) == null)
-            db.addMailbox(domainId, "alice@" + DOMAIN, "A-long-test-password-42", "Alice", 100);
-        if (db.getMailboxByEmail("bob@" + DOMAIN) == null
-                && db.getAliases(domainId).stream().noneMatch(a -> a.source.equals("bob@" + DOMAIN)))
-            db.addAlias(domainId, "bob@" + DOMAIN, "alice@" + DOMAIN);
+        MailDatabase.Domain dom = db.domainStore.getDomainByName(DOMAIN);
+        int domainId = dom != null ? dom.id : db.domainStore.addDomain(DOMAIN, "finding 223");
+        if (db.mailboxStore.getMailboxByEmail("alice@" + DOMAIN) == null)
+            db.mailboxStore.addMailbox(domainId, "alice@" + DOMAIN, "A-long-test-password-42", "Alice", 100);
+        if (db.mailboxStore.getMailboxByEmail("bob@" + DOMAIN) == null
+                && db.aliasStore.getAliases(domainId).stream().noneMatch(a -> a.source.equals("bob@" + DOMAIN)))
+            db.aliasStore.addAlias(domainId, "bob@" + DOMAIN, "alice@" + DOMAIN);
         Path oldFilters = Path.of("/var/mail/sieve", DOMAIN, "bob");
         Files.createDirectories(oldFilters);
         Files.writeString(oldFilters.resolve(".dovecot.sieve"), "require \"fileinto\";\nfileinto \"INBOX.Old\";\n");

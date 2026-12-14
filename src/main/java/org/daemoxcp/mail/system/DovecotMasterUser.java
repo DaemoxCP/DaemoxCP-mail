@@ -349,7 +349,7 @@ public final class DovecotMasterUser {
 
         @Override public Mailbox testMailbox() throws Exception {
             if (org.daemoxcp.mail.Main.mailDatabase == null) throw new IllegalStateException("no mail database");
-            return org.daemoxcp.mail.Main.mailDatabase.getAllMailboxes().stream()
+            return org.daemoxcp.mail.Main.mailDatabase.mailboxStore.getAllMailboxes().stream()
                     .filter(b -> b.active && b.email != null && MAILBOX.matcher(b.email).matches())
                     .min(Comparator.comparingInt(b -> b.id))
                     .map(b -> new Mailbox(b.id, b.email)).orElse(null);

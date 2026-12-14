@@ -86,14 +86,14 @@ final class WebmailPasswordHandler {
             return;
         }
         try {
-            MailDatabase.Mailbox box = Main.mailDatabase.getMailboxByEmail(user);
-            if (box == null || !Main.mailDatabase.mailboxPasswordMatches(box.id, current)) {
+            MailDatabase.Mailbox box = Main.mailDatabase.mailboxStore.getMailboxByEmail(user);
+            if (box == null || !Main.mailDatabase.mailboxStore.mailboxPasswordMatches(box.id, current)) {
                 count(user);
                 server.logAudit("WEBMAIL_PASSWORD_CHANGE_REFUSED", ip, "email=" + user);
                 reply(ex, 403, "error");
                 return;
             }
-            if (!Main.mailDatabase.updateMailboxPassword(box.id, next)) {
+            if (!Main.mailDatabase.mailboxStore.updateMailboxPassword(box.id, next)) {
                 reply(ex, 500, "error");
                 return;
             }
@@ -128,7 +128,7 @@ final class WebmailPasswordHandler {
             return;
         }
         try {
-            MailDatabase.Mailbox box = Main.mailDatabase.getMailboxByEmail(user);
+            MailDatabase.Mailbox box = Main.mailDatabase.mailboxStore.getMailboxByEmail(user);
             if (box == null || !box.active) {
                 reply(ex, 404, "not found");
                 return;
@@ -140,7 +140,7 @@ final class WebmailPasswordHandler {
                     return;
                 }
                 if (junk != box.junkExpungeDays || trash != box.trashExpungeDays) {
-                    if (!Main.mailDatabase.setMailboxCleanup(user, junk, trash)) {
+                    if (!Main.mailDatabase.mailboxStore.setMailboxCleanup(user, junk, trash)) {
                         reply(ex, 500, "error");
                         return;
                     }
@@ -173,7 +173,7 @@ final class WebmailPasswordHandler {
             return;
         }
         try {
-            MailDatabase.Mailbox box = Main.mailDatabase.getMailboxByEmail(user);
+            MailDatabase.Mailbox box = Main.mailDatabase.mailboxStore.getMailboxByEmail(user);
             if (box == null) {
                 reply(ex, 200, "ok");
                 return;
@@ -188,7 +188,7 @@ final class WebmailPasswordHandler {
                 return;
             }
             count(user);
-            if (Main.mailDatabase.fillMissingVaultCopy(box.id, pass)) {
+            if (Main.mailDatabase.mailboxStore.fillMissingVaultCopy(box.id, pass)) {
                 server.logAudit("MAILBOX_PASSWORD_COPY_STORED", remoteIp(ex), "mailbox_id=" + box.id + " email=" + user + " source=webmail_login");
             }
             reply(ex, 200, "ok");
@@ -202,7 +202,7 @@ final class WebmailPasswordHandler {
 
     /** The copy in the vault decrypts to exactly this password. */
     private static boolean copyIs(int mailboxId, String pass) throws java.sql.SQLException {
-        String enc = Main.mailDatabase.getMailboxPasswordEncrypted(mailboxId);
+        String enc = Main.mailDatabase.mailboxStore.getMailboxPasswordEncrypted(mailboxId);
         if (enc == null || enc.isEmpty()) return false;
         try {
             String plain = org.daemoxcp.mail.security.PasswordVault.getInstance().decrypt(enc);

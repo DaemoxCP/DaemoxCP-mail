@@ -143,7 +143,7 @@ public class WebRoutinesTest {
         check("connected to MySQL as the panel user", db.connect());
         Main.mailDatabase = db;
         Main.mysqlAvailable = true;
-        db.createSchema();
+        db.schema.createSchema();
         AuthStore.migrate();
         PanelSecrets.setText(PanelSecrets.MYSQL_PASSWORD, System.getProperty("mysql.password", ""));
 
@@ -294,71 +294,71 @@ public class WebRoutinesTest {
                 && WebDbAccess.WEB_USER.equals(webDb.getConnection().getMetaData().getUserName().replaceAll("@.*", "")));
         CatalogGuard.forgetSession();
         check("without a session: is there an administrator, the domain names", webDb.hasAdminUser()
-                && refusal(webDb::getDomainNames).isEmpty());
-        check("  but not the domains (" + refusal(webDb::getDomains) + ")", refusal(webDb::getDomains).startsWith("45000"));
+                && refusal(webDb.domainStore::getDomainNames).isEmpty());
+        check("  but not the domains (" + refusal(webDb.domainStore::getDomains) + ")", refusal(webDb.domainStore::getDomains).startsWith("45000"));
         webDb.logAuditEvent("WR_TEST", "127.0.0.1", "web routines test", null);
         check("  an audit line without a session", rows(TestSql(), "SELECT COUNT(*) FROM audit_log WHERE action = 'WR_TEST'").equals(List.of("1")));
 
         CatalogGuard.useSession(bossHash);
         String domain = "wr-" + System.nanoTime() + ".example";
-        int did = webDb.addDomain(domain, "web routines");
+        int did = webDb.domainStore.addDomain(domain, "web routines");
         check("the superadmin adds a domain, and gets its new id (" + did + ")", did > 0
                 && rows(TestSql(), "SELECT domain FROM domains WHERE id = ?", did).equals(List.of(domain)));
         exec(TestSql(), "UPDATE domains SET dkim_selector = 'wr', dkim_private_key = 'PRIVATE-KEY-OF-THE-TEST', dkim_public_key = 'PUBLIC' WHERE id = ?", did);
-        MailDatabase.Domain viaWeb = webDb.getDomains().stream().filter(d -> d.id == did).findFirst().orElse(null);
-        MailDatabase.Domain viaPanel = db.getDomains().stream().filter(d -> d.id == did).findFirst().orElse(null);
+        MailDatabase.Domain viaWeb = webDb.domainStore.getDomains().stream().filter(d -> d.id == did).findFirst().orElse(null);
+        MailDatabase.Domain viaPanel = db.domainStore.getDomains().stream().filter(d -> d.id == did).findFirst().orElse(null);
         check("the domain through the web: has DKIM, the public key, never the private one",
                 viaWeb != null && viaWeb.hasDkim && "PUBLIC".equals(viaWeb.dkimPublicKey) && viaWeb.dkimPrivateKey == null);
         check("  the same fields as through the panel user's connection, save the private key",
                 viaPanel != null && viaPanel.dkimPrivateKey != null && viaPanel.hasDkim == viaWeb.hasDkim
                 && viaPanel.mailboxCount == viaWeb.mailboxCount && viaPanel.aliasCount == viaWeb.aliasCount
                 && java.util.Objects.equals(viaPanel.description, viaWeb.description) && viaPanel.active == viaWeb.active);
-        check("  by name too", webDb.getDomainByName(domain) != null && webDb.getDomainByName(domain).hasDkim);
-        check("  and its name among the public names", webDb.getDomainNames().contains(domain));
-        int mid = webDb.addMailbox(did, "probe@" + domain, "Wr-Test-Password-2026x", "Probe", 10);
-        MailDatabase.Mailbox box = webDb.getMailbox(mid);
+        check("  by name too", webDb.domainStore.getDomainByName(domain) != null && webDb.domainStore.getDomainByName(domain).hasDkim);
+        check("  and its name among the public names", webDb.domainStore.getDomainNames().contains(domain));
+        int mid = webDb.mailboxStore.addMailbox(did, "probe@" + domain, "Wr-Test-Password-2026x", "Probe", 10);
+        MailDatabase.Mailbox box = webDb.mailboxStore.getMailbox(mid);
         check("a mailbox, with its id, and read back like the panel reads it", mid > 0 && box != null
                 && box.email.equals("probe@" + domain) && box.domainName.equals(domain) && box.quotaMb == 10
-                && db.getMailbox(mid).name.equals(box.name));
-        check("  in the lists (all, of the domain), and by address", webDb.getAllMailboxes().stream().anyMatch(m -> m.id == mid)
-                && webDb.getMailboxes(did).size() == 1 && webDb.getMailboxByEmail("probe@" + domain) != null);
+                && db.mailboxStore.getMailbox(mid).name.equals(box.name));
+        check("  in the lists (all, of the domain), and by address", webDb.mailboxStore.getAllMailboxes().stream().anyMatch(m -> m.id == mid)
+                && webDb.mailboxStore.getMailboxes(did).size() == 1 && webDb.mailboxStore.getMailboxByEmail("probe@" + domain) != null);
         check("  the copy is there, in the asymmetric vault's format, and the root part reads it",
-                webDb.mailboxHasEncryptedPassword(mid) && org.daemoxcp.mail.security.PasswordVault.isCurrentFormat(db.getMailboxPasswordEncrypted(mid))
-                && db.mailboxPasswordMatches(mid, "Wr-Test-Password-2026x")
-                && "Wr-Test-Password-2026x".equals(org.daemoxcp.mail.security.PasswordVault.getInstance().decrypt(db.getMailboxPasswordEncrypted(mid))));
-        check("  the web part's connection reads neither the copy nor the hash (" + refusal(() -> webDb.getMailboxPasswordEncrypted(mid)) + ")",
-                refusal(() -> webDb.getMailboxPasswordEncrypted(mid)).startsWith("42000")
-                && refusal(() -> webDb.mailboxPasswordMatches(mid, "Wr-Test-Password-2026x")).startsWith("42000"));
+                webDb.mailboxStore.mailboxHasEncryptedPassword(mid) && org.daemoxcp.mail.security.PasswordVault.isCurrentFormat(db.mailboxStore.getMailboxPasswordEncrypted(mid))
+                && db.mailboxStore.mailboxPasswordMatches(mid, "Wr-Test-Password-2026x")
+                && "Wr-Test-Password-2026x".equals(org.daemoxcp.mail.security.PasswordVault.getInstance().decrypt(db.mailboxStore.getMailboxPasswordEncrypted(mid))));
+        check("  the web part's connection reads neither the copy nor the hash (" + refusal(() -> webDb.mailboxStore.getMailboxPasswordEncrypted(mid)) + ")",
+                refusal(() -> webDb.mailboxStore.getMailboxPasswordEncrypted(mid)).startsWith("42000")
+                && refusal(() -> webDb.mailboxStore.mailboxPasswordMatches(mid, "Wr-Test-Password-2026x")).startsWith("42000"));
         check("an update with the same values says the same as the panel user's connection (rows found, not changed)",
-                webDb.updateMailbox(mid, "Probe", 10, true, true, 0, 0) == db.updateMailbox(mid, "Probe", 10, true, true, 0, 0));
-        check("  and a real one is written, automatic emptying included", webDb.updateMailbox(mid, "Probe Two", 20, true, true, 7, 0)
-                && db.getMailbox(mid).quotaMb == 20 && db.getMailbox(mid).junkExpungeDays == 7 && db.getMailbox(mid).trashExpungeDays == 0);
-        check("a new password: hash and copy", webDb.updateMailboxPassword(mid, "Wr-Other-Password-2026y")
-                && db.mailboxPasswordMatches(mid, "Wr-Other-Password-2026y"));
+                webDb.mailboxStore.updateMailbox(mid, "Probe", 10, true, true, 0, 0) == db.mailboxStore.updateMailbox(mid, "Probe", 10, true, true, 0, 0));
+        check("  and a real one is written, automatic emptying included", webDb.mailboxStore.updateMailbox(mid, "Probe Two", 20, true, true, 7, 0)
+                && db.mailboxStore.getMailbox(mid).quotaMb == 20 && db.mailboxStore.getMailbox(mid).junkExpungeDays == 7 && db.mailboxStore.getMailbox(mid).trashExpungeDays == 0);
+        check("a new password: hash and copy", webDb.mailboxStore.updateMailboxPassword(mid, "Wr-Other-Password-2026y")
+                && db.mailboxStore.mailboxPasswordMatches(mid, "Wr-Other-Password-2026y"));
         check("aliases, auto-responder, forwarding, filters, statistics, training: answered",
-                refusal(() -> webDb.getAliasesBySource("probe@" + domain)).isEmpty() && refusal(() -> webDb.getAliasesByDestination("x@" + domain)).isEmpty()
+                refusal(() -> webDb.aliasStore.getAliasesBySource("probe@" + domain)).isEmpty() && refusal(() -> webDb.aliasStore.getAliasesByDestination("x@" + domain)).isEmpty()
                 && webDb.getAutoResponder(mid) == null && webDb.getForwardingRules(mid).isEmpty() && webDb.getSieveFilters(mid).isEmpty()
-                && refusal(() -> webDb.getEmailStatistics(7)).isEmpty() && webDb.getTrainingCount("spam", 7) == 0);
+                && refusal(() -> webDb.trafficStore.getEmailStatistics(7)).isEmpty() && webDb.trafficStore.getTrainingCount("spam", 7) == 0);
         check("own theme and language", webDb.setAdminTheme("wr-boss", "dark") && "dark".equals(webDb.getAdminTheme("wr-boss"))
                 && webDb.setAdminLanguage("wr-boss", "en") && "en".equals(webDb.getAdminLanguage("wr-boss")));
         exec(TestSql(), "UPDATE panel_admin SET theme = 'light' WHERE id = ?", vera);
         check("  not someone else's: read as unset, not written", "auto".equals(webDb.getAdminTheme("wr-vera"))
                 && !webDb.setAdminTheme("wr-vera", "dark") && rows(TestSql(), "SELECT theme FROM panel_admin WHERE id = ?", vera).equals(List.of("light")));
-        int second = webDb.addMailbox(did, "second@" + domain, "Wr-Test-Password-2026z", "Second", 10);
-        webDb.transformMailboxToAlias(second, did, "second@" + domain, List.of("probe@" + domain));
-        check("a mailbox becomes an alias, in one transaction of four procedures", webDb.getMailbox(second) == null
-                && webDb.getAliasesBySource("second@" + domain).size() == 1);
+        int second = webDb.mailboxStore.addMailbox(did, "second@" + domain, "Wr-Test-Password-2026z", "Second", 10);
+        webDb.aliasStore.transformMailboxToAlias(second, did, "second@" + domain, List.of("probe@" + domain));
+        check("a mailbox becomes an alias, in one transaction of four procedures", webDb.mailboxStore.getMailbox(second) == null
+                && webDb.aliasStore.getAliasesBySource("second@" + domain).size() == 1);
 
         CatalogGuard.useSession(veraHash);
         check("the viewer through the web: lists, but adding a domain or deleting a mailbox is refused",
-                refusal(webDb::getDomains).isEmpty() && refusal(() -> webDb.addDomain("wr-v.example", "x")).startsWith("45000")
-                && refusal(() -> webDb.deleteMailbox(mid)).startsWith("45000") && db.getMailbox(mid) != null);
+                refusal(webDb.domainStore::getDomains).isEmpty() && refusal(() -> webDb.domainStore.addDomain("wr-v.example", "x")).startsWith("45000")
+                && refusal(() -> webDb.mailboxStore.deleteMailbox(mid)).startsWith("45000") && db.mailboxStore.getMailbox(mid) != null);
         CatalogGuard.useSession(ottoHash);
-        check("the operator: mailboxes yes, domains no", refusal(() -> webDb.addDomain("wr-o.example", "x")).startsWith("45000")
-                && refusal(() -> webDb.updateMailbox(mid, "By Otto", 20, true, true, 0, 0)).isEmpty());
+        check("the operator: mailboxes yes, domains no", refusal(() -> webDb.domainStore.addDomain("wr-o.example", "x")).startsWith("45000")
+                && refusal(() -> webDb.mailboxStore.updateMailbox(mid, "By Otto", 20, true, true, 0, 0)).isEmpty());
 
         CatalogGuard.useSession(bossHash);
-        check("the superadmin removes the mailbox and the domain", webDb.deleteMailbox(mid) && webDb.deleteDomain(did)
+        check("the superadmin removes the mailbox and the domain", webDb.mailboxStore.deleteMailbox(mid) && webDb.domainStore.deleteDomain(did)
                 && rows(TestSql(), "SELECT COUNT(*) FROM domains WHERE id = ?", did).equals(List.of("0")));
 
         // The session check of every request, with the web's connection (AuthStore.connection is the web's).
@@ -372,9 +372,9 @@ public class WebRoutinesTest {
                     && s.get().admin().id() == boss && "superadmin".equals(s.get().admin().role()));
             check("  its last activity touched through the procedure",
                     rows(TestSql(), "SELECT last_seen_at > UTC_TIMESTAMP() - INTERVAL 1 MINUTE FROM panel_sessions WHERE token_hash = ?", bossHash).equals(List.of("1")));
-            check("  and from now on the procedures get that session", refusal(webDb::getDomains).isEmpty());
+            check("  and from now on the procedures get that session", refusal(webDb.domainStore::getDomains).isEmpty());
             check("a wrong token: no session, and the procedures get none", Main.sessions.check("x".repeat(43), UA).isEmpty()
-                    && refusal(webDb::getDomains).startsWith("45000"));
+                    && refusal(webDb.domainStore::getDomains).startsWith("45000"));
         } finally {
             AuthStore.connection = before;
         }

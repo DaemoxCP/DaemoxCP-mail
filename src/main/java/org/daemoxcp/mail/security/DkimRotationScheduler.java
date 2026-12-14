@@ -73,7 +73,7 @@ public class DkimRotationScheduler {
         try {
             // 1) + 2) + 3): handling of domains with a rotation in progress
             try {
-                for (MailDatabase.Domain d : database.getDomainsInRotation()) {
+                for (MailDatabase.Domain d : database.dkimStore.getDomainsInRotation()) {
                     handleDomainInRotation(d);
                 }
             } catch (Exception e) {
@@ -82,7 +82,7 @@ public class DkimRotationScheduler {
 
             // 4): scheduled rotation
             try {
-                for (MailDatabase.Domain d : database.getDomainsWithRotationSchedule()) {
+                for (MailDatabase.Domain d : database.dkimStore.getDomainsWithRotationSchedule()) {
                     handleScheduledRotation(d);
                 }
             } catch (Exception e) {

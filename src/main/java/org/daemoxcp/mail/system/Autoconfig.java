@@ -195,7 +195,7 @@ public class Autoconfig {
         int reviewed = 0, working = 0;
         boolean readList = false;
         try {
-            var allItems = Main.mailDatabase.getDomains();
+            var allItems = Main.mailDatabase.domainStore.getDomains();
             readList = true;
             for (var d : allItems) {
                 String name = "autoconfig." + d.domain;
@@ -505,7 +505,7 @@ public class Autoconfig {
     private static List<String> answeringPolicies() {
         List<String> liveOnes = new ArrayList<>();
         try {
-            for (var d : Main.mailDatabase.getDomains())
+            for (var d : Main.mailDatabase.domainStore.getDomains())
                 if (MtaSts.publicTest(d.domain).optBoolean("ok", false)) liveOnes.add(d.domain);
         } catch (Exception ignore) {}
         return liveOnes;
@@ -534,7 +534,7 @@ public class Autoconfig {
             return new JSONObject().put("success", false)
                     .put("error", I18n.tr("server.autoconf.noHostname"));
         List<String> names = new ArrayList<>();
-        try { for (var d : Main.mailDatabase.getDomains()) names.add(d.domain); } catch (Exception ignore) {}
+        try { for (var d : Main.mailDatabase.domainStore.getDomains()) names.add(d.domain); } catch (Exception ignore) {}
         if (names.isEmpty())
             return new JSONObject().put("success", false).put("error", I18n.tr("server.autoconf.noDomains"));
         return r.put("domain", names.get(0)).put("mailHost", host)

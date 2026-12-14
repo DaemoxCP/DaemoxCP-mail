@@ -253,7 +253,7 @@ public final class SendingLimits {
 
     /** The same, with the limits saved now and what each mailbox has sent. */
     public static List<Usage> wouldStop(int perHour, int perDay) throws Exception {
-        return wouldStop(Main.mailDatabase.getRateLimits(), COUNTER.usage(Instant.now().getEpochSecond()), perHour, perDay);
+        return wouldStop(Main.mailDatabase.trafficStore.getRateLimits(), COUNTER.usage(Instant.now().getEpochSecond()), perHour, perDay);
     }
 
     /**
@@ -320,7 +320,7 @@ public final class SendingLimits {
         long now = System.nanoTime();
         if (now - limitsAt > 30_000_000_000L) {
             try {
-                if (Main.mailDatabase != null) limits = limitsOf(Main.mailDatabase.getRateLimits());
+                if (Main.mailDatabase != null) limits = limitsOf(Main.mailDatabase.trafficStore.getRateLimits());
             } catch (Exception e) {
                 LOGGER.warning("[SendingLimits] cannot read the limits: " + e.getMessage() + " (the previous ones stay)");
             }

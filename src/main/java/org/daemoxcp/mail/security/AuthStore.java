@@ -110,7 +110,7 @@ public final class AuthStore {
      */
     public static void migrate() throws SQLException {
         PanelSecrets.ensureKeys();
-        org.daemoxcp.mail.Main.mailDatabase.ensurePasswordlessSchema();
+        org.daemoxcp.mail.Main.mailDatabase.schema.ensurePasswordlessSchema();
         assignUserHandles();
         linkOldPasskeys();
         ensureSuperadmin();

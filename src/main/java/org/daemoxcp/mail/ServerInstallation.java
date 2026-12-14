@@ -436,8 +436,8 @@ public final class ServerInstallation {
                 System.out.println(Main.ANSI_YELLOW + "[PANEL] the panel's tables are completed at the first start: " + notConnected + Main.ANSI_RESET);
             } else {
                 try {
-                    Main.mailDatabase.createSchema();
-                    Main.mailDatabase.ensureColumnUpgrades();
+                    Main.mailDatabase.schema.createSchema();
+                    Main.mailDatabase.schema.ensureColumnUpgrades();
                 } catch (Exception e) {
                     System.out.println(Main.ANSI_YELLOW + "[PANEL] the panel's tables are completed at the first start: " + e.getMessage() + Main.ANSI_RESET);
                 }

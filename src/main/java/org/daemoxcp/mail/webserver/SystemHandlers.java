@@ -1090,7 +1090,7 @@ final class SystemHandlers {
                 long[] totals = new long[5];
                 java.util.TreeMap<String, long[]> daily = new java.util.TreeMap<>();
                 java.util.TreeMap<String, long[]> perDomain = new java.util.TreeMap<>();
-                for (MailDatabase.EmailStat stat : Main.mailDatabase.getEmailStatistics(days)) {
+                for (MailDatabase.EmailStat stat : Main.mailDatabase.trafficStore.getEmailStatistics(days)) {
                     long[] v = {stat.sentCount, stat.receivedCount, stat.spamCount, stat.virusCount, stat.bouncedCount};
                     if (stat.mailboxId == null && stat.domainId == null) {
                         for (int i = 0; i < 5; i++) totals[i] += v[i];
@@ -1111,8 +1111,8 @@ final class SystemHandlers {
                 response.put("totals", statJson(totals));
                 response.put("daily", dailyJson);
                 response.put("domains", domainsJson);
-                response.put("spam_trained", Main.mailDatabase.getTrainingCount("spam", days));
-                response.put("ham_trained", Main.mailDatabase.getTrainingCount("ham", days));
+                response.put("spam_trained", Main.mailDatabase.trafficStore.getTrainingCount("spam", days));
+                response.put("ham_trained", Main.mailDatabase.trafficStore.getTrainingCount("ham", days));
             } else {
                 server.sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed"));
                 return;

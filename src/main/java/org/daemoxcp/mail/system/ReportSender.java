@@ -20,11 +20,11 @@ public final class ReportSender {
 
     private static JSONObject busy(org.daemoxcp.mail.database.MailDatabase.Domain dom, String address)
             throws Exception {
-        for (var m : Main.mailDatabase.getMailboxes(dom.id))
+        for (var m : Main.mailDatabase.mailboxStore.getMailboxes(dom.id))
             if (m.email != null && m.email.equalsIgnoreCase(address))
                 return new JSONObject().put("type", "mailbox").put("name", m.name == null ? "" : m.name)
                         .put("created", PeriodicReport.createdText(m.createdAt));
-        for (var a : Main.mailDatabase.getAliases(dom.id))
+        for (var a : Main.mailDatabase.aliasStore.getAliases(dom.id))
             if (a.source != null && a.source.equalsIgnoreCase(address))
                 return new JSONObject().put("type", "alias").put("destination", a.destination == null ? "" : a.destination)
                         .put("created", PeriodicReport.createdText(a.createdAt));
@@ -57,7 +57,7 @@ public final class ReportSender {
     static JSONObject dkimWarning(String sender) {
         try {
             String domain = sender.substring(sender.indexOf('@') + 1);
-            for (var d : Main.mailDatabase.getDomains())
+            for (var d : Main.mailDatabase.domainStore.getDomains())
                 if (d.domain.equalsIgnoreCase(domain))
                     return d.hasDkim ? null : new JSONObject().put("urgency", 2)
                             .put("title", I18n.tr("mail.report.title.noDkim", java.util.Map.of("domain", d.domain)))
@@ -105,7 +105,7 @@ public final class ReportSender {
         JSONObject r = new JSONObject().put("success", true);
         String sender = PeriodicReport.setting("report_from", "").trim();
         try {
-            java.util.List<org.daemoxcp.mail.database.MailDatabase.Domain> domains = Main.mailDatabase.getDomains();
+            java.util.List<org.daemoxcp.mail.database.MailDatabase.Domain> domains = Main.mailDatabase.domainStore.getDomains();
             JSONArray names = new JSONArray();
             for (var d : domains) names.put(d.domain);
             r.put("managedDomains", names).put("sender", sender);
@@ -126,7 +126,7 @@ public final class ReportSender {
             // with domain-a.test.
             JSONArray choices = new JSONArray();
             if (myDomain != null)
-                for (var m : Main.mailDatabase.getMailboxes(myDomain.id))
+                for (var m : Main.mailDatabase.mailboxStore.getMailboxes(myDomain.id))
                     if (m.email != null) choices.put(m.email);
             r.put("availableMailboxes", choices);
             if (myManaged) {
@@ -183,7 +183,7 @@ public final class ReportSender {
         String domain = address.substring(address.indexOf('@') + 1);
         try {
             org.daemoxcp.mail.database.MailDatabase.Domain its = null;
-            for (var d : Main.mailDatabase.getDomains()) if (d.domain.equalsIgnoreCase(domain)) its = d;
+            for (var d : Main.mailDatabase.domainStore.getDomains()) if (d.domain.equalsIgnoreCase(domain)) its = d;
             if (its == null)
                 return r.put("success", false)
                         .put("error", I18n.tr("server.rp.domainNotManaged2", java.util.Map.of("domain", String.valueOf(domain))));
@@ -210,7 +210,7 @@ public final class ReportSender {
             StringBuilder pw = new StringBuilder();
             for (int i = 0; i < 32; i++) pw.append(alphabet.charAt(random.nextInt(alphabet.length())));
 
-            int id = Main.mailDatabase.addMailbox(its.id, address, pw.toString(),
+            int id = Main.mailDatabase.mailboxStore.addMailbox(its.id, address, pw.toString(),
                     I18n.tr("server.rp.mailboxName"), 128, true);
             if (id <= 0) return r.put("success", false).put("error", I18n.tr("server.rp.createFailed"));
             PeriodicReport.storeSetting("report_from", address);

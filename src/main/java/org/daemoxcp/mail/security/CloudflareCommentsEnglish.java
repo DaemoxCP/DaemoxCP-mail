@@ -35,7 +35,7 @@ public final class CloudflareCommentsEnglish {
         int total = 0;
         try {
             Map<String, String[]> zones = new LinkedHashMap<>();
-            for (MailDatabase.Domain d : database.getDomains()) {
+            for (MailDatabase.Domain d : database.domainStore.getDomains()) {
                 MailDatabase.CloudflareAccount account = cloudflare.getAccountForDomain(d.id);
                 if (account == null || account.apiToken == null || account.apiToken.isBlank()) continue;
                 CloudflareManager.ZoneLookup zone = cloudflare.findZone(account.apiToken, d.domain);

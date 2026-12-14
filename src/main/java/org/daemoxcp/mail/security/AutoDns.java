@@ -466,10 +466,10 @@ public class AutoDns {
         String address = "dmarc@" + d.domain;
         o.put("address", address).put("domain", d.domain);
         try {
-            for (MailDatabase.Mailbox m : database.getMailboxes(d.id))
+            for (MailDatabase.Mailbox m : database.mailboxStore.getMailboxes(d.id))
                 if (m.email != null && m.email.equalsIgnoreCase(address))
                     return o.put("exists", true).put("type", "mailbox");
-            for (MailDatabase.Alias a : database.getAliases(d.id))
+            for (MailDatabase.Alias a : database.aliasStore.getAliases(d.id))
                 if (a.source != null && a.source.equalsIgnoreCase(address))
                     return o.put("exists", true).put("type", "alias")
                             .put("destination", a.destination == null ? "" : a.destination);
@@ -517,12 +517,12 @@ public class AutoDns {
             // and can be forwarded anywhere. But if it is outside, the panel cannot verify that
             // it exists, and says so instead of letting it be believed.
             boolean internal = false;
-            for (MailDatabase.Domain dom : database.getDomains())
-                for (MailDatabase.Mailbox m : database.getMailboxes(dom.id))
+            for (MailDatabase.Domain dom : database.domainStore.getDomains())
+                for (MailDatabase.Mailbox m : database.mailboxStore.getMailboxes(dom.id))
                     if (m.email != null && m.email.equalsIgnoreCase(dest)) internal = true;
             r.put("internalDestination", internal);
 
-            int id = database.addAlias(d.id, address, dest);
+            int id = database.aliasStore.addAlias(d.id, address, dest);
             if (id <= 0) return r.put("success", false).put("error", I18n.tr("server.adns.aliasNotCreated"));
 
             JSONObject after = reportDelivery(d);
@@ -557,7 +557,7 @@ public class AutoDns {
                         .put("error", I18n.tr("server.adns.existsAsShort", java.util.Map.of("address", String.valueOf(address), "kind", String.valueOf(already.optString("type")), "destination", String.valueOf(already.has("destination") ? " (" + I18n.tr("server.adns.toAddr", java.util.Map.of("v", String.valueOf(already.optString("destination")))) + ")" : ""))));
 
             String password = randomPassword();
-            int id = database.addMailbox(d.id, address, password, I18n.tr("server.adns.dmarcBoxName", java.util.Map.of("d", String.valueOf(d.domain))), 512);
+            int id = database.mailboxStore.addMailbox(d.id, address, password, I18n.tr("server.adns.dmarcBoxName", java.util.Map.of("d", String.valueOf(d.domain))), 512);
             if (id <= 0) return r.put("success", false).put("error", I18n.tr("server.adns.boxNotCreated"));
 
             JSONObject after = reportDelivery(d);
@@ -593,8 +593,8 @@ public class AutoDns {
         JSONObject r = new JSONObject().put("success", true);
         JSONArray list = new JSONArray();
         try {
-            for (MailDatabase.Domain dom : database.getDomains())
-                for (MailDatabase.Mailbox m : database.getMailboxes(dom.id))
+            for (MailDatabase.Domain dom : database.domainStore.getDomains())
+                for (MailDatabase.Mailbox m : database.mailboxStore.getMailboxes(dom.id))
                     if (m.email != null && !m.email.isBlank()) list.put(m.email);
             return r.put("mailboxes", list);
         } catch (Exception e) {
@@ -919,7 +919,7 @@ public class AutoDns {
     }
 
     private MailDatabase.Domain findDomain(int id) throws Exception {
-        for (MailDatabase.Domain d : database.getDomains()) if (d.id == id) return d;
+        for (MailDatabase.Domain d : database.domainStore.getDomains()) if (d.id == id) return d;
         return null;
     }
 

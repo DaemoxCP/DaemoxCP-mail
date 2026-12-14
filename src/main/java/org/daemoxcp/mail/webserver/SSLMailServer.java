@@ -1129,7 +1129,7 @@ public class SSLMailServer {
      */
     private void repairPlaintextMailboxPasswords() {
         try {
-            int n = Main.mailDatabase.repairPlaintextMailboxPasswords();
+            int n = Main.mailDatabase.mailboxStore.repairPlaintextMailboxPasswords();
             if (n > 0) {
                 LOGGER.warning("Mailbox passwords stored in clear text by the webmail: " + n + " rewritten as bcrypt hash with the encrypted copy");
                 logAudit("MAILBOX_PASSWORDS_REPAIRED", "127.0.0.1", "count=" + n);
@@ -1142,7 +1142,7 @@ public class SSLMailServer {
     /** The columns added by later versions, for earlier installations. */
     private void ensureSchemaUpgrades() {
         try {
-            Main.mailDatabase.ensureColumnUpgrades();
+            Main.mailDatabase.schema.ensureColumnUpgrades();
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Schema upgrade failed", e);
         }
@@ -2714,7 +2714,7 @@ public class SSLMailServer {
             LOGGER.warning("Sieve rules of mailbox " + mailboxId + " not written: no Sieve generator (MySQL was not there at start)");
             return false;
         }
-        MailDatabase.Mailbox mailbox = Main.mailDatabase.getMailboxById(mailboxId);
+        MailDatabase.Mailbox mailbox = Main.mailDatabase.mailboxStore.getMailboxById(mailboxId);
         if (mailbox == null) {
             LOGGER.warning("Sieve rules of mailbox " + mailboxId + " not written: no such mailbox");
             return false;

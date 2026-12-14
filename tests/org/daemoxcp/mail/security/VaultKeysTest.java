@@ -184,22 +184,22 @@ public class VaultKeysTest {
             db.setConnection("127.0.0.1", Integer.parseInt(port), "vault_keys_test");
             check("connected", db.connect());
             org.daemoxcp.mail.Main.mailDatabase = db;
-            db.createSchema();
-            db.ensureColumnUpgrades();
-            int did = db.addDomain("vault-keys.example", "vault test");
-            int m1 = db.addMailbox(did, "one@vault-keys.example", "First-Password-2026", "One", 10);
-            int m2 = db.addMailbox(did, "two@vault-keys.example", "Second-Password-2026", "Two", 10);
+            db.schema.createSchema();
+            db.schema.ensureColumnUpgrades();
+            int did = db.domainStore.addDomain("vault-keys.example", "vault test");
+            int m1 = db.mailboxStore.addMailbox(did, "one@vault-keys.example", "First-Password-2026", "One", 10);
+            int m2 = db.mailboxStore.addMailbox(did, "two@vault-keys.example", "Second-Password-2026", "Two", 10);
             try (Connection c = DriverManager.getConnection(base + "vault_keys_test" + opts, user, System.getProperty("mysql.password", ""));
                  PreparedStatement p = c.prepareStatement("UPDATE mailboxes SET password_encrypted = ? WHERE id = ?")) {
                 p.setString(1, oldCopy("Second-Password-2026", masterKey));
                 p.setInt(2, m2);
                 p.executeUpdate();
             }
-            check("one copy of before planted", !PasswordVault.isCurrentFormat(db.getMailboxPasswordEncrypted(m2)));
+            check("one copy of before planted", !PasswordVault.isCurrentFormat(db.mailboxStore.getMailboxPasswordEncrypted(m2)));
             PasswordVault.Reencrypted re = PasswordVault.reencryptOldCopies(db);
             check("at start, only the copy of before is encrypted again (" + re + ")", re.total() == 1 && re.reencrypted() == 1 && re.failed() == 0
-                    && PasswordVault.isCurrentFormat(db.getMailboxPasswordEncrypted(m2))
-                    && "Second-Password-2026".equals(vault.decrypt(db.getMailboxPasswordEncrypted(m2))));
+                    && PasswordVault.isCurrentFormat(db.mailboxStore.getMailboxPasswordEncrypted(m2))
+                    && "Second-Password-2026".equals(vault.decrypt(db.mailboxStore.getMailboxPasswordEncrypted(m2))));
             re = PasswordVault.reencryptOldCopies(db);
             check("  the second time nothing (" + re + ")", re.total() == 0);
             String privateBefore = PanelSecrets.text(PanelSecrets.VAULT_PRIVATE_KEY);
@@ -207,8 +207,8 @@ public class VaultKeysTest {
             PasswordVault.Reencrypted rot = vault.rotate(db);
             check("a rotation: a new pair, both copies encrypted again (" + rot + ")", rot.total() == 2 && rot.reencrypted() == 2
                     && !privateBefore.equals(PanelSecrets.text(PanelSecrets.VAULT_PRIVATE_KEY))
-                    && "First-Password-2026".equals(vault.decrypt(db.getMailboxPasswordEncrypted(m1)))
-                    && "Second-Password-2026".equals(vault.decrypt(db.getMailboxPasswordEncrypted(m2))));
+                    && "First-Password-2026".equals(vault.decrypt(db.mailboxStore.getMailboxPasswordEncrypted(m1)))
+                    && "Second-Password-2026".equals(vault.decrypt(db.mailboxStore.getMailboxPasswordEncrypted(m2))));
             check("  the previous private key kept in root's file, and a copy left with it still opens",
                     privateBefore.equals(file(dir, "root-secrets.properties").getProperty("vault_previous_private_key"))
                     && "Left-Behind-2026".equals(vault.decrypt(leftBehind)));

@@ -272,34 +272,34 @@ public class AddressConversionTest {
         db.setConnection("127.0.0.1", Integer.parseInt(port), System.getProperty("mysql.database", "daemoxcp_mail_test"));
         if (!db.connect()) { real("connection to MySQL", false); return; }
         db.dropAllTables();
-        db.createSchema();
+        db.schema.createSchema();
         Connection c = TestSql.mysql();
         try (var st = c.createStatement(); ResultSet r = st.executeQuery("SELECT VERSION()")) { r.next(); System.out.println("  MySQL " + r.getString(1)); }
 
-        int dom = db.addDomain("domain-d.test", "test");
-        db.addAlias(dom, "dmarc@domain-d.test", "owner@example.net");
-        db.addAlias(dom, "postmaster@domain-d.test", "dmarc@domain-d.test");
+        int dom = db.domainStore.addDomain("domain-d.test", "test");
+        db.aliasStore.addAlias(dom, "dmarc@domain-d.test", "owner@example.net");
+        db.aliasStore.addAlias(dom, "postmaster@domain-d.test", "dmarc@domain-d.test");
         real("before: dmarc@ is only an alias", postfixAlias(c, "dmarc@domain-d.test").equals("owner@example.net")
                 && postfixMailbox(c, "dmarc@domain-d.test").isEmpty());
 
-        int id = db.transformAliasToMailbox(dom, "dmarc@domain-d.test", "A-long-password-42", "DMARC", 512, false);
+        int id = db.aliasStore.transformAliasToMailbox(dom, "dmarc@domain-d.test", "A-long-password-42", "DMARC", 512, false);
         real("after: a mailbox (domain-d.test/dmarc/), and no alias with that source", id > 0
                 && postfixMailbox(c, "dmarc@domain-d.test").equals("domain-d.test/dmarc/") && postfixAlias(c, "dmarc@domain-d.test").isEmpty());
         real("postmaster@ -> dmarc@ stays: it arrives in the mailbox", postfixAlias(c, "postmaster@domain-d.test").equals("dmarc@domain-d.test"));
-        MailDatabase.Mailbox m = db.getMailbox(id);
+        MailDatabase.Mailbox m = db.mailboxStore.getMailbox(id);
         real("the password is a bcrypt hash (what Dovecot checks), quota and name saved",
                 count(c, "SELECT COUNT(*) FROM mailboxes WHERE id=? AND password LIKE '$2a$%'", id) == 1 && m.quotaMb == 512 && "DMARC".equals(m.name));
 
-        db.addAlias(dom, "info@domain-d.test", "boss@outside.example");
-        db.addAlias(dom, "info@domain-d.test", "office@outside.example");
-        int id2 = db.transformAliasToMailbox(dom, "info@domain-d.test", "A-long-password-42", "", 1024, true);
+        db.aliasStore.addAlias(dom, "info@domain-d.test", "boss@outside.example");
+        db.aliasStore.addAlias(dom, "info@domain-d.test", "office@outside.example");
+        int id2 = db.aliasStore.transformAliasToMailbox(dom, "info@domain-d.test", "A-long-password-42", "", 1024, true);
         real("keeping the forwards: the destinations stay and the mailbox gets a copy (info@ -> info@)",
                 id2 > 0 && postfixAlias(c, "info@domain-d.test").equals("boss@outside.example,info@domain-d.test,office@outside.example"));
 
         boolean refused;
         int before = count(c, "SELECT COUNT(*) FROM aliases");
         try {
-            db.transformAliasToMailbox(dom, "dmarc@domain-d.test", "A-long-password-42", "", 1024, false);
+            db.aliasStore.transformAliasToMailbox(dom, "dmarc@domain-d.test", "A-long-password-42", "", 1024, false);
             refused = false;
         } catch (SQLException e) {
             refused = true;
@@ -315,14 +315,14 @@ public class AddressConversionTest {
             p.setInt(1, id);
             p.executeUpdate();
         }
-        db.addAlias(dom, "dmarc@domain-d.test", "dmarc@domain-d.test");
-        int old = db.addAlias(dom, "dmarc@domain-d.test", "owner@example.net");
-        db.updateAliasStatus(old, false);
+        db.aliasStore.addAlias(dom, "dmarc@domain-d.test", "dmarc@domain-d.test");
+        int old = db.aliasStore.addAlias(dom, "dmarc@domain-d.test", "owner@example.net");
+        db.aliasStore.updateAliasStatus(old, false);
 
         int linesBefore = count(c, "SELECT COUNT(*) FROM aliases");
         try {
             // The last step (the mailbox) fails: right id, wrong address.
-            db.transformMailboxToAlias(id, dom, "other@domain-d.test", List.of("x@outside.example"));
+            db.aliasStore.transformMailboxToAlias(id, dom, "other@domain-d.test", List.of("x@outside.example"));
             refused = false;
         } catch (SQLException e) {
             refused = true;
@@ -333,7 +333,7 @@ public class AddressConversionTest {
                 && count(c, "SELECT COUNT(*) FROM rate_limits WHERE target_id=?", id) == 1
                 && postfixMailbox(c, "dmarc@domain-d.test").equals("domain-d.test/dmarc/"));
 
-        db.transformMailboxToAlias(id, dom, "dmarc@domain-d.test", List.of("owner@example.net", "postmaster@domain-c.test"));
+        db.aliasStore.transformMailboxToAlias(id, dom, "dmarc@domain-d.test", List.of("owner@example.net", "postmaster@domain-c.test"));
         real("after: no mailbox, an alias towards the two destinations (the inactive one turned back on)",
                 postfixMailbox(c, "dmarc@domain-d.test").isEmpty()
                 && postfixAlias(c, "dmarc@domain-d.test").equals("owner@example.net,postmaster@domain-c.test"));
@@ -357,7 +357,7 @@ public class AddressConversionTest {
         } catch (IllegalArgumentException e) {
             real("info@ towards postmaster@: " + e.getMessage(), false);
         }
-        db.addAlias(dom, "loop@domain-d.test", "info@domain-d.test");
+        db.aliasStore.addAlias(dom, "loop@domain-d.test", "info@domain-d.test");
         try {
             AddressTransform.destinations(si, new JSONArray().put("loop@domain-d.test"), AddressTransform.network(db));
             real("info@ towards loop@ (which comes back to info@): it should have been refused", false);

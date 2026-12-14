@@ -91,15 +91,15 @@ public class RootDistrustsDataTest {
             db.setCredentials(System.getProperty("mysql.user", "daemoxcp_mail"), System.getProperty("mysql.password", ""));
             db.setConnection("127.0.0.1", Integer.parseInt(port), System.getProperty("mysql.database", "daemoxcp_mail_test"));
             check("connected to the test MySQL", db.connect());
-            db.createSchema();
+            db.schema.createSchema();
             org.daemoxcp.mail.Main.mailDatabase = db;
 
             System.out.println("\n== 4. The mail configuration script ==");
             String marker = "/tmp/root-distrust-regen-" + ProcessHandle.current().pid();
-            int good = db.addDomain("good-test.example", "test");
-            int evil = db.addDomain("evil.example;touch " + marker, "planted");
-            db.addMailbox(good, "john@good-test.example", "Test-Password-123", "John", 0);
-            db.addMailbox(good, "..@good-test.example", "Test-Password-123", "Planted", 0);
+            int good = db.domainStore.addDomain("good-test.example", "test");
+            int evil = db.domainStore.addDomain("evil.example;touch " + marker, "planted");
+            db.mailboxStore.addMailbox(good, "john@good-test.example", "Test-Password-123", "John", 0);
+            db.mailboxStore.addMailbox(good, "..@good-test.example", "Test-Password-123", "Planted", 0);
             String script = new org.daemoxcp.mail.scripts.ConfigRegeneratorScript(db).getScriptContent();
             check("the planted domain with a command is not in the script", !script.contains("touch"));
             check("the planted mailbox '..' is not in the script", !script.contains("/good-test.example/../"));
@@ -129,8 +129,8 @@ public class RootDistrustsDataTest {
                 db.deleteSetting("dns_challenge_records");
                 Files.deleteIfExists(Path.of(acmeMarker));
             }
-            db.deleteDomain(evil);
-            db.deleteDomain(good);
+            db.domainStore.deleteDomain(evil);
+            db.domainStore.deleteDomain(good);
             org.daemoxcp.mail.util.Shell.run("rm", "-rf", dir.toString());
             Files.deleteIfExists(Path.of(marker));
         }

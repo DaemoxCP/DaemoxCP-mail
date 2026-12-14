@@ -105,10 +105,10 @@ public class RateLimitsApiTest {
         try (Statement st = c.createStatement()) {
             st.executeUpdate("DELETE FROM rate_limits");
         }
-        MailDatabase.Domain dom = db.getDomainByName("ratelimits.example");
-        int domainId = dom != null ? dom.id : db.addDomain("ratelimits.example", "test");
-        MailDatabase.Mailbox box = db.getMailboxByEmail("box@ratelimits.example");
-        int mailboxId = box != null ? box.id : db.addMailbox(domainId, "box@ratelimits.example", "A-long-test-password-42", "Box", 100);
+        MailDatabase.Domain dom = db.domainStore.getDomainByName("ratelimits.example");
+        int domainId = dom != null ? dom.id : db.domainStore.addDomain("ratelimits.example", "test");
+        MailDatabase.Mailbox box = db.mailboxStore.getMailboxByEmail("box@ratelimits.example");
+        int mailboxId = box != null ? box.id : db.mailboxStore.addMailbox(domainId, "box@ratelimits.example", "A-long-test-password-42", "Box", 100);
         // A global row as the old code left it: target_id NULL
         try (Statement st = c.createStatement()) {
             st.executeUpdate("INSERT INTO rate_limits (target_type, target_id, max_per_hour, max_per_day) VALUES ('global', NULL, 10, 100)");

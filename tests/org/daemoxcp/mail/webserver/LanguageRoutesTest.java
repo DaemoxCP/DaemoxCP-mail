@@ -82,8 +82,8 @@ public class LanguageRoutesTest {
         db.setConnection("127.0.0.1", Integer.parseInt(port), System.getProperty("mysql.database", "daemoxcp_mail_test"));
         check("connected to MySQL", db.connect());
         TestSessions.prepare(db);
-        db.ensureLanguageColumn();
-        db.ensureLanguageColumn();   // twice: an installation that already has it
+        db.schema.ensureLanguageColumn();
+        db.schema.ensureLanguageColumn();   // twice: an installation that already has it
         String admin = "langtest" + HexFormat.of().formatHex(SecureRandom.getInstanceStrong().generateSeed(3));
         long adminId = TestSessions.admin(admin);
         check("a new admin has no saved language", db.getAdminLanguage(admin) == null);

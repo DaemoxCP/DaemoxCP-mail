@@ -332,7 +332,7 @@ public class RoundcubeSsoManager {
 
             // Verify user exists using getMailboxByEmail
             try {
-                MailDatabase.Mailbox mailbox = database.getMailboxByEmail(email);
+                MailDatabase.Mailbox mailbox = database.mailboxStore.getMailboxByEmail(email);
                 if (mailbox == null) {
                     return TokenValidation.invalid("User not found");
                 }

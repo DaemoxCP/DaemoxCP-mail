@@ -82,7 +82,7 @@ public class ResetDatabaseTest {
         real("left: " + left, new HashSet<>(left).equals(new HashSet<>(List.of("admin_passkeys",
                 "cloudflare_accounts", "dkim_rotation_history", "domains", "mailboxes", "panel_admin", "panel_sessions",
                 "login_code_email", "login_code_console", "stepup_code", "email_change_code"))));
-        db.createSchema();
+        db.schema.createSchema();
         real("and after \"Database reset completed!\" the old domain, mailbox and administrator were still there",
                 lines(c, "domains") == 1 && lines(c, "mailboxes") == 1 && lines(c, "panel_admin") == 1
                         && lines(c, "admin_passkeys") == 1);
@@ -116,7 +116,7 @@ public class ResetDatabaseTest {
         real("it returns the tables it deleted: " + deleted.size(), new HashSet<>(deleted).equals(new HashSet<>(before)));
         real("no panel table is left, not even the virtual_* ones: " + tables(c), tables(c).equals(List.of("foreign_test")));
         real("the other people's table stays, with its row", lines(c, "foreign_test") == 1);
-        db.createSchema();
+        db.schema.createSchema();
         List<String> full = tables(c).stream().filter(t -> !t.equals("foreign_test") && lines(c, t) > 0).toList();
         real("recreated by createSchema, the tables are empty: no old data" + (full.isEmpty() ? "" : " (full: " + full + ")"),
                 full.isEmpty() && tables(c).size() == n + 1);
@@ -159,14 +159,14 @@ public class ResetDatabaseTest {
 
     /** The schema as the panel prepares it: createSchema and the migrations SSLMailServer runs at start. */
     static void schema(MailDatabase db) throws SQLException {
-        db.createSchema();
-        db.ensurePasswordlessSchema();
-        db.ensureMailboxReceiveEnabledColumn();
-        db.ensureMailboxPasswordVaultColumns();
-        db.ensureThemeColumn();
-        db.ensureDkimRotationColumns();
-        db.ensureCloudflareAccountsSchema();
-        db.ensureDkimRotationHistoryTable();
+        db.schema.createSchema();
+        db.schema.ensurePasswordlessSchema();
+        db.schema.ensureMailboxReceiveEnabledColumn();
+        db.schema.ensureMailboxPasswordVaultColumns();
+        db.schema.ensureThemeColumn();
+        db.schema.ensureDkimRotationColumns();
+        db.schema.ensureCloudflareAccountsSchema();
+        db.schema.ensureDkimRotationHistoryTable();
     }
 
     /** A row in every panel table, linked as in real use. Returns the domain's id. */

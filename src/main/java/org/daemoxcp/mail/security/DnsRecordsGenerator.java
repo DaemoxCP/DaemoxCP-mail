@@ -56,7 +56,7 @@ public class DnsRecordsGenerator {
         records.records.add(generateSpfRecord(domain, family.v4() ? serverIp : "", family.sends6() ? detectServerIpv6() : "", family));
 
         // 4. DKIM Record (if configured)
-        MailDatabase.Domain dbDomain = database.getDomainByName(domain);
+        MailDatabase.Domain dbDomain = database.domainStore.getDomainByName(domain);
         if (dbDomain != null && dbDomain.hasDkim) {
             records.records.add(generateDkimRecord(domain, dbDomain.dkimSelector, dbDomain.dkimPublicKey));
         } else {
@@ -617,7 +617,7 @@ public class DnsRecordsGenerator {
         // 4. Check DKIM - verify public key present
         MailDatabase.Domain dbDomain = null;
         try {
-            dbDomain = database.getDomainByName(domain);
+            dbDomain = database.domainStore.getDomainByName(domain);
         } catch (Exception e) {
             // ignore
         }

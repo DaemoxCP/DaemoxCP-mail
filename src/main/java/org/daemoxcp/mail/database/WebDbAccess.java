@@ -116,7 +116,7 @@ public final class WebDbAccess {
     /** With the given MySQL root password (the tests: the test MySQL has none). */
     static synchronized String ensure(MailDatabase db, String rootPassword) {
         // The columns of later versions before the per-column permissions (theme, language...).
-        db.ensureColumnUpgrades();
+        db.schema.ensureColumnUpgrades();
         // Without automatic reconnection: with it, the driver, on a wrong password, retries and then
         // answers "Could not create connection" instead of "Access denied" (1045), and the login test would not
         // recognise it. The connections here last for one boot.

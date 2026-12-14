@@ -331,7 +331,7 @@ final class FilterHandlers {
                 }
                 // Domains configured in the panel
                 try {
-                    java.util.List<MailDatabase.Domain> domains = Main.mailDatabase.getDomains();
+                    java.util.List<MailDatabase.Domain> domains = Main.mailDatabase.domainStore.getDomains();
                     for (MailDatabase.Domain d : domains) {
                         if (d.domain != null && !d.domain.isEmpty()) {
                             reports.put(reportToJson(checker.checkDomain(d.domain)));
@@ -446,7 +446,7 @@ final class FilterHandlers {
                             response.put("success", result.success);
                             response.put("message", result.message);
                             if (result.success) {
-                                Main.mailDatabase.logRspamdTraining("manual", "spam", adminId);
+                                Main.mailDatabase.trafficStore.logRspamdTraining("manual", "spam", adminId);
                             }
                         }
                         case "train_ham" -> {
@@ -455,7 +455,7 @@ final class FilterHandlers {
                             response.put("success", result.success);
                             response.put("message", result.message);
                             if (result.success) {
-                                Main.mailDatabase.logRspamdTraining("manual", "ham", adminId);
+                                Main.mailDatabase.trafficStore.logRspamdTraining("manual", "ham", adminId);
                             }
                         }
                         case "scan" -> {

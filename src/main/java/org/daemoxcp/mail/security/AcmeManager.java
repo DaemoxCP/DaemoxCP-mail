@@ -566,7 +566,7 @@ public class AcmeManager {
     /** The Cloudflare account linked to a domain, to know whether it shares the one of the certificate. */
     public MailDatabase.CloudflareAccount accountOf(int domainId) {
         try {
-            return database.getCloudflareAccountForDomain(domainId);
+            return database.cloudflareStore.getCloudflareAccountForDomain(domainId);
         } catch (Exception e) {
             return null;
         }
@@ -588,15 +588,15 @@ public class AcmeManager {
             if (idStr != null && !idStr.isBlank()) {
                 int id = Integer.parseInt(idStr.trim());
                 if (id > 0) {
-                    MailDatabase.CloudflareAccount a = database.getCloudflareAccount(id);
+                    MailDatabase.CloudflareAccount a = database.cloudflareStore.getCloudflareAccount(id);
                     if (a != null) return a;
                 }
             }
             String domain = hostname.replaceFirst("^[^.]+\\.", "");
-            MailDatabase.Domain d = database.getDomainByName(domain);
-            if (d == null) d = database.getDomainByName(hostname);
+            MailDatabase.Domain d = database.domainStore.getDomainByName(domain);
+            if (d == null) d = database.domainStore.getDomainByName(hostname);
             if (d == null) return null;
-            return database.getCloudflareAccountForDomain(d.id);
+            return database.cloudflareStore.getCloudflareAccountForDomain(d.id);
         } catch (Exception e) {
             LOGGER.warning("[ACME] Cloudflare account lookup failed: " + e.getMessage());
             return null;
@@ -611,7 +611,7 @@ public class AcmeManager {
             String host = database.getSetting("ssl_hostname", "");
             MailDatabase.CloudflareAccount preferred = cloudflareAccountForHostname(AcmeSh.name(host) ? host : "");
             if (preferred != null && preferred.apiToken != null && !preferred.apiToken.isBlank()) out.add(preferred);
-            for (MailDatabase.CloudflareAccount a : database.listCloudflareAccounts())
+            for (MailDatabase.CloudflareAccount a : database.cloudflareStore.listCloudflareAccounts())
                 if (a.apiToken != null && !a.apiToken.isBlank() && (preferred == null || a.id != preferred.id)) out.add(a);
         } catch (Exception e) {
             LOGGER.warning("[ACME] the Cloudflare accounts not read: " + e.getMessage());

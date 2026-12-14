@@ -253,7 +253,7 @@ public final class MailboxAddressMap {
     static String anyMailbox() {
         try {
             if (org.daemoxcp.mail.Main.mailDatabase == null) return null;
-            for (var m : org.daemoxcp.mail.Main.mailDatabase.getAllMailboxes()) if (m.email != null && !m.email.isEmpty()) return m.email;
+            for (var m : org.daemoxcp.mail.Main.mailDatabase.mailboxStore.getAllMailboxes()) if (m.email != null && !m.email.isEmpty()) return m.email;
         } catch (Exception ignored) { }
         return null;
     }

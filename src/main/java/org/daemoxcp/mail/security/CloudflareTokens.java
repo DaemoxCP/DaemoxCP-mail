@@ -87,11 +87,11 @@ public final class CloudflareTokens {
             Report r = migrate(new Rows() {
                 @Override public List<Row> all() throws Exception {
                     List<Row> out = new ArrayList<>();
-                    for (String[] x : db.cloudflareStoredTokens()) out.add(new Row(Integer.parseInt(x[0]), x[1]));
+                    for (String[] x : db.cloudflareStore.cloudflareStoredTokens()) out.add(new Row(Integer.parseInt(x[0]), x[1]));
                     return out;
                 }
                 @Override public boolean replace(int id, String before, String sealed) throws Exception {
-                    return db.replaceCloudflareStoredToken(id, before, sealed);
+                    return db.cloudflareStore.replaceCloudflareStoredToken(id, before, sealed);
                 }
             });
             if (r.outcome() == Outcome.NOTHING) return;
