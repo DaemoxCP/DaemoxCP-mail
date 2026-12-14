@@ -23,7 +23,9 @@ import java.util.stream.Stream;
  *     error page with a fixed text (sendJsonError), are not allowed; short codes (too_large) that the page translates
  *     are. The same for a sentence given to a result's message, error or warning field (action.message = "IP " + ip
  *     + " banned"), which the handler puts in the answer as it is (14/12/2026: Fail2ban's bans, starts and reloads
- *     answered in English on an Italian panel).
+ *     answered in English on an Italian panel). And a sentence in the texts of the report's warnings and of a check
+ *     (title, what, where, note, problem, outcome), which reach the page and the email as they are; a name of two
+ *     words there is listed.
  *  5. The checks can fail: each one finds the fixed text in a small sample made wrong on purpose.
  *  6. The console (Main and gui/*: the on-screen menu, its windows, and the commands' answers): a window, a label, a
  *     button, a title, a menu item or a dialog never has a fixed text; the console speaks the panel's language.
@@ -172,6 +174,12 @@ public class FixedTextsTest {
 
     static final Pattern FIXED_ANSWER = Pattern.compile("\\.put\\(\"(message|error|warning)\",\\s*\"([^\"]*)\"");
     static final Pattern FIXED_ERROR_PAGE = Pattern.compile("sendJsonError\\([^,]+,\\s*\\d+,\\s*\"");
+    /** The texts of the report's warnings and of the checks a page shows: a fixed sentence there reached the page and
+     *  the email in English whatever the language. Until 14/12/2026 only message, error and warning were read, and a
+     *  sentence planted in a report's warning (CLASS-SPLIT.md stage 4c) passed. A name or a value is fine. */
+    static final Pattern FIXED_TEXT_FIELD = Pattern.compile("\\.put\\(\"(title|what|where|note|problem|outcome)\",\\s*\"([^\"]*)\"");
+    /** Two words there that are a name, the same in every language. */
+    static final Set<String> TECHNICAL_FIELD_TEXT = Set.of("CNAME mta-sts");
 
     static List<String> answers(String file, String src) {
         List<String> out = new ArrayList<>();
@@ -182,6 +190,11 @@ public class FixedTextsTest {
         }
         m = FIXED_ERROR_PAGE.matcher(src);
         while (m.find()) out.add("sendJsonError with a fixed text\t" + file + ":" + line(src, m.start()));
+        m = FIXED_TEXT_FIELD.matcher(src);
+        while (m.find()) {
+            String v = m.group(2);   // a sentence, not a name ("OpenSSL " + version) nor a value ("enforce")
+            if (SENTENCE.matcher(v).find() && !TECHNICAL_FIELD_TEXT.contains(v)) out.add(v + "\t" + file + ":" + line(src, m.start()));
+        }
         return out;
     }
 
@@ -330,6 +343,9 @@ public class FixedTextsTest {
         check("a fixed answer of the server is found, a code is not",
                 answers("x", "r.put(\"error\", \"Unknown action\"); r.put(\"error\", \"too_large\");"
                         + " sendJsonError(exchange, 400, \"Bad request\");").size() == 2);
+        check("a fixed sentence in a report's warning is found; a translated one, a name and a value are not",
+                answers("x", "w.put(\"where\", \"Open the Updates page\"); w.put(\"where\", I18n.tr(\"server.rp.a\"));"
+                        + " w.put(\"title\", \"CNAME mta-sts\"); w.put(\"what\", \"OpenSSL \" + v); w.put(\"note\", \"enforce\");").size() == 1);
         check("a fixed sentence given to a result's message is found; a translated one, a caller's name, a comparison and"
                 + " \"OK: \" are not",
                 fixedFields("x", "action.message = \"IP \" + ip + \" banned in jail \" + jail;\n"
@@ -383,6 +399,18 @@ public class FixedTextsTest {
         List<String> shown = new ArrayList<>();
         for (String f : ans) shown.add(f.replace('\t', ' '));
         check("no answer of the server is a fixed sentence" + show(shown), ans.isEmpty());
+        // The list of names holds only names still written there.
+        List<String> staleNames = new ArrayList<>();
+        for (String t : new TreeSet<>(TECHNICAL_FIELD_TEXT)) {
+            boolean there = false;
+            for (Path p : files("src/main/java", ".java")) {
+                Matcher f = FIXED_TEXT_FIELD.matcher(Files.readString(p));
+                while (f.find() && !there) there = f.group(2).equals(t);
+                if (there) break;
+            }
+            if (!there) staleNames.add(t);
+        }
+        check("the list of names in a report's or a check's texts holds only names still there" + show(staleNames), staleNames.isEmpty());
 
         System.out.println("\n== 6. The console ==");
         List<String> console = new ArrayList<>();

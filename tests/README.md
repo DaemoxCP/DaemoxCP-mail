@@ -1688,12 +1688,14 @@ command; dark theme and phone, where the tables become cards.
 **FixedTextsTest** — the i18n stays complete: no fixed text a person reads. In the page templates (between two tags), in
 the scripts (a sentence outside `t()`), in the attributes read or heard (title, aria-label, placeholder, alt), in the
 server's answers (a fixed "message" or "error", `sendJsonError` with a fixed text, a sentence given to a result's
-message, error or warning field that a handler sends as it is: Fail2ban's bans and reloads, until 14/12/2026), in the
-console's windows, labels, buttons, titles and menu items; an error for the page is a ShownException, and no raw
-`e.getMessage()` goes into a translated text or an answer (`ErrorText.detail`). The technical texts, the same in every
-language, are listed, and a list may not keep an entry no longer used. Every check first finds a fixed text in a sample
-made wrong on purpose. The pages are read from the classes of `content/` and every file of `src/main/resources/pages/`
-(fewer than 100 fails). Logs, journals and the output of other programs are not checked: they stay in English.
+message, error or warning field that a handler sends as it is: Fail2ban's bans and reloads, until 14/12/2026; a sentence
+in the texts of the report's warnings and of a check, title, what, where, note, problem and outcome, read since a
+sentence planted in a report's warning passed on 14/12/2026), in the console's windows, labels, buttons, titles and menu
+items; an error for the page is a ShownException, and no raw `e.getMessage()` goes into a translated text or an answer
+(`ErrorText.detail`). The technical texts, the same in every language, are listed, and a list may not keep an entry no
+longer used. Every check first finds a fixed text in a sample made wrong on purpose. The pages are read from the classes
+of `content/` and every file of `src/main/resources/pages/` (fewer than 100 fails). Logs, journals and the output of
+other programs are not checked: they stay in English.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.FixedTextsTest
 
