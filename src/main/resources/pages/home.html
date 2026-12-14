@@ -334,18 +334,18 @@
                     let icon, expectedCol;
                     if (data.dns_ok && data.dns_proxied) {
                         icon = '<i class="fas fa-cloud text-info" role="img" title="Proxy/CDN" aria-label="Proxy/CDN"></i>';
-                        expectedCol = escapeHtml(data.server_ip || t('home.serverIp')) + ' <small class="text-muted">(proxy OK)</small>';
+                        expectedCol = escHtml(data.server_ip || t('home.serverIp')) + ' <small class="text-muted">(proxy OK)</small>';
                     } else if (data.dns_ok) {
                         icon = '<i class="fas fa-check-circle text-success" role="img" aria-label="' + escHtml(t('home.ok')) + '"></i>';
-                        expectedCol = escapeHtml(data.server_ip || t('home.serverIp'));
+                        expectedCol = escHtml(data.server_ip || t('home.serverIp'));
                     } else {
                         icon = '<i class="fas fa-times-circle text-danger" role="img" aria-label="' + escHtml(t('home.wrong')) + '"></i>';
-                        expectedCol = escapeHtml(data.server_ip || t('home.serverIp'));
+                        expectedCol = escHtml(data.server_ip || t('home.serverIp'));
                     }
                     tbody.innerHTML += '<tr>' +
                         '<td><code>A</code> <small class="text-muted">(Webmail)</small></td>' +
-                        '<td><small>' + escapeHtml(data.domain) + '</small></td>' +
-                        '<td><small><code>' + escapeHtml(data.dns_result || t('home.notFound')) + '</code></small></td>' +
+                        '<td><small>' + escHtml(data.domain) + '</small></td>' +
+                        '<td><small><code>' + escHtml(data.dns_result || t('home.notFound')) + '</code></small></td>' +
                         '<td><small><code>' + expectedCol + '</code></small></td>' +
                         '<td class="text-center">' + icon + '</td></tr>';
 
@@ -359,7 +359,7 @@
                             '<table class="table table-sm table-bordered mb-2" data-style="max-width:500px">' +
                             '<tr><td width="100"><strong>' + escHtml(t('home.cfTypeCol')) + '</strong></td><td><code>A</code></td></tr>' +
                             '<tr><td><strong>' + escHtml(t('home.cfNameCol')) + '</strong></td><td><code>' + escHtml(rcSub) + '</code></td></tr>' +
-                            '<tr><td><strong>IPv4</strong></td><td><code>' + escapeHtml(data.server_ip || 'IP_SERVER') + '</code></td></tr>' +
+                            '<tr><td><strong>IPv4</strong></td><td><code>' + escHtml(data.server_ip || 'IP_SERVER') + '</code></td></tr>' +
                             '<tr><td><strong>Proxy</strong></td><td>' + escHtml(t('home.rcProxy')) + '</td></tr>' +
                             '<tr><td><strong>TTL</strong></td><td>Auto</td></tr>' +
                             '</table>' +

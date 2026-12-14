@@ -277,9 +277,9 @@ public final class I18n {
                 return Object.prototype.hasOwnProperty.call(params, name) && params[name] != null ? String(params[name]) : all;
             });
         }
-        // A text inside hand-built HTML (innerHTML, an attribute in quotes).
+        // A text inside hand-built HTML (innerHTML, an attribute in quotes). null and undefined are no text.
         function escHtml(text) {
-            return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
         function tn(key, count, params) {

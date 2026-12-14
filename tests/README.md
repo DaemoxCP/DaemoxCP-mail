@@ -583,6 +583,17 @@ test's `.html` file, `/homeanything` and `/home/../setup` 404, `/home` the home 
 state, `?action=stats` still answers. On the jar before 14/12/2026: the test's file was shown, `delete_quarantine`
 deleted it as root, 7 failed. Planted (no route check): 4 red.
 
+`webmail-key-browser-test.js` (Playwright and Node, VM): the webmail's private key stays on the server.
+`/api/roundcube-domain`, which Home asks at every visit, has the certificate and the chain and only whether a key is
+in place (until 14/12/2026 it had the key's text, by default the mail server's own key). The Settings card's key field
+is empty, with a line tied to it that says an empty field keeps the key in place; saving with the key field empty
+keeps it (nginx's key for the webmail becomes a copy, byte for byte, root's and 600, and the webmail serves the same
+certificate); a key with no certificate is refused by the page; Home's DNS table has the line for the webmail's name
+(it never came: Home and the card's steps called a function their pages do not define). At the end nginx's files and
+the paths in the panel's settings database are put back exactly and compared, whatever the machine had. On the jar
+before 14/12/2026: 8 failed. Planted one at a time (the key sent again, the page asking for the key, the server
+wanting it, escapeHtml back on Home, the key written 644): each red.
+
 **BlacklistRetryTest** (VM, root, local_unbound as the resolver) — a blacklist that does not answer is asked a second
 time, whatever language the panel speaks. The second try was decided by the word "timeout" in the result's message, a
 translated text (both of today's languages say it; a language that does not would have lost the second try without a

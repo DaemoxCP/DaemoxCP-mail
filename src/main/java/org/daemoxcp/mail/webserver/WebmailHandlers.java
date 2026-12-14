@@ -7,6 +7,7 @@ import java.util.*;
 import org.daemoxcp.mail.Main;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.integration.RoundcubeSsoManager;
+import org.daemoxcp.mail.security.ServiceFolderFile;
 import org.daemoxcp.mail.util.ErrorText;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -237,16 +238,16 @@ final class WebmailHandlers {
                 String certPath = nginxSslPaths[0].isEmpty() ? "/usr/local/etc/ssl/mail/fullchain.pem" : nginxSslPaths[0];
                 String keyPath = nginxSslPaths[1].isEmpty() ? "/usr/local/etc/ssl/mail/privkey.pem" : nginxSslPaths[1];
 
-                // Read SSL file contents to show in textarea
+                // The certificate and its chain are public and shown in the card. The private key never leaves the
+                // server: the page is told only that one is in place, and an empty key field keeps it. Before, its
+                // text went to every page that asked (Home did, at every visit, to show a DNS line), and by default it
+                // is the mail server's own key.
                 String certContent = "";
-                String keyContent = "";
                 String chainContent = "";
                 try {
                     if (Files.exists(Path.of(certPath))) certContent = Files.readString(Path.of(certPath));
                 } catch (Exception ignored) {}
-                try {
-                    if (Files.exists(Path.of(keyPath))) keyContent = Files.readString(Path.of(keyPath));
-                } catch (Exception ignored) {}
+                boolean keySet = Files.isRegularFile(Path.of(keyPath));
                 // Chain: check if separate chain file exists in same dir
                 String rcSslChain = Main.dbManager != null ? Main.dbManager.getRoundcubeSslChain() : "";
                 if (rcSslChain != null && !rcSslChain.isEmpty()) {
@@ -265,7 +266,7 @@ final class WebmailHandlers {
                 response.put("nginx_ssl_cert", certPath);
                 response.put("nginx_ssl_key", keyPath);
                 response.put("ssl_cert_content", certContent);
-                response.put("ssl_key_content", keyContent);
+                response.put("ssl_key_set", keySet);
                 response.put("ssl_chain_content", chainContent);
 
             } else if ("POST".equals(method)) {
@@ -394,6 +395,21 @@ final class WebmailHandlers {
                     String keyContent = req.optString("ssl_key", "").trim();
                     String chainContent = req.optString("ssl_chain", "").trim();
 
+                    // A certificate with no key keeps the key in place (the page never has it: see the GET above),
+                    // read here and checked against the certificate like a pasted one.
+                    if (!certContent.isEmpty() && keyContent.isEmpty()) {
+                        String[] current = readNginxRoundcubeSslPaths();
+                        Path currentKey = Path.of(current[1].isEmpty() ? "/usr/local/etc/ssl/mail/privkey.pem" : current[1]);
+                        if (!Files.isRegularFile(currentKey)) {
+                            response.put("success", false);
+                            response.put("error", I18n.tr("server.rcdomain.keyMissing"));
+                            server.sendJsonResponse(exchange, response);
+                            return;
+                        }
+                        // As it is, byte for byte: the copy is the same file, not a key with its last newline taken off.
+                        keyContent = Files.readString(currentKey);
+                    }
+
                     // Validate PEM format
                     if (!certContent.isEmpty() && !certContent.contains("BEGIN")) {
                         response.put("success", false);
@@ -455,17 +471,14 @@ final class WebmailHandlers {
                             if (!chainContent.isEmpty()) {
                                 fullchainContent = certContent + "\n" + chainContent;
                                 // Also save chain separately for reference
-                                Files.writeString(Path.of(chainPath), chainContent);
+                                ServiceFolderFile.put(Path.of(chainPath), chainContent, "root", "wheel", "644", null);
                             }
 
-                            Files.writeString(Path.of(certPath), fullchainContent);
-                            Files.writeString(Path.of(keyPath), keyContent);
-
-                            // Secure permissions
-                            // TODO: migrate to Shell.run when touched
-                            new ProcessBuilder("chmod", "600", keyPath).start().waitFor();
-                            // TODO: migrate to Shell.run when touched
-                            new ProcessBuilder("chmod", "644", certPath).start().waitFor();
+                            // Each file put whole, with its owner and mode from the first byte (install -S). The key was
+                            // written with the panel's umask and closed to 600 afterwards: readable by everyone in between,
+                            // and half written while nginx could read it.
+                            ServiceFolderFile.put(Path.of(certPath), fullchainContent, "root", "wheel", "644", null);
+                            ServiceFolderFile.put(Path.of(keyPath), keyContent, "root", "wheel", "600", null);
 
                             String detail = I18n.tr("server.rcdomain.savedIn", Map.of("dir", sslDir + "/"));
                             if (!chainContent.isEmpty()) {

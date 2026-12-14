@@ -1,4 +1,4 @@
-        // ========== IPv4 e IPv6 (IpFamily) ==========
+        // ========== IPv4 and IPv6 (IpFamily) ==========
 
         function ipfName(k) {
             switch (k) {
@@ -229,8 +229,8 @@
                             ? setMark('check-circle text-success me-2', t('dns.succeeded'))
                             : setMark('times-circle text-danger me-2', t('dns.failed'));
                         return '<div class="d-flex align-items-start mb-2">' + icon +
-                            '<div><strong>' + escapeHtml(s.step) + '</strong><br><small class="text-muted">' +
-                            escapeHtml(s.detail) + '</small></div></div>';
+                            '<div><strong>' + escHtml(s.step) + '</strong><br><small class="text-muted">' +
+                            escHtml(s.detail) + '</small></div></div>';
                     }).join('');
                 }
 
@@ -244,8 +244,8 @@
                         if (a.type === 'roundcube') icon = '<i class="fas fa-envelope-open-text text-info me-2" aria-hidden="true"></i>';
                         return '<div class="d-flex align-items-start mb-2 p-2 bg-light rounded">' +
                             '<div class="me-2"><strong>' + (i + 1) + '.</strong></div>' + icon +
-                            '<div><strong>' + escapeHtml(a.action) + '</strong><br><small>' +
-                            escapeHtml(a.detail) + '</small></div></div>';
+                            '<div><strong>' + escHtml(a.action) + '</strong><br><small>' +
+                            escHtml(a.detail) + '</small></div></div>';
                     }).join('');
                 }
 
@@ -290,9 +290,9 @@
                     const icon = c.passed
                         ? setMark('check-circle text-success', t('dns.succeeded'))
                         : setMark('times-circle text-danger', t('dns.failed'));
-                    html += '<tr><td><code>' + escHtml(c.type) + '</code></td><td>' + escapeHtml(c.name) +
-                        '</td><td><small>' + escapeHtml(c.current) + '</small></td><td><small>' +
-                        escapeHtml(c.expected) + '</small></td><td class="text-center">' + icon + '</td></tr>';
+                    html += '<tr><td><code>' + escHtml(c.type) + '</code></td><td>' + escHtml(c.name) +
+                        '</td><td><small>' + escHtml(c.current) + '</small></td><td><small>' +
+                        escHtml(c.expected) + '</small></td><td class="text-center">' + icon + '</td></tr>';
                 });
                 html += '</tbody></table>';
 
@@ -321,9 +321,9 @@
                     if (data.domain && data.domain !== t('server.notConfigured')) {
                         el.style.display = 'block';
                         if (data.dns_ok && data.dns_proxied) {
-                            el.innerHTML = '<span class="badge bg-info"><i class="fas fa-cloud me-1" aria-hidden="true"></i>' + escapeHtml(t('set.dnsOkCdn')) + ' - ' + escapeHtml(data.domain) + ' -> ' + escapeHtml(data.dns_result) + '</span>';
+                            el.innerHTML = '<span class="badge bg-info"><i class="fas fa-cloud me-1" aria-hidden="true"></i>' + escHtml(t('set.dnsOkCdn')) + ' - ' + escHtml(data.domain) + ' -> ' + escHtml(data.dns_result) + '</span>';
                         } else if (data.dns_ok) {
-                            el.innerHTML = '<span class="badge bg-success"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>DNS OK - ' + escapeHtml(data.domain) + ' -> ' + escapeHtml(data.dns_result) + '</span>';
+                            el.innerHTML = '<span class="badge bg-success"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>DNS OK - ' + escHtml(data.domain) + ' -> ' + escHtml(data.dns_result) + '</span>';
                         } else {
                             el.innerHTML = '<span class="badge bg-danger"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(t('set.dnsNotSetFor', { domain: data.domain })) + '</span>';
                         }
@@ -350,9 +350,9 @@
                     if (data.domain) {
                         dnsEl.style.display = 'block';
                         if (data.dns_ok && data.dns_proxied) {
-                            dnsEl.innerHTML = '<div class="alert alert-info py-2 mb-0"><i class="fas fa-cloud me-1" aria-hidden="true"></i>' + escapeHtml(t('set.dnsOkCdn')) + ': <code>' + escapeHtml(data.domain) + '</code> -> <code>' + escapeHtml(data.dns_result) + '</code></div>';
+                            dnsEl.innerHTML = '<div class="alert alert-info py-2 mb-0"><i class="fas fa-cloud me-1" aria-hidden="true"></i>' + escHtml(t('set.dnsOkCdn')) + ': <code>' + escHtml(data.domain) + '</code> -> <code>' + escHtml(data.dns_result) + '</code></div>';
                         } else if (data.dns_ok) {
-                            dnsEl.innerHTML = '<div class="alert alert-success py-2 mb-0"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + escapeHtml(t('set.dnsOk')) + ': <code>' + escapeHtml(data.domain) + '</code> -> <code>' + escapeHtml(data.dns_result) + '</code></div>';
+                            dnsEl.innerHTML = '<div class="alert alert-success py-2 mb-0"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + escHtml(t('set.dnsOk')) + ': <code>' + escHtml(data.domain) + '</code> -> <code>' + escHtml(data.dns_result) + '</code></div>';
                         } else {
                             dnsEl.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(t('set.dnsNotSetFor', { domain: data.domain })) + '</div>';
                         }
@@ -360,7 +360,10 @@
 
                     // Populate SSL fields with file contents
                     document.getElementById('rcSslCertInput').value = data.ssl_cert_content || '';
-                    document.getElementById('rcSslKeyInput').value = data.ssl_key_content || '';
+                    // The key in place is never sent to the page: an empty field keeps it.
+                    document.getElementById('rcSslKeyInput').value = '';
+                    rcSslKeySet = data.ssl_key_set === true;
+                    document.getElementById('rcSslKeyHelp').hidden = !rcSslKeySet;
                     document.getElementById('rcSslChainInput').value = data.ssl_chain_content || '';
                     const sslPath = data.nginx_ssl_cert || '';
                     document.getElementById('rcSslPathInfo').textContent = sslPath ? t('set.currentFiles', { files: sslPath + ', ' + (data.nginx_ssl_key || '') }) : '';
@@ -412,8 +415,8 @@
                             ? setMark('check-circle text-success me-2', t('dns.succeeded'))
                             : setMark('times-circle text-danger me-2', t('dns.failed'));
                         return '<div class="d-flex align-items-start mb-2">' + icon +
-                            '<div><strong>' + escapeHtml(s.step) + '</strong><br><small class="text-muted">' +
-                            escapeHtml(s.detail) + '</small></div></div>';
+                            '<div><strong>' + escHtml(s.step) + '</strong><br><small class="text-muted">' +
+                            escHtml(s.detail) + '</small></div></div>';
                     }).join('');
                 }
 
@@ -425,8 +428,8 @@
                         if (a.type === 'ssl') icon = '<i class="fas fa-lock text-warning me-2" aria-hidden="true"></i>';
                         return '<div class="d-flex align-items-start mb-2 p-2 bg-light rounded">' +
                             '<div class="me-2"><strong>' + (i + 1) + '.</strong></div>' + icon +
-                            '<div><strong>' + escapeHtml(a.action) + '</strong><br><small>' +
-                            escapeHtml(a.detail) + '</small></div></div>';
+                            '<div><strong>' + escHtml(a.action) + '</strong><br><small>' +
+                            escHtml(a.detail) + '</small></div></div>';
                     }).join('');
                 }
 
@@ -481,6 +484,9 @@
             });
         }
 
+        // Whether the webmail has a key in place (the server says so, never sends it): then a certificate alone keeps it.
+        let rcSslKeySet = false;
+
         async function executeRcSslChange() {
             const sslCert = document.getElementById('rcSslCertInput').value.trim();
             const sslKey = document.getElementById('rcSslKeyInput').value.trim();
@@ -489,7 +495,7 @@
             if (!sslCert && !sslKey) {
                 if (!await panelConfirm(t('set.confirmEmptySsl'))) return;
             }
-            if ((sslCert && !sslKey) || (!sslCert && sslKey)) {
+            if ((sslCert && !sslKey && !rcSslKeySet) || (!sslCert && sslKey)) {
                 panelSay('warning', t('set.needBoth'));
                 return;
             }
@@ -530,8 +536,8 @@
                             ? setMark('check-circle text-success me-2', t('dns.succeeded'))
                             : setMark('times-circle text-danger me-2', t('dns.failed'));
                         return '<div class="d-flex align-items-start mb-2">' + icon +
-                            '<div><strong>' + escapeHtml(s.step) + '</strong><br><small class="text-muted">' +
-                            escapeHtml(s.detail) + '</small></div></div>';
+                            '<div><strong>' + escHtml(s.step) + '</strong><br><small class="text-muted">' +
+                            escHtml(s.detail) + '</small></div></div>';
                     }).join('');
                 }
 

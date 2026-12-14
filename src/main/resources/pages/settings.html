@@ -288,7 +288,8 @@
                         </div>
                         <div class="mb-2">
                             <label class="form-label small" for="rcSslKeyInput"><strong>{{t:set.privKey}}</strong></label>
-                            <textarea class="form-control form-control-sm font-monospace" id="rcSslKeyInput" rows="4" placeholder="-----BEGIN PRIVATE KEY-----&#10;...&#10;-----END PRIVATE KEY-----"></textarea>
+                            <textarea class="form-control form-control-sm font-monospace" id="rcSslKeyInput" rows="4" placeholder="-----BEGIN PRIVATE KEY-----&#10;...&#10;-----END PRIVATE KEY-----" aria-describedby="rcSslKeyHelp"></textarea>
+                            <small class="form-text text-muted" id="rcSslKeyHelp" hidden>{{t:set.keyKept}}</small>
                         </div>
                         <div class="mb-3">
                             <label class="form-label small" for="rcSslChainInput"><strong>{{t:set.caChain}}</strong></label>
