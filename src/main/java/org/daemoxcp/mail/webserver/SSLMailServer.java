@@ -839,7 +839,7 @@ public class SSLMailServer {
             this.acmeManager = new AcmeManager(Main.mailDatabase);
             this.logManager = new LogManager();
             this.queueManager = new MailQueueManager();
-            this.ssoManager = new RoundcubeSsoManager(Main.mailDatabase);
+            this.ssoManager = new RoundcubeSsoManager();
             this.ssoManager.setPanelPort(port);
             this.fail2banManager = new Fail2banManager();
             this.firewallManager = new org.daemoxcp.mail.security.PfFirewallManager();

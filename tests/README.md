@@ -2482,3 +2482,19 @@ written as `table <x> persist` with no braces and pf keeps a table's contents wh
 such a line. The line of an empty list is `{ }`; on the VM, as root (`-De2e.vm=yes`), the real pfctl in an anchor no
 rule uses: loaded again as an empty list the table is empty, with the line of 0.9.0 it keeps the address.
 
+
+**TestWorkTest** (VM, as root) — `TestWork`, the folders of the tests that run as root: `newOwnDir` makes a folder
+of root's, 0700, and takes away a link left at its name without touching what it points to; `ownDir` refuses a folder
+open to others, one of another user, a link, a file; `rootsOwnFile`, for a file root runs, takes only a regular file
+of root's that neither its group nor the others can write. Elsewhere it says so and exits with 2.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.TestWorkTest
+
+**SsoPluginFilesTest** (VM, as root) — the webmail's sign-in plugin as `RoundcubeSsoManager.writePluginFiles` writes
+it, in a plugins folder of the test's own: the folder root's, 0755, the code 0644, the configuration (the tokens' key
+and the vault's) root's and of the webmail's group, 0640, each with its owner and permissions from the start; a link
+at the configuration's name is replaced and the file it pointed to stays as it was; the plugin's name a link, a plugins
+folder others can write, a plugin's folder of another user: refused, nothing written. Until 14/12/2026 the files were
+written with the process's umask and closed afterwards by chmod and chown, which followed a link.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.integration.SsoPluginFilesTest
