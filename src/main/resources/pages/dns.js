@@ -29,7 +29,6 @@
                     html += '<thead><tr><th scope="col">' + escHtml(t('dns.cfLabel')) + '</th><th scope="col">' + escHtml(t('dns.cfEmail')) + '</th><th scope="col">Token</th><th scope="col">' + escHtml(t('dns.cfLinked')) + '</th><th scope="col" class="text-end">' + escHtml(t('home.colActions')) + '</th></tr></thead><tbody>';
                     cfAccounts.forEach(a => {
                         const linkedDomains = cfDomainsCf.filter(d => d.cloudflare_account_id === a.id).map(d => d.domain);
-                        const safeLabel = escHtml(a.label).replace(/'/g, "\\'");
                         // Display row
                         html += '<tr id="cfRowView-' + a.id + '">';
                         html += '<td><strong>' + escHtml(a.label) + '</strong></td>';
@@ -40,7 +39,7 @@
                             : linkedDomains.map(d => '<span class="badge bg-info text-dark me-1">' + escHtml(d) + '</span>').join('')) + '</td>';
                         html += '<td class="text-end text-nowrap">';
                         html += '<button class="btn btn-sm btn-outline-primary me-1" title="' + escHtml(t('common.edit')) + '" aria-label="' + escHtml(t('common.edit')) + ' ' + escHtml(a.label) + '" data-on-click="cfEditOpen(' + a.id + ')"><i class="fas fa-pen" aria-hidden="true"></i></button>';
-                        html += '<button class="btn btn-sm btn-outline-danger" title="' + escHtml(t('dns.remove')) + '" aria-label="' + escHtml(t('dns.remove')) + ' ' + escHtml(a.label) + '" data-on-click="cfDeleteAccount(' + a.id + ', \'' + safeLabel + '\')"><i class="fas fa-trash" aria-hidden="true"></i></button>';
+                        html += '<button class="btn btn-sm btn-outline-danger" title="' + escHtml(t('dns.remove')) + '" aria-label="' + escHtml(t('dns.remove')) + ' ' + escHtml(a.label) + '" data-label="' + escHtml(a.label) + '" data-on-click="cfDeleteAccount(' + a.id + ', this.dataset.label)"><i class="fas fa-trash" aria-hidden="true"></i></button>';
                         html += '</td>';
                         html += '</tr>';
                         // Edit row (hidden until you click the pencil)

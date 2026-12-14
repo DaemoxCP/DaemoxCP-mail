@@ -94,7 +94,7 @@
                 } else if (x.exists || x.locked) {
                     actionItem = '<span class="small text-muted">' + escHtml(x.exists ? t('ad.nothingToDo') : t('ad.cannotCreate')) + '</span>';
                 } else {
-                    actionItem = '<button class="btn btn-sm btn-outline-success" data-on-click="autoDnsCreate(\'' + escHtml(x.which) + '\')">'
+                    actionItem = '<button class="btn btn-sm btn-outline-success" data-which="' + escHtml(x.which) + '" data-on-click="autoDnsCreate(this.dataset.which)">'
                            + '<i class="fas fa-cloud-arrow-up me-1" aria-hidden="true"></i>' + escHtml(t('ad.create')) + '</button>';
                 }
 
@@ -266,7 +266,7 @@
 
                 const actionItem = (x.exists || x.conflict)
                     ? '<span class="small text-muted">' + escHtml(x.exists ? t('ad.nothingToDo') : t('ad.byHand')) + '</span>'
-                    : '<button class="btn btn-sm btn-outline-success" data-on-click="autoDnsCreateOptional(\'' + escHtml(x.which) + '\')">'
+                    : '<button class="btn btn-sm btn-outline-success" data-which="' + escHtml(x.which) + '" data-on-click="autoDnsCreateOptional(this.dataset.which)">'
                       + '<i class="fas fa-cloud-arrow-up me-1" aria-hidden="true"></i>' + escHtml(t('ad.create')) + '</button>';
 
                 h += '<tr class="upd-cell"><td><strong>' + escHtml(x.type) + '</strong><br>'

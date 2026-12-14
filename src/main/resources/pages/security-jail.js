@@ -77,7 +77,7 @@
 
             let html = '<div class="card mb-3"><div class="card-header py-1 px-2 d-flex justify-content-between align-items-center bg-light">';
             html += '<div><strong><code>' + escHtml(name) + '</code></strong>' + cbBadge + tbBadge + '</div>';
-            html += '<button class="btn btn-sm btn-link p-0" data-on-click="toggleJailRaw(this, \'' + escHtml(name) + '\')"><i class="fas fa-terminal me-1" aria-hidden="true"></i>' + escHtml(t('sj.raw')) + '</button>';
+            html += '<button class="btn btn-sm btn-link p-0" data-jail="' + escHtml(name) + '" data-on-click="toggleJailRaw(this, this.dataset.jail)"><i class="fas fa-terminal me-1" aria-hidden="true"></i>' + escHtml(t('sj.raw')) + '</button>';
             html += '</div>';
             html += '<div class="card-body p-2 small">';
             html += '<table class="table table-sm table-borderless mb-2"><tbody>';

@@ -675,7 +675,8 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
             const copy = document.createElement('button');
             copy.type = 'button';
             copy.className = 'btn btn-link p-0 copy-btn float-end';
-            copy.setAttribute('data-on-click', "copyToClipboard('" + id + "')");
+            copy.dataset.target = id;
+            copy.setAttribute('data-on-click', 'copyToClipboard(this.dataset.target)');
             copy.setAttribute('aria-label', t('common.copy') + ': ' + label);
             copy.title = t('common.copy');
             const icon = document.createElement('i');

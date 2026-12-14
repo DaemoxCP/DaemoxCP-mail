@@ -159,7 +159,8 @@
             b.type = 'button';
             b.setAttribute('aria-label', label);
             b.title = label;
-            b.setAttribute('data-on-click', "panelInfoCopy('" + which + "', this)");
+            b.dataset.which = which;
+            b.setAttribute('data-on-click', 'panelInfoCopy(this.dataset.which, this)');
             b.append(panelInfoEl('i', 'fas fa-copy'));
             b.firstChild.setAttribute('aria-hidden', 'true');
             return b;

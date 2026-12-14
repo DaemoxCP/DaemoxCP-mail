@@ -106,7 +106,7 @@
                 const bg = isActive ? 'rgba(13,110,253,0.15)' : 'transparent';
                 return '<div class="filter-option" data-value="' + escHtml(p.value) + '" '
                      + 'data-style="cursor:pointer; padding:10px; border:2px solid ' + borderColor + '; border-radius:6px; background:' + bg + '" '
-                     + 'data-on-click="selectFilterOption(\'' + escHtml(p.value) + '\')">'
+                     + 'data-on-click="selectFilterOption(this.dataset.value)">'
                      + '<div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">'
                      + '  <div><strong>' + escHtml(p.label) + '</strong> <code class="small text-muted ms-2">' + escHtml(p.value === '__custom__' ? t('jc.otherFilter') : p.value) + '</code>' + badgeHtml + inUseBadge + '</div>'
                      + '</div>'
@@ -180,7 +180,7 @@
             el.innerHTML = ips.map(ip =>
                 '<span class="badge bg-light text-dark border me-1 mb-1" data-style="font-size:.8rem">' +
                 '<code>' + escHtml(ip) + '</code>' +
-                ' <button class="btn btn-link btn-sm p-0 ms-1" data-style="font-size:.75rem;color:#dc3545" data-on-click="removeIgnoreIp(\'' + escHtml(ip) + '\')" title="' + escHtml(t('jc.removeIgnore')) + '" aria-label="' + escHtml(t('jc.removeIgnore')) + ' ' + escHtml(ip) + '"><i class="fas fa-times" aria-hidden="true"></i></button>' +
+                ' <button class="btn btn-link btn-sm p-0 ms-1" data-style="font-size:.75rem;color:#dc3545" data-ip="' + escHtml(ip) + '" data-on-click="removeIgnoreIp(this.dataset.ip)" title="' + escHtml(t('jc.removeIgnore')) + '" aria-label="' + escHtml(t('jc.removeIgnore')) + ' ' + escHtml(ip) + '"><i class="fas fa-times" aria-hidden="true"></i></button>' +
                 '</span>'
             ).join('');
         }

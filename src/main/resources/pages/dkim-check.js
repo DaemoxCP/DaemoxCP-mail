@@ -126,7 +126,7 @@
                     html += '<td><code class="small" data-style="word-break:break-all">' + escHtml(r.content_preview || '') + '</code></td>';
                     if (r.is_orphan && !r.in_grace_period) {
                         // Removable ORPHAN (grace period expired or never active)
-                        html += '<td class="text-end"><button class="btn btn-sm btn-outline-danger" data-on-click="deleteDkimOrphan(\'' + escHtml(r.record_id).replace(/'/g, "\\'") + '\', \'' + escHtml(r.selector).replace(/'/g, "\\'") + '\')"><i class="fas fa-trash me-1" aria-hidden="true"></i>' + escHtml(t('common.delete')) + '</button></td>';
+                        html += '<td class="text-end"><button class="btn btn-sm btn-outline-danger" data-record-id="' + escHtml(r.record_id) + '" data-selector="' + escHtml(r.selector) + '" data-on-click="deleteDkimOrphan(this.dataset.recordId, this.dataset.selector)"><i class="fas fa-trash me-1" aria-hidden="true"></i>' + escHtml(t('common.delete')) + '</button></td>';
                     } else if (r.is_orphan && r.in_grace_period) {
                         // ORPHAN but in an extended grace period: NOT removable
                         html += '<td class="text-end"><span class="text-muted small" title="' + escHtml(t('dns.graceProtectedHint')) + '"><i class="fas fa-shield-alt me-1" aria-hidden="true"></i>' + escHtml(t('dns.graceProtected')) + '</span></td>';
