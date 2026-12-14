@@ -64,7 +64,9 @@
     .step.active { display: block; }
     .code-input { letter-spacing: 8px; font-size: 1.5rem; }
     .login-links { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; font-size: .9rem; }
-    .login-links a, .login-link { color: var(--accent-text); }
+    /* The steps' actions (the console, back, a new code) are buttons that look like links: in the words' size and colour. */
+    .login-link { --bs-btn-color: var(--accent-text); --bs-btn-hover-color: var(--accent-text); --bs-btn-active-color: var(--accent-text);
+                  font-size: inherit; vertical-align: baseline; }
     .passkey-prompt { text-align: center; padding: 26px 20px 22px; }
     /*
      * The fingerprint was floating in the void. Inside a circle it becomes an object, and it
@@ -182,7 +184,7 @@
                             </button>
                         </div>
                     </form>
-                    <p class="text-center mt-3 mb-0"><a href="#" class="login-link small" id="linkConsole">{{t:login.consoleLink}}</a></p>
+                    <p class="text-center mt-3 mb-0 small"><button type="button" class="btn btn-link p-0 login-link" id="linkConsole">{{t:login.consoleLink}}</button></p>
                 </div>
 
                 <!-- The code that arrived by email -->
@@ -196,7 +198,7 @@
                             <button type="submit" class="btn btn-mail btn-lg text-white" id="btnVerifyCode">{{t:login.verify}}</button>
                         </div>
                     </form>
-                    <div class="login-links"><a href="#" data-back>{{t:login.back}}</a><a href="#" id="linkResend">{{t:login.resend}}</a></div>
+                    <div class="login-links"><button type="button" class="btn btn-link p-0 login-link" data-back>{{t:login.back}}</button><button type="button" class="btn btn-link p-0 login-link" id="linkResend">{{t:login.resend}}</button></div>
                 </div>
 
                 <!-- The code generated on the server console -->
@@ -210,7 +212,7 @@
                             <button type="submit" class="btn btn-mail btn-lg text-white" id="btnConsole">{{t:login.submit}}</button>
                         </div>
                     </form>
-                    <div class="login-links"><a href="#" data-back>{{t:login.back}}</a></div>
+                    <div class="login-links"><button type="button" class="btn btn-link p-0 login-link" data-back>{{t:login.back}}</button></div>
                 </div>
             </div>
         </div>

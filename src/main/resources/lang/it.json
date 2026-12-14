@@ -1667,6 +1667,7 @@
   "mbx.arStart": "Data Inizio (opzionale)",
   "mbx.arSubjectPh": "Sono assente dall'ufficio",
   "mbx.arTitle": "Auto-Responder (Vacation)",
+  "mbx.autoResponder": "Auto-Responder",
   "mbx.auditLogged": "Operazione registrata nell'audit log per sicurezza.",
   "mbx.bulk": "Cambia password massivo",
   "mbx.bulkHint": "Genera nuove password sicure per caselle selezionate (o tutte) — utile per rotazione periodica o recovery dopo perdita master.key",

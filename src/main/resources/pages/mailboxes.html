@@ -270,22 +270,22 @@
                                     <i class="fas fa-cog" aria-hidden="true"></i>
                                 </button>
                                 <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" href="#" data-email="${escHtml(m.email)}" data-on-click="openAutoResponder(${m.id}, this.dataset.email)">
-                                        <i class="fas fa-reply-all me-2" aria-hidden="true"></i>Auto-Responder
-                                    </a></li>
-                                    <li><a class="dropdown-item" href="#" data-email="${escHtml(m.email)}" data-on-click="openForwarding(${m.id}, this.dataset.email)">
+                                    <li><button type="button" class="dropdown-item" data-email="${escHtml(m.email)}" data-on-click="openAutoResponder(${m.id}, this.dataset.email)">
+                                        <i class="fas fa-reply-all me-2" aria-hidden="true"></i>${escHtml(t('mbx.autoResponder'))}
+                                    </button></li>
+                                    <li><button type="button" class="dropdown-item" data-email="${escHtml(m.email)}" data-on-click="openForwarding(${m.id}, this.dataset.email)">
                                         <i class="fas fa-share me-2" aria-hidden="true"></i>${escHtml(t('mbx.forwarding'))}
-                                    </a></li>
-                                    <li><a class="dropdown-item" href="#" data-email="${escHtml(m.email)}" data-on-click="openSieveFilters(${m.id}, this.dataset.email)">
+                                    </button></li>
+                                    <li><button type="button" class="dropdown-item" data-email="${escHtml(m.email)}" data-on-click="openSieveFilters(${m.id}, this.dataset.email)">
                                         <i class="fas fa-filter me-2" aria-hidden="true"></i>${escHtml(t('mbx.filters'))}
-                                    </a></li>
-                                    <li><a class="dropdown-item" href="#" data-on-click="openToAlias(${m.id}); return false;">
+                                    </button></li>
+                                    <li><button type="button" class="dropdown-item" data-on-click="openToAlias(${m.id})">
                                         <i class="fas fa-share me-2" aria-hidden="true"></i>${escHtml(t('mbx.toAlias'))}
-                                    </a></li>
+                                    </button></li>
                                     <li><hr class="dropdown-divider"></li>
-                                    <li><a class="dropdown-item text-danger" href="#" data-on-click="deleteMailbox(${m.id})">
+                                    <li><button type="button" class="dropdown-item text-danger" data-on-click="deleteMailbox(${m.id})">
                                         <i class="fas fa-trash me-2" aria-hidden="true"></i>${escHtml(t('common.delete'))}
-                                    </a></li>
+                                    </button></li>
                                 </ul>
                             </div>
                         </td>

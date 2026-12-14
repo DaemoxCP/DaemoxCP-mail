@@ -1667,6 +1667,7 @@
   "mbx.arStart": "Start date (optional)",
   "mbx.arSubjectPh": "Out of office",
   "mbx.arTitle": "Auto-responder (vacation)",
+  "mbx.autoResponder": "Auto-responder",
   "mbx.auditLogged": "Operation recorded in the audit log for safety.",
   "mbx.bulk": "Change passwords in bulk",
   "mbx.bulkHint": "Generate new strong passwords for the selected mailboxes (or all) — useful for periodic rotation or recovery after losing master.key",
