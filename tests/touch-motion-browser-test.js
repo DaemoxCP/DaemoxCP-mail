@@ -6,7 +6,8 @@
 // nothing on the page has a transition and panelScrollBehavior() says 'auto'; without, it says 'smooth'. Narrow: a
 // table shown as cards keeps each cell's column name, and at 320 px no page scrolls sideways. On 14/12/2026
 // only the 50 buttons given the class touch-target by hand had 44 px; the small buttons were 31 px high, the fields'
-// text 14 px; the transitions ran for everyone and six scrolls in four scripts were smooth for everyone.
+// text 14 px; the transitions ran for everyone and six scrolls in four scripts were smooth for everyone. A check box or
+// a radio inside its label is measured by the label; a btn-check (hidden) by its .btn label.
 //
 // ONLY on the test machine. Usage:
 //   HOST=<panel name> CHROMIUM=<chrome binary> REMOTE=root@<test machine> REMOTE_KEY=<ssh key> \
@@ -45,19 +46,23 @@ function measure(scope) {
         .replace(/\s+/g, ' ').trim().slice(0, 25) + "'";
     const controls = [...root.querySelectorAll('button, .btn, input:not([type=hidden]), select, textarea, .sidebar-link, '
         + '.nav-link, .dropdown-item, summary, .form-check-label')]
-        .filter(el => (scope || !el.closest('.modal')) && el.checkVisibility() && !el.closest('.visually-hidden, .visually-hidden-focusable'));
+        .filter(el => (scope || !el.closest('.modal')) && el.checkVisibility() && !el.closest('.visually-hidden, .visually-hidden-focusable'))
+        // A btn-check is a hidden radio or check box: the .btn label beside it is the target, measured on its own.
+        .filter(el => !el.classList.contains('btn-check'));
     const small = [], tinyText = [];
     let measured = 0;
     for (const el of controls) {
-        const r = el.getBoundingClientRect();
-        if (!r.width || !r.height) continue;
+        if (!el.getBoundingClientRect().width || !el.getBoundingClientRect().height) continue;
+        // A check box or a radio inside its label is reached through the label: the label is measured.
+        const holder = el.matches('input[type=checkbox], input[type=radio]') && el.closest('label');
+        const r = (holder || el).getBoundingClientRect();
         measured++;
         const label = el.classList.contains('form-check-label');
         // A check box or a radio inside a .form-check is reached through its label, measured on its own.
         const inCheck = el.matches('input[type=checkbox], input[type=radio]') && el.closest('.form-check')
             && el.closest('.form-check').querySelector('.form-check-label');
         if (!inCheck && (r.height < 43.5 || (!label && r.width < 43.5)))
-            small.push(name(el) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+            small.push(name(holder || el) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
         if (el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), select, textarea')
             && parseFloat(getComputedStyle(el).fontSize) < 16)
             tinyText.push(name(el) + ' ' + getComputedStyle(el).fontSize);
@@ -128,9 +133,9 @@ function measure(scope) {
             .map(el => Math.round(el.getBoundingClientRect().height)));
         check('the menu, opened: ' + menu.length + ' entries, each at least 44 px high (' + [...new Set(menu)].join(', ') + ')',
             menu.length >= 15 && menu.every(h => h >= 44));
-        check('at least 19 pages, 800 controls and 20 dialogs measured (' + PAGES.length + ', ' + total + ', ' + dialogs + ')',
-            PAGES.length >= 19 && total >= 800 && dialogs >= 20);
-        check('the tables shown as cards: ' + tableCells + ' cells, each with its column\'s name', tableCells >= 10);
+        check('at least 19 pages, 1400 controls and 60 dialogs measured (' + PAGES.length + ', ' + total + ', ' + dialogs + ')',
+            PAGES.length >= 19 && total >= 1400 && dialogs >= 60);
+        check('the tables shown as cards: ' + tableCells + ' cells, each with its column\'s name (at least 150)', tableCells >= 150);
         // At 320 px (r9) nothing makes the page scroll sideways.
         await page.setViewportSize({ width: 320, height: 700 });
         const wide = [];
