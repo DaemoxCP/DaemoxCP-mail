@@ -175,7 +175,7 @@
                 if (r.success && r.password) {
                     const display = bulkRotatePasswordsVisible ? r.password : ('•').repeat(r.password.length);
                     html += '<td><div class="input-group input-group-sm">';
-                    html += '<input type="text" class="form-control font-monospace" value="' + escHtml(display) + '" readonly>';
+                    html += '<input type="text" class="form-control font-monospace" value="' + escHtml(display) + '" aria-label="' + escHtml(t('bulk.newPasswordOf', { email: r.email || ('id ' + r.id) })) + '" readonly>';
                     html += '<button class="btn btn-outline-secondary" type="button" data-password="' + escHtml(r.password || '') + '" data-on-click="bulkRotateCopyOne(this.dataset.password)" title="' + escHtml(t('common.copy')) + '" aria-label="' + escHtml(t('common.copy')) + '"><i class="fas fa-copy" aria-hidden="true"></i></button>';
                     html += '</div></td>';
                     html += '<td><span class="badge bg-success">OK</span></td>';
