@@ -217,7 +217,7 @@ public final class Fail2banAutoSetup {
                 LOGGER.info("[Fail2banAutoSetup] no mail server here yet: mail jails skipped");
                 return;
             }
-            Fail2banManager.InstallResult r = new Fail2banManager().installMailJails();
+            Fail2banManager.InstallResult r = new Fail2banManager().setup.installMailJails();
             if (r != null && r.success) LOGGER.info("[Fail2banAutoSetup] mail jails written to " + MAIL_JAILS);
             else LOGGER.warning("[Fail2banAutoSetup] mail jails not written: "
                     + (r == null ? "no result" : String.valueOf(r.error)));

@@ -1,0 +1,384 @@
+package org.daemoxcp.mail.security;
+
+import java.nio.file.*;
+import java.util.regex.*;
+import org.daemoxcp.mail.i18n.I18n;
+
+/**
+ * The mail jails written on the server: jail.local and the panel's filters, and Roundcube's login log they read.
+ *
+ * <p>Split out of {@link Fail2banManager} (CLASS-SPLIT.md, stage 4b). Made with it, which it holds in manager; it
+ * holds this in setup.
+ */
+public final class Fail2banJailSetup {
+
+    private final Fail2banManager manager;
+
+    Fail2banJailSetup(Fail2banManager manager) {
+        this.manager = manager;
+    }
+
+    private static final String FILTER_D = Fail2banManager.FAIL2BAN_DIR + "/filter.d";
+
+    /**
+     * Roundcube has 'log_logins = false' by default -- no login is logged,
+     * so /usr/local/www/roundcube/logs/userlogins does not exist and Fail2ban
+     * refuses to load the "roundcube-auth" jail.
+     *
+     * This method:
+     *  1. Adds the missing logging directives to config.inc.php (idempotent)
+     *  2. Creates the empty userlogins file if it does not exist, owned by the webmail user, 640
+     *
+     * Best-effort: if Roundcube is not installed or the config file is not writable,
+     * the method does not block the install of the jail (fail2ban will report the error anyway).
+     */
+    /**
+     * Common Roundcube paths on FreeBSD. The first one found wins.
+     */
+    private static final String[] ROUNDCUBE_CANDIDATE_PATHS = {
+        "/usr/local/www/roundcube",
+        "/usr/local/www/roundcubemail",
+        "/usr/local/share/roundcube",
+        "/usr/local/share/roundcubemail",
+        "/usr/local/www/apache24/data/roundcube",
+        "/usr/local/www/apache24/data/roundcubemail"
+    };
+
+    /**
+     * Install mail server jails configuration
+     */
+    public Fail2banManager.InstallResult installMailJails() {
+        Fail2banManager.InstallResult result = new Fail2banManager.InstallResult();
+
+        try {
+            if (!manager.isInstalled()) {
+                result.success = false;
+                result.error = "Fail2ban not installed";
+                return result;
+            }
+
+            // Create jail.d directory if not exists
+            Files.createDirectories(Paths.get(Fail2banManager.JAIL_D));
+
+            // Prereq: enable logging in Roundcube and create the userlogins file if missing,
+            // otherwise Fail2ban refuses to load the roundcube-auth jail.
+            ensureRoundcubeLoggingEnabled();
+
+            // Create mail jails configuration
+            String mailJailsConfig = generateMailJailsConfig();
+            Path mailJailsPath = Paths.get(Fail2banManager.JAIL_D, "mail.local");
+            Files.writeString(mailJailsPath, mailJailsConfig);
+
+            // Create custom filters if needed
+            createCustomFilters();
+
+            // Reload fail2ban
+            manager.reload();
+
+            // Writing the configuration and reloading is not finishing the job: the outcome is checked.
+            //
+            // The reload rereads the files but does NOT restart the jails -- fail2ban-client(1): "reloads the
+            // configuration without restarting of the server, the option '--restart' activates
+            // completely restarting of affected jails". A jail whose action had FAILED
+            // at startup, like recidive with the pf rule rejected by pfctl, does not retry it: it stays
+            // with its table and without a rule, and the report would say "installed correctly"
+            // while nothing has changed. That is exactly what happened.
+            //
+            // So the thing that matters is measured -- does each jail have a rule in pf that reads its
+            // table? -- and only if it is missing do we go up one step. Without "--unban", which the
+            // manual indicates as the option that would instead remove the active bans.
+            String restartOutcome = "";
+            try {
+                int withoutRule = manager.pfCheck.compareBansWithPf().totalWithoutRule();
+                if (withoutRule > 0) {
+                    org.daemoxcp.mail.util.Shell.Result rs = org.daemoxcp.mail.util.Shell.run(
+                        java.time.Duration.ofSeconds(60), Fail2banManager.FAIL2BAN_CLIENT, "reload", "--restart");
+                    int after = manager.pfCheck.compareBansWithPf().totalWithoutRule();
+                    restartOutcome = " " + I18n.tr("server.f2bm.reloadRecreated", java.util.Map.of("n", String.valueOf(withoutRule))) + " "
+                        + (after == 0 ? I18n.tr("server.f2bm.eachHasRule")
+                                     : I18n.tr("server.f2bm.someWithout", java.util.Map.of("n", String.valueOf(after))))
+                        + (rs.success() ? "" : " " + I18n.tr("server.f2bm.cmdReported", java.util.Map.of("o", String.valueOf(rs.output().trim()))));
+                }
+            } catch (Exception e) {
+                restartOutcome = " " + I18n.tr("server.f2bm.cannotVerifyPf", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
+            }
+
+            result.success = true;
+            result.message = "Mail jails installed successfully." + restartOutcome;
+            result.configPath = mailJailsPath.toString();
+
+        } catch (Exception e) {
+            result.success = false;
+            result.error = I18n.tr("server.f2bm.installFailed", java.util.Map.of("e", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
+        }
+
+        return result;
+    }
+
+    /**
+     * Auto-detect of the Roundcube installation path.
+     * Returns null if no plausible installation is found.
+     */
+    public String detectRoundcubeInstallPath() {
+        for (String p : ROUNDCUBE_CANDIDATE_PATHS) {
+            Path candidate = Paths.get(p);
+            // Plausible install: has a config/ directory + an index.php (or similar)
+            if (Files.isDirectory(candidate)
+                && Files.exists(candidate.resolve("config"))
+                && (Files.exists(candidate.resolve("index.php"))
+                    || Files.exists(candidate.resolve("public_html/index.php")))) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The file Roundcube REALLY writes logins to. null if Roundcube is not there.
+     *
+     * Here it said "userlogins", without an extension, and the roundcube-auth jail watched
+     * that. But rcube::write_log() builds the name like this:
+     *
+     *     $name .= $config->get('log_file_ext', '.log');
+     *
+     * i.e. it ALWAYS adds an extension, ".log" when not configured otherwise. The
+     * panel created and watched a file Roundcube never writes: the jail loaded
+     * without errors, stayed at zero attempts forever, and every screen showed it as active.
+     * An attack on the webmail would never have been detected.
+     *
+     * Now: the extension is read from the configuration, and if one of the two files exists and
+     * is already written, that one wins -- evidence beats deduction.
+     */
+    public String getRoundcubeUserloginsPath() {
+        String base = detectRoundcubeInstallPath();
+        if (base == null) return null;
+        String dir = base + "/logs";
+        Path withExtension = Paths.get(dir, "userlogins" + roundcubeLogExtension(base));
+        Path withoutExtension = Paths.get(dir, "userlogins");
+        try {
+            if (Files.exists(withExtension) && Files.size(withExtension) > 0) return withExtension.toString();
+            if (Files.exists(withoutExtension) && Files.size(withoutExtension) > 0) return withoutExtension.toString();
+        } catch (Exception ignore) { }
+        // Neither of the two is written: use the name Roundcube would use.
+        return withExtension.toString();
+    }
+
+    /** The extension of Roundcube's logs: "log_file_ext" if set, otherwise ".log". */
+    public String roundcubeLogExtension(String installPath) {
+        try {
+            Path cfg = Paths.get(installPath + "/config/config.inc.php");
+            if (Files.exists(cfg)) {
+                String t = Files.readString(cfg, java.nio.charset.StandardCharsets.UTF_8);
+                java.util.regex.Matcher m = Pattern.compile(
+                        "\\$config\\[['\"]log_file_ext['\"]\\]\\s*=\\s*['\"]([^'\"]*)['\"]").matcher(t);
+                if (m.find()) return m.group(1);
+            }
+        } catch (Exception ignore) { }
+        return ".log";
+    }
+
+    public void ensureRoundcubeLoggingEnabled() {
+        try {
+            String installPath = detectRoundcubeInstallPath();
+            if (installPath == null) {
+                System.out.println("[Fail2banManager] Roundcube not found in any of the standard paths");
+                return;
+            }
+            Path configPath = Paths.get(installPath + "/config/config.inc.php");
+            if (!Files.exists(configPath)) {
+                System.out.println("[Fail2banManager] Roundcube config not found in " + configPath);
+                return;
+            }
+            String config = Files.readString(configPath, java.nio.charset.StandardCharsets.UTF_8);
+            StringBuilder additions = new StringBuilder();
+
+            // log_logins = true (required to log the attempts)
+            if (!config.matches("(?s).*\\$config\\[['\"]log_logins['\"]\\]\\s*=.*")) {
+                additions.append("\n$config['log_logins'] = true;\n");
+            }
+            // log_driver = file (make sure it writes to a file, not to syslog)
+            if (!config.matches("(?s).*\\$config\\[['\"]log_driver['\"]\\]\\s*=.*")) {
+                additions.append("$config['log_driver'] = 'file';\n");
+            }
+            // explicit log_dir based on the detected install
+            if (!config.matches("(?s).*\\$config\\[['\"]log_dir['\"]\\]\\s*=.*")) {
+                additions.append("$config['log_dir'] = '" + installPath + "/logs/';\n");
+            }
+
+            if (additions.length() > 0) {
+                // Backup
+                Path bak = manager.backupCopy(configPath);
+                Files.copy(configPath, bak);
+                Files.writeString(configPath,
+                    config + (config.endsWith("\n") ? "" : "\n")
+                        + "\n// === Login logging enabled by DaemoxCP Mail for Fail2ban ===\n"
+                        + additions.toString(),
+                    java.nio.charset.StandardCharsets.UTF_8);
+                System.out.println("[Fail2banManager] Roundcube config updated (log_logins/log_driver/log_dir)");
+            }
+
+            // Create the empty userlogins file if it does not exist, owned by the webmail user, 640
+            Path logsDir = Paths.get(installPath + "/logs");
+            if (!Files.isDirectory(logsDir)) Files.createDirectories(logsDir);
+            // The same name the jail uses and Roundcube will write: a single function.
+            Path userlogins = Paths.get(getRoundcubeUserloginsPath());
+            if (!Files.exists(userlogins)) {
+                Files.createFile(userlogins);
+                System.out.println("[Fail2banManager] Created " + userlogins);
+            }
+            // Roundcube's PHP writes it: roundcube after the migration (RoundcubeUser), www before.
+            String rcUser = org.daemoxcp.mail.system.RoundcubeUser.runtimeUser();
+            try { manager.executeCommand("chown " + rcUser + ":" + org.daemoxcp.mail.system.RoundcubeUser.runtimeGroup() + " " + userlogins); } catch (Exception ignored) {}
+            try { manager.executeCommand("chmod 640 " + userlogins); } catch (Exception ignored) {}
+
+            // Post-operation check
+            if (!Files.exists(userlogins)) {
+                System.err.println("[Fail2banManager] WARNING: " + userlogins + " still missing after the setup!");
+            } else {
+                System.out.println("[Fail2banManager] " + userlogins + " exists and is ready for Fail2ban");
+            }
+        } catch (Exception e) {
+            System.err.println("[Fail2banManager] ensureRoundcubeLoggingEnabled failed: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Generate mail jails configuration.
+     * The Roundcube logpath is determined from the actual install path
+     * (auto-detect). If Roundcube is not found, the roundcube-auth section
+     * is written anyway with an explanatory comment.
+     */
+    private String generateMailJailsConfig() {
+        String roundcubeLogpath = getRoundcubeUserloginsPath();
+        if (roundcubeLogpath == null) {
+            roundcubeLogpath = "/usr/local/www/roundcube/logs/userlogins";
+        }
+        return generateMailJailsConfigImpl(roundcubeLogpath);
+    }
+
+    private String generateMailJailsConfigImpl(String roundcubeLogpath) {
+        return ("" + """
+            # DaemoxCP Mail - Fail2ban mail jails
+            # Generated automatically - Do not edit manually
+
+            # Dovecot (IMAP/POP3 authentication failures)
+            [dovecot]
+            enabled = true
+            port = pop3,pop3s,imap,imaps,submission,465,sieve
+            filter = dovecot
+            logpath = /var/log/maillog
+            maxretry = 5
+            findtime = 600
+            bantime = 3600
+            action = pf[name=dovecot, port="pop3,pop3s,imap,imaps,submission,465,sieve"]
+
+            # Postfix SASL authentication failures
+            [postfix-auth]
+            enabled = true
+            port = smtp,465,submission
+            filter = postfix-sasl
+            logpath = /var/log/maillog
+            maxretry = 5
+            findtime = 600
+            bantime = 3600
+            action = pf[name=postfix, port="smtp,465,submission"]
+
+            # Roundcube webmail authentication failures
+            # The file name is NOT assumed: rcube::write_log() always adds
+            # the extension ('.log' if log_file_ext is not set), so the path
+            # comes from getRoundcubeUserloginsPath(), which reads it from the configuration and
+            # prefers the file already written anyway, if there is one.
+            [roundcube-auth]
+            enabled = true
+            port = http,https
+            filter = roundcube-auth
+            logpath = """ + roundcubeLogpath + """
+
+            maxretry = 5
+            findtime = 600
+            bantime = 3600
+            action = pf[name=roundcube, port="http,https"]
+
+            # Rspamd web UI authentication failures
+            [rspamd]
+            enabled = true
+            port = 11334
+            filter = rspamd
+            logpath = /var/log/rspamd/rspamd.log
+            maxretry = 5
+            findtime = 600
+            bantime = 3600
+            action = pf[name=rspamd, port="11334"]
+
+            # Aggressive repeat offenders
+            [recidive]
+            enabled = true
+            filter = recidive
+            logpath = /var/log/fail2ban.log
+            maxretry = 3
+            findtime = 86400
+            bantime = 604800
+            # actiontype declared, not inherited. The other jails above pass an explicit
+            # port, so the rule pf builds is complete. This one does not: without a port
+            # and without actiontype it would take the default "any port $port", with the
+            # port inherited from jail.conf's [DEFAULT] — a file the panel neither writes nor
+            # checks. If the port is empty there, pf refuses the rule: the table is
+            # created anyway and the bans end up in it with nothing reading them. For the jail
+            # that bans repeat offenders for seven days it is the worst place for a doubt, and
+            # "allports" is also what is really wanted: the repeat offender is blocked on everything.
+            action = pf[name=recidive, port="0:65535"]
+            """);
+    }
+
+    /**
+     * Create custom filter files for mail services
+     */
+    private void createCustomFilters() throws Exception {
+        Files.createDirectories(Paths.get(FILTER_D));
+
+        // Postfix SASL filter (postfix-sasl.conf)
+        String postfixFilter = """
+            # DaemoxCP Mail - Postfix SASL filter
+            [Definition]
+            failregex = ^.*postfix/smtpd\\[\\d+\\]: warning: .*\\[<HOST>\\]: SASL \\w+ authentication failed.*$
+                        ^.*postfix/smtpd\\[\\d+\\]: warning: unknown\\[<HOST>\\]: SASL \\w+ authentication failed.*$
+                        ^.*postfix/submission/smtpd\\[\\d+\\]: warning: .*\\[<HOST>\\]: SASL \\w+ authentication failed.*$
+
+            ignoreregex =
+            """;
+        Files.writeString(Paths.get(FILTER_D, "postfix-sasl.conf"), postfixFilter);
+
+        // Rspamd filter
+        String rspamdFilter = """
+            # DaemoxCP Mail - Rspamd web UI filter
+            [Definition]
+            failregex = ^.*\\[controller\\].*: <HOST> auth failed.*$
+                        ^.*controller:.*password_check.*<HOST>.*auth failure.*$
+
+            ignoreregex =
+            """;
+        Files.writeString(Paths.get(FILTER_D, "rspamd.conf"), rspamdFilter);
+
+        // Roundcube auth filter -- format of Roundcube's 'userlogins' file on FreeBSD:
+        //   [DD-Mon-YYYY HH:MM:SS +ZZZZ]: <token> Failed login for user@dom from 1.2.3.4 in session ...
+        //   [DD-Mon-YYYY HH:MM:SS +ZZZZ]: <token> Successful login for user@dom (ID: 1) from 1.2.3.4 ...
+        // We ALWAYS OVERWRITE the filter (even if it exists with an obsolete pattern)
+        Path rcFilter = Paths.get(FILTER_D, "roundcube-auth.conf");
+        String roundcubeFilter = """
+            # DaemoxCP Mail - Roundcube sign-in filter
+            # Catches failed attempts from Roundcube's logs/userlogins file
+            [Definition]
+            failregex = ^\\[[^\\]]+\\]:\\s*<[^>]*>\\s+Failed login for .* from <HOST>.*$
+                        ^.*FAILED login for .* from <HOST>.*$
+                        ^.*Login failed for .* from <HOST>.*$
+                        ^.*Authentication failed for .* \\[client <HOST>\\].*$
+
+            ignoreregex =
+            """;
+        Files.writeString(rcFilter, roundcubeFilter);
+
+        // Set permissions
+        manager.executeCommand("chmod 644 " + FILTER_D + "/*.conf");
+    }
+}
