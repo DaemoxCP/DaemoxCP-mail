@@ -7,7 +7,8 @@
 // table shown as cards keeps each cell's column name, and at 320 px no page scrolls sideways. On 14/12/2026
 // only the 50 buttons given the class touch-target by hand had 44 px; the small buttons were 31 px high, the fields'
 // text 14 px; the transitions ran for everyone and six scrolls in four scripts were smooth for everyone. A check box or
-// a radio inside its label is measured by the label; a btn-check (hidden) by its .btn label.
+// a radio inside its label is measured by the label; a btn-check (hidden) by its .btn label. On /dns the first domain
+// is chosen, so that its records are drawn and measured.
 //
 // ONLY on the test machine. Usage:
 //   HOST=<panel name> CHROMIUM=<chrome binary> REMOTE=root@<test machine> REMOTE_KEY=<ssh key> \
@@ -93,6 +94,18 @@ function measure(scope) {
             await page.goto(BASE + path);
             await page.waitForLoadState('networkidle').catch(() => {});
             await page.waitForTimeout(1200);
+            if (path === '/dns') {
+                // The records (with their copy buttons and Cloudflare's steps) are drawn once a domain is chosen.
+                const domain = await page.evaluate(() => (([...document.querySelectorAll('#domainSelect option')]
+                    .find(o => o.dataset.id) || {}).value || ''));
+                if (domain) {
+                    await page.selectOption('#domainSelect', domain);
+                    await page.waitForFunction(() => document.querySelectorAll('#dnsRecordsContainer .dns-record').length >= 3, null, { timeout: 30000 }).catch(() => {});
+                    await page.waitForTimeout(1000);
+                }
+                check('/dns: a domain chosen and its records drawn (' + domain + ')',
+                    !!domain && await page.evaluate(() => document.querySelectorAll('#dnsRecordsContainer .dns-record').length >= 3));
+            }
             // What a tap would show: the menu, collapsed sections, the other tabs.
             await page.evaluate(() => {
                 document.querySelectorAll('.collapse:not(.show)').forEach(e => e.classList.add('show'));
