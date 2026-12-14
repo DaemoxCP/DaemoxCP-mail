@@ -285,7 +285,10 @@ public final class SpamLearning {
             if (!Files.isDirectory(d, LinkOption.NOFOLLOW_LINKS)) return d + " is not a folder";
             Shell.Result r = Shell.run(Duration.ofSeconds(15), "/usr/sbin/chown", "-h", VMAIL + ":" + VMAIL, d.toString());
             if (!r.success()) return "cannot give " + d + " to " + VMAIL;
-            Files.setPosixFilePermissions(d, PosixFilePermissions.fromString("rwx------"));
+            // -h, like chown: once the spool is vmail's, vmail can put a link in place of spam or ham between the two
+            // commands, and Files.setPosixFilePermissions went through it (any folder of the system closed to 0700).
+            Shell.Result m = Shell.run(Duration.ofSeconds(15), "/bin/chmod", "-h", "700", d.toString());
+            if (!m.success()) return "cannot close " + d;
         }
         return null;
     }
