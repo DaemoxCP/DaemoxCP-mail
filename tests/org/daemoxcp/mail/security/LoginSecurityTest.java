@@ -495,6 +495,14 @@ public class LoginSecurityTest {
 
         sql("UPDATE panel_sessions SET last_seen_at = UTC_TIMESTAMP() - INTERVAL 31 MINUTE WHERE token_hash = '" + WebSessions.tokenHash(token2) + "'");
         check("31 minutes without requests: expired", sessions.check(token2, ua).isEmpty());
+        // A page's own refresh (X-Panel-Background) is not the administrator: it finds the session but does not move
+        // its last activity, so a page left open on the logs still ends after half an hour (14/12/2026: it never did).
+        String idle = "SELECT TIMESTAMPDIFF(SECOND, last_seen_at, UTC_TIMESTAMP()) FROM panel_sessions WHERE token_hash = ?";
+        sql("UPDATE panel_sessions SET last_seen_at = UTC_TIMESTAMP() - INTERVAL 29 MINUTE WHERE token_hash = '" + WebSessions.tokenHash(token) + "'");
+        check("a page's own refresh: the session is found, its last activity stays 29 minutes ago",
+                sessions.check(token, ua, false).isPresent() && Long.parseLong(one(idle, WebSessions.tokenHash(token))) >= 29 * 60);
+        check("a request of the administrator's: the last activity is now",
+                sessions.check(token, ua, true).isPresent() && Long.parseLong(one(idle, WebSessions.tokenHash(token))) < 60);
         String token3 = sessions.create(admin.id(), ua, "203.0.113.79");
         sql("UPDATE panel_sessions SET expires_at = UTC_TIMESTAMP() - INTERVAL 1 SECOND WHERE token_hash = '" + WebSessions.tokenHash(token3) + "'");
         check("past the 12 hours: expired, even if active", sessions.check(token3, ua).isEmpty());
