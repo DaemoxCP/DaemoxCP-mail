@@ -1012,7 +1012,7 @@ public class SSLMailServer {
             // Statistics page reads them from email_statistics.
             org.daemoxcp.mail.system.MailLogStats.start();
             // The report's sender of earlier versions, saved when it is a real mailbox (PeriodicReport).
-            org.daemoxcp.mail.system.PeriodicReport.ensureSenderAtBoot();
+            org.daemoxcp.mail.system.ReportSender.ensureSenderAtBoot();
             org.daemoxcp.mail.system.SyslogNetwork.ensureAtBoot();
             org.daemoxcp.mail.system.VmailPermissions.ensureAtBoot();
             // rspamd entirely with its own user, the main process included: its ports are above 1023 and

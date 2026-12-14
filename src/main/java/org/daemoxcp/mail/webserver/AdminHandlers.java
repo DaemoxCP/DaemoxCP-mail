@@ -38,7 +38,7 @@ final class AdminHandlers {
         JSONObject response;
         switch (req.optString("action", "")) {
             case "status" -> response = org.daemoxcp.mail.system.PeriodicReport.state();
-            case "identity" -> response = org.daemoxcp.mail.system.PeriodicReport.identityState();
+            case "identity" -> response = org.daemoxcp.mail.system.ReportSender.identityState();
             case "preview" -> response = org.daemoxcp.mail.system.PeriodicReport.preview();
             case "save" -> {
                 response = org.daemoxcp.mail.system.PeriodicReport.saveSettings(
@@ -57,7 +57,7 @@ final class AdminHandlers {
                     response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                     break;
                 }
-                response = org.daemoxcp.mail.system.PeriodicReport.createIdentity(req.optString("address", ""));
+                response = org.daemoxcp.mail.system.ReportSender.createIdentity(req.optString("address", ""));
                 server.logAudit("REPORT_IDENTITY", ip, req.optString("address", "")
                         + (response.optBoolean("success") ? " - created" : " - NOT created"));
             }
