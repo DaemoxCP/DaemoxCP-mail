@@ -52,6 +52,11 @@ public class UpdaterRobustnessE2ETest {
     static final String PKG = "nginx-robust-probe";
     static final String OTHER = "robust-probe-other";
     static final String REPO_CONF = "/usr/local/etc/pkg/repos/zzz-robust-probe.conf";
+    /**
+     * The fake package's install script and the child processes find these files by name, so the folder keeps a fixed
+     * name; it is made new by each run, root's and 0700, with TestWork.newOwnDir (until 14/12/2026 by createDirectories,
+     * which took a folder someone else had made first, and root ran the script reading the seconds to sleep from it).
+     */
     static final Path DIR = Path.of("/var/tmp/um-probe");
     static final Path SLEEP = DIR.resolve("sleep"), STARTED = DIR.resolve("started"), DONE = DIR.resolve("done");
 
@@ -75,7 +80,7 @@ public class UpdaterRobustnessE2ETest {
         noticeBefore = Files.exists(PackageRecovery.notice) ? Files.readString(PackageRecovery.notice) : null;
         cleanup();
         work = Files.createTempDirectory(Path.of("/var/tmp"), "robust-probe");
-        Files.createDirectories(DIR);
+        TestWork.newOwnDir(DIR);
         try {
             setUp();
             Set<String> only = new TreeSet<>(List.of(System.getProperty("measure", "all").split(",")));
@@ -517,14 +522,14 @@ public class UpdaterRobustnessE2ETest {
      * reboot, and after the panel started again) is the "m7-after" mode.
      */
     static void m7Before() throws Exception {
-        Files.createDirectories(M7);
+        TestWork.newOwnDir(M7);
         Files.writeString(M7.resolve("packages-before"), sh("pkg query %n-%v | sort | sha256"));
         Files.writeString(M7.resolve("locked-before"), String.join("\n", locked()));
         Files.writeString(M7.resolve("boot-environments-before"), bootEnvironments());
         cleanup();
         Files.deleteIfExists(PackageRecovery.notice);
         work = Files.createDirectories(M7.resolve("work"));
-        Files.createDirectories(DIR);
+        TestWork.newOwnDir(DIR);
         build(PKG, "1.0", false);
         build(PKG, "1.1", true);
         Path repo = work.resolve("repo");
@@ -551,6 +556,9 @@ public class UpdaterRobustnessE2ETest {
     /** M7, second part: what the panel found at start, what page and report say, and the cleanup. */
     static void m7After() throws Exception {
         System.out.println("== M7. After an abrupt reboot during pkg upgrade ==");
+        // What the first part left, read only if it is still root's own: /var/tmp outlives the reboot, for anyone.
+        TestWork.ownDir(M7);
+        TestWork.ownDir(DIR);
         JSONObject n = PackageRecovery.notice();
         System.out.println("  the notice the panel left at start: " + n);
         System.out.println("  " + PKG + ": " + sh("pkg query '%v locked=%k' " + PKG + " 2>&1").trim()

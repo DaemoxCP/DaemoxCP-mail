@@ -108,7 +108,11 @@ public class DkimFallbackTest {
         check("  and no «cannot load dkim key» in Rspamd's log (" + before + " -> " + errors() + ")", errors() == before);
 
         // A domain with a key, for a moment: the file with one more block, then put back.
-        Path file = DkimFallback.FILE, key = Path.of("/var/tmp/dkim-fallback-test.key");
+        // The key in a folder made for this run that Rspamd may pass through (0711): until 14/12/2026 the fixed
+        // /var/tmp/dkim-fallback-test.key, and a link made there first had root hand any file of the machine to rspamd.
+        Path keys = Files.createTempDirectory("dkim-fallback-test.");
+        Files.setPosixFilePermissions(keys, java.nio.file.attribute.PosixFilePermissions.fromString("rwx--x--x"));
+        Path file = DkimFallback.FILE, key = keys.resolve("test.key");
         byte[] original = Files.exists(file) ? Files.readAllBytes(file) : null;
         try {
             sh(RspamdController.RSPAMADM + " dkim_keygen -b 1024 -s fbtest -d dkimtest.invalid -k " + key + " >/dev/null && chown rspamd " + key + " && chmod 600 " + key);
@@ -127,6 +131,7 @@ public class DkimFallbackTest {
             if (original == null) Files.deleteIfExists(file);
             else Files.write(file, original);
             Files.deleteIfExists(key);
+            Files.deleteIfExists(keys);
             sh("service rspamd reload >/dev/null 2>&1");
             Thread.sleep(2000);
             check("the file put back as it was", original == null ? !Files.exists(file) : java.util.Arrays.equals(Files.readAllBytes(file), original));

@@ -44,7 +44,8 @@ public class PackageReplacementE2ETest {
 
     static final String REPO = "replacement";
     static final String REPO_CONF = "/usr/local/etc/pkg/repos/zzz-replacement.conf";
-    static final Path WORK = Path.of("/var/tmp/replacement-e2e");
+    /** The fake packages and their repositories: a folder made for this run (until 14/12/2026 /var/tmp/replacement-e2e). */
+    static Path WORK;
     static final int PORT = 8099;
     static final Set<String> FAKES = Set.of("fakeapp", "fakelib", "fakelib0", "fakeother", "fakeplugin");
     static boolean createdReposDir;
@@ -59,6 +60,7 @@ public class PackageReplacementE2ETest {
         String bootEnvironmentsBefore = sh("bectl list -H 2>/dev/null | cut -f1 | sort");
         Set<String> lockedBefore = locked();
         removeFakes();
+        WORK = Files.createTempDirectory("replacement-e2e.");
         try {
             build();
             if (!Files.isDirectory(Path.of(REPO_CONF).getParent())) {
@@ -315,7 +317,7 @@ public class PackageReplacementE2ETest {
         String script = """
                 set -eu
                 W=%s
-                rm -rf "$W"; mkdir -p "$W/repoA" "$W/repoB" "$W/stage" "$W/src" "$W/www"
+                mkdir -p "$W/repoA" "$W/repoB" "$W/stage" "$W/src" "$W/www"
                 cd "$W/src"
                 printf 'int fake_version(void) { return 1; }\\n' > lib1.c
                 printf 'int fake0_version(void) { return 0; }\\n' > lib0.c
@@ -360,7 +362,6 @@ public class PackageReplacementE2ETest {
                 nginx -c "$W/nginx.conf"
                 echo BUILT
                 """.formatted(WORK, PORT);
-        Files.createDirectories(WORK.getParent());
         Path f = Files.createTempFile("replacement-build", ".sh");
         Files.writeString(f, script);
         Shell.Result r = Shell.run(Duration.ofSeconds(300), "sh", f.toString());

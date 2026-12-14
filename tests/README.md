@@ -174,7 +174,8 @@ installed and protected; `mysql84`: MySQL 8.0 in place of the 8.4, with the data
 loaded back), and puts it back with `restore-python` / `restore-mysql84`; `cleanup` removes the
 `packages-before-*` boot environments the jobs created. It starts from the panel's folder, because
 the jobs read the panel's configuration (read-only here). Only on a test machine; the full log of
-each job goes to `/var/tmp/signed-jobs-<mode>-<attempt>.log`. How it went on the VM: finding 189.
+each job goes to a file of its own, `/var/tmp/signed-jobs-<mode>-<attempt>.<random>.log`, which the test names. How
+it went on the VM: finding 189.
 
     sh tests/signed-jobs-setup.sh roundcube
     cd /home/panel && java -De2e.vm=yes -cp "<compiled tests>:<jar>" org.daemoxcp.mail.system.SignedJobsE2ETest roundcube
@@ -2293,9 +2294,11 @@ refused with its reason; the daemon(8) line; as root on the VM, a folder opened 
 and a symbolic link where a data file should be is refused.
 
 **separation-service-test.sh** — the separated panel as the real service on the VM, as root, with
-the jar to test installed in the panel folder and the compiled tests in a folder daemoxcp_mail can read:
+the jar to test installed in the panel folder and the compiled tests in a folder of root's that daemoxcp_mail can
+read, with nothing in it writable by anyone else (root runs them too; the test refuses another folder):
 
-    sh tests/separation-service-test.sh /home/panel /var/tmp/sep-tests
+    T=$(mktemp -d /var/tmp/sep-tests.XXXXXX); cp -R <compiled tests>/. "$T"; chown -R root:wheel "$T"; chmod -R go-w,a+rX "$T"
+    sh tests/separation-service-test.sh /home/panel "$T"
 
 Who runs what and who listens (the web part as daemoxcp_mail on 2096, the root part on no port), every
 shared file's permissions, what daemoxcp_mail can and cannot read or write, a sign-in with a console code
@@ -2466,8 +2469,11 @@ report came from it; without the test MySQL, or without `-Dpanelmail.to` and `-D
 needs and exits with 2. Only on a test machine, with `-De2e.vm=yes`:
 
     java -De2e.vm=yes -Dpanelmail.to=alice@rehearsal.test -Dmysql.port=33062 -Dmysql.user=... -Dmysql.password=... \
-         -Dpanelmail.maildir=/var/vmail/rehearsal.test/alice -Dpanelmail.copies=/var/tmp/panel-emails/copies \
+         -Dpanelmail.maildir=/var/vmail/rehearsal.test/alice \
          -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PanelMailE2ETest
+
+The copies of the messages go to `-Dpanelmail.copies=<folder>`, or without it to a folder made for the run, which the
+test names.
 
 **PfListTablesTest** — the allow and block lists of the Firewall page in pf. Found walking every function of the
 0.9.0 panel (18/11/2026): the last address taken off a list stayed in pf until a restart, because an empty list was

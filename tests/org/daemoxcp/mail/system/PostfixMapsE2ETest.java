@@ -45,9 +45,10 @@ public class PostfixMapsE2ETest {
     static final String ANSWER = "smtp:[127.0.0.1]:2525";
     /** With an entry without a value at the top: postmap skips it, and the verification must not look for it. */
     static final String TEXT = "# PostfixMaps test\nbroken.invalid\nexample.invalid " + ANSWER + "\n";
-    static final String ALIASES_BACKUP = "/var/tmp/postfix-maps-e2e-aliases.db";
+    /** /etc/aliases.db set aside, and a map of the test, in a folder made for this run (until 14/12/2026 fixed names in /var/tmp). */
+    static String ALIASES_BACKUP;
     /** A hash map outside the configuration, for the order-independent comparison. */
-    static final String ORDER = "/var/tmp/postfix-maps-e2e-order";
+    static String ORDER;
     static final String EXTRA = "smtp:[127.0.0.1]:2527";
 
     public static void main(String[] args) throws Exception {
@@ -57,6 +58,9 @@ public class PostfixMapsE2ETest {
             System.out.println("SKIPPED: it needs -De2e.vm=yes, as root, on FreeBSD with a Postfix that can read lmdb");
             return;
         }
+        Path work = Files.createTempDirectory("postfix-maps-e2e.");
+        ALIASES_BACKUP = work.resolve("aliases.db").toString();
+        ORDER = work.resolve("order").toString();
         String transportSet = sh("postconf -n transport_maps").trim();
         String verifySet = sh("postconf -n address_verify_map").trim();
         String transportOld = sh("postconf -h transport_maps").trim();
@@ -248,6 +252,7 @@ public class PostfixMapsE2ETest {
             sh("rm -f " + SOURCE + " " + SOURCE + ".lmdb " + CACHE + ".lmdb " + CACHE + ".lmdb-lock");
             sh("rm -f " + ORDER + " " + ORDER + ".db");
             sh("[ -f " + ALIASES_BACKUP + " ] && cp -p " + ALIASES_BACKUP + " /etc/aliases.db && rm -f " + ALIASES_BACKUP);
+            sh("rm -rf " + work);
             sh("postfix reload");
             check("at the end: transport_maps and address_verify_map as before",
                     sh("postconf -n transport_maps").trim().equals(transportSet) && sh("postconf -n address_verify_map").trim().equals(verifySet));

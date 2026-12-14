@@ -30,7 +30,13 @@
 #    pkg's database, postfix-mysql and dovecot-mysql depend on the 8.0 client, as on a server installed with 8.0.
 set -eu
 
-W=/var/tmp/signed-jobs
+# root's own folder: it holds MySQL root's password (root.cnf), the boot environments that "cleanup" leaves alone and
+# MySQL's datadir set aside. Until 14/12/2026 it was /var/tmp/signed-jobs, a name anyone on the machine could create
+# first: whoever owned it read the password and chose which boot environments "cleanup" destroys.
+W=/root/signed-jobs
+if [ -L "$W" ] || { [ -e "$W" ] && [ "$(stat -f '%Su %Lp' "$W")" != "root 700" ]; }; then
+    echo "refused: $W must be root's own folder (mode 700), not $(stat -f '%Su %Lp' "$W" 2>/dev/null)"; exit 1
+fi
 mkdir -p "$W"
 chmod 700 "$W"
 mode="${1:-}"
