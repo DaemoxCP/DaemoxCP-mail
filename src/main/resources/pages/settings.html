@@ -163,10 +163,10 @@
                         <div class="card-header"><i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:set.sysInfo}}</div>
                         <div class="card-body">
                             <table class="table table-sm mb-0"><caption class="visually-hidden">{{t:set.tableSysInfo}}</caption>
-                                <tr><td><strong>{{t:set.version}}</strong></td><td>1.0</td></tr>
-                                <tr><td><strong>{{t:set.database}}</strong></td><td>{{DATABASE}}</td></tr>
-                                <tr><td><strong>{{t:set.platform}}</strong></td><td>{{PLATFORM}}</td></tr>
-                                <tr><td><strong>Java:</strong></td><td id="javaVersion">{{JAVA_VERSION}}</td></tr>
+                                <tr><th scope="row"><strong>{{t:set.version}}</strong></th><td>1.0</td></tr>
+                                <tr><th scope="row"><strong>{{t:set.database}}</strong></th><td>{{DATABASE}}</td></tr>
+                                <tr><th scope="row"><strong>{{t:set.platform}}</strong></th><td>{{PLATFORM}}</td></tr>
+                                <tr><th scope="row"><strong>Java:</strong></th><td id="javaVersion">{{JAVA_VERSION}}</td></tr>
                             </table>
                         </div>
                     </div>
@@ -194,10 +194,10 @@
                         <div id="hostnameCurrentState" class="mb-3">
                             <h6><i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:set.currentState}}</h6>
                             <table class="table table-sm table-bordered"><caption class="visually-hidden">{{t:set.tableDatabases}}</caption>
-                                <tr><td><strong>SQLite</strong></td><td id="hsCurSqlite">-</td><td id="hsCurSqliteIcon"></td></tr>
-                                <tr><td><strong>MySQL</strong></td><td id="hsCurMysql">-</td><td id="hsCurMysqlIcon"></td></tr>
-                                <tr><td><strong>Postfix (main.cf)</strong></td><td id="hsCurPostfix">-</td><td id="hsCurPostfixIcon"></td></tr>
-                                <tr><td><strong>{{t:set.sslCert}}</strong></td><td id="hsCurSsl">-</td><td id="hsCurSslIcon"></td></tr>
+                                <tr><th scope="row"><strong>SQLite</strong></th><td id="hsCurSqlite">-</td><td id="hsCurSqliteIcon"></td></tr>
+                                <tr><th scope="row"><strong>MySQL</strong></th><td id="hsCurMysql">-</td><td id="hsCurMysqlIcon"></td></tr>
+                                <tr><th scope="row"><strong>Postfix (main.cf)</strong></th><td id="hsCurPostfix">-</td><td id="hsCurPostfixIcon"></td></tr>
+                                <tr><th scope="row"><strong>{{t:set.sslCert}}</strong></th><td id="hsCurSsl">-</td><td id="hsCurSslIcon"></td></tr>
                             </table>
                         </div>
 

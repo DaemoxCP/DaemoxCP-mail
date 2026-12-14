@@ -292,10 +292,10 @@ async function rcPrev() {
     pre.textContent = r.text;
     let h = '<p class="small text-muted mb-2">' + t('up.rcdIntro.html', { path: escHtml(r.path) }) + '</p>'
           + '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableRcPreview')) + '</caption><tbody>'
-          + '<tr class="upd-cell"><td data-style="width:12rem"><strong>' + escHtml(t('up.workDir')) + '</strong></td><td><code>' + escHtml(r.dir) + '</code></td></tr>'
-          + '<tr class="upd-cell"><td><strong>Java</strong></td><td><code>' + escHtml(r.java) + '</code></td></tr>'
-          + '<tr class="upd-cell"><td><strong>Jar</strong></td><td><code>' + escHtml(r.jar) + '</code></td></tr>'
-          + '<tr class="upd-cell"><td><strong>' + escHtml(t('up.alreadyInstalled')) + '</strong></td><td>' + escHtml(r.exists ? t('dns.yes') : t('acf.no'))
+          + '<tr class="upd-cell"><th scope="row" data-style="width:12rem"><strong>' + escHtml(t('up.workDir')) + '</strong></th><td><code>' + escHtml(r.dir) + '</code></td></tr>'
+          + '<tr class="upd-cell"><th scope="row"><strong>Java</strong></th><td><code>' + escHtml(r.java) + '</code></td></tr>'
+          + '<tr class="upd-cell"><th scope="row"><strong>Jar</strong></th><td><code>' + escHtml(r.jar) + '</code></td></tr>'
+          + '<tr class="upd-cell"><th scope="row"><strong>' + escHtml(t('up.alreadyInstalled')) + '</strong></th><td>' + escHtml(r.exists ? t('dns.yes') : t('acf.no'))
           + (r.enabled ? '  &mdash; daemoxcp_mail_enable=' + escHtml(r.enabled) : '') + '</td></tr>'
           + '</tbody></table></div>'
           + '<div class="alert alert-info py-2">' + t('up.rcNotStarted.html') + '</div>'
@@ -327,13 +327,13 @@ async function rcRemovePrev() {
     el.innerHTML = '<div class="alert alert-warning py-2 mb-2"><strong>' + escHtml(t('up.whatHappens')) + '</strong> '
         + escHtml(r.note) + '</div>'
         + '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableRcRemove')) + '</caption><tbody>'
-        + '<tr class="upd-cell"><td data-style="width:14rem"><strong>' + escHtml(t('up.rcScript')) + '</strong></td><td>'
+        + '<tr class="upd-cell"><th scope="row" data-style="width:14rem"><strong>' + escHtml(t('up.rcScript')) + '</strong></th><td>'
         + (r.installed ? '<code>' + escHtml(r.path) + '</code> &mdash; ' + escHtml(t('up.willBeDeleted'))
                         : '<span class="text-muted">' + escHtml(t('up.notPresent')) + '</span>') + '</td></tr>'
-        + '<tr class="upd-cell"><td><strong>daemoxcp_mail_enable</strong></td><td>'
+        + '<tr class="upd-cell"><th scope="row"><strong>daemoxcp_mail_enable</strong></th><td>'
         + (r.variableExists ? '<code>' + escHtml((r.before && r.before.sysrcValue) || '') + '</code> &mdash; ' + escHtml(t('up.willLeaveRcConf'))
                              : '<span class="text-muted">' + escHtml(t('up.notSetUntouched')) + '</span>') + '</td></tr>'
-        + '<tr class="upd-cell"><td><strong>' + escHtml(t('up.backupCopy')) + '</strong></td><td><code>' + escHtml(r.copy) + '</code>'
+        + '<tr class="upd-cell"><th scope="row"><strong>' + escHtml(t('up.backupCopy')) + '</strong></th><td><code>' + escHtml(r.copy) + '</code>'
         + '<div class="small text-muted">' + escHtml(t('up.noCopyNoDelete')) + '</div></td></tr>'
         + '</tbody></table></div>'
         + '<div class="alert alert-info py-2 mb-2"><i class="fas fa-circle-info me-1" aria-hidden="true"></i>'
@@ -374,15 +374,15 @@ async function osState() {
     const r = await updApi('os_status');
     if (!r.success) { el.innerHTML = '<span class="text-danger">' + escHtml(r.error) + '</span>'; return; }
     let h = '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableKernel')) + '</caption><tbody>'
-          + '<tr class="upd-cell"><td data-style="width:16rem"><strong>' + escHtml(t('up.kernelInstalled')) + '</strong></td><td><code>'
+          + '<tr class="upd-cell"><th scope="row" data-style="width:16rem"><strong>' + escHtml(t('up.kernelInstalled')) + '</strong></th><td><code>'
           + escHtml(r.installedKernel) + '</code></td></tr>'
-          + '<tr class="upd-cell"><td><strong>' + escHtml(t('up.kernelRunning')) + '</strong></td><td><code>'
+          + '<tr class="upd-cell"><th scope="row"><strong>' + escHtml(t('up.kernelRunning')) + '</strong></th><td><code>'
           + escHtml(r.uname) + '</code>' + (r.restartNeeded
               ? ' <span class="badge upd-badge-warn ms-2">' + escHtml(t('up.kernelMismatch')) + '</span>'
               : ' <span class="badge upd-badge-ok ms-2">' + escHtml(t('up.kernelMatch')) + '</span>') + '</td></tr>'
-          + '<tr class="upd-cell"><td><strong>Userland</strong></td><td><code>' + escHtml(r.userland) + '</code></td></tr>'
-          + '<tr class="upd-cell"><td><strong>' + escHtml(t('up.arch')) + '</strong></td><td><code>' + escHtml(r.arch) + '</code></td></tr>'
-          + '<tr class="upd-cell"><td><strong>' + escHtml(t('up.eos')) + '</strong></td><td>'
+          + '<tr class="upd-cell"><th scope="row"><strong>Userland</strong></th><td><code>' + escHtml(r.userland) + '</code></td></tr>'
+          + '<tr class="upd-cell"><th scope="row"><strong>' + escHtml(t('up.arch')) + '</strong></th><td><code>' + escHtml(r.arch) + '</code></td></tr>'
+          + '<tr class="upd-cell"><th scope="row"><strong>' + escHtml(t('up.eos')) + '</strong></th><td>'
           + (r.endOfSupport
              ? '<strong>' + escHtml(r.endOfSupport) + '</strong> <span class="small text-muted">' + escHtml(r.supportNotes) + '</span>'
              : '<span class="text-warning">' + escHtml(t('up.seriesUnknown', { series: r.series })) + '</span>')

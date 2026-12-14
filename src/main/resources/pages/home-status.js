@@ -140,7 +140,7 @@
                              + escHtml(tn('hs.ageDays', g, { what: whatItem })) + '</span>');
 
             let h = '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('hs.tableVersions')) + '</caption><tbody>';
-            h += '<tr><td data-style="width:15rem"><strong>FreeBSD</strong></td><td><code>'
+            h += '<tr><th scope="row" data-style="width:15rem"><strong>FreeBSD</strong></th><td><code>'
                + escHtml(so.userland || '?') + '</code>'
                + (so.arch ? ' <span class="text-muted small">' + escHtml(so.arch) + '</span>' : '')
                + supportLine(so)
@@ -148,7 +148,7 @@
 
             // Installed kernel and running kernel are two different things: if they differ a
             // restart is missing, and this is the only way to notice it.
-            h += '<tr><td><strong>Kernel</strong></td><td>'
+            h += '<tr><th scope="row"><strong>Kernel</strong></th><td>'
                + escHtml(t('hs.kernelRunning')) + ' <code>' + escHtml(so.uname || '?') + '</code>'
                + (so.installedKernel && so.installedKernel !== so.uname
                    ? ' &middot; ' + escHtml(t('hs.kernelInstalled')) + ' <code>' + escHtml(so.installedKernel) + '</code>' : '')
@@ -173,7 +173,7 @@
             if (r.newerThanCatalog) others.push(t('hs.newerThanCatalog.html', { n: escHtml(r.newerThanCatalog) }));
             if (r.outsideCatalog) others.push(t('hs.notInCatalog.html', { n: escHtml(r.outsideCatalog) }));
             if (r.notComparable) others.push(t('hs.notComparable.html', { n: escHtml(r.notComparable) }));
-            h += '<tr><td><strong>' + escHtml(t('hs.toUpdate')) + '</strong></td><td>'
+            h += '<tr><th scope="row"><strong>' + escHtml(t('hs.toUpdate')) + '</strong></th><td>'
                + (n === 0 ? '<span class="badge bg-success">' + escHtml(t('hs.none')) + '</span>'
                           : '<span class="badge bg-warning text-dark">' + n + '</span>')
                // The catalog's date is that of its publication on the pkg server: the full
@@ -193,7 +193,7 @@
                + '</td></tr>';
 
             const v = r.vulnerable || 0;
-            h += '<tr><td><strong>' + escHtml(t('hs.vulnerable')) + '</strong></td><td>'
+            h += '<tr><th scope="row"><strong>' + escHtml(t('hs.vulnerable')) + '</strong></th><td>'
                + (v === 0 ? '<span class="badge bg-success">' + escHtml(t('hs.none')) + '</span>'
                           : '<span class="badge bg-danger">' + v + '</span>')
                + ageText(r.vulnDbDays, t('hs.database'))
@@ -201,7 +201,7 @@
                + '</td></tr>';
 
             if (so.readyExist)
-                h += '<tr><td><strong>freebsd-update</strong></td><td>'
+                h += '<tr><th scope="row"><strong>freebsd-update</strong></th><td>'
                    + '<span class="badge bg-warning text-dark">' + escHtml(t('hs.fuReady')) + '</span>'
                    + '<div class="small text-muted">' + escHtml(t('hs.fuReadyHint')) + '</div></td></tr>';
 

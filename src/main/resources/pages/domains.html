@@ -82,7 +82,7 @@
                 currentDomains = data.domains;
                 tbody.innerHTML = data.domains.map(d => `
                     <tr>
-                        <td data-label="${escHtml(t('dom.colDomain'))}" class="text-long"><strong>${escHtml(d.domain)}</strong></td>
+                        <th scope="row" data-label="${escHtml(t('dom.colDomain'))}" class="text-long"><strong>${escHtml(d.domain)}</strong></th>
                         <td data-label="${escHtml(t('dom.colDesc'))}">${escHtml(d.description || '-')}</td>
                         <td data-label="${escHtml(t('nav.mailboxes'))}"><span class="badge bg-info">${d.mailbox_count || 0}</span></td>
                         <td data-label="${escHtml(t('nav.aliases'))}"><span class="badge bg-info">${d.alias_count || 0}</span></td>
