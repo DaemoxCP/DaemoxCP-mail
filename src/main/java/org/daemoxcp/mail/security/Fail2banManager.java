@@ -70,16 +70,11 @@ public class Fail2banManager {
     }
 
     /**
-     * Check if Fail2ban service is running
+     * Is fail2ban running (ServiceState: its status exits with 0 within 5 seconds)? Until 14/12/2026 any output with
+     * the word "running": "fail2ban is not running." too.
      */
     public boolean isRunning() {
-        try {
-            String output = executeCommand(SERVICE_CMD + " fail2ban status");
-            return output.toLowerCase().contains("running") ||
-                   output.toLowerCase().contains("is running");
-        } catch (Exception e) {
-            return false;
-        }
+        return org.daemoxcp.mail.system.ServiceState.running("fail2ban");
     }
 
     /**
