@@ -90,7 +90,7 @@ public class Fail2banManager {
 
         status.installed = isInstalled();
         if (!status.installed) {
-            status.error = "Fail2ban not installed. Install with: pkg install py39-fail2ban";
+            status.error = I18n.tr("server.f2bm.notInstalled");
             return status;
         }
 
@@ -328,14 +328,14 @@ public class Fail2banManager {
             // Validate IP format
             if (!isValidIp(ip)) {
                 action.success = false;
-                action.message = "Invalid IP address format";
+                action.message = I18n.tr("server.badIp");
                 return action;
             }
 
             // SECURITY: validate jail name (concatenated into a shell command)
             if (!isValidJailName(jail)) {
                 action.success = false;
-                action.message = "Invalid jail name";
+                action.message = I18n.tr("server.f2bm.badJail");
                 return action;
             }
 
@@ -343,7 +343,7 @@ public class Fail2banManager {
             JailStatus jailStatus = getJailStatus(jail);
             if (!jailStatus.exists) {
                 action.success = false;
-                action.message = "Jail '" + jail + "' does not exist";
+                action.message = I18n.tr("server.f2bm.jailMissing", java.util.Map.of("j", jail));
                 return action;
             }
 
@@ -355,12 +355,12 @@ public class Fail2banManager {
             action.output = output;
 
             if (action.success) {
-                action.message = "IP " + ip + " banned in jail " + jail;
+                action.message = I18n.tr("server.f2bm.banned", java.util.Map.of("ip", ip, "j", jail));
             } else if (output.toLowerCase().contains("already")) {
                 action.success = true;
-                action.message = "IP " + ip + " is already banned in jail " + jail;
+                action.message = I18n.tr("server.f2bm.alreadyBanned", java.util.Map.of("ip", ip, "j", jail));
             } else {
-                action.message = "Failed to ban IP: " + output;
+                action.message = I18n.tr("server.f2bm.banFailed", java.util.Map.of("o", String.valueOf(output)));
             }
 
         } catch (Exception e) {
@@ -384,12 +384,12 @@ public class Fail2banManager {
             // SECURITY: validate before shell concatenation
             if (!isValidIp(ip)) {
                 action.success = false;
-                action.message = "Invalid IP address format";
+                action.message = I18n.tr("server.badIp");
                 return action;
             }
             if (!isValidJailName(jail)) {
                 action.success = false;
-                action.message = "Invalid jail name";
+                action.message = I18n.tr("server.f2bm.badJail");
                 return action;
             }
             String output = executeCommand(FAIL2BAN_CLIENT + " set " + jail + " unbanip " + ip);
@@ -399,9 +399,9 @@ public class Fail2banManager {
             action.output = output;
 
             if (action.success) {
-                action.message = "IP " + ip + " unbanned from jail " + jail;
+                action.message = I18n.tr("server.f2bm.unbanned", java.util.Map.of("ip", ip, "j", jail));
             } else {
-                action.message = "Failed to unban IP: " + output;
+                action.message = I18n.tr("server.f2bm.unbanFailed", java.util.Map.of("o", String.valueOf(output)));
             }
 
         } catch (Exception e) {
@@ -424,14 +424,14 @@ public class Fail2banManager {
             // SECURITY: validate before shell concatenation
             if (!isValidIp(ip)) {
                 action.success = false;
-                action.message = "Invalid IP address format";
+                action.message = I18n.tr("server.badIp");
                 return action;
             }
             String output = executeCommand(FAIL2BAN_CLIENT + " unban " + ip);
 
             action.success = !output.toLowerCase().contains("error");
             action.output = output;
-            action.message = "IP " + ip + " unbanned from all jails";
+            action.message = I18n.tr("server.f2bm.unbannedAll", java.util.Map.of("ip", ip));
 
         } catch (Exception e) {
             action.success = false;
@@ -454,7 +454,8 @@ public class Fail2banManager {
             action.success = output.toLowerCase().contains("ok") ||
                             !output.toLowerCase().contains("error");
             action.output = output;
-            action.message = action.success ? "Fail2ban reloaded" : "Failed to reload: " + output;
+            action.message = action.success ? I18n.tr("server.f2bm.reloaded")
+                    : I18n.tr("server.f2bm.reloadFailed", java.util.Map.of("o", String.valueOf(output)));
 
         } catch (Exception e) {
             action.success = false;
@@ -475,7 +476,7 @@ public class Fail2banManager {
             String output = executeCommand(SERVICE_CMD + " fail2ban start");
             action.success = true;
             action.output = output;
-            action.message = "Fail2ban started";
+            action.message = I18n.tr("server.f2bm.started");
         } catch (Exception e) {
             action.success = false;
             action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
@@ -495,7 +496,7 @@ public class Fail2banManager {
             String output = executeCommand(SERVICE_CMD + " fail2ban stop");
             action.success = true;
             action.output = output;
-            action.message = "Fail2ban stopped";
+            action.message = I18n.tr("server.f2bm.stopped");
         } catch (Exception e) {
             action.success = false;
             action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));

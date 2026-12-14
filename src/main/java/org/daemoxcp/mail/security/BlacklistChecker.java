@@ -85,6 +85,7 @@ public class BlacklistChecker {
         public String responseCode;   // 127.0.0.X if listed
         public String message;
         public boolean error;          // true on timeout or technical error
+        public boolean timedOut;       // no answer in time: worth a second try (whatever the message says)
         public boolean webOnly;        // true if the check is web-only
     }
 
@@ -210,7 +211,7 @@ public class BlacklistChecker {
         CheckResult r = queryDnsblOnce(queryHost, bl, 5, 2);
         // Auto-retry on timeout: some blacklists (SpamCop, UCEPROTECT) have
         // NS servers that are slow or intermittent from our network
-        if (r.error && r.message != null && r.message.toLowerCase().contains("timeout")) {
+        if (r.error && r.timedOut) {
             CheckResult retry = queryDnsblOnce(queryHost, bl, 8, 3);
             if (!retry.error || (retry.message != null && retry.message.equals(I18n.tr("server.bl.clean")))) {
                 return retry;
@@ -244,7 +245,8 @@ public class BlacklistChecker {
             if (!done) {
                 p.destroyForcibly();
                 r.error = true;
-                r.message = "Timeout (>" + totalTimeout + "s)";
+                r.timedOut = true;
+                r.message = I18n.tr("server.bl.noAnswer", java.util.Map.of("s", String.valueOf(totalTimeout)));
                 return r;
             }
             String response = out.toString().trim();
@@ -273,6 +275,7 @@ public class BlacklistChecker {
                 if (digError != null) {
                     r.error = true;
                     if (digError.toLowerCase().contains("timed out")) {
+                        r.timedOut = true;
                         r.message = I18n.tr("server.bl.timeout");
                     } else if (digError.toLowerCase().contains("connection refused")) {
                         r.message = I18n.tr("server.bl.refused");

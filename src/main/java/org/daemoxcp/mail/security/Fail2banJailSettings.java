@@ -100,7 +100,7 @@ public final class Fail2banJailSettings {
             // SECURITY: validate jail name before shell concatenation
             if (!manager.isValidJailName(jailName)) {
                 action.success = false;
-                action.message = "Invalid jail name";
+                action.message = I18n.tr("server.f2bm.badJail");
                 return action;
             }
             // 1. Runtime: apply right away via fail2ban-client (ints are safe)
@@ -114,8 +114,8 @@ public final class Fail2banJailSettings {
 
             action.success = true;
             action.message = persisted
-                ? "Configuration updated and persisted for jail " + jailName
-                : "Configuration applied at runtime (could not persist to jail.local)";
+                ? I18n.tr("server.f2bm.configSaved", java.util.Map.of("j", jailName))
+                : I18n.tr("server.f2bm.configRuntimeOnly");
 
         } catch (Exception e) {
             action.success = false;
