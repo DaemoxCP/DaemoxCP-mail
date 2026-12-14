@@ -21,7 +21,9 @@ import java.util.stream.Stream;
  *     value (a domain, a PEM header), listed.
  *  4. The server's answers (src/main/java): a "message", "error" or "warning" written as a fixed sentence, and an
  *     error page with a fixed text (sendJsonError), are not allowed; short codes (too_large) that the page translates
- *     are.
+ *     are. The same for a sentence given to a result's message, error or warning field (action.message = "IP " + ip
+ *     + " banned"), which the handler puts in the answer as it is (14/12/2026: Fail2ban's bans, starts and reloads
+ *     answered in English on an Italian panel).
  *  5. The checks can fail: each one finds the fixed text in a small sample made wrong on purpose.
  *  6. The console (Main and gui/*: the on-screen menu, its windows, and the commands' answers): a window, a label, a
  *     button, a title, a menu item or a dialog never has a fixed text; the console speaks the panel's language.
@@ -182,6 +184,40 @@ public class FixedTextsTest {
         return out;
     }
 
+    /** A result's message, error or warning given a value: "action.message = ...", up to the statement's end. */
+    static final Pattern FIXED_FIELD = Pattern.compile("\\b[a-z][A-Za-z0-9_]*\\.(message|error|warning)\\s*=(?!=)\\s*");
+    static final Pattern LITERAL = Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"");
+    /** Strings that are not a text: a key, a caller's name for ErrorText, what a comparison looks for. */
+    static final Pattern NOT_A_TEXT = Pattern.compile("(I18n\\.tr|ErrorText\\.detail|\\.(contains|equals|equalsIgnoreCase|startsWith|"
+            + "endsWith|indexOf|matches|replace|replaceAll|split))\\(\\s*\"(?:[^\"\\\\]|\\\\.)*\"");
+    static final Pattern SENTENCE = Pattern.compile("\\p{L}{2,}\\W+\\p{L}{2,}");
+
+    static List<String> fixedFields(String file, String src) {
+        List<String> out = new ArrayList<>();
+        Matcher m = FIXED_FIELD.matcher(src);
+        while (m.find()) {
+            String before = src.substring(src.lastIndexOf('\n', m.start()) + 1, m.start()).strip();
+            if (before.startsWith("//") || before.startsWith("*")) continue;
+            int end = m.end();
+            boolean quoted = false;
+            for (; end < src.length(); end++) {
+                char c = src.charAt(end);
+                if (quoted) {
+                    if (c == '\\') end++;
+                    else if (c == '"') quoted = false;
+                } else if (c == '"') quoted = true;
+                else if (c == ';') break;
+            }
+            Matcher l = LITERAL.matcher(NOT_A_TEXT.matcher(src.substring(m.end(), end)).replaceAll("x("));
+            while (l.find()) {
+                String v = l.group(1);
+                // "OK: name → address": a sign before technical values, the same in every language
+                if (SENTENCE.matcher(v).find() && !v.startsWith("OK: ")) out.add(v.strip() + "\t" + file + ":" + line(src, m.start()));
+            }
+        }
+        return out;
+    }
+
     // ---------- 6. the console ----------
 
     /** A text given to the on-screen menu (Lanterna) or as a command's answer, written as a fixed string. */
@@ -293,6 +329,13 @@ public class FixedTextsTest {
         check("a fixed answer of the server is found, a code is not",
                 answers("x", "r.put(\"error\", \"Unknown action\"); r.put(\"error\", \"too_large\");"
                         + " sendJsonError(exchange, 400, \"Bad request\");").size() == 2);
+        check("a fixed sentence given to a result's message is found; a translated one, a caller's name, a comparison and"
+                + " \"OK: \" are not",
+                fixedFields("x", "action.message = \"IP \" + ip + \" banned in jail \" + jail;\n"
+                        + "action.message = I18n.tr(\"server.f2bm.banned\", Map.of(\"ip\", ip));\n"
+                        + "r.error = ErrorText.detail(\"Fail2banManager\", e);\n"
+                        + "check.message = m.contains(\"Cannot run program\") ? a : b;\n"
+                        + "c.message = \"OK: \" + h + \" → \" + ip;\n").size() == 1);
 
         System.out.println("\n== 1-3. The pages ==");
         List<String> nodes = new ArrayList<>(), scripts = new ArrayList<>(), attrs = new ArrayList<>();
@@ -331,7 +374,11 @@ public class FixedTextsTest {
 
         System.out.println("\n== 4. The server's answers ==");
         List<String> ans = new ArrayList<>();
-        for (Path p : files("src/main/java", ".java")) ans.addAll(answers(p.toString().replaceFirst("^src/main/java/org/daemoxcp/mail/", ""), Files.readString(p)));
+        for (Path p : files("src/main/java", ".java")) {
+            String name = p.toString().replaceFirst("^src/main/java/org/daemoxcp/mail/", ""), src = Files.readString(p);
+            ans.addAll(answers(name, src));
+            ans.addAll(fixedFields(name, src));
+        }
         List<String> shown = new ArrayList<>();
         for (String f : ans) shown.add(f.replace('\t', ' '));
         check("no answer of the server is a fixed sentence" + show(shown), ans.isEmpty());
