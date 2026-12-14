@@ -242,7 +242,18 @@ public class ServiceFolderLinksTest {
                 check("the swap happened", Files.exists(base.resolve("swapped")) && Files.isSymbolicLink(old));
                 String after = state(victimDir) + " | " + state(victimDir.resolve("f"));
                 check("the folder behind the link and its file stay root's (" + after + ")", after.equals(before));
-                check("the rest given away (" + r.exitCode() + ")", state(tree.resolve("domain")).startsWith("nobody:nobody "));
+                check("the rest given away, the starting folder too (" + r.exitCode() + ")",
+                        state(tree).startsWith("nobody:nobody ") && state(tree.resolve("domain")).startsWith("nobody:nobody "));
+                // The piece hides chown's complaints (2>/dev/null): run again without, on a fresh tree, nothing to say.
+                Path fresh = base.resolve("own-tree-2");
+                Files.createDirectories(fresh.resolve("a/b"));
+                Files.writeString(fresh.resolve("a/b/-R"), "a name like an option\n");
+                sh("chown -R root:wheel '" + fresh + "'");
+                Shell.Result loud = Shell.run(Duration.ofSeconds(60), "/bin/sh", "-c",
+                        org.daemoxcp.mail.security.SafeOwnership.shell(fresh.toString(), "nobody", "nobody").replace(" 2>/dev/null", ""));
+                check("chown says nothing wrong, a file named -R included (" + loud.outputTrim().replace('\n', ' ') + ")",
+                        !loud.outputTrim().contains("chown") && state(fresh).startsWith("nobody:nobody ")
+                                && state(fresh.resolve("a/b/-R")).startsWith("nobody:nobody "));
             });
 
             section("5. The comments' rewrite (PanelMarker.rewrite) in a folder another user owns", () -> {

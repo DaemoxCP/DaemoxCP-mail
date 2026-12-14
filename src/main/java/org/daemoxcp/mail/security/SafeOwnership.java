@@ -44,13 +44,17 @@ public final class SafeOwnership {
      * <p>chown runs from inside each folder (-execdir: find has entered it and checked it is the folder it listed), on
      * the bare name and with -h. With -exec it got the whole paths, at the end, and the folder's new owner could swap a
      * folder on the way for a link to /etc between find's listing and chown: chown went through the link and gave
-     * /etc's files away (measured on the VM on 2026-12-14, with the swap made just before chown).
+     * /etc's files away (measured on the VM on 2026-12-14, with the swap made just before chown). The folder itself is
+     * given by its full path, before find (its parent is root's: nobody else can put something in its place), because
+     * FreeBSD's find runs -execdir for the starting point in its own working folder, not in the starting point's
+     * parent. "--" goes before owner:group: after it, chown takes "--" for a file (both measured on 2026-12-14).
      */
     public static String shell(String dir, String owner, String group) {
         check(dir, owner, group);
         String target = owner + ":" + group;
-        return "find '" + dir + "' -xdev \\( -type d -o \\( -type f -links 1 \\) \\) ! \\( -user " + owner + " -group "
-                + group + " \\) -execdir chown -h " + target + " -- {} + 2>/dev/null\n"
+        return "if [ -d '" + dir + "' ] && [ ! -L '" + dir + "' ]; then chown -h " + target + " '" + dir + "' 2>/dev/null; fi\n"
+             + "find '" + dir + "' -xdev -mindepth 1 \\( -type d -o \\( -type f -links 1 \\) \\) ! \\( -user " + owner
+                + " -group " + group + " \\) -execdir chown -h -- " + target + " {} + 2>/dev/null\n"
              + "SAFE_OWNERSHIP_LEFT=$(find '" + dir + "' -xdev ! -type d ! -type l -links +1 ! -user " + owner
                 + " 2>/dev/null | wc -l | tr -d ' ')\n"
              + "[ \"$SAFE_OWNERSHIP_LEFT\" = 0 ] || echo \"WARNING: $SAFE_OWNERSHIP_LEFT file(s) in " + dir
