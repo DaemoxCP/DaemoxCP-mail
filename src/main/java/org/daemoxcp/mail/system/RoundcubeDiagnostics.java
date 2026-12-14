@@ -2,11 +2,13 @@ package org.daemoxcp.mail.system;
 
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.Shell;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -152,12 +154,17 @@ public final class RoundcubeDiagnostics {
         String url = css.startsWith("http") ? css
                    : css.startsWith("/") ? base + css
                    : base + "/" + css;
-        String out = UpdateManager.sh("curl -sk -m 20 -o /dev/null -w '%{http_code} %{content_type}' " + res
-                + "'" + url + "' 2>&1", 60).trim();
+        // The link is the webmail's page's, written by Roundcube's PHP (its skins, its plugins): it reaches curl as an
+        // argument of its own. Before, it went between single quotes in a text run by sh as root, and a quote in the
+        // link (a.css'$(id)') ended them. It starts with https:// here, so curl cannot take it for an option.
+        String resolve = name + ":" + port + ":127.0.0.1";
+        String out = Shell.run(Duration.ofSeconds(60), "curl", "-sk", "-m", "20", "-o", "/dev/null",
+                "-w", "%{http_code} %{content_type}", "--resolve", resolve, url).output().trim();
         // The full headers say WHO answered: "X-Powered-By: PHP" means that the
         // request reached PHP and the problem is inside the application; its absence
         // means that nginx stopped it, and then the problem is in the routing.
-        String head = UpdateManager.sh("curl -sk -m 20 -D - -o /dev/null " + res + "'" + url + "' 2>&1", 60).trim();
+        String head = Shell.run(Duration.ofSeconds(60), "curl", "-sk", "-m", "20", "-D", "-", "-o", "/dev/null",
+                "--resolve", resolve, url).output().trim();
         boolean good = out.startsWith("200") && out.contains("text/css");
         return r.put("ok", good).put("url", url).put("answer", out)
                 .put("headers", head)

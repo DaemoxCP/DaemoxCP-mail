@@ -1,12 +1,14 @@
 package org.daemoxcp.mail.system;
 
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.Shell;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -327,23 +329,31 @@ public final class PythonTransition {
         String mineOutside = "";
         try {
             String jar = JavaUpdate.jarPath();
-            if (!jar.isEmpty()) {
-                String dirJar = Paths.get(jar).getParent().toString();
-                mineOutside = " | grep -v '^" + dirJar + "/admin/'";
-            }
+            if (!jar.isEmpty()) mineOutside = Paths.get(jar).getParent().toString() + "/admin/";
         } catch (Exception ignored) { }
 
-        String cmd = "grep -rIl " + e.toString().trim() + " " + where
-                + " 2>/dev/null | grep -v '^/usr/local/lib/python'"
-                + " | grep -viE '\\.(html?|md|log|bak|orig|sample)$'" + mineOutside + " | head -300";
-        String out = UpdateManager.sh(cmd, 300);
+        // The names end with a zero byte (--null), not with a new line: a file's name is the name its owner gave it,
+        // and /home and Roundcube's temp folder are written by others than root. "a<newline>b" is one name, and
+        // "x;reboot;y" is a name like any other: it reaches the commands below as an argument of its own, never inside
+        // their text (before, it went into "pkg which -q " + file, run by sh as root).
+        String cmd = "grep -rIl --null " + e.toString().trim() + " " + where + " 2>/dev/null";
+        String out = Shell.run(Duration.ofSeconds(300), "sh", "-c", cmd).output();
+        java.util.List<String> found = new ArrayList<>();
+        for (String file : out.split("\0")) {
+            if (!file.startsWith("/") || file.startsWith("/usr/local/lib/python")) continue;
+            if (file.toLowerCase(java.util.Locale.ROOT).matches("(?s).*\\.(html?|md|log|bak|orig|sample)")) continue;
+            if (!mineOutside.isEmpty() && file.startsWith(mineOutside)) continue;
+            found.add(file);
+            if (found.size() == 300) break;
+        }
         int reviewed = 0;
-        for (String f : out.split("\n")) {
-            String file = f.trim();
-            if (file.isEmpty()) continue;
+        for (String file : found) {
             reviewed++;
-            String prop = UpdateManager.sh("pkg which -q " + file + " 2>/dev/null", 20).trim();
-            String name = prop.isEmpty() ? "" : UpdateManager.sh("pkg query %n " + prop + " 2>/dev/null", 20).trim();
+            String prop = Shell.run(Duration.ofSeconds(20), "sh", "-c", "pkg which -q -- \"$1\" 2>/dev/null", "sh", file)
+                    .output().trim();
+            String name = prop.isEmpty() || !UpdateManager.isValidName(prop) ? ""
+                    : Shell.run(Duration.ofSeconds(20), "sh", "-c", "pkg query %n -- \"$1\" 2>/dev/null", "sh", prop)
+                    .output().trim();
             boolean ofFamily = !name.isEmpty() && pythonFamily(name, old);
 
             // A file that NAMES the path of the interpreter does not necessarily execute it: a text
@@ -352,15 +362,15 @@ public final class PythonTransition {
             // is where the system goes to fetch things to execute (cron, rc.d). Everything else is
             // very probably prose, and must not block a legitimate removal -- but it still ends
             // up in a separate list, because "probable" is not "certain".
-            boolean runnable = UpdateManager.ok("test -x " + file, 10);
+            boolean runnable = java.nio.file.Files.isExecutable(Paths.get(file));
             boolean executionPlace = file.startsWith("/var/cron/") || file.startsWith("/var/spool/cron/")
                     || file.startsWith("/usr/local/etc/rc.d/") || file.startsWith("/etc/rc.d/")
                     || file.startsWith("/etc/periodic/") || file.startsWith("/usr/local/etc/periodic/")
                     || file.equals("/etc/crontab") || file.startsWith("/etc/rc.conf");
             // The line that triggered the check: without it, the reader cannot judge
             // whether it is a real execution or a quotation.
-            String line = UpdateManager.sh("grep -m1 -hIE " + e.toString().trim().replace("-e ", "-e ")
-                    + " " + file + " 2>/dev/null | head -c 160", 20).trim();
+            String line = Shell.run(Duration.ofSeconds(20), "sh", "-c", "grep -m1 -hIE " + e.toString().trim()
+                    + " -- \"$1\" 2>/dev/null | head -c 160", "sh", file).output().trim();
             JSONObject v = new JSONObject().put("file", file).put("line", line)
                     .put("owner", name.isEmpty()
                             ? (prop.isEmpty() ? I18n.tr("server.um.interpreterReferences.1") : prop) : name);
