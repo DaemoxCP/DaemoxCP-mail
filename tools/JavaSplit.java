@@ -10,6 +10,7 @@ import com.sun.source.tree.CompoundAssignmentTree;
 import com.sun.source.tree.ContinueTree;
 import com.sun.source.tree.DoWhileLoopTree;
 import com.sun.source.tree.EnhancedForLoopTree;
+import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.ForLoopTree;
 import com.sun.source.tree.IdentifierTree;
@@ -2086,6 +2087,34 @@ public class JavaSplit {
     }
 
     /** The same declaration in another analysis, by its key. */
+    /** Mode owner: a group's constructor is "G(H owner) { this.owner = owner; }" and nothing else. */
+    static boolean ownerConstructor(Analysis after, Element e, String owner) {
+        if (!(after.trees.getPath(e).getLeaf() instanceof MethodTree mt) || !e.getModifiers().isEmpty()) return false;
+        if (!mt.getParameters().get(0).getName().contentEquals(owner) || mt.getBody() == null) return false;
+        List<StatementTree> body = new ArrayList<>(mt.getBody().getStatements());
+        // javac writes the implicit "super();" in front of the body itself
+        if (!body.isEmpty() && body.get(0) instanceof ExpressionStatementTree first && first.getExpression() instanceof MethodInvocationTree mi
+                && mi.getArguments().isEmpty() && mi.getMethodSelect() instanceof IdentifierTree sup && sup.getName().contentEquals("super"))
+            body.remove(0);
+        return body.size() == 1 && body.get(0) instanceof ExpressionStatementTree es && es.getExpression() instanceof AssignmentTree as
+                && as.getVariable() instanceof MemberSelectTree ms && ms.getExpression() instanceof IdentifierTree t
+                && t.getName().contentEquals("this") && ms.getIdentifier().contentEquals(owner)
+                && as.getExpression() instanceof IdentifierTree v && v.getName().contentEquals(owner);
+    }
+
+    /** Mode owner: the handler's field of a group is "[public] final G g = new G(this);" and nothing else. */
+    static boolean groupFieldMade(Analysis after, Element e, Group g) {
+        TreePath path = after.trees.getPath(e);
+        Set<Modifier> mods = e.getModifiers();
+        if (!(path.getLeaf() instanceof VariableTree vt) || !(mods.equals(Set.of(Modifier.FINAL)) || mods.equals(Set.of(Modifier.PUBLIC, Modifier.FINAL))))
+            return false;
+        if (!(vt.getInitializer() instanceof NewClassTree nc) || nc.getClassBody() != null || nc.getEnclosingExpression() != null
+                || nc.getArguments().size() != 1 || !(nc.getArguments().get(0) instanceof IdentifierTree t) || !t.getName().contentEquals("this"))
+            return false;
+        Element made = after.trees.getElement(new TreePath(path, nc));
+        return made != null && made.getEnclosingElement() instanceof TypeElement te && te.getQualifiedName().contentEquals(g.qualified);
+    }
+
     static Element findSame(Analysis after, Element e, Analysis before) {
         String k = key(e, before.elements);
         Element top = e;
@@ -2280,13 +2309,18 @@ public class JavaSplit {
                 boolean constructor = !isHandler && e.getKind() == ElementKind.CONSTRUCTOR && e.getModifiers().contains(Modifier.PRIVATE)
                         && ((ExecutableElement) e).getParameters().isEmpty();
                 // mode owner: a group's constructor taking the handler, its owner field, the handler's field of a group
+                // (stage 4b: by their text too, not only by name and type: "new G(null)" in the handler passed)
                 boolean ownerParts = false;
                 if (spec.owner != null) {
                     if (!isHandler && e.getKind() == ElementKind.CONSTRUCTOR && ((ExecutableElement) e).getParameters().size() == 1
-                            && ((ExecutableElement) e).getParameters().get(0).asType().toString().equals(spec.cls)) ownerParts = true;
-                    if (!isHandler && e.getKind() == ElementKind.FIELD && n.equals(spec.owner) && e.asType().toString().equals(spec.cls)) ownerParts = true;
+                            && ((ExecutableElement) e).getParameters().get(0).asType().toString().equals(spec.cls))
+                        ownerParts = ownerConstructor(after, e, spec.owner);
+                    if (!isHandler && e.getKind() == ElementKind.FIELD && n.equals(spec.owner) && e.asType().toString().equals(spec.cls))
+                        ownerParts = after.trees.getPath(e).getLeaf() instanceof VariableTree vt && vt.getInitializer() == null
+                                && e.getModifiers().equals(Set.of(Modifier.PRIVATE, Modifier.FINAL));
                     if (isHandler && e.getKind() == ElementKind.FIELD)
-                        for (Group g : spec.groups) if (g.field.equals(n) && e.asType().toString().equals(g.qualified)) ownerParts = true;
+                        for (Group g : spec.groups)
+                            if (g.field.equals(n) && e.asType().toString().equals(g.qualified)) ownerParts = groupFieldMade(after, e, g);
                 }
                 if (!action && !theTable && !constructor && !ownerParts) extra.add(t.getSimpleName() + "." + n);
             }
