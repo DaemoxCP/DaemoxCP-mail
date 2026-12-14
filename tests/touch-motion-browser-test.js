@@ -117,15 +117,23 @@ function measure(scope) {
             check(path + ': ' + r.measured + ' controls, each at least 44 px' + (r.small.length ? ': ' + r.small.slice(0, 12).join('; ')
                 + (r.small.length > 12 ? ' (+' + (r.small.length - 12) + ')' : '') : ''), r.small.length === 0);
             check(path + ': every field\'s text at least 16 px' + (r.tinyText.length ? ': ' + r.tinyText.slice(0, 8).join('; ') : ''), r.tinyText.length === 0);
-            // Below 992 px a table-cards table is a pile of cards: each cell says which column it was (data-label).
+            // Below 992 px a table-cards table is a pile of cards: each row a block, each cell showing which column
+            // it was (data-label, written before it by ::before). An attribute nobody shows, or a table still drawn
+            // as a table with its header hidden, would not do.
             const cells = await page.evaluate(() => {
-                const all = [...document.querySelectorAll('.table-cards tbody tr')].filter(tr => tr.cells.length > 1)
-                    .flatMap(tr => [...tr.cells]).filter(td => td.checkVisibility() && td.textContent.trim());
-                return { count: all.length, bare: all.filter(td => !td.dataset.label).slice(0, 6)
-                    .map(td => (td.closest('table').id || td.closest('table').getAttribute('aria-labelledby') || 'table') + " '" + td.textContent.trim().slice(0, 20) + "'") };
+                const name = td => (td.closest('table').id || td.closest('table').getAttribute('aria-labelledby') || 'table')
+                    + " '" + td.textContent.trim().slice(0, 20) + "'";
+                const rows = [...document.querySelectorAll('.table-cards tbody tr')].filter(tr => tr.cells.length > 1 && tr.checkVisibility());
+                const all = rows.flatMap(tr => [...tr.cells]).filter(td => td.checkVisibility() && td.textContent.trim());
+                const shown = td => getComputedStyle(td, '::before').content.replace(/^"|"$/g, '');
+                return { count: all.length, bare: all.filter(td => !td.dataset.label).slice(0, 6).map(name),
+                    unshown: all.filter(td => td.dataset.label && shown(td) !== td.dataset.label).slice(0, 6).map(name),
+                    notCards: rows.filter(tr => getComputedStyle(tr).display !== 'block').slice(0, 6).map(tr => name(tr.cells[0])) };
             });
             tableCells += cells.count;
             if (cells.bare.length) check(path + ': a table shown as cards, a cell without its column\'s name: ' + cells.bare.join('; '), false);
+            if (cells.unshown.length) check(path + ': a table shown as cards, a column\'s name not written before its cell: ' + cells.unshown.join('; '), false);
+            if (cells.notCards.length) check(path + ': a table-cards row still drawn as a table row: ' + cells.notCards.join('; '), false);
             const modals = await page.evaluate(() => [...document.querySelectorAll('.modal[id]')].map(m => m.id));
             for (const id of modals) {
                 await page.evaluate(i => { const m = document.getElementById(i); m.classList.add('show'); m.style.display = 'block'; }, id);
@@ -148,7 +156,8 @@ function measure(scope) {
             menu.length >= 15 && menu.every(h => h >= 44));
         check('at least 19 pages, 1400 controls and 60 dialogs measured (' + PAGES.length + ', ' + total + ', ' + dialogs + ')',
             PAGES.length >= 19 && total >= 1400 && dialogs >= 60);
-        check('the tables shown as cards: ' + tableCells + ' cells, each with its column\'s name (at least 150)', tableCells >= 150);
+        check('the tables shown as cards: ' + tableCells + ' cells, each a block with its column\'s name written before it (at least 150)',
+            tableCells >= 150);
         // At 320 px (r9) nothing makes the page scroll sideways.
         await page.setViewportSize({ width: 320, height: 700 });
         const wide = [];
