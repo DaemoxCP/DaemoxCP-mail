@@ -198,9 +198,9 @@ public final class WebSessions {
 
     /**
      * As {@link #check(String, String)}; with {@code activity} false the request does not count as the
-     * administrator's: the last activity stays where it was. It is the refresh a page does by itself
-     * (logs, queue, security, home: header {@link #BACKGROUND_HEADER}), which before kept a session left open on
-     * one of those pages alive until its twelve hours, past the half hour of inactivity (r14).
+     * administrator's: the last activity stays where it was. It is the refresh a page does by itself (logs,
+     * queue, security, home, updates: header {@link #BACKGROUND_HEADER}), which before kept a session left open
+     * on one of those pages alive until its twelve hours, past the half hour of inactivity (r14).
      */
     public Optional<Current> check(String token, String userAgent, boolean activity) {
         Optional<Current> found = lookUp(token, userAgent, activity);

@@ -623,11 +623,11 @@ when the check read only the attribute: it reads the rows and the name shown now
 header that had stayed a table cell.
 
 `session-idle-browser-test.js` (Playwright and Node, VM): the half hour without activity and its warning, signed in,
-with the browser's clock in the test's hands. Every page of the menu left alone for ten minutes: every request it
-makes by itself carries X-Panel-Background, so the server does not count it as activity (until 14/12/2026 logs, queue,
-security and home re-read themselves for ever without it, and a session left open on one of them never ended for
-inactivity); at least four pages are seen doing it. On Domains nothing at 26 minutes; at 28 a modal dialog named by its
-title, which says the half hour and the time left, with the focus on "Stay signed in"; Enter stays (one request to
+with the browser's clock in the test's hands. Every page of the menu left alone for ten minutes: every request it makes
+by itself carries X-Panel-Background, so the server does not count it as activity (until 14/12/2026 logs, queue,
+security, home and updates re-read themselves for ever without it, and a session left open on one of them never ended
+for inactivity); at least five pages are seen doing it. On Domains nothing at 26 minutes; at 28 a modal dialog named by
+its title, which says the half hour and the time left, with the focus on "Stay signed in"; Enter stays (one request to
 /api/session, answered 200) and the focus goes back where it was, and after it the half hour starts again; Esc stays
 too. Two tabs: the one left alone for 31 minutes while the other is used every five neither warns nor signs out. Nobody
 answers: at 29 minutes the page signs out by itself, the sign-in page says why, and /home goes to the sign-in page.

@@ -302,7 +302,9 @@
             if (nowJava) ucAwaitPanel();
             ucWaitForTurn();
             if (was && !now) ucLoad(true);
-            ucTurnTimer = setTimeout(ucTurn, now ? 3000 : 15000);
+            // The page's own question, not the administrator's (panelLater, head.html): a page left open on the
+            // updates no longer keeps the session alive for its twelve hours.
+            ucTurnTimer = panelLater(ucTurn, now ? 3000 : 15000);
         }
 
         async function ucRunningShow() {

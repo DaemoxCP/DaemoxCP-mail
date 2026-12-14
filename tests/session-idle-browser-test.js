@@ -1,8 +1,8 @@
 // The session's half hour without activity (r14) and its warning (r9), signed in, on the FreeBSD test machine, with
 // the browser's clock in the test's hands (Playwright's clock: the page's timers run when the test says so).
 //  A. Every page: ten minutes left alone, every request the page makes by itself carries X-Panel-Background, so the
-//     server does not count it as activity. On 14/12/2026 logs, queue, security and home re-read themselves for ever
-//     without it, and a session left open on one of them never ended for inactivity.
+//     server does not count it as activity. On 14/12/2026 logs, queue, security, home and updates re-read themselves
+//     for ever without it, and a session left open on one of them never ended for inactivity.
 //  B. The warning: nothing at 26 minutes; at 28 a dialog, the focus on "Stay signed in", the half hour and the time
 //     left written; Enter stays (one request to /api/session), the focus goes back; after it the time starts again;
 //     Esc stays too.
@@ -37,9 +37,10 @@ function own(url) {
     const u = new URL(url);
     return u.origin === BASE && !/^\/(vendor|fa|assets|i18n|static)\//.test(u.pathname) && !/\.(js|css|svg|woff2?|png|ico)$/.test(u.pathname);
 }
-// Time goes by in steps, so that what the timers start (requests, messages between tabs) has time to happen.
+// Time goes by in steps, for every tab of the context, so that what the timers start (requests, messages between
+// tabs) has time to happen.
 async function minutes(page, n) {
-    for (let i = 0; i < n; i++) { await page.clock.runFor(MINUTE); await pause(150); }
+    for (let i = 0; i < n; i++) { await page.context().clock.runFor(MINUTE); await pause(150); }
 }
 async function shown(page) {
     return page.evaluate(() => { const m = document.getElementById('panelSessionModal'); return !!m && m.classList.contains('show'); });
@@ -77,8 +78,9 @@ async function shown(page) {
             check(path + ': ' + later.length + ' requests in ten minutes alone, ' + marked + ' marked as the page\'s own'
                 + (unmarked.length ? ', not marked: ' + [...new Set(unmarked)].join(', ') : ''), unmarked.length === 0);
         }
-        // The pages that re-read themselves: logs, queue, security, home. Fewer seen means the test saw nothing.
-        check('at least 4 pages re-read themselves, all marked (' + refreshing + ')', refreshing >= 4);
+        // The pages that re-read themselves: logs, queue, security, home, updates. Fewer seen means the test saw
+        // nothing.
+        check('at least 5 pages re-read themselves, all marked (' + refreshing + ')', refreshing >= 5);
 
         console.log('\n== B. The warning ==');
         await page.goto(BASE + '/domains');
@@ -87,7 +89,7 @@ async function shown(page) {
         await minutes(page, 26);
         check('26 minutes: no warning yet', !(await shown(page)));
         await minutes(page, 2);
-        await page.clock.runFor(1000); await pause(600);
+        await page.context().clock.runFor(1000); await pause(600);
         const dialog = await page.evaluate(() => {
             const m = document.getElementById('panelSessionModal');
             const title = document.getElementById(m.getAttribute('aria-labelledby'));
@@ -103,7 +105,7 @@ async function shown(page) {
         let stays = requests.filter(r => new URL(r.url).pathname === '/api/session').length;
         const answer = page.waitForResponse(r => new URL(r.url()).pathname === '/api/session', { timeout: 10000 }).catch(() => null);
         await page.keyboard.press('Enter');
-        await page.clock.runFor(1000); await pause(600);
+        await page.context().clock.runFor(1000); await pause(600);
         const response = await answer;
         check('Enter: the dialog closes and one request goes to /api/session, answered 200',
             !(await shown(page)) && requests.filter(r => new URL(r.url).pathname === '/api/session' && !r.background).length === stays + 1
@@ -113,11 +115,11 @@ async function shown(page) {
         await minutes(page, 26);
         check('after staying the half hour starts again: no warning 26 minutes later', !(await shown(page)));
         await minutes(page, 2);
-        await page.clock.runFor(1000); await pause(600);
+        await page.context().clock.runFor(1000); await pause(600);
         check('28 minutes after staying: the warning again', await shown(page));
         stays = requests.filter(r => new URL(r.url).pathname === '/api/session').length;
         await page.keyboard.press('Escape');
-        await page.clock.runFor(1000); await pause(800);
+        await page.context().clock.runFor(1000); await pause(800);
         check('Esc closes it and stays too: one more request to /api/session',
             !(await shown(page)) && requests.filter(r => new URL(r.url).pathname === '/api/session').length === stays + 1);
 
@@ -130,7 +132,7 @@ async function shown(page) {
         let warned = false;
         for (let m = 1; m <= 31; m++) {
             await minutes(page, 1);
-            if (m % 5 === 0) { await other.evaluate(() => fetch('/api/theme')); await page.clock.runFor(2000); await pause(300); }
+            if (m % 5 === 0) { await other.evaluate(() => fetch('/api/theme')); await page.context().clock.runFor(2000); await pause(300); }
             warned = warned || await shown(page);
         }
         check('31 minutes alone while the other tab is used: no warning, still signed in (' + new URL(page.url()).pathname + ')',
