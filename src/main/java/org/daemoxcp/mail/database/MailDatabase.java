@@ -2434,8 +2434,9 @@ public class MailDatabase {
     }
 
     /**
-     * Like {@link #incrementEmailStat}, on the given day (UTC): that of the message read from Postfix's log
-     * (MailLogStats), not the one on which it is counted. True if MySQL wrote it.
+     * Adds count messages and bytes to a day's statistic (sent, received, bounced, spam or virus) of a mailbox or a
+     * domain, on the given day (UTC): that of the message read from Postfix's log (MailLogStats), not the one on which
+     * it is counted. True if MySQL wrote it.
      */
     public boolean incrementEmailStatOn(java.time.LocalDate day, Integer mailboxId, Integer domainId, String statType, int count, long bytes) {
         String sql = switch (statType) {
