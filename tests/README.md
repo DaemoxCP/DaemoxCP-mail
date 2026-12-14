@@ -1623,6 +1623,16 @@ this test they find «Auto-apply firewall config al boot», seen in the real ser
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.EnglishLogsTest
 
+**EnglishCodeCommentsTest** — every comment in the code is English: the Java of src/main/java, tests and tools, the
+pages' scripts, styles and templates, the tests' and tools' shell and Python scripts (730 files). An Italian word is
+one of a short list English does not have, an accented vowel, or the apostrophe written for an accent (`piu'`). A
+quotation of an Italian text on purpose goes between backticks, in `{@code ...}` or between double quotes, and is not
+read; the rename tables of tools/renames are data and are not read either. The checks first try the reader on samples
+(a string is not a comment, a URL is not one, a shell comment after quoted text is); on the sources before this test
+they find four comments, among them PackagePlan's «utilita'» heading.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.EnglishCodeCommentsTest
+
 **I18nTest** — the interface's languages (I18n) and the pages' frame (Layout). The panel's languages
 are the files in lang/, each named with its ISO 639-1 code. Italian and English are complete, with
 the same keys. Every language, partial ones too, has only keys Italian has, no empty text, the same
