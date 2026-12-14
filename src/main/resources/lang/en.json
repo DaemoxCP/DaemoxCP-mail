@@ -6642,6 +6642,7 @@
   "server.log.dovecot-info": "Dovecot Info",
   "server.log.rspamd": "Rspamd Anti-Spam",
   "server.log.clamav": "ClamAV Antivirus",
+  "server.log.fail2ban": "Fail2ban",
   "mb.namePh": "John Smith",
   "server.dnsx.zone": "Set it up on Cloudflare in the domain: {zone}",
   "server.dnsx.meaning": "What it means:",
