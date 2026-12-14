@@ -558,6 +558,16 @@ huge one at most 5,000; at the end no grep is left running. On the jar before 14
 `touch` in the root part, the search for `-v` hung on grep (both processes still there, killed by PID), and the ready
 filters with `|` showed nothing where grep found up to 100 lines.
 
+`request-paths-browser-test.js` (Playwright and Node, VM): what a request names is never a file outside the panel's
+own. Signed in, it sends requests written by hand, with the path as it is (a browser takes the `..` away). A page is one
+of the routes declared as pages: with a folder under the pages' folder whose name starts like a page's (the test makes
+`homeprobe` for a moment), `/homeprobe/../../../../var/tmp/<probes>/probe` and its `%2e%2e` form answer 404 and not the
+test's `.html` file, `/homeanything` and `/home/../setup` 404, `/home` the home page. Rspamd's quarantine is gone from
+`/api/rspamd`: with `/var/mail/quarantine` there (the test makes it), `delete_quarantine` and `release` with a
+`message_id` of `../../tmp/<probes>/victim` are unknown actions and the file stays; `?action=quarantine` gives the plain
+state, `?action=stats` still answers. On the jar before 14/12/2026: the test's file was shown, `delete_quarantine`
+deleted it as root, 7 failed. Planted (no route check): 4 red.
+
 **BlacklistRetryTest** (VM, root, local_unbound as the resolver) — a blacklist that does not answer is asked a second
 time, whatever language the panel speaks. The second try was decided by the word "timeout" in the result's message, a
 translated text (both of today's languages say it; a language that does not would have lost the second try without a
