@@ -229,7 +229,7 @@ public final class PanelMarker {
         }
         files.removeIf(p -> {
             try {
-                return !Files.isRegularFile(p) || Files.size(p) > 4L * 1024 * 1024;
+                return !Files.isRegularFile(p) || Files.size(p) > MAX_SIZE;
             } catch (IOException e) {
                 return true;
             }
@@ -263,22 +263,44 @@ public final class PanelMarker {
      */
     static boolean rewrite(Path p, java.util.function.UnaryOperator<String> now, List<String> done, List<String> problems) {
         try {
-            // A link is followed: the panel's file is the one it points to.
-            Path real = p.toRealPath();
-            String before = Files.readString(real, StandardCharsets.UTF_8);
+            // In a folder only root can change, a link is followed: the panel's file is the one it points to. In a
+            // folder another user owns (/var/unbound is unbound's) nothing is followed, and the file goes back by
+            // ServiceFolderFile: that user could have put there a link or a hard link to any file of the system.
+            boolean othersFolder = org.daemoxcp.mail.security.RootOnlyPath.problem(p.toAbsolutePath().getParent()) != null;
+            Path real = othersFolder ? p : p.toRealPath();
+            String before = othersFolder ? org.daemoxcp.mail.security.ServiceFolderFile.read(p, MAX_SIZE)
+                    : Files.readString(real, StandardCharsets.UTF_8);
             String after = now.apply(before);
             if (after.equals(before)) return true;
             if (!withoutComments(after).equals(withoutComments(before))) {
                 problems.add(p + ": more than comments would change, not touched");
                 return false;
             }
-            replaceKeeping(real, after);
+            if (othersFolder) putKeeping(p, after);
+            else replaceKeeping(real, after);
             done.add(p.toString());
             return true;
         } catch (IOException | RuntimeException e) {
             problems.add(p + ": " + e.getMessage());
             return false;
         }
+    }
+
+    /** The largest service file looked at (serviceFiles leaves out the larger ones). */
+    static final int MAX_SIZE = 4 * 1024 * 1024;
+
+    /**
+     * A file in a folder another user owns, put back by ServiceFolderFile with the owner, group, permissions and
+     * immutable flags it had: never written, chowned or chmodded by its name.
+     */
+    static void putKeeping(Path p, String content) throws IOException {
+        PosixFileAttributes a = Files.readAttributes(p, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        int bits = 0;
+        for (java.nio.file.attribute.PosixFilePermission perm : a.permissions()) bits |= 1 << (8 - perm.ordinal());
+        List<String> flags = immutableFlags(p);
+        // install(1) takes the flag off the file it replaces and puts it on the new one.
+        org.daemoxcp.mail.security.ServiceFolderFile.put(p, content, a.owner().getName(), a.group().getName(),
+                String.format("%03o", bits), flags.isEmpty() ? null : String.join(",", flags));
     }
 
     /** Writes alongside and replaces with a rename, with the earlier permissions, owner and group. */
