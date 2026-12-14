@@ -17,6 +17,9 @@
 //   6. The checks: the filter tried on each jail's log (verify_filter), the address lookup (ip_info) and a wrong
 //      address refused, the Fail2ban health report (the watched logs, the bans applied in pf).
 //   7. The mail jails installed again (install_mail_jails): fail2ban running, the same jails.
+//   8. The answers in Italian, from a second browser that speaks it: a ban, an unban, an unban from every jail, a ban in
+//      a jail that does not exist, a jail's settings saved, a reload, each the text of it.json (they were fixed English
+//      sentences until 14/12/2026).
 //   At the end the jails' settings, their never-banned lists and their files are the same as at the start, and neither
 //   the machine this test runs from nor the test's addresses are banned anywhere.
 //
@@ -26,6 +29,7 @@
 const { chromium } = require('playwright');
 const { spawn, execFileSync } = require('child_process');
 const net = require('net');
+const path = require('path');
 
 const REMOTE = process.env.REMOTE, HOST = process.env.HOST;
 const SSH = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-i', process.env.REMOTE_KEY.replace(/^~/, process.env.HOME)];
@@ -35,7 +39,12 @@ const F2B = '/usr/local/bin/fail2ban-client';
 const FILES = '/usr/local/etc/fail2ban/jail.local /usr/local/etc/fail2ban/jail.d/*';
 // Documentation addresses (RFC 5737): nobody's, never routed. The one banned changes at every run: the recidive jail
 // bans an address banned three times in a day, and three runs of this test did (14/12/2026).
-const NEVER_BANNED = '192.0.2.77', BANNED = '192.0.2.' + (100 + Math.floor(Math.random() * 100));
+const NEVER_BANNED = '192.0.2.77', BANNED = '192.0.2.' + (100 + Math.floor(Math.random() * 50));
+const BANNED_IT = '192.0.2.' + (150 + Math.floor(Math.random() * 50));
+// The panel's texts, by key, with their {placeholders} filled: what an answer must say in each language.
+const LANG = { en: require(path.join(__dirname, '..', 'src/main/resources/lang/en.json')),
+               it: require(path.join(__dirname, '..', 'src/main/resources/lang/it.json')) };
+function tr(lang, key, vars) { return (LANG[lang][key] || '?' + key).replace(/\{(\w+)\}/g, (m, k) => vars && k in vars ? vars[k] : m); }
 let failures = 0;
 function check(what, ok) { console.log((ok ? '  OK     ' : '  FAILED ') + what); if (!ok) failures++; }
 function remote(cmd) { return execFileSync('ssh', SSH.concat([REMOTE, cmd]), { encoding: 'utf8' }); }
@@ -176,7 +185,8 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
 
         console.log('\n== 7. The mail jails installed again ==');
         r = await post('/api/fail2ban', { action: 'install_mail_jails' });
-        check('installed (' + String(r.message || r.error).slice(0, 110) + ')', r.success === true);
+        check('installed (' + String(r.message || r.error).slice(0, 110) + ')', r.success === true
+            && String(r.message).startsWith(tr('en', 'server.f2bm.jailsInstalled')));
         let back = [];
         for (let i = 0; i < 30; i++) {
             back = (f2b('status').split('\n').find(l => /Jail list:/.test(l)) || '').replace(/.*Jail list:/, '').split(',').map(s => s.trim()).filter(Boolean);
@@ -185,13 +195,45 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         }
         check('fail2ban running with the same jails', same(back, jails) && (await get('?action=status')).running === true);
 
+        console.log('\n== 8. The answers in Italian ==');
+        // The language of an answer is the request's (the language cookie, then the browser's): a second browser in
+        // Italian, signed in on its own.
+        const itContext = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'it-IT' });
+        await itContext.addCookies([{ name: '__Host-lang', value: 'it', url: BASE + '/', secure: true }]);
+        page = await itContext.newPage();
+        page.on('pageerror', e => errors.push('(it) ' + e.message));
+        await page.goto(BASE + '/index');
+        await page.click('#linkConsole');
+        await page.fill('#consoleCode', code(remote('cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null')));
+        await Promise.all([page.waitForURL(u => !u.pathname.endsWith('/index'), { timeout: 30000 }), page.click('#btnConsole')]);
+        await page.goto(BASE + '/security');
+        await page.waitForLoadState('networkidle');
+        const said = (what, answer, want) => check(what + ': "' + answer.message + '"', answer.message === want && !want.startsWith('?'));
+        r = await post('/api/fail2ban', { action: 'ban', jail: jail, ip: BANNED_IT });
+        said('a ban', r, tr('it', 'server.f2bm.banned', { ip: BANNED_IT, j: jail }));
+        r = await post('/api/fail2ban', { action: 'unban', jail: jail, ip: BANNED_IT });
+        said('an unban', r, tr('it', 'server.f2bm.unbanned', { ip: BANNED_IT, j: jail }));
+        await post('/api/fail2ban', { action: 'ban', jail: jail, ip: BANNED_IT });
+        r = await post('/api/fail2ban', { action: 'unban', ip: BANNED_IT });
+        said('an unban from every jail', r, tr('it', 'server.f2bm.unbannedAll', { ip: BANNED_IT }));
+        r = await post('/api/fail2ban', { action: 'ban', jail: 'nosuchjail', ip: BANNED_IT });
+        said('a ban in a jail that does not exist', r, tr('it', 'server.f2bm.jailMissing', { j: 'nosuchjail' }));
+        r = await post('/api/fail2ban', { action: 'update_jail_config', jail: jail, max_retry: cfg.max_retry, find_time: cfg.find_time, ban_time: cfg.ban_time });
+        said('a jail\'s settings saved', r, tr('it', 'server.f2bm.configSaved', { j: jail }));
+        r = await post('/api/fail2ban', { action: 'reload' });
+        said('a reload', r, tr('it', 'server.f2bm.reloaded'));
+        check('the Italian and English texts differ', tr('it', 'server.f2bm.banned', { ip: 'a', j: 'b' }) !== tr('en', 'server.f2bm.banned', { ip: 'a', j: 'b' }));
+        for (let i = 0; i < 30 && !same(back = (f2b('status').split('\n').find(l => /Jail list:/.test(l)) || '').replace(/.*Jail list:/, '').split(',').map(x => x.trim()).filter(Boolean), jails); i++)
+            await new Promise(res => setTimeout(res, 1000));
+        check('after the reload the same jails', same(back, jails));
+
         console.log('\n== The machine as it was ==');
         const cfgAfter = await post('/api/fail2ban', { action: 'get_jail_config', jail: jail });
         check(jail + '\'s settings the same as at the start', ['max_retry', 'find_time', 'ban_time', 'filter', 'logpath']
             .every(k => cfgAfter[k] === configBefore[jail][k]));
         check('every jail\'s never-banned list the same as at the start', jails.every(j => same(listed(f2b('get ' + j + ' ignoreip')), ignoreBefore[j])));
         check('this machine (' + me + ') banned in no jail', jails.every(j => !bannedIn(j).includes(me)));
-        check('the test\'s addresses banned in no jail', jails.every(j => !bannedIn(j).includes(BANNED) && !bannedIn(j).includes(NEVER_BANNED)));
+        check('the test\'s addresses banned in no jail', jails.every(j => [BANNED, BANNED_IT, NEVER_BANNED].every(a => !bannedIn(j).includes(a))));
         const filesAfter = remote('sha256 -r ' + FILES);
         check('jail.local and jail.d the same as at the start', filesAfter === filesBefore);
         if (filesAfter !== filesBefore) {

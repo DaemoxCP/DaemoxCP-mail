@@ -53,7 +53,7 @@ public final class Fail2banJailSetup {
         try {
             if (!manager.isInstalled()) {
                 result.success = false;
-                result.error = "Fail2ban not installed";
+                result.error = I18n.tr("server.f2bm.notInstalled");
                 return result;
             }
 
@@ -104,7 +104,7 @@ public final class Fail2banJailSetup {
             }
 
             result.success = true;
-            result.message = "Mail jails installed successfully." + restartOutcome;
+            result.message = I18n.tr("server.f2bm.jailsInstalled") + restartOutcome;
             result.configPath = mailJailsPath.toString();
 
         } catch (Exception e) {
