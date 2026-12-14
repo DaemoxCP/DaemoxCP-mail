@@ -220,11 +220,11 @@ public final class MailSchema {
             for (String[] col : cols) {
                 if (columnType(db.getConnection(), "domains", col[0]) == null) {
                     stmt.executeUpdate(col[1]);
-                    System.out.println("Added " + col[0] + " column to domains table");
+                    MailDatabase.LOGGER.info("Added " + col[0] + " column to domains table");
                 }
             }
         } catch (SQLException e) {
-            System.err.println("Error ensuring DKIM rotation columns: " + e.getMessage());
+            MailDatabase.LOGGER.warning("Error ensuring DKIM rotation columns: " + e.getMessage());
         }
     }
 
@@ -242,7 +242,7 @@ public final class MailSchema {
             ResultSet rs = stmt.executeQuery(SqlCatalog.MAIL_ENSURE_CLOUDFLARE_ACCOUNTS_SCHEMA_2);
             if (rs.next() && rs.getInt(1) == 0) {
                 stmt.executeUpdate(SqlCatalog.MAIL_ENSURE_CLOUDFLARE_ACCOUNTS_SCHEMA_3);
-                System.out.println("Added cloudflare_account_id column to domains table");
+                MailDatabase.LOGGER.info("Added cloudflare_account_id column to domains table");
             }
 
             // 3) legacy token migration
@@ -264,7 +264,7 @@ public final class MailSchema {
                             try (PreparedStatement upd = db.getConnection().prepareStatement(SqlCatalog.MAIL_ENSURE_CLOUDFLARE_ACCOUNTS_SCHEMA_6)) {
                                 upd.setInt(1, newId);
                                 int affected = upd.executeUpdate();
-                                System.out.println("Migrated legacy Cloudflare token to account '" + newId
+                                MailDatabase.LOGGER.info("Migrated legacy Cloudflare token to account '" + newId
                                     + "', assigned to " + affected + " domain(s)");
                             }
                         }
@@ -275,7 +275,7 @@ public final class MailSchema {
                 }
             }
         } catch (SQLException e) {
-            System.err.println("Error ensuring cloudflare accounts schema: " + e.getMessage());
+            MailDatabase.LOGGER.warning("Error ensuring cloudflare accounts schema: " + e.getMessage());
         }
     }
 
@@ -289,17 +289,17 @@ public final class MailSchema {
             ResultSet rs = stmt.executeQuery(SqlCatalog.MAIL_ENSURE_DKIM_ROTATION_HISTORY_TABLE_2);
             if (rs.next() && rs.getInt(1) == 0) {
                 stmt.executeUpdate(SqlCatalog.MAIL_ENSURE_DKIM_ROTATION_HISTORY_TABLE_3);
-                System.out.println("Added triggered_by column to dkim_rotation_history table");
+                MailDatabase.LOGGER.info("Added triggered_by column to dkim_rotation_history table");
             }
             // Migration: add previous_selector if the table already exists without that field
             ResultSet rs2 = stmt.executeQuery(SqlCatalog.MAIL_ENSURE_DKIM_ROTATION_HISTORY_TABLE_4);
             if (rs2.next() && rs2.getInt(1) == 0) {
                 stmt.executeUpdate(SqlCatalog.MAIL_ENSURE_DKIM_ROTATION_HISTORY_TABLE_5);
                 stmt.executeUpdate(SqlCatalog.MAIL_ENSURE_DKIM_ROTATION_HISTORY_TABLE_6);
-                System.out.println("Added previous_selector column + index to dkim_rotation_history table");
+                MailDatabase.LOGGER.info("Added previous_selector column + index to dkim_rotation_history table");
             }
         } catch (SQLException e) {
-            System.err.println("Error ensuring dkim_rotation_history table: " + e.getMessage());
+            MailDatabase.LOGGER.warning("Error ensuring dkim_rotation_history table: " + e.getMessage());
         }
     }
 
@@ -311,10 +311,10 @@ public final class MailSchema {
             ResultSet rs = stmt.executeQuery(SqlCatalog.MAIL_ENSURE_THEME_COLUMN);
             if (rs.next() && rs.getInt(1) == 0) {
                 stmt.executeUpdate(SqlCatalog.MAIL_ENSURE_THEME_COLUMN_2);
-                System.out.println("Added theme column to panel_admin table");
+                MailDatabase.LOGGER.info("Added theme column to panel_admin table");
             }
         } catch (SQLException e) {
-            System.err.println("Error ensuring theme column: " + e.getMessage());
+            MailDatabase.LOGGER.warning("Error ensuring theme column: " + e.getMessage());
         }
     }
 
@@ -350,11 +350,11 @@ public final class MailSchema {
             for (String[] col : cols) {
                 if (columnType(db.getConnection(), "mailboxes", col[0]) == null) {
                     stmt.executeUpdate(col[1]);
-                    System.out.println("Added " + col[0] + " column to mailboxes table");
+                    MailDatabase.LOGGER.info("Added " + col[0] + " column to mailboxes table");
                 }
             }
         } catch (SQLException e) {
-            System.err.println("Error ensuring mailbox password vault columns: " + e.getMessage());
+            MailDatabase.LOGGER.warning("Error ensuring mailbox password vault columns: " + e.getMessage());
         }
     }
 
@@ -368,10 +368,10 @@ public final class MailSchema {
             if (rs.next() && rs.getInt(1) == 0) {
                 // Column doesn't exist, add it
                 stmt.executeUpdate(SqlCatalog.MAIL_ENSURE_MAILBOX_RECEIVE_ENABLED_COLUMN_2);
-                System.out.println("Added receive_enabled column to mailboxes table");
+                MailDatabase.LOGGER.info("Added receive_enabled column to mailboxes table");
             }
         } catch (SQLException e) {
-            System.err.println("Error ensuring receive_enabled column: " + e.getMessage());
+            MailDatabase.LOGGER.warning("Error ensuring receive_enabled column: " + e.getMessage());
         }
     }
 }

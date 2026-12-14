@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.database;
 
 import java.sql.*;
+import java.util.logging.Level;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,7 +36,7 @@ public final class TrafficStore {
                 limits.add(rl);
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            MailDatabase.LOGGER.log(Level.WARNING, "getRateLimits: the query failed", e);
         }
         return limits;
     }
@@ -85,7 +86,7 @@ public final class TrafficStore {
             stmt.setInt(1, limitId);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
-            e.printStackTrace();
+            MailDatabase.LOGGER.log(Level.WARNING, "deleteRateLimit: the query failed", e);
             return false;
         }
     }
@@ -111,7 +112,7 @@ public final class TrafficStore {
                 stats.add(stat);
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            MailDatabase.LOGGER.log(Level.WARNING, "getEmailStatistics: the query failed", e);
         }
         return stats;
     }
@@ -142,7 +143,7 @@ public final class TrafficStore {
             stmt.executeUpdate();
             return true;
         } catch (SQLException e) {
-            System.err.println("Failed to count a mail statistic: " + e.getMessage());
+            MailDatabase.LOGGER.warning("Failed to count a mail statistic: " + e.getMessage());
             return false;
         }
     }
@@ -153,7 +154,7 @@ public final class TrafficStore {
             stmt.setDate(1, java.sql.Date.valueOf(day));
             return stmt.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("Failed to remove old mail statistics: " + e.getMessage());
+            MailDatabase.LOGGER.warning("Failed to remove old mail statistics: " + e.getMessage());
             return 0;
         }
     }
@@ -167,7 +168,7 @@ public final class TrafficStore {
             stmt.setInt(3, trainedBy);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
-            e.printStackTrace();
+            MailDatabase.LOGGER.log(Level.WARNING, "logRspamdTraining: the query failed", e);
             return false;
         }
     }
@@ -181,7 +182,7 @@ public final class TrafficStore {
                 return rs.getInt(1);
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            MailDatabase.LOGGER.log(Level.WARNING, "getTrainingCount: the query failed", e);
         }
         return 0;
     }

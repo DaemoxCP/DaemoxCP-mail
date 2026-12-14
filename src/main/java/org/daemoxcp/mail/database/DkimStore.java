@@ -52,7 +52,7 @@ public final class DkimStore {
             stmt.setTimestamp(12, java.sql.Timestamp.from(java.time.Instant.now()));
             stmt.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("Failed to log DKIM rotation event: " + e.getMessage());
+            MailDatabase.LOGGER.warning("Failed to log DKIM rotation event: " + e.getMessage());
         }
     }
 

@@ -273,7 +273,7 @@ public final class MailboxStore {
                 return mapMailbox(rs);
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            MailDatabase.LOGGER.log(java.util.logging.Level.WARNING, "getMailboxById: the query failed", e);
         }
         return null;
     }
