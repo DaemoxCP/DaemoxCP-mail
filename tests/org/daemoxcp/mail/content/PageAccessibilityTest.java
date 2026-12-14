@@ -27,7 +27,8 @@ import java.util.stream.Stream;
  * none on 14/12/2026, fifteen of them not even a title: the copy buttons of the mail settings dialog, the password
  * generator's minus and plus). A field (input, select, textarea) has a label tied to it (label for, or inside a label)
  * or an aria-label or aria-labelledby: eight had none (the Sieve filters' selects, the generator's slider, the revealed
- * passwords). The shared password field (password-field.html, its id given by PanelContent.passwordField) is labelled
+ * passwords). Every table header says what it heads (th scope="col", or "row" for the first cell of a body row): 44
+ * did not. The shared password field (password-field.html, its id given by PanelContent.passwordField) is labelled
  * by the page that puts it: each id given there needs a label for.
  *
  * <p>Anywhere (it only reads files), from the project root:
@@ -150,6 +151,21 @@ public class PageAccessibilityTest {
         }
         check("the shared password field: each id PanelContent gives it has a label for " + sharedIds
                 + (sharedBare.isEmpty() ? "" : ", not " + sharedBare), !sharedIds.isEmpty() && sharedBare.isEmpty());
+
+        System.out.println("\n== Table headers ==");
+        int headers = 0;
+        List<String> noScope = new ArrayList<>();
+        Matcher th;
+        for (Path f : pages) {
+            String text = Files.readString(f);
+            th = Pattern.compile("<th\\b([^>]*)>").matcher(text);
+            while (th.find()) {
+                headers++;
+                if (!th.group(1).contains("scope=")) noScope.add(f.getFileName() + ":" + line(text, th.start()));
+            }
+        }
+        check("at least 100 found (" + headers + ")", headers >= 100);
+        check("each says what it heads (scope: col or row)" + (noScope.isEmpty() ? "" : ": " + noScope), noScope.isEmpty());
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);

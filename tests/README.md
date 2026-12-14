@@ -1715,9 +1715,10 @@ aria-label): a bare icon is read as a private character or nothing, and with a t
 both. Every icon a script makes (createElement('i'), xxEl('i', ...)) gets aria-hidden within the next three lines.
 Every button that is only icons has an aria-label. Every field (input, select, textarea) has a label tied to it, or an
 aria-label or aria-labelledby; the shared password field is labelled by the page that puts it, so each id
-PanelContent.passwordField gives needs a label for. Read in src/main/resources/pages (at least 100 files, 1,000 icons,
-80 icon buttons, 150 fields) and in the HTML the Java builds. On 14/12/2026 nineteen icons were bare, twenty-one icon
-buttons had no name (fifteen not even a title) and eight fields no label. Falsified with the code before: 3 FAILED;
+PanelContent.passwordField gives needs a label for. Every table header has a scope (col, or row for the first cell of
+a body row). Read in src/main/resources/pages (at least 100 files, 1,000 icons, 80 icon buttons, 150 fields, 100
+headers) and in the HTML the Java builds. On 14/12/2026 nineteen icons were bare, twenty-one icon buttons had no name
+(fifteen not even a title), eight fields no label and 44 headers no scope. Falsified with the code before: 4 FAILED;
 planted (a copy button's name, a label's for, the shared field's label taken away, a bare icon, a made icon without
 aria-hidden): each red.
 
