@@ -11,8 +11,9 @@
 //      the webmail is then a copy of it (the same hash), the webmail answers with the same certificate, and the key in
 //      place is never written by the page.
 //   4. A key with no certificate is refused by the page, as before.
-//   At the end the webmail goes back to the files it had (the mail server's, by an empty save) and the folder the save
-//   made is removed if it was not there.
+//   At the end the webmail goes back exactly as it was, whatever it had: nginx's files copied before the test put back
+//   (and nginx reloaded), the three paths the save writes in the panel's settings database put back, the folder the
+//   save made removed if it was not there; then the files' hashes, the paths and the certificate served are compared.
 //
 // ONLY on the test machine. Usage:
 //   HOST=<panel name> CHROMIUM=<chrome binary> REMOTE=root@<test machine> REMOTE_KEY=<ssh key> \
@@ -26,6 +27,9 @@ const SSH = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-i', process.env
 const PORT = 25000 + Math.floor(Math.random() * 1000);
 const BASE = 'https://' + HOST + ':' + PORT;
 const OWN = '/usr/local/etc/ssl/roundcube';
+const NGINX = '/usr/local/etc/nginx', NGINX_FILES = 'nginx.conf sites-enabled/roundcube.conf';
+const DB = '/home/panel/database/daemoxcp-mail.db';
+const DB_COLUMNS = 'roundcube_ssl_cert, roundcube_ssl_key, roundcube_ssl_chain';
 let failures = 0;
 function check(what, ok) { console.log((ok ? '  OK     ' : '  FAILED ') + what); if (!ok) failures++; }
 function remote(cmd) { return execFileSync('ssh', SSH.concat([REMOTE, cmd]), { encoding: 'utf8' }); }
@@ -48,6 +52,14 @@ function served(port, name) {
     const errors = [];
     let page, before = null;
     const ownBefore = remote('[ -e ' + OWN + ' ] && echo yes || echo no').trim() === 'yes';
+    // What the save changes, kept to put back: nginx's files (copied into a folder of its own on the machine), their
+    // hashes, and the paths in the panel's settings database.
+    const nginxHashes = () => remote('cd ' + NGINX + ' && for f in ' + NGINX_FILES + '; do [ -f "$f" ] && echo "$f $(sha256 -q "$f")"; done; true').trim();
+    const dbPaths = () => remote('sqlite3 -readonly ' + DB + ' "SELECT ' + DB_COLUMNS + ' FROM config WHERE id=1"').trim();
+    const kept = remote('d=$(mktemp -d /var/tmp/x.XXXXXX) && cd ' + NGINX + ' && for f in ' + NGINX_FILES
+        + '; do [ -f "$f" ] && mkdir -p "$d/$(dirname "$f")" && cp -p "$f" "$d/$f"; done; echo "$d"').trim();
+    const hashesBefore = nginxHashes(), pathsBefore = dbPaths();
+    let certBefore = '', port = '8443';
     // After a click that saves: the shared dialog of the recent confirmation, answered with a console code, if it opens.
     async function confirmIfAsked() {
         if (!(await page.waitForSelector('#panelConfirmModal.show', { timeout: 8000 }).then(() => true, () => false))) return;
@@ -73,8 +85,9 @@ function served(port, name) {
         await page.waitForLoadState('networkidle');
         const text = await state();
         before = JSON.parse(text);
-        const port = before.port || '8443';
-        const keyBefore = hash(before.nginx_ssl_key), certBefore = served(port, before.domain);
+        port = before.port || '8443';
+        const keyBefore = hash(before.nginx_ssl_key);
+        certBefore = served(port, before.domain);
         console.log('    the webmail on ' + before.nginx_ssl_cert + ' and ' + before.nginx_ssl_key + ', served ' + certBefore.slice(-17));
         check('no private key in the answer', !/PRIVATE KEY/.test(text) && !('ssl_key_content' in before));
         check('it says a key is in place', before.ssl_key_set === true);
@@ -116,20 +129,21 @@ function served(port, name) {
         check('no page error' + (errors.length ? ': ' + errors.join(' | ') : ''), errors.length === 0);
     } catch (e) { console.log('  FAILED ' + e.stack); failures++; }
     finally {
-        // Back to the files it had: an empty save gives the webmail the mail server's certificate again.
+        // Back exactly as it was: nginx's files and the database's paths first, then the folder the save made.
+        console.log('\n== Put back ==');
         try {
-            if (before && page && before.nginx_ssl_key.startsWith('/usr/local/etc/ssl/mail/')) {
-                const back = page.evaluate(csrf => fetch('/api/roundcube-domain', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'update_ssl', ssl_cert: '', ssl_key: '', ssl_chain: '', csrf_token: csrf }) }).then(r => r.json()),
-                    await page.$eval('#csrf_token', e => e.value));
-                await confirmIfAsked();
-                const b = await back;
-                const now = JSON.parse(await state());
-                check('back to ' + before.nginx_ssl_key + ' (' + (b.success ? 'saved' : b.error) + ')',
-                    now.nginx_ssl_cert === before.nginx_ssl_cert && now.nginx_ssl_key === before.nginx_ssl_key);
-            }
+            if (!/^\/var\/tmp\/x\.[A-Za-z0-9]+$/.test(kept)) throw new Error('no copy of nginx\'s files was made: ' + kept);
+            remote('cd ' + kept + ' && for f in ' + NGINX_FILES + '; do [ -f "$f" ] && cp -p "$f" ' + NGINX + '/"$f"; done; '
+                + 'nginx -t >/dev/null 2>&1 && service nginx reload >/dev/null 2>&1; cd / && rm -rf ' + kept);
+            const values = pathsBefore.split('|');
+            if (values.length !== 3 || values.some(v => !/^[A-Za-z0-9._\/-]*$/.test(v))) throw new Error('paths not put back: ' + pathsBefore);
+            remote('sqlite3 ' + DB + ' "UPDATE config SET roundcube_ssl_cert=\'' + values[0] + '\', roundcube_ssl_key=\''
+                + values[1] + '\', roundcube_ssl_chain=\'' + values[2] + '\' WHERE id=1"');
             if (!ownBefore) remote('rm -f ' + OWN + '/fullchain.pem ' + OWN + '/privkey.pem ' + OWN + '/chain.pem; rmdir ' + OWN + ' 2>/dev/null || true');
+            check('nginx\'s files as they were, byte for byte', nginxHashes() === hashesBefore && hashesBefore !== '');
+            check('the paths in the panel\'s database as they were (' + pathsBefore + ')', dbPaths() === pathsBefore);
             check('the folder the save made removed', ownBefore || remote('[ -e ' + OWN + ' ] && echo yes || echo no').trim() === 'no');
+            check('the webmail answers with the certificate it had', certBefore !== '' && served(port, before.domain) === certBefore);
         } catch (e) { console.log('  FAILED putting it back: ' + e.message); failures++; }
         await browser.close(); tunnel.kill();
         console.log(failures === 0 ? '\nALL OK' : '\n' + failures + ' FAILED');
