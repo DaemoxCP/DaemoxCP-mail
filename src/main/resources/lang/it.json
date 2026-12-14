@@ -2401,7 +2401,6 @@
   "server.autoresponder.saveFailed": "Non sono riuscito a salvare la risposta automatica.",
   "server.badAction": "Azione non valida.",
   "server.badActionNamed": "Azione non valida: {action}",
-  "server.rcUrlUpdated": "Indirizzo di Roundcube aggiornato.",
   "server.jailNameRequired": "Serve il nome della jail.",
   "server.ipRequired": "Serve un indirizzo IP.",
   "server.unknownLanguage": "Lingua sconosciuta.",
