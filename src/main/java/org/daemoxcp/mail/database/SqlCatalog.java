@@ -469,8 +469,6 @@ public final class SqlCatalog {
     /** MailDatabase.markComponentUninstalled */
     public static final String MAIL_MARK_COMPONENT_UNINSTALLED = "UPDATE installed_components SET status = 'uninstalled' WHERE component_name = ?";
 
-    /** MailDatabase.getInstalledComponentsJson */
-    public static final String MAIL_GET_INSTALLED_COMPONENTS_JSON = "SELECT component_name, version, installed_at FROM installed_components WHERE status = 'installed'";
 
     /** MailDatabase.addDomain */
     public static final String MAIL_ADD_DOMAIN = "INSERT INTO domains (domain, description) VALUES (?, ?)";
@@ -478,8 +476,6 @@ public final class SqlCatalog {
     /** MailDatabase.deleteDomain */
     public static final String MAIL_DELETE_DOMAIN = "DELETE FROM domains WHERE id = ?";
 
-    /** MailDatabase.updateDomainStatus */
-    public static final String MAIL_UPDATE_DOMAIN_STATUS = "UPDATE domains SET active = ? WHERE id = ?";
 
     /** MailDatabase.updateDomainDescription */
     public static final String MAIL_UPDATE_DOMAIN_DESCRIPTION = "UPDATE domains SET description = ? WHERE id = ?";
@@ -565,20 +561,12 @@ public final class SqlCatalog {
     /** MailDatabase.mailboxHasEncryptedPassword */
     public static final String MAIL_MAILBOX_HAS_ENCRYPTED_PASSWORD = "SELECT 1 FROM mailboxes WHERE id = ? AND password_encrypted IS NOT NULL AND password_encrypted <> ''";
 
-    /** MailDatabase.listMailboxesWithEncryptedPassword */
-    public static final String MAIL_LIST_MAILBOXES_WITH_ENCRYPTED_PASSWORD = "SELECT id FROM mailboxes WHERE password_encrypted IS NOT NULL AND password_encrypted <> ''";
 
     /** MailDatabase.listMailboxesWithEncryptedPasswordAndBlob */
     public static final String MAIL_LIST_MAILBOXES_WITH_ENCRYPTED_PASSWORD_AND_BLOB = "SELECT id, password_encrypted FROM mailboxes WHERE password_encrypted IS NOT NULL AND password_encrypted <> ''";
 
-    /** MailDatabase.updateMailboxStatus */
-    public static final String MAIL_UPDATE_MAILBOX_STATUS = "UPDATE mailboxes SET active = ? WHERE id = ?";
 
-    /** MailDatabase.updateMailboxQuota */
-    public static final String MAIL_UPDATE_MAILBOX_QUOTA = "UPDATE mailboxes SET quota_mb = ? WHERE id = ?";
 
-    /** MailDatabase.updateMailboxReceiveEnabled */
-    public static final String MAIL_UPDATE_MAILBOX_RECEIVE_ENABLED = "UPDATE mailboxes SET receive_enabled = ? WHERE id = ?";
 
     /** MailDatabase.updateMailbox */
     public static final String MAIL_UPDATE_MAILBOX = "UPDATE mailboxes SET name = ?, quota_mb = ?, active = ?, receive_enabled = ?,"
@@ -663,21 +651,6 @@ public final class SqlCatalog {
     /** MailDatabase.getAllAliases */
     public static final String MAIL_GET_ALL_ALIASES = "SELECT a.*, d.domain as domain_name FROM aliases a JOIN domains d ON a.domain_id = d.id ORDER BY a.source";
 
-    /** MailDatabase.createAutoLoginToken */
-    public static final String MAIL_CREATE_AUTO_LOGIN_TOKEN = "INSERT INTO roundcube_tokens (token, mailbox_id, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 5 MINUTE))";
-
-    /** MailDatabase.validateAutoLoginToken */
-    public static final String MAIL_VALIDATE_AUTO_LOGIN_TOKEN = "SELECT m.*, d.domain as domain_name FROM mailboxes m\n"
-            + "JOIN roundcube_tokens t ON t.mailbox_id = m.id\n"
-            + "JOIN domains d ON m.domain_id = d.id\n"
-            + "WHERE t.token = ? AND t.expires_at > NOW() AND t.used = FALSE\n";
-
-    /** MailDatabase.validateAutoLoginToken */
-    public static final String MAIL_VALIDATE_AUTO_LOGIN_TOKEN_2 = "UPDATE roundcube_tokens SET used = TRUE WHERE token = ?";
-
-    /** MailDatabase.cleanupExpiredTokens */
-    public static final String MAIL_CLEANUP_EXPIRED_TOKENS = "DELETE FROM roundcube_tokens WHERE expires_at < NOW() OR used = TRUE";
-
     /** MailDatabase.serverVersion */
     public static final String MAIL_SERVER_VERSION = "SELECT VERSION()";
 
@@ -691,12 +664,6 @@ public final class SqlCatalog {
             + "VALUES (?, ?, ?, ?, ?, ?, ?)\n"
             + "ON DUPLICATE KEY UPDATE enabled = ?, subject = ?, body = ?, start_date = ?, end_date = ?, interval_hours = ?\n";
 
-    /** MailDatabase.getActiveAutoResponders */
-    public static final String MAIL_GET_ACTIVE_AUTO_RESPONDERS = "SELECT ar.*, m.email FROM auto_responders ar\n"
-            + "JOIN mailboxes m ON ar.mailbox_id = m.id\n"
-            + "WHERE ar.enabled = TRUE\n"
-            + "AND (ar.start_date IS NULL OR ar.start_date <= CURDATE())\n"
-            + "AND (ar.end_date IS NULL OR ar.end_date >= CURDATE())\n";
 
     /** MailDatabase.getSieveFilters */
     public static final String MAIL_GET_SIEVE_FILTERS = "SELECT sf.*, m.email FROM sieve_filters sf\n"
@@ -771,18 +738,6 @@ public final class SqlCatalog {
             + "WHERE es.stat_date >= DATE_SUB(CURDATE(), INTERVAL ? DAY)\n"
             + "ORDER BY es.stat_date DESC, es.domain_id, es.mailbox_id\n";
 
-    /** MailDatabase.getTodayStats */
-    public static final String MAIL_GET_TODAY_STATS = "SELECT\n"
-            + "    CURDATE() as stat_date,\n"
-            + "    SUM(sent_count) as sent_count,\n"
-            + "    SUM(received_count) as received_count,\n"
-            + "    SUM(spam_count) as spam_count,\n"
-            + "    SUM(virus_count) as virus_count,\n"
-            + "    SUM(bounced_count) as bounced_count,\n"
-            + "    SUM(bytes_sent) as bytes_sent,\n"
-            + "    SUM(bytes_received) as bytes_received\n"
-            + "FROM email_statistics\n"
-            + "WHERE stat_date = CURDATE()\n";
 
     /** MailDatabase.logRspamdTraining */
     public static final String MAIL_LOG_RSPAMD_TRAINING = "INSERT INTO rspamd_training (message_id, trained_as, trained_by) VALUES (?, ?, ?)";
@@ -793,24 +748,9 @@ public final class SqlCatalog {
     /** MailDatabase.logAuditEvent */
     public static final String MAIL_LOG_AUDIT_EVENT = "INSERT INTO audit_log (action, username, ip_address, details) VALUES (?, ?, ?, ?)";
 
-    /** MailDatabase.logAuditEventFull */
-    public static final String MAIL_LOG_AUDIT_EVENT_FULL = "INSERT INTO audit_log (action, username, ip_address, details, user_agent) VALUES (?, ?, ?, ?, ?)";
 
-    /** MailDatabase.getAuditStats */
-    public static final String MAIL_GET_AUDIT_STATS = "SELECT action, COUNT(*) as count\n"
-            + "FROM audit_log\n"
-            + "WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)\n"
-            + "GROUP BY action\n"
-            + "ORDER BY count DESC\n";
 
-    /** MailDatabase.cleanupAuditLog */
-    public static final String MAIL_CLEANUP_AUDIT_LOG = "DELETE FROM audit_log WHERE created_at < DATE_SUB(NOW(), INTERVAL ? DAY)";
 
-    /** MailDatabase.getRecentLoginFailures */
-    public static final String MAIL_GET_RECENT_LOGIN_FAILURES = "SELECT COUNT(*) FROM audit_log\n"
-            + "WHERE action = 'LOGIN_FAILURE'\n"
-            + "AND ip_address = ?\n"
-            + "AND created_at >= DATE_SUB(NOW(), INTERVAL ? MINUTE)\n";
 
     /** AuthStore.assignUserHandles */
     public static final String AUTH_ASSIGN_USER_HANDLES = "SELECT id FROM panel_admin WHERE user_handle IS NULL";
@@ -1055,30 +995,10 @@ public final class SqlCatalog {
     /** MailDatabase.getAliasCount */
     public static final String MAIL_COUNT_ACTIVE_ALIASES = "SELECT COUNT(*) FROM aliases WHERE active = TRUE";
 
-    /** MailDatabase.incrementEmailStat */
-    public static final String MAIL_ADD_STAT_SENT = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, sent_count, bytes_sent)\n"
-            + "VALUES (CURDATE(), ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE sent_count = sent_count + ?, bytes_sent = bytes_sent + ?\n";
 
-    /** MailDatabase.incrementEmailStat */
-    public static final String MAIL_ADD_STAT_RECEIVED = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, received_count, bytes_received)\n"
-            + "VALUES (CURDATE(), ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE received_count = received_count + ?, bytes_received = bytes_received + ?\n";
 
-    /** MailDatabase.incrementEmailStat */
-    public static final String MAIL_ADD_STAT_SPAM = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, spam_count, bytes_received)\n"
-            + "VALUES (CURDATE(), ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE spam_count = spam_count + ?, bytes_received = bytes_received + ?\n";
 
-    /** MailDatabase.incrementEmailStat */
-    public static final String MAIL_ADD_STAT_VIRUS = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, virus_count, bytes_received)\n"
-            + "VALUES (CURDATE(), ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE virus_count = virus_count + ?, bytes_received = bytes_received + ?\n";
 
-    /** MailDatabase.incrementEmailStat */
-    public static final String MAIL_ADD_STAT_BOUNCED = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, bounced_count, bytes_received)\n"
-            + "VALUES (CURDATE(), ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE bounced_count = bounced_count + ?, bytes_received = bytes_received + ?\n";
 
     /** MailDatabase.incrementEmailStatOn: the day of the message (UTC), not the day it is counted on (MailLogStats) */
     public static final String MAIL_ADD_STAT_SENT_ON = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, sent_count, bytes_sent)\n"
@@ -1108,8 +1028,6 @@ public final class SqlCatalog {
     /** MailDatabase.deleteEmailStatsBefore: the counts kept for a defined time (MailLogStats.KEEP_DAYS) */
     public static final String MAIL_DELETE_STATS_BEFORE = "DELETE FROM email_statistics WHERE stat_date < ?";
 
-    /** MailDatabase.getAuditLog: an empty filter (NULL) takes everything, instead of composing the WHERE */
-    public static final String MAIL_GET_AUDIT_LOG = "SELECT * FROM audit_log WHERE (? IS NULL OR action = ?) AND (? IS NULL OR username = ?) AND (? IS NULL OR ip_address = ?) ORDER BY created_at DESC LIMIT ?";
 
     /**
      * AuthStore: the columns of an administrator. A fragment, not a statement: private, the guard does not accept it on
@@ -1437,9 +1355,6 @@ public final class SqlCatalog {
 
     /** WebDbAccess */
     public static final String WEB_DB_GRANT_ROUTINES_TRAINING = "GRANT SELECT ON rspamd_training TO 'daemoxcp_mail_routines'@'localhost'";
-
-    /** WebDbAccess */
-    public static final String WEB_DB_GRANT_ROUTINES_WEBMAIL_TOKENS = "GRANT INSERT ON roundcube_tokens TO 'daemoxcp_mail_routines'@'localhost'";
 
     /**
      * WebDbAccess: the procedures of the panel's database, with their comment (the fingerprint of the text) and who
@@ -2409,27 +2324,6 @@ public final class SqlCatalog {
     /** WebDbAccess */
     public static final String WEB_GRANT_ADD_ALIAS = "GRANT EXECUTE ON PROCEDURE add_alias" + WEB_TO;
 
-    /**
-     * MAIL_CREATE_AUTO_LOGIN_TOKEN in the web part, with mailboxes.manage: the login token for the webmail of
-     * a mailbox.
-     */
-    public static final String WEB_CALL_CREATE_WEBMAIL_TOKEN = "CALL create_webmail_token(?, ?, ?)";
-
-    /** WebDbAccess: the procedure of WEB_CALL_CREATE_WEBMAIL_TOKEN. */
-    public static final String WEB_CREATE_CREATE_WEBMAIL_TOKEN = WEB_CREATE + "create_webmail_token(" + WEB_SESSION
-            + ", IN p_token VARCHAR(64), IN p_mailbox_id INT)" + WEB_BEGIN
-            + "    DECLARE v_admin INT;\n"
-            + "    CALL web_session_admin(p_session, 'mailboxes.manage', v_admin);\n"
-            + "    INSERT INTO roundcube_tokens (token, mailbox_id, expires_at) VALUES (p_token, p_mailbox_id, DATE_ADD(NOW(), INTERVAL 5 MINUTE));\n"
-            + "    SELECT ROW_COUNT() AS affected;\n"
-            + "END";
-
-    /** WebDbAccess */
-    public static final String WEB_DROP_CREATE_WEBMAIL_TOKEN = "DROP PROCEDURE IF EXISTS create_webmail_token";
-
-    /** WebDbAccess */
-    public static final String WEB_GRANT_CREATE_WEBMAIL_TOKEN = "GRANT EXECUTE ON PROCEDURE create_webmail_token" + WEB_TO;
-
     /** MAIL_GET_EMAIL_STATISTICS in the web part, with mail.view: the statistics of the last few days. */
     public static final String WEB_CALL_LIST_EMAIL_STATISTICS = "CALL list_email_statistics(?, ?)";
 
@@ -2477,6 +2371,23 @@ public final class SqlCatalog {
 
     /** WebDbAccess: see WEB_DROP_RETIRED_GET_MAILBOX_VAULT_COPY. */
     public static final String WEB_DROP_RETIRED_GET_MAILBOX_PASSWORD_HASH = "DROP PROCEDURE IF EXISTS get_mailbox_password_hash";
+
+    /**
+     * WebDbAccess: see WEB_DROP_RETIRED_GET_MAILBOX_VAULT_COPY. The webmail's sign-in token (/api/webmail, until
+     * 14/12/2026): no page asked for it, and nothing ever read the token back.
+     */
+    public static final String WEB_DROP_RETIRED_CREATE_WEBMAIL_TOKEN = "DROP PROCEDURE IF EXISTS create_webmail_token";
+
+    /**
+     * WebDbAccess: the privileges the procedures' owner still has on roundcube_tokens, which it wrote for
+     * create_webmail_token. A table's privileges outlive what used them, and a GRANT no longer made does not take them
+     * back.
+     */
+    public static final String WEB_DB_ROUTINES_TOKENS_PRIVILEGES = "SELECT COUNT(*) FROM mysql.tables_priv WHERE Db = DATABASE()"
+            + " AND User = 'daemoxcp_mail_routines' AND Host = 'localhost' AND Table_name = 'roundcube_tokens'";
+
+    /** WebDbAccess: see WEB_DB_ROUTINES_TOKENS_PRIVILEGES. */
+    public static final String WEB_DB_REVOKE_ROUTINES_TOKENS = "REVOKE ALL PRIVILEGES ON roundcube_tokens FROM 'daemoxcp_mail_routines'@'localhost'";
 
     // =============== MysqlRename: the database and the users under the DaemoxCP Mail name (2026-11-17) ===============
     // In SQL an identifier is not a parameter: the users' previous names are here, in the text of the statements, and
