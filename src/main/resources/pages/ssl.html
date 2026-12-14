@@ -433,8 +433,8 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                             <label class="form-label" for="manualCert">{{t:ssl.certField}}</label>
                             <textarea class="form-control font-monospace" id="manualCert" rows="8" placeholder="-----BEGIN CERTIFICATE-----
 ...
------END CERTIFICATE-----" required></textarea>
-                            <div class="form-text">{{t:ssl.certFieldHint}}</div>
+-----END CERTIFICATE-----" required aria-describedby="manualCertHelp"></textarea>
+                            <div class="form-text" id="manualCertHelp">{{t:ssl.certFieldHint}}</div>
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="manualKey">{{t:ssl.keyField}}</label>
