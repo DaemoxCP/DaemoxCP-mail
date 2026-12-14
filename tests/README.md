@@ -587,13 +587,15 @@ deleted it as root, 7 failed. Planted (no route check): 4 red.
 is. The page's own code draws the rows from answers made up in the browser (nothing asked of the server, nothing
 changed on it), the function is swapped for one that writes down what it got, and the button is clicked: the
 Cloudflare account on /dns, its label O'Brien \' "x" <b>&amp;, and a DKIM record left in the zone, its id and its
-selector with apostrophes and backslashes. ACTION_RESULT
+selector with apostrophes and backslashes. With the code before: 4 FAILED (the page refused both actions, so neither
+function got anything, and the button's name did not have the label as it is).
 
 `page-names-browser-test.js` (Playwright and Node, VM): on every page of the menu, signed in, the names the page's own
 scripts call (inline and the panel's files, not the vendor's libraries) and declare nowhere are looked up in the
 loaded page; one that is not there fails, and so does a page whose scripts were not read. A page that "loads" says
 nothing: Home's call of an escapeHtml it does not define was swallowed by a catch, and its line for the webmail's name
-never came. Planted (escapeHtml back on Home): red, on Home only.
+never came. With main before the webmail key change: 2 FAILED (Home and Settings, escapeHtml). Planted (escapeHtml
+back on Home): red, on Home only.
 
 `webmail-key-browser-test.js` (Playwright and Node, VM): the webmail's private key stays on the server.
 `/api/roundcube-domain`, which Home asks at every visit, has the certificate and the chain and only whether a key is
