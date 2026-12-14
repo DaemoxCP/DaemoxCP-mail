@@ -2177,8 +2177,9 @@ scripts. It touches real owners and creates the `roundcube` user: **as root, on 
 **RoundcubeShellValuesTest** (VM: curl, keytool) — what the webmail gives the root part's commands. The stylesheet
 check of the Updates page (`RoundcubeDiagnostics.testCssAsset`) reads the webmail's page, written by Roundcube's PHP,
 and asks for its first stylesheet: a small HTTPS server of the test plays the webmail, with a certificate keytool makes
-for it. A stylesheet it serves gives "200 text/css"; a link holding `';touch`, `$( )` or backticks is asked for as it is
-and runs nothing (on the sources before 14/12/2026 the three commands ran as root). Then the webmail's database user,
+for it. A stylesheet it serves gives "200 text/css"; a link to another address (or without https) is not asked for, and
+the answer names it: root does not fetch whatever address the page names; a link holding `';touch`, `$( )` or backticks
+is asked for as it is and runs nothing (on the sources before 14/12/2026 the three commands ran as root). Then the webmail's database user,
 database and host, which go into mysqldump's command text: plain names pass, a semicolon, `$( )`, a space or nothing
 do not (`RoundcubeUpdate.dsnRefusal`, asked by the real copy and now by the preflight's test copy too).
 

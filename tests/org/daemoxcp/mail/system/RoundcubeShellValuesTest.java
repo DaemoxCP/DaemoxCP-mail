@@ -24,8 +24,8 @@ import org.json.JSONObject;
  * argument of its own.
  *
  * <p>A small HTTPS server of the test, on 127.0.0.1 with a certificate made for it by keytool, plays the webmail: first a
- * page whose link is a stylesheet it serves (the check says yes, with the code and type curl saw), then a page whose
- * link holds a command. Only testCssAsset is used, so the test runs the same on the sources before: there the link's
+ * page whose link is a stylesheet it serves (the check says yes, with the code and type curl saw), then links to other
+ * addresses (not asked for: root does not fetch whatever address the page names), then links that hold a command. Only testCssAsset is used, so the test runs the same on the sources before: there the link's
  * command runs.
  *
  * <p>The webmail's database user, database and host go into mysqldump's command text. The real copy (rcDump) checked them,
@@ -44,6 +44,7 @@ public class RoundcubeShellValuesTest {
     }
 
     static volatile String page = "";
+    static final java.util.concurrent.atomic.AtomicInteger cssAsked = new java.util.concurrent.atomic.AtomicInteger();
 
     static JSONObject dsn(String user, String db, String host) {
         return new JSONObject().put("ok", true).put("user", user).put("db", db).put("host", host).put("pass", "x");
@@ -71,6 +72,7 @@ public class RoundcubeShellValuesTest {
         server.createContext("/", ex -> {
             String path = ex.getRequestURI().getRawPath();
             boolean css = path.endsWith(".css");
+            if (css) cssAsked.incrementAndGet();
             byte[] body = (css ? "body{}" : page).getBytes(StandardCharsets.UTF_8);
             ex.getResponseHeaders().set("Content-Type", css ? "text/css" : "text/html; charset=utf-8");
             ex.sendResponseHeaders(200, body.length);
@@ -88,8 +90,23 @@ public class RoundcubeShellValuesTest {
             check("yes: " + good.optString("answer"), good.optBoolean("ok") && good.optString("answer").equals("200 text/css")
                     && good.optString("url").equals("https://css.bench.test:" + port + "/skins/elastic/styles.css?s=1"));
             check("the answer's headers came from the server", good.optString("headers").startsWith("HTTP/1.1 200"));
+            page = "<html><head><link rel=\"stylesheet\" href=\"https://css.bench.test:" + port + "/skins/b.css\"></head></html>";
+            JSONObject whole = (JSONObject) test.invoke(null, "css.bench.test", port);
+            check("a whole link to the webmail's own address: yes too", whole.optBoolean("ok"));
 
-            System.out.println("\n== 2. A link that holds a command");
+            System.out.println("\n== 2. A link to another address is not asked for");
+            int before = cssAsked.get();
+            // Another address that answers: the test's server itself, by its number
+            page = "<html><head><link rel=\"stylesheet\" href=\"https://127.0.0.1:" + port + "/x.css\"></head></html>";
+            JSONObject other = (JSONObject) test.invoke(null, "css.bench.test", port);
+            check("no, with the address in the answer: " + other.optString("error"), !other.optBoolean("ok")
+                    && other.optString("error").contains("https://127.0.0.1:" + port + "/x.css"));
+            page = "<html><head><link rel=\"stylesheet\" href=\"http://css.bench.test:" + port + "/y.css\"></head></html>";
+            JSONObject plain = (JSONObject) test.invoke(null, "css.bench.test", port);
+            check("nor the webmail's name without https", !plain.optBoolean("ok") && !plain.optString("error").isEmpty());
+            check("and curl asked for neither (" + (cssAsked.get() - before) + " requests)", cssAsked.get() == before);
+
+            System.out.println("\n== 3. A link that holds a command");
             String[] links = { "a.css';touch " + mark + "-1;'", "b.css'$(touch " + mark + "-2)'", "c.css'`touch " + mark + "-3`'" };
             for (int i = 0; i < links.length; i++) {
                 page = "<html><head><link rel=\"stylesheet\" href=\"" + links[i] + "\"></head></html>";
@@ -105,7 +122,7 @@ public class RoundcubeShellValuesTest {
             Files.deleteIfExists(dir);
         }
 
-        System.out.println("\n== 3. The webmail's database names");
+        System.out.println("\n== 4. The webmail's database names");
         check("plain names, with a port, go", RoundcubeUpdate.dsnRefusal(dsn("roundcube", "roundcube", "localhost:3306")) == null);
         check("a semicolon in the user does not", RoundcubeUpdate.dsnRefusal(dsn("rc;id", "roundcube", "localhost")) != null);
         check("$( ) in the host does not", RoundcubeUpdate.dsnRefusal(dsn("roundcube", "roundcube", "h$(id)")) != null);
