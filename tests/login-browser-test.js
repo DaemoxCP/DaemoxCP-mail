@@ -70,7 +70,8 @@ function startServer() {
     const javaArgs = PROPS.concat(['-cp', (process.env.TESTS_CLASSES || path.join(root, 'tests')) + ':' + JAR,
         'org.daemoxcp.mail.webserver.LoginE2EServer', String(PORT)]);
     const server = REMOTE
-        ? spawn('ssh', SSH.concat([REMOTE, 'cd ' + q(dir) + ' && exec java ' + javaArgs.map(q).join(' ')]), { stdio: ['ignore', 'ignore', 'pipe'] })
+        // The shell writes its PID and becomes java (exec): the PID is the server's, to stop it by that number alone.
+        ? spawn('ssh', SSH.concat([REMOTE, 'cd ' + q(dir) + ' && echo $$ > server.pid && exec java ' + javaArgs.map(q).join(' ')]), { stdio: ['ignore', 'ignore', 'pipe'] })
         : spawn('java', javaArgs, { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
     let log = '';
     return new Promise((resolve, reject) => {
@@ -340,8 +341,9 @@ async function shot(page, name) {
     } finally {
         await browser.close();
         server.kill();
-        // Closing ssh does not stop the server on the other side.
-        if (REMOTE) { try { remote('pkill -f ' + q('LoginE2EServer ' + PORT) + ' || true'); } catch (e) { } }
+        // Closing ssh does not stop the server on the other side: it is stopped by its PID, never by a name that
+        // another process may have too.
+        if (REMOTE) { try { remote('kill $(cat ' + q(path.join(dir, 'server.pid')) + ') 2>/dev/null || true'); } catch (e) { } }
     }
     console.log(failures === 0 ? '\nAll checks passed.' : '\nFailed checks: ' + failures);
     process.exit(failures === 0 ? 0 : 1);
