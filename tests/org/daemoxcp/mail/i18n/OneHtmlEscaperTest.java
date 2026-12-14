@@ -19,6 +19,10 @@ import java.util.stream.Stream;
  * names. And escHtml itself, in I18n's T_FUNCTIONS, by its text: the five characters, the ampersand first, null and
  * undefined as no text.
  *
+ * <p>A value given to an action goes in a data- attribute, read with this.dataset: inside a string of the action's text,
+ * data-on-click="f('...')", HTML escaping turns back into an apostrophe before the action is read (the string ends
+ * there), and escaping by hand for the string is undone by a backslash in the value. Nine places did it on 14/12/2026.
+ *
  * <p>The Java side had three as well: I18n.escapeHtml, SSLMailServer.escapeHtmlSimple and SecurityUtils.escapeHtml
  * (which nothing called, and which gave null back for null). Read in src/main/java: no escaping by hand outside I18n
  * (the XML of the Apple profile and of autoconfig, with &amp;apos;, is XML and stays). And I18n.escapeHtml is run.
@@ -42,6 +46,13 @@ public class OneHtmlEscaperTest {
             + "|escapeHtmlCav|escapeHtmlPermaban|paliasEscape|escCf|escSslCf|escapePathHtml|updEsc|homeEsc|adEsc|escDom"
             + "|escMbx|escSieve|paEsc|acEsc|stsEsc|repEsc|escAl|escLog|escSearch)\\s*\\(");
 
+    /**
+     * A value put inside a string of an action's text, data-on-click="f('...')": written as \'' + or ('" + in the
+     * script that builds it. The attribute is HTML, read back before the action is: escaped for HTML, an apostrophe in
+     * the value ends the string; escaped by hand for the string, a backslash in it undoes the escape.
+     */
+    static final Pattern QUOTED_ARGUMENT = Pattern.compile("\\\\''\\s*\\+|\\('\"\\s*\\+");
+
     public static void main(String[] args) throws Exception {
         Path pages = Path.of("src/main/resources/pages");
         List<Path> files = new ArrayList<>();
@@ -60,6 +71,14 @@ public class OneHtmlEscaperTest {
         }
         check("no page escapes HTML with a function of its own" + (own.isEmpty() ? "" : ": " + own), own.isEmpty());
         check("no page calls an escaper that is gone" + (old.isEmpty() ? "" : ": " + old), old.isEmpty());
+        List<String> quoted = new ArrayList<>();
+        for (Path f : files) {
+            String text = Files.readString(f);
+            Matcher m = QUOTED_ARGUMENT.matcher(text);
+            while (m.find()) quoted.add(f.getFileName() + ":" + line(text, m.start()));
+        }
+        check("no action gets a value inside a string of its text (a data- attribute and this.dataset)"
+                + (quoted.isEmpty() ? "" : ": " + quoted), quoted.isEmpty());
 
         System.out.println("\n== escHtml, the one every page has ==");
         String i18n = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/i18n/I18n.java"));

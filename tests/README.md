@@ -583,6 +583,12 @@ test's `.html` file, `/homeanything` and `/home/../setup` 404, `/home` the home 
 state, `?action=stats` still answers. On the jar before 14/12/2026: the test's file was shown, `delete_quarantine`
 deleted it as root, 7 failed. Planted (no route check): 4 red.
 
+`action-values-browser-test.js` (Playwright and Node, VM): a value given to a page action reaches its function as it
+is. The page's own code draws the rows from answers made up in the browser (nothing asked of the server, nothing
+changed on it), the function is swapped for one that writes down what it got, and the button is clicked: the
+Cloudflare account on /dns, its label O'Brien \' "x" <b>&amp;, and a DKIM record left in the zone, its id and its
+selector with apostrophes and backslashes. ACTION_RESULT
+
 `page-names-browser-test.js` (Playwright and Node, VM): on every page of the menu, signed in, the names the page's own
 scripts call (inline and the panel's files, not the vendor's libraries) and declare nowhere are looked up in the
 loaded page; one that is not there fails, and so does a page whose scripts were not read. A page that "loads" says
@@ -1684,15 +1690,18 @@ they find four comments, among them PackagePlan's «utilita'» heading.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.EnglishCodeCommentsTest
 
-**OneHtmlEscaperTest** — one HTML escaping function on each side. The pages: escHtml, the one I18n gives every page
-with t(). On 14/12/2026 there were 27 helpers of the pages' own under 24 names, most without the quotes (a value in an
-attribute could close it), and Home and the Settings card called escapeHtml, which their pages do not define. Read in
-src/main/resources/pages (every .js and .html, at least 100 files): no function that escapes by itself (a text node
-read back as innerHTML, "&amp;" put by hand), none of the old names called; and escHtml's text: the five characters,
-the ampersand first, null and undefined as no text. The Java: I18n.escapeHtml only (SSLMailServer and SecurityUtils
-had their own; the XML of the Apple profile and of autoconfig stays), run on the five characters and on null.
-Falsified with the code before: 4 FAILED; five faults planted one at a time (a page's own helper, an old name called,
-"&amp;" by hand in a page, escHtml without the quote, a Java escape by hand): each red.
+**OneHtmlEscaperTest** — one HTML escaping function on each side, and no value inside an action's string. The pages:
+escHtml, the one I18n gives every page with t(). On 14/12/2026 there were 27 helpers of the pages' own under 24 names,
+most without the quotes (a value in an attribute could close it), and Home and the Settings card called escapeHtml,
+which their pages do not define. Read in src/main/resources/pages (every .js and .html, at least 100 files): no
+function that escapes by itself (a text node read back as innerHTML, "&amp;" put by hand), none of the old names
+called, no value put inside a string of an action's text (data-on-click="f('...')": the attribute is read back before
+the action, so HTML escaping gives the apostrophe back and a backslash undoes an escape by hand; a data- attribute and
+this.dataset instead); and escHtml's text: the five characters, the ampersand first, null and undefined as no text.
+The Java: I18n.escapeHtml only (SSLMailServer and SecurityUtils had their own; the XML of the Apple profile and of
+autoconfig stays), run on the five characters and on null. Falsified with the code before: 5 FAILED; six faults
+planted one at a time (a page's own helper, an old name called, "&amp;" by hand in a page, a value in an action's
+string, escHtml without the quote, a Java escape by hand): each red.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.OneHtmlEscaperTest
 
