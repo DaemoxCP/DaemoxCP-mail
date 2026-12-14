@@ -1684,12 +1684,15 @@ they find four comments, among them PackagePlan's «utilita'» heading.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.EnglishCodeCommentsTest
 
-**OneHtmlEscaperTest** — the pages escape text for HTML with one function, escHtml, the one I18n gives every page with
-t(). On 14/12/2026 there were 27 helpers of the pages' own under 24 names, most without the quotes (a value in an
+**OneHtmlEscaperTest** — one HTML escaping function on each side. The pages: escHtml, the one I18n gives every page
+with t(). On 14/12/2026 there were 27 helpers of the pages' own under 24 names, most without the quotes (a value in an
 attribute could close it), and Home and the Settings card called escapeHtml, which their pages do not define. Read in
 src/main/resources/pages (every .js and .html, at least 100 files): no function that escapes by itself (a text node
 read back as innerHTML, "&amp;" put by hand), none of the old names called; and escHtml's text: the five characters,
-the ampersand first, null and undefined as no text. Falsified with main before the change: 2 FAILED.
+the ampersand first, null and undefined as no text. The Java: I18n.escapeHtml only (SSLMailServer and SecurityUtils
+had their own; the XML of the Apple profile and of autoconfig stays), run on the five characters and on null.
+Falsified with the code before: 4 FAILED; five faults planted one at a time (a page's own helper, an old name called,
+"&amp;" by hand in a page, escHtml without the quote, a Java escape by hand): each red.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.OneHtmlEscaperTest
 

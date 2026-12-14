@@ -19,6 +19,10 @@ import java.util.stream.Stream;
  * names. And escHtml itself, in I18n's T_FUNCTIONS, by its text: the five characters, the ampersand first, null and
  * undefined as no text.
  *
+ * <p>The Java side had three as well: I18n.escapeHtml, SSLMailServer.escapeHtmlSimple and SecurityUtils.escapeHtml
+ * (which nothing called, and which gave null back for null). Read in src/main/java: no escaping by hand outside I18n
+ * (the XML of the Apple profile and of autoconfig, with &amp;apos;, is XML and stays). And I18n.escapeHtml is run.
+ *
  * <p>Anywhere (it only reads files), from the project root:
  *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.OneHtmlEscaperTest
  */
@@ -67,6 +71,30 @@ public class OneHtmlEscaperTest {
             check(c[0] + " becomes " + c[1], body.contains(c[1]));
         check("the ampersand first (or the others would be escaped twice)",
                 body.indexOf("&amp;") >= 0 && body.indexOf("&amp;") < body.indexOf("&lt;"));
+
+        System.out.println("\n== The Java side ==");
+        List<Path> javas = new ArrayList<>();
+        try (Stream<Path> s = Files.walk(Path.of("src/main/java"))) {
+            s.filter(p -> p.toString().endsWith(".java")).sorted().forEach(javas::add);
+        }
+        check("at least 250 Java files read", javas.size() >= 250);
+        Pattern byHand = Pattern.compile("replace\\(\"&\",\\s*\"&amp;\"\\)|append\\(\"&amp;\"\\)");
+        List<String> java = new ArrayList<>();
+        for (Path f : javas) {
+            if (f.endsWith(Path.of("i18n", "I18n.java"))) continue;
+            String text = Files.readString(f);
+            Matcher m = byHand.matcher(text);
+            while (m.find()) {
+                String after = text.substring(m.start(), Math.min(text.length(), m.start() + 300));
+                if (!after.contains("&apos;")) java.add(f.getFileName() + ":" + line(text, m.start()));
+            }
+        }
+        check("no Java escapes HTML by hand outside I18n" + (java.isEmpty() ? "" : ": " + java), java.isEmpty());
+        check("I18n.escapeHtml: the five characters", I18n.escapeHtml("a&b<c>d\"e'f").equals("a&amp;b&lt;c&gt;d&quot;e&#39;f"));
+        String noText;
+        try { noText = I18n.escapeHtml(null); } catch (RuntimeException e) { noText = e.toString(); }
+        check("I18n.escapeHtml: null is no text (" + noText + ")", "".equals(noText));
+        check("I18n.escapeHtml: \"&amp;\" escaped again, once", I18n.escapeHtml("&amp;").equals("&amp;amp;"));
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
