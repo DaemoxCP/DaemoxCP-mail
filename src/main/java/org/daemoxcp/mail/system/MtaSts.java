@@ -168,7 +168,7 @@ public class MtaSts {
 
         JSONArray domains = new JSONArray();
         try {
-            for (var d : Main.mailDatabase.getDomains()) {
+            for (var d : Main.mailDatabase.domainStore.getDomains()) {
                 JSONObject j = new JSONObject().put("domain", d.domain)
                         .put("webName", "mta-sts." + d.domain)
                         .put("txtName", "_mta-sts." + d.domain);
@@ -293,7 +293,7 @@ public class MtaSts {
     /** The managed domains, for the interface. */
     public static List<String> domains() {
         List<String> l = new ArrayList<>();
-        try { for (var d : Main.mailDatabase.getDomains()) l.add(d.domain); } catch (Exception ignore) {}
+        try { for (var d : Main.mailDatabase.domainStore.getDomains()) l.add(d.domain); } catch (Exception ignore) {}
         return l;
     }
 }

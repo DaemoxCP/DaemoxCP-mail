@@ -133,8 +133,8 @@ public class MailDbUsersMysqlTest {
         db.setCredentials(System.getProperty("mysql.user", "daemoxcp_mail"), System.getProperty("mysql.password", ""));
         db.setConnection("127.0.0.1", Integer.parseInt(port), database);
         check("connected to MySQL as the panel user", db.connect());
-        db.createSchema();
-        db.ensureColumnUpgrades();
+        db.schema.createSchema();
+        db.schema.ensureColumnUpgrades();
 
         try (Connection root = as("root", "")) {
             dropUsers(root);

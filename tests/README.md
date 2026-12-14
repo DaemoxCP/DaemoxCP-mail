@@ -385,7 +385,8 @@ reviewed, no request, lower, the same, a strange answer: unchanged). Falsified w
 the database with DataCrypto (AES-256-GCM, a random nonce each time) and read back the same; a token in clear, written
 before the migration, read as it is; a sealed value that does not decrypt gives "", never the sealed text; the boot
 migration seals the tokens in clear row by row, only where the row still has the value read (a row changed meanwhile
-stays, PARTIAL), and a second start has nothing to do; MailDatabase seals on every write and opens on the one read.
+stays, PARTIAL), and a second start has nothing to do; the database package (CloudflareAccountStore, and MailSchema
+for the legacy token) seals on every write and opens on the one read.
 
 `SafeOwnershipTest` (as root on the VM, from the project root): root giving a folder to a user without giving it
 other people's files (finding 252). On FreeBSD anyone can hard-link another user's file on the same file system, and

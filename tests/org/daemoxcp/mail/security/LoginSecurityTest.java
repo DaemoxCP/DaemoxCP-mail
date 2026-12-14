@@ -128,7 +128,7 @@ public class LoginSecurityTest {
             p.setBytes(2, oldKey.thingsKey());
             p.executeUpdate();
         }
-        db.createSchema();
+        db.schema.createSchema();
         AuthStore.migrate();
         AuthStore.migrate();      // twice: every step checks first
 

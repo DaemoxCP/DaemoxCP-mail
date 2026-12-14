@@ -153,12 +153,12 @@ public class SieveRulesNotWrittenTest {
         db.setConnection("127.0.0.1", Integer.parseInt(port), System.getProperty("mysql.database", "daemoxcp_mail_test"));
         check("connected to MySQL", db.connect());
         TestSessions.auditLogTo(db, dir.resolve("audit.log"));
-        db.ensureMailboxPasswordVaultColumns();
-        MailDatabase.Domain dom = db.getDomainByName(DOMAIN);
-        int domainId = dom != null ? dom.id : db.addDomain(DOMAIN, "test");
+        db.schema.ensureMailboxPasswordVaultColumns();
+        MailDatabase.Domain dom = db.domainStore.getDomainByName(DOMAIN);
+        int domainId = dom != null ? dom.id : db.domainStore.addDomain(DOMAIN, "test");
         String boxAddress = "box@" + DOMAIN;
-        MailDatabase.Mailbox old = db.getMailboxByEmail(boxAddress);
-        int box = old != null ? old.id : db.addMailbox(domainId, boxAddress, "A-long-test-password-42", "Box", 100);
+        MailDatabase.Mailbox old = db.mailboxStore.getMailboxByEmail(boxAddress);
+        int box = old != null ? old.id : db.mailboxStore.addMailbox(domainId, boxAddress, "A-long-test-password-42", "Box", 100);
         for (MailDatabase.ForwardingRule r : db.getForwardingRules(box)) db.deleteForwardingRule(r.id);
         for (MailDatabase.SieveFilter f : db.getSieveFilters(box)) db.deleteSieveFilter(f.id);
 
@@ -318,9 +318,9 @@ public class SieveRulesNotWrittenTest {
         String refusedAddress = "kept-filters@" + DOMAIN, acceptedAddress = "cleared-filters@" + DOMAIN, plainAddress = "plain@" + DOMAIN;
         try {
             for (String a : new String[]{refusedAddress, acceptedAddress, plainAddress}) {
-                MailDatabase.Mailbox m = db.getMailboxByEmail(a);
-                if (m != null) db.deleteMailbox(m.id);
-                if (db.getAliases(domainId).stream().noneMatch(x -> x.source.equals(a))) db.addAlias(domainId, a, "box@" + DOMAIN);
+                MailDatabase.Mailbox m = db.mailboxStore.getMailboxByEmail(a);
+                if (m != null) db.mailboxStore.deleteMailbox(m.id);
+                if (db.aliasStore.getAliases(domainId).stream().noneMatch(x -> x.source.equals(a))) db.aliasStore.addAlias(domainId, a, "box@" + DOMAIN);
             }
             for (String a : new String[]{refusedAddress, acceptedAddress}) {
                 Path rules = Files.createDirectories(dir.resolve("sieve").resolve(DOMAIN).resolve(a.substring(0, a.indexOf('@'))));
@@ -336,7 +336,7 @@ public class SieveRulesNotWrittenTest {
                     && r1.optBoolean("saved") && r1.optString("error").equals(expected) && r1.optInt("id") > 0);
             check("the generator got the new mailbox, with rules without the old ones", wrote(gen, n, refusedAddress, "require")
                     && !gen.last()[1].contains("INBOX.Old"));
-            check("the mailbox is in the database all the same", db.getMailboxByEmail(refusedAddress) != null);
+            check("the mailbox is in the database all the same", db.mailboxStore.getMailboxByEmail(refusedAddress) != null);
 
             gen.accept = true;
             n = gen.calls.size();
@@ -352,8 +352,8 @@ public class SieveRulesNotWrittenTest {
             check("the generator was not called", gen.calls.size() == n);
         } finally {
             for (String a : new String[]{refusedAddress, acceptedAddress, plainAddress}) {
-                MailDatabase.Mailbox m = db.getMailboxByEmail(a);
-                if (m != null) db.deleteMailbox(m.id);
+                MailDatabase.Mailbox m = db.mailboxStore.getMailboxByEmail(a);
+                if (m != null) db.mailboxStore.deleteMailbox(m.id);
             }
             vmail.set(null, vmailBefore);
             sieve.set(null, sieveBefore);

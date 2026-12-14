@@ -1,0 +1,41 @@
+# CLASS-SPLIT.md stage 4d: MailDatabase by what each part keeps, with tools/JavaSplit.java in mode owner.
+# MailDatabase holds the connection (its fields are its state); each store is made with it and holds it in "db".
+# The connection, the database and the panel's user made at install and the reset that empties it, the
+# administrators' theme and language, the settings, the components, the counts, the audit log, the model classes and
+# the mailbox's rules stay: SieveGenerator reads the rules through a MailDatabase it is given, and two tests give it
+# one of their own that overrides those reads.
+class   org.daemoxcp.mail.database.MailDatabase
+mode    owner
+owner   db
+stage   4d
+
+group   org.daemoxcp.mail.database.DomainStore addDomain deleteDomain updateDomainDescription getDomain getDomainByName getDomainNames getDomains
+field   domainStore
+doc     The mail domains: added, described, removed and read.
+
+group   org.daemoxcp.mail.database.DkimStore setDkim setDkimPending setDkimRotationState promotePendingToActive setDkimPendingCloudflareIds clearDkimPending clearDkimPrevious setDkimRotationInterval markDkimRotationActivated clearDkimLastRotation getDomainsWithRotationSchedule getDomainsInRotation logDkimRotationEvent findSelectorDeactivationTime getDkimRotationHistory
+field   dkimStore
+doc     The domains' DKIM keys: the active one, the pending one of a rotation with its DNS record, the rotation's
+doc     schedule and state, and its history.
+
+group   org.daemoxcp.mail.database.MailboxStore addMailbox deleteMailbox updateMailboxPassword mailboxPasswordMatches fillMissingVaultCopy repairPlaintextMailboxPasswords getMailboxPasswordEncrypted mailboxHasEncryptedPassword listMailboxesWithEncryptedPasswordAndBlob setMailboxEncryptedPasswordOnly updateMailbox setMailboxCleanup getMailbox getMailboxByEmail getMailboxById getMailboxes getAllMailboxes
+field   mailboxStore
+doc     The mailboxes: added, changed and removed, their password's hash and its copy in the vault, the automatic
+doc     emptying of their folders, and read.
+
+group   org.daemoxcp.mail.database.AliasStore transformAliasToMailbox transformMailboxToAlias getAliasesBySource getAliasesByDestination addAlias deleteAlias updateAliasDestination getAliasById updateAliasStatus getAliases getAllAliases
+field   aliasStore
+doc     The aliases, and an address turned from alias into mailbox and back.
+
+group   org.daemoxcp.mail.database.CloudflareAccountStore addCloudflareAccount updateCloudflareAccount updateCloudflareAccountToken deleteCloudflareAccount getCloudflareAccount listCloudflareAccounts getCloudflareAccountForDomain cloudflareStoredTokens replaceCloudflareStoredToken assignCloudflareAccountToDomain
+field   cloudflareStore
+doc     The Cloudflare accounts, their tokens sealed in the database, and the account of each domain.
+
+group   org.daemoxcp.mail.database.TrafficStore getRateLimits saveRateLimit deleteRateLimit getEmailStatistics incrementEmailStatOn deleteEmailStatsBefore logRspamdTraining getTrainingCount
+field   trafficStore
+doc     What the mail traffic leaves in the database: the sending limits, the daily counts and Rspamd's training.
+
+group   org.daemoxcp.mail.database.MailSchema createSchema createAuthTables ensurePasswordlessSchema columnType ensureColumnUpgrades ensureLanguageColumn ensureDkimRotationColumns ensureCloudflareAccountsSchema ensureDkimRotationHistoryTable ensureThemeColumn ensureMailboxCleanupColumns ensureMailboxPasswordVaultColumns ensureMailboxReceiveEnabledColumn
+field   schema
+doc     The panel's tables: made at install, and the columns and tables a database of before lacks, added at every
+doc     start.

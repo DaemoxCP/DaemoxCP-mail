@@ -371,7 +371,7 @@ public class MtaStsSetup {
      * touched anything.
      */
     private static List<MailDatabase.Domain> domainsToTouch(String domainOnly) throws Exception {
-        return filter(Main.mailDatabase.getDomains(), domainOnly);
+        return filter(Main.mailDatabase.domainStore.getDomains(), domainOnly);
     }
 
     /**
@@ -726,7 +726,7 @@ public class MtaStsSetup {
 
     private static List<String> domains() {
         List<String> l = new ArrayList<>();
-        try { for (var d : Main.mailDatabase.getDomains()) l.add(d.domain); } catch (Exception ignore) {}
+        try { for (var d : Main.mailDatabase.domainStore.getDomains()) l.add(d.domain); } catch (Exception ignore) {}
         return l;
     }
 
@@ -755,7 +755,7 @@ public class MtaStsSetup {
             AcmeManager acme = new AcmeManager(Main.mailDatabase);
             var certAcct = acme.certificateAccount(MtaSts.mailHost());
             if (certAcct == null) return outside;
-            for (var d : Main.mailDatabase.getDomains()) {
+            for (var d : Main.mailDatabase.domainStore.getDomains()) {
                 var a = acme.accountOf(d.id);
                 if (a == null || a.id != certAcct.id) outside.add(d.domain);
             }
@@ -824,7 +824,7 @@ public class MtaStsSetup {
         List<MailDatabase.Domain> domains;
         try {
             cf = new CloudflareManager(Main.mailDatabase);
-            domains = Main.mailDatabase.getDomains();
+            domains = Main.mailDatabase.domainStore.getDomains();
         } catch (Exception e) {
             // No domain examined: the caller sees an empty list, not a false "in place".
             return out;

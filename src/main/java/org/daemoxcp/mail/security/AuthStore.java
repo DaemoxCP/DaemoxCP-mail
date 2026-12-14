@@ -105,12 +105,12 @@ public final class AuthStore {
 
     /**
      * At startup, before the server answers. It can be repeated. The columns are fixed by
-     * MailDatabase.ensurePasswordlessSchema; here the data: the user handle for those who lack it, the
+     * MailSchema.ensurePasswordlessSchema; here the data: the user handle for those who lack it, the
      * earlier passkeys tied to theirs, at least one superadmin.
      */
     public static void migrate() throws SQLException {
         PanelSecrets.ensureKeys();
-        org.daemoxcp.mail.Main.mailDatabase.ensurePasswordlessSchema();
+        org.daemoxcp.mail.Main.mailDatabase.schema.ensurePasswordlessSchema();
         assignUserHandles();
         linkOldPasskeys();
         ensureSuperadmin();

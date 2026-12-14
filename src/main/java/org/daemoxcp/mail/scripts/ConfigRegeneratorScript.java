@@ -41,7 +41,7 @@ public class ConfigRegeneratorScript {
 
         try {
             // Get domains
-            List<MailDatabase.Domain> domains = mailDb.getDomains();
+            List<MailDatabase.Domain> domains = mailDb.domainStore.getDomains();
 
             // Create maildir directories
             script.append("# Create maildir directories\n");
@@ -61,7 +61,7 @@ public class ConfigRegeneratorScript {
                 // vmail creates them, not root: a link placed by vmail leads only where vmail already writes
                 // (finding 252)
                 script.append(AS_VMAIL).append("mkdir -p '/var/vmail/").append(domain.domain).append("'\n");
-                List<MailDatabase.Mailbox> mailboxes = mailDb.getMailboxes(domain.id);
+                List<MailDatabase.Mailbox> mailboxes = mailDb.mailboxStore.getMailboxes(domain.id);
                 for (MailDatabase.Mailbox mb : mailboxes) {
                     String user = mb.email == null ? null : mb.email.split("@")[0];
                     if (!SafeNames.localPart(user)) {

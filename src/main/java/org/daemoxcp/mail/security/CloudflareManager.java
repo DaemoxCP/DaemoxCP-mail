@@ -50,15 +50,15 @@ public class CloudflareManager {
     // ========= Account management (delega al DB) =========
 
     public List<MailDatabase.CloudflareAccount> listAccounts() throws Exception {
-        return database.listCloudflareAccounts();
+        return database.cloudflareStore.listCloudflareAccounts();
     }
 
     public MailDatabase.CloudflareAccount getAccount(int id) throws Exception {
-        return database.getCloudflareAccount(id);
+        return database.cloudflareStore.getCloudflareAccount(id);
     }
 
     public MailDatabase.CloudflareAccount getAccountForDomain(int domainId) throws Exception {
-        return database.getCloudflareAccountForDomain(domainId);
+        return database.cloudflareStore.getCloudflareAccountForDomain(domainId);
     }
 
     /** Verifies the token; if valid, saves it as a new account. */
@@ -74,7 +74,7 @@ public class CloudflareManager {
             if (!tc.valid) {
                 return new AddAccountResult(false, -1, I18n.tr("server.cfm.tokenInvalid", java.util.Map.of("m", String.valueOf(tc.message))));
             }
-            int newId = database.addCloudflareAccount(label.trim(),
+            int newId = database.cloudflareStore.addCloudflareAccount(label.trim(),
                 email == null ? null : email.trim(), apiToken.trim());
             return new AddAccountResult(true, newId, I18n.tr("server.cfm.added"));
         } catch (Exception e) {
@@ -91,12 +91,12 @@ public class CloudflareManager {
      */
     public AddAccountResult updateAccount(int id, String label, String email, String newToken) {
         try {
-            MailDatabase.CloudflareAccount a = database.getCloudflareAccount(id);
+            MailDatabase.CloudflareAccount a = database.cloudflareStore.getCloudflareAccount(id);
             if (a == null) return new AddAccountResult(false, id, I18n.tr("server.cfm.notFound"));
 
             boolean labelOrEmailUpdated = false;
             if (label != null && !label.isBlank()) {
-                database.updateCloudflareAccount(id, label.trim(), email == null ? null : email.trim());
+                database.cloudflareStore.updateCloudflareAccount(id, label.trim(), email == null ? null : email.trim());
                 labelOrEmailUpdated = true;
             }
 
@@ -119,7 +119,7 @@ public class CloudflareManager {
             // Truly new token -> verify and save
             TokenCheck tc = verifyToken(trimmed);
             if (!tc.valid) return new AddAccountResult(false, id, I18n.tr("server.cfm.tokenInvalid", java.util.Map.of("m", String.valueOf(tc.message))));
-            database.updateCloudflareAccountToken(id, trimmed);
+            database.cloudflareStore.updateCloudflareAccountToken(id, trimmed);
             return new AddAccountResult(true, id,
                 labelOrEmailUpdated ? I18n.tr("server.cfm.updatedAll")
                                     : I18n.tr("server.cfm.tokenSaved"));
@@ -130,17 +130,17 @@ public class CloudflareManager {
     }
 
     public boolean deleteAccount(int id) throws Exception {
-        return database.deleteCloudflareAccount(id);
+        return database.cloudflareStore.deleteCloudflareAccount(id);
     }
 
     public boolean assignDomain(int domainId, int accountId) throws Exception {
-        return database.assignCloudflareAccountToDomain(domainId, accountId);
+        return database.cloudflareStore.assignCloudflareAccountToDomain(domainId, accountId);
     }
 
     /** True if the domain has a CF account assigned. */
     public boolean hasAccountForDomain(int domainId) {
         try {
-            return database.getCloudflareAccountForDomain(domainId) != null;
+            return database.cloudflareStore.getCloudflareAccountForDomain(domainId) != null;
         } catch (Exception e) {
             return false;
         }

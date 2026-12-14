@@ -40,7 +40,7 @@ public class DomainCache {
         Set<String> fresh = new LinkedHashSet<>();
         try {
             // Only the names: these routes are public, and in the web part their procedure does not ask for a session.
-            for (String d : Main.mailDatabase.getDomainNames())
+            for (String d : Main.mailDatabase.domainStore.getDomainNames())
                 if (d != null && !d.isBlank())
                     fresh.add(d.trim().toLowerCase(Locale.ROOT));
         } catch (Exception e) {

@@ -86,7 +86,7 @@ public final class SieveRulesRefresh {
             Outcome o = refresh(new Rules() {
                 @Override public List<Box> mailboxes() throws Exception {
                     List<Box> out = new ArrayList<>();
-                    for (MailDatabase.Mailbox m : db.getAllMailboxes()) out.add(new Box(m.id, m.email));
+                    for (MailDatabase.Mailbox m : db.mailboxStore.getAllMailboxes()) out.add(new Box(m.id, m.email));
                     return out;
                 }
                 @Override public String generate(Box b) { return generator.generateSieveScript(b.id(), db); }

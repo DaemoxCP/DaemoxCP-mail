@@ -363,7 +363,7 @@ public final class LmtpSocket {
         try {
             MailDatabase db = Main.mailDatabase;
             if (db == null || !Main.mysqlAvailable) return null;
-            for (MailDatabase.Mailbox m : db.getAllMailboxes()) if (m.active) return m.email;
+            for (MailDatabase.Mailbox m : db.mailboxStore.getAllMailboxes()) if (m.active) return m.email;
         } catch (Exception e) {
             // no mailbox to test: the greeting is enough
         }

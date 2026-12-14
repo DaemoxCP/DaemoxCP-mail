@@ -42,8 +42,8 @@ public class UpdateManagerSqlTest {
         mail.setCredentials(user, password);
         mail.setConnection("127.0.0.1", Integer.parseInt(port), db);
         check("connected to MySQL as the panel user", mail.connect());
-        mail.createSchema();
-        mail.ensureColumnUpgrades();
+        mail.schema.createSchema();
+        mail.schema.ensureColumnUpgrades();
 
         // The test's data, with a connection of its own (as anyone with the database).
         try (Connection root = DriverManager.getConnection("jdbc:mysql://127.0.0.1:" + port + "/" + db

@@ -106,7 +106,7 @@ final class DnsHandlers {
                     int domainId = req.optInt("domain_id", 0);
                     String selector = req.optString("selector", "mail");
 
-                    MailDatabase.Domain domain = Main.mailDatabase.getDomain(domainId);
+                    MailDatabase.Domain domain = Main.mailDatabase.domainStore.getDomain(domainId);
                     if (domain == null) {
                         response.put("success", false);
                         response.put("error", I18n.tr("server.domainNotFound"));
@@ -335,7 +335,7 @@ final class DnsHandlers {
                         response.put("success", false);
                         response.put("error", I18n.tr("server.domain.idRequired"));
                     } else {
-                        Main.mailDatabase.markDkimRotationActivated(domainId);
+                        Main.mailDatabase.dkimStore.markDkimRotationActivated(domainId);
                         response.put("success", true);
                         response.put("message", I18n.tr("server.dkim.rotationReset"));
                     }
@@ -347,7 +347,7 @@ final class DnsHandlers {
                         response.put("success", false);
                         response.put("error", I18n.tr("server.domain.idRequired"));
                     } else {
-                        Main.mailDatabase.clearDkimLastRotation(domainId);
+                        Main.mailDatabase.dkimStore.clearDkimLastRotation(domainId);
                         response.put("success", true);
                         response.put("message", I18n.tr("server.dkim.lastRotationCleared"));
                     }
@@ -394,8 +394,8 @@ final class DnsHandlers {
                         try {
                             response.put("cloudflare_configured",
                                 server.dkimManager.getRotationInfo(domainId) != null
-                                && Main.mailDatabase.getDomain(domainId) != null
-                                && Main.mailDatabase.getDomain(domainId).cloudflareAccountId > 0);
+                                && Main.mailDatabase.domainStore.getDomain(domainId) != null
+                                && Main.mailDatabase.domainStore.getDomain(domainId).cloudflareAccountId > 0);
                         } catch (Exception ignore) { }
                         // Recommended presets (for the UI)
                         JSONArray presets = new JSONArray();
@@ -428,7 +428,7 @@ final class DnsHandlers {
                         response.put("error", I18n.tr("server.domain.idRequired"));
                     } else {
                         java.util.List<MailDatabase.DkimRotationEvent> events =
-                            Main.mailDatabase.getDkimRotationHistory(domainId, limit);
+                            Main.mailDatabase.dkimStore.getDkimRotationHistory(domainId, limit);
                         JSONArray arr = new JSONArray();
                         for (MailDatabase.DkimRotationEvent ev : events) {
                             JSONObject o = new JSONObject();
@@ -657,7 +657,7 @@ final class DnsHandlers {
 
                 // List of domains with the current assignment
                 org.json.JSONArray domains = new org.json.JSONArray();
-                for (MailDatabase.Domain d : Main.mailDatabase.getDomains()) {
+                for (MailDatabase.Domain d : Main.mailDatabase.domainStore.getDomains()) {
                     org.json.JSONObject obj = new org.json.JSONObject();
                     obj.put("id", d.id);
                     obj.put("domain", d.domain);
@@ -674,7 +674,7 @@ final class DnsHandlers {
                 // Return the id only if the account really exists: that way badge/select stay
                 // consistent with the renewal logic (which ignores orphan ids).
                 int msAccId = server.acmeManager != null ? server.acmeManager.getMailCertCloudflareAccountId() : 0;
-                if (msAccId > 0 && Main.mailDatabase.getCloudflareAccount(msAccId) == null) {
+                if (msAccId > 0 && Main.mailDatabase.cloudflareStore.getCloudflareAccount(msAccId) == null) {
                     msAccId = 0;
                 }
                 mailServer.put("cloudflare_account_id", msAccId);
@@ -766,7 +766,7 @@ final class DnsHandlers {
                     response.put("success", false);
                     response.put("error", I18n.tr("server.cf.chooseAccount"));
                 } else {
-                    MailDatabase.CloudflareAccount acct = Main.mailDatabase.getCloudflareAccount(accountId);
+                    MailDatabase.CloudflareAccount acct = Main.mailDatabase.cloudflareStore.getCloudflareAccount(accountId);
                     if (acct == null || acct.apiToken == null || acct.apiToken.isBlank()) {
                         response.put("success", false);
                         response.put("error", I18n.tr("server.cf.accountOrTokenMissing"));
@@ -799,7 +799,7 @@ final class DnsHandlers {
                     response.put("success", false);
                     response.put("error", I18n.tr("server.domain.idRequired"));
                 } else {
-                    MailDatabase.Domain dom = Main.mailDatabase.getDomain(domainId);
+                    MailDatabase.Domain dom = Main.mailDatabase.domainStore.getDomain(domainId);
                     MailDatabase.CloudflareAccount acct = server.cloudflareManager.getAccountForDomain(domainId);
                     if (dom == null) {
                         response.put("success", false);
@@ -834,7 +834,7 @@ final class DnsHandlers {
                 if (server.acmeManager == null) {
                     response.put("success", false);
                     response.put("error", I18n.tr("server.acme.notReady"));
-                } else if (accountId > 0 && Main.mailDatabase.getCloudflareAccount(accountId) == null) {
+                } else if (accountId > 0 && Main.mailDatabase.cloudflareStore.getCloudflareAccount(accountId) == null) {
                     response.put("success", false);
                     response.put("error", I18n.tr("server.cf.accountNotFound"));
                 } else {

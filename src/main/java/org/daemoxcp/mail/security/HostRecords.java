@@ -134,7 +134,7 @@ public final class HostRecords {
         if (db == null || cf == null || !validHost(host)) return null;
         String h = host.toLowerCase(Locale.ROOT);
         try {
-            for (MailDatabase.Domain d : db.getDomains()) {
+            for (MailDatabase.Domain d : db.domainStore.getDomains()) {
                 String dn = d.domain == null ? "" : d.domain.toLowerCase(Locale.ROOT);
                 if (dn.isEmpty() || !(h.equals(dn) || h.endsWith("." + dn))) continue;
                 MailDatabase.CloudflareAccount acct = cf.getAccountForDomain(d.id);

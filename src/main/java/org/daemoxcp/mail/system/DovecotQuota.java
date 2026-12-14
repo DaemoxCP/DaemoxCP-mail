@@ -207,7 +207,7 @@ public final class DovecotQuota {
     static String checkLimit() {
         try {
             if (org.daemoxcp.mail.Main.mailDatabase == null) return null;
-            for (var m : org.daemoxcp.mail.Main.mailDatabase.getAllMailboxes()) {
+            for (var m : org.daemoxcp.mail.Main.mailDatabase.mailboxStore.getAllMailboxes()) {
                 if (!m.active || m.email == null || m.email.isEmpty()) continue;
                 Shell.Result r = Shell.run(Duration.ofSeconds(15), DovecotAuthWorker.DOVEADM, "user", "-f", "quota_storage_size", m.email);
                 String want = m.quotaMb + "M";

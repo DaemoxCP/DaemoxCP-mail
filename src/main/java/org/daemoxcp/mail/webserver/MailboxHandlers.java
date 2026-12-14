@@ -39,7 +39,7 @@ final class MailboxHandlers {
             switch (method) {
                 case "GET" -> {
                     JSONArray domains = new JSONArray();
-                    for (MailDatabase.Domain d : Main.mailDatabase.getDomains()) {
+                    for (MailDatabase.Domain d : Main.mailDatabase.domainStore.getDomains()) {
                         JSONObject domainJson = new JSONObject();
                         domainJson.put("id", d.id);
                         domainJson.put("domain", d.domain);
@@ -75,7 +75,7 @@ final class MailboxHandlers {
                         response.put("success", false);
                         response.put("error", I18n.tr("server.domain.invalid"));
                     } else {
-                        int id = Main.mailDatabase.addDomain(domain, description);
+                        int id = Main.mailDatabase.domainStore.addDomain(domain, description);
                         if (id > 0) {
                             response.put("success", true);
                             response.put("id", id);
@@ -105,7 +105,7 @@ final class MailboxHandlers {
                     String description = req.optString("description", "");
 
                     if (id > 0) {
-                        boolean updated = Main.mailDatabase.updateDomainDescription(id, description);
+                        boolean updated = Main.mailDatabase.domainStore.updateDomainDescription(id, description);
                         response.put("success", updated);
                         if (updated) {
                             server.logAudit("DOMAIN_UPDATED", server.getClientIp(exchange), "Domain ID: " + id);
@@ -119,7 +119,7 @@ final class MailboxHandlers {
                     String query = exchange.getRequestURI().getQuery();
                     int id = server.extractIdFromQuery(query);
                     if (id > 0) {
-                        boolean deleted = Main.mailDatabase.deleteDomain(id);
+                        boolean deleted = Main.mailDatabase.domainStore.deleteDomain(id);
                         response.put("success", deleted);
                         if (deleted) {
                             server.logAudit("DOMAIN_DELETED", server.getClientIp(exchange), "Domain ID: " + id);
@@ -160,7 +160,7 @@ final class MailboxHandlers {
                         // Preview of "mailbox -> alias": what is lost, what remains. It changes nothing.
                         int tid;
                         try { tid = Integer.parseInt(transform); } catch (NumberFormatException e) { tid = 0; }
-                        MailDatabase.Mailbox tm = tid > 0 ? Main.mailDatabase.getMailbox(tid) : null;
+                        MailDatabase.Mailbox tm = tid > 0 ? Main.mailDatabase.mailboxStore.getMailbox(tid) : null;
                         if (tm == null) {
                             response.put("success", false).put("error", I18n.tr("server.mailbox.notFound"));
                         } else {
@@ -176,7 +176,7 @@ final class MailboxHandlers {
 
                     if (singleId > 0) {
                         // Return single mailbox for editing
-                        MailDatabase.Mailbox m = Main.mailDatabase.getMailbox(singleId);
+                        MailDatabase.Mailbox m = Main.mailDatabase.mailboxStore.getMailbox(singleId);
                         if (m != null) {
                             JSONObject mbox = new JSONObject();
                             mbox.put("id", m.id);
@@ -193,7 +193,7 @@ final class MailboxHandlers {
                             // Used by the UI to show/hide the "reveal password" icon.
                             try {
                                 mbox.put("has_encrypted_password",
-                                    Main.mailDatabase.mailboxHasEncryptedPassword(m.id));
+                                    Main.mailDatabase.mailboxStore.mailboxHasEncryptedPassword(m.id));
                             } catch (Exception ignore) {
                                 mbox.put("has_encrypted_password", false);
                             }
@@ -206,7 +206,7 @@ final class MailboxHandlers {
                     } else {
                         // Return all mailboxes
                         JSONArray mailboxes = new JSONArray();
-                        for (MailDatabase.Mailbox m : Main.mailDatabase.getAllMailboxes()) {
+                        for (MailDatabase.Mailbox m : Main.mailDatabase.mailboxStore.getAllMailboxes()) {
                             JSONObject mbox = new JSONObject();
                             mbox.put("id", m.id);
                             mbox.put("email", m.email);
@@ -266,7 +266,7 @@ final class MailboxHandlers {
                         // Pattern matching for instanceof (Java 16+): the variable 'idsArr'
                         // is typed and in scope only in the branch where it is needed.
                         if ("all".equals(ids)) {
-                            for (MailDatabase.Mailbox m : Main.mailDatabase.getAllMailboxes()) idList.add(m.id);
+                            for (MailDatabase.Mailbox m : Main.mailDatabase.mailboxStore.getAllMailboxes()) idList.add(m.id);
                         } else if (ids instanceof org.json.JSONArray idsArr) {
                             for (int i = 0; i < idsArr.length(); i++) idList.add(idsArr.getInt(i));
                         }
@@ -290,7 +290,7 @@ final class MailboxHandlers {
                             org.json.JSONObject r = new org.json.JSONObject();
                             r.put("id", mid);
                             try {
-                                MailDatabase.Mailbox mb = Main.mailDatabase.getMailbox(mid);
+                                MailDatabase.Mailbox mb = Main.mailDatabase.mailboxStore.getMailbox(mid);
                                 if (mb == null) {
                                     r.put("success", false);
                                     r.put("error", I18n.tr("server.mailbox.notFound"));
@@ -300,7 +300,7 @@ final class MailboxHandlers {
                                 }
                                 r.put("email", mb.email);
                                 String pw = vault.generatePassword(length, type, inclLocal, inclUpdated, inclNew, inclSystem);
-                                boolean ok = Main.mailDatabase.updateMailboxPassword(mid, pw);
+                                boolean ok = Main.mailDatabase.mailboxStore.updateMailboxPassword(mid, pw);
                                 if (ok) {
                                     r.put("success", true);
                                     r.put("password", pw);
@@ -380,13 +380,13 @@ final class MailboxHandlers {
                     } else {
                         // Extract domain from email
                         String domainName = email.substring(email.indexOf("@") + 1);
-                        MailDatabase.Domain domain = Main.mailDatabase.getDomainByName(domainName);
+                        MailDatabase.Domain domain = Main.mailDatabase.domainStore.getDomainByName(domainName);
 
                         if (domain == null) {
                             response.put("success", false);
                             response.put("error", I18n.tr("server.domain.unknown", Map.of("domain", domainName)));
                         } else {
-                            int id = Main.mailDatabase.addMailbox(domain.id, email, password, name, quotaMb, receiveEnabled);
+                            int id = Main.mailDatabase.mailboxStore.addMailbox(domain.id, email, password, name, quotaMb, receiveEnabled);
                             if (id > 0) {
                                 response.put("success", true);
                                 response.put("id", id);
@@ -425,7 +425,7 @@ final class MailboxHandlers {
                         String newPassword = req.optString("password", "");
                         // Automatic emptying: only the days in the list (0 = never); if the request does not carry
                         // them, the current ones remain, so an older client does not reset them.
-                        MailDatabase.Mailbox current = Main.mailDatabase.getMailboxById(id);
+                        MailDatabase.Mailbox current = Main.mailDatabase.mailboxStore.getMailboxById(id);
                         int junkDays = req.has("junk_expunge_days") ? req.optInt("junk_expunge_days", -1) : current != null ? current.junkExpungeDays : 0;
                         int trashDays = req.has("trash_expunge_days") ? req.optInt("trash_expunge_days", -1) : current != null ? current.trashExpungeDays : 0;
                         if (!MailDatabase.cleanupDaysAllowed(junkDays) || !MailDatabase.cleanupDaysAllowed(trashDays)) {
@@ -436,12 +436,12 @@ final class MailboxHandlers {
                         }
 
                         // Update mailbox
-                        boolean updated = Main.mailDatabase.updateMailbox(id, name, quotaMb, active, receiveEnabled, junkDays, trashDays);
+                        boolean updated = Main.mailDatabase.mailboxStore.updateMailbox(id, name, quotaMb, active, receiveEnabled, junkDays, trashDays);
 
                         // If password provided, update it too
                         if (updated && !newPassword.isEmpty()) {
                             if (SecurityUtils.isValidMailboxPassword(newPassword)) {
-                                Main.mailDatabase.updateMailboxPassword(id, newPassword);
+                                Main.mailDatabase.mailboxStore.updateMailboxPassword(id, newPassword);
                             } else {
                                 response.put("warning", I18n.tr("server.mailbox.passwordNotUpdated", Map.of("rule", SecurityUtils.passwordRule())));
                             }
@@ -475,8 +475,8 @@ final class MailboxHandlers {
                     String query = exchange.getRequestURI().getQuery();
                     int id = server.extractIdFromQuery(query);
                     if (id > 0) {
-                        MailDatabase.Mailbox via = Main.mailDatabase.getMailbox(id);
-                        boolean deleted = Main.mailDatabase.deleteMailbox(id);
+                        MailDatabase.Mailbox via = Main.mailDatabase.mailboxStore.getMailbox(id);
+                        boolean deleted = Main.mailDatabase.mailboxStore.deleteMailbox(id);
                         response.put("success", deleted);
                         if (deleted) {
                             server.logAudit("MAILBOX_DELETED", server.getClientIp(exchange), via != null ? via.email : "Mailbox ID: " + id);
@@ -620,8 +620,8 @@ final class MailboxHandlers {
      * Needed after every change: create, modify, deactivate, delete.
      */
     private static String afterAliases(String address, int domainId) throws java.sql.SQLException {
-        return SSLMailServer.afterAliases(address, Main.mailDatabase.getMailboxByEmail(address) != null,
-                Main.mailDatabase.getAliases(domainId));
+        return SSLMailServer.afterAliases(address, Main.mailDatabase.mailboxStore.getMailboxByEmail(address) != null,
+                Main.mailDatabase.aliasStore.getAliases(domainId));
     }
 
     /**
@@ -637,7 +637,7 @@ final class MailboxHandlers {
     private static String catchAllRefused(String source, String destination) throws java.sql.SQLException {
         String notReady = org.daemoxcp.mail.system.MailboxAddressMap.notReady();
         if (notReady != null) return I18n.tr("server.alias.catchAllNotReady", Map.of("reason", notReady));
-        MailDatabase.Mailbox m = Main.mailDatabase.getMailboxByEmail(destination);
+        MailDatabase.Mailbox m = Main.mailDatabase.mailboxStore.getMailboxByEmail(destination);
         return SSLMailServer.catchAllLoop(source, destination, m != null && m.active && m.receiveEnabled);
     }
 
@@ -661,7 +661,7 @@ final class MailboxHandlers {
     private JSONObject editAlias(JSONObject req, String ip) throws java.sql.SQLException {
         JSONObject r = new JSONObject();
         int id = req.optInt("id", 0);
-        MailDatabase.Alias alias = id > 0 ? Main.mailDatabase.getAliasById(id) : null;
+        MailDatabase.Alias alias = id > 0 ? Main.mailDatabase.aliasStore.getAliasById(id) : null;
         if (alias == null) return r.put("success", false).put("error", I18n.tr("server.aliasNotFound"));
 
         boolean changeDestination = req.has("destination");
@@ -672,7 +672,7 @@ final class MailboxHandlers {
         String destination = changeDestination ? req.optString("destination", "").toLowerCase().trim() : alias.destination;
         if (changeDestination && !validAliasAddress(destination))
             return r.put("success", false).put("error", I18n.tr("server.badEmail"));
-        if (changeDestination && destination.equals(alias.source) && Main.mailDatabase.getMailboxByEmail(alias.source) == null)
+        if (changeDestination && destination.equals(alias.source) && Main.mailDatabase.mailboxStore.getMailboxByEmail(alias.source) == null)
             return r.put("success", false).put("error", aliasOnItself(alias.source));
         if (changeDestination && alias.source.startsWith("@")) {
             String refused = catchAllRefused(alias.source, destination);
@@ -682,7 +682,7 @@ final class MailboxHandlers {
         boolean newDestination = !destination.equals(alias.destination);
         if (newDestination) {
             try {
-                if (!Main.mailDatabase.updateAliasDestination(id, destination))
+                if (!Main.mailDatabase.aliasStore.updateAliasDestination(id, destination))
                     return r.put("success", false).put("error", I18n.tr("server.aliasNotFound"));
             } catch (java.sql.SQLIntegrityConstraintViolationException dup) {
                 return r.put("success", false).put("error", I18n.tr("server.alias.exists", Map.of("source", alias.source, "target", destination)));
@@ -693,7 +693,7 @@ final class MailboxHandlers {
         boolean active = state == null ? alias.active : (Boolean) state;
         boolean newState = active != alias.active;
         if (newState) {
-            if (!Main.mailDatabase.updateAliasStatus(id, active))
+            if (!Main.mailDatabase.aliasStore.updateAliasStatus(id, active))
                 return r.put("success", false).put("error", I18n.tr("server.aliasNotFound"));
             server.logAudit(active ? "ALIAS_ENABLED" : "ALIAS_DISABLED", ip, alias.source + " -> " + destination);
         }
@@ -732,7 +732,7 @@ final class MailboxHandlers {
                         break;
                     }
                     JSONArray aliases = new JSONArray();
-                    for (MailDatabase.Alias a : Main.mailDatabase.getAllAliases()) {
+                    for (MailDatabase.Alias a : Main.mailDatabase.aliasStore.getAllAliases()) {
                         JSONObject alias = new JSONObject();
                         alias.put("id", a.id);
                         alias.put("source", a.source);
@@ -776,14 +776,14 @@ final class MailboxHandlers {
                     } else if (catchAll && (catchAllRefused = catchAllRefused(source, destination)) != null) {
                         response.put("success", false);
                         response.put("error", catchAllRefused);
-                    } else if (source.equals(destination) && Main.mailDatabase.getMailboxByEmail(source) == null) {
+                    } else if (source.equals(destination) && Main.mailDatabase.mailboxStore.getMailboxByEmail(source) == null) {
                         // "mailbox -> itself" is the way to keep a copy when the mail is
                         // forwarded elsewhere; on an address that is not a mailbox it leads nowhere.
                         response.put("success", false);
                         response.put("error", aliasOnItself(source));
                     } else {
                         String domainName = source.substring(source.indexOf("@") + 1);
-                        MailDatabase.Domain domain = Main.mailDatabase.getDomainByName(domainName);
+                        MailDatabase.Domain domain = Main.mailDatabase.domainStore.getDomainByName(domainName);
 
                         if (domain == null) {
                             response.put("success", false);
@@ -791,7 +791,7 @@ final class MailboxHandlers {
                         } else {
                             int id;
                             try {
-                                id = Main.mailDatabase.addAlias(domain.id, source, destination);
+                                id = Main.mailDatabase.aliasStore.addAlias(domain.id, source, destination);
                             } catch (java.sql.SQLIntegrityConstraintViolationException dup) {
                                 // UNIQUE constraint (source, destination): before, MySQL's text came back.
                                 id = -1;
@@ -843,8 +843,8 @@ final class MailboxHandlers {
                     int id = server.extractIdFromQuery(query);
                     if (id > 0) {
                         // Read before: afterwards it is gone, and it is needed to say what remains for the source.
-                        MailDatabase.Alias via = Main.mailDatabase.getAliasById(id);
-                        boolean deleted = Main.mailDatabase.deleteAlias(id);
+                        MailDatabase.Alias via = Main.mailDatabase.aliasStore.getAliasById(id);
+                        boolean deleted = Main.mailDatabase.aliasStore.deleteAlias(id);
                         response.put("success", deleted);
                         if (deleted) {
                             server.logAudit("ALIAS_DELETED", server.getClientIp(exchange),
@@ -904,7 +904,7 @@ final class MailboxHandlers {
                         I18n.tr("server.convert.oldMailChoice"));
             archive = old.equals("archive");
         }
-        MailDatabase.Domain domain = Main.mailDatabase.getDomainByName(address.substring(address.lastIndexOf('@') + 1));
+        MailDatabase.Domain domain = Main.mailDatabase.domainStore.getDomainByName(address.substring(address.lastIndexOf('@') + 1));
         if (domain == null) return r.put("success", false).put("error", I18n.tr("server.convert.domainNotInPanel"));
 
         List<java.nio.file.Path[]> moved = List.of();
@@ -917,7 +917,7 @@ final class MailboxHandlers {
         }
         int id;
         try {
-            id = Main.mailDatabase.transformAliasToMailbox(domain.id, address, password, name, quota, keep);
+            id = Main.mailDatabase.aliasStore.transformAliasToMailbox(domain.id, address, password, name, quota, keep);
         } catch (java.sql.SQLException e) {
             org.daemoxcp.mail.system.AddressTransform.restore(moved);
             SSLMailServer.LOGGER.log(Level.WARNING, "Alias -> mailbox failed for " + address, e);
@@ -949,7 +949,7 @@ final class MailboxHandlers {
     private JSONObject mailboxToAlias(JSONObject req, String ip) throws Exception {
         JSONObject r = new JSONObject();
         int id = req.optInt("id", 0);
-        MailDatabase.Mailbox m = id > 0 ? Main.mailDatabase.getMailbox(id) : null;
+        MailDatabase.Mailbox m = id > 0 ? Main.mailDatabase.mailboxStore.getMailbox(id) : null;
         if (m == null) return r.put("success", false).put("error", I18n.tr("server.mailbox.notFound"));
         String address = m.email.toLowerCase(java.util.Locale.ROOT);
         if (!address.equals(req.optString("confirmation", "").trim().toLowerCase(java.util.Locale.ROOT)))
@@ -966,7 +966,7 @@ final class MailboxHandlers {
             return r.put("success", false).put("error", ErrorText.forPage("mailboxToAlias", e));
         }
         try {
-            Main.mailDatabase.transformMailboxToAlias(m.id, m.domainId, address, destinations);
+            Main.mailDatabase.aliasStore.transformMailboxToAlias(m.id, m.domainId, address, destinations);
         } catch (java.sql.SQLException e) {
             SSLMailServer.LOGGER.log(Level.WARNING, "Mailbox -> alias failed for " + address, e);
             return r.put("success", false).put("error", I18n.tr("server.convert.failed", Map.of("error", ErrorText.detail("mailboxToAlias", e))));
@@ -1125,12 +1125,12 @@ final class MailboxHandlers {
                 return;
             }
             int mid = new JSONObject(body).optInt("id", 0);
-            MailDatabase.Mailbox mbox = mid > 0 ? Main.mailDatabase.getMailbox(mid) : null;
+            MailDatabase.Mailbox mbox = mid > 0 ? Main.mailDatabase.mailboxStore.getMailbox(mid) : null;
             String ip = server.getClientIp(exchange);
             if (mbox == null) {
                 response.put("success", false).put("error", I18n.tr(mid > 0 ? "server.mailbox.notFound" : "server.mailbox.missingId"));
             } else {
-                String encrypted = Main.mailDatabase.getMailboxPasswordEncrypted(mid);
+                String encrypted = Main.mailDatabase.mailboxStore.getMailboxPasswordEncrypted(mid);
                 String plain = null;
                 if (encrypted == null || encrypted.isEmpty()) {
                     response.put("success", false).put("error", I18n.tr("server.mailbox.noCopy"));
@@ -1143,7 +1143,7 @@ final class MailboxHandlers {
                         server.logAudit("MAILBOX_PASSWORD_REVEAL_FAILED", ip, "mailbox_id=" + mid + " email=" + mbox.email + " reason=decrypt");
                     }
                 }
-                if (plain != null && !Main.mailDatabase.mailboxPasswordMatches(mid, plain)) {
+                if (plain != null && !Main.mailDatabase.mailboxStore.mailboxPasswordMatches(mid, plain)) {
                     response.put("success", false).put("error", I18n.tr("server.mailbox.staleCopy"));
                     server.logAudit("MAILBOX_PASSWORD_REVEAL_FAILED", ip, "mailbox_id=" + mid + " email=" + mbox.email + " reason=stale");
                 } else if (plain != null) {

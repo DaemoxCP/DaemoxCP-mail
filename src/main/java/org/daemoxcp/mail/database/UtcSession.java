@@ -48,7 +48,7 @@ public final class UtcSession {
     record Result(int moved, String zone, boolean already) {}
 
     /**
-     * At the root part's start, after the columns of later versions (MailDatabase.ensureColumnUpgrades). A line only
+     * At the root part's start, after the columns of later versions (MailSchema.ensureColumnUpgrades). A line only
      * when dates moved; it never stops the start: if it fails, everything stays as it was and it is tried again at
      * the next start.
      */

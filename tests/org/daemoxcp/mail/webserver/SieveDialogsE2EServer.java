@@ -63,14 +63,14 @@ public class SieveDialogsE2EServer {
         db.setConnection("127.0.0.1", Integer.parseInt(mysqlPort), database);
         if (!db.connect()) throw new IllegalStateException("MySQL not reachable");
         TestSessions.auditLogTo(db, dir.resolve("audit.log"));
-        db.ensureMailboxPasswordVaultColumns();
+        db.schema.ensureMailboxPasswordVaultColumns();
         Main.mysqlAvailable = true;
         Main.setupRequired = false;
 
-        MailDatabase.Domain dom = db.getDomainByName(DOMAIN);
-        int domainId = dom != null ? dom.id : db.addDomain(DOMAIN, "finding 224");
-        MailDatabase.Mailbox alice = db.getMailboxByEmail("alice@" + DOMAIN);
-        int aliceId = alice != null ? alice.id : db.addMailbox(domainId, "alice@" + DOMAIN, "A-long-test-password-42", "Alice", 100);
+        MailDatabase.Domain dom = db.domainStore.getDomainByName(DOMAIN);
+        int domainId = dom != null ? dom.id : db.domainStore.addDomain(DOMAIN, "finding 224");
+        MailDatabase.Mailbox alice = db.mailboxStore.getMailboxByEmail("alice@" + DOMAIN);
+        int aliceId = alice != null ? alice.id : db.mailboxStore.addMailbox(domainId, "alice@" + DOMAIN, "A-long-test-password-42", "Alice", 100);
         for (MailDatabase.SieveFilter f : db.getSieveFilters(aliceId)) db.deleteSieveFilter(f.id);
         for (MailDatabase.ForwardingRule r : db.getForwardingRules(aliceId)) db.deleteForwardingRule(r.id);
         db.createForwardingRule(aliceId, "seeded@elsewhere.example", true);

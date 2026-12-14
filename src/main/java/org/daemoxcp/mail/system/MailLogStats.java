@@ -350,7 +350,7 @@ public final class MailLogStats {
     static void write(Map<List<Object>, long[]> groups) throws Exception {
         if (groups.isEmpty()) return;
         Map<String, MailDatabase.Mailbox> boxes = new HashMap<>();
-        for (MailDatabase.Mailbox b : Main.mailDatabase.getAllMailboxes())
+        for (MailDatabase.Mailbox b : Main.mailDatabase.mailboxStore.getAllMailboxes())
             if (b.email != null) boxes.put(b.email.toLowerCase(Locale.ROOT), b);
         for (Map.Entry<List<Object>, long[]> g : groups.entrySet()) {
             LocalDate day = (LocalDate) g.getKey().get(0);
@@ -359,9 +359,9 @@ public final class MailLogStats {
             if (b == null) continue;
             int n = (int) g.getValue()[0];
             long bytes = g.getValue()[1];
-            Main.mailDatabase.incrementEmailStatOn(day, b.id, b.domainId, type, n, bytes);
-            Main.mailDatabase.incrementEmailStatOn(day, null, b.domainId, type, n, bytes);
-            Main.mailDatabase.incrementEmailStatOn(day, null, null, type, n, bytes);
+            Main.mailDatabase.trafficStore.incrementEmailStatOn(day, b.id, b.domainId, type, n, bytes);
+            Main.mailDatabase.trafficStore.incrementEmailStatOn(day, null, b.domainId, type, n, bytes);
+            Main.mailDatabase.trafficStore.incrementEmailStatOn(day, null, null, type, n, bytes);
         }
     }
 
@@ -369,7 +369,7 @@ public final class MailLogStats {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         if (today.equals(lastCleanup)) return;
         lastCleanup = today;
-        int n = Main.mailDatabase.deleteEmailStatsBefore(today.minusDays(KEEP_DAYS));
+        int n = Main.mailDatabase.trafficStore.deleteEmailStatsBefore(today.minusDays(KEEP_DAYS));
         if (n > 0) LOGGER.info("[MailLogStats] " + n + " statistics rows older than " + KEEP_DAYS + " days removed");
     }
 

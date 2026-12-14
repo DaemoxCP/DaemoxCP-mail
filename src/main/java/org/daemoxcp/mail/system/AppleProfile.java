@@ -145,8 +145,8 @@ public class AppleProfile {
         if (email == null || email.isBlank()) return null;
         String searched = email.trim().toLowerCase(Locale.ROOT);
         try {
-            for (var d : Main.mailDatabase.getDomains())
-                for (var m : Main.mailDatabase.getMailboxes(d.id))
+            for (var d : Main.mailDatabase.domainStore.getDomains())
+                for (var m : Main.mailDatabase.mailboxStore.getMailboxes(d.id))
                     if (m.email != null && m.email.equalsIgnoreCase(searched))
                         return new ProfileMailbox(m.email, m.name);
         } catch (Exception ignore) {}
@@ -174,8 +174,8 @@ public class AppleProfile {
                     .put("error", I18n.tr("server.appleprof.noHostnameProfile"));
         JSONArray mailboxes = new JSONArray();
         try {
-            for (var d : Main.mailDatabase.getDomains())
-                for (var m : Main.mailDatabase.getMailboxes(d.id))
+            for (var d : Main.mailDatabase.domainStore.getDomains())
+                for (var m : Main.mailDatabase.mailboxStore.getMailboxes(d.id))
                     if (m.email != null && !m.email.isBlank()) mailboxes.put(m.email);
         } catch (Exception e) {
             return new JSONObject().put("success", false)

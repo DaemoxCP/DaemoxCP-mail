@@ -28,17 +28,17 @@ public class RehearsalCurrentSetup {
         org.daemoxcp.mail.database.MailDatabase db = Main.mailDatabase;
         // The columns that the web panel adds at startup (SSLMailServer.ensureSchemaUpgrades):
         // without them, a mailbox cannot be created.
-        db.ensureMailboxReceiveEnabledColumn();
-        db.ensureMailboxPasswordVaultColumns();
-        db.ensureThemeColumn();
-        db.ensureLanguageColumn();
-        db.ensureDkimRotationColumns();
-        db.ensureCloudflareAccountsSchema();
-        db.ensureDkimRotationHistoryTable();
+        db.schema.ensureMailboxReceiveEnabledColumn();
+        db.schema.ensureMailboxPasswordVaultColumns();
+        db.schema.ensureThemeColumn();
+        db.schema.ensureLanguageColumn();
+        db.schema.ensureDkimRotationColumns();
+        db.schema.ensureCloudflareAccountsSchema();
+        db.schema.ensureDkimRotationHistoryTable();
         int id;
         try (java.sql.PreparedStatement q = db.getConnection().prepareStatement(org.daemoxcp.mail.database.SqlCatalog.MAIL_GET_DOMAIN_BY_NAME)) {
             q.setString(1, domain);
-            try (java.sql.ResultSet rs = q.executeQuery()) { id = rs.next() ? rs.getInt("id") : db.addDomain(domain, "rehearsal"); }
+            try (java.sql.ResultSet rs = q.executeQuery()) { id = rs.next() ? rs.getInt("id") : db.domainStore.addDomain(domain, "rehearsal"); }
         }
         // The test credentials are only here and in /root/rehearsal/mailboxes, readable by root.
         String[][] boxes = {{"alice@" + domain, "Rehearsal-Alice-2026x", "Alice"}, {"bob@" + domain, "Rehearsal-Bob-2026x", "Bob"}};
@@ -47,7 +47,7 @@ public class RehearsalCurrentSetup {
             try (java.sql.PreparedStatement q = db.getConnection().prepareStatement(org.daemoxcp.mail.database.SqlCatalog.UM_ACTIVE_MAILBOX_COUNT)) {
                 q.setString(1, b[0]);
                 try (java.sql.ResultSet rs = q.executeQuery()) {
-                    System.out.println("mailbox " + b[0] + ": " + (rs.next() && rs.getInt(1) > 0 ? "already there" : db.addMailbox(id, b[0], b[1], b[2], 1024)));
+                    System.out.println("mailbox " + b[0] + ": " + (rs.next() && rs.getInt(1) > 0 ? "already there" : db.mailboxStore.addMailbox(id, b[0], b[1], b[2], 1024)));
                 }
             }
             list.append(b[0]).append(' ').append(b[1]).append('\n');

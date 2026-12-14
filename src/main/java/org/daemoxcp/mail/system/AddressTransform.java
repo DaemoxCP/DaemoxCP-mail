@@ -150,8 +150,8 @@ public final class AddressTransform {
 
     public static AddressState state(MailDatabase db, String address) throws SQLException {
         String domain = domain(address);
-        boolean ofPanel = domain != null && db.getDomainByName(domain) != null;
-        MailDatabase.Mailbox m = db.getMailboxByEmail(address);
+        boolean ofPanel = domain != null && db.domainStore.getDomainByName(domain) != null;
+        MailDatabase.Mailbox m = db.mailboxStore.getMailboxByEmail(address);
         Losses losses = null;
         if (m != null) {
             MailDatabase.AutoResponder ar = db.getAutoResponder(m.id);
@@ -159,20 +159,20 @@ public final class AddressTransform {
             for (MailDatabase.ForwardingRule f : db.getForwardingRules(m.id)) if (f.enabled) forwards.add(f.destination);
             losses = new Losses(ar != null && ar.enabled, forwards, db.getSieveFilters(m.id).size());
         }
-        return new AddressState(address, ofPanel, m, db.getAliasesBySource(address), db.getAliasesByDestination(address),
+        return new AddressState(address, ofPanel, m, db.aliasStore.getAliasesBySource(address), db.aliasStore.getAliasesByDestination(address),
                 mail(address), losses);
     }
 
     public static Network network(MailDatabase db) {
         return new Network() {
-            @Override public boolean panelDomain(String d) throws SQLException { return db.getDomainByName(d) != null; }
+            @Override public boolean panelDomain(String d) throws SQLException { return db.domainStore.getDomainByName(d) != null; }
             @Override public boolean receives(String a) throws SQLException {
-                MailDatabase.Mailbox m = db.getMailboxByEmail(a);
+                MailDatabase.Mailbox m = db.mailboxStore.getMailboxByEmail(a);
                 return m != null && m.active && m.receiveEnabled;
             }
             @Override public List<String> activeDestinations(String s) throws SQLException {
                 List<String> d = new ArrayList<>();
-                for (MailDatabase.Alias a : db.getAliasesBySource(s)) if (a.active) d.add(a.destination);
+                for (MailDatabase.Alias a : db.aliasStore.getAliasesBySource(s)) if (a.active) d.add(a.destination);
                 return d;
             }
         };

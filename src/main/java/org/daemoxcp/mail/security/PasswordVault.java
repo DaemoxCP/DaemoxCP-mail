@@ -293,12 +293,12 @@ public class PasswordVault {
         PasswordVault vault = getInstance();
         PublicKey pub = currentPublicKey();
         int total = 0, done = 0, failed = 0;
-        for (Object[] row : db.listMailboxesWithEncryptedPasswordAndBlob()) {
+        for (Object[] row : db.mailboxStore.listMailboxesWithEncryptedPasswordAndBlob()) {
             String blob = (String) row[1];
             if (isCurrentFormat(blob)) continue;
             total++;
             try {
-                db.setMailboxEncryptedPasswordOnly((int) row[0], vault.encryptWith(decryptOld(blob), pub));
+                db.mailboxStore.setMailboxEncryptedPasswordOnly((int) row[0], vault.encryptWith(decryptOld(blob), pub));
                 done++;
             } catch (RuntimeException e) {
                 failed++;
@@ -324,7 +324,7 @@ public class PasswordVault {
         } catch (Exception e) {
             throw new IllegalStateException("Vault key pair not generated: " + e.getMessage(), e);
         }
-        java.util.List<Object[]> rows = db.listMailboxesWithEncryptedPasswordAndBlob();
+        java.util.List<Object[]> rows = db.mailboxStore.listMailboxesWithEncryptedPasswordAndBlob();
         java.util.List<Object[]> fresh = new java.util.ArrayList<>();
         int failed = 0;
         for (Object[] row : rows) {
@@ -345,7 +345,7 @@ public class PasswordVault {
         if (!priv.equals(PanelSecrets.reread(PanelSecrets.VAULT_PRIVATE_KEY)))
             throw new IllegalStateException("Vault private key not saved in " + privateKeyLocation());
         PanelSecrets.setText(PanelSecrets.VAULT_PUBLIC_KEY, Base64.getEncoder().encodeToString(pair.getPublic().getEncoded()));
-        for (Object[] row : fresh) db.setMailboxEncryptedPasswordOnly((int) row[0], (String) row[1]);
+        for (Object[] row : fresh) db.mailboxStore.setMailboxEncryptedPasswordOnly((int) row[0], (String) row[1]);
         return new Reencrypted(rows.size(), fresh.size(), failed);
     }
 

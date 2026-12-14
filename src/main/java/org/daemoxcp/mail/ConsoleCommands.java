@@ -35,7 +35,7 @@ public final class ConsoleCommands {
             return 2;
         }
         try {
-            Main.mailDatabase.createSchema();
+            Main.mailDatabase.schema.createSchema();
             org.daemoxcp.mail.security.AuthStore.migrate();
         } catch (Exception e) {
             err.println(org.daemoxcp.mail.i18n.I18n.tr("console.admin.tablesFailed", java.util.Map.of("e", String.valueOf(e.getMessage()))));
@@ -89,7 +89,7 @@ public final class ConsoleCommands {
         try {
             // The schema first, like --create-admin (finding 248): on a freshly installed server the access
             // tables are not there yet.
-            Main.mailDatabase.createSchema();
+            Main.mailDatabase.schema.createSchema();
             org.daemoxcp.mail.security.AuthStore.migrate();
         } catch (Exception e) {
             return new ConsoleResult(false, org.daemoxcp.mail.i18n.I18n.tr("console.code.tablesFailed", java.util.Map.of("e", String.valueOf(e.getMessage()))));
@@ -121,7 +121,7 @@ public final class ConsoleCommands {
             return;
         }
         try {
-            Main.mailDatabase.createSchema();   // finding 248, like --create-admin
+            Main.mailDatabase.schema.createSchema();   // finding 248, like --create-admin
             org.daemoxcp.mail.security.AuthStore.migrate();
         } catch (Exception e) {
             message(gui, title, org.daemoxcp.mail.i18n.I18n.tr("console.code.tablesFailed", java.util.Map.of("e", String.valueOf(e.getMessage()))));
@@ -216,7 +216,7 @@ public final class ConsoleCommands {
         org.daemoxcp.mail.i18n.I18n.setCurrent(Main.consoleLanguage);
         try {
             java.util.List<String> mailboxes = new java.util.ArrayList<>();
-            java.util.List<org.daemoxcp.mail.database.MailDatabase.Mailbox> all = Main.mailDatabase.getAllMailboxes();
+            java.util.List<org.daemoxcp.mail.database.MailDatabase.Mailbox> all = Main.mailDatabase.mailboxStore.getAllMailboxes();
             java.util.Set<String> known = new java.util.HashSet<>();
             for (org.daemoxcp.mail.database.MailDatabase.Mailbox m : all) if (m.active) known.add(m.email.toLowerCase(java.util.Locale.ROOT));
             if (rest.length == 2 && rest[1].equals("all")) {

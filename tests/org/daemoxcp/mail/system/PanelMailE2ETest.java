@@ -79,8 +79,8 @@ public class PanelMailE2ETest {
         db.setConnection("127.0.0.1", Integer.parseInt(port), "panel_mail_e2e");
         check("the test database", db.connect());
         org.daemoxcp.mail.Main.mailDatabase = db;
-        db.createSchema();
-        db.ensureColumnUpgrades();
+        db.schema.createSchema();
+        db.schema.ensureColumnUpgrades();
         db.setSetting("report_from", to);
         String server = PanelMail.serverName();
         System.out.println("server " + server + ", recipient " + to);

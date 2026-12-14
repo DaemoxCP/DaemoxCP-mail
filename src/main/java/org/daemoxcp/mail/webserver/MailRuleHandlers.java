@@ -75,7 +75,7 @@ final class MailRuleHandlers {
                         // recompiled them on every delivery with an error in the maillog) nor the restart of the
                         // whole of Dovecot (the memory is reread on every delivery): VacationTracking, finding 219.
                         int mailboxId = req.optInt("mailbox_id", 0);
-                        MailDatabase.Mailbox mailbox = Main.mailDatabase.getMailboxById(mailboxId);
+                        MailDatabase.Mailbox mailbox = Main.mailDatabase.mailboxStore.getMailboxById(mailboxId);
                         if (mailbox != null) {
                             String[] parts = mailbox.email.split("@");
                             if (parts.length == 2) {
@@ -457,7 +457,7 @@ final class MailRuleHandlers {
                     // Here the response takes the shape the page really reads.
                     JSONArray limits = new JSONArray();
                     JSONObject global = null;
-                    for (MailDatabase.RateLimit rl : Main.mailDatabase.getRateLimits()) {
+                    for (MailDatabase.RateLimit rl : Main.mailDatabase.trafficStore.getRateLimits()) {
                         if ("global".equalsIgnoreCase(rl.targetType)) {
                             global = new JSONObject()
                                     .put("hourly", rl.maxPerHour)
@@ -524,10 +524,10 @@ final class MailRuleHandlers {
                                 break;
                             }
                             int recipients = 50;
-                            for (MailDatabase.RateLimit rl : Main.mailDatabase.getRateLimits())
+                            for (MailDatabase.RateLimit rl : Main.mailDatabase.trafficStore.getRateLimits())
                                 if ("mailbox".equalsIgnoreCase(rl.targetType) && rl.targetId != null && rl.targetId == mailboxId)
                                     recipients = rl.maxRecipients;
-                            boolean ok = Main.mailDatabase.saveRateLimit("mailbox", mailboxId, hourly, daily, recipients,
+                            boolean ok = Main.mailDatabase.trafficStore.saveRateLimit("mailbox", mailboxId, hourly, daily, recipients,
                                     req.optBoolean("enabled", true));
                             org.daemoxcp.mail.system.SendingLimits.invalidate();
                             response.put("success", ok);
@@ -565,10 +565,10 @@ final class MailRuleHandlers {
                             // The count of recipients per message is not in this form:
                             // the one already saved is kept instead of being silently reset.
                             int recipients = 50;
-                            for (MailDatabase.RateLimit rl : Main.mailDatabase.getRateLimits())
+                            for (MailDatabase.RateLimit rl : Main.mailDatabase.trafficStore.getRateLimits())
                                 if ("global".equalsIgnoreCase(rl.targetType)) recipients = rl.maxRecipients;
 
-                            boolean okDb = Main.mailDatabase.saveRateLimit("global", null, hourly, daily, recipients, true);
+                            boolean okDb = Main.mailDatabase.trafficStore.saveRateLimit("global", null, hourly, daily, recipients, true);
                             org.daemoxcp.mail.system.SendingLimits.invalidate();
                             response.put("success", okDb);
                             if (!okDb) {
@@ -596,7 +596,7 @@ final class MailRuleHandlers {
                         }
                         case "delete" -> {
                             int limitId = req.optInt("id", 0);
-                            boolean ok = limitId > 0 && Main.mailDatabase.deleteRateLimit(limitId);
+                            boolean ok = limitId > 0 && Main.mailDatabase.trafficStore.deleteRateLimit(limitId);
                             org.daemoxcp.mail.system.SendingLimits.invalidate();
                             response.put("success", ok);
                             if (ok) server.logAudit("RATELIMIT_DELETE", server.getClientIp(exchange), "Deleted rate limit " + limitId);

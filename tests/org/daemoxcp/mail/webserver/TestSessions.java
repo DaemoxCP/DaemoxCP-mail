@@ -20,7 +20,7 @@ final class TestSessions {
         if (System.getProperty("daemoxcp.mail.secrets.dir") == null)
             System.setProperty("daemoxcp.mail.secrets.dir", Files.createTempDirectory("daemoxcp-mail-secrets").toString());
         Main.mailDatabase = db;
-        db.createSchema();
+        db.schema.createSchema();
         AuthStore.migrate();
     }
 

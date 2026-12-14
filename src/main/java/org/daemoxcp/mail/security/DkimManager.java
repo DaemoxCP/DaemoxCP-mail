@@ -109,7 +109,7 @@ public class DkimManager {
                     }
                 } catch (Exception ignore) {}
             }
-            database.logDkimRotationEvent(
+            database.dkimStore.logDkimRotationEvent(
                 d == null ? 0 : d.id,
                 d == null ? "" : d.domain,
                 eventType, selector, previousSelector, effectiveMode, currentTrigger(),
@@ -225,7 +225,7 @@ public class DkimManager {
      * nobody can verify, if publishing then fails.
      */
     public void install(int domainId, String domain, NewKey k) throws Exception {
-        database.setDkim(domainId, k.selector(), k.privateKeyPem(), k.publicKeyDns());
+        database.dkimStore.setDkim(domainId, k.selector(), k.privateKeyPem(), k.publicKeyDns());
         writePrivateKeyFile(domain, k.selector(), k.privateKeyPem());
         updateRspamdConfig();
     }
@@ -339,7 +339,7 @@ public class DkimManager {
         config.append("domain {\n");
 
         // Get all domains with DKIM configured
-        for (MailDatabase.Domain domain : database.getDomains()) {
+        for (MailDatabase.Domain domain : database.domainStore.getDomains()) {
             if (domain.hasDkim && domain.dkimPrivateKey != null) {
                 // Domain and selector from MySQL inside the rspamd configuration: only with their proper shape.
                 if (!SafeNames.domain(domain.domain) || !SafeNames.selector(domain.dkimSelector)) {
@@ -370,7 +370,7 @@ public class DkimManager {
     public ActiveKeyVerifyResult verifyActiveKeyInDns(int domainId) {
         ActiveKeyVerifyResult r = new ActiveKeyVerifyResult();
         try {
-            MailDatabase.Domain d = database.getDomain(domainId);
+            MailDatabase.Domain d = database.domainStore.getDomain(domainId);
             if (d == null) {
                 r.success = false; r.message = I18n.tr("server.dkimm.domainNotFound"); return r;
             }
@@ -464,7 +464,7 @@ public class DkimManager {
         org.json.JSONArray lines = new org.json.JSONArray();
         int withoutKey = 0, unverifiable = 0, withoutRotation = 0;
         try {
-            for (MailDatabase.Domain d : database.getDomains()) {
+            for (MailDatabase.Domain d : database.domainStore.getDomains()) {
                 org.json.JSONObject j = new org.json.JSONObject().put("domain", d.domain);
                 try {
                     DkimInfo info = getDkimInfo(d.id);
@@ -549,10 +549,10 @@ public class DkimManager {
     /** Sets the automatic rotation interval (days). 0 = disables it. */
     public ScheduleResult setRotationSchedule(int domainId, int intervalDays) {
         try {
-            MailDatabase.Domain d = database.getDomain(domainId);
+            MailDatabase.Domain d = database.domainStore.getDomain(domainId);
             if (d == null) return new ScheduleResult(false, I18n.tr("server.dkimm.domainNotFound"), 0, null, null);
             int v = Math.max(0, intervalDays);
-            database.setDkimRotationInterval(domainId, v);
+            database.dkimStore.setDkimRotationInterval(domainId, v);
             logEvent(d, "schedule_changed", d.dkimSelector, null, true,
                 v == 0 ? "Scheduled rotation DISABLED"
                        : "Scheduled rotation set every " + v + " days");
@@ -565,7 +565,7 @@ public class DkimManager {
     /** Returns the current state of the schedule + computes when it is due. */
     public ScheduleResult getRotationSchedule(int domainId) {
         try {
-            MailDatabase.Domain d = database.getDomain(domainId);
+            MailDatabase.Domain d = database.domainStore.getDomain(domainId);
             if (d == null) return new ScheduleResult(false, I18n.tr("server.dkimm.domainNotFound"), 0, null, null);
             ScheduleResult r = new ScheduleResult(true, "OK", d.dkimRotationIntervalDays, d.dkimLastRotationAt, null);
             if (d.dkimRotationIntervalDays > 0 && d.dkimLastRotationAt != null) {
@@ -609,7 +609,7 @@ public class DkimManager {
     public OrphanScanResult scanDkimRecords(int domainId) {
         OrphanScanResult result = new OrphanScanResult();
         try {
-            MailDatabase.Domain d = database.getDomain(domainId);
+            MailDatabase.Domain d = database.domainStore.getDomain(domainId);
             if (d == null) { result.success = false; result.message = I18n.tr("server.dkimm.domainNotFound"); return result; }
             result.domain = d.domain;
             result.currentSelector = d.dkimSelector;
@@ -665,7 +665,7 @@ public class DkimManager {
                 // signed with this key might still need the TXT record.
                 if (entry.isOrphan) {
                     try {
-                        java.sql.Timestamp deactivatedAt = database.findSelectorDeactivationTime(d.id, selector);
+                        java.sql.Timestamp deactivatedAt = database.dkimStore.findSelectorDeactivationTime(d.id, selector);
                         if (deactivatedAt != null) {
                             entry.deactivatedAt = deactivatedAt;
                             long elapsedMs = System.currentTimeMillis() - deactivatedAt.getTime();
@@ -696,7 +696,7 @@ public class DkimManager {
      */
     public RotationActionResult deleteDkimRecordById(int domainId, String recordId) {
         try {
-            MailDatabase.Domain d = database.getDomain(domainId);
+            MailDatabase.Domain d = database.domainStore.getDomain(domainId);
             if (d == null) return new RotationActionResult(false, I18n.tr("server.dkimm.domainNotFound"));
             if (cloudflare == null) return new RotationActionResult(false, I18n.tr("server.dkimm.noCfManager"));
             MailDatabase.CloudflareAccount acct = cloudflare.getAccountForDomain(domainId);
@@ -792,7 +792,7 @@ public class DkimManager {
      */
     public RotationStartResult startRotation(int domainId, boolean automatic) {
         try {
-            MailDatabase.Domain d = database.getDomain(domainId);
+            MailDatabase.Domain d = database.domainStore.getDomain(domainId);
             if (d == null) {
                 return new RotationStartResult(false, null, null, null, I18n.tr("server.dkimm.domainNotFound"));
             }
@@ -832,7 +832,7 @@ public class DkimManager {
             // Also store the rotation "mode", so all subsequent events
             // (dns_propagated, key_activated, rotation_completed) inherit it automatically.
             String rotationMode = automatic ? "automatic" : "manual";
-            database.setDkimPending(domainId, newSelector, privateKeyPem, publicKeyDns, "pending_dns", rotationMode);
+            database.dkimStore.setDkimPending(domainId, newSelector, privateKeyPem, publicKeyDns, "pending_dns", rotationMode);
 
             // Write the key to disk (Rspamd will use it ONLY after activatePending)
             writePrivateKeyFile(d.domain, newSelector, privateKeyPem);
@@ -863,8 +863,8 @@ public class DkimManager {
                             I18n.tr("server.dkimm.genCfError", java.util.Map.of("a", String.valueOf(acct.label), "e", String.valueOf(op.error))));
                     }
                     // Record created: save zoneId + recordId and move to the "propagated" state
-                    database.setDkimPendingCloudflareIds(domainId, zl.zoneId, op.recordId);
-                    database.setDkimRotationState(domainId, "propagated");
+                    database.dkimStore.setDkimPendingCloudflareIds(domainId, zl.zoneId, op.recordId);
+                    database.dkimStore.setDkimRotationState(domainId, "propagated");
                     logEvent(d, "dns_published", newSelector, "automatic", true,
                         "TXT record created in Cloudflare (zone " + zl.zoneName + ", record id " + op.recordId + "). State → propagated.");
                 } catch (Exception cfErr) {
@@ -889,7 +889,7 @@ public class DkimManager {
      */
     public PropagationCheckResult checkPropagation(int domainId) {
         try {
-            MailDatabase.Domain d = database.getDomain(domainId);
+            MailDatabase.Domain d = database.domainStore.getDomain(domainId);
             if (d == null) {
                 return new PropagationCheckResult(false, false, I18n.tr("server.dkimm.domainNotFound"), null);
             }
@@ -934,7 +934,7 @@ public class DkimManager {
             if (found) {
                 // Update the state if still pending_dns
                 if ("pending_dns".equals(d.dkimRotationState)) {
-                    database.setDkimRotationState(domainId, "propagated");
+                    database.dkimStore.setDkimRotationState(domainId, "propagated");
                     logEvent(d, "dns_propagated", d.dkimPendingSelector, null, true,
                         "Pending TXT record verified in public DNS (1.1.1.1/8.8.8.8). State → propagated.");
                 }
@@ -962,7 +962,7 @@ public class DkimManager {
      */
     public RotationActionResult activatePending(int domainId, boolean force) {
         try {
-            MailDatabase.Domain d = database.getDomain(domainId);
+            MailDatabase.Domain d = database.domainStore.getDomain(domainId);
             if (d == null) return new RotationActionResult(false, I18n.tr("server.dkimm.domainNotFound"));
             if (d.dkimPendingSelector == null) {
                 return new RotationActionResult(false, I18n.tr("server.dkimm.noRotation"));
@@ -976,10 +976,10 @@ public class DkimManager {
             String newSelector = d.dkimPendingSelector;
 
             // 1) Promote in DB (atomic)
-            database.promotePendingToActive(domainId);
+            database.dkimStore.promotePendingToActive(domainId);
 
             // 2) Update the timestamp of the last rotation (for the scheduler)
-            database.markDkimRotationActivated(domainId);
+            database.dkimStore.markDkimRotationActivated(domainId);
 
             // 3) Regenerate Rspamd config (it will now sign with the new selector)
             updateRspamdConfig();
@@ -1001,7 +1001,7 @@ public class DkimManager {
      */
     public RotationActionResult completeRotation(int domainId) {
         try {
-            MailDatabase.Domain d = database.getDomain(domainId);
+            MailDatabase.Domain d = database.domainStore.getDomain(domainId);
             if (d == null) return new RotationActionResult(false, I18n.tr("server.dkimm.domainNotFound"));
             if (d.dkimPreviousSelector == null) {
                 return new RotationActionResult(false, I18n.tr("server.dkimm.noPrevious"));
@@ -1074,7 +1074,7 @@ public class DkimManager {
             }
 
             // Clear the previous_* fields in the DB
-            database.clearDkimPrevious(domainId);
+            database.dkimStore.clearDkimPrevious(domainId);
 
             logEvent(d, "rotation_completed", d.dkimSelector, null, true,
                 "Old key (" + prevSelector + ") removed from the panel." + cfNote);
@@ -1095,7 +1095,7 @@ public class DkimManager {
      */
     public RotationActionResult cancelRotation(int domainId) {
         try {
-            MailDatabase.Domain d = database.getDomain(domainId);
+            MailDatabase.Domain d = database.domainStore.getDomain(domainId);
             if (d == null) return new RotationActionResult(false, I18n.tr("server.dkimm.domainNotFound"));
             if (d.dkimPendingSelector == null) {
                 return new RotationActionResult(false, I18n.tr("server.dkimm.nothingToCancel"));
@@ -1145,7 +1145,7 @@ public class DkimManager {
                 }
             }
 
-            database.clearDkimPending(domainId);
+            database.dkimStore.clearDkimPending(domainId);
 
             logEvent(d, "rotation_cancelled", pendingSelector, null, true,
                 "Pending key deleted before activation." + cfNote);
@@ -1163,7 +1163,7 @@ public class DkimManager {
      * Returns detailed info about the rotation (for the UI).
      */
     public RotationInfo getRotationInfo(int domainId) throws Exception {
-        MailDatabase.Domain d = database.getDomain(domainId);
+        MailDatabase.Domain d = database.domainStore.getDomain(domainId);
         if (d == null) return null;
 
         RotationInfo info = new RotationInfo();
@@ -1191,7 +1191,7 @@ public class DkimManager {
      * Get DKIM info for a domain (for display in UI)
      */
     public DkimInfo getDkimInfo(int domainId) throws Exception {
-        MailDatabase.Domain domain = database.getDomain(domainId);
+        MailDatabase.Domain domain = database.domainStore.getDomain(domainId);
         if (domain == null) {
             return null;
         }
@@ -1222,7 +1222,7 @@ public class DkimManager {
      */
     public boolean deleteDkim(int domainId) {
         try {
-            MailDatabase.Domain domain = database.getDomain(domainId);
+            MailDatabase.Domain domain = database.domainStore.getDomain(domainId);
             if (domain == null) {
                 return false;
             }
@@ -1233,7 +1233,7 @@ public class DkimManager {
             Files.deleteIfExists(keyFile);
 
             // Clear from database
-            database.setDkim(domainId, "mail", null, null);
+            database.dkimStore.setDkim(domainId, "mail", null, null);
 
             // Update Rspamd config
             updateRspamdConfig();

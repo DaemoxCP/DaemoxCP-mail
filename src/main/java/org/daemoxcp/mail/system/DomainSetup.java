@@ -239,8 +239,8 @@ public class DomainSetup {
      */
     public static String existingReportDestination() {
         try {
-            for (MailDatabase.Domain d : Main.mailDatabase.getDomains())
-                for (MailDatabase.Alias a : Main.mailDatabase.getAliases(d.id))
+            for (MailDatabase.Domain d : Main.mailDatabase.domainStore.getDomains())
+                for (MailDatabase.Alias a : Main.mailDatabase.aliasStore.getAliases(d.id))
                     if (a.source != null && a.source.equalsIgnoreCase("dmarc@" + d.domain)
                             && a.destination != null && !a.destination.isBlank())
                         return a.destination.trim();
@@ -249,7 +249,7 @@ public class DomainSetup {
     }
 
     private static MailDatabase.Domain find(int id) throws Exception {
-        for (MailDatabase.Domain d : Main.mailDatabase.getDomains()) if (d.id == id) return d;
+        for (MailDatabase.Domain d : Main.mailDatabase.domainStore.getDomains()) if (d.id == id) return d;
         return null;
     }
 

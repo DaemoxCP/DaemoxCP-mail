@@ -750,7 +750,7 @@ public final class RoundcubeDbUser {
             if (org.daemoxcp.mail.Main.mailDatabase == null) return "the mail database is not available";
             List<org.daemoxcp.mail.database.MailDatabase.Mailbox> boxes;
             try {
-                boxes = org.daemoxcp.mail.Main.mailDatabase.getAllMailboxes().stream()
+                boxes = org.daemoxcp.mail.Main.mailDatabase.mailboxStore.getAllMailboxes().stream()
                         .filter(b -> b.active && b.email != null && b.email.matches("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+"))
                         .sorted(Comparator.comparingInt(b -> b.id)).toList();
             } catch (Exception e) {

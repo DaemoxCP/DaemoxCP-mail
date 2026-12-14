@@ -27,7 +27,7 @@ public final class SqlCatalog {
     /** MailDatabase.panelTables */
     public static final String MAIL_PANEL_TABLES = "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA = "CREATE TABLE IF NOT EXISTS panel_admin (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    username VARCHAR(50) NOT NULL UNIQUE,\n"
@@ -44,14 +44,14 @@ public final class SqlCatalog {
             + "    UNIQUE KEY uq_admin_user_handle (user_handle)\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_2 = "CREATE TABLE IF NOT EXISTS panel_settings (\n"
             + "    setting_key VARCHAR(64) PRIMARY KEY,\n"
             + "    setting_value TEXT NOT NULL,\n"
             + "    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_3 = "CREATE TABLE IF NOT EXISTS installed_components (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    component_name VARCHAR(50) NOT NULL UNIQUE,\n"
@@ -60,7 +60,7 @@ public final class SqlCatalog {
             + "    status ENUM('installed', 'uninstalled', 'failed') DEFAULT 'installed'\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_4 = "CREATE TABLE IF NOT EXISTS cloudflare_accounts (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    label VARCHAR(100) NOT NULL,\n"
@@ -70,7 +70,7 @@ public final class SqlCatalog {
             + "    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_5 = "CREATE TABLE IF NOT EXISTS dkim_rotation_history (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    domain_id INT NOT NULL,\n"
@@ -87,7 +87,7 @@ public final class SqlCatalog {
             + "    INDEX idx_domain_time (domain_id, occurred_at)\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_6 = "CREATE TABLE IF NOT EXISTS domains (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    domain VARCHAR(255) NOT NULL UNIQUE,\n"
@@ -122,7 +122,7 @@ public final class SqlCatalog {
             + "    dkim_rotation_mode VARCHAR(16) NULL\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_7 = "CREATE TABLE IF NOT EXISTS mailboxes (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    domain_id INT NOT NULL,\n"
@@ -141,7 +141,7 @@ public final class SqlCatalog {
             + "    FOREIGN KEY (domain_id) REFERENCES domains(id) ON DELETE CASCADE\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_8 = "CREATE TABLE IF NOT EXISTS aliases (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    domain_id INT NOT NULL,\n"
@@ -153,7 +153,7 @@ public final class SqlCatalog {
             + "    UNIQUE KEY unique_alias (source, destination)\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_9 = "CREATE TABLE IF NOT EXISTS roundcube_tokens (\n"
             + "    token VARCHAR(64) PRIMARY KEY,\n"
             + "    mailbox_id INT NOT NULL,\n"
@@ -163,7 +163,7 @@ public final class SqlCatalog {
             + "    FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE CASCADE\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_10 = "CREATE TABLE IF NOT EXISTS auto_responders (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    mailbox_id INT NOT NULL UNIQUE,\n"
@@ -178,7 +178,7 @@ public final class SqlCatalog {
             + "    FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE CASCADE\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_11 = "CREATE TABLE IF NOT EXISTS sieve_filters (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    mailbox_id INT NOT NULL,\n"
@@ -191,7 +191,7 @@ public final class SqlCatalog {
             + "    FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE CASCADE\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_12 = "CREATE TABLE IF NOT EXISTS forwarding_rules (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    mailbox_id INT NOT NULL,\n"
@@ -202,7 +202,7 @@ public final class SqlCatalog {
             + "    FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE CASCADE\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_13 = "CREATE TABLE IF NOT EXISTS rate_limits (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    target_type ENUM('global', 'domain', 'mailbox') NOT NULL,\n"
@@ -215,7 +215,7 @@ public final class SqlCatalog {
             + "    UNIQUE KEY unique_target (target_type, target_id)\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_14 = "CREATE TABLE IF NOT EXISTS email_statistics (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    stat_date DATE NOT NULL,\n"
@@ -233,7 +233,7 @@ public final class SqlCatalog {
             + "    FOREIGN KEY (domain_id) REFERENCES domains(id) ON DELETE SET NULL\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_15 = "CREATE TABLE IF NOT EXISTS rspamd_training (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    message_id VARCHAR(255) NOT NULL,\n"
@@ -243,7 +243,7 @@ public final class SqlCatalog {
             + "    FOREIGN KEY (trained_by) REFERENCES panel_admin(id)\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_16 = "CREATE TABLE IF NOT EXISTS audit_log (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    action VARCHAR(100) NOT NULL,\n"
@@ -258,7 +258,7 @@ public final class SqlCatalog {
             + "    INDEX idx_created (created_at)\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createSchema */
+    /** MailSchema.createSchema */
     public static final String MAIL_CREATE_SCHEMA_17 = "CREATE TABLE IF NOT EXISTS admin_passkeys (\n"
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    admin_id INT NOT NULL,\n"
@@ -275,37 +275,37 @@ public final class SqlCatalog {
             + "    UNIQUE KEY unique_credential (credential_id(255))\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.ensurePasswordlessSchema */
+    /** MailSchema.ensurePasswordlessSchema */
     public static final String MAIL_ENSURE_PASSWORDLESS_SCHEMA = "SET time_zone = '+00:00'";
 
-    /** MailDatabase.ensurePasswordlessSchema */
+    /** MailSchema.ensurePasswordlessSchema */
     public static final String MAIL_ENSURE_PASSWORDLESS_SCHEMA_2 = "ALTER TABLE panel_admin ADD COLUMN email_enc VARCHAR(512) NULL";
 
-    /** MailDatabase.ensurePasswordlessSchema */
+    /** MailSchema.ensurePasswordlessSchema */
     public static final String MAIL_ENSURE_PASSWORDLESS_SCHEMA_3 = "ALTER TABLE panel_admin ADD COLUMN email_index CHAR(64) CHARACTER SET ascii NULL, ADD UNIQUE KEY uq_admin_email_index (email_index)";
 
-    /** MailDatabase.ensurePasswordlessSchema */
+    /** MailSchema.ensurePasswordlessSchema */
     public static final String MAIL_ENSURE_PASSWORDLESS_SCHEMA_4 = "ALTER TABLE panel_admin ADD COLUMN user_handle VARCHAR(64) CHARACTER SET ascii NULL, ADD UNIQUE KEY uq_admin_user_handle (user_handle)";
 
-    /** MailDatabase.ensurePasswordlessSchema */
+    /** MailSchema.ensurePasswordlessSchema */
     public static final String MAIL_ENSURE_PASSWORDLESS_SCHEMA_5 = "ALTER TABLE panel_admin MODIFY created_at DATETIME NULL";
 
-    /** MailDatabase.ensurePasswordlessSchema */
+    /** MailSchema.ensurePasswordlessSchema */
     public static final String MAIL_ENSURE_PASSWORDLESS_SCHEMA_6 = "ALTER TABLE panel_admin MODIFY last_login DATETIME NULL";
 
-    /** MailDatabase.ensurePasswordlessSchema */
+    /** MailSchema.ensurePasswordlessSchema */
     public static final String MAIL_ENSURE_PASSWORDLESS_SCHEMA_7 = "ALTER TABLE admin_passkeys ADD COLUMN user_handle VARCHAR(64) CHARACTER SET ascii NULL";
 
-    /** MailDatabase.ensurePasswordlessSchema */
+    /** MailSchema.ensurePasswordlessSchema */
     public static final String MAIL_ENSURE_PASSWORDLESS_SCHEMA_8 = "ALTER TABLE admin_passkeys ADD COLUMN rp_id VARCHAR(253) CHARACTER SET ascii NULL";
 
-    /** MailDatabase.ensurePasswordlessSchema */
+    /** MailSchema.ensurePasswordlessSchema */
     public static final String MAIL_ENSURE_PASSWORDLESS_SCHEMA_9 = "ALTER TABLE admin_passkeys MODIFY created_at DATETIME NULL";
 
-    /** MailDatabase.ensurePasswordlessSchema */
+    /** MailSchema.ensurePasswordlessSchema */
     public static final String MAIL_ENSURE_PASSWORDLESS_SCHEMA_10 = "ALTER TABLE admin_passkeys MODIFY last_used DATETIME NULL";
 
-    /** MailDatabase.columnType */
+    /** MailSchema.columnType */
     public static final String MAIL_COLUMN_TYPE = "SELECT DATA_TYPE FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?";
 
     /** MailDatabase.hasAdminUser */
@@ -326,61 +326,61 @@ public final class SqlCatalog {
     /** MailDatabase.setAdminLanguage */
     public static final String MAIL_SET_ADMIN_LANGUAGE = "UPDATE panel_admin SET language = ? WHERE username = ?";
 
-    /** MailDatabase.ensureLanguageColumn */
+    /** MailSchema.ensureLanguageColumn */
     public static final String MAIL_ENSURE_LANGUAGE_COLUMN = "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'panel_admin' AND column_name = 'language'";
 
-    /** MailDatabase.ensureLanguageColumn */
+    /** MailSchema.ensureLanguageColumn */
     public static final String MAIL_ENSURE_LANGUAGE_COLUMN_2 = "ALTER TABLE panel_admin ADD COLUMN language VARCHAR(5) NULL";
 
-    /** MailDatabase.ensureCloudflareAccountsSchema */
+    /** MailSchema.ensureCloudflareAccountsSchema */
     public static final String MAIL_ENSURE_CLOUDFLARE_ACCOUNTS_SCHEMA = "CREATE TABLE IF NOT EXISTS cloudflare_accounts (id INT AUTO_INCREMENT PRIMARY KEY, label VARCHAR(100) NOT NULL, email VARCHAR(255) NULL, api_token TEXT NOT NULL, verified_at TIMESTAMP NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 
-    /** MailDatabase.ensureCloudflareAccountsSchema */
+    /** MailSchema.ensureCloudflareAccountsSchema */
     public static final String MAIL_ENSURE_CLOUDFLARE_ACCOUNTS_SCHEMA_2 = "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'domains' AND column_name = 'cloudflare_account_id'";
 
-    /** MailDatabase.ensureCloudflareAccountsSchema */
+    /** MailSchema.ensureCloudflareAccountsSchema */
     public static final String MAIL_ENSURE_CLOUDFLARE_ACCOUNTS_SCHEMA_3 = "ALTER TABLE domains ADD COLUMN cloudflare_account_id INT NULL";
 
-    /** MailDatabase.ensureCloudflareAccountsSchema */
+    /** MailSchema.ensureCloudflareAccountsSchema */
     public static final String MAIL_ENSURE_CLOUDFLARE_ACCOUNTS_SCHEMA_4 = "SELECT COUNT(*) FROM cloudflare_accounts";
 
-    /** MailDatabase.ensureCloudflareAccountsSchema */
+    /** MailSchema.ensureCloudflareAccountsSchema */
     public static final String MAIL_ENSURE_CLOUDFLARE_ACCOUNTS_SCHEMA_5 = "INSERT INTO cloudflare_accounts (label, email, api_token, verified_at) VALUES (?, NULL, ?, CURRENT_TIMESTAMP)";
 
-    /** MailDatabase.ensureCloudflareAccountsSchema */
+    /** MailSchema.ensureCloudflareAccountsSchema */
     public static final String MAIL_ENSURE_CLOUDFLARE_ACCOUNTS_SCHEMA_6 = "UPDATE domains SET cloudflare_account_id = ? WHERE cloudflare_account_id IS NULL";
 
-    /** MailDatabase.ensureDkimRotationHistoryTable */
+    /** MailSchema.ensureDkimRotationHistoryTable */
     public static final String MAIL_ENSURE_DKIM_ROTATION_HISTORY_TABLE = "CREATE TABLE IF NOT EXISTS dkim_rotation_history (id INT AUTO_INCREMENT PRIMARY KEY, domain_id INT NOT NULL, domain VARCHAR(255) NOT NULL, event_type VARCHAR(32) NOT NULL, selector VARCHAR(50) NULL, previous_selector VARCHAR(50) NULL, mode VARCHAR(16) NULL, triggered_by VARCHAR(16) NULL, cloudflare_account_id INT NULL, cloudflare_account_label VARCHAR(100) NULL, success BOOLEAN DEFAULT TRUE, message TEXT NULL, occurred_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX idx_domain_time (domain_id, occurred_at), INDEX idx_prev_selector (domain_id, previous_selector)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 
-    /** MailDatabase.ensureDkimRotationHistoryTable */
+    /** MailSchema.ensureDkimRotationHistoryTable */
     public static final String MAIL_ENSURE_DKIM_ROTATION_HISTORY_TABLE_2 = "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'dkim_rotation_history' AND column_name = 'triggered_by'";
 
-    /** MailDatabase.ensureDkimRotationHistoryTable */
+    /** MailSchema.ensureDkimRotationHistoryTable */
     public static final String MAIL_ENSURE_DKIM_ROTATION_HISTORY_TABLE_3 = "ALTER TABLE dkim_rotation_history ADD COLUMN triggered_by VARCHAR(16) NULL AFTER mode";
 
-    /** MailDatabase.ensureDkimRotationHistoryTable */
+    /** MailSchema.ensureDkimRotationHistoryTable */
     public static final String MAIL_ENSURE_DKIM_ROTATION_HISTORY_TABLE_4 = "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'dkim_rotation_history' AND column_name = 'previous_selector'";
 
-    /** MailDatabase.ensureDkimRotationHistoryTable */
+    /** MailSchema.ensureDkimRotationHistoryTable */
     public static final String MAIL_ENSURE_DKIM_ROTATION_HISTORY_TABLE_5 = "ALTER TABLE dkim_rotation_history ADD COLUMN previous_selector VARCHAR(50) NULL AFTER selector";
 
-    /** MailDatabase.ensureDkimRotationHistoryTable */
+    /** MailSchema.ensureDkimRotationHistoryTable */
     public static final String MAIL_ENSURE_DKIM_ROTATION_HISTORY_TABLE_6 = "ALTER TABLE dkim_rotation_history ADD INDEX idx_prev_selector (domain_id, previous_selector)";
 
-    /** MailDatabase.logDkimRotationEvent */
+    /** DkimStore.logDkimRotationEvent */
     public static final String MAIL_LOG_DKIM_ROTATION_EVENT = "INSERT INTO dkim_rotation_history (domain_id, domain, event_type, selector, previous_selector, mode, triggered_by, cloudflare_account_id, cloudflare_account_label, success, message, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
-    /** MailDatabase.findSelectorDeactivationTime */
+    /** DkimStore.findSelectorDeactivationTime */
     public static final String MAIL_FIND_SELECTOR_DEACTIVATION_TIME = "SELECT occurred_at FROM dkim_rotation_history WHERE domain_id = ? AND event_type = 'key_activated' AND previous_selector = ? ORDER BY occurred_at DESC, id DESC LIMIT 1";
 
-    /** MailDatabase.getDkimRotationHistory */
+    /** DkimStore.getDkimRotationHistory */
     public static final String MAIL_GET_DKIM_ROTATION_HISTORY = "SELECT * FROM dkim_rotation_history WHERE domain_id = ? ORDER BY occurred_at DESC, id DESC LIMIT ?";
 
-    /** MailDatabase.ensureThemeColumn */
+    /** MailSchema.ensureThemeColumn */
     public static final String MAIL_ENSURE_THEME_COLUMN = "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'panel_admin' AND column_name = 'theme'";
 
-    /** MailDatabase.ensureThemeColumn */
+    /** MailSchema.ensureThemeColumn */
     public static final String MAIL_ENSURE_THEME_COLUMN_2 = "ALTER TABLE panel_admin ADD COLUMN theme VARCHAR(10) DEFAULT 'auto'";
 
     /** UtcSession.migrate: MySQL's global time zone, the one the sessions of earlier versions had */
@@ -422,37 +422,37 @@ public final class SqlCatalog {
     /** MailDatabase.deleteSetting */
     public static final String MAIL_DELETE_SETTING = "DELETE FROM panel_settings WHERE setting_key = ?";
 
-    /** MailDatabase.addCloudflareAccount */
+    /** CloudflareAccountStore.addCloudflareAccount */
     public static final String MAIL_ADD_CLOUDFLARE_ACCOUNT = "INSERT INTO cloudflare_accounts (label, email, api_token, verified_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)";
 
-    /** MailDatabase.updateCloudflareAccount */
+    /** CloudflareAccountStore.updateCloudflareAccount */
     public static final String MAIL_UPDATE_CLOUDFLARE_ACCOUNT = "UPDATE cloudflare_accounts SET label = ?, email = ? WHERE id = ?";
 
-    /** MailDatabase.updateCloudflareAccountToken */
+    /** CloudflareAccountStore.updateCloudflareAccountToken */
     public static final String MAIL_UPDATE_CLOUDFLARE_ACCOUNT_TOKEN = "UPDATE cloudflare_accounts SET api_token = ?, verified_at = CURRENT_TIMESTAMP WHERE id = ?";
 
-    /** MailDatabase.cloudflareStoredTokens */
+    /** CloudflareAccountStore.cloudflareStoredTokens */
     public static final String MAIL_LIST_CLOUDFLARE_STORED_TOKENS = "SELECT id, api_token FROM cloudflare_accounts ORDER BY id";
 
-    /** MailDatabase.replaceCloudflareStoredToken */
+    /** CloudflareAccountStore.replaceCloudflareStoredToken */
     public static final String MAIL_REPLACE_CLOUDFLARE_STORED_TOKEN = "UPDATE cloudflare_accounts SET api_token = ? WHERE id = ? AND api_token = ?";
 
-    /** MailDatabase.deleteCloudflareAccount */
+    /** CloudflareAccountStore.deleteCloudflareAccount */
     public static final String MAIL_DELETE_CLOUDFLARE_ACCOUNT = "UPDATE domains SET cloudflare_account_id = NULL WHERE cloudflare_account_id = ?";
 
-    /** MailDatabase.deleteCloudflareAccount */
+    /** CloudflareAccountStore.deleteCloudflareAccount */
     public static final String MAIL_DELETE_CLOUDFLARE_ACCOUNT_2 = "DELETE FROM cloudflare_accounts WHERE id = ?";
 
-    /** MailDatabase.getCloudflareAccount */
+    /** CloudflareAccountStore.getCloudflareAccount */
     public static final String MAIL_GET_CLOUDFLARE_ACCOUNT = "SELECT * FROM cloudflare_accounts WHERE id = ?";
 
-    /** MailDatabase.listCloudflareAccounts */
+    /** CloudflareAccountStore.listCloudflareAccounts */
     public static final String MAIL_LIST_CLOUDFLARE_ACCOUNTS = "SELECT * FROM cloudflare_accounts ORDER BY id ASC";
 
-    /** MailDatabase.getCloudflareAccountForDomain */
+    /** CloudflareAccountStore.getCloudflareAccountForDomain */
     public static final String MAIL_GET_CLOUDFLARE_ACCOUNT_FOR_DOMAIN = "SELECT c.* FROM cloudflare_accounts c INNER JOIN domains d ON d.cloudflare_account_id = c.id WHERE d.id = ?";
 
-    /** MailDatabase.assignCloudflareAccountToDomain */
+    /** CloudflareAccountStore.assignCloudflareAccountToDomain */
     public static final String MAIL_ASSIGN_CLOUDFLARE_ACCOUNT_TO_DOMAIN = "UPDATE domains SET cloudflare_account_id = ? WHERE id = ?";
 
     /** MailDatabase.isComponentInstalled */
@@ -470,23 +470,23 @@ public final class SqlCatalog {
     public static final String MAIL_MARK_COMPONENT_UNINSTALLED = "UPDATE installed_components SET status = 'uninstalled' WHERE component_name = ?";
 
 
-    /** MailDatabase.addDomain */
+    /** DomainStore.addDomain */
     public static final String MAIL_ADD_DOMAIN = "INSERT INTO domains (domain, description) VALUES (?, ?)";
 
-    /** MailDatabase.deleteDomain */
+    /** DomainStore.deleteDomain */
     public static final String MAIL_DELETE_DOMAIN = "DELETE FROM domains WHERE id = ?";
 
 
-    /** MailDatabase.updateDomainDescription */
+    /** DomainStore.updateDomainDescription */
     public static final String MAIL_UPDATE_DOMAIN_DESCRIPTION = "UPDATE domains SET description = ? WHERE id = ?";
 
-    /** MailDatabase.getDomain */
+    /** DomainStore.getDomain */
     public static final String MAIL_GET_DOMAIN = "SELECT * FROM domains WHERE id = ?";
 
-    /** MailDatabase.getDomainByName */
+    /** DomainStore.getDomainByName */
     public static final String MAIL_GET_DOMAIN_BY_NAME = "SELECT * FROM domains WHERE domain = ?";
 
-    /** MailDatabase.getDomains */
+    /** DomainStore.getDomains */
     /**
      * DomainCache: the names of the hosted domains, for autoconfig and MTA-STS (in the web part, the public procedure
      * list_domain_names)
@@ -498,109 +498,109 @@ public final class SqlCatalog {
             + "       (SELECT COUNT(*) FROM aliases a WHERE a.domain_id = d.id) as alias_count\n"
             + "FROM domains d ORDER BY d.domain\n";
 
-    /** MailDatabase.setDkim */
+    /** DkimStore.setDkim */
     public static final String MAIL_SET_DKIM = "UPDATE domains SET dkim_selector = ?, dkim_private_key = ?, dkim_public_key = ? WHERE id = ?";
 
-    /** MailDatabase.setDkimPending */
+    /** DkimStore.setDkimPending */
     public static final String MAIL_SET_DKIM_PENDING = "UPDATE domains SET dkim_pending_selector = ?, dkim_pending_private_key = ?, dkim_pending_public_key = ?, dkim_rotation_state = ?, dkim_rotation_mode = ?, dkim_rotation_started_at = ?, dkim_rotation_activated_at = NULL WHERE id = ?";
 
-    /** MailDatabase.setDkimRotationState */
+    /** DkimStore.setDkimRotationState */
     public static final String MAIL_SET_DKIM_ROTATION_STATE = "UPDATE domains SET dkim_rotation_state = ? WHERE id = ?";
 
-    /** MailDatabase.promotePendingToActive */
+    /** DkimStore.promotePendingToActive */
     public static final String MAIL_PROMOTE_PENDING_TO_ACTIVE = "UPDATE domains SET dkim_previous_selector = dkim_selector, dkim_previous_private_key = dkim_private_key, dkim_previous_public_key = dkim_public_key, dkim_previous_dns_record_id = NULL, dkim_selector = dkim_pending_selector, dkim_private_key = dkim_pending_private_key, dkim_public_key = dkim_pending_public_key, dkim_pending_selector = NULL, dkim_pending_private_key = NULL, dkim_pending_public_key = NULL, dkim_pending_dns_record_id = NULL, dkim_rotation_state = 'active_grace', dkim_rotation_activated_at = ? WHERE id = ?";
 
-    /** MailDatabase.setDkimPendingCloudflareIds */
+    /** DkimStore.setDkimPendingCloudflareIds */
     public static final String MAIL_SET_DKIM_PENDING_CLOUDFLARE_IDS = "UPDATE domains SET dkim_dns_zone_id = ?, dkim_pending_dns_record_id = ? WHERE id = ?";
 
-    /** MailDatabase.clearDkimPending */
+    /** DkimStore.clearDkimPending */
     public static final String MAIL_CLEAR_DKIM_PENDING = "UPDATE domains SET dkim_pending_selector = NULL, dkim_pending_private_key = NULL, dkim_pending_public_key = NULL, dkim_rotation_state = NULL, dkim_rotation_mode = NULL, dkim_rotation_started_at = NULL, dkim_rotation_activated_at = NULL WHERE id = ?";
 
-    /** MailDatabase.clearDkimPrevious */
+    /** DkimStore.clearDkimPrevious */
     public static final String MAIL_CLEAR_DKIM_PREVIOUS = "UPDATE domains SET dkim_previous_selector = NULL, dkim_previous_private_key = NULL, dkim_previous_public_key = NULL, dkim_rotation_state = NULL, dkim_rotation_mode = NULL, dkim_rotation_started_at = NULL, dkim_rotation_activated_at = NULL WHERE id = ?";
 
-    /** MailDatabase.setDkimRotationInterval */
+    /** DkimStore.setDkimRotationInterval */
     public static final String MAIL_SET_DKIM_ROTATION_INTERVAL = "UPDATE domains SET dkim_rotation_interval_days = ? WHERE id = ?";
 
-    /** MailDatabase.markDkimRotationActivated */
+    /** DkimStore.markDkimRotationActivated */
     public static final String MAIL_MARK_DKIM_ROTATION_ACTIVATED = "UPDATE domains SET dkim_last_rotation_at = ? WHERE id = ?";
 
-    /** MailDatabase.clearDkimLastRotation */
+    /** DkimStore.clearDkimLastRotation */
     public static final String MAIL_CLEAR_DKIM_LAST_ROTATION = "UPDATE domains SET dkim_last_rotation_at = NULL WHERE id = ?";
 
-    /** MailDatabase.getDomainsWithRotationSchedule */
+    /** DkimStore.getDomainsWithRotationSchedule */
     public static final String MAIL_GET_DOMAINS_WITH_ROTATION_SCHEDULE = "SELECT * FROM domains WHERE dkim_rotation_interval_days > 0";
 
-    /** MailDatabase.getDomainsInRotation */
+    /** DkimStore.getDomainsInRotation */
     public static final String MAIL_GET_DOMAINS_IN_ROTATION = "SELECT * FROM domains WHERE dkim_rotation_state IS NOT NULL";
 
     /** MailDatabase.insertMailbox */
     public static final String MAIL_INSERT_MAILBOX = "INSERT INTO mailboxes (domain_id, email, password, password_encrypted, password_encrypted_at, name, quota_mb, receive_enabled) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
-    /** MailDatabase.deleteMailbox */
+    /** MailboxStore.deleteMailbox */
     public static final String MAIL_DELETE_MAILBOX = "DELETE FROM mailboxes WHERE id = ?";
 
-    /** MailDatabase.updateMailboxPassword */
+    /** MailboxStore.updateMailboxPassword */
     public static final String MAIL_UPDATE_MAILBOX_PASSWORD = "UPDATE mailboxes SET password = ?, password_encrypted = ?, password_encrypted_at = ? WHERE id = ?";
 
-    /** MailDatabase.mailboxPasswordMatches */
+    /** MailboxStore.mailboxPasswordMatches */
     public static final String MAIL_MAILBOX_PASSWORD_MATCHES = "SELECT password FROM mailboxes WHERE id = ?";
 
-    /** MailDatabase.fillMissingVaultCopy */
+    /** MailboxStore.fillMissingVaultCopy */
     public static final String MAIL_FILL_MISSING_VAULT_COPY = "UPDATE mailboxes SET password_encrypted = ?, password_encrypted_at = ? WHERE id = ?";
 
-    /** MailDatabase.repairPlaintextMailboxPasswords */
+    /** MailboxStore.repairPlaintextMailboxPasswords */
     public static final String MAIL_REPAIR_PLAINTEXT_MAILBOX_PASSWORDS = "SELECT id, password FROM mailboxes";
 
-    /** MailDatabase.repairPlaintextMailboxPasswords */
+    /** MailboxStore.repairPlaintextMailboxPasswords */
     public static final String MAIL_REPAIR_PLAINTEXT_MAILBOX_PASSWORDS_2 = "UPDATE mailboxes SET password = ?, password_encrypted = ?, password_encrypted_at = ? WHERE id = ? AND password = ?";
 
-    /** MailDatabase.getMailboxPasswordEncrypted */
+    /** MailboxStore.getMailboxPasswordEncrypted */
     public static final String MAIL_GET_MAILBOX_PASSWORD_ENCRYPTED = "SELECT password_encrypted FROM mailboxes WHERE id = ?";
 
-    /** MailDatabase.mailboxHasEncryptedPassword */
+    /** MailboxStore.mailboxHasEncryptedPassword */
     public static final String MAIL_MAILBOX_HAS_ENCRYPTED_PASSWORD = "SELECT 1 FROM mailboxes WHERE id = ? AND password_encrypted IS NOT NULL AND password_encrypted <> ''";
 
 
-    /** MailDatabase.listMailboxesWithEncryptedPasswordAndBlob */
+    /** MailboxStore.listMailboxesWithEncryptedPasswordAndBlob */
     public static final String MAIL_LIST_MAILBOXES_WITH_ENCRYPTED_PASSWORD_AND_BLOB = "SELECT id, password_encrypted FROM mailboxes WHERE password_encrypted IS NOT NULL AND password_encrypted <> ''";
 
 
 
 
-    /** MailDatabase.updateMailbox */
+    /** MailboxStore.updateMailbox */
     public static final String MAIL_UPDATE_MAILBOX = "UPDATE mailboxes SET name = ?, quota_mb = ?, active = ?, receive_enabled = ?,"
             + " junk_expunge_days = ?, trash_expunge_days = ? WHERE id = ?";
 
     /**
-     * MailDatabase.ensureMailboxCleanupColumns: after how many days Dovecot empties the mailbox's Junk and Trash by
+     * MailSchema.ensureMailboxCleanupColumns: after how many days Dovecot empties the mailbox's Junk and Trash by
      * itself (mailbox_autoexpunge, from the sql userdb of DovecotQuota); 0 = never, and that is the default: it is
      * turned on only on request, from the panel or from the webmail.
      */
     public static final String MAIL_ADD_MAILBOXES_JUNK_EXPUNGE_DAYS = "ALTER TABLE mailboxes ADD COLUMN junk_expunge_days SMALLINT UNSIGNED NOT NULL DEFAULT 0";
 
-    /** MailDatabase.ensureMailboxCleanupColumns */
+    /** MailSchema.ensureMailboxCleanupColumns */
     public static final String MAIL_ADD_MAILBOXES_TRASH_EXPUNGE_DAYS = "ALTER TABLE mailboxes ADD COLUMN trash_expunge_days SMALLINT UNSIGNED NOT NULL DEFAULT 0";
 
-    /** MailDatabase.setMailboxCleanup: the webmail (root part only, Roundcube's internal route) for its own mailbox. */
+    /** MailboxStore.setMailboxCleanup: the webmail (root part only, Roundcube's internal route) for its own mailbox. */
     public static final String MAIL_UPDATE_MAILBOX_CLEANUP = "UPDATE mailboxes SET junk_expunge_days = ?, trash_expunge_days = ? WHERE email = ? AND active = 1";
 
-    /** MailDatabase.ensureMailboxReceiveEnabledColumn */
+    /** MailSchema.ensureMailboxReceiveEnabledColumn */
     public static final String MAIL_ENSURE_MAILBOX_RECEIVE_ENABLED_COLUMN = "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'mailboxes' AND column_name = 'receive_enabled'";
 
-    /** MailDatabase.ensureMailboxReceiveEnabledColumn */
+    /** MailSchema.ensureMailboxReceiveEnabledColumn */
     public static final String MAIL_ENSURE_MAILBOX_RECEIVE_ENABLED_COLUMN_2 = "ALTER TABLE mailboxes ADD COLUMN receive_enabled BOOLEAN DEFAULT TRUE AFTER active";
 
-    /** MailDatabase.getMailbox */
+    /** MailboxStore.getMailbox */
     public static final String MAIL_GET_MAILBOX = "SELECT m.*, d.domain as domain_name FROM mailboxes m JOIN domains d ON m.domain_id = d.id WHERE m.id = ?";
 
-    /** MailDatabase.getMailboxByEmail */
+    /** MailboxStore.getMailboxByEmail */
     public static final String MAIL_GET_MAILBOX_BY_EMAIL = "SELECT m.*, d.domain as domain_name FROM mailboxes m JOIN domains d ON m.domain_id = d.id WHERE m.email = ?";
 
-    /** MailDatabase.getMailboxes */
+    /** MailboxStore.getMailboxes */
     public static final String MAIL_GET_MAILBOXES = "SELECT m.*, d.domain as domain_name FROM mailboxes m JOIN domains d ON m.domain_id = d.id WHERE m.domain_id = ? ORDER BY m.email";
 
-    /** MailDatabase.getAllMailboxes */
+    /** MailboxStore.getAllMailboxes */
     public static final String MAIL_GET_ALL_MAILBOXES = "SELECT m.*, d.domain as domain_name,\n"
             + "    (SELECT COUNT(*) FROM forwarding_rules fr WHERE fr.mailbox_id = m.id AND fr.enabled = 1) as forwarding_count,\n"
             + "    (SELECT COUNT(*) FROM sieve_filters sf WHERE sf.mailbox_id = m.id AND sf.enabled = 1) as filters_count,\n"
@@ -609,46 +609,46 @@ public final class SqlCatalog {
             + "JOIN domains d ON m.domain_id = d.id\n"
             + "ORDER BY m.email\n";
 
-    /** MailDatabase.transformAliasToMailbox */
+    /** AliasStore.transformAliasToMailbox */
     public static final String MAIL_TRANSFORM_ALIAS_TO_MAILBOX = "INSERT INTO aliases (domain_id, source, destination, active) VALUES (?, ?, ?, 1) ON DUPLICATE KEY UPDATE active = 1";
 
-    /** MailDatabase.transformAliasToMailbox */
+    /** AliasStore.transformAliasToMailbox */
     public static final String MAIL_TRANSFORM_ALIAS_TO_MAILBOX_2 = "DELETE FROM aliases WHERE source = ?";
 
-    /** MailDatabase.transformMailboxToAlias */
+    /** AliasStore.transformMailboxToAlias */
     public static final String MAIL_TRANSFORM_MAILBOX_TO_ALIAS = "DELETE FROM aliases WHERE source = ? AND destination = ?";
 
-    /** MailDatabase.transformMailboxToAlias */
+    /** AliasStore.transformMailboxToAlias */
     public static final String MAIL_TRANSFORM_MAILBOX_TO_ALIAS_2 = "DELETE FROM rate_limits WHERE target_type = 'mailbox' AND target_id = ?";
 
-    /** MailDatabase.transformMailboxToAlias */
+    /** AliasStore.transformMailboxToAlias */
     public static final String MAIL_TRANSFORM_MAILBOX_TO_ALIAS_3 = "DELETE FROM mailboxes WHERE id = ? AND email = ?";
 
-    /** MailDatabase.getAliasesBySource */
+    /** AliasStore.getAliasesBySource */
     public static final String MAIL_GET_ALIASES_BY_SOURCE = "SELECT a.*, d.domain as domain_name FROM aliases a JOIN domains d ON a.domain_id = d.id WHERE a.source = ? ORDER BY a.destination";
 
-    /** MailDatabase.getAliasesByDestination */
+    /** AliasStore.getAliasesByDestination */
     public static final String MAIL_GET_ALIASES_BY_DESTINATION = "SELECT a.*, d.domain as domain_name FROM aliases a JOIN domains d ON a.domain_id = d.id WHERE a.destination = ? ORDER BY a.source";
 
-    /** MailDatabase.addAlias */
+    /** AliasStore.addAlias */
     public static final String MAIL_ADD_ALIAS = "INSERT INTO aliases (domain_id, source, destination) VALUES (?, ?, ?)";
 
-    /** MailDatabase.deleteAlias */
+    /** AliasStore.deleteAlias */
     public static final String MAIL_DELETE_ALIAS = "DELETE FROM aliases WHERE id = ?";
 
-    /** MailDatabase.updateAliasDestination */
+    /** AliasStore.updateAliasDestination */
     public static final String MAIL_UPDATE_ALIAS_DESTINATION = "UPDATE aliases SET destination = ? WHERE id = ?";
 
-    /** MailDatabase.getAliasById */
+    /** AliasStore.getAliasById */
     public static final String MAIL_GET_ALIAS_BY_ID = "SELECT * FROM aliases WHERE id = ?";
 
-    /** MailDatabase.updateAliasStatus */
+    /** AliasStore.updateAliasStatus */
     public static final String MAIL_UPDATE_ALIAS_STATUS = "UPDATE aliases SET active = ? WHERE id = ?";
 
-    /** MailDatabase.getAliases */
+    /** AliasStore.getAliases */
     public static final String MAIL_GET_ALIASES = "SELECT * FROM aliases WHERE domain_id = ? ORDER BY source";
 
-    /** MailDatabase.getAllAliases */
+    /** AliasStore.getAllAliases */
     public static final String MAIL_GET_ALL_ALIASES = "SELECT a.*, d.domain as domain_name FROM aliases a JOIN domains d ON a.domain_id = d.id ORDER BY a.source";
 
     /** MailDatabase.serverVersion */
@@ -707,7 +707,7 @@ public final class SqlCatalog {
     /** MailDatabase.deleteForwardingRule */
     public static final String MAIL_DELETE_FORWARDING_RULE = "DELETE FROM forwarding_rules WHERE id = ?";
 
-    /** MailDatabase.getRateLimits */
+    /** TrafficStore.getRateLimits */
     public static final String MAIL_GET_RATE_LIMITS = "SELECT rl.*,\n"
             + "    CASE\n"
             + "        WHEN rl.target_type = 'domain' THEN (SELECT domain FROM domains WHERE id = rl.target_id)\n"
@@ -717,19 +717,19 @@ public final class SqlCatalog {
             + "FROM rate_limits rl\n"
             + "ORDER BY rl.target_type, rl.target_id\n";
 
-    /** MailDatabase.saveRateLimit */
+    /** TrafficStore.saveRateLimit */
     public static final String MAIL_SAVE_RATE_LIMIT = "INSERT INTO rate_limits (target_type, target_id, max_per_hour, max_per_day, max_recipients, enabled)\n"
             + "VALUES (?, ?, ?, ?, ?, ?)\n"
             + "ON DUPLICATE KEY UPDATE max_per_hour = VALUES(max_per_hour), max_per_day = VALUES(max_per_day),\n"
             + "                        max_recipients = VALUES(max_recipients), enabled = VALUES(enabled)\n";
 
-    /** MailDatabase.saveRateLimit */
+    /** TrafficStore.saveRateLimit */
     public static final String MAIL_SAVE_RATE_LIMIT_2 = "DELETE FROM rate_limits WHERE target_type = 'global' AND target_id IS NULL";
 
-    /** MailDatabase.deleteRateLimit */
+    /** TrafficStore.deleteRateLimit */
     public static final String MAIL_DELETE_RATE_LIMIT = "DELETE FROM rate_limits WHERE id = ?";
 
-    /** MailDatabase.getEmailStatistics */
+    /** TrafficStore.getEmailStatistics */
     public static final String MAIL_GET_EMAIL_STATISTICS = "SELECT es.*,\n"
             + "    COALESCE(m.email, d.domain, 'Total') as name\n"
             + "FROM email_statistics es\n"
@@ -739,10 +739,10 @@ public final class SqlCatalog {
             + "ORDER BY es.stat_date DESC, es.domain_id, es.mailbox_id\n";
 
 
-    /** MailDatabase.logRspamdTraining */
+    /** TrafficStore.logRspamdTraining */
     public static final String MAIL_LOG_RSPAMD_TRAINING = "INSERT INTO rspamd_training (message_id, trained_as, trained_by) VALUES (?, ?, ?)";
 
-    /** MailDatabase.getTrainingCount */
+    /** TrafficStore.getTrainingCount */
     public static final String MAIL_GET_TRAINING_COUNT = "SELECT COUNT(*) FROM rspamd_training WHERE trained_as = ? AND trained_at >= DATE_SUB(NOW(), INTERVAL ? DAY)";
 
     /** MailDatabase.logAuditEvent */
@@ -893,7 +893,7 @@ public final class SqlCatalog {
     /** MailDatabase.dropAllTables: the tables of MailDatabase.PANEL_TABLES, in the same order (checked by SqlCatalogTest) */
     public static final String MAIL_DROP_PANEL_TABLES = "DROP TABLE IF EXISTS admin_passkeys, rspamd_training, panel_sessions, login_code_email, login_code_console, stepup_code, email_change_code, roundcube_tokens, auto_responders, sieve_filters, forwarding_rules, email_statistics, aliases, mailboxes, dkim_rotation_history, domains, cloudflare_accounts, audit_log, rate_limits, panel_settings, panel_role_permissions, installed_components, panel_admin, virtual_aliases, virtual_users, virtual_domains";
 
-    /** MailDatabase.createAuthTables */
+    /** MailSchema.createAuthTables */
     public static final String MAIL_CREATE_PANEL_SESSIONS = "CREATE TABLE IF NOT EXISTS panel_sessions (\n"
             + "    id BIGINT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    token_hash CHAR(64) CHARACTER SET ascii NOT NULL,\n"
@@ -911,79 +911,79 @@ public final class SqlCatalog {
             + "    CONSTRAINT fk_session_admin FOREIGN KEY (admin_id) REFERENCES panel_admin(id) ON DELETE CASCADE\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
-    /** MailDatabase.createAuthTables */
+    /** MailSchema.createAuthTables */
     public static final String MAIL_CREATE_LOGIN_CODE_EMAIL = "CREATE TABLE IF NOT EXISTS login_code_email (id BIGINT AUTO_INCREMENT PRIMARY KEY, admin_id INT NOT NULL, code_hash CHAR(64) CHARACTER SET ascii NOT NULL,  attempts INT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL, expires_at DATETIME NOT NULL, used_at DATETIME NULL, KEY idx_login_code_email_admin (admin_id, expires_at), CONSTRAINT fk_login_code_email_admin FOREIGN KEY (admin_id) REFERENCES panel_admin(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 
-    /** MailDatabase.createAuthTables */
+    /** MailSchema.createAuthTables */
     public static final String MAIL_CREATE_LOGIN_CODE_CONSOLE = "CREATE TABLE IF NOT EXISTS login_code_console (id BIGINT AUTO_INCREMENT PRIMARY KEY, admin_id INT NOT NULL, code_hash CHAR(64) CHARACTER SET ascii NOT NULL,  attempts INT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL, expires_at DATETIME NOT NULL, used_at DATETIME NULL, KEY idx_login_code_console_admin (admin_id, expires_at), CONSTRAINT fk_login_code_console_admin FOREIGN KEY (admin_id) REFERENCES panel_admin(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 
-    /** MailDatabase.createAuthTables */
+    /** MailSchema.createAuthTables */
     public static final String MAIL_CREATE_STEPUP_CODE = "CREATE TABLE IF NOT EXISTS stepup_code (id BIGINT AUTO_INCREMENT PRIMARY KEY, admin_id INT NOT NULL, code_hash CHAR(64) CHARACTER SET ascii NOT NULL,  attempts INT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL, expires_at DATETIME NOT NULL, used_at DATETIME NULL, KEY idx_stepup_code_admin (admin_id, expires_at), CONSTRAINT fk_stepup_code_admin FOREIGN KEY (admin_id) REFERENCES panel_admin(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 
-    /** MailDatabase.createAuthTables */
+    /** MailSchema.createAuthTables */
     public static final String MAIL_CREATE_EMAIL_CHANGE_CODE = "CREATE TABLE IF NOT EXISTS email_change_code (id BIGINT AUTO_INCREMENT PRIMARY KEY, admin_id INT NOT NULL, code_hash CHAR(64) CHARACTER SET ascii NOT NULL, target_enc VARCHAR(512) NOT NULL, target_index CHAR(64) CHARACTER SET ascii NOT NULL, attempts INT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL, expires_at DATETIME NOT NULL, used_at DATETIME NULL, KEY idx_email_change_code_admin (admin_id, expires_at), CONSTRAINT fk_email_change_code_admin FOREIGN KEY (admin_id) REFERENCES panel_admin(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 
-    /** MailDatabase.ensurePasswordlessSchema */
+    /** MailSchema.ensurePasswordlessSchema */
     public static final String MAIL_DROP_ADMIN_PASSWORD_HASH = "ALTER TABLE panel_admin DROP COLUMN password_hash";
 
-    /** MailDatabase.ensurePasswordlessSchema */
+    /** MailSchema.ensurePasswordlessSchema */
     public static final String MAIL_DROP_ADMIN_TOTP_SECRET = "ALTER TABLE panel_admin DROP COLUMN totp_secret";
 
-    /** MailDatabase.ensurePasswordlessSchema */
+    /** MailSchema.ensurePasswordlessSchema */
     public static final String MAIL_DROP_ADMIN_TOTP_ENABLED = "ALTER TABLE panel_admin DROP COLUMN totp_enabled";
 
-    /** MailDatabase.ensurePasswordlessSchema */
+    /** MailSchema.ensurePasswordlessSchema */
     public static final String MAIL_DROP_ADMIN_BACKUP_CODES = "ALTER TABLE panel_admin DROP COLUMN backup_codes";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_PENDING_SELECTOR = "ALTER TABLE domains ADD COLUMN dkim_pending_selector VARCHAR(50) NULL";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_PENDING_PRIVATE_KEY = "ALTER TABLE domains ADD COLUMN dkim_pending_private_key TEXT NULL";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_PENDING_PUBLIC_KEY = "ALTER TABLE domains ADD COLUMN dkim_pending_public_key TEXT NULL";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_ROTATION_STATE = "ALTER TABLE domains ADD COLUMN dkim_rotation_state VARCHAR(32) NULL";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_ROTATION_STARTED_AT = "ALTER TABLE domains ADD COLUMN dkim_rotation_started_at TIMESTAMP NULL";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_ROTATION_ACTIVATED_AT = "ALTER TABLE domains ADD COLUMN dkim_rotation_activated_at TIMESTAMP NULL";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_PREVIOUS_SELECTOR = "ALTER TABLE domains ADD COLUMN dkim_previous_selector VARCHAR(50) NULL";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_PREVIOUS_PRIVATE_KEY = "ALTER TABLE domains ADD COLUMN dkim_previous_private_key TEXT NULL";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_PREVIOUS_PUBLIC_KEY = "ALTER TABLE domains ADD COLUMN dkim_previous_public_key TEXT NULL";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_DNS_ZONE_ID = "ALTER TABLE domains ADD COLUMN dkim_dns_zone_id VARCHAR(64) NULL";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_PENDING_DNS_RECORD_ID = "ALTER TABLE domains ADD COLUMN dkim_pending_dns_record_id VARCHAR(64) NULL";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_PREVIOUS_DNS_RECORD_ID = "ALTER TABLE domains ADD COLUMN dkim_previous_dns_record_id VARCHAR(64) NULL";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_ROTATION_INTERVAL_DAYS = "ALTER TABLE domains ADD COLUMN dkim_rotation_interval_days INT NOT NULL DEFAULT 0";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_LAST_ROTATION_AT = "ALTER TABLE domains ADD COLUMN dkim_last_rotation_at TIMESTAMP NULL";
 
-    /** MailDatabase.ensureDkimRotationColumns */
+    /** MailSchema.ensureDkimRotationColumns */
     public static final String MAIL_ADD_DOMAINS_DKIM_ROTATION_MODE = "ALTER TABLE domains ADD COLUMN dkim_rotation_mode VARCHAR(16) NULL";
 
-    /** MailDatabase.ensureMailboxPasswordVaultColumns */
+    /** MailSchema.ensureMailboxPasswordVaultColumns */
     public static final String MAIL_ADD_MAILBOXES_PASSWORD_ENCRYPTED = "ALTER TABLE mailboxes ADD COLUMN password_encrypted TEXT NULL";
 
-    /** MailDatabase.ensureMailboxPasswordVaultColumns */
+    /** MailSchema.ensureMailboxPasswordVaultColumns */
     public static final String MAIL_ADD_MAILBOXES_PASSWORD_ENCRYPTED_AT = "ALTER TABLE mailboxes ADD COLUMN password_encrypted_at TIMESTAMP NULL";
 
     /** MailDatabase.getDomainCount */
@@ -1000,32 +1000,32 @@ public final class SqlCatalog {
 
 
 
-    /** MailDatabase.incrementEmailStatOn: the day of the message (UTC), not the day it is counted on (MailLogStats) */
+    /** TrafficStore.incrementEmailStatOn: the day of the message (UTC), not the day it is counted on (MailLogStats) */
     public static final String MAIL_ADD_STAT_SENT_ON = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, sent_count, bytes_sent)\n"
             + "VALUES (?, ?, ?, ?, ?)\n"
             + "ON DUPLICATE KEY UPDATE sent_count = sent_count + ?, bytes_sent = bytes_sent + ?\n";
 
-    /** MailDatabase.incrementEmailStatOn */
+    /** TrafficStore.incrementEmailStatOn */
     public static final String MAIL_ADD_STAT_RECEIVED_ON = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, received_count, bytes_received)\n"
             + "VALUES (?, ?, ?, ?, ?)\n"
             + "ON DUPLICATE KEY UPDATE received_count = received_count + ?, bytes_received = bytes_received + ?\n";
 
-    /** MailDatabase.incrementEmailStatOn */
+    /** TrafficStore.incrementEmailStatOn */
     public static final String MAIL_ADD_STAT_SPAM_ON = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, spam_count, bytes_received)\n"
             + "VALUES (?, ?, ?, ?, ?)\n"
             + "ON DUPLICATE KEY UPDATE spam_count = spam_count + ?, bytes_received = bytes_received + ?\n";
 
-    /** MailDatabase.incrementEmailStatOn */
+    /** TrafficStore.incrementEmailStatOn */
     public static final String MAIL_ADD_STAT_VIRUS_ON = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, virus_count, bytes_received)\n"
             + "VALUES (?, ?, ?, ?, ?)\n"
             + "ON DUPLICATE KEY UPDATE virus_count = virus_count + ?, bytes_received = bytes_received + ?\n";
 
-    /** MailDatabase.incrementEmailStatOn */
+    /** TrafficStore.incrementEmailStatOn */
     public static final String MAIL_ADD_STAT_BOUNCED_ON = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, bounced_count, bytes_received)\n"
             + "VALUES (?, ?, ?, ?, ?)\n"
             + "ON DUPLICATE KEY UPDATE bounced_count = bounced_count + ?, bytes_received = bytes_received + ?\n";
 
-    /** MailDatabase.deleteEmailStatsBefore: the counts kept for a defined time (MailLogStats.KEEP_DAYS) */
+    /** TrafficStore.deleteEmailStatsBefore: the counts kept for a defined time (MailLogStats.KEEP_DAYS) */
     public static final String MAIL_DELETE_STATS_BEFORE = "DELETE FROM email_statistics WHERE stat_date < ?";
 
 
