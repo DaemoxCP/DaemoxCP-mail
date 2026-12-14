@@ -637,6 +637,17 @@ request marked). With the code before: 8 FAILED. Planted, each red: the mark not
 plain setInterval (1, the logs only), the tabs not told (3), closing the dialog not staying (8), no sign-out by itself
 (3), the sign-in page silent (1).
 
+`report-browser-test.js` (Playwright and Node, VM): the periodic report's card in Settings on the test VM's panel, whose
+sender, delivery and warnings CLASS-SPLIT.md stage 4c moved out of `PeriodicReport`; no live test opened it before. The
+card's sender part and schedule as the API's status and identity give them (the same panel's domain in both, the same
+mailboxes to choose from on the page); the preview from the card's button, with the sender and the subject the API
+gives, the server's name in both subject and text, as many things to do numbered in the text as the answer counts and in
+the order of their urgency; "Send a test now" to a mailbox of the VM, through the panel's question and the recent
+confirmation, followed to its end: without a sender (the VM has none) the panel's own "choose the sender first" in red,
+with one a report handed to Postfix; the schedule's state the same at the end. It prints what it read as "REPORT FACTS":
+on 14/12/2026 the same with the jar before stage 4c and after. Planted in the parts, each red at its check: the warnings
+sorted the wrong way (`ReportWarnings`), the identity's panel domain changed (`ReportSender`).
+
 `webmail-key-browser-test.js` (Playwright and Node, VM): the webmail's private key stays on the server.
 `/api/roundcube-domain`, which Home asks at every visit, has the certificate and the chain and only whether a key is
 in place (until 14/12/2026 it had the key's text, by default the mail server's own key). The Settings card's key field
@@ -1688,12 +1699,14 @@ command; dark theme and phone, where the tables become cards.
 **FixedTextsTest** — the i18n stays complete: no fixed text a person reads. In the page templates (between two tags), in
 the scripts (a sentence outside `t()`), in the attributes read or heard (title, aria-label, placeholder, alt), in the
 server's answers (a fixed "message" or "error", `sendJsonError` with a fixed text, a sentence given to a result's
-message, error or warning field that a handler sends as it is: Fail2ban's bans and reloads, until 14/12/2026), in the
-console's windows, labels, buttons, titles and menu items; an error for the page is a ShownException, and no raw
-`e.getMessage()` goes into a translated text or an answer (`ErrorText.detail`). The technical texts, the same in every
-language, are listed, and a list may not keep an entry no longer used. Every check first finds a fixed text in a sample
-made wrong on purpose. The pages are read from the classes of `content/` and every file of `src/main/resources/pages/`
-(fewer than 100 fails). Logs, journals and the output of other programs are not checked: they stay in English.
+message, error or warning field that a handler sends as it is: Fail2ban's bans and reloads, until 14/12/2026; a sentence
+in the texts of the report's warnings and of a check, title, what, where, note, problem and outcome, read since a
+sentence planted in a report's warning passed on 14/12/2026), in the console's windows, labels, buttons, titles and menu
+items; an error for the page is a ShownException, and no raw `e.getMessage()` goes into a translated text or an answer
+(`ErrorText.detail`). The technical texts, the same in every language, are listed, and a list may not keep an entry no
+longer used. Every check first finds a fixed text in a sample made wrong on purpose. The pages are read from the classes
+of `content/` and every file of `src/main/resources/pages/` (fewer than 100 fails). Logs, journals and the output of
+other programs are not checked: they stay in English.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.FixedTextsTest
 

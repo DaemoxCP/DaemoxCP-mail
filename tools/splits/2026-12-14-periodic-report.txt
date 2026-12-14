@@ -1,0 +1,18 @@
+# CLASS-SPLIT.md stage 4c: PeriodicReport by what each part does, with
+# tools/JavaSplit.java in mode members. The schedule (the timer, the slot, the moment), the settings and the state stay;
+# the sender's identity, the delivery followed in Postfix's log and the warnings the report carries go.
+class   org.daemoxcp.mail.system.PeriodicReport
+mode    members
+stage   4c
+
+group   org.daemoxcp.mail.system.ReportSender reportSender legacySender dkimWarning senderWarning ensureSenderAtBoot identityState createIdentity
+doc     Who the report comes from: its sender address and the mailbox behind it, created from the panel, and what the
+doc     page warns about it (no DKIM, a sender the server does not own).
+
+group   org.daemoxcp.mail.system.ReportDelivery delivery postfixSendmail sendmailChoice notPostfix newMessageId followInLog outcomeInLog Row line tlsOpening verdict PORTS_SENDMAIL MAILWRAPPER logSize logLines between brief SECONDS_IN_LOG MAX_LOG LINE_5424 LINE_CLASSIC
+doc     A report handed to Postfix and followed in its log: the sendmail it uses, the message's id, the lines that say
+doc     where it went and the verdict shown on the page.
+
+group   org.daemoxcp.mail.system.ReportWarnings watchWarnings opensslWarnings certificateState releaseWarning cloudflareWarning cloudflareError cloudflareReason certificateWarning sortedByUrgency
+doc     What the report warns about: the watched services, OpenSSL, the certificates, a new release, Cloudflare's list,
+doc     in the order of their urgency.
