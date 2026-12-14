@@ -278,37 +278,15 @@ public class DkimManager {
     }
 
     /**
-     * Write private key to filesystem for Rspamd to use
+     * The private key in the keys' folder, for rspamd: rspamd's from the start, 600, put by ServiceFolderFile (install -S).
+     * The folder was rspamd's on the installations of the first installer (RspamdScript), and root wrote the key by its
+     * name, then ran chown and chmod on that name: a link put there in its place made root write a private key on any
+     * file of the system and give that file to rspamd. And between the write and the chmod the key was readable by
+     * everyone, with the panel's umask.
      */
     private void writePrivateKeyFile(String domain, String selector, String privateKeyPem) throws IOException {
-        // Create directory if not exists
-        Path keyDir = Paths.get(DKIM_KEY_DIR);
-        Files.createDirectories(keyDir);
-
-        // Write private key file
-        Path keyFile = keyFile(domain, selector);
-        Files.writeString(keyFile, privateKeyPem);
-
-        // Set secure permissions (readable only by rspamd user)
-        keyFile.toFile().setReadable(false, false);
-        keyFile.toFile().setReadable(true, true);
-        keyFile.toFile().setWritable(false, false);
-        keyFile.toFile().setWritable(true, true);
-
-        // Change ownership to rspamd (requires running as root)
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("chown", "rspamd:rspamd", keyFile.toString());
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.start().waitFor();
-
-            // TODO: migrate to Shell.run when touched
-            pb = new ProcessBuilder("chmod", "600", keyFile.toString());
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.start().waitFor();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        Files.createDirectories(Paths.get(DKIM_KEY_DIR));
+        ServiceFolderFile.put(keyFile(domain, selector), privateKeyPem, "rspamd", "rspamd", "600", null);
     }
 
     /**
