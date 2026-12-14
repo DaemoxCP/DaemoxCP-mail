@@ -1,7 +1,5 @@
 package org.daemoxcp.mail.integration;
 
-import org.daemoxcp.mail.database.MailDatabase;
-
 import javax.crypto.*;
 import javax.crypto.spec.*;
 import java.io.*;
@@ -24,10 +22,11 @@ import java.util.*;
  * 4. Roundcube plugin validates token and auto-logs user in
  *
  * Security:
- * - AES-256-GCM encryption for tokens
- * - Tokens expire after 30 seconds (single use)
- * - Shared secret between panel and Roundcube plugin
- * - IP binding to prevent token theft
+ * - the token is encrypted with AES-256-GCM, with a key that only root and the group Roundcube's PHP runs with read
+ *   (the panel's file and the plugin's configuration);
+ * - it holds the address, Dovecot's master password and its time: the plugin refuses it after 60 seconds.
+ * Until 14/12/2026 this comment said 30 seconds, single use and bound to the address that asked for it: it was none
+ * of them.
  */
 public class RoundcubeSsoManager {
 
@@ -51,15 +50,13 @@ public class RoundcubeSsoManager {
     public static final String MASTER_USER = "admin";
     public static final String MASTER_PASSWORD_FILE = "/var/db/daemoxcp-mail/dovecot_master.key";
 
-    private final MailDatabase database;
     private SecretKey secretKey;
     private String roundcubeUrl = "https://mail.example.com";
     private String masterPassword = null;
     /** The panel's HTTPS port: the webmail sends it the password changes and the passwords of those who log in. */
     private int panelPort = 0;
 
-    public RoundcubeSsoManager(MailDatabase database) {
-        this.database = database;
+    public RoundcubeSsoManager() {
         loadOrGenerateSecret();
         loadRoundcubeUrlFromConfig();
         loadMasterPassword();
@@ -120,27 +117,25 @@ public class RoundcubeSsoManager {
     }
 
     /**
-     * Load existing secret or generate new one
+     * The tokens' key: read from its file, or made and written there the first time. The file is root's, 0600, and
+     * is written whole with those permissions from the start, never through a link (RootOnlyPath); until 14/12/2026
+     * it was written with the process's umask and closed afterwards by a shell. A key that is not a real file of
+     * 32 bytes is not used: the key is then only in memory, and the plugin is installed with that one.
      */
     private void loadOrGenerateSecret() {
         try {
             Path secretPath = Paths.get(SSO_SECRET_FILE);
-            if (Files.exists(secretPath)) {
-                byte[] keyBytes = Files.readAllBytes(secretPath);
+            if (Files.exists(secretPath, LinkOption.NOFOLLOW_LINKS)) {
+                byte[] keyBytes = org.daemoxcp.mail.security.RootOnlyPath.read(secretPath, 64);
+                if (keyBytes.length != 32) throw new IOException(SSO_SECRET_FILE + " does not hold a key of 32 bytes");
                 secretKey = new SecretKeySpec(keyBytes, "AES");
             } else {
-                // Generate new secret
                 KeyGenerator keyGen = KeyGenerator.getInstance("AES");
                 keyGen.init(256, new SecureRandom());
-                secretKey = keyGen.generateKey();
-
-                // Save secret
-                Files.createDirectories(secretPath.getParent());
-                Files.write(secretPath, secretKey.getEncoded());
-
-                // Secure permissions
-                executeCommand("chmod 600 " + SSO_SECRET_FILE);
-                executeCommand("chown root:wheel " + SSO_SECRET_FILE);
+                SecretKey made = keyGen.generateKey();
+                org.daemoxcp.mail.security.RootOnlyPath.replace(secretPath.getParent(), secretPath.getFileName().toString(),
+                        made.getEncoded(), null, null, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+                secretKey = made;
             }
         } catch (Exception e) {
             System.err.println("Failed to load/generate SSO secret: " + e.getMessage());
@@ -223,58 +218,6 @@ public class RoundcubeSsoManager {
     }
 
     /**
-     * Generate SSO token for user with password
-     * Token format: JSON {"email": "...", "password": "...", "timestamp": ...}
-     * This matches the PHP plugin expectation in Roundcube
-     */
-    public SsoToken generateToken(String email, String password, String clientIp) {
-        // Refresh URL from config in case it was updated
-        loadRoundcubeUrlFromConfig();
-
-        try {
-            // Token data: JSON format matching PHP plugin expectations
-            long timestamp = Instant.now().getEpochSecond();
-            String tokenData = String.format(
-                "{\"email\":\"%s\",\"password\":\"%s\",\"timestamp\":%d}",
-                escapeJson(email),
-                escapeJson(password),
-                timestamp
-            );
-
-            // Encrypt with AES-256-GCM
-            Cipher cipher = Cipher.getInstance(ALGORITHM);
-            byte[] iv = new byte[GCM_IV_LENGTH];
-            new SecureRandom().nextBytes(iv);
-            GCMParameterSpec parameterSpec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey, parameterSpec);
-
-            byte[] encrypted = cipher.doFinal(tokenData.getBytes(StandardCharsets.UTF_8));
-
-            // Combine IV + encrypted data (tag is appended by GCM mode)
-            byte[] combined = new byte[iv.length + encrypted.length];
-            System.arraycopy(iv, 0, combined, 0, iv.length);
-            System.arraycopy(encrypted, 0, combined, iv.length, encrypted.length);
-
-            // Base64 URL-safe encode
-            String token = Base64.getUrlEncoder().withoutPadding().encodeToString(combined);
-
-            SsoToken result = new SsoToken();
-            result.success = true;
-            result.token = token;
-            result.redirectUrl = roundcubeUrl + "/?_sso=" + token;
-            result.expiresAt = timestamp + TOKEN_EXPIRY_SECONDS;
-
-            return result;
-
-        } catch (Exception e) {
-            SsoToken result = new SsoToken();
-            result.success = false;
-            result.error = org.daemoxcp.mail.i18n.I18n.tr("server.sso.tokenFailed", java.util.Map.of("e", org.daemoxcp.mail.util.ErrorText.detail("RoundcubeSsoManager.token", e)));
-            return result;
-        }
-    }
-
-    /**
      * Escape special characters for JSON string
      */
     private String escapeJson(String input) {
@@ -285,71 +228,6 @@ public class RoundcubeSsoManager {
             .replace("\n", "\\n")
             .replace("\r", "\\r")
             .replace("\t", "\\t");
-    }
-
-    /**
-     * Validate SSO token (used by Roundcube plugin via shared secret)
-     */
-    public TokenValidation validateToken(String token, String clientIp) {
-        try {
-            // Base64 decode
-            byte[] combined = Base64.getUrlDecoder().decode(token);
-
-            // Extract IV and encrypted data
-            byte[] iv = new byte[GCM_IV_LENGTH];
-            byte[] encrypted = new byte[combined.length - GCM_IV_LENGTH];
-            System.arraycopy(combined, 0, iv, 0, iv.length);
-            System.arraycopy(combined, iv.length, encrypted, 0, encrypted.length);
-
-            // Decrypt
-            Cipher cipher = Cipher.getInstance(ALGORITHM);
-            GCMParameterSpec parameterSpec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, parameterSpec);
-
-            byte[] decrypted = cipher.doFinal(encrypted);
-            String tokenData = new String(decrypted, StandardCharsets.UTF_8);
-
-            // Parse: email|timestamp|ip|nonce
-            String[] parts = tokenData.split("\\|");
-            if (parts.length != 4) {
-                return TokenValidation.invalid("Invalid token format");
-            }
-
-            String email = parts[0];
-            long timestamp = Long.parseLong(parts[1]);
-            String tokenIp = parts[2];
-
-            // Check expiry
-            long now = Instant.now().getEpochSecond();
-            if (now - timestamp > TOKEN_EXPIRY_SECONDS) {
-                return TokenValidation.invalid("Token expired");
-            }
-
-            // Check IP binding
-            if (!tokenIp.equals(clientIp)) {
-                return TokenValidation.invalid("IP mismatch");
-            }
-
-            // Verify user exists using getMailboxByEmail
-            try {
-                MailDatabase.Mailbox mailbox = database.mailboxStore.getMailboxByEmail(email);
-                if (mailbox == null) {
-                    return TokenValidation.invalid("User not found");
-                }
-            } catch (Exception e) {
-                return TokenValidation.invalid("Database error: " + e.getMessage());
-            }
-
-            // For SSO, we don't pass the password - Roundcube will use master password or dovecot passdb
-            TokenValidation result = new TokenValidation();
-            result.valid = true;
-            result.email = email;
-            result.password = ""; // SSO uses token-based auth, not password
-            return result;
-
-        } catch (Exception e) {
-            return TokenValidation.invalid("Token validation failed: " + e.getMessage());
-        }
     }
 
     /**
@@ -373,29 +251,12 @@ public class RoundcubeSsoManager {
             // (its class has that name) it goes away, and in Roundcube's configuration it takes the current name.
             for (String old : org.daemoxcp.mail.system.LegacyNames.oldNamesOf("roundcubePlugin", PLUGIN)) {
                 Path oldPhp = Paths.get(ROUNDCUBE_PLUGINS, old, old + ".php");
-                if (Files.isRegularFile(oldPhp) && Files.readString(oldPhp).contains("class " + old + " extends rcube_plugin"))
-                    executeCommand("rm -rf " + ROUNDCUBE_PLUGINS + "/" + old);
+                if (Files.isRegularFile(oldPhp, LinkOption.NOFOLLOW_LINKS) && Files.readString(oldPhp).contains("class " + old + " extends rcube_plugin"))
+                    org.daemoxcp.mail.util.Shell.run(Duration.ofSeconds(60), "rm", "-rf", "--", ROUNDCUBE_PLUGINS + "/" + old);
             }
 
-            // Create plugin directory (using shell to ensure proper permissions)
-            executeCommand("mkdir -p " + SSO_PLUGIN_PATH);
-
-            // Generate plugin files
-            String pluginPhp = generatePluginPhp();
-            String configPhp = generatePluginConfig();
-
-            // Write files using shell commands to handle permissions properly
-            // This ensures the files are written even if they exist with different ownership
-            Path pluginFile = Paths.get(SSO_PLUGIN_PATH, "daemoxcp_mail_sso.php");
-            Path configFile = Paths.get(SSO_PLUGIN_PATH, "config.inc.php");
-
-            // Remove old files first
-            executeCommand("rm -f " + pluginFile + " " + configFile);
-
-            // Write new files
-            Files.writeString(pluginFile, pluginPhp);
-            Files.writeString(configFile, configPhp);
-
+            writePluginFiles(Paths.get(ROUNDCUBE_PLUGINS), generatePluginPhp(), generatePluginConfig(),
+                    org.daemoxcp.mail.system.RoundcubeUser.runtimeGroup());
             System.out.println("[SSO] Plugin files written");
 
             // Enable plugin in Roundcube config
@@ -416,18 +277,8 @@ public class RoundcubeSsoManager {
                         org.daemoxcp.mail.security.PanelSecrets.webmailKey());
                 System.out.println("[SSO] Webmail password changes routed through the panel" + (changed ? " (config updated)" : ""));
                 // With opcache.validate_timestamps=0 PHP-FPM would keep the previous configuration
-                if (changed || cleanupChanged) executeCommand("service php_fpm reload >/dev/null 2>&1 || true");
+                if (changed || cleanupChanged) org.daemoxcp.mail.util.Shell.run(Duration.ofSeconds(60), "service", "php_fpm", "reload");
             }
-
-            // Set permissions. The code belongs to root: whoever runs as the webmail cannot change it.
-            // The configuration has the tokens' secret (with Dovecot's master password inside)
-            // and the vault key: only the group Roundcube's PHP runs with reads it,
-            // roundcube after the migration (RoundcubeUser), www before. No longer nginx.
-            executeCommand("chown -R root:wheel " + SSO_PLUGIN_PATH);
-            executeCommand("chmod 755 " + SSO_PLUGIN_PATH);
-            executeCommand("chmod 644 " + SSO_PLUGIN_PATH + "/daemoxcp_mail_sso.php");
-            executeCommand("chown root:" + org.daemoxcp.mail.system.RoundcubeUser.runtimeGroup() + " " + SSO_PLUGIN_PATH + "/config.inc.php");
-            executeCommand("chmod 640 " + SSO_PLUGIN_PATH + "/config.inc.php");
 
             result.success = true;
             result.message = org.daemoxcp.mail.i18n.I18n.tr("server.sso.installed");
@@ -442,6 +293,24 @@ public class RoundcubeSsoManager {
         }
 
         return result;
+    }
+
+    /**
+     * The plugin's folder and its two files under plugins, each written whole with its owner and permissions from the
+     * start and never through a link (RootOnlyPath): the folder root's, 0755; the code root's, 0644, so that whoever
+     * runs as the webmail cannot change it; the configuration, with the tokens' key and the vault's, root's and of
+     * the group Roundcube's PHP runs with (roundcube, www before RoundcubeUser's migration), 0640. Until 14/12/2026
+     * they were written with the process's umask and closed afterwards by a shell: for that moment the configuration
+     * could be read by everyone. A folder that anyone but root can change makes it fail, with nothing written.
+     */
+    static void writePluginFiles(Path plugins, String php, String config, String group) throws IOException {
+        Path dir = org.daemoxcp.mail.security.RootOnlyPath.folders(plugins, PLUGIN);
+        java.nio.file.attribute.UserPrincipalLookupService names = dir.getFileSystem().getUserPrincipalLookupService();
+        java.nio.file.attribute.UserPrincipal root = names.lookupPrincipalByName("root");
+        org.daemoxcp.mail.security.RootOnlyPath.replace(dir, PLUGIN + ".php", php.getBytes(StandardCharsets.UTF_8), root,
+                names.lookupPrincipalByGroupName("wheel"), java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
+        org.daemoxcp.mail.security.RootOnlyPath.replace(dir, "config.inc.php", config.getBytes(StandardCharsets.UTF_8), root,
+                names.lookupPrincipalByGroupName(group), java.nio.file.attribute.PosixFilePermissions.fromString("rw-r-----"));
     }
 
     /**
@@ -685,19 +554,16 @@ $config['daemoxcp_mail_sso_token_expiry'] = %d;
             throw new Exception("Roundcube config not found");
         }
 
-        String config = Files.readString(configPath);
+        String before = Files.readString(configPath);
+        String config = before;
         // The plugin with the previous name in the plugin list: it becomes the current one, in the same place.
-        for (String old : org.daemoxcp.mail.system.LegacyNames.oldNamesOf("roundcubePlugin", PLUGIN)) {
-            String renamed = config.replace("'" + old + "'", "'" + PLUGIN + "'");
-            if (!renamed.equals(config)) {
-                config = renamed;
-                Files.writeString(configPath, config);
-            }
-        }
+        for (String old : org.daemoxcp.mail.system.LegacyNames.oldNamesOf("roundcubePlugin", PLUGIN))
+            config = config.replace("'" + old + "'", "'" + PLUGIN + "'");
 
         // Check if plugin already enabled
         if (config.contains("daemoxcp_mail_sso")) {
             System.out.println("[SSO] Plugin already enabled in config");
+            if (!config.equals(before)) replaceKeepingRights(configPath, config);
             return; // Already enabled
         }
 
@@ -731,7 +597,20 @@ $config['daemoxcp_mail_sso_token_expiry'] = %d;
             config += "\n\n// DaemoxCP Mail SSO Plugin\n$config['plugins'] = ['daemoxcp_mail_sso'];\n";
         }
 
-        Files.writeString(configPath, config);
+        replaceKeepingRights(configPath, config);
+    }
+
+    /**
+     * Roundcube's configuration (it holds its database's password) written whole, with the owner, group and
+     * permissions it has, never through a link (RootOnlyPath): PHP reads either the old one or the new one. Until
+     * 14/12/2026 it was rewritten in place.
+     */
+    private static void replaceKeepingRights(Path file, String text) throws IOException {
+        java.nio.file.attribute.PosixFileAttributes now = Files.readAttributes(file,
+                java.nio.file.attribute.PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        if (!now.isRegularFile()) throw new IOException(file + " is not a file");
+        org.daemoxcp.mail.security.RootOnlyPath.replace(file.getParent(), file.getFileName().toString(),
+                text.getBytes(StandardCharsets.UTF_8), now.owner(), now.group(), now.permissions());
     }
 
     /**
@@ -772,25 +651,6 @@ $config['daemoxcp_mail_sso_token_expiry'] = %d;
         return status;
     }
 
-    private String executeCommand(String command) throws Exception {
-        // TODO: migrate to Shell.run when touched
-        ProcessBuilder pb = new ProcessBuilder("sh", "-c", command);
-        org.daemoxcp.mail.util.Shell.applyPath(pb);
-        pb.redirectErrorStream(true);
-        Process process = pb.start();
-
-        StringBuilder output = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                output.append(line).append("\n");
-            }
-        }
-
-        process.waitFor();
-        return output.toString().trim();
-    }
-
     // Result classes
     public static class SsoToken {
         public boolean success;
@@ -798,20 +658,6 @@ $config['daemoxcp_mail_sso_token_expiry'] = %d;
         public String redirectUrl;
         public long expiresAt;
         public String error;
-    }
-
-    public static class TokenValidation {
-        public boolean valid;
-        public String email;
-        public String password;
-        public String error;
-
-        public static TokenValidation invalid(String error) {
-            TokenValidation v = new TokenValidation();
-            v.valid = false;
-            v.error = error;
-            return v;
-        }
     }
 
     public static class InstallResult {

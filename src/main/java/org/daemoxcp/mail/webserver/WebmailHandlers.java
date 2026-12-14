@@ -33,7 +33,7 @@ final class WebmailHandlers {
         }
 
         if (server.ssoManager == null && Main.mailDatabase != null) {
-            server.ssoManager = new RoundcubeSsoManager(Main.mailDatabase);
+            server.ssoManager = new RoundcubeSsoManager();
             server.ssoManager.setPanelPort(server.port);
         }
 
