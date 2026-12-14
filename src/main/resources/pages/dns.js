@@ -253,7 +253,9 @@
                     // only the target, and under a label that says "recommended" that
                     // would be a record to copy with some fields missing.
                     html += '<div class="mt-1"><strong>' + escHtml(t('dns.recValue')) + '</strong> <code class="record-value" data-style="word-break:break-all">' + escHtml(r.fullValue || r.value) + '</code></div>';
-                    html += '<small class="text-muted">' + r.description + '</small>';
+                    // The description is text (I18n.tr with the domain in it); the explanation below is HTML the server builds,
+                    // its values escaped there (DnsRecordsGenerator).
+                    html += '<small class="text-muted">' + escHtml(r.description) + '</small>';
                     // Check details area (filled after verifyDnsAuto)
                     html += '<div class="record-verify-detail mt-2" data-detail-key="' + recordKey + '"></div>';
                     if (r.explanation) {
