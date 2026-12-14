@@ -29,7 +29,8 @@ import java.util.stream.Stream;
  * or an aria-label or aria-labelledby: eight had none (the Sieve filters' selects, the generator's slider, the revealed
  * passwords). Every table header says what it heads (th scope="col", or "row" for the first cell of a body row): 44
  * did not. Every table has a name, its caption (visually hidden where a heading already shows it), right after the
- * tag: 83 had none. The shared password field (password-field.html, its id given by PanelContent.passwordField) is labelled
+ * tag: 83 had none; a table a script makes gets its aria-label within three lines. In a table of names and values the
+ * name that opens a row is its header (th scope="row"): 97 were plain cells in bold. The shared password field (password-field.html, its id given by PanelContent.passwordField) is labelled
  * by the page that puts it: each id given there needs a label for.
  *
  * <p>Anywhere (it only reads files), from the project root:
@@ -194,6 +195,41 @@ public class PageAccessibilityTest {
         }
         check("at least 80 found (" + tables + ")", tables >= 80);
         check("each named by its caption (or aria-label)" + (noCaption.isEmpty() ? "" : ": " + noCaption), noCaption.isEmpty());
+        // A table a script makes (createElement('table'), xxEl('table', ...)) is named within the next three lines
+        List<String> madeUnnamed = new ArrayList<>();
+        int madeTables = 0;
+        Pattern madeTable = Pattern.compile("createElement\\(['\"]table['\"]\\)|\\w+El\\(['\"]table['\"],");
+        for (Path f : pages) {
+            List<String> lines = Files.readAllLines(f);
+            for (int i = 0; i < lines.size(); i++) {
+                if (!madeTable.matcher(lines.get(i)).find()) continue;
+                madeTables++;
+                String next = String.join("\n", lines.subList(i, Math.min(lines.size(), i + 4)));
+                if (!next.contains("'aria-label'") && !next.contains("createCaption(") && !next.contains("'aria-labelledby'"))
+                    madeUnnamed.add(f.getFileName() + ":" + (i + 1));
+            }
+        }
+        check("each table a script makes is named (" + madeTables + ")" + (madeUnnamed.isEmpty() ? "" : ": " + madeUnnamed),
+                madeTables >= 1 && madeUnnamed.isEmpty());
+
+        // In a table of names and values the name opens the row in bold: that cell is the row's header, so a screen
+        // reader says it with the value (th scope="row"), not a cell like the others. 97 were <td><strong> or
+        // <td class="fw-bold"> on 14/12/2026.
+        System.out.println("\n== Row headers ==");
+        String label = "(?:[^<'`]|' \\+ escHtml\\(t\\('[\\w.]+'(?:, \\{[^}]*\\})?\\)\\) \\+ '|\\$\\{escHtml\\(t\\('[\\w.]+'\\)\\)\\}"
+                + "|\\{\\{t:[\\w.]+\\}\\}|<i [^>]*></i>)*?";
+        Pattern boldFirst = Pattern.compile("<tr[^>]*>(?:\\s|'\\s*\\+\\s*'|\\\\n)*(?:<td[^>]*><strong>" + label
+                + "</strong></td>|<td class=\"fw-bold\"[^>]*>" + label + "</td>)");
+        List<String> boldCells = new ArrayList<>();
+        int rowHeaders = 0;
+        for (Path f : all) {
+            String text = Files.readString(f);
+            Matcher m = boldFirst.matcher(text);
+            while (m.find()) boldCells.add(f.getFileName() + ":" + line(text, m.start()));
+            rowHeaders += text.split("<th scope=\\\\?\"row\\\\?\"", -1).length - 1;
+        }
+        check("at least 100 row headers (" + rowHeaders + ")", rowHeaders >= 100);
+        check("no row opens with a bold label in a plain cell" + (boldCells.isEmpty() ? "" : ": " + boldCells), boldCells.isEmpty());
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
