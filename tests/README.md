@@ -1718,14 +1718,16 @@ aria-labelledby; the shared password field is labelled by the page that puts it,
 gives needs a label for. Every table header has a scope (col, or row for the first cell of a body row). Every table has
 a caption right after its tag (visually hidden where a heading already shows it), or an aria-label; layout tables
 (role="presentation") and the emails are left out. A table a script makes gets its aria-label within three lines. The
-name that opens a row of a table of names and values is the row's header, not a plain cell in bold. Read in
-src/main/resources/pages (at least 100 files, 1,000 icons, 80 icon buttons, 150 fields, 100 headers, 80 tables) and in
-the HTML the Java builds. On 14/12/2026 nineteen icons were bare, twenty-one icon buttons had no name (fifteen not even
-a title), eight fields no label, 44 headers no scope, 83 tables no caption and 97 rows a bold plain cell for their name.
-Falsified with the code before: 4 FAILED, then 3 more for the captions and the row headers; planted (a copy button's
-name, a label's for, the shared field's label taken away, a bare icon, a made icon without aria-hidden, a caption taken
-away in a page, in the DNS explanation and in the roles table, a row header turned back into a bold cell, a made table
-without its name): each red.
+name that opens a row of a table of names and values is the row's header, not a plain cell in bold. An action is a
+button: no link to "#" and no link with an action. Read in src/main/resources/pages (at least 100 files, 1,000 icons, 80
+icon buttons, 150 fields, 100 headers, 80 tables) and in the HTML the Java builds. On 14/12/2026 nineteen icons were
+bare, twenty-one icon buttons had no name (fifteen not even a title), eight fields no label, 44 headers no scope, 83
+tables no caption and 97 rows a bold plain cell for their name, and ten actions were links (the sign-in's steps, the
+logout, the mailboxes' menu). Falsified with the code before: 4 FAILED, then 3 more for the captions and the row
+headers, then 1 more for the ten links; planted (a copy button's name, a label's for, the shared field's label taken
+away, a bare icon, a made icon without aria-hidden, a caption taken away in a page, in the DNS explanation and in the
+roles table, a row header turned back into a bold cell, a made table without its name, a menu entry back to a link):
+each red.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageAccessibilityTest
 

@@ -231,6 +231,19 @@ public class PageAccessibilityTest {
         check("at least 100 row headers (" + rowHeaders + ")", rowHeaders >= 100);
         check("no row opens with a bold label in a plain cell" + (boldCells.isEmpty() ? "" : ": " + boldCells), boldCells.isEmpty());
 
+        // An action is a button, a link goes somewhere (r9): a link to "#" that runs a script is read as a link, is
+        // not pressed by the space bar and, without its preventDefault, takes the page to its top. Ten were, on
+        // 14/12/2026: the sign-in's steps, the logout, the mailboxes' menu.
+        System.out.println("\n== Actions that are links ==");
+        Pattern hashLink = Pattern.compile("href=\\\\?\"#\\\\?\"|<a\\b[^>]*\\bdata-on-click");
+        List<String> hashLinks = new ArrayList<>();
+        for (Path f : all) {
+            String text = Files.readString(f);
+            Matcher m = hashLink.matcher(text);
+            while (m.find()) hashLinks.add(f.getFileName() + ":" + line(text, m.start()));
+        }
+        check("no link to \"#\" and no link with an action: a button" + (hashLinks.isEmpty() ? "" : ": " + hashLinks), hashLinks.isEmpty());
+
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }
