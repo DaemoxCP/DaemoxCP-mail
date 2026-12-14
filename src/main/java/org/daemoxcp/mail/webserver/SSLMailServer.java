@@ -440,7 +440,16 @@ public class SSLMailServer {
         if (server != null) createContext(path, access, handler);
     }
 
-    /** The route on the HTTPS server, with the filters: Host, language, permission, CSRF. */
+    /**
+     * The routes that serve the files of a folder, and those that read the rest of the path themselves (each
+     * answers 404 to a name it does not have). Every other route answers only at its own path (onlyItsPath).
+     */
+    static final java.util.Set<String> PREFIX_ROUTES = java.util.Set.of("/fa", "/vendor", "/i18n/", "/assets/",
+            "/autoconfig", "/mta-sts");
+
+    /**
+     * The route on the HTTPS server, with the filters: Host, language, the route's own path, permission, CSRF.
+     */
     private HttpContext createContext(String path, Access access, HttpHandler handler) {
         // In the web part the APIs of logged-in users go to the root part, after all the filters below; and
         // so does the login, which the root part decides (A).
@@ -496,6 +505,23 @@ public class SSLMailServer {
                 return "request language";
             }
         });
+        if (!PREFIX_ROUTES.contains(path)) {
+            // HttpServer gives a route every path that begins with it: until 14/12/2026 "/api/mailboxesx" and
+            // "/api/mailboxes/x" answered as "/api/mailboxes", "/index/x" as "/index", and "/" took any path
+            // the panel does not have, an API's too, and sent it to the home page.
+            context.getFilters().add(new Filter() {
+                @Override
+                public void doFilter(HttpExchange exchange, Chain chain) throws IOException {
+                    if (exchange.getRequestURI().getPath().equals(path)) chain.doFilter(exchange);
+                    else sendNotFound(exchange);
+                }
+
+                @Override
+                public String description() {
+                    return "only the route's own path";
+                }
+            });
+        }
         if (access.kind() != Access.Kind.PUBLIC) {
             context.getFilters().add(new Filter() {
                 @Override
@@ -1462,18 +1488,6 @@ public class SSLMailServer {
     // ============== THE SEPARATED PANEL: FORWARDING ==============
 
     /**
-     * The route that HttpServer chooses for a path: the context with the longest prefix. The root part
-     * accepts a forwarded request only if the route the web part names is exactly this one: otherwise the
-     * web part could have the permission of one route checked and serve the path of another.
-     */
-    String routeFor(String path) {
-        String best = null;
-        for (String r : routes.keySet())
-            if (path.startsWith(r) && (best == null || r.length() > best.length())) best = r;
-        return best;
-    }
-
-    /**
      * The root part: a request that the web part passed to it on the socket (RootChannel). Only an API of
      * a logged-in user is accepted, and not one of those that stay in the web part. The logged-in user is
      * reread from the database: the session must still exist and belong to that administrator, and role,
@@ -1498,7 +1512,7 @@ public class SSLMailServer {
         I18n.setCurrent(I18n.LANGUAGES.contains(r.lang()) ? r.lang() : I18n.FALLBACK_LANGUAGE);
         try {
             if (mode != Mode.ROOT_PART || access == null || handler == null || access.kind() != Access.Kind.API
-                    || WEB_LOCAL_API.contains(r.route()) || !r.route().equals(routeFor(r.path()))) {
+                    || WEB_LOCAL_API.contains(r.route()) || !r.route().equals(r.path())) {
                 LOGGER.warning("Root part: forwarded request refused (route " + r.route() + ", path " + r.path() + ")");
                 logAudit("FORWARD_REFUSED", r.clientIp(), "route=" + r.route() + " path=" + r.path());
                 sendJsonError(exchange, 404, I18n.tr("server.access.forbidden"));
@@ -2422,6 +2436,12 @@ public class SSLMailServer {
             LOGGER.log(Level.WARNING, "Could not read HTML file: " + filename, e);
         }
         return pageNotFound();
+    }
+
+    /** A path the panel does not have: 404, JSON under /api/, a page elsewhere. */
+    private void sendNotFound(HttpExchange exchange) throws IOException {
+        if (exchange.getRequestURI().getPath().startsWith("/api/")) sendJsonError(exchange, 404, I18n.tr("server.routeNotFound"));
+        else sendHtml(exchange, 404, pageNotFound());
     }
 
     private static String pageNotFound() {

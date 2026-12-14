@@ -1893,7 +1893,13 @@ __Host- cookie; /api/account wants the session's token; administrators have an e
 password; the vault wants a recent confirmation; signing out closes the session in the database; the
 old routes with password and TOTP no longer answer; the sign-in page, the home and the shared page
 files send X-XSS-Protection 0 (the browsers' auditor is gone, and its block mode could be used to read
-a page); the shared files come with their type, nosniff and a year of cache.
+a page); the shared files come with their type, nosniff and a year of cache. Every route answers only at its own
+path: HttpServer hands a route every path that begins with it, and until 14/12/2026 `/api/accountx` and
+`/api/account/x` answered as `/api/account`, `/index/x` as `/index`, and "/" sent any other path, an API's too, to the
+home page. Now 404, in JSON under /api/ ("There is nothing at this address.") and a page elsewhere, signed in or not;
+only the folders of files (/fa, /vendor, /i18n/, /assets/) and the two routes that read the rest of the path
+themselves (/autoconfig, /mta-sts) take longer paths. SeparatedPanelTest: such a path never reaches the root part,
+and the root part refuses a path that is not exactly its route (it accepted the longest-prefix match).
 
 **MailboxPasswordTest** — mailbox passwords can always be seen again, with the test MySQL and the
 real server. Every password is saved twice, bcrypt hash and encrypted copy; if the vault does not

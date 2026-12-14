@@ -194,6 +194,10 @@ public class SeparatedPanelTest {
                     r.statusCode() == 200 && seen.size() == beforeLocal);
             r = send("GET", "/api/logs", null, boss, false);
             check("the logs go to the root part (" + r.statusCode() + ")", r.statusCode() == 200 && seen.get(seen.size() - 1).route().equals("/api/logs"));
+            int beforeLonger = seen.size();
+            r = send("GET", "/api/logs/x", null, boss, false);
+            check("a path that only begins with a route: 404 in the web part, nothing to the root part (" + r.statusCode() + ")",
+                    r.statusCode() == 404 && seen.size() == beforeLonger);
             java.util.List<String> warned = new CopyOnWriteArrayList<>();
             java.util.logging.Handler watch = new java.util.logging.Handler() {
                 @Override public void publish(java.util.logging.LogRecord l) {
@@ -303,7 +307,9 @@ public class SeparatedPanelTest {
             check("a session that does not exist: 401 (" + h.status() + ")", h.status() == 401);
             for (String[] p : new String[][]{{"/api/login", "/api/login"}, {"/index", "/index"},
                     {"/", "/"}, {"/home", "/home"}, {"/api/fail2ban", "/api/fail2ban_health"}, {"/api/domains", "/api/domains"},
-                    {"/api/mailboxes", "/api/mailboxes"}}) {
+                    {"/api/mailboxes", "/api/mailboxes"},
+                    // A path that only begins with the route: the root part took it until 14/12/2026
+                    {"/api/logs", "/api/logs/x"}, {"/api/logs", "/api/logsx"}, {"/api/logs", "/api/logs/"}}) {
                 h = forge(sock, p[0], "GET", p[1], null, null, boss.adminId(), boss.sessionId(), answer);
                 check("route " + p[0] + " with path " + p[1] + ": 404 (" + h.status() + ")", h.status() == 404);
             }

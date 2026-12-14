@@ -54,6 +54,12 @@ public class LoginRoutesTest {
 
     static int failed = 0;
 
+    /** The first script or stylesheet of the login page under /assets/ (assets/open/...). */
+    static String firstAsset(String page) {
+        Matcher m = Pattern.compile("/assets/(open/[A-Za-z0-9._-]+)").matcher(page);
+        return m.find() ? m.group(1) : "none";
+    }
+
     static void check(String what, boolean ok) {
         System.out.println((ok ? "  OK   " : "  FAILED ") + what);
         if (!ok) failed++;
@@ -453,6 +459,39 @@ public class LoginRoutesTest {
                 check(old + ": not a login route any more (" + r.statusCode() + ")", (r.statusCode() == 302 || r.statusCode() == 404)
                         && !r.body().contains("success"));
             }
+
+            System.out.println("\n== Every route only at its own path ==");
+            // HttpServer gives a route every path that begins with it: until 14/12/2026 /api/accountx and
+            // /api/account/x answered as /api/account, /index/x as /index, and "/" sent any other path home.
+            String notHere = org.daemoxcp.mail.i18n.I18n.t("en", "server.routeNotFound");
+            HttpResponse<String> account = ask("GET", "/api/account", null, "Cookie", pc, "Accept-Language", "en");
+            check("signed in, /api/account answers (" + account.statusCode() + ")", account.statusCode() == 200
+                    && account.body().contains("\"success\":true"));
+            for (String p : List.of("/api/accountx", "/api/account/", "/api/account/x", "/api/no-such-route", "/api/")) {
+                HttpResponse<String> r = ask("GET", p, null, "Cookie", pc, "Accept-Language", "en");
+                check("signed in, " + p + ": 404 in JSON, \"" + notHere + "\" (" + r.statusCode() + " " + r.body() + ")",
+                        r.statusCode() == 404 && r.headers().firstValue("Content-Type").orElse("").startsWith("application/json")
+                        && new JSONObject(r.body()).optString("error").equals(notHere));
+            }
+            check("  a POST too: 404, before the token is even asked for", ask("POST", "/api/account/x", "{\"action\":\"get\"}",
+                    "Cookie", pc).statusCode() == 404);
+            for (String p : List.of("/index/x", "/homex", "/home/", "/nonexistent", "/robots.txt", "/.git/config", "/setup/x")) {
+                HttpResponse<String> r = ask("GET", p, null, "Cookie", pc, "Accept-Language", "en");
+                check("signed in, " + p + ": 404, a page (" + r.statusCode() + ")", r.statusCode() == 404
+                        && r.headers().firstValue("Content-Type").orElse("").startsWith("text/html"));
+            }
+            for (String p : List.of("/api/accountx", "/nonexistent", "/index/x"))
+                check("without a session, " + p + ": 404 too", ask("GET", p, null).statusCode() == 404);
+            HttpResponse<String> toHome = ask("GET", "/", null, "Cookie", pc);
+            check("/ still sends a signed-in administrator home", toHome.statusCode() == 302
+                    && "/home".equals(toHome.headers().firstValue("Location").orElse("")));
+            check("/home and /index still answer", ask("GET", "/home", null, "Cookie", pc).statusCode() == 200
+                    && ask("GET", "/index", null).statusCode() == 200);
+            check("the folders of files still serve their files: /fa, /vendor, /i18n/, /assets/",
+                    ask("GET", "/fa/css/all.min.css", null).statusCode() == 200
+                    && ask("GET", "/vendor/bootstrap.bundle.min.js", null).statusCode() == 200
+                    && ask("GET", "/i18n/en.js", null).statusCode() == 200
+                    && ask("GET", "/assets/" + firstAsset(ask("GET", "/index", null).body()), null).statusCode() == 200);
 
             System.out.println("\n== The first administrator is not created from the web ==");
             HttpResponse<String> setup = ask("POST", "/api/setup", "{\"action\":\"auto_setup\",\"admin_username\":\"intruder" + suffix
