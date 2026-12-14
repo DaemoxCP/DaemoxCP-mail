@@ -179,7 +179,8 @@ public class ConfigBackupsTest {
         }
         check("no copy name built outside ConfigBackups " + outside, outside.isEmpty());
         String f2b = Files.readString(src.resolve("org/daemoxcp/mail/security/Fail2banManager.java"));
-        int at = f2b.indexOf("private Path backupCopy(");
+        // package-private since CLASS-SPLIT.md stage 4b: Fail2banJailSetup and Fail2banJailSettings use it too
+        int at = f2b.indexOf("Path backupCopy(Path original)");
         check("Fail2banManager.backupCopy prunes the folder before the new copy",
                 at > 0 && f2b.indexOf("ConfigBackups.prune(", at) > at && f2b.indexOf("ConfigBackups.prune(", at) < f2b.indexOf("return dir.resolve(", at));
         String server = Files.readString(src.resolve("org/daemoxcp/mail/webserver/SSLMailServer.java"));
