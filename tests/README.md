@@ -1669,6 +1669,16 @@ token's fingerprint, IP and browser encrypted, the same browser, 30 minutes with
 hours at most, the revocation (one, the others, at sign-out, by the administrator), the derived
 CSRF token.
 
+**LogReadingTest** — the Logs page's reading and search (`LogManager.readLog`, `searchLogs`): the filter and the
+pattern a request gives are something to look for, never shell, and one starting with a dash is not an option of
+grep. On a log written in the test's folder: a filter with a quote, a dollar, backticks or a newline finds its lines
+and runs nothing (the commands written in it would leave their files behind); the filter is an extended expression,
+like the page's ready filters; the number of lines asked is kept between 1 and 5,000. Only readLog and searchLogs are
+used, so it runs on the sources before the fix too: there the quote's `touch` ran, and the search for `-v` waited for
+ever on grep's standard input (killed by the timeout).
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.monitoring.LogReadingTest
+
 **LoginRoutesTest** — the sign-in routes on the real server, over HTTPS: the sign-in page creates
 nothing on the server and ties its token to a cookie; every request before the login wants token
 and cookie; asking for a code for nobody's address answers as for a real one (status, text, time),
