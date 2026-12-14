@@ -51,6 +51,17 @@ public final class RunAs {
     }
 
     /**
+     * The whole command line for Shell.run: {@code /usr/bin/env -i} with {@link #environment()} first, so that chroot
+     * starts with nothing of the panel's environment, then {@link #argv}, then the command with the same PATH and LANG.
+     */
+    public static String[] line(String user, String group, String... command) {
+        List<String> all = new ArrayList<>(List.of("/usr/bin/env", "-i"));
+        for (Map.Entry<String, String> e : environment().entrySet()) all.add(e.getKey() + "=" + e.getValue());
+        all.addAll(argv(user, group, afterDrop(null, environment(), List.of(command))));
+        return all.toArray(String[]::new);
+    }
+
+    /**
      * {@code /usr/bin/env -i [-C folder] NAME=VALUE ... command}: what the command gets, set after the drop. A name must be
      * a variable's name, so that env(1) cannot read it as an option or as the command. Values are seen by anyone who
      * lists the processes: never a secret.
