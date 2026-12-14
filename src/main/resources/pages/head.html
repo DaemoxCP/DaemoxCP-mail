@@ -36,16 +36,34 @@
                 n.textContent = t('panel.dbWait');
                 box.append(n);
             }
+            // A refresh the page does by itself, on a timer, is not the administrator: panelRepeat runs it with
+            // the X-Panel-Background header, and the server does not move the session's last activity for it
+            // (WebSessions.BACKGROUND_HEADER). Before, logs, queue, security and home re-read themselves for ever
+            // and a session left open on one of them never ended for inactivity, only after its twelve hours.
+            var background = false;
+            window.panelRepeat = function (task, ms) {
+                return setInterval(function () {
+                    background = true;
+                    try { task(); } finally { background = false; }
+                }, ms);
+            };
+            // The time of the page's last request of the administrator's own, for panel-session.js: the server
+            // ends a session after half an hour without one.
+            window.panelLastActivity = Date.now();
             window.fetch = function (input, init) {
                 init = init || {};
                 var method = String(init.method || (input && input.method) || 'GET').toUpperCase();
                 var url = typeof input === 'string' ? input : (input && input.url) || String(input);
                 var field = document.getElementById('csrf_token');
-                if (method !== 'GET' && method !== 'HEAD' && field && new URL(url, location.href).origin === location.origin) {
+                var sameOrigin = new URL(url, location.href).origin === location.origin;
+                var changes = method !== 'GET' && method !== 'HEAD' && field;
+                if (sameOrigin && (background || changes)) {
                     var headers = new Headers(init.headers || (input && input.headers) || {});
-                    if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', field.value);
+                    if (changes && !headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', field.value);
+                    if (background) headers.set('X-Panel-Background', '1');
                     init = Object.assign({}, init, { headers: headers });
                 }
+                if (sameOrigin && !background) window.panelLastActivity = Date.now();
                 // The 401 with X-Panel-Session: ended means the session no longer exists: the jar
                 // restarted (sessions last for a single start, finding 184) or it expired. The
                 // page goes to the login, which says why, instead of filling up with errors. The other

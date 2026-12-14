@@ -101,7 +101,7 @@
             panelReleaseShow(r.release);
             if (!panelInfo.tick) panelInfo.tick = setInterval(panelInfoTick, 15000);
             // If the panel restarts while the page is open, the start changes: it is reread every so often.
-            if (!panelInfo.sync) panelInfo.sync = setInterval(panelInfoLoad, 5 * 60 * 1000);
+            if (!panelInfo.sync) panelInfo.sync = panelRepeat(panelInfoLoad, 5 * 60 * 1000);
         }
 
         // A new version on GitHub (ReleaseCheck): the server sends it only to those who see the system pages.

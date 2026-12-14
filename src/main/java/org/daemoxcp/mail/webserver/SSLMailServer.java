@@ -92,7 +92,7 @@ public class SSLMailServer {
      */
     static final java.util.Set<String> WEB_LOCAL_API = java.util.Set.of("/api/theme", "/api/domains",
             "/api/mailboxes", "/api/mailconfig", "/api/webmail", "/api/statistics", "/api/apple-profile",
-            "/api/blacklist_check");
+            "/api/blacklist_check", "/api/session");
     // /apple-profile (the download) has been gone since 2026-11-23: the profile is signed with the key of the
     // mail certificate, which only root can read (AppleProfile.sign). The status and the preview
     // (/api/apple-profile) stay here.
@@ -332,6 +332,8 @@ public class SSLMailServer {
         context("/account", Access.page(ACCOUNT), this::handleProtectedPage);
         context("/api/account", Access.api(ACCOUNT), auth::handleAccount);
         context("/api/theme", Access.api(ACCOUNT), adminHandlers::handleApiTheme);
+        // "Stay signed in" in the warning before the session ends for inactivity (panel-session.js).
+        context("/api/session", Access.api(ACCOUNT), this::handleSessionStay);
 
         // ---------- Posta ----------
         context("/domains", Access.page(MAIL_VIEW), this::handleProtectedPage);
@@ -1446,7 +1448,8 @@ public class SSLMailServer {
         Optional<WebSessions.Current> session = Optional.empty();
         if (Main.mysqlAvailable && !Main.setupRequired && Main.sessions != null) {
             session = Main.sessions.check(cookieValue(exchange, WebSessions.COOKIE),
-                    exchange.getRequestHeaders().getFirst("User-Agent"));
+                    exchange.getRequestHeaders().getFirst("User-Agent"),
+                    !"1".equals(exchange.getRequestHeaders().getFirst(WebSessions.BACKGROUND_HEADER)));
         }
         CURRENT_SESSION.set(new Object[]{exchange, session});
         return session;
@@ -2189,6 +2192,19 @@ public class SSLMailServer {
     }
 
     /** POST /api/logout: closes the session, in the database too, and removes the cookie. */
+    /**
+     * "Stay signed in" (panel-session.js): a request of the administrator's and nothing else. The filters have
+     * already found the session and moved its last activity (currentSession), as for every request that is not a
+     * page's own refresh; here there is nothing left to do but say so.
+     */
+    private void handleSessionStay(HttpExchange exchange) throws IOException {
+        if (!"GET".equals(exchange.getRequestMethod())) {
+            sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed"));
+            return;
+        }
+        sendJsonResponse(exchange, new JSONObject().put("success", true));
+    }
+
     private void handleLogout(HttpExchange exchange) throws IOException {
         if (!"POST".equals(exchange.getRequestMethod())) {
             sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed"));

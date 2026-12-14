@@ -90,7 +90,8 @@ public final class Layout {
      */
     static void registerAssets() {
         // The reference is enough: the static fields are already initialised.
-        if (LANGUAGE_SCRIPT.isEmpty() || SIDEBAR_SCRIPT.isEmpty() || REBOOT_SCRIPT.isEmpty() || CONFIRM_SCRIPT.isEmpty())
+        if (LANGUAGE_SCRIPT.isEmpty() || SIDEBAR_SCRIPT.isEmpty() || REBOOT_SCRIPT.isEmpty() || CONFIRM_SCRIPT.isEmpty()
+                || SESSION_SCRIPT.isEmpty())
             throw new IllegalStateException();
     }
 
@@ -254,7 +255,8 @@ document.querySelectorAll('[data-set-lang-select]').forEach(function (select) {
         <button type="button" class="btn btn-sm btn-logout text-white" id="logoutButton" title="{{t:nav.logout}}" aria-label="{{t:nav.logout}}"><i class="fas fa-right-from-bracket" aria-hidden="true"></i><span class="d-none d-md-inline ms-1">{{t:nav.logout}}</span></button>
     </div>
 </header>
-""" + SIDEBAR_SCRIPT + LANGUAGE_SCRIPT + CONFIRM_TEMPLATE + CONFIRM_SCRIPT + rebootFrame(viewer);
+""" + SIDEBAR_SCRIPT + LANGUAGE_SCRIPT + CONFIRM_TEMPLATE + CONFIRM_SCRIPT + SESSION_TEMPLATE + SESSION_SCRIPT
+                + rebootFrame(viewer);
     }
 
     /**
@@ -306,6 +308,38 @@ document.querySelectorAll('[data-set-lang-select]').forEach(function (select) {
 </div>
 </template>
 """;
+
+    /**
+     * The warning before the session ends for inactivity, on every page (panel-session.js). The page counts the
+     * half hour of WebSessions.IDLE_SECONDS less the minute in which the server may not have written the last
+     * activity yet (TOUCH_SECONDS): the page signs out while the session is surely still there.
+     */
+    private static final String SESSION_TEMPLATE = """
+<template id="panelSessionTemplate">
+<div class="modal fade" id="panelSessionModal" tabindex="-1" aria-labelledby="panelSessionTitle" aria-describedby="panelSessionText"
+        aria-hidden="true" data-session-seconds="SECONDS" data-session-minutes="MINUTES">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="panelSessionTitle"><i class="fas fa-hourglass-half me-2" aria-hidden="true"></i>{{t:session.idleTitle}}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:session.stay}}"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-0" id="panelSessionText"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" id="panelSessionLeave"><i class="fas fa-right-from-bracket me-1" aria-hidden="true"></i>{{t:nav.logout}}</button>
+                <button type="button" class="btn btn-primary" id="panelSessionStay"><i class="fas fa-check me-1" aria-hidden="true"></i>{{t:session.stay}}</button>
+            </div>
+        </div>
+    </div>
+</div>
+</template>
+""".replace("SECONDS", String.valueOf(org.daemoxcp.mail.webserver.WebSessions.IDLE_SECONDS
+            - org.daemoxcp.mail.webserver.WebSessions.TOUCH_SECONDS))
+            .replace("MINUTES", String.valueOf(org.daemoxcp.mail.webserver.WebSessions.IDLE_SECONDS / 60));
+
+    private static final String SESSION_SCRIPT = PageAssets.script(readPage("pages/panel-session.js"), false);
 
     /** The window's script, with the WebAuthn functions of the login pages, enclosed in a function of its own. */
     private static final String CONFIRM_SCRIPT = PageAssets.script("(function () {\n" + PanelContent.getWebAuthnScript()

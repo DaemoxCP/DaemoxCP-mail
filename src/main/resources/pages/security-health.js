@@ -415,5 +415,5 @@
         loadUnboundHealth();
         permabanList();
         // Auto-refresh every minute
-        setInterval(loadStatus, 60000);
-        setInterval(permabanList, 60000);
+        panelRepeat(loadStatus, 60000);
+        panelRepeat(permabanList, 60000);

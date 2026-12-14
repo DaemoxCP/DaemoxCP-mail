@@ -52,7 +52,12 @@ public final class WebSessions {
     public static final long IDLE_SECONDS = 30 * 60;
     public static final long ABSOLUTE_SECONDS = 12 * 3600;
     /** The last activity is rewritten at most once a minute, not on every request. */
-    private static final long TOUCH_SECONDS = 60;
+    public static final long TOUCH_SECONDS = 60;
+    /**
+     * The header of a request a page makes by itself, on a timer (head.html, panelRepeat): it is not the
+     * administrator, so it does not move the last activity. It can only shorten a session, never lengthen it.
+     */
+    public static final String BACKGROUND_HEADER = "X-Panel-Background";
     /**
      * The key of this run of the jar: the token fingerprints, the CSRF tokens and the pre-login
      * tokens depend on it. Only in memory: at restart a new one is born (finding 184).
@@ -188,12 +193,22 @@ public final class WebSessions {
      * there, the fingerprint is forgotten at once.
      */
     public Optional<Current> check(String token, String userAgent) {
-        Optional<Current> found = lookUp(token, userAgent);
+        return check(token, userAgent, true);
+    }
+
+    /**
+     * As {@link #check(String, String)}; with {@code activity} false the request does not count as the
+     * administrator's: the last activity stays where it was. It is the refresh a page does by itself
+     * (logs, queue, security, home: header {@link #BACKGROUND_HEADER}), which before kept a session left open on
+     * one of those pages alive until its twelve hours, past the half hour of inactivity (r14).
+     */
+    public Optional<Current> check(String token, String userAgent, boolean activity) {
+        Optional<Current> found = lookUp(token, userAgent, activity);
         if (found.isEmpty()) org.daemoxcp.mail.database.CatalogGuard.forgetSession();
         return found;
     }
 
-    private Optional<Current> lookUp(String token, String userAgent) {
+    private Optional<Current> lookUp(String token, String userAgent, boolean activity) {
         LAST_CHECK_FAILED.set(false);
         if (!wellFormed(token)) return Optional.empty();
         Instant now = Instant.now();
@@ -210,7 +225,7 @@ public final class WebSessions {
                 Optional<AuthStore.Admin> admin = AuthStore.adminById(r.getLong(2));
                 if (admin.isEmpty()) return Optional.empty();
                 LocalDateTime lastSeen = r.getObject(4, LocalDateTime.class);
-                if (lastSeen.isBefore(utc(now.minusSeconds(TOUCH_SECONDS)))) touch(id, now);
+                if (activity && lastSeen.isBefore(utc(now.minusSeconds(TOUCH_SECONDS)))) touch(id, now);
                 return Optional.of(new Current(id, token, admin.get(), r.getObject(5, LocalDateTime.class)));
             }
         } catch (SQLException e) {
