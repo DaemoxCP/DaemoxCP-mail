@@ -611,10 +611,16 @@ while the test chose no domain: the records are drawn only then), a report card'
 it checks first), signed in. Every button, field, menu entry, tab, summary and check box's label shown is at least 44 by
 44 px (a label 44 px high: its width is its words; a check box inside its label is measured by the label, a hidden
 btn-check by its .btn), on the sign-in page, in the 19 pages of the menu, the menu opened and each page's dialogs, and
-every field's text is at least 16 px. A table shown as cards keeps each cell's column name, and at 320 px no page
-scrolls sideways. With less motion asked nothing on Home, SSL, Firewall and Diagnostics has a transition and
-panelScrollBehavior() says 'auto'; without, the transitions are there and it says 'smooth'. At least 1,400 controls, 60
-dialogs and 150 cells, or the test fails. TOUCH_LIVE_RESULT
+every field's text is at least 16 px. A table shown as cards has each row a block and each cell's column name written
+before it (a row's header too), and at 320 px no page scrolls sideways. With less motion asked nothing on Home, SSL,
+Firewall and Diagnostics has a transition and panelScrollBehavior() says 'auto'; without, the transitions are there and
+it says 'smooth'. At least 1,400 controls, 60 dialogs and 150 cells, or the test fails. On the test VM's panel: ALL OK
+(19 pages, 1,596 controls, 66 dialogs, 167 cells, 20 pages at 320 px). With the code before: 109 FAILED. Planted, each
+red: the 44 px rule for buttons (19 FAILED), the one for a check box's label (2), 16 px for the small groups' fields
+(2), the less-motion rule (4), scrolling always smooth (4), the packages' action cell without its column's name (1), the
+cards' layout taken away (7), a row's header without its column's name (1). The cards' layout taken away first passed,
+when the check read only the attribute: it reads the rows and the name shown now, and so it found the domains' row
+header that had stayed a table cell.
 
 `webmail-key-browser-test.js` (Playwright and Node, VM): the webmail's private key stays on the server.
 `/api/roundcube-domain`, which Home asks at every visit, has the certificate and the chain and only whether a key is
