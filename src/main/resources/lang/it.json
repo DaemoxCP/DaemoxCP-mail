@@ -2406,6 +2406,7 @@
   "server.unknownLanguage": "Lingua sconosciuta.",
   "server.partNotReady": "{part} non è ancora pronto: riprova fra poco.",
   "server.pageNotFound": "Pagina non trovata",
+  "server.backToPanel": "Torna al pannello",
   "server.routeNotFound": "A questo indirizzo non c'è niente.",
   "server.clam.timeout": "freshclam non ha finito in 10 minuti: interrotto.",
   "server.clam.exit": "freshclam non è riuscito (codice {code}).",

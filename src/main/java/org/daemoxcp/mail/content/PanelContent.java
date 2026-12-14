@@ -65,15 +65,16 @@ public class PanelContent {
     }
 
     /**
-     * The style of the page the server shows when MySQL does not answer (SSLMailServer), as a
-     * file: it is seen even before logging in. It is here because generateAllContent writes the files.
+     * The style of the pages the server shows outside the panel's frame (SSLMailServer): MySQL does not
+     * answer, or a path the panel does not have. As a file: it is seen even before logging in. It is here
+     * because generateAllContent writes the files.
      */
     public static final String UNAVAILABLE_STYLE = PageAssets.stylesheet(
             "body{background:#16213e;color:#e6e6e6;font-family:-apple-system,Segoe UI,Roboto,sans-serif;"
             + "display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:1.5rem}"
             + ".c{max-width:38rem;background:#1a1a2e;border:1px solid #2b2b45;border-radius:12px;padding:2rem}"
             + "h1{font-size:1.3rem;margin:0 0 1rem;color:#ff6b83}"
-            + "p{line-height:1.6;margin:0 0 1rem}", true);
+            + "p{line-height:1.6;margin:0 0 1rem}a{color:#8ab4ff}", true);
 
     private static String getJarDirectory() throws URISyntaxException {
         String jarPath = PanelContent.class.getProtectionDomain().getCodeSource().getLocation().toURI().getPath();

@@ -482,6 +482,16 @@ public class LoginRoutesTest {
             }
             for (String p : List.of("/api/accountx", "/nonexistent", "/index/x"))
                 check("without a session, " + p + ": 404 too", ask("GET", p, null).statusCode() == 404);
+            // The page: until 14/12/2026 a bare heading, without a language, a title or a way back
+            for (String[] l : new String[][]{{"en", "Page not found", "Back to the panel"}, {"it", "Pagina non trovata", "Torna al pannello"}}) {
+                HttpResponse<String> r = ask("GET", "/nonexistent", null, "Accept-Language", l[0]);
+                String b = r.body();
+                check("the 404 page in " + l[0] + ": its language, a title, one heading and the link back",
+                        b.startsWith("<!doctype html><html lang=\"" + l[0] + "\">") && b.contains("<title>" + l[1] + "</title>")
+                        && b.contains("<h1>" + l[1] + "</h1>") && b.split("<h1>", -1).length == 2
+                        && b.contains("<a href=\"/\">" + l[2] + "</a>") && b.contains("name=\"viewport\"")
+                        && b.contains("<main") && !b.contains("<script") && !b.contains(" style="));
+            }
             HttpResponse<String> toHome = ask("GET", "/", null, "Cookie", pc);
             check("/ still sends a signed-in administrator home", toHome.statusCode() == 302
                     && "/home".equals(toHome.headers().firstValue("Location").orElse("")));

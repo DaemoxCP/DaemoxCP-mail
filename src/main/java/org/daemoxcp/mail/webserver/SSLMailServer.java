@@ -2444,8 +2444,18 @@ public class SSLMailServer {
         else sendHtml(exchange, 404, pageNotFound());
     }
 
+    /**
+     * The page of a path the panel does not have: in the request's language, with a title and the way back. Until
+     * 14/12/2026 a bare heading, without a language, a title or a link.
+     */
     private static String pageNotFound() {
-        return "<html><body><h1>" + I18n.escapeHtml(I18n.tr("server.pageNotFound")) + "</h1></body></html>";
+        String title = I18n.escapeHtml(I18n.tr("server.pageNotFound"));
+        return "<!doctype html><html lang=\"" + I18n.current() + "\"><head><meta charset=\"utf-8\">"
+                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+                + "<title>" + title + "</title>" + org.daemoxcp.mail.content.PanelContent.UNAVAILABLE_STYLE
+                + "</head><body><main class=\"c\"><h1>" + title + "</h1>"
+                + "<p><a href=\"/\">" + I18n.escapeHtml(I18n.tr("server.backToPanel")) + "</a></p>"
+                + "</main></body></html>";
     }
 
     private void handleStatic(HttpExchange exchange) throws IOException {
