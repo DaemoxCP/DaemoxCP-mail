@@ -541,10 +541,23 @@ page's fetch, with its CSRF token and its recent confirmation, given with a cons
 jail's file following; its filter set to the one it has; a documentation address never banned, then removed; a ban and
 an unban, in pf's table and in the comparison with pf, then an unban from every jail; the filter tried on every jail's
 log, the address lookup, a wrong address refused, the health report's watched logs and bans in pf; the mail jails
-installed again. At the end the settings, the never-banned lists and the files in `jail.local` and `jail.d` are the
-same as at the start, and neither the machine the test runs from nor the test's addresses are banned anywhere (the
-banned one changes at every run: three runs had `recidive` ban it). No live test opened this page before CLASS-SPLIT.md
-stage 4b moved most of `Fail2banManager` into six parts; each part is reached here.
+installed again; then, from a second browser in Italian, a ban, an unban, an unban from every jail, a ban in a jail that
+does not exist, a jail's settings saved and a reload, each answering with the text of `it.json` (fixed English
+sentences until 14/12/2026: on the jar before, exactly these were red). At the end the settings, the never-banned lists
+and the files in `jail.local` and `jail.d` are the same as at the start, and neither the machine the test runs from nor
+the test's addresses are banned anywhere (each banned twice at most, a new one at every run: three bans of the same
+address had `recidive` ban it). No live test opened this page before CLASS-SPLIT.md stage 4b moved most of
+`Fail2banManager` into six parts; each part is reached here.
+
+**BlacklistRetryTest** (VM, root, local_unbound as the resolver) — a blacklist that does not answer is asked a second
+time, whatever language the panel speaks. The second try was decided by the word "timeout" in the result's message, a
+translated text (both of today's languages say it; a language that does not would have lost the second try without a
+sign); it is the result's `timedOut` field now. The test gives the machine's own unbound a `deny` zone for one blacklist
+(its questions dropped, dig times out), runs the check in Italian, wants the message written after the second try and
+the time of both, and takes the zone away. Planted: the old decision with an Italian timeout that does not say
+"timeout", and the field not set where dig times out; both red.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.BlacklistRetryTest
 
 `ip-family-browser-test.js` (Playwright, VM): IPv4 only, IPv6 only and both, through the real panel. IPv6 only without
 an IPv6 default route is refused; IPv4 only and IPv6 only (with a temporary IPv6 default route, removed at the end) are
@@ -1573,14 +1586,15 @@ text, the names of the buttons for screen readers, the question before stopping 
 MySQL (cancelled, nothing starts), the CSRF token to /api/service, the re-reading after every
 command; dark theme and phone, where the tables become cards.
 
-**FixedTextsTest** — the i18n stays complete: no fixed text a person reads. In the page templates (between two tags),
-in the scripts (a sentence outside `t()`), in the attributes read or heard (title, aria-label, placeholder, alt), in
-the server's answers (a fixed "message" or "error", `sendJsonError` with a fixed text), in the console's windows,
-labels, buttons, titles and menu items; an error for the page is a ShownException, and no raw `e.getMessage()` goes
-into a translated text or an answer (`ErrorText.detail`). The technical texts, the same in every language, are listed,
-and a list may not keep an entry no longer used. Every check first finds a fixed text in a sample made wrong on
-purpose. The pages are read from the classes of `content/` and every file of `src/main/resources/pages/` (fewer than 100
-fails). Logs, journals and the output of other programs are not checked: they stay in English.
+**FixedTextsTest** — the i18n stays complete: no fixed text a person reads. In the page templates (between two tags), in
+the scripts (a sentence outside `t()`), in the attributes read or heard (title, aria-label, placeholder, alt), in the
+server's answers (a fixed "message" or "error", `sendJsonError` with a fixed text, a sentence given to a result's
+message, error or warning field that a handler sends as it is: Fail2ban's bans and reloads, until 14/12/2026), in the
+console's windows, labels, buttons, titles and menu items; an error for the page is a ShownException, and no raw
+`e.getMessage()` goes into a translated text or an answer (`ErrorText.detail`). The technical texts, the same in every
+language, are listed, and a list may not keep an entry no longer used. Every check first finds a fixed text in a sample
+made wrong on purpose. The pages are read from the classes of `content/` and every file of `src/main/resources/pages/`
+(fewer than 100 fails). Logs, journals and the output of other programs are not checked: they stay in English.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.FixedTextsTest
 
