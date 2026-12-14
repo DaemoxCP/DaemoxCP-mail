@@ -2734,6 +2734,7 @@
   "server.dkimm.foundMismatch": "Record found but it does not match the pending key — check the TXT value",
   "server.dkimm.genCfError": "Key generated, but Cloudflare error ('{a}'): {e}. Publish the TXT record by hand.",
   "server.dkimm.genCfException": "Key generated, but Cloudflare error: {e}. Publish the TXT record by hand.",
+  "server.dkimm.genNameTaken": "The name {n} already has a TXT record in Cloudflare: the panel did not add a second one (two DKIM records under one name make the signature fail). The new key is ready: publish its record by hand in place of that one, or cancel the rotation.",
   "server.dkimm.genNoAccount": "Key generated, but no Cloudflare account is assigned to this domain. Publish the TXT record by hand.",
   "server.dkimm.genNoZone": "Key generated, but the Cloudflare account '{a}' does not see the zone: {e}. Publish the TXT record by hand.",
   "server.dkimm.graceNotOver": "The grace period is not over yet. The rotation cannot be completed before {t}. This is mandatory: removing the old key too early would cause DKIM failures on mail in transit signed with the old key. The completion will happen automatically at the end.",

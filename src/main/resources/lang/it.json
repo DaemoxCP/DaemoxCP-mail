@@ -2734,6 +2734,7 @@
   "server.dkimm.foundMismatch": "Record trovato ma non corrisponde alla chiave pending — verifica il valore TXT",
   "server.dkimm.genCfError": "Chiave generata, ma errore Cloudflare ('{a}'): {e}. Pubblica il record TXT manualmente.",
   "server.dkimm.genCfException": "Chiave generata, ma errore Cloudflare: {e}. Pubblica il record TXT manualmente.",
+  "server.dkimm.genNameTaken": "Il nome {n} ha già un record TXT su Cloudflare: il pannello non ne ha aggiunto un secondo (due record DKIM sotto lo stesso nome fanno fallire la firma). La nuova chiave è pronta: pubblica a mano il suo record al posto di quello, oppure annulla la rotazione.",
   "server.dkimm.genNoAccount": "Chiave generata, ma nessun account Cloudflare assegnato a questo dominio. Pubblica il record TXT manualmente.",
   "server.dkimm.genNoZone": "Chiave generata, ma l'account Cloudflare '{a}' non vede la zona: {e}. Pubblica il record TXT manualmente.",
   "server.dkimm.graceNotOver": "Grace period non ancora terminato. La rotazione non può essere completata prima di {t}. Questo è obbligatorio: rimuovere la vecchia chiave troppo presto causerebbe DKIM-fail su email in transito firmate con la vecchia chiave. Il completamento avverrà automaticamente al termine.",

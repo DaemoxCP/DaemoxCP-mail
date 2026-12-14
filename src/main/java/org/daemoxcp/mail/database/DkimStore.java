@@ -76,6 +76,22 @@ public final class DkimStore {
     }
 
     /**
+     * Every selector the domain's history names (made, activated, replaced, cancelled), lowercase: a new key never
+     * takes one of them, whose record may still be in DNS with another key.
+     */
+    public java.util.Set<String> selectorsUsed(int domainId) throws SQLException {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        try (PreparedStatement stmt = db.getConnection().prepareStatement(SqlCatalog.MAIL_DKIM_SELECTORS_USED)) {
+            stmt.setInt(1, domainId);
+            stmt.setInt(2, domainId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) out.add(rs.getString(1).toLowerCase(java.util.Locale.ROOT));
+            }
+        }
+        return out;
+    }
+
+    /**
      * History of DKIM rotation events for a domain, most recent first.
      */
     public List<MailDatabase.DkimRotationEvent> getDkimRotationHistory(int domainId, int limit) throws SQLException {
@@ -122,13 +138,12 @@ public final class DkimStore {
     /**
      * Saves a "pending" DKIM key (new selector + keys) and sets the rotation state.
      * The initial state is usually "pending_dns" (the user must add the TXT in DNS).
+     *
+     * Only on a domain with no rotation in progress, checked inside the UPDATE (r16): false if one is already there,
+     * and nothing is written. Until 15/12/2026 the check was a read before (DkimManager.startRotation): the schedule
+     * and a click at the same moment both passed it, and the second key took the first one's place.
      */
-    public void setDkimPending(int domainId, String pendingSelector, String pendingPrivateKey,
-                                String pendingPublicKey, String state) throws SQLException {
-        setDkimPending(domainId, pendingSelector, pendingPrivateKey, pendingPublicKey, state, null);
-    }
-
-    public void setDkimPending(int domainId, String pendingSelector, String pendingPrivateKey,
+    public boolean setDkimPending(int domainId, String pendingSelector, String pendingPrivateKey,
                                 String pendingPublicKey, String state, String rotationMode) throws SQLException {
         try (PreparedStatement stmt = db.getConnection().prepareStatement(SqlCatalog.MAIL_SET_DKIM_PENDING)) {
             stmt.setString(1, pendingSelector);
@@ -138,7 +153,7 @@ public final class DkimStore {
             if (rotationMode == null) stmt.setNull(5, Types.VARCHAR); else stmt.setString(5, rotationMode);
             stmt.setTimestamp(6, java.sql.Timestamp.from(java.time.Instant.now()));
             stmt.setInt(7, domainId);
-            stmt.executeUpdate();
+            return stmt.executeUpdate() == 1;
         }
     }
 

@@ -374,6 +374,10 @@ public final class SqlCatalog {
     /** DkimStore.findSelectorDeactivationTime */
     public static final String MAIL_FIND_SELECTOR_DEACTIVATION_TIME = "SELECT occurred_at FROM dkim_rotation_history WHERE domain_id = ? AND event_type = 'key_activated' AND previous_selector = ? ORDER BY occurred_at DESC, id DESC LIMIT 1";
 
+    /** DkimStore.selectorsUsed */
+    public static final String MAIL_DKIM_SELECTORS_USED = "SELECT selector AS s FROM dkim_rotation_history WHERE domain_id = ? AND selector IS NOT NULL"
+            + " UNION SELECT previous_selector FROM dkim_rotation_history WHERE domain_id = ? AND previous_selector IS NOT NULL";
+
     /** DkimStore.getDkimRotationHistory */
     public static final String MAIL_GET_DKIM_ROTATION_HISTORY = "SELECT * FROM dkim_rotation_history WHERE domain_id = ? ORDER BY occurred_at DESC, id DESC LIMIT ?";
 
@@ -502,7 +506,7 @@ public final class SqlCatalog {
     public static final String MAIL_SET_DKIM = "UPDATE domains SET dkim_selector = ?, dkim_private_key = ?, dkim_public_key = ? WHERE id = ?";
 
     /** DkimStore.setDkimPending */
-    public static final String MAIL_SET_DKIM_PENDING = "UPDATE domains SET dkim_pending_selector = ?, dkim_pending_private_key = ?, dkim_pending_public_key = ?, dkim_rotation_state = ?, dkim_rotation_mode = ?, dkim_rotation_started_at = ?, dkim_rotation_activated_at = NULL WHERE id = ?";
+    public static final String MAIL_SET_DKIM_PENDING = "UPDATE domains SET dkim_pending_selector = ?, dkim_pending_private_key = ?, dkim_pending_public_key = ?, dkim_pending_dns_record_id = NULL, dkim_rotation_state = ?, dkim_rotation_mode = ?, dkim_rotation_started_at = ?, dkim_rotation_activated_at = NULL WHERE id = ? AND dkim_pending_selector IS NULL AND dkim_rotation_state IS NULL";
 
     /** DkimStore.setDkimRotationState */
     public static final String MAIL_SET_DKIM_ROTATION_STATE = "UPDATE domains SET dkim_rotation_state = ? WHERE id = ?";

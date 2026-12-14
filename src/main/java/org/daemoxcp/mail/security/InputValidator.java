@@ -52,8 +52,9 @@ public final class InputValidator {
     // SQL identifier (table/column): only letters, digits, underscore.
     private static final Pattern SQL_IDENT = Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]{0,63}$");
 
-    // DKIM selector: letters, digits, dash, underscore. Max 63.
-    private static final Pattern DKIM_SELECTOR = Pattern.compile("^[a-zA-Z0-9_-]{1,63}$");
+    // DKIM selector: letters, digits, dash, underscore. Max 50, the width of the selector columns: until 15/12/2026 it
+    // was 63 (a DNS label), and a longer selector chosen for the first key reached the page as MySQL's "Data too long".
+    private static final Pattern DKIM_SELECTOR = Pattern.compile("^[a-zA-Z0-9_-]{1,50}$");
 
     public static boolean isValidHostname(String s) {
         return s != null && !s.isEmpty() && HOSTNAME.matcher(s).matches() && !s.contains("..");

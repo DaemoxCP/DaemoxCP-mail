@@ -348,35 +348,6 @@ public class CloudflareManager {
     }
 
     /**
-     * Looks up a TXT record by exact name. Useful to find again a DNS record
-     * whose ID we have not stored (e.g. an original DKIM record created
-     * manually before the Cloudflare integration).
-     *
-     * @return RecordOp with success=true and recordId set if found,
-     *         success=false with error="not found" if it does not exist, or
-     *         success=false with error=... in case of an API error.
-     */
-    public RecordOp findTxtRecord(String token, String zoneId, String name) {
-        try {
-            if (token == null || token.isBlank()) return new RecordOp(false, null, I18n.tr("server.cfm.noToken"));
-            String path = "/zones/" + zoneId + "/dns_records?type=TXT&name="
-                + URLEncoder.encode(name, StandardCharsets.UTF_8);
-            HttpResponse<String> resp = call("GET", path, token, null);
-            JSONObject body = new JSONObject(resp.body());
-            if (!body.optBoolean("success", false)) {
-                return new RecordOp(false, null, extractErrorMessage(body));
-            }
-            JSONArray arr = body.optJSONArray("result");
-            if (arr != null && arr.length() > 0) {
-                return new RecordOp(true, arr.getJSONObject(0).getString("id"), null);
-            }
-            return new RecordOp(false, null, "not found");
-        } catch (Exception e) {
-            return new RecordOp(false, null, I18n.tr("server.cfm.error", java.util.Map.of("err", org.daemoxcp.mail.util.ErrorText.detail("CloudflareManager", e))));
-        }
-    }
-
-    /**
      * Lists all the TXT records of the zone whose name contains a specific substring.
      * The comparison is case-insensitive (Cloudflare normalizes DNS names to lowercase).
      * Usage example: {@code listTxtRecordsContaining(token, zoneId, "_domainkey.")} to find
