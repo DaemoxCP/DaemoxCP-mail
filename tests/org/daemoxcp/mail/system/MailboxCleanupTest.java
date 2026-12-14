@@ -146,7 +146,8 @@ public class MailboxCleanupTest {
         EmergencyEmpty.Result r = EmergencyEmpty.run(Map.of("a@x.test", Map.of("Junk", 3), "b@x.test", Map.of("Trash", 1)),
                 (mb, f) -> { done.add(mb + " " + f); return !mb.startsWith("b"); });
         check("the run: each folder once, a failure said", done.size() == 2 && r.emptied() == 1 && r.failed().equals(List.of("b@x.test Trash")));
-        String main = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/Main.java"));
+        // The console's command, in ConsoleCommands since Main's split (CLASS-SPLIT.md stage 4a)
+        String main = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/ConsoleCommands.java"));
         check("the console: root, a terminal, the count typed back, the audit log", main.contains("if (!\"root\".equals(System.getProperty(\"user.name\"))) {\n            System.err.println(org.daemoxcp.mail.i18n.I18n.tr(\"console.empty.asRoot\"));")
                 && main.contains("if (terminal == null || !terminal.isTerminal()) {") && main.contains("answer.trim().equals(String.valueOf(total))")
                 && main.contains("mailDatabase.logAuditEvent(\"EMERGENCY_EMPTY\""));

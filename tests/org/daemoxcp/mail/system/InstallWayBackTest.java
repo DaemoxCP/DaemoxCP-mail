@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *     the protected packages as they were and no open list. If the step refuses (the boot
  *     environment is not created) or blows up, nothing is unlocked, the list is not written and the
  *     turn is freed.
- *  2. Main.installOnTurn says whether the script reached phase 1 (it started changing the system):
+ *  2. ServerInstallation.installOnTurn says whether the script reached phase 1 (it started changing the system):
  *     a planted script that stops before (as for an unconfigured Roundcube) did not, one that prints
  *     phase 1 and then fails or succeeds did. It is what decides whether the boot environment stays.
  *     The real body, in a child process with its own folder, SQLite and secrets; MySQL is not needed
@@ -146,7 +146,7 @@ public class InstallWayBackTest {
         AtomicBoolean touched = new AtomicBoolean(false);
         boolean ok;
         try {
-            Method m = Main.class.getDeclaredMethod("installOnTurn", String.class, AtomicBoolean.class);
+            Method m = org.daemoxcp.mail.ServerInstallation.class.getDeclaredMethod("installOnTurn", String.class, AtomicBoolean.class);
             m.setAccessible(true);
             ok = (Boolean) m.invoke(null, "mail.e2e.test", touched);
         } finally {

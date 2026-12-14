@@ -24,7 +24,7 @@ public class RehearsalCurrentSetup {
         System.out.println("panel: " + Main.dbManager.update_panel_config("127.0.0.1", "2096", cert, key, "", "mailpanel-"));
         String err = Main.connectFromConfig();
         System.out.println("MySQL: " + (err == null ? "connesso" : err));
-        System.out.println("administrator: " + Main.createFirstAdmin("rehearsal-admin", "admin@" + domain, System.out, System.err));
+        System.out.println("administrator: " + ConsoleCommands.createFirstAdmin("rehearsal-admin", "admin@" + domain, System.out, System.err));
         org.daemoxcp.mail.database.MailDatabase db = Main.mailDatabase;
         // The columns that the web panel adds at startup (SSLMailServer.ensureSchemaUpgrades):
         // without them, a mailbox cannot be created.
@@ -56,7 +56,7 @@ public class RehearsalCurrentSetup {
         Files.createDirectories(f.getParent());
         Files.writeString(f, list.toString());
         Files.setPosixFilePermissions(f, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
-        System.out.println("start script: " + org.daemoxcp.mail.system.UpdateManager.panelRcScript(true));
+        System.out.println("start script: " + org.daemoxcp.mail.system.PanelBootStart.panelRcScript(true));
         System.exit(0);
     }
 }

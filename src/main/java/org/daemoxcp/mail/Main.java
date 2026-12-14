@@ -15,12 +15,10 @@ import org.daemoxcp.mail.gui.RoundcubeConfig;
 import org.daemoxcp.mail.gui.Welcome;
 import org.daemoxcp.mail.scripts.*;
 import org.daemoxcp.mail.sqli.dataBaseManager;
-import org.daemoxcp.mail.system.InstallLocks;
 import org.daemoxcp.mail.webserver.SSLMailServer;
 import org.daemoxcp.mail.webserver.WebSessions;
 
 import java.io.*;
-import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -115,6 +113,12 @@ import java.sql.ResultSet;
  * ║                                                                               ║
  * ╚══════════════════════════════════════════════════════════════════════════════╝
  *
+ * Main keeps what every part shares: the databases, the sessions, MySQL's and the setup's flags, the console's
+ * language, the scripts the menu runs and their dialogs, main() with its menu, and the connection from the
+ * configuration. The parts are classes of their own (CLASS-SPLIT.md stage 4a): {@link ServerInstallation} (the
+ * installation and its way back), {@link RootPartStart} (the service's start), {@link WebPartMain} (the web part's
+ * process) and {@link ConsoleCommands} (what the terminal does without the web).
+ *
  * @author DaemoxCP Mail Team
  * @version 1.0
  */
@@ -142,26 +146,17 @@ public class Main {
     public static volatile boolean setupRequired = true;
 
     // ANSI color codes
-    private static final String ANSI_RESET = "\u001B[0m";
-    private static final String ANSI_RED = "\u001B[31m";
-    private static final String ANSI_GREEN = "\u001B[32m";
-    private static final String ANSI_YELLOW = "\u001B[33m";
-    private static final String ANSI_CYAN = "\u001B[36m";
-
-    private static String getJarDirectory() throws URISyntaxException {
-        String jarPath = Main.class.getProtectionDomain().getCodeSource().getLocation().toURI().getPath();
-        return new File(jarPath).getParent();
-    }
+    static final String ANSI_RESET = "\u001B[0m";
+    static final String ANSI_RED = "\u001B[31m";
+    static final String ANSI_GREEN = "\u001B[32m";
+    static final String ANSI_YELLOW = "\u001B[33m";
+    static final String ANSI_CYAN = "\u001B[36m";
 
     public static void createDirectoryIfNotExists(String directoryPath) throws IOException {
         Path path = Paths.get(directoryPath);
         if (!Files.exists(path)) {
             Files.createDirectories(path);
         }
-    }
-
-    public static String showTextInputDialog(MultiWindowTextGUI gui, String title, String description) {
-        return showTextInputDialogWithDefault(gui, title, description, "");
     }
 
     public static String showTextInputDialogWithDefault(MultiWindowTextGUI gui, String title, String description, String defaultValue) {
@@ -252,7 +247,7 @@ public class Main {
     }
 
     /** Like above, and every line of the script also goes through {@code onLine} (if it is not null). */
-    private static boolean executeScript(String scriptPath, String scriptName,
+    static boolean executeScript(String scriptPath, String scriptName,
                                          java.util.Map<String, String> secrets, boolean pause,
                                          java.util.function.Consumer<String> onLine, String... args) {
         System.out.println();
@@ -353,7 +348,7 @@ public class Main {
      * forever. It was the second form that kept a successful installation stuck for seven
      * hours and fifty minutes: process alive, exit code 0, no error anywhere.
      */
-    private static void waitForEnter() {
+    static void waitForEnter() {
         if (nonInteractive) return;
         System.out.println(ANSI_YELLOW + org.daemoxcp.mail.i18n.I18n.tr("console.pressEnter") + ANSI_RESET);
         try {
@@ -373,7 +368,7 @@ public class Main {
         // content and SQLite writes are the root's job, and it has already done them.
         for (String a : args) {
             if ("--web-part".equals(a)) {
-                System.exit(startWebPart() ? 0 : 1);
+                System.exit(WebPartMain.startWebPart() ? 0 : 1);
                 return;
             }
         }
@@ -490,23 +485,23 @@ public class Main {
                     System.err.println(notConnected);
                     System.exit(2);
                 }
-                System.exit(createFirstAdmin(args[i + 1], args[i + 2], System.out, System.err));
+                System.exit(ConsoleCommands.createFirstAdmin(args[i + 1], args[i + 2], System.out, System.err));
             }
             if ("--access-code".equals(args[i])) {
-                System.exit(printAccessCode(i + 1 < args.length ? args[i + 1] : null));
+                System.exit(ConsoleCommands.printAccessCode(i + 1 < args.length ? args[i + 1] : null));
             }
             if ("--ip-family".equals(args[i])) {
-                System.exit(setIpFamily(i + 1 < args.length ? args[i + 1] : null));
+                System.exit(ConsoleCommands.setIpFamily(i + 1 < args.length ? args[i + 1] : null));
             }
             // The panel's port only from Cloudflare, off (everyone) or on (cloudflare): see setPanelPort.
             if ("--panel-port".equals(args[i])) {
-                System.exit(setPanelPort(i + 1 < args.length ? args[i + 1] : null));
+                System.exit(ConsoleCommands.setPanelPort(i + 1 < args.length ? args[i + 1] : null));
             }
             if ("--addresses".equals(args[i])) {
-                System.exit(addresses(i + 1 < args.length ? args[i + 1] : null));
+                System.exit(ConsoleCommands.addresses(i + 1 < args.length ? args[i + 1] : null));
             }
             if ("--empty-folders".equals(args[i])) {
-                System.exit(emptyFolders(java.util.Arrays.copyOfRange(args, i + 1, args.length)));
+                System.exit(ConsoleCommands.emptyFolders(java.util.Arrays.copyOfRange(args, i + 1, args.length)));
             }
             // The full reinstallation detached from the menu (ReinstallJob): the menu option launches
             // it with daemon(8), in a session of its own, and follows it. Whoever closes the terminal
@@ -526,7 +521,7 @@ public class Main {
                 new FullMailServerScript().write_file();
                 boolean ok = false;
                 try {
-                    ok = runInstallation(host);
+                    ok = ServerInstallation.runInstallation(host);
                 } finally {
                     if (exitFile != null) org.daemoxcp.mail.system.ReinstallJob.writeExit(exitFile, ok);
                 }
@@ -551,7 +546,7 @@ public class Main {
             System.out.println("To see the menu again: stop this process and start it again without --web.");
             // If the server does not start the process must exit non-zero: with exit 0 whoever
             // restarted the panel believes it is back up, while it is actually down.
-            System.exit(startWebServer() ? 0 : 1);
+            System.exit(RootPartStart.startWebServer() ? 0 : 1);
             return;
         }
 
@@ -588,11 +583,11 @@ public class Main {
         }
 
         // Generate install scripts
-        generateInstallScripts(gui);
+        ServerInstallation.generateInstallScripts(gui);
 
         // If the last full reinstallation did not finish, it is said as soon as the menu opens, with the
         // two roads: option 6 (the previous server) or option 4 (redo it).
-        String unfinished = reinstallAttention();
+        String unfinished = ServerInstallation.reinstallAttention();
         if (!unfinished.isEmpty()) new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.attention"), unfinished).show(gui);
 
         // Main loop
@@ -655,24 +650,24 @@ public class Main {
 
                     case 4:
                         // Install/Reinstall Complete Mail Server
-                        installMailServer(screen, gui);
+                        ServerInstallation.installMailServer(screen, gui);
                         break;
 
                     case 5:
                         // The emergency access code (or the first administrator)
-                        emergencyAccess(gui);
+                        ConsoleCommands.emergencyAccess(gui);
                         break;
 
                     case 6:
                         // Go back to the server as it was before the last reinstallation (ReinstallReturn)
-                        goBackFromMenu(screen, gui);
+                        ServerInstallation.goBackFromMenu(screen, gui);
                         break;
 
                     case 100:
                         // Start the DaemoxCP Mail web server
                         try {
                             screen.stopScreen();
-                            startWebServer();
+                            RootPartStart.startWebServer();
                         } catch (Exception ex) {
                             ex.printStackTrace();
                         }
@@ -691,519 +686,6 @@ public class Main {
         }
     }
 
-    private static void generateInstallScripts(MultiWindowTextGUI gui) {
-        // The scripts are rewritten at every start (InstallScripts.refreshAtStartup, before the menu): here
-        // they are rewritten again and something is said only if they are NOT written. Before, written only "if
-        // missing", the window appeared the first time; written always, two windows would appear
-        // to close at every opening of the menu (finding 172).
-        SetTimeOnSystemScript timezoneScript = new SetTimeOnSystemScript();
-        timezoneScript.write_file();
-        if (!timezoneScript.writed)
-            new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.attention"), org.daemoxcp.mail.i18n.I18n.tr("console.cannotWriteScript", java.util.Map.of("script", "install_scripts/setup_timezone_and_dns.sh"))).show(gui);
-
-        FullMailServerScript mailServerScript = new FullMailServerScript();
-        mailServerScript.write_file();
-        if (!mailServerScript.writed)
-            new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.attention"), org.daemoxcp.mail.i18n.I18n.tr("console.cannotWriteScript", java.util.Map.of("script", "install_scripts/install_mail_server.sh"))).show(gui);
-    }
-
-    /**
-     * The text for the menu if the last full reinstallation did not finish: interrupted (the notice from
-     * PackageRecovery knows it) or failed after it began changing the system (ReinstallJob). ""
-     * if there is nothing to say.
-     */
-    static String reinstallAttention() {
-        boolean interrupted = org.daemoxcp.mail.system.PackageRecovery.notice().optBoolean("reinstall");
-        String failedLog = org.daemoxcp.mail.system.ReinstallJob.lastFailedAfterChanges();
-        if (!interrupted && failedLog.isEmpty()) return "";
-        String wayBack = org.daemoxcp.mail.system.ReinstallReturn.latest();
-        org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-        try {
-            return org.daemoxcp.mail.i18n.I18n.tr("server.wayBack.menuAttention", java.util.Map.of(
-                    "log", failedLog.isEmpty() ? "-" : failedLog,
-                    "wayBack", wayBack.isEmpty() ? org.daemoxcp.mail.i18n.I18n.tr("server.wayBack.none") : wayBack));
-        } finally {
-            org.daemoxcp.mail.i18n.I18n.clearCurrent();
-        }
-    }
-
-    /**
-     * Menu option 6: goes back to the server as it was before the last reinstallation, with the mail that
-     * arrived afterwards merged in (ReinstallReturn). Then asks whether to restart now: the moment is chosen by
-     * whoever is at the terminal.
-     */
-    private static void goBackFromMenu(Screen screen, MultiWindowTextGUI gui) {
-        String name = org.daemoxcp.mail.system.ReinstallReturn.latest();
-        if (name.isEmpty()) {
-            org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-            try { new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.menu.backTitle"), org.daemoxcp.mail.i18n.I18n.tr("server.wayBack.none")).show(gui); }
-            finally { org.daemoxcp.mail.i18n.I18n.clearCurrent(); }
-            return;
-        }
-        try { screen.stopScreen(); } catch (IOException e) { throw new RuntimeException(e); }
-        org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-        try {
-            System.out.println(ANSI_CYAN + "[WAY BACK] " + name + ANSI_RESET);
-            JSONObjectHolder.last = org.daemoxcp.mail.system.ReinstallReturn.goBack(name,
-                    line -> System.out.println(ANSI_CYAN + "[WAY BACK] " + line + ANSI_RESET));
-            org.json.JSONObject r = JSONObjectHolder.last;
-            if (!r.optBoolean("success")) {
-                System.out.println(ANSI_RED + "[STOPPED] " + r.optString("error") + ANSI_RESET);
-            } else {
-                System.out.println(ANSI_GREEN + r.optString("note") + ANSI_RESET);
-                if (!nonInteractive) {
-                    System.out.print(org.daemoxcp.mail.i18n.I18n.tr("server.wayBack.askReboot") + " ");
-                    System.out.flush();
-                    String answer = new BufferedReader(new InputStreamReader(System.in)).readLine();
-                    if (answer != null && answer.trim().equalsIgnoreCase("yes")) {
-                        System.out.println(org.daemoxcp.mail.i18n.I18n.tr("server.wayBack.rebooting"));
-                        System.out.flush();
-                        org.daemoxcp.mail.util.Shell.runShell(java.time.Duration.ofSeconds(30), "shutdown -r now");
-                    } else {
-                        System.out.println(org.daemoxcp.mail.i18n.I18n.tr("server.wayBack.rebootLater"));
-                    }
-                }
-            }
-        } catch (IOException e) {
-            System.out.println(ANSI_RED + e.getMessage() + ANSI_RESET);
-        } finally {
-            org.daemoxcp.mail.i18n.I18n.clearCurrent();
-        }
-        System.out.flush();
-        waitForEnter();
-        try { screen.startScreen(); } catch (IOException e) { throw new RuntimeException(e); }
-    }
-
-    /** The outcome of the last return requested from the menu (the tests read it). */
-    static final class JSONObjectHolder { static volatile org.json.JSONObject last; }
-
-    /** The panel name saved with option 2, "" if there is none. */
-    private static String savedPanelHost() {
-        try (ResultSet r = dbManager.get_data_config()) {
-            if (r.next()) {
-                String h = r.getString("panel_host");
-                return h == null ? "" : h.trim();
-            }
-        } catch (Exception ignored) {
-            // no configuration: no name
-        }
-        return "";
-    }
-
-    /**
-     * Install/Reinstall the complete mail server
-     */
-    private static void installMailServer(Screen screen, MultiWindowTextGUI gui) {
-        // Always ask for hostname (pre-fill with saved value if exists)
-        String savedHostname = dbManager.getMailHostname();
-        String defaultValue = (savedHostname != null && !savedHostname.trim().isEmpty())
-                ? savedHostname : "mail.example.com";
-
-        String mailHostname = showTextInputDialogWithDefault(gui, org.daemoxcp.mail.i18n.I18n.tr("console.install.hostTitle"),
-                org.daemoxcp.mail.i18n.I18n.tr("console.install.hostAsk"), defaultValue);
-
-        if (mailHostname == null || mailHostname.trim().isEmpty()) {
-            Welcome cancelled = new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.install.cancelledTitle"), org.daemoxcp.mail.i18n.I18n.tr("console.install.cancelled"));
-            cancelled.show(gui);
-            return;
-        }
-
-        // The three names before starting (finding 244): the webmail no longer the example one, mail and web on
-        // different names (mail stays outside Cloudflare's proxy). The warnings let you choose.
-        org.daemoxcp.mail.system.InstallNames.Result names = org.daemoxcp.mail.system.InstallNames.check(
-                mailHostname.trim(), dbManager.getRoundcubeDomain(), savedPanelHost());
-        if (!names.problems().isEmpty()) {
-            new com.googlecode.lanterna.gui2.dialogs.MessageDialogBuilder().setTitle(org.daemoxcp.mail.i18n.I18n.tr("console.install.beforeTitle"))
-                    .setText(org.daemoxcp.mail.i18n.I18n.tr("console.install.notStarting") + "\n\n- " + String.join("\n- ", names.problems()))
-                    .addButton(MessageDialogButton.OK).build().showDialog(gui);
-            return;
-        }
-        if (!names.warnings().isEmpty()) {
-            MessageDialogButton go = new com.googlecode.lanterna.gui2.dialogs.MessageDialogBuilder().setTitle(org.daemoxcp.mail.i18n.I18n.tr("console.install.beforeTitle"))
-                    .setText("- " + String.join("\n- ", names.warnings()) + "\n\n" + org.daemoxcp.mail.i18n.I18n.tr("console.install.anyway"))
-                    .addButton(MessageDialogButton.Cancel).addButton(MessageDialogButton.OK).build().showDialog(gui);
-            if (go != MessageDialogButton.OK) return;
-        }
-
-        try {
-            screen.stopScreen();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-
-        // Detached from the menu (ReinstallJob): the menu launches it and follows it. If this terminal
-        // closes, the reinstallation goes on by itself to the end.
-        org.daemoxcp.mail.system.ReinstallJob.runFromMenu(mailHostname.trim(), System.out);
-
-        // A single wait, at the end: after re-locking the packages, not before. With the wait
-        // inside executeScript, whoever closed the terminal in front of "Press ENTER" killed the
-        // process with the packages still unlocked (only the next start re-locked them).
-        waitForEnter();
-
-        try {
-            screen.startScreen();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    /**
-     * The full installation, without the name window: it is what the menu option does
-     * after the name has been written. Public for the test driver
-     * (tests/org/daemoxcp/mail/system/MenuReinstall.java), which in this way tests exactly this code.
-     *
-     * On the package turn, with the locked packages unlocked first and re-locked
-     * at the end (InstallLocks). The turn and the unlock come BEFORE any change:
-     * before the name, the service flags and above all the new MySQL password, which,
-     * saved without an installation, would leave the panel with a password MySQL does not know.
-     *
-     * @return true if the script exited with 0
-     */
-    public static boolean runInstallation(String mailHostname) {
-        InstallLocks.Start start;
-        // The way back (finding 156): a boot environment made with the turn taken and BEFORE the
-        // unlock, that is, with the server as it is now, locked packages included. The script deletes
-        // the configurations, empties /var/vmail and recreates the MySQL tables: without it, going back
-        // from a reinstallation gone wrong was not possible. If the system has boot environments and
-        // this one cannot be created, the installation does not start (the rule of package jobs).
-        org.daemoxcp.mail.system.PackageWayBack.Prepared[] wayBack = {null};
-        java.util.function.Consumer<String> wayBackLog =
-                line -> { if (!line.isEmpty()) System.out.println(ANSI_CYAN + "[WAY BACK] " + line + ANSI_RESET); };
-        org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-        try {
-            start = InstallLocks.prepare(org.daemoxcp.mail.i18n.I18n.tr("server.reinstall.turn"), () -> {
-                try {
-                    // The space before the way back: with less than 1 GB free it stops here, and
-                    // otherwise it says how much the way back will keep occupied (finding 170).
-                    String noSpace = org.daemoxcp.mail.system.PackageWayBack.reinstallSpace(wayBackLog);
-                    if (noSpace != null) return noSpace;
-                    wayBack[0] = org.daemoxcp.mail.system.PackageWayBack.beforeInstallation(wayBackLog);
-                    return null;
-                } catch (IllegalStateException e) {
-                    return e.getMessage();
-                }
-            });
-        }
-        finally { org.daemoxcp.mail.i18n.I18n.clearCurrent(); }
-        if (start.refusal() != null) {
-            System.out.println(ANSI_RED + "[STOPPED] " + start.refusal() + ANSI_RESET);
-            org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-            try { System.out.println(ANSI_RED + org.daemoxcp.mail.i18n.I18n.tr("server.reinstall.notStarted") + ANSI_RESET); }
-            finally { org.daemoxcp.mail.i18n.I18n.clearCurrent(); }
-            System.out.flush();
-            return false;
-        }
-        if (!start.report().isEmpty()) System.out.println(ANSI_YELLOW + "[LOCKS] " + start.report() + ANSI_RESET);
-        boolean success = false;
-        java.util.concurrent.atomic.AtomicBoolean systemTouched = new java.util.concurrent.atomic.AtomicBoolean(false);
-        try {
-            success = installOnTurn(mailHostname, systemTouched);
-        } finally {
-            String back;
-            org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-            try { back = InstallLocks.finish(start.held()); }
-            finally { org.daemoxcp.mail.i18n.I18n.clearCurrent(); }
-            if (!back.isEmpty()) {
-                boolean allBack = !org.daemoxcp.mail.system.PackageQueue.statePresent();
-                System.out.println((allBack ? ANSI_GREEN : ANSI_RED) + "[LOCKS] " + back + ANSI_RESET);
-            }
-            // After re-locking: the boot environment stays if the script began changing
-            // the system, and is removed if it stopped before.
-            org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-            try { org.daemoxcp.mail.system.PackageWayBack.afterInstallation(wayBackLog, wayBack[0], systemTouched.get()); }
-            catch (RuntimeException e) { System.out.println(ANSI_YELLOW + "[WAY BACK] " + e.getMessage() + ANSI_RESET); }
-            finally { org.daemoxcp.mail.i18n.I18n.clearCurrent(); }
-            System.out.flush();
-        }
-        return success;
-    }
-
-    /** The body of the installation, with the turn already taken and the packages already unlocked. */
-    private static boolean installOnTurn(String mailHostname) {
-        return installOnTurn(mailHostname, new java.util.concurrent.atomic.AtomicBoolean(false));
-    }
-
-    /**
-     * @param systemTouched becomes true when the script reaches phase 1, that is, starts
-     *        stopping services and deleting configurations. Before that point the script only checks
-     *        (turn, parameters, Roundcube, locked packages) and changes nothing.
-     */
-    private static boolean installOnTurn(String mailHostname, java.util.concurrent.atomic.AtomicBoolean systemTouched) {
-        // Save hostname
-        dbManager.setMailHostname(mailHostname);
-
-        // Reset all service flags in SQLite (fresh install/reinstall)
-        System.out.println(ANSI_YELLOW + "[RESET] Resetting service flags for fresh installation..." + ANSI_RESET);
-        dbManager.resetAllServices();
-
-        // Read MySQL config (the password from the panel secrets file)
-        String mysqlHost = "127.0.0.1";
-        String mysqlPort = "3306";
-        String mysqlUser = org.daemoxcp.mail.system.Product.ID;
-        String mysqlPassword = "";
-        String mysqlDatabase = org.daemoxcp.mail.system.Product.ID;
-
-        try (ResultSet result = dbManager.get_data_config()) {
-            if (result.next()) {
-                mysqlHost = result.getString("mysql_host");
-                mysqlPort = result.getString("mysql_port");
-                mysqlUser = result.getString("mysql_user");
-                mysqlPassword = dbManager.mysqlPassword();
-                mysqlDatabase = result.getString("mysql_database");
-            }
-        } catch (Exception e) {
-            System.out.println(ANSI_YELLOW + "[WARNING] Could not read MySQL config: " + e.getMessage() + ANSI_RESET);
-        }
-
-        // A new password at every installation, but PENDING: the panel's stays the
-        // old one until MySQL knows the new one. Before, it was written at once as the panel's
-        // password, and every exit of the script before phase 3 (Roundcube not configured, a
-        // missing parameter, the turn, a locked package, pkg) left the panel with a
-        // password MySQL refused (finding 156). The decision is after the script, below.
-        org.daemoxcp.mail.system.PendingDbPassword.Store passwordStore =
-                org.daemoxcp.mail.system.PendingDbPassword.panelStore(dbManager);
-        org.daemoxcp.mail.system.PendingDbPassword.Probe mysqlProbe =
-                org.daemoxcp.mail.system.PendingDbPassword.mysqlProbe(mysqlHost, mysqlPort, mysqlUser);
-        org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-        try {
-            org.daemoxcp.mail.system.PendingDbPassword.Prepared prepared =
-                    org.daemoxcp.mail.system.PendingDbPassword.prepare(passwordStore, mysqlProbe, mysqlUser);
-            mysqlPassword = prepared.password();
-            if (!prepared.note().isEmpty()) System.out.println(ANSI_YELLOW + "[MYSQL] " + prepared.note() + ANSI_RESET);
-            System.out.println(ANSI_GREEN + "[AUTO] " + org.daemoxcp.mail.i18n.I18n.tr("server.dbPassword.aside") + ANSI_RESET);
-        } catch (RuntimeException e) {
-            System.out.println(ANSI_RED + "[STOPPED] " + org.daemoxcp.mail.i18n.I18n.tr("server.dbPassword.cannotAside",
-                    java.util.Map.of("err", String.valueOf(e.getMessage()))) + ANSI_RESET);
-            System.out.flush();
-            return false;
-        } finally {
-            org.daemoxcp.mail.i18n.I18n.clearCurrent();
-        }
-
-        // The MySQL root password. That one is NOT regenerated at every installation: it is
-        // generated the first time and then it stays, because if MySQL is already there root already uses it
-        // (a reinstallation of the panel is not a reinstallation of the database). Before, it
-        // did not exist at all and root got in with nothing: the script ran "mysql -u root"
-        // and, if that failed, "mysql -u root --password=".
-        String mysqlRootPassword = org.daemoxcp.mail.security.PanelSecrets.ensureMysqlRootPassword();
-        System.out.println(ANSI_GREEN + "[AUTO] MySQL root password ready in the panel secrets file" + ANSI_RESET);
-
-        // The password of the webmail's MySQL user (roundcube): like root's, it is generated
-        // only once, because the boot migration reads it back from there (RoundcubeDbUser).
-        String roundcubeDbPassword = org.daemoxcp.mail.security.PanelSecrets.ensureRoundcubeDbPassword();
-
-        // Read Roundcube configuration
-        String roundcubeDomain = dbManager.getRoundcubeDomain();
-        String roundcubePort = dbManager.getRoundcubePort();
-        String roundcubeSslCert = dbManager.getRoundcubeSslCert();
-        String roundcubeSslKey = dbManager.getRoundcubeSslKey();
-        String roundcubeSslChain = dbManager.getRoundcubeSslChain();
-
-        // If Roundcube SSL is not configured, use Panel's SSL certificates
-        if ((roundcubeSslCert == null || roundcubeSslCert.isEmpty()) &&
-            (roundcubeSslKey == null || roundcubeSslKey.isEmpty())) {
-            try {
-                // Read panel's SSL certificates from database
-                try (java.sql.ResultSet configResult = dbManager.get_data_config()) {
-                    if (configResult.next()) {
-                        String panelCert = configResult.getString("panel_ssl_cert");
-                        String panelKey = dbManager.panelTlsKey();
-                        String panelChain = null;
-                        try {
-                            panelChain = configResult.getString("panel_ssl_chain");
-                        } catch (Exception ignored) {}
-
-                        if (panelCert != null && !panelCert.isEmpty() &&
-                            panelKey != null && !panelKey.isEmpty() &&
-                            panelCert.contains("-----BEGIN CERTIFICATE-----")) {
-
-                            // Save panel certificates to files for nginx
-                            String panelSslDir = "/usr/local/etc/ssl/panel";
-                            java.nio.file.Files.createDirectories(java.nio.file.Paths.get(panelSslDir));
-
-                            String panelCertPath = panelSslDir + "/fullchain.pem";
-                            String panelKeyPath = panelSslDir + "/privkey.pem";
-                            String panelChainPath = panelSslDir + "/chain.pem";
-
-                            java.nio.file.Files.writeString(java.nio.file.Paths.get(panelCertPath), panelCert);
-                            java.nio.file.Files.writeString(java.nio.file.Paths.get(panelKeyPath), panelKey);
-
-                            // Set secure permissions on key
-                            Runtime.getRuntime().exec(new String[]{"chmod", "600", panelKeyPath}).waitFor();
-
-                            // Use panel's certificate paths for Roundcube
-                            roundcubeSslCert = panelCertPath;
-                            roundcubeSslKey = panelKeyPath;
-
-                            if (panelChain != null && !panelChain.isEmpty()) {
-                                java.nio.file.Files.writeString(java.nio.file.Paths.get(panelChainPath), panelChain);
-                                roundcubeSslChain = panelChainPath;
-                            }
-
-                            System.out.println(ANSI_GREEN + "[SSL] Using Panel SSL certificates for Roundcube" + ANSI_RESET);
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                System.out.println(ANSI_YELLOW + "[SSL] Could not load Panel certificates: " + e.getMessage() + ANSI_RESET);
-            }
-        }
-
-        // Execute the unified mail server installation script. The passwords travel
-        // in the environment and not among the arguments: anyone can read an argument with "ps".
-        // Without waiting for a key at the end: installMailServer does it, after re-locking.
-        // DAEMOXCP_MAIL_PACKAGE_TURN tells the script that the package turn is held by this
-        // process, its parent: without it, the script would take the turn itself with lockf, would
-        // find it taken by us and would stop. The script does not take our word for it: it checks
-        // that the lock is taken and that this pid is inside (FullMailServerScript).
-        boolean success = executeScript("./install_scripts/install_mail_server.sh",
-                "Complete Mail Server Installation",
-                java.util.Map.of("MYSQL_PASSWORD", mysqlPassword,
-                                 "MYSQL_ROOT_PASSWORD", mysqlRootPassword,
-                                 "ROUNDCUBE_DB_PASSWORD", roundcubeDbPassword,
-                                 "DAEMOXCP_MAIL_PACKAGE_TURN", String.valueOf(ProcessHandle.current().pid())),
-                false,
-                line -> { if (line.contains("[PHASE 1/10]")) systemTouched.set(true); },
-                mysqlHost, mysqlPort, mysqlUser, mysqlDatabase, mailHostname.trim(),
-                roundcubeDomain, roundcubePort, roundcubeSslCert, roundcubeSslKey, roundcubeSslChain);
-
-        // Which password MySQL knows now: MySQL says it, not the exit code. A script
-        // that failed after phase 3 has already given MySQL (and Postfix and Dovecot) the new password;
-        // one stopped before has not. The package turn is still ours (runInstallation).
-        org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-        try {
-            org.daemoxcp.mail.system.PendingDbPassword.Result decided =
-                    org.daemoxcp.mail.system.PendingDbPassword.settle(passwordStore, mysqlProbe, mysqlUser);
-            if (decided.outcome() == org.daemoxcp.mail.system.PendingDbPassword.Outcome.NEW_ADOPTED) {
-                // The rest of the MySQL configuration (host, port, user, database) in SQLite.
-                dbManager.update_mysql_config(mysqlHost, mysqlPort, mysqlUser, mysqlPassword, mysqlDatabase);
-                // A new password the webmail has never had: nothing to change at startup (finding 232).
-                org.daemoxcp.mail.system.PanelDbPassword.markFreshFromInstallation();
-            }
-            boolean good = decided.outcome() == org.daemoxcp.mail.system.PendingDbPassword.Outcome.NEW_ADOPTED
-                    || decided.outcome() == org.daemoxcp.mail.system.PendingDbPassword.Outcome.OLD_KEPT
-                    || decided.outcome() == org.daemoxcp.mail.system.PendingDbPassword.Outcome.COPY_ADOPTED;
-            if (!decided.message().isEmpty())
-                System.out.println((good ? ANSI_GREEN : ANSI_YELLOW) + "[MYSQL] " + decided.message() + ANSI_RESET);
-        } catch (RuntimeException e) {
-            System.out.println(ANSI_YELLOW + "[MYSQL] " + org.daemoxcp.mail.i18n.I18n.tr("server.dbPassword.settleFailed",
-                    java.util.Map.of("err", String.valueOf(e.getMessage()))) + ANSI_RESET);
-        } finally {
-            org.daemoxcp.mail.i18n.I18n.clearCurrent();
-        }
-        System.out.flush();
-
-        // The scripts write the panel's user into Postfix's maps and Dovecot's connection: we switch
-        // at once to their own users (MailDbUsers), which read only the columns they use. If something does not
-        // add up the files stay as the script wrote them, and the next panel start tries again.
-        // First the panel's tables, complete (finding 248): the installation creates only the mail ones, and the
-        // others (access, passkeys, columns added later like mailboxes.receive_enabled) arrived only at the first
-        // start of the web server or with --create-admin. Without them, MailDbUsers below did not find
-        // receive_enabled and left Postfix and Dovecot on the panel's user until startup, and menu option 5
-        // stopped.
-        if (success) {
-            String notConnected = connectFromConfig();
-            if (notConnected != null) {
-                System.out.println(ANSI_YELLOW + "[PANEL] the panel's tables are completed at the first start: " + notConnected + ANSI_RESET);
-            } else {
-                try {
-                    mailDatabase.createSchema();
-                    mailDatabase.ensureColumnUpgrades();
-                } catch (Exception e) {
-                    System.out.println(ANSI_YELLOW + "[PANEL] the panel's tables are completed at the first start: " + e.getMessage() + ANSI_RESET);
-                }
-            }
-        }
-        if (success) org.daemoxcp.mail.system.MailDbUsers.ensureAfterInstall(mysqlHost, mysqlPort, mysqlUser, mysqlDatabase);
-
-        if (success) {
-            // Mark all services as installed
-            dbManager.setServiceInstalled("postfix", true);
-            dbManager.setServiceInstalled("dovecot", true);
-            dbManager.setServiceInstalled("rspamd", true);
-            dbManager.setServiceInstalled("clamav", true);
-
-            // The panel's accounts go away with the tables (the script recreates them empty): whoever
-            // reinstalled must know that the web panel lets nobody in until they create the
-            // first administrator from the console.
-            org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-            try {
-                System.out.println(ANSI_YELLOW + "[PANEL] " + org.daemoxcp.mail.i18n.I18n.tr("server.reinstall.accountsDeleted") + ANSI_RESET);
-            } finally {
-                org.daemoxcp.mail.i18n.I18n.clearCurrent();
-            }
-
-            // Auto-load the generated self-signed certificate ONLY if no certificate is configured
-            // This prevents overwriting user-configured Cloudflare certificates
-            try {
-                // Check if user already has certificates configured
-                boolean hasCertConfigured = false;
-                try (ResultSet configResult = dbManager.get_data_config()) {
-                    if (configResult.next()) {
-                        String existingCert = configResult.getString("panel_ssl_cert");
-                        if (existingCert != null && !existingCert.trim().isEmpty()
-                            && existingCert.contains("-----BEGIN CERTIFICATE-----")) {
-                            hasCertConfigured = true;
-                            System.out.println(ANSI_GREEN + "[KEEP] Existing SSL certificate preserved (not overwritten)" + ANSI_RESET);
-                        }
-                    }
-                }
-
-                // Only load self-signed if no certificate is configured. The name, port and prefix written with
-                // option 2 stay (finding 244): before, they always became 0.0.0.0, 2096 and daemoxcp-mail-.
-                String keptHost = "", keptPort = "", keptPrefix = "";
-                try (ResultSet configResult = dbManager.get_data_config()) {
-                    if (configResult.next()) {
-                        keptHost = String.valueOf(configResult.getString("panel_host")).trim();
-                        keptPort = String.valueOf(configResult.getString("panel_port")).trim();
-                        keptPrefix = String.valueOf(configResult.getString("panel_sessions_prefix")).trim();
-                    }
-                }
-                if (!hasCertConfigured) {
-                    String certPath = "/usr/local/etc/ssl/mail/fullchain.pem";
-                    String keyPath = "/usr/local/etc/ssl/mail/privkey.pem";
-
-                    java.io.File certFile = new java.io.File(certPath);
-                    java.io.File keyFile = new java.io.File(keyPath);
-
-                    if (certFile.exists() && keyFile.exists()) {
-                        String certContent = new String(java.nio.file.Files.readAllBytes(certFile.toPath()));
-                        String keyContent = new String(java.nio.file.Files.readAllBytes(keyFile.toPath()));
-
-                        // Update panel config with the self-signed cert so web panel can start
-                        dbManager.update_panel_config(
-                            org.daemoxcp.mail.security.PemTls.dnsName(keptHost) ? keptHost : "0.0.0.0",
-                            keptPort.matches("[0-9]{1,5}") ? keptPort : "2096",
-                            certContent,
-                            keyContent,
-                            "",          // chain (empty for self-signed)
-                            keptPrefix.matches("[a-zA-Z0-9_-]{1,20}") ? keptPrefix : org.daemoxcp.mail.system.Product.SLUG + "-"
-                        );
-                        System.out.println(ANSI_GREEN + "[AUTO] Self-signed certificate loaded into panel configuration" + ANSI_RESET);
-                        System.out.println(ANSI_YELLOW + "The panel uses the mail server's self-signed certificate for now:"
-                                + " set the panel's own certificate (for example the Cloudflare Origin Certificate) with"
-                                + " menu option 2." + ANSI_RESET);
-                    }
-                }
-            } catch (Exception e) {
-                System.out.println(ANSI_YELLOW + "[WARNING] Could not auto-load certificate: " + e.getMessage() + ANSI_RESET);
-            }
-
-            // The installation ends with the server already closed (install from the README, 2026-11-20). The script
-            // leaves a minimal pf.conf that lets everything through, and MySQL listening on every interface, X protocol
-            // too (33060): until today only the panel's first start closed them, and whoever installed without starting
-            // it, or started it hours later, stayed open. The same two closures as the first start, with the same code:
-            // afterwards, the start finds nothing to do. They read the panel and webmail ports from the configuration
-            // just written above. MySQL first, because it restarts it; then pf.
-            org.daemoxcp.mail.system.MysqlListen.ensureAtBoot();
-            org.daemoxcp.mail.security.PfPolicy.ensureAtBoot();
-
-            System.out.println(ANSI_GREEN + "Mail server installed successfully!" + ANSI_RESET);
-            System.out.flush();
-        }
-        return success;
-    }
-
     /**
      * True when there is nobody who can press a key: start from rc.d, from cron, from a
      * runner, or an `ssh host 'java ...'` without -t.
@@ -1211,547 +693,18 @@ public class Main {
      * It is class state and not a parameter because it used to be a parameter: it reached this
      * function only and the other six waits stayed uncovered, executeScript() included, which is the one
      * that kept a process stuck for seven hours and fifty minutes after an installation that ended well.
-     * Here it is read by waitForEnter() and startWebServer(), which are all the points where the
+     * Here it is read by waitForEnter() and RootPartStart.startWebServer(), which are all the points where the
      * process stops to wait for a person.
      *
      * The terminal decides it, not the command line: Console.isTerminal() is true only if
      * stdin AND stdout are a tty, so even a `| tail` turns it off. --web forces it anyway,
      * because it means "be the service" even if whoever launches it has a terminal in front of them.
      */
-    private static boolean nonInteractive = !hasTerminal();
+    static boolean nonInteractive = !hasTerminal();
 
     private static boolean hasTerminal() {
         java.io.Console console = System.console();
         return console != null && console.isTerminal();
-    }
-
-    /**
-     * Starts the panel's server and keeps listening.
-     *
-     * @return true if the server started, false on every configuration error and if the
-     *         port was taken. The non-interactive caller makes it its own exit
-     *         code: without a terminal nobody reads the red message on screen.
-     *         On the success path it does not return: either it keeps listening, or it waits for ENTER.
-     */
-    private static boolean startWebServer() {
-        // One panel at a time (PanelInstanceLock): before any repair at startup and before taking the
-        // place of the web part, which, if a panel is already running, belongs to it.
-        String running = org.daemoxcp.mail.system.PanelInstanceLock.acquire(java.time.Duration.ofSeconds(30));
-        if (running != null) {
-            System.out.println();
-            System.out.println(ANSI_YELLOW + org.daemoxcp.mail.system.Product.NAME + " is ALREADY RUNNING (pid " + running
-                    + "): nothing was started, and the running panel was not touched." + ANSI_RESET);
-            System.out.println("If it was started from the menu, press Enter in that terminal; if it is the service: "
-                    + "service " + org.daemoxcp.mail.system.PanelRcScript.NAME + " stop");
-            waitForEnter();
-            return false;
-        }
-        try (ResultSet result = dbManager.get_data_config()) {
-            if (result.next()) {
-                String certContent = result.getString("panel_ssl_cert");
-                String keyContent = dbManager.panelTlsKey();
-                int port = Integer.parseInt(result.getString("panel_port"));
-                String host = result.getString("panel_host");
-
-                // Validate SSL
-                if (certContent == null || certContent.trim().isEmpty()) {
-                    System.out.println(ANSI_RED + "ERROR: SSL Certificate is empty!" + ANSI_RESET);
-                    System.out.println(ANSI_YELLOW + "Configure SSL in 'Edit Panel Configuration'" + ANSI_RESET);
-                    waitForEnter();
-                    return false;
-                }
-
-                if (keyContent == null || keyContent.trim().isEmpty()) {
-                    System.out.println(ANSI_RED + "ERROR: SSL Private Key is empty!" + ANSI_RESET);
-                    System.out.println(ANSI_YELLOW + "Configure SSL in 'Edit Panel Configuration'" + ANSI_RESET);
-                    waitForEnter();
-                    return false;
-                }
-
-                if (!certContent.contains("-----BEGIN CERTIFICATE-----")) {
-                    System.out.println(ANSI_RED + "ERROR: Invalid SSL Certificate format!" + ANSI_RESET);
-                    waitForEnter();
-                    return false;
-                }
-
-                if (!keyContent.contains("-----BEGIN PRIVATE KEY-----") &&
-                    !keyContent.contains("-----BEGIN RSA PRIVATE KEY-----") &&
-                    !keyContent.contains("-----BEGIN EC PRIVATE KEY-----")) {
-                    System.out.println(ANSI_RED + "ERROR: Invalid SSL Private Key format!" + ANSI_RESET);
-                    waitForEnter();
-                    return false;
-                }
-
-                // From now on the panel looks at the request's Host, and with a wildcard
-                // address that name does not exist: localhost and the addresses of
-                // this machine are accepted. It is the normal state after installation, which writes
-                // 0.0.0.0, so it is said at startup instead of leaving it to be discovered by whoever
-                // opens the panel with a name and gets refused.
-                if (org.daemoxcp.mail.webserver.HostCheck.isWildcardHost(host)) {
-                    System.out.println(ANSI_YELLOW + "The panel address is " + host
-                            + " (listen everywhere), so it answers to localhost and to this"
-                            + " machine's own addresses "
-                            + org.daemoxcp.mail.webserver.HostCheck.localAddresses() + "." + ANSI_RESET);
-                    System.out.println(ANSI_YELLOW + "To reach it by name — and the passkeys need"
-                            + " a name — write it in 'Edit Panel Configuration'." + ANSI_RESET);
-                }
-
-                // Connect to MySQL for mail data
-                String mysqlHost = result.getString("mysql_host");
-                String mysqlPort = result.getString("mysql_port");
-                String mysqlUser = result.getString("mysql_user");
-                String mysqlPassword = dbManager.mysqlPassword();
-                String mysqlDatabase = result.getString("mysql_database");
-                // Once the values are read, the SQLite read is closed HERE and not at the end of the try: on
-                // the good path this method does not return (it keeps listening), and the open ResultSet
-                // kept the read, that is, the SHARED lock on the file, for the whole life of the service.
-                // Every write by another process from the same folder (the menu, the console)
-                // ended in SQLITE_BUSY: measured on the clone on 2026-11-06 (findings 156 and 160).
-                result.close();
-
-                mailDatabase = new MailDatabase();
-
-                mailDatabase.setPasswordSource(dbManager::mysqlPassword);   // reads the password again at every reconnection
-                mailDatabase.setCredentials(mysqlUser, mysqlPassword);
-                mailDatabase.setHost(mysqlHost);
-                mailDatabase.setPort(Integer.parseInt(mysqlPort));
-                mailDatabase.setDatabase(mysqlDatabase);
-
-                if (mailDatabase.connect()) {
-                    mysqlAvailable = true;
-                    // The tables of passwordless access, before the server answers.
-                    try {
-                        if (mailDatabase.hasAdminUser()) {
-                            org.daemoxcp.mail.security.AuthStore.migrate();
-                            warnIfNoLogin();
-                        }
-                    } catch (Exception e) {
-                        System.out.println(ANSI_RED + "Login tables not ready: " + e.getMessage() + ANSI_RESET);
-                    }
-                    setupRequired = !mailDatabase.hasAdminUser();
-                    if (setupRequired)
-                        System.out.println(ANSI_YELLOW + "No administrator yet. Create the first one from the console:\n"
-                                + "  java -jar daemoxcp-mail.jar --create-admin <name> <email>" + ANSI_RESET);
-                    System.out.println(ANSI_GREEN + "Connected to MySQL database" + ANSI_RESET);
-                } else {
-                    System.out.println(ANSI_YELLOW + "[WARNING] Could not connect to MySQL database" + ANSI_RESET);
-                    System.out.println(ANSI_YELLOW + "Some features will be unavailable" + ANSI_RESET);
-                }
-
-                // A port already taken almost always means one thing only: the panel is
-                // already running. Since it can restart on its own after the JVM update,
-                // it happens that someone launches it believing it is down -- and a Java stack
-                // trace is not an answer to "what happened?". Here it says who holds the port.
-                // The separated panel: the web part with the daemoxcp_mail user on the port, this root part
-                // with no ports. If a condition is missing it stays as today, and says so (PanelSeparation).
-                SSLMailServer.Mode mode = SSLMailServer.Mode.LEGACY;
-                String notSeparated = org.daemoxcp.mail.system.PanelSeparation.prepare(port, setupRequired, mysqlAvailable);
-                if (notSeparated == null) mode = SSLMailServer.Mode.ROOT_PART;
-                else separationNotApplied(notSeparated);
-                SSLMailServer server;
-                try {
-                    server = new SSLMailServer(port, certContent, keyContent, mode);
-                    if (mode == SSLMailServer.Mode.ROOT_PART) {
-                        // Before starting the web part: its MySQL user, which can only call its procedures
-                        // (0.8.2). If it is not ready the web part logs in as before, and says so.
-                        String webDb = org.daemoxcp.mail.database.WebDbAccess.ensure(mailDatabase);
-                        if (webDb != null)
-                            System.out.println(ANSI_YELLOW + "[WebDbAccess] the web part keeps the panel's MySQL user: " + webDb + ANSI_RESET);
-                        final SSLMailServer root = server;
-                        String failed = org.daemoxcp.mail.system.PanelSeparation.startWebPart(port, root::serveForwarded);
-                        if (failed != null) {
-                            separationNotApplied(failed);
-                            server.becomeLegacy();
-                        }
-                    }
-                } catch (java.net.BindException be) {
-                    System.out.println();
-                    System.out.println(ANSI_YELLOW + "Port " + port + " is already in use: "
-                            + "the panel is most likely ALREADY RUNNING." + ANSI_RESET);
-                    String who = "";
-                    try {
-                        who = org.daemoxcp.mail.util.Shell.runShell(java.time.Duration.ofSeconds(20),
-                                "sockstat -46l -p " + port + " 2>/dev/null | grep -v '^USER'").outputTrim();
-                    } catch (Exception ignored) { }
-                    if (!who.isEmpty()) {
-                        System.out.println("Who is using it:");
-                        System.out.println(who);
-                        System.out.println();
-                        System.out.println("To stop it:  kill <PID>    (the PID is the third column)");
-                    }
-                    System.out.println("Or open it in the browser: https://" + host + ":" + port);
-                    System.out.println();
-                    System.out.println(ANSI_YELLOW + "Nothing was started: the running panel "
-                            + "was not touched." + ANSI_RESET);
-                    waitForEnter();
-                    return false;
-                }
-                server.start();
-                // The watchdog of package jobs that died halfway while the service is running
-                // (UpdateManager.startInterruptionWatch): before, only the startup took care of it.
-                org.daemoxcp.mail.system.LockRecovery.startInterruptionWatch();
-
-                // The lock rule: the mail stack packages stay locked,
-                // except those unlocked on purpose by an administrator.
-                try {
-                    String policy = org.daemoxcp.mail.system.PackageLocks.applyLockPolicy();
-                    if (!policy.isEmpty()) System.out.println(policy);
-                } catch (Exception e) {
-                    System.out.println("Applying the package lock rule failed: " + e.getMessage());
-                }
-
-                if (server.mode() == SSLMailServer.Mode.ROOT_PART)
-                    System.out.println(ANSI_GREEN + org.daemoxcp.mail.system.Product.NAME + " started: the web part answers on port " + port + " as "
-                            + org.daemoxcp.mail.system.PanelSeparation.USER + ", this root part on no port" + ANSI_RESET);
-                else
-                    System.out.println(ANSI_GREEN + org.daemoxcp.mail.system.Product.NAME + " server started on port " + port + ANSI_RESET);
-                System.out.println(ANSI_GREEN + "Open your browser: https://" + host + ":" + port + ANSI_RESET);
-                System.out.println();
-                System.out.println("Press ENTER to stop the server.");
-                System.out.flush();
-
-                // Handle Ctrl+C properly
-                final SSLMailServer finalServer = server;
-                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                    System.out.println();
-                    System.out.println(ANSI_YELLOW + "Shutting down server..." + ANSI_RESET);
-                    // First the web part, which without the root would no longer serve the APIs.
-                    org.daemoxcp.mail.system.PanelSeparation.stop();
-                    finalServer.stop();
-                }));
-
-                if (nonInteractive) {
-                    // Without a terminal stdin is not read, in either of the two forms it
-                    // takes: closed, readLine() returns null at once and the server would shut down
-                    // an instant after starting; an open pipe, it never returns. Here we
-                    // stay still until a signal arrives, and the shutdown hook takes care of that.
-                    System.out.println("Listening. To stop it: kill " + ProcessHandle.current().pid());
-                    System.out.flush();
-                    try { new java.util.concurrent.CountDownLatch(1).await(); }
-                    catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
-                    return true;
-                }
-
-                // Wait for ENTER to stop (blocks until input)
-                BufferedReader consoleReader = new BufferedReader(new InputStreamReader(System.in));
-                consoleReader.readLine();
-
-                System.out.println(ANSI_YELLOW + "Stopping server..." + ANSI_RESET);
-                server.stop();
-                System.out.println(ANSI_GREEN + "Server stopped. Goodbye!" + ANSI_RESET);
-                System.exit(0);
-                return true;
-            }
-        } catch (Exception e) {
-            System.out.println(ANSI_RED + "ERROR: " + e.getMessage() + ANSI_RESET);
-            e.printStackTrace();
-            waitForEnter();
-        }
-        // No configuration row in the table, or an exception: the server did not start.
-        return false;
-    }
-
-    /**
-     * The separation does not happen: a warning in the log, except when it is a choice (turned off by hand) or it is
-     * not the service (the menu, which runs as root with a terminal in front).
-     */
-    private static void separationNotApplied(String why) {
-        java.util.logging.Logger log = java.util.logging.Logger.getLogger(Main.class.getName());
-        String text = "[PanelSeparation] NOT_APPLIED: " + why + "; the panel serves everything as root, as before";
-        // Expected states, not faults: turned off by hand, installation not finished, the menu without root.
-        boolean expected = why.startsWith("switched off") || why.startsWith("the first installation")
-                || why.startsWith("the panel is not running as root");
-        if (expected || !nonInteractive) log.info(text);
-        else log.warning(text);
-    }
-
-    /**
-     * The web part of the separated panel, with the daemoxcp_mail user: the panel's port, the filters, the access,
-     * the pages and the public routes; the APIs of whoever has logged in are passed to the root part
-     * (SSLMailServer in WEB_PART mode). SQLite read-only: only root writes the configuration.
-     *
-     * @return false if it did not start: daemon(8) restarts it, and the root after ANSWER_SECONDS goes back to
-     *         today's mode
-     */
-    /** True in the web part of the separated panel (--web-part). */
-    static volatile boolean webPart = false;
-
-    private static boolean startWebPart() {
-        nonInteractive = true;
-        webPart = true;
-        // From here the web part runs no system commands, except its own few (Shell.webPartOnly), and in the
-        // database it runs only the statements on its list (CatalogGuard).
-        org.daemoxcp.mail.util.Shell.webPartOnly();
-        org.daemoxcp.mail.database.CatalogGuard.webPartOnly();
-        if ("root".equals(System.getProperty("user.name"))) {
-            System.err.println("--web-part is the panel's web part: the root part starts it as the user "
-                    + org.daemoxcp.mail.system.PanelSeparation.USER + ", never as root.");
-            return false;
-        }
-        try {
-            dbManager = dataBaseManager.readOnly();
-            String certContent, keyContent, host, mysqlHost, mysqlPort, mysqlUser, mysqlDatabase;
-            int port;
-            try (ResultSet result = dbManager.get_data_config()) {
-                if (result == null || !result.next()) {
-                    System.err.println("Web part: no panel configuration in SQLite");
-                    return false;
-                }
-                certContent = result.getString("panel_ssl_cert");
-                port = Integer.parseInt(result.getString("panel_port"));
-                host = result.getString("panel_host");
-                mysqlHost = result.getString("mysql_host");
-                mysqlPort = result.getString("mysql_port");
-                mysqlUser = result.getString("mysql_user");
-                mysqlDatabase = result.getString("mysql_database");
-            }
-            keyContent = dbManager.panelTlsKey();
-            if (certContent == null || certContent.isBlank() || keyContent == null || keyContent.isBlank()) {
-                System.err.println("Web part: the panel's TLS certificate or key is missing");
-                return false;
-            }
-            mailDatabase = new MailDatabase();
-            mailDatabase.setHost(mysqlHost);
-            mailDatabase.setPort(Integer.parseInt(mysqlPort));
-            mailDatabase.setDatabase(mysqlDatabase);
-            // Its MySQL user, which can only call the web part's procedures (0.8.2, WebDbAccess), if the root
-            // has prepared and tested it; otherwise, as before, the panel's user.
-            String webPassword = org.daemoxcp.mail.security.PanelSecrets.text(org.daemoxcp.mail.security.PanelSecrets.MYSQL_WEB_PASSWORD);
-            if (!webPassword.isEmpty()) {
-                mailDatabase.useRoutines(org.daemoxcp.mail.database.WebDbAccess.WEB_USER, () ->
-                        org.daemoxcp.mail.security.PanelSecrets.text(org.daemoxcp.mail.security.PanelSecrets.MYSQL_WEB_PASSWORD));
-            } else {
-                mailDatabase.setPasswordSource(dbManager::mysqlPassword);
-                mailDatabase.setCredentials(mysqlUser, dbManager.mysqlPassword());
-            }
-            if (mailDatabase.connect()) {
-                mysqlAvailable = true;
-                setupRequired = !mailDatabase.hasAdminUser();
-                System.out.println("Web part: MySQL as " + (mailDatabase.usesRoutines()
-                        ? org.daemoxcp.mail.database.WebDbAccess.WEB_USER + ", only the web part's procedures"
-                        : mysqlUser + ", the panel's user (the web part's own user is not ready)"));
-            } else {
-                System.out.println("[WARNING] Web part: could not connect to MySQL");
-            }
-            // The session key belongs to the root, which creates the sessions (A): without it, the web part would
-            // recognise no session, and it does not start (daemon restarts it).
-            byte[] sessionKey = SSLMailServer.sessionKeyFromRoot(30_000);
-            if (sessionKey == null) {
-                System.err.println("Web part: the root part did not give the session key");
-                return false;
-            }
-            org.daemoxcp.mail.webserver.WebSessions.adoptRunKey(sessionKey);
-            SSLMailServer server = new SSLMailServer(port, certContent, keyContent, SSLMailServer.Mode.WEB_PART);
-            server.start();
-            System.out.println("Web part listening on https://" + host + ":" + port + " as " + System.getProperty("user.name")
-                    + " (pid " + ProcessHandle.current().pid() + ")");
-            System.out.flush();
-            Runtime.getRuntime().addShutdownHook(new Thread(server::stop));
-            try { new java.util.concurrent.CountDownLatch(1).await(); }
-            catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
-            return true;
-        } catch (Exception e) {
-            System.err.println("Web part: " + e.getMessage());
-            e.printStackTrace();
-            return false;
-        }
-    }
-
-    private static void setupMySQLDatabase() {
-        System.out.println(ANSI_CYAN + "Setting up MySQL database for mail server..." + ANSI_RESET);
-
-        try (ResultSet result = dbManager.get_data_config()) {
-            if (result.next()) {
-                String mysqlHost = result.getString("mysql_host");
-                String mysqlPort = result.getString("mysql_port");
-                String mysqlUser = result.getString("mysql_user");
-                String mysqlPassword = dbManager.mysqlPassword();
-                String mysqlDatabase = result.getString("mysql_database");
-                result.close();     // values read: the SQLite read does not stay open while working on MySQL
-
-                mailDatabase = new MailDatabase();
-
-                mailDatabase.setPasswordSource(dbManager::mysqlPassword);   // reads the password again at every reconnection
-                mailDatabase.setCredentials(mysqlUser, mysqlPassword);
-                mailDatabase.setHost(mysqlHost);
-                mailDatabase.setPort(Integer.parseInt(mysqlPort));
-                mailDatabase.setDatabase(mysqlDatabase);
-
-                if (mailDatabase.connect()) {
-                    mailDatabase.createSchema();
-                    System.out.println(ANSI_GREEN + "MySQL database setup completed!" + ANSI_RESET);
-                } else {
-                    System.out.println(ANSI_RED + "Failed to connect to MySQL" + ANSI_RESET);
-                }
-            }
-        } catch (Exception e) {
-            System.out.println(ANSI_RED + "ERROR: " + e.getMessage() + ANSI_RESET);
-        }
-
-        waitForEnter();
-    }
-
-    private static void resetMySQLDatabase() {
-        resetDatabase();
-        waitForEnter();
-    }
-
-    /**
-     * Empties the panel's database and recreates the empty tables. True only if no table from
-     * before is left: "completed" is written only then, otherwise it says what is left.
-     */
-    private static boolean resetDatabase() {
-        System.out.println(ANSI_RED + "RESETTING MySQL database..." + ANSI_RESET);
-
-        try (ResultSet result = dbManager.get_data_config()) {
-            if (!result.next()) {
-                System.out.println(ANSI_RED + "No MySQL configuration: database not touched." + ANSI_RESET);
-                return false;
-            }
-            String mysqlHost = result.getString("mysql_host");
-            String mysqlPort = result.getString("mysql_port");
-            String mysqlUser = result.getString("mysql_user");
-            String mysqlPassword = dbManager.mysqlPassword();
-            String mysqlDatabase = result.getString("mysql_database");
-            result.close();     // values read: the SQLite read does not stay open while MySQL is reset
-
-            mailDatabase = new MailDatabase();
-
-            mailDatabase.setPasswordSource(dbManager::mysqlPassword);   // reads the password again at every reconnection
-            mailDatabase.setCredentials(mysqlUser, mysqlPassword);
-            mailDatabase.setHost(mysqlHost);
-            mailDatabase.setPort(Integer.parseInt(mysqlPort));
-            mailDatabase.setDatabase(mysqlDatabase);
-
-            if (!mailDatabase.connect()) {
-                System.out.println(ANSI_RED + "Failed to connect to MySQL: database not touched." + ANSI_RESET);
-                return false;
-            }
-            String error = null;
-            java.util.List<String> deleted = java.util.List.of();
-            try {
-                deleted = mailDatabase.dropAllTables();
-            } catch (java.sql.SQLException e) {
-                error = e.getMessage();
-            }
-            try {
-                // Even after a failed reset: the panel gets back the tables that are missing.
-                mailDatabase.createSchema();
-            } catch (java.sql.SQLException e) {
-                error = (error == null ? "" : error + " ") + "Tables not recreated: " + e.getMessage();
-            }
-            if (error != null) {
-                System.out.println(ANSI_RED + "Database NOT reset. " + error + ANSI_RESET);
-                return false;
-            }
-            System.out.println("Tables dropped: "
-                    + (deleted.isEmpty() ? "none, the database was already empty" : String.join(", ", deleted)));
-            System.out.println(ANSI_GREEN + "Database reset completed!" + ANSI_RESET);
-            return true;
-        } catch (Exception e) {
-            System.out.println(ANSI_RED + "Database NOT reset: " + e.getMessage() + ANSI_RESET);
-            return false;
-        }
-    }
-
-    private static void fullReset() {
-        System.out.println(ANSI_RED + "════════════════════════════════════════════════════════" + ANSI_RESET);
-        System.out.println(ANSI_RED + "                    FULL RESET                          " + ANSI_RESET);
-        System.out.println(ANSI_RED + "════════════════════════════════════════════════════════" + ANSI_RESET);
-        System.out.println();
-
-        // Stop all services (try both ClamAV naming conventions for FreeBSD compatibility)
-        System.out.println(ANSI_YELLOW + "Stopping all mail services..." + ANSI_RESET);
-        executeCommand("service postfix stop");
-        executeCommand("service dovecot stop");
-        executeCommand("service rspamd stop");
-        executeCommand("service clamav_clamd stop 2>/dev/null || service clamav-clamd stop");
-        executeCommand("service clamav_freshclam stop 2>/dev/null || service clamav-freshclam stop");
-
-        // Remove configurations
-        System.out.println(ANSI_YELLOW + "Removing configurations..." + ANSI_RESET);
-        executeCommand("rm -rf /usr/local/etc/postfix/* /var/spool/postfix/*");
-        executeCommand("rm -rf /usr/local/etc/dovecot/*");
-        executeCommand("rm -rf /usr/local/etc/rspamd/*");
-
-        // Reset database
-        boolean databaseReset = resetDatabase();
-
-        // Reset service status in SQLite
-        dbManager.resetAllServices();
-
-        if (databaseReset) {
-            System.out.println(ANSI_GREEN + "Full reset completed!" + ANSI_RESET);
-            System.out.println(ANSI_YELLOW + "You can now reinstall services from the menu." + ANSI_RESET);
-        } else {
-            System.out.println(ANSI_RED + "Reset NOT complete: services stopped and configurations removed, "
-                    + "but the panel database was not reset (see above)." + ANSI_RESET);
-        }
-
-        waitForEnter();
-    }
-
-    private static void executeCommand(String command) {
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("sh", "-c", command);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.inheritIO();
-            Process p = pb.start();
-            p.waitFor();
-        } catch (Exception e) {
-            System.out.println(ANSI_YELLOW + "[WARNING] Command failed: " + command + ANSI_RESET);
-        }
-    }
-
-    /**
-     * java -jar daemoxcp-mail.jar --create-admin <name> <email>: the first administrator,
-     * superadmin, without a password. Only if there is no active one: the others are added
-     * from the Administrators page, and whoever lost access uses --access-code. Prints a one-time
-     * access code, because the server's email might not go out yet (DNS still to do).
-     * Expects mailDatabase already connected; returns the process exit code.
-     */
-    public static int createFirstAdmin(String username, String email, java.io.PrintStream out, java.io.PrintStream err) {
-        if (!org.daemoxcp.mail.webserver.SecurityUtils.isValidUsername(username)) {
-            err.println(org.daemoxcp.mail.i18n.I18n.tr("console.admin.badName"));
-            return 2;
-        }
-        if (!org.daemoxcp.mail.security.LoginCodes.validEmail(email)) {
-            err.println(org.daemoxcp.mail.i18n.I18n.tr("console.admin.badEmail"));
-            return 2;
-        }
-        try {
-            mailDatabase.createSchema();
-            org.daemoxcp.mail.security.AuthStore.migrate();
-        } catch (Exception e) {
-            err.println(org.daemoxcp.mail.i18n.I18n.tr("console.admin.tablesFailed", java.util.Map.of("e", String.valueOf(e.getMessage()))));
-            return 2;
-        }
-        if (mailDatabase.hasAdminUser()) {
-            err.println(org.daemoxcp.mail.i18n.I18n.tr("console.admin.exists"));
-            return 2;
-        }
-        org.daemoxcp.mail.security.AuthStore.Created created =
-                org.daemoxcp.mail.security.AuthStore.createAdmin(username, email, "superadmin");
-        if (created.result() != org.daemoxcp.mail.security.AuthStore.CreateResult.CREATED) {
-            err.println(switch (created.result()) {
-                case NAME_TAKEN -> org.daemoxcp.mail.i18n.I18n.tr("console.admin.nameTaken");
-                case EMAIL_TAKEN -> org.daemoxcp.mail.i18n.I18n.tr("console.admin.emailTaken");
-                default -> org.daemoxcp.mail.i18n.I18n.tr("console.admin.notCreated");
-            });
-            return 2;
-        }
-        // The mail server name, written by the installation from the menu, in the settings too.
-        String hostname = dbManager != null ? dbManager.getMailHostname() : null;
-        if (hostname != null && hostname.trim().contains(".") && mailDatabase.getSetting("mail_hostname", "").isEmpty())
-            mailDatabase.setSetting("mail_hostname", hostname.trim().toLowerCase(java.util.Locale.ROOT));
-        org.daemoxcp.mail.security.AuthStore.Admin admin =
-                org.daemoxcp.mail.security.AuthStore.adminById(created.id()).orElseThrow();
-        String code = org.daemoxcp.mail.security.LoginCodes.issueConsoleCode(admin);
-        out.println(org.daemoxcp.mail.i18n.I18n.tr("console.admin.created", java.util.Map.of("name", username, "email", email)));
-        out.println(org.daemoxcp.mail.i18n.I18n.tr("console.code.line", java.util.Map.of("name", username, "code", code.substring(0, 4) + " " + code.substring(4))));
-        out.println(org.daemoxcp.mail.i18n.I18n.tr("console.code.useFirst", java.util.Map.of("link", org.daemoxcp.mail.i18n.I18n.tr("login.consoleLink"))));
-        return 0;
     }
 
     /**
@@ -1761,7 +714,7 @@ public class Main {
     public static synchronized void refreshSetupState() {
         if (!setupRequired || !mysqlAvailable || mailDatabase == null || !mailDatabase.hasAdminUser()) return;
         // The web part migrates nothing: the access tables are set up by the root, the only one that writes them (A).
-        if (webPart) {
+        if (WebPartMain.webPart) {
             setupRequired = false;
             return;
         }
@@ -1816,17 +769,7 @@ public class Main {
         useConsoleLanguage(org.daemoxcp.mail.i18n.ConsoleLanguage.choose(flag, terminal, null, panel));
     }
 
-    /**
-     * A command for an administrator (--access-code name) speaks the language they chose in the panel, if there is one
-     * and if --lang or the terminal have not already given one: the code is for them.
-     */
-    static void useAdminLanguage(String username) {
-        if (consoleLanguageAsked || username == null || mailDatabase == null) return;
-        String own = mailDatabase.getAdminLanguage(username);
-        if (own != null) useConsoleLanguage(org.daemoxcp.mail.i18n.ConsoleLanguage.choose(null, null, own, consoleLanguage));
-    }
-
-    private static void useConsoleLanguage(String lang) {
+    static void useConsoleLanguage(String lang) {
         consoleLanguage = lang;
         org.daemoxcp.mail.i18n.I18n.setProcessLanguage(consoleLanguage);
         // The buttons of Lanterna's windows too (OK, Cancel, Yes, No): it picks them from the default language.
@@ -1854,345 +797,5 @@ public class Main {
         db.setPort(Integer.parseInt(result.getString("mysql_port")));
         db.setDatabase(result.getString("mysql_database"));
         return db;
-    }
-
-    /** The outcome of a console command: the text to show and whether it succeeded. */
-    record ConsoleResult(boolean ok, String text) {}
-
-    /**
-     * A one-time access code for an active administrator (the one with the given name, or the only one).
-     * Expects mailDatabase already connected.
-     */
-    static ConsoleResult accessCode(String username) {
-        try {
-            // The schema first, like --create-admin (finding 248): on a freshly installed server the access
-            // tables are not there yet.
-            mailDatabase.createSchema();
-            org.daemoxcp.mail.security.AuthStore.migrate();
-        } catch (Exception e) {
-            return new ConsoleResult(false, org.daemoxcp.mail.i18n.I18n.tr("console.code.tablesFailed", java.util.Map.of("e", String.valueOf(e.getMessage()))));
-        }
-        java.util.List<org.daemoxcp.mail.security.AuthStore.Admin> admins = org.daemoxcp.mail.security.AuthStore.admins().stream()
-                .filter(org.daemoxcp.mail.security.AuthStore.Admin::active).toList();
-        java.util.Optional<org.daemoxcp.mail.security.AuthStore.Admin> admin = username != null
-                ? org.daemoxcp.mail.security.AuthStore.adminByUsername(username)
-                : admins.size() == 1 ? java.util.Optional.of(admins.get(0)) : java.util.Optional.empty();
-        if (admin.isEmpty()) {
-            return new ConsoleResult(false, username != null ? org.daemoxcp.mail.i18n.I18n.tr("console.code.noSuchAdmin", java.util.Map.of("name", username))
-                    : admins.isEmpty() ? org.daemoxcp.mail.i18n.I18n.tr("console.code.noAdmin", java.util.Map.of("cmd", "--create-admin <name> <email>"))
-                    : org.daemoxcp.mail.i18n.I18n.tr("console.code.whichAdmin", java.util.Map.of("cmd", "--access-code <name>", "names", String.join(", ", admins.stream().map(org.daemoxcp.mail.security.AuthStore.Admin::username).toList()))));
-        }
-        String code = org.daemoxcp.mail.security.LoginCodes.issueConsoleCode(admin.get());
-        return new ConsoleResult(true, org.daemoxcp.mail.i18n.I18n.tr("console.code.line", java.util.Map.of("name", admin.get().username(), "code", code.substring(0, 4) + " " + code.substring(4))) + "\n"
-                + org.daemoxcp.mail.i18n.I18n.tr("console.code.use", java.util.Map.of("link", org.daemoxcp.mail.i18n.I18n.tr("login.consoleLink"))));
-    }
-
-    /**
-     * From the terminal menu: the emergency access code, for when passkeys and email are not
-     * enough. If there is no administrator yet, the first one is created here.
-     */
-    private static void emergencyAccess(MultiWindowTextGUI gui) {
-        String title = org.daemoxcp.mail.i18n.I18n.tr("console.menu.code");
-        String notConnected = connectFromConfig();
-        if (notConnected != null) {
-            message(gui, title, notConnected);
-            return;
-        }
-        try {
-            mailDatabase.createSchema();   // finding 248, like --create-admin
-            org.daemoxcp.mail.security.AuthStore.migrate();
-        } catch (Exception e) {
-            message(gui, title, org.daemoxcp.mail.i18n.I18n.tr("console.code.tablesFailed", java.util.Map.of("e", String.valueOf(e.getMessage()))));
-            return;
-        }
-        java.util.List<String> names = org.daemoxcp.mail.security.AuthStore.admins().stream()
-                .filter(org.daemoxcp.mail.security.AuthStore.Admin::active)
-                .map(org.daemoxcp.mail.security.AuthStore.Admin::username).toList();
-        if (names.isEmpty()) {
-            String name = showTextInputDialog(gui, org.daemoxcp.mail.i18n.I18n.tr("console.admin.firstTitle"),
-                    org.daemoxcp.mail.i18n.I18n.tr("console.admin.askName"));
-            if (name == null || name.isBlank()) return;
-            String email = showTextInputDialog(gui, org.daemoxcp.mail.i18n.I18n.tr("console.admin.firstTitle"), org.daemoxcp.mail.i18n.I18n.tr("console.admin.askEmail"));
-            if (email == null || email.isBlank()) return;
-            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-            java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
-            int rc = createFirstAdmin(name.trim(), email.trim(), new java.io.PrintStream(out, true, java.nio.charset.StandardCharsets.UTF_8),
-                    new java.io.PrintStream(err, true, java.nio.charset.StandardCharsets.UTF_8));
-            message(gui, org.daemoxcp.mail.i18n.I18n.tr("console.admin.firstTitle"), (rc == 0 ? out : err).toString(java.nio.charset.StandardCharsets.UTF_8).trim());
-            return;
-        }
-        String chosen = names.size() == 1 ? names.get(0)
-                : new com.googlecode.lanterna.gui2.dialogs.ListSelectDialogBuilder<String>()
-                        .setTitle(title).setDescription(org.daemoxcp.mail.i18n.I18n.tr("console.code.whichTitle"))
-                        .addListItems(names.toArray(new String[0])).build().showDialog(gui);
-        if (chosen == null) return;
-        message(gui, title, accessCode(chosen).text());
-    }
-
-    private static void message(MultiWindowTextGUI gui, String title, String text) {
-        new com.googlecode.lanterna.gui2.dialogs.MessageDialogBuilder().setTitle(title).setText(text)
-                .addButton(MessageDialogButton.OK).build().showDialog(gui);
-    }
-
-    /**
-     * java -jar daemoxcp-mail.jar --access-code [name]: a one-time eight-digit code
-     * to get in without email or passkey (first access, lost email). Only whoever has a
-     * shell on the server can generate it; it is valid for 15 minutes, once. Returns the process exit code.
-     */
-    static int printAccessCode(String username) {
-        String notConnected = connectFromConfig();
-        if (notConnected != null) {
-            System.err.println(notConnected);
-            return 2;
-        }
-        useAdminLanguage(username);
-        ConsoleResult r = accessCode(username);
-        (r.ok() ? System.out : System.err).println(r.text());
-        return r.ok() ? 0 : 2;
-    }
-
-    /**
-     * --ip-family: IPv4, IPv6, both, or mail over IPv6 outbound only (ipv6out), from the console, like the Settings
-     * tab but without warnings to confirm: it is the road for whoever chose a single family and from there can no
-     * longer reach the panel. The same checks (address and route in the family that remains) and the same return
-     * to how it was if a service does not hold.
-     * As root: rewrites the Postfix, Dovecot and nginx configurations and reloads pf.
-     */
-    /**
-     * --empty-folders: the emergency emptying of Junk and/or Trash, of all mailboxes (all) or of the given
-     * ones, right now (EmergencyEmpty). Only as root and from a terminal: shows how many messages it removes and
-     * asks to type that number. The everyday emptying is automatic, mailbox by mailbox, from the panel or from
-     * the webmail.
-     */
-    static int emptyFolders(String[] rest) {
-        String usage = org.daemoxcp.mail.i18n.I18n.tr("console.usage", java.util.Map.of("cmd",
-                "java -jar daemoxcp-mail.jar --empty-folders junk|trash|both all|<mailbox>..."));
-        java.util.List<String> folders = rest.length < 2 ? null : org.daemoxcp.mail.system.EmergencyEmpty.folders(rest[0]);
-        if (folders == null) {
-            System.err.println(usage);
-            return 2;
-        }
-        if (!"root".equals(System.getProperty("user.name"))) {
-            System.err.println(org.daemoxcp.mail.i18n.I18n.tr("console.empty.asRoot"));
-            return 2;
-        }
-        // Since Java 22 System.console() exists even without a terminal: isTerminal() says whether someone is on
-        // the other side.
-        java.io.Console terminal = System.console();
-        if (terminal == null || !terminal.isTerminal()) {
-            System.err.println(org.daemoxcp.mail.i18n.I18n.tr("console.empty.terminal"));
-            return 2;
-        }
-        java.util.logging.Logger rootLogger = java.util.logging.Logger.getLogger("");
-        rootLogger.setLevel(java.util.logging.Level.WARNING);
-        for (java.util.logging.Handler h : rootLogger.getHandlers()) h.setLevel(java.util.logging.Level.WARNING);
-        String notConnected = connectFromConfig();
-        if (notConnected != null) {
-            System.err.println(notConnected);
-            return 2;
-        }
-        org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-        try {
-            java.util.List<String> mailboxes = new java.util.ArrayList<>();
-            java.util.List<org.daemoxcp.mail.database.MailDatabase.Mailbox> all = mailDatabase.getAllMailboxes();
-            java.util.Set<String> known = new java.util.HashSet<>();
-            for (org.daemoxcp.mail.database.MailDatabase.Mailbox m : all) if (m.active) known.add(m.email.toLowerCase(java.util.Locale.ROOT));
-            if (rest.length == 2 && rest[1].equals("all")) {
-                for (org.daemoxcp.mail.database.MailDatabase.Mailbox m : all) if (m.active) mailboxes.add(m.email.toLowerCase(java.util.Locale.ROOT));
-            } else {
-                for (int k = 1; k < rest.length; k++) {
-                    String mb = rest[k].trim().toLowerCase(java.util.Locale.ROOT);
-                    if (!known.contains(mb)) {
-                        System.err.println(org.daemoxcp.mail.i18n.I18n.tr("console.empty.unknown", java.util.Map.of("mailbox", mb)));
-                        return 2;
-                    }
-                    if (!mailboxes.contains(mb)) mailboxes.add(mb);
-                }
-            }
-            java.util.Map<String, java.util.Map<String, Integer>> plan = org.daemoxcp.mail.system.EmergencyEmpty.plan(mailboxes, folders,
-                    org.daemoxcp.mail.system.EmergencyEmpty::countWithDovecot);
-            int total = org.daemoxcp.mail.system.EmergencyEmpty.total(plan);
-            if (total == 0) {
-                System.out.println(org.daemoxcp.mail.i18n.I18n.tr("console.empty.nothing"));
-                return 0;
-            }
-            for (java.util.Map.Entry<String, java.util.Map<String, Integer>> e : plan.entrySet())
-                for (java.util.Map.Entry<String, Integer> f : e.getValue().entrySet())
-                    System.out.println("  " + e.getKey() + "  " + f.getKey() + ": " + f.getValue());
-            String answer = terminal.readLine("%s", org.daemoxcp.mail.i18n.I18n.tr("console.empty.confirm",
-                    java.util.Map.of("n", String.valueOf(total), "mailboxes", String.valueOf(plan.size()))) + " ");
-            if (answer == null || !answer.trim().equals(String.valueOf(total))) {
-                System.out.println(org.daemoxcp.mail.i18n.I18n.tr("console.empty.cancelled"));
-                return 1;
-            }
-            org.daemoxcp.mail.system.EmergencyEmpty.Result r = org.daemoxcp.mail.system.EmergencyEmpty.run(plan,
-                    org.daemoxcp.mail.system.EmergencyEmpty::expungeWithDovecot);
-            mailDatabase.logAuditEvent("EMERGENCY_EMPTY", "127.0.0.1", String.join("+", folders) + " of " + plan.size()
-                    + " mailbox(es), " + total + " message(s), " + r.emptied() + " folder(s) emptied"
-                    + (r.failed().isEmpty() ? "" : ", failed: " + String.join(", ", r.failed())) + " (console)", "console");
-            System.out.println(org.daemoxcp.mail.i18n.I18n.tr("console.empty.done", java.util.Map.of("folders", String.valueOf(r.emptied()))));
-            for (String f : r.failed()) System.out.println("  " + org.daemoxcp.mail.i18n.I18n.tr("console.empty.failed", java.util.Map.of("what", f)));
-            return r.failed().isEmpty() ? 0 : 1;
-        } catch (java.sql.SQLException e) {
-            System.err.println(org.daemoxcp.mail.i18n.I18n.tr("console.empty.noMailboxes"));
-            return 1;
-        } finally {
-            org.daemoxcp.mail.i18n.I18n.clearCurrent();
-        }
-    }
-
-    static int setIpFamily(String value) {
-        org.daemoxcp.mail.system.IpFamily.Family f = org.daemoxcp.mail.system.IpFamily.Family.of(value);
-        if (f == null) {
-            System.err.println(org.daemoxcp.mail.i18n.I18n.tr("console.usage", java.util.Map.of("cmd", "java -jar daemoxcp-mail.jar --ip-family both|ipv4|ipv6|ipv6out")));
-            return 2;
-        }
-        if (!"root".equals(System.getProperty("user.name"))) {
-            System.err.println(org.daemoxcp.mail.i18n.I18n.tr("console.ipf.asRoot"));
-            return 2;
-        }
-        // In the console the INFO lines of the services touched are noise: warnings and errors remain, and the
-        // outcome below.
-        java.util.logging.Logger rootLogger = java.util.logging.Logger.getLogger("");
-        rootLogger.setLevel(java.util.logging.Level.WARNING);
-        for (java.util.logging.Handler h : rootLogger.getHandlers()) h.setLevel(java.util.logging.Level.WARNING);
-        String notConnected = connectFromConfig();
-        if (notConnected != null) {
-            System.err.println(notConnected);
-            return 2;
-        }
-        org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-        try {
-            org.daemoxcp.mail.system.IpFamily.Outcome o = org.daemoxcp.mail.system.IpFamily.choose(f, true, null);
-            if (!o.done()) {
-                System.err.println(o.error());
-                return 1;
-            }
-            mailDatabase.logAuditEvent("IP_FAMILY_CHANGED", "127.0.0.1", f.key + " (console)", "console");
-            // The panel's firewall (lists, countries) follows the choice: its first rule refuses the closed family.
-            org.daemoxcp.mail.security.PfFirewallManager.ApplyResult fw = org.daemoxcp.mail.security.PfFirewallManager.reapplySaved();
-            if (fw != null && !fw.success) System.out.println("  " + org.daemoxcp.mail.i18n.I18n.tr("console.ipf.fwNotReloaded", java.util.Map.of("e", String.valueOf(fw.message))));
-            System.out.println(switch (f) {
-                case BOTH -> org.daemoxcp.mail.i18n.I18n.tr("console.ipf.doneBoth");
-                case IPV4 -> org.daemoxcp.mail.i18n.I18n.tr("console.ipf.doneV4");
-                case IPV6 -> org.daemoxcp.mail.i18n.I18n.tr("console.ipf.doneV6");
-                case IPV6_OUT -> org.daemoxcp.mail.i18n.I18n.tr("console.ipf.doneOut6");
-            });
-            for (String w : o.warnings()) System.out.println("  " + w);
-            return 0;
-        } finally {
-            org.daemoxcp.mail.i18n.I18n.clearCurrent();
-        }
-    }
-
-    /**
-     * The panel's port only from Cloudflare, off or on again from the server's terminal (26/11/2026, as in DaemoxCP
-     * Web): to get into the panel when Cloudflare is in the way (a name that changed, a proxy that is down), set things
-     * right from the panel, then turn it on again. As root, from the panel's folder, with the service running or not:
-     * pf is written again at once. With MySQL down only the choice is saved, and the panel writes pf when it starts.
-     *   java -jar daemoxcp-mail.jar --panel-port everyone|cloudflare
-     * Exit: 0 done, 64 usage, 77 not root, 2 not saved, 3 saved but pf does not have it.
-     */
-    static int setPanelPort(String value) {
-        boolean everyone = org.daemoxcp.mail.security.PfPolicy.EVERYONE.equals(value);
-        if (!everyone && !org.daemoxcp.mail.security.PfPolicy.CLOUDFLARE.equals(value)) {
-            System.err.println(org.daemoxcp.mail.i18n.I18n.tr("console.panelPort.usage"));
-            return 64;
-        }
-        if (!"root".equals(System.getProperty("user.name"))) {
-            System.err.println(org.daemoxcp.mail.i18n.I18n.tr("console.panelPort.root"));
-            return 77;
-        }
-        java.util.logging.Logger rootLogger = java.util.logging.Logger.getLogger("");
-        rootLogger.setLevel(java.util.logging.Level.WARNING);
-        for (java.util.logging.Handler h : rootLogger.getHandlers()) h.setLevel(java.util.logging.Level.WARNING);
-        String notConnected = connectFromConfig();
-        org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-        try {
-            if (notConnected != null) {
-                String error = org.daemoxcp.mail.security.PfPolicy.saveFrom(value);
-                if (error != null) {
-                    System.err.println(error);
-                    return 2;
-                }
-                System.err.println(notConnected);
-                System.out.println(org.daemoxcp.mail.i18n.I18n.tr("console.panelPort.savedOnly"));
-                return 3;
-            }
-            org.json.JSONObject r = org.daemoxcp.mail.security.PfPolicy.setPanelFrom(value);
-            if (!r.optBoolean("success")) {
-                System.err.println(r.optString("error"));
-                return 2;
-            }
-            mailDatabase.logAuditEvent("PANEL_PORT_FROM", "127.0.0.1", value + " (console)", "console");
-            java.util.Map<String, String> v = java.util.Map.of("port", String.valueOf(r.optInt("port")), "name", r.optString("name"));
-            String key = everyone ? (r.optBoolean("cloudflareOnly") ? "console.panelPort.notWritten" : "console.panelPort.everyone")
-                    : r.optBoolean("cloudflareOnly") ? "console.panelPort.cloudflare"
-                    : !r.optBoolean("resolved", true) ? "console.panelPort.unresolved"
-                : !r.optBoolean("viaCloudflare") ? "console.panelPort.notViaCloudflare" : "console.panelPort.notWritten";
-            System.out.println(org.daemoxcp.mail.i18n.I18n.tr(key, v));
-            return key.endsWith("notWritten") ? 3 : 0;
-        } finally {
-            org.daemoxcp.mail.i18n.I18n.clearCurrent();
-        }
-    }
-
-    /**
-     * --addresses: the server's addresses from the console, the way out for whoever can no longer reach the
-     * panel after a step of the guide (ServerAddresses). show displays them; ipv6-off removes the IPv6 added by
-     * the panel and puts back the previous rc.conf lines; ipv4-dhcp takes IPv4 back with DHCP. The same checks
-     * and the same return to how it was as the page. As root: ifconfig, route and rc.conf. SSH is not touched.
-     */
-    static int addresses(String value) {
-        if (value == null || !java.util.List.of("show", "ipv6-off", "ipv4-dhcp").contains(value)) {
-            System.err.println(org.daemoxcp.mail.i18n.I18n.tr("console.usage", java.util.Map.of("cmd", "java -jar daemoxcp-mail.jar --addresses show|ipv6-off|ipv4-dhcp")));
-            return 2;
-        }
-        if (!"root".equals(System.getProperty("user.name"))) {
-            System.err.println(org.daemoxcp.mail.i18n.I18n.tr("console.addr.asRoot"));
-            return 2;
-        }
-        java.util.logging.Logger rootLogger = java.util.logging.Logger.getLogger("");
-        rootLogger.setLevel(java.util.logging.Level.WARNING);
-        for (java.util.logging.Handler h : rootLogger.getHandlers()) h.setLevel(java.util.logging.Level.WARNING);
-        String notConnected = connectFromConfig();
-        if (notConnected != null) {
-            System.err.println(notConnected);
-            return 2;
-        }
-        org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-        try {
-            if ("show".equals(value)) {
-                org.daemoxcp.mail.system.ServerAddresses.State s = org.daemoxcp.mail.system.ServerAddresses.read();
-                System.out.println(org.daemoxcp.mail.i18n.I18n.tr("console.addr.iface", java.util.Map.of("name", s.iface() == null ? org.daemoxcp.mail.i18n.I18n.tr("console.addr.noIface") : s.iface())));
-                System.out.println("IPv4: " + (s.v4().addresses().isEmpty() ? org.daemoxcp.mail.i18n.I18n.tr("console.addr.noV4") : String.join(", ", s.v4().addresses()))
-                        + (s.v4().route() ? org.daemoxcp.mail.i18n.I18n.tr("console.addr.route", java.util.Map.of("gw", String.valueOf(s.v4().gateway()))) : org.daemoxcp.mail.i18n.I18n.tr("console.addr.noRoute"))
-                        + (s.v4().present() ? (org.daemoxcp.mail.system.ServerAddresses.goesOut("ipv4") ? org.daemoxcp.mail.i18n.I18n.tr("console.addr.out") : org.daemoxcp.mail.i18n.I18n.tr("console.addr.noOut")) : ""));
-                System.out.println("IPv6: " + (s.v6().addresses().isEmpty() ? org.daemoxcp.mail.i18n.I18n.tr("console.addr.noV6") : String.join(", ", s.v6().addresses()))
-                        + (s.v6().route() ? org.daemoxcp.mail.i18n.I18n.tr("console.addr.route", java.util.Map.of("gw", String.valueOf(s.v6().gateway()))) : org.daemoxcp.mail.i18n.I18n.tr("console.addr.noRoute"))
-                        + (!s.v6().addresses().isEmpty() && s.v6().route() ? (org.daemoxcp.mail.system.ServerAddresses.goesOut("ipv6") ? org.daemoxcp.mail.i18n.I18n.tr("console.addr.out") : org.daemoxcp.mail.i18n.I18n.tr("console.addr.noOut")) : ""));
-                System.out.println(org.daemoxcp.mail.i18n.I18n.tr("console.addr.mail", java.util.Map.of("family", org.daemoxcp.mail.system.IpFamily.effective().key)));
-                return 0;
-            }
-            org.daemoxcp.mail.system.ServerAddresses.Result r = "ipv6-off".equals(value)
-                    ? org.daemoxcp.mail.system.ServerAddresses.removeIpv6()
-                    : org.daemoxcp.mail.system.ServerAddresses.addIpv4();
-            String event = "ipv6-off".equals(value) ? "SERVER_ADDRESSES_REMOVE_IPV6" : "SERVER_ADDRESSES_ADD_IPV4";
-            mailDatabase.logAuditEvent(r.ok() ? event : event + "_FAILED", "127.0.0.1", r.journal() + " (console)", "console");
-            (r.ok() ? System.out : System.err).println(org.daemoxcp.mail.i18n.I18n.tr(r.message()));
-            if (!r.journal().isEmpty()) System.out.println(org.daemoxcp.mail.i18n.I18n.tr("console.addr.log", java.util.Map.of("path", "/var/db/daemoxcp-mail/jobs/" + r.journal())));
-            return r.ok() ? 0 : 1;
-        } finally {
-            org.daemoxcp.mail.i18n.I18n.clearCurrent();
-        }
-    }
-
-    /** At startup: if no administrator can get in, how to do it. */
-    static void warnIfNoLogin() {
-        boolean someoneCanLogIn = org.daemoxcp.mail.security.AuthStore.admins().stream().anyMatch(a -> a.active()
-                && (a.hasEmail() || !org.daemoxcp.mail.security.AuthStore.passkeysOf(a.id()).isEmpty()));
-        if (!someoneCanLogIn)
-            System.out.println(ANSI_YELLOW + "No administrator has a login email or a passkey yet. Get a one-time code with:\n"
-                    + "  java -jar daemoxcp-mail.jar --access-code" + ANSI_RESET);
     }
 }

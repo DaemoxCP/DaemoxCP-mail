@@ -2,9 +2,9 @@
 
 13 December 2026. **Status: chosen by the owner on 13/12 ("Mail classes first", before DaemoxCP Web's first release);
 stage 1 done (section 4): `UpdateManager` by what each part does; stage 2 done (section 5): `SSLMailServer`'s
-handlers by area; stage 3 done (section 6): the pages out of `PanelContent`.** Internal work: nothing changes in what
-the panel does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11 (its
-CLASS-SPLIT.md); its tools come with it.
+handlers by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 under way (section 7): 4a
+`Main` by part.** Internal work: nothing changes in what the panel does, on the pages or on the server. DaemoxCP
+Web did the same between 27/11 and 30/11 (its CLASS-SPLIT.md); its tools come with it.
 
 ## In short
 
@@ -352,3 +352,71 @@ own:
 - the tests as they were: `UpdaterRobustnessE2ETest` and `InstallScriptDriftTest` red;
 - the tests as they are: all green, `InstallScriptDriftTest` naming the way back the panel removed, and at the end no
   boot environment of theirs left.
+
+## 7. Stage 4 in detail: the others above 1,000 lines
+
+One class at a time, each only where a seam is already there, each in a PR of its own, as DaemoxCP Web did (its
+CLASS-SPLIT.md, stage 4).
+
+### 4a (14/12): `Main` by part
+
+**First, what nothing calls.** Six private methods of `Main` had no caller in the code, the tests or the tools:
+`setupMySQLDatabase`, `resetMySQLDatabase`, `resetDatabase`, `fullReset`, `executeCommand`, `getJarDirectory`, 153
+lines. `fullReset` emptied the configuration of Postfix, Dovecot and Rspamd with `rm -rf`: code that dangerous should
+not wait for someone to wire it again. They go, in a commit of their own.
+
+**The split.** Spec `tools/splits/2026-12-14-main.txt`, JavaSplit's mode members, run on the VM. `Main` goes from
+2,045 lines to 796 and keeps what every part shares: the databases, the sessions, MySQL's and the setup's flags, the
+console's language, the scripts the menu runs and their dialogs, `main()` with its menu, the connection from the
+configuration, and its static initializer (the launch mechanism of every command, set before anything else). Out of
+it, in `org.daemoxcp.mail`:
+- `ServerInstallation` (535): the installation from the menu and from a full reinstallation (`ReinstallJob`), what
+  the menu says when the last one did not finish, and the way back to the server as it was before it;
+- `RootPartStart` (267): the start as the service, in the root part;
+- `WebPartMain` (110): the web part's process (`--web-part`);
+- `ConsoleCommands` (411): what the terminal does without the web (the first administrator, the one-time access code,
+  the emergency emptying, the address family, the panel's port, the server's addresses).
+
+The tool's check: it compiles; 54 of 54 members where the spec says, with the same text and names; nothing else in
+`Main` and its groups; `ReinstallJob` and `LoginSecurityTest` the same apart from the class's name; the other 511
+files the same. One check was red, as it should be: two tests looked for `installOnTurn` on `Main` by its name,
+through reflection (`InstallWayBackTest`, `PendingDbPasswordE2ETest`); they follow it by hand.
+
+The static initializer stays in `Main` and runs when `Main` is first used. Every process of the panel starts in
+`Main.main`, so the moved code always runs after it. A test that called a moved member without touching `Main` would
+launch its commands with the JDK's default mechanism, which matters only if the JDK is updated while it runs.
+
+**The tests that read `Main` follow the parts:**
+- `CleanInstallFindingsTest` took the text before "installed successfully" in `Main.java`; with the text gone it would
+  have read nothing. It reads `ServerInstallation`, and fails if it does not find the end of the installation.
+- `MailboxCleanupTest` reads the emergency emptying in `ConsoleCommands`.
+- `FixedTextsTest` reads the console's texts in `Main` and the four classes, which keep `Main`'s leave to show the
+  administrator a raw detail, and fails if one of them is not there.
+
+**Found on the way: the rehearsal's driver.** `tools/rehearsal/src/org/daemoxcp/mail/RehearsalCurrentSetup.java` is
+compiled only on the day of a rehearsal. Stage 1 had moved what it called (`UpdateManager.panelRcScript`, now
+`PanelBootStart`), and stage 4a moved `Main.createFirstAdmin`; JavaSplit's check compiles `src` and `tests`, not
+`tools`, and saw neither. Both calls follow, and `RehearsalSourcesTest` compiles the drivers of this panel against
+the jar; it first makes sure a driver calling what is gone does not compile.
+
+**Faults planted**, each where only a test that follows the split sees it, each red naming its place:
+- the emergency emptying takes the wrong number typed back, in `ConsoleCommands` (`MailboxCleanupTest`);
+- pf closed before MySQL is moved to 127.0.0.1, in `ServerInstallation` (`CleanInstallFindingsTest`);
+- a window's title written in the code, in `ConsoleCommands` and in `ServerInstallation` (`FixedTextsTest`, both
+  named);
+- the rehearsal's driver calling `UpdateManager.panelRcScript` again (`RehearsalSourcesTest`);
+- `InstallWayBackTest` looking for `installOnTurn` on `Main`, as it did: `NoSuchMethodException`, 4 checks red.
+
+**Tests** (14/12), on a VM put back to the clean copy, the panel installed from the README with the 4a jar:
+- the menu, step by step (time zone, the panel's and Roundcube's settings, the installation, the first administrator,
+  the start): all OK, no error line in the installation's log; start at boot from Diagnostics, then a real restart:
+  the panel came back on its own, its two parts with their users, every service up within a minute;
+- the whole suite: 213 passed, none red; the 15 not started are the same as stage 2's on a fresh VM; the secret files
+  the same by hash before and after, the way backs those of the installation;
+- the pages byte for byte the same as stage 3's (95 files); `check-pages.sh` "ALL 75 PAGES AND SCRIPT FILES HAVE VALID
+  JAVASCRIPT", the 15 simulated browser tests green, the 25 live ones green;
+- the terminal's commands, the jar before the split and the one after on the VM with the same 18 arguments (usage,
+  wrong values, `--addresses show`, a second first administrator, an emptying without a terminal, an access code): the
+  same output and exit code for all 18;
+- `check_api`, `check_lang` and `check_response` the same as before; `check_dom` the same apart from the number of
+  files it reads (379, the four new ones).

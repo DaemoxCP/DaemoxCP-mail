@@ -98,7 +98,7 @@ public final class ReinstallJob {
                 I18n.clearCurrent();
                 // The script of the running jar, as Main --reinstall does (InstallScripts, finding 169).
                 new org.daemoxcp.mail.scripts.FullMailServerScript().write_file();
-                return org.daemoxcp.mail.Main.runInstallation(host);
+                return org.daemoxcp.mail.ServerInstallation.runInstallation(host);
             }
             Run r;
             try {

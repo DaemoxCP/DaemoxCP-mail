@@ -129,7 +129,7 @@ public class SqliteSharedTest {
             }
             case "menu-writes" -> {
                 String tag = a[1];
-                // What the full reinstallation writes (Main.installOnTurn), plus the menu's
+                // What the full reinstallation writes (ServerInstallation.installOnTurn), plus the menu's
                 // configuration pages.
                 List<String> bad = new ArrayList<>();
                 if (!db.setMailHostname("mail-" + tag + ".e2e.test")) bad.add("setMailHostname");
