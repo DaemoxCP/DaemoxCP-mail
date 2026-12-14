@@ -97,7 +97,7 @@ public class FixedTextsTest {
     static final Set<String> TECHNICAL_SCRIPT_TEXT = Set.of(
             "OVH:  Manager   Server   IP", "use_secure_urls in Roundcube:", "service daemoxcp_mail rcvar:\\n",
             "fail2ban-client status", "$ fail2ban-client get", "freebsd-update -r", "-RELEASE upgrade",
-            "Cloudflare IPv4", "Cloudflare IPv6", "(prefers-color-scheme: dark)", "(min-width: 992px)", "Courier New",
+            "Cloudflare IPv4", "Cloudflare IPv6", "(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)", "(min-width: 992px)", "Courier New",
             "SASL.*authentication failed", "dovecot.*auth failed", "\\\\[daemoxcp-mail-auth\\\\] (Found|Ban)",
             "fail2ban.*(Ban |Found )",
             "SSL_accept error|TLS library problem|lost connection after (STARTTLS|EHLO)|http request",
