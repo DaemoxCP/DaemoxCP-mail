@@ -6,7 +6,7 @@
 // the hidden sections, is read by PageHeadingsTest). On 14/12/2026 no page had an h1 (the title was an h2) and most went
 // from h2 to h5 or h6 (the cards' titles); the dialogs' titles were h5. Also checked, page by page: the tab's
 // title says which page it is (each different), <html lang> is the language shown, and the first thing the keyboard
-// reaches is the link that skips to the content.
+// reaches is the link that skips to the content. On /dns the first domain is chosen, so that its records are drawn.
 //
 // ONLY on the test machine. Usage:
 //   HOST=<panel name> CHROMIUM=<chrome binary> REMOTE=root@<test machine> REMOTE_KEY=<ssh key> \
@@ -54,6 +54,19 @@ function skips(list, start) {
             await page.goto(BASE + path);
             await page.waitForLoadState('networkidle').catch(() => {});
             await page.waitForTimeout(1500);
+            if (path === '/dns') {
+                // The records (their summary, one section per record, the explanations) are drawn only once a domain
+                // is chosen: the first one is, as a person would.
+                const domain = await page.evaluate(() => (([...document.querySelectorAll('#domainSelect option')]
+                    .find(o => o.dataset.id) || {}).value || ''));
+                if (domain) {
+                    await page.selectOption('#domainSelect', domain);
+                    await page.waitForFunction(() => document.querySelectorAll('#dnsRecordsContainer .dns-record').length >= 3, null, { timeout: 30000 }).catch(() => {});
+                    await page.waitForTimeout(1000);
+                }
+                check('/dns: a domain chosen and its records drawn (' + domain + ')',
+                    !!domain && await page.evaluate(() => document.querySelectorAll('#dnsRecordsContainer .dns-record').length >= 3));
+            }
             const r = await page.evaluate(() => {
                 const text = el => el.textContent.replace(/\s+/g, ' ').trim().slice(0, 40);
                 const all = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')];
