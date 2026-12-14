@@ -196,7 +196,9 @@ c=$(post "/api/mailbox-password" "{\"id\":$MID}" "$CSRF"); B=$(cat /var/tmp/sep-
 check "  confirmed: the password comes back from the vault, read by the root part ($c)" "$(has "$B" "Sep-Test-Password-2026x")"
 c=$(post "/api/mailboxes" "{\"action\":\"reveal_password\",\"id\":$MID}" "$CSRF"); B=$(cat /var/tmp/sep-body)
 check "  the web part has no reveal of its own any more ($c $(printf '%s' "$B" | cut -c1-80))" "$(is "$(has "$B" "Sep-Test-Password-2026x")" 1)"
-c=$(post "/api/webmail" "{\"mailbox_id\":$MID}" "$CSRF"); check "POST /api/webmail, the webmail's sign-in token that nothing read (until 14/12/2026): gone ($c)" "$(is "$c" 404)"
+# The webmail's sign-in token that nothing read (until 14/12/2026): the panel answers it as a path it never had.
+c=$(post "/api/webmail" "{\"mailbox_id\":$MID}" "$CSRF"); n=$(post "/api/no-such-route" "{\"mailbox_id\":$MID}" "$CSRF")
+check "POST /api/webmail: gone, answered as a path that never existed ($c, $n)" "$([ "$c" = "$n" ] && [ "$c" != 200 ]; echo $?)"
 # The webmail's two routes: the web part checks who calls (loopback and the webmail's key), the root serves them.
 # The key as Roundcube sends it: base64url without padding.
 WKEY=$(sed -n 's/^webmail_key=//p' $E/panel-secrets.properties | sed 's/\\//g' | tr '+/' '-_' | tr -d '=')
