@@ -1,0 +1,210 @@
+// The Security page's Fail2ban, end to end on the FreeBSD test machine: the panel's own API called from the signed-in
+// page, through the page's fetch (its CSRF token, its recent confirmation), and every answer compared with what
+// fail2ban-client and pf say on the machine. Here only the browser runs; the panel is the test machine's own, through
+// an ssh tunnel. No live test opened this page before CLASS-SPLIT.md stage 4b moved most of Fail2banManager into six
+// parts: each of them is reached here at least once.
+//
+//   1. The page loads with no script error; the status says fail2ban is installed and running.
+//   2. Each jail's state as the running fail2ban reports it (live_state_all, live_state): every active jail, with the
+//      numbers fail2ban-client gives.
+//   3. A jail's settings (get_jail_config) are fail2ban-client's; changed (max retry + 1) and put back
+//      (update_jail_config): fail2ban-client and the jail's file follow both times. The filter set to the one it has
+//      (set_jail_filter) changes nothing.
+//   4. An address never banned (add_jail_ignoreip, remove_jail_ignoreip), from a documentation range: fail2ban-client
+//      lists it, then no longer.
+//   5. A ban and an unban of a documentation address: fail2ban-client, pf's table and the comparison with pf have it,
+//      then not; banned again and unbanned from every jail.
+//   6. The checks: the filter tried on each jail's log (verify_filter), the address lookup (ip_info) and a wrong
+//      address refused, the Fail2ban health report (the watched logs, the bans applied in pf).
+//   7. The mail jails installed again (install_mail_jails): fail2ban running, the same jails.
+//   At the end the jails' settings, their never-banned lists and their files are the same as at the start, and neither
+//   the machine this test runs from nor the test's addresses are banned anywhere.
+//
+// It changes the test machine's fail2ban for a moment and puts every setting back. ONLY on the test machine. Usage:
+//   HOST=<panel name> CHROMIUM=<chrome binary> REMOTE=root@<test machine> REMOTE_KEY=<ssh key> \
+//     NODE_PATH=$(npm root -g) node tests/fail2ban-browser-test.js
+const { chromium } = require('playwright');
+const { spawn, execFileSync } = require('child_process');
+const net = require('net');
+
+const REMOTE = process.env.REMOTE, HOST = process.env.HOST;
+const SSH = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-i', process.env.REMOTE_KEY.replace(/^~/, process.env.HOME)];
+const PORT = 25000 + Math.floor(Math.random() * 1000);
+const BASE = 'https://' + HOST + ':' + PORT;
+const F2B = '/usr/local/bin/fail2ban-client';
+const FILES = '/usr/local/etc/fail2ban/jail.local /usr/local/etc/fail2ban/jail.d/*';
+// Documentation addresses (RFC 5737): nobody's, never routed. The one banned changes at every run: the recidive jail
+// bans an address banned three times in a day, and three runs of this test did (14/12/2026).
+const NEVER_BANNED = '192.0.2.77', BANNED = '192.0.2.' + (100 + Math.floor(Math.random() * 100));
+let failures = 0;
+function check(what, ok) { console.log((ok ? '  OK     ' : '  FAILED ') + what); if (!ok) failures++; }
+function remote(cmd) { return execFileSync('ssh', SSH.concat([REMOTE, cmd]), { encoding: 'utf8' }); }
+function code(out) { const m = out.match(/One-time access code for [^:]*: (\d{4} \d{4})/); return m ? m[1] : ''; }
+function portOpen(port) {
+    return new Promise(resolve => { const s = net.connect(port, '127.0.0.1', () => { s.destroy(); resolve(true); }); s.on('error', () => resolve(false)); });
+}
+function f2b(args) { return remote(F2B + ' ' + args + ' 2>&1').trim(); }
+// "|- a\n`- b" (fail2ban-client's lists) or "a b" (the status's banned list) -> [a, b]
+function listed(out) { return out.split('\n').map(l => l.replace(/^[|`]-\s*/, '').trim()).filter(l => /^[0-9a-f.:\/]+$/i.test(l)); }
+function bannedIn(jail) {
+    const line = f2b('status ' + jail).split('\n').find(l => /Banned IP list:/.test(l)) || '';
+    return line.replace(/.*Banned IP list:/, '').trim().split(/\s+/).filter(Boolean);
+}
+function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([...b].sort()); }
+
+(async () => {
+    const tunnel = spawn('ssh', SSH.concat(['-N', '-o', 'ExitOnForwardFailure=yes', '-L', PORT + ':127.0.0.1:2096', REMOTE]), { stdio: 'ignore' });
+    let up = false;
+    for (let i = 0; i < 40 && !up; i++) { await new Promise(r => setTimeout(r, 250)); up = await portOpen(PORT); }
+    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--host-resolver-rules=MAP ' + HOST + ' 127.0.0.1'] });
+    const errors = [];
+    // The address this test comes from, as the machine sees it (the tunnel's own end is 127.0.0.1): never banned.
+    const me = (process.env.SSH_FROM || remote('echo $SSH_CLIENT').split(' ')[0]).trim();
+    const filesBefore = remote('sha256 -r ' + FILES);
+    let page;
+    const get = q => page.evaluate(u => fetch(u).then(r => r.json()), '/api/fail2ban' + q);
+    // The page's fetch: a change without a recent confirmation opens the shared dialog, answered with a console code.
+    async function post(path, body) {
+        const answer = page.evaluate(([u, b]) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(b) }).then(r => r.json()), [path, body]);
+        const asked = await Promise.race([answer.then(() => false),
+            page.waitForSelector('#panelConfirmModal.show', { timeout: 15000 }).then(() => true, () => false)]);
+        if (asked) {
+            await page.click('#panelConfirmModal [data-confirm="console"]');
+            await page.waitForSelector('#panelConfirmConsoleCode', { state: 'visible' });
+            const command = (await page.locator('#panelConfirmConsoleCommand').innerText()).trim();
+            await page.fill('#panelConfirmConsoleCode', code(remote('cd /home/panel && /usr/local/openjdk25/bin/' + command + ' 2>/dev/null')));
+            await page.click('#panelConfirmModal [data-confirm="console-verify"]');
+            console.log('  (the recent confirmation asked and given with a console code)');
+        }
+        return answer;
+    }
+    try {
+        const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-GB' });
+        page = await context.newPage();
+        page.on('pageerror', e => errors.push(e.message));
+        await page.goto(BASE + '/index');
+        await page.click('#linkConsole');
+        await page.fill('#consoleCode', code(remote('cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null')));
+        await Promise.all([page.waitForURL(u => !u.pathname.endsWith('/index'), { timeout: 30000 }), page.click('#btnConsole')]);
+
+        console.log('== 1. The page and the status ==');
+        await page.goto(BASE + '/security');
+        await page.waitForLoadState('networkidle');
+        const status = await get('?action=status');
+        check('fail2ban installed and running', status.success === true && status.installed === true && status.running === true);
+        const jails = (f2b('status').split('\n').find(l => /Jail list:/.test(l)) || '').replace(/.*Jail list:/, '').split(',').map(s => s.trim()).filter(Boolean);
+        check('fail2ban-client lists jails (' + jails.join(', ') + ')', jails.length > 0);
+        check('the machine this test runs from (' + me + ') is known', /^\d+\.\d+\.\d+\.\d+$/.test(me));
+        const jail = jails.includes('dovecot') ? 'dovecot' : jails[0];
+
+        console.log('\n== 2. Each jail\'s live state ==');
+        const all = await get('?action=live_state_all');
+        const liveNames = (all.jails || []).map(j => j.name);
+        check('every active jail has its live state (' + liveNames.length + ')', all.success === true && same(liveNames, jails));
+        const one = await get('?action=live_state&name=' + jail);
+        check('one jail\'s live state: max retry ' + one.maxretry + ', ban time ' + one.bantime + ', as fail2ban-client says',
+            one.success === true && String(one.maxretry).trim() === f2b('get ' + jail + ' maxretry')
+            && String(one.bantime).trim() === f2b('get ' + jail + ' bantime'));
+        const ignoreBefore = {}, configBefore = {};
+        for (const j of jails) ignoreBefore[j] = listed(f2b('get ' + j + ' ignoreip'));
+
+        console.log('\n== 3. A jail\'s settings ==');
+        const cfg = await post('/api/fail2ban', { action: 'get_jail_config', jail: jail });
+        configBefore[jail] = cfg;
+        check('get_jail_config: max retry ' + cfg.max_retry + ', find time ' + cfg.find_time + ', ban time ' + cfg.ban_time
+                + ', as fail2ban-client says', cfg.success === true && String(cfg.max_retry) === f2b('get ' + jail + ' maxretry')
+            && String(cfg.find_time) === f2b('get ' + jail + ' findtime') && String(cfg.ban_time) === f2b('get ' + jail + ' bantime'));
+        check('its never-banned list is fail2ban-client\'s', same(cfg.ignoreip || [], ignoreBefore[jail]));
+        const changed = cfg.max_retry + 1;
+        let r = await post('/api/fail2ban', { action: 'update_jail_config', jail: jail, max_retry: changed, find_time: cfg.find_time, ban_time: cfg.ban_time });
+        check('max retry changed to ' + changed + ' (' + r.message + ')', r.success === true && f2b('get ' + jail + ' maxretry') === String(changed));
+        check('the jail\'s file says it too', new RegExp('maxretry\\s*=\\s*' + changed + '\\b').test(remote('cat ' + FILES)));
+        r = await post('/api/fail2ban', { action: 'update_jail_config', jail: jail, max_retry: cfg.max_retry, find_time: cfg.find_time, ban_time: cfg.ban_time });
+        check('max retry put back to ' + cfg.max_retry, r.success === true && f2b('get ' + jail + ' maxretry') === String(cfg.max_retry));
+        if (cfg.filter) {
+            r = await post('/api/fail2ban', { action: 'set_jail_filter', jail: jail, filter: cfg.filter });
+            const again = await post('/api/fail2ban', { action: 'get_jail_config', jail: jail });
+            check('the filter set to the one it has (' + cfg.filter + '): answered, nothing changed (' + r.message + ')',
+                typeof r.success === 'boolean' && again.filter === cfg.filter && again.max_retry === cfg.max_retry);
+        }
+
+        console.log('\n== 4. An address never banned ==');
+        r = await post('/api/fail2ban', { action: 'add_jail_ignoreip', jail: jail, ip: NEVER_BANNED });
+        check(NEVER_BANNED + ' added (' + r.message + ')', r.success === true && listed(f2b('get ' + jail + ' ignoreip')).includes(NEVER_BANNED));
+        const withIt = await post('/api/fail2ban', { action: 'get_jail_config', jail: jail });
+        check('the page\'s list has it', (withIt.ignoreip || []).includes(NEVER_BANNED));
+        r = await post('/api/fail2ban', { action: 'remove_jail_ignoreip', jail: jail, ip: NEVER_BANNED });
+        check(NEVER_BANNED + ' removed (' + r.message + ')', r.success === true && !listed(f2b('get ' + jail + ' ignoreip')).includes(NEVER_BANNED));
+
+        console.log('\n== 5. A ban and an unban ==');
+        r = await post('/api/fail2ban', { action: 'ban', jail: jail, ip: BANNED });
+        check(BANNED + ' banned (' + r.message + ')', r.success === true && bannedIn(jail).includes(BANNED));
+        let cmp = await post('/api/fail2ban', { action: 'pf_comparison' });
+        const row = (cmp.jails || []).find(j => j.jail === jail) || {};
+        const table = row.anchor && row.table ? remote('pfctl -a ' + row.anchor + ' -t ' + row.table + ' -T show 2>/dev/null || true') : '';
+        check('pf\'s table has it (' + row.anchor + ', ' + row.table + '), and the comparison says so',
+            cmp.success === true && table.split(/\s+/).includes(BANNED) && (row.in_firewall || []).includes(BANNED)
+            && (row.believed_banned || []).includes(BANNED));
+        r = await post('/api/fail2ban', { action: 'unban', jail: jail, ip: BANNED });
+        cmp = await post('/api/fail2ban', { action: 'pf_comparison' });
+        const after = (cmp.jails || []).find(j => j.jail === jail) || {};
+        check(BANNED + ' unbanned (' + r.message + '): neither fail2ban nor pf has it',
+            r.success === true && !bannedIn(jail).includes(BANNED) && !(after.in_firewall || []).includes(BANNED));
+        r = await post('/api/fail2ban', { action: 'ban', jail: jail, ip: BANNED });
+        const unbanAll = await post('/api/fail2ban', { action: 'unban', ip: BANNED });
+        check('banned again and unbanned from every jail (' + unbanAll.message + '): no jail has it',
+            r.success === true && unbanAll.success === true && jails.every(j => !bannedIn(j).includes(BANNED)));
+
+        console.log('\n== 6. The checks ==');
+        for (const j of jails) {
+            const v = await post('/api/fail2ban', { action: 'verify_filter', jail: j });
+            check('the filter tried on ' + j + '\'s log (' + (v.log || 'no log') + '): ' + (v.verified ? 'verified' : 'not verified') + ', '
+                + v.hooks + ' lines matched', v.success === true && v.jail === j && typeof v.verified === 'boolean');
+        }
+        const info = await get('?action=ip_info&ip=' + BANNED);
+        check('the address lookup answers for ' + BANNED, info.ip === BANNED && typeof info.success === 'boolean');
+        // Refused before the handler, by the check of the request's shape (an error, no "success"), or by the handler.
+        const wrong = await get('?action=ip_info&ip=192.0.2');
+        check('a wrong address is refused (' + wrong.error + ')', wrong.success !== true && !!wrong.error && wrong.ip === undefined);
+        const health = await page.evaluate(() => fetch('/api/fail2ban_health').then(r => r.json()));
+        const byId = Object.fromEntries((health.checks || []).map(c => [c.id, c]));
+        for (const id of ['mail-jails-logpath', 'bans-applied-in-pf', 'mail-services-jails']) {
+            const c = byId[id] || {};
+            check('health report, ' + id + ': ' + (c.status || 'missing').slice(0, 110), c.ok === true);
+        }
+
+        console.log('\n== 7. The mail jails installed again ==');
+        r = await post('/api/fail2ban', { action: 'install_mail_jails' });
+        check('installed (' + String(r.message || r.error).slice(0, 110) + ')', r.success === true);
+        let back = [];
+        for (let i = 0; i < 30; i++) {
+            back = (f2b('status').split('\n').find(l => /Jail list:/.test(l)) || '').replace(/.*Jail list:/, '').split(',').map(s => s.trim()).filter(Boolean);
+            if (same(back, jails)) break;
+            await new Promise(res => setTimeout(res, 1000));
+        }
+        check('fail2ban running with the same jails', same(back, jails) && (await get('?action=status')).running === true);
+
+        console.log('\n== The machine as it was ==');
+        const cfgAfter = await post('/api/fail2ban', { action: 'get_jail_config', jail: jail });
+        check(jail + '\'s settings the same as at the start', ['max_retry', 'find_time', 'ban_time', 'filter', 'logpath']
+            .every(k => cfgAfter[k] === configBefore[jail][k]));
+        check('every jail\'s never-banned list the same as at the start', jails.every(j => same(listed(f2b('get ' + j + ' ignoreip')), ignoreBefore[j])));
+        check('this machine (' + me + ') banned in no jail', jails.every(j => !bannedIn(j).includes(me)));
+        check('the test\'s addresses banned in no jail', jails.every(j => !bannedIn(j).includes(BANNED) && !bannedIn(j).includes(NEVER_BANNED)));
+        const filesAfter = remote('sha256 -r ' + FILES);
+        check('jail.local and jail.d the same as at the start', filesAfter === filesBefore);
+        if (filesAfter !== filesBefore) {
+            const was = new Set(filesBefore.split('\n'));
+            console.log('         changed: ' + filesAfter.split('\n').filter(l => l && !was.has(l)).map(l => l.split(' ')[1]).join(', '));
+        }
+        check('no script error on the page' + (errors.length ? ': ' + errors.join(' | ') : ''), errors.length === 0);
+    } catch (e) {
+        check('the test ran to its end: ' + e.message, false);
+    } finally {
+        await browser.close();
+        tunnel.kill();
+    }
+    console.log(failures ? '\n' + failures + ' FAILED' : '\nALL OK');
+    process.exit(failures ? 1 : 0);
+})();
