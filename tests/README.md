@@ -211,7 +211,10 @@ again, the Java report in Diagnostics, and on the VM through `java-update-state.
 again (its pidfile is the root part), the web part as daemoxcp_mail holding the port, the JVM new and protected again.
 Afterwards: nothing left to update, Update everything completed in the operation logs, every service up, the
 protected packages protected again, postfix's `inet_protocols` written and postfix listening as before. It needs
-updates waiting on the VM; the way back is the boot environment the job makes before the first step.
+updates waiting on the VM; the way back is the boot environment the job makes before the first step. With nothing
+waiting (the row says so, and `pkg version` agrees; if pkg finds updates the row does not show, that is a failure) it
+changes nothing, says NOT RUN with the row's text and ends with 3: before, it waited 60 seconds for a button that is
+not there and failed, so every round of the live tests on an up-to-date VM had one failure that was not the panel's.
 
 `dovecot24-move-browser-test.js` does the move to Dovecot 2.4 on the test VM from the page (finding 213): Diagnostics
 before (Dovecot to look at, pointing to Updates), the row "Dovecot 2.4" with Prepare, the checks with the exact plan
