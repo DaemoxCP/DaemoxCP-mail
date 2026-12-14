@@ -95,7 +95,7 @@ public class FixedTextsTest {
 
     /** The same in every language: commands, technical names, protocol values. */
     static final Set<String> TECHNICAL_SCRIPT_TEXT = Set.of(
-            "TTL   Auto", "OVH:  Manager   Server   IP", "use_secure_urls in Roundcube:", "service daemoxcp_mail rcvar:\\n",
+            "OVH:  Manager   Server   IP", "use_secure_urls in Roundcube:", "service daemoxcp_mail rcvar:\\n",
             "fail2ban-client status", "$ fail2ban-client get", "freebsd-update -r", "-RELEASE upgrade",
             "Cloudflare IPv4", "Cloudflare IPv6", "(prefers-color-scheme: dark)", "(min-width: 992px)", "Courier New",
             "SASL.*authentication failed", "dovecot.*auth failed", "\\\\[daemoxcp-mail-auth\\\\] (Found|Ban)",

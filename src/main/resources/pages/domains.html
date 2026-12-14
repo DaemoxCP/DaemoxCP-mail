@@ -6,9 +6,9 @@
             </div>
 
             <div class="table-responsive">
-                <table class="table table-hover table-cards">
+                <table class="table table-hover table-cards"><caption class="visually-hidden">{{t:dom.tableDomains}}</caption>
                     <thead class="table-light">
-                        <tr><th>{{t:dom.colDomain}}</th><th>{{t:dom.colDesc}}</th><th>{{t:nav.mailboxes}}</th><th>{{t:nav.aliases}}</th><th>DKIM</th><th>{{t:home.colActions}}</th></tr>
+                        <tr><th scope="col">{{t:dom.colDomain}}</th><th scope="col">{{t:dom.colDesc}}</th><th scope="col">{{t:nav.mailboxes}}</th><th scope="col">{{t:nav.aliases}}</th><th scope="col">DKIM</th><th scope="col">{{t:home.colActions}}</th></tr>
                     </thead>
                     <tbody id="domainsTable">
                         <tr><td colspan="6" class="text-center">{{t:common.loading}}</td></tr>
@@ -82,7 +82,7 @@
                 currentDomains = data.domains;
                 tbody.innerHTML = data.domains.map(d => `
                     <tr>
-                        <td data-label="${escHtml(t('dom.colDomain'))}" class="text-long"><strong>${escHtml(d.domain)}</strong></td>
+                        <th scope="row" data-label="${escHtml(t('dom.colDomain'))}" class="text-long"><strong>${escHtml(d.domain)}</strong></th>
                         <td data-label="${escHtml(t('dom.colDesc'))}">${escHtml(d.description || '-')}</td>
                         <td data-label="${escHtml(t('nav.mailboxes'))}"><span class="badge bg-info">${d.mailbox_count || 0}</span></td>
                         <td data-label="${escHtml(t('nav.aliases'))}"><span class="badge bg-info">${d.alias_count || 0}</span></td>

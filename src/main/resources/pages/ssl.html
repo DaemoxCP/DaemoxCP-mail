@@ -31,9 +31,9 @@
 
                         <h5 class="mt-3"><i class="fas fa-sliders-h me-2" aria-hidden="true"></i>{{t:ssl.whichThreshold}}</h5>
                         <div class="table-responsive">
-                            <table class="table table-sm table-bordered align-middle mb-2">
+                            <table class="table table-sm table-bordered align-middle mb-2"><caption class="visually-hidden">{{t:ssl.tableThresholds}}</caption>
                                 <thead class="table-light">
-                                    <tr><th data-style="width:120px">{{t:ssl.days}}</th><th>{{t:ssl.whenToUse}}</th><th>{{t:dns.colNotes}}</th></tr>
+                                    <tr><th scope="col" data-style="width:120px">{{t:ssl.days}}</th><th scope="col">{{t:ssl.whenToUse}}</th><th scope="col">{{t:dns.colNotes}}</th></tr>
                                 </thead>
                                 <tbody>
                                     <tr class="table-success"><td><strong>30</strong> ✅</td><td><strong>{{t:ssl.defaultRecommended}}</strong></td><td>{{t:ssl.recommendedBy}}</td></tr>
@@ -127,12 +127,12 @@
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <table class="table table-sm">
+                            <table class="table table-sm"><caption class="visually-hidden">{{t:ssl.tableChecks}}</caption>
                                 <tbody>
-                                    <tr><td><strong>{{t:ssl.lastCheck}}</strong></td><td id="autoRenewLastCheck" class="text-muted">{{t:ssl.never}}</td></tr>
-                                    <tr><td><strong>{{t:ssl.result}}</strong></td><td id="autoRenewLastResult" class="text-muted">-</td></tr>
-                                    <tr><td><strong>{{t:ssl.lastRenewal}}</strong></td><td id="autoRenewLastRenewal" class="text-muted">{{t:ssl.never}}</td></tr>
-                                    <tr><td><strong>{{t:ssl.nextCheck}}</strong></td><td id="autoRenewNextCheck" class="text-muted">-</td></tr>
+                                    <tr><th scope="row"><strong>{{t:ssl.lastCheck}}</strong></th><td id="autoRenewLastCheck" class="text-muted">{{t:ssl.never}}</td></tr>
+                                    <tr><th scope="row"><strong>{{t:ssl.result}}</strong></th><td id="autoRenewLastResult" class="text-muted">-</td></tr>
+                                    <tr><th scope="row"><strong>{{t:ssl.lastRenewal}}</strong></th><td id="autoRenewLastRenewal" class="text-muted">{{t:ssl.never}}</td></tr>
+                                    <tr><th scope="row"><strong>{{t:ssl.nextCheck}}</strong></th><td id="autoRenewNextCheck" class="text-muted">-</td></tr>
                                 </tbody>
                             </table>
                             <button class="btn btn-outline-info btn-sm" id="autoRenewCheckNow" data-on-click="triggerManualCheck()">
@@ -141,7 +141,7 @@
                             <p class="small mt-2 mb-0" id="autoRenewProgress" role="status" aria-live="polite"></p>
                             <div class="card mt-3 border-0" data-style="background: rgba(246,130,31,0.08)">
                                 <div class="card-body py-3">
-                                    <h6 class="mb-2"><i class="fas fa-cloud me-1" data-style="color:#f6821f"></i>{{t:ssl.autoViaCf}}</h6>
+                                    <h6 class="mb-2"><i class="fas fa-cloud me-1" data-style="color:#f6821f" aria-hidden="true"></i>{{t:ssl.autoViaCf}}</h6>
                                     <p class="small text-muted mb-2">
                                         {{t:ssl.cfLinkA}}
                                         (<strong id="autoRenewMailHost">{{MAIL_HOSTNAME}}</strong>){{t:ssl.cfLinkB}}
@@ -341,14 +341,14 @@
                                 <h5 class="mt-3"><i class="fas fa-folder-open me-2" aria-hidden="true"></i>{{t:ssl.mgWhatCa}}</h5>
                                 <p>{{t:ssl.mgThree.html}}</p>
                                 <div class="table-responsive">
-                                    <table class="table table-sm table-bordered align-middle">
+                                    <table class="table table-sm table-bordered align-middle"><caption class="visually-hidden">{{t:ssl.tableFiles}}</caption>
                                         <thead class="table-light">
-                                            <tr><th>{{t:ssl.mgFile}}</th><th>{{t:ssl.mgWhat}}</th><th>{{t:ssl.mgExample}}</th></tr>
+                                            <tr><th scope="col">{{t:ssl.mgFile}}</th><th scope="col">{{t:ssl.mgWhat}}</th><th scope="col">{{t:ssl.mgExample}}</th></tr>
                                         </thead>
                                         <tbody>
-                                            <tr><td><strong>{{t:ssl.mgServerCert}}</strong></td><td>{{t:ssl.mgLeaf}}</td><td><code>{{t:ssl.exampleCrt}}</code>, <code>cert.pem</code></td></tr>
-                                            <tr><td><strong>{{t:ssl.mgBundle}}</strong></td><td>{{t:ssl.mgBundleWhat}}</td><td><code>ca-bundle.crt</code>, <code>intermediate.crt</code>, <code>chain.pem</code></td></tr>
-                                            <tr><td><strong>{{t:ssl.mgKey}}</strong></td><td>{{t:ssl.mgKeyWhat}}</td><td><code>{{t:ssl.exampleKey}}</code>, <code>privkey.pem</code></td></tr>
+                                            <tr><th scope="row"><strong>{{t:ssl.mgServerCert}}</strong></th><td>{{t:ssl.mgLeaf}}</td><td><code>{{t:ssl.exampleCrt}}</code>, <code>cert.pem</code></td></tr>
+                                            <tr><th scope="row"><strong>{{t:ssl.mgBundle}}</strong></th><td>{{t:ssl.mgBundleWhat}}</td><td><code>ca-bundle.crt</code>, <code>intermediate.crt</code>, <code>chain.pem</code></td></tr>
+                                            <tr><th scope="row"><strong>{{t:ssl.mgKey}}</strong></th><td>{{t:ssl.mgKeyWhat}}</td><td><code>{{t:ssl.exampleKey}}</code>, <code>privkey.pem</code></td></tr>
                                         </tbody>
                                     </table>
                                 </div>
@@ -387,11 +387,11 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
 
                                 <h5 class="mt-3"><i class="fas fa-clipboard me-2" aria-hidden="true"></i>{{t:ssl.mgFields}}</h5>
                                 <div class="table-responsive">
-                                    <table class="table table-sm table-bordered align-middle mb-2">
-                                        <thead class="table-light"><tr><th data-style="width:35%">{{t:ssl.mgField}}</th><th>{{t:ssl.mgContent}}</th></tr></thead>
+                                    <table class="table table-sm table-bordered align-middle mb-2"><caption class="visually-hidden">{{t:ssl.tableFields}}</caption>
+                                        <thead class="table-light"><tr><th scope="col" data-style="width:35%">{{t:ssl.mgField}}</th><th scope="col">{{t:ssl.mgContent}}</th></tr></thead>
                                         <tbody>
-                                            <tr><td><strong>{{t:ssl.certField}}</strong></td><td>{{t:ssl.mgCertContent.html}}</td></tr>
-                                            <tr><td><strong>{{t:ssl.keyField}}</strong></td><td>{{t:ssl.mgKeyContent.html}}</td></tr>
+                                            <tr><th scope="row"><strong>{{t:ssl.certField}}</strong></th><td>{{t:ssl.mgCertContent.html}}</td></tr>
+                                            <tr><th scope="row"><strong>{{t:ssl.keyField}}</strong></th><td>{{t:ssl.mgKeyContent.html}}</td></tr>
                                         </tbody>
                                     </table>
                                 </div>
@@ -465,11 +465,11 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                             <div class="row">
                                 <div class="col-md-8">
                                     <h5><i class="fas fa-exclamation-triangle text-danger me-2" aria-hidden="true"></i>${escHtml(t('ssl.selfSignedTemp'))}</h5>
-                                    <table class="table table-sm table-borderless mb-0">
-                                        <tr><td data-style="width:150px"><strong>${escHtml(t('ssl.cDomain'))}</strong></td><td>${escHtml(data.common_name || data.hostname || 'N/A')}</td></tr>
-                                        <tr><td><strong>${escHtml(t('ssl.cIssuer'))}</strong></td><td>${escHtml(data.issuer || t('ssl.selfSigned'))}</td></tr>
-                                        <tr><td><strong>${escHtml(t('ssl.cExpires'))}</strong></td><td>${escHtml(data.expires_at || 'N/A')} ${data.days_until_expiry ? escHtml(tn('dns.daysParen', data.days_until_expiry)) : ''}</td></tr>
-                                        <tr><td><strong>${escHtml(t('ssl.cAlgorithm'))}</strong></td><td>${escHtml(data.algorithm || 'RSA')}</td></tr>
+                                    <table class="table table-sm table-borderless mb-0"><caption class="visually-hidden">${escHtml(t('ssl.tableTempCert'))}</caption>
+                                        <tr><th scope="row" data-style="width:150px"><strong>${escHtml(t('ssl.cDomain'))}</strong></th><td>${escHtml(data.common_name || data.hostname || 'N/A')}</td></tr>
+                                        <tr><th scope="row"><strong>${escHtml(t('ssl.cIssuer'))}</strong></th><td>${escHtml(data.issuer || t('ssl.selfSigned'))}</td></tr>
+                                        <tr><th scope="row"><strong>${escHtml(t('ssl.cExpires'))}</strong></th><td>${escHtml(data.expires_at || 'N/A')} ${data.days_until_expiry ? escHtml(tn('dns.daysParen', data.days_until_expiry)) : ''}</td></tr>
+                                        <tr><th scope="row"><strong>${escHtml(t('ssl.cAlgorithm'))}</strong></th><td>${escHtml(data.algorithm || 'RSA')}</td></tr>
                                     </table>
                                 </div>
                                 <div class="col-md-4 text-center">
@@ -502,13 +502,13 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                             <div class="row">
                                 <div class="col-md-8">
                                     <h5><i class="fas fa-shield-alt text-success me-2" aria-hidden="true"></i>${escHtml(data.common_name || t('ssl.sslCert'))}</h5>
-                                    <table class="table table-sm table-borderless mb-0">
-                                        <tr><td data-style="width:150px"><strong>${escHtml(t('ssl.cDomain'))}</strong></td><td>${escHtml(data.common_name || 'N/A')}</td></tr>
-                                        <tr><td><strong>${escHtml(t('ssl.cIssuer'))}</strong></td><td>${escHtml(data.issuer || 'N/A')} ${certType}</td></tr>
-                                        <tr><td><strong>${escHtml(t('ssl.cFrom'))}</strong></td><td>${escHtml(data.valid_from || 'N/A')}</td></tr>
-                                        <tr><td><strong>${escHtml(t('ssl.cExpires'))}</strong></td><td>${escHtml(data.expires_at || 'N/A')} <strong>${data.days_until_expiry ? escHtml(tn('dns.daysParen', data.days_until_expiry)) : ''}</strong></td></tr>
-                                        <tr><td><strong>${escHtml(t('ssl.cAlgorithm'))}</strong></td><td>${escHtml(data.algorithm || 'N/A')}</td></tr>
-                                        ${data.serial ? '<tr><td><strong>' + escHtml(t('ssl.cSerial')) + '</strong></td><td><code>' + escHtml(data.serial) + '</code></td></tr>' : ''}
+                                    <table class="table table-sm table-borderless mb-0"><caption class="visually-hidden">${escHtml(t('ssl.tableCert'))}</caption>
+                                        <tr><th scope="row" data-style="width:150px"><strong>${escHtml(t('ssl.cDomain'))}</strong></th><td>${escHtml(data.common_name || 'N/A')}</td></tr>
+                                        <tr><th scope="row"><strong>${escHtml(t('ssl.cIssuer'))}</strong></th><td>${escHtml(data.issuer || 'N/A')} ${certType}</td></tr>
+                                        <tr><th scope="row"><strong>${escHtml(t('ssl.cFrom'))}</strong></th><td>${escHtml(data.valid_from || 'N/A')}</td></tr>
+                                        <tr><th scope="row"><strong>${escHtml(t('ssl.cExpires'))}</strong></th><td>${escHtml(data.expires_at || 'N/A')} <strong>${data.days_until_expiry ? escHtml(tn('dns.daysParen', data.days_until_expiry)) : ''}</strong></td></tr>
+                                        <tr><th scope="row"><strong>${escHtml(t('ssl.cAlgorithm'))}</strong></th><td>${escHtml(data.algorithm || 'N/A')}</td></tr>
+                                        ${data.serial ? '<tr><th scope="row"><strong>' + escHtml(t('ssl.cSerial')) + '</strong></th><td><code>' + escHtml(data.serial) + '</code></td></tr>' : ''}
                                     </table>
                                 </div>
                                 <div class="col-md-4 text-center">

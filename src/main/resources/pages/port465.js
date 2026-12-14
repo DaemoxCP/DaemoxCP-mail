@@ -14,7 +14,7 @@
                   + '<i class="fas fa-' + (state === 'ALREADY_PRESENT' ? 'check-circle' : 'triangle-exclamation')
                   + ' me-1" aria-hidden="true"></i>' + escHtml(r.note) + '</div>';
 
-            h += '<table class="table table-sm mb-2"><tbody>'
+            h += '<table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('p465.tableEntry')) + '</caption><tbody>'
                + '<tr><td data-style="width:14rem" class="small">' + escHtml(t('p465.entry')) + '</td><td class="small"><code>'
                + escHtml(r.entry || t('p465.none')) + '</code>' + (r.line ? ' (' + escHtml(t('p465.line', { n: r.line })) + ')' : '') + '</td></tr>'
                + '<tr><td class="small">' + escHtml(t('p465.lineToAdd')) + '</td><td class="small"><code data-style="word-break:break-all">-o '

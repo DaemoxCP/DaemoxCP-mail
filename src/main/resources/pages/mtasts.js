@@ -10,8 +10,8 @@
 
 
         function stsTick(v) {
-            return v ? '<i class="fas fa-check-circle text-success" title="' + escHtml(t('dns.yes')) + '"></i><span class="visually-hidden">' + escHtml(t('dns.yes')) + '</span>'
-                     : '<i class="fas fa-times-circle text-danger" title="' + escHtml(t('acf.no')) + '"></i><span class="visually-hidden">' + escHtml(t('acf.no')) + '</span>';
+            return v ? '<i class="fas fa-check-circle text-success" title="' + escHtml(t('dns.yes')) + '" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('dns.yes')) + '</span>'
+                     : '<i class="fas fa-times-circle text-danger" title="' + escHtml(t('acf.no')) + '" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('acf.no')) + '</span>';
         }
 
         async function stsLoad() {
@@ -43,7 +43,7 @@
                + '<div class="small text-muted mb-3">' + escHtml(t('sts.txt')) + ' <code>' + escHtml(r.recordTxt)
                + '</code></div>';
 
-            h += '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr>'
+            h += '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('sts.tableDomains')) + '</caption><thead><tr>'
                + '<th scope="col">' + escHtml(t('st.colDomain')) + '</th><th scope="col">' + escHtml(t('sts.answers')) + '</th><th scope="col"><span class="visually-hidden">' + escHtml(t('home.colActions')) + '</span></th></tr></thead><tbody>';
             (r.domains || []).forEach(d => {
                 const p = d.policyReachable || {};

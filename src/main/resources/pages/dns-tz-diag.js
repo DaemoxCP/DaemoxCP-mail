@@ -37,7 +37,7 @@
             }
 
             // The table
-            let html = '<table class="table table-sm align-middle mb-0">';
+            let html = '<table class="table table-sm align-middle mb-0"><caption class="visually-hidden">' + escHtml(t('dns.tableClocks')) + '</caption>';
             html += '<thead><tr><th scope="col">' + escHtml(t('dns.tzSource')) + '</th><th scope="col">' + escHtml(t('dns.tzTimestamp')) + '</th><th scope="col">' + escHtml(t('dns.tzZone')) + '</th></tr></thead><tbody>';
 
             // OS

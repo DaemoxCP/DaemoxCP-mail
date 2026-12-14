@@ -16,7 +16,7 @@
                   + '<i class="fas fa-' + (s.ready ? 'check-circle' : 'circle-info') + ' me-1" aria-hidden="true"></i>'
                   + escHtml(s.ready ? t('w4.ready') : t('w4.notReady')) + '</div>';
 
-            h += '<table class="table table-sm mb-2"><tbody>'
+            h += '<table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('w4.tableState')) + '</caption><tbody>'
                + w443Line(escHtml(t('w4.nginxReads')), inc.ok, escHtml(inc.reason || ''))
                + w443Line(escHtml(t('w4.installed')), s.installed,
                           '<code>' + escHtml(s.file) + '</code>')

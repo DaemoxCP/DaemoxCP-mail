@@ -14,9 +14,9 @@
             <!-- Quotas not enforced (DovecotQuota): we say so here, instead of letting people believe the limit applies. -->
             <p class="small text-muted mb-2" id="mbQuotaNote" role="status" hidden></p>
             <div class="table-responsive">
-                <table class="table table-hover table-cards">
+                <table class="table table-hover table-cards"><caption class="visually-hidden">{{t:mbx.tableMailboxes}}</caption>
                     <thead class="table-light">
-                        <tr><th>Email</th><th>{{t:mbx.colName}}</th><th>{{t:mbx.colQuota}}</th><th>{{t:mbx.colFeatures}}</th><th>{{t:home.colActions}}</th></tr>
+                        <tr><th scope="col">Email</th><th scope="col">{{t:mbx.colName}}</th><th scope="col">{{t:mbx.colQuota}}</th><th scope="col">{{t:mbx.colFeatures}}</th><th scope="col">{{t:home.colActions}}</th></tr>
                     </thead>
                     <tbody id="mailboxesTable">
                         <tr><td colspan="5" class="text-center">{{t:common.loading}}</td></tr>
@@ -108,9 +108,9 @@
                                 </button>
                                 <div class="mt-1 d-none" id="editMbRevealedBox">
                                     <div class="input-group input-group-sm">
-                                        <input type="text" class="form-control font-monospace" id="editMbRevealedValue" readonly>
-                                        <button class="btn btn-outline-secondary" type="button" data-on-click="copyRevealedPassword()" title="{{t:common.copy}}"><i class="fas fa-copy" aria-hidden="true"></i></button>
-                                        <button class="btn btn-outline-danger" type="button" data-on-click="hideRevealedPassword()" title="{{t:mbx.hide}}"><i class="fas fa-eye-slash" aria-hidden="true"></i></button>
+                                        <input type="text" class="form-control font-monospace" id="editMbRevealedValue" aria-label="{{t:mbx.storedShown}}" readonly>
+                                        <button class="btn btn-outline-secondary" type="button" data-on-click="copyRevealedPassword()" title="{{t:common.copy}}" aria-label="{{t:pw.copy}}"><i class="fas fa-copy" aria-hidden="true"></i></button>
+                                        <button class="btn btn-outline-danger" type="button" data-on-click="hideRevealedPassword()" title="{{t:mbx.hide}}" aria-label="{{t:pw.hide}}"><i class="fas fa-eye-slash" aria-hidden="true"></i></button>
                                     </div>
                                     <div class="small text-muted mt-1"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>{{t:mbx.auditLogged}}</div>
                                 </div>
@@ -270,22 +270,22 @@
                                     <i class="fas fa-cog" aria-hidden="true"></i>
                                 </button>
                                 <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" href="#" data-email="${escHtml(m.email)}" data-on-click="openAutoResponder(${m.id}, this.dataset.email)">
-                                        <i class="fas fa-reply-all me-2" aria-hidden="true"></i>Auto-Responder
-                                    </a></li>
-                                    <li><a class="dropdown-item" href="#" data-email="${escHtml(m.email)}" data-on-click="openForwarding(${m.id}, this.dataset.email)">
+                                    <li><button type="button" class="dropdown-item" data-email="${escHtml(m.email)}" data-on-click="openAutoResponder(${m.id}, this.dataset.email)">
+                                        <i class="fas fa-reply-all me-2" aria-hidden="true"></i>${escHtml(t('mbx.autoResponder'))}
+                                    </button></li>
+                                    <li><button type="button" class="dropdown-item" data-email="${escHtml(m.email)}" data-on-click="openForwarding(${m.id}, this.dataset.email)">
                                         <i class="fas fa-share me-2" aria-hidden="true"></i>${escHtml(t('mbx.forwarding'))}
-                                    </a></li>
-                                    <li><a class="dropdown-item" href="#" data-email="${escHtml(m.email)}" data-on-click="openSieveFilters(${m.id}, this.dataset.email)">
+                                    </button></li>
+                                    <li><button type="button" class="dropdown-item" data-email="${escHtml(m.email)}" data-on-click="openSieveFilters(${m.id}, this.dataset.email)">
                                         <i class="fas fa-filter me-2" aria-hidden="true"></i>${escHtml(t('mbx.filters'))}
-                                    </a></li>
-                                    <li><a class="dropdown-item" href="#" data-on-click="openToAlias(${m.id}); return false;">
+                                    </button></li>
+                                    <li><button type="button" class="dropdown-item" data-on-click="openToAlias(${m.id})">
                                         <i class="fas fa-share me-2" aria-hidden="true"></i>${escHtml(t('mbx.toAlias'))}
-                                    </a></li>
+                                    </button></li>
                                     <li><hr class="dropdown-divider"></li>
-                                    <li><a class="dropdown-item text-danger" href="#" data-on-click="deleteMailbox(${m.id})">
+                                    <li><button type="button" class="dropdown-item text-danger" data-on-click="deleteMailbox(${m.id})">
                                         <i class="fas fa-trash me-2" aria-hidden="true"></i>${escHtml(t('common.delete'))}
-                                    </a></li>
+                                    </button></li>
                                 </ul>
                             </div>
                         </td>
@@ -864,13 +864,13 @@
         function renderSieveConditions() {
             document.getElementById('svConditions').innerHTML = sieveConditions.map((c, i) => `
                 <div class="condition-row d-flex gap-2 align-items-center">
-                    <select class="form-select form-select-sm" data-style="width:120px" data-on-change="sieveSetCondition(${i}, 'field', this.value)">
+                    <select class="form-select form-select-sm" data-style="width:120px" aria-label="${escHtml(t('mbx.svField'))}" data-on-change="sieveSetCondition(${i}, 'field', this.value)">
                         <option value="from" ${c.field==='from'?'selected':''}>${escHtml(t('mbx.svFrom'))}</option>
                         <option value="to" ${c.field==='to'?'selected':''}>${escHtml(t('mbx.svTo'))}</option>
                         <option value="subject" ${c.field==='subject'?'selected':''}>${escHtml(t('mbx.subject'))}</option>
                         <option value="body" ${c.field==='body'?'selected':''}>${escHtml(t('mbx.svBody'))}</option>
                     </select>
-                    <select class="form-select form-select-sm" data-style="width:130px" data-on-change="sieveSetCondition(${i}, 'operator', this.value)">
+                    <select class="form-select form-select-sm" data-style="width:130px" aria-label="${escHtml(t('mbx.svOperator'))}" data-on-change="sieveSetCondition(${i}, 'operator', this.value)">
                         <option value="contains" ${c.operator==='contains'?'selected':''}>${escHtml(t('mbx.svContains'))}</option>
                         <option value="is" ${c.operator==='is'?'selected':''}>${escHtml(t('mbx.svIs'))}</option>
                         <option value="matches" ${c.operator==='matches'?'selected':''}>${escHtml(t('mbx.svMatches'))}</option>
@@ -887,7 +887,7 @@
         function renderSieveActions() {
             document.getElementById('svActions').innerHTML = sieveActions.map((a, i) => `
                 <div class="action-row d-flex gap-2 align-items-center">
-                    <select class="form-select form-select-sm" data-style="width:150px" data-on-change="sieveSetActionType(${i}, this.value)">
+                    <select class="form-select form-select-sm" data-style="width:150px" aria-label="${escHtml(t('mbx.svActionType'))}" data-on-change="sieveSetActionType(${i}, this.value)">
                         <option value="move" ${a.type==='move'?'selected':''}>${escHtml(t('mbx.svMove'))}</option>
                         <option value="copy" ${a.type==='copy'?'selected':''}>${escHtml(t('mbx.svCopy'))}</option>
                         <option value="delete" ${a.type==='delete'?'selected':''}>${escHtml(t('common.delete'))}</option>
@@ -896,7 +896,7 @@
                         <option value="reject" ${a.type==='reject'?'selected':''}>${escHtml(t('mbx.svReject'))}</option>
                     </select>
                     ${['move','copy','forward','reject'].includes(a.type) ?
-                        `<input type="text" class="form-control form-control-sm" value="${escHtml(a.value||'')}" placeholder="${a.type==='forward'?'email@...':escHtml(t('mbx.svFolder'))}" data-on-change="sieveSetActionValue(${i}, this.value)">` : ''}
+                        `<input type="text" class="form-control form-control-sm" value="${escHtml(a.value||'')}" aria-label="${escHtml(t('mbx.svActionValue'))}" placeholder="${a.type==='forward'?'email@...':escHtml(t('mbx.svFolder'))}" data-on-change="sieveSetActionValue(${i}, this.value)">` : ''}
                     <button type="button" class="btn btn-sm btn-outline-danger" data-on-click="sieveRemoveAction(${i})" aria-label="${escHtml(t('common.delete'))}">
                         <i class="fas fa-times" aria-hidden="true"></i>
                     </button>

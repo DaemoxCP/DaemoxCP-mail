@@ -51,7 +51,7 @@
                 return;
             }
             let h = '<div class="small text-muted mb-2">' + escHtml(t('ad.accountZone', { account: r.account, zone: r.domain })) + '</div>'
-                  + '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr>'
+                  + '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('ad.tableRequired')) + '</caption><thead><tr>'
                   + '<th scope="col">Record</th><th scope="col">' + escHtml(t('ad.colInCf')) + '</th><th scope="col">' + escHtml(t('ad.colWouldWrite')) + '</th><th scope="col"><span class="visually-hidden">' + escHtml(t('home.colActions')) + '</span></th>'
                   + '</tr></thead><tbody>';
             (r.record || []).forEach(x => {
@@ -251,7 +251,7 @@
                        + '<i class="fas fa-cloud-arrow-up me-1" aria-hidden="true"></i>' + escHtml(t('ad.createAllMissing', { n: missingOnes })) + '</button>'
                      : '')
                   + '</div><div class="card-body">'
-                  + '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr>'
+                  + '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('ad.tableOptional')) + '</caption><thead><tr>'
                   + '<th scope="col">Record</th><th scope="col">' + escHtml(t('ad.colInCf')) + '</th><th scope="col">' + escHtml(t('ad.colWouldWrite')) + '</th><th scope="col"><span class="visually-hidden">' + escHtml(t('home.colActions')) + '</span></th>'
                   + '</tr></thead><tbody>';
 

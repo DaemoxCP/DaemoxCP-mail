@@ -19,7 +19,7 @@
                 const col = r.replaced > 0 ? 'danger' : (r.updated > 0 ? 'warning' : (r.unread > 0 ? 'secondary' : 'success'));
                 h += '<div class="alert alert-' + col + ' py-2 small mb-2"><i class="fas fa-book me-1" aria-hidden="true"></i>'
                    + escHtml(r.note) + '</div>'
-                   + '<div class="table-responsive"><table class="table table-sm align-middle mb-1"><thead><tr>'
+                   + '<div class="table-responsive"><table class="table table-sm align-middle mb-1"><caption class="visually-hidden">' + escHtml(t('sv.tableStandards')) + '</caption><thead><tr>'
                    + '<th scope="col" data-style="width:6rem">' + escHtml(t('sv.colSpec')) + '</th><th scope="col">' + escHtml(t('sv.colGoverns')) + '</th><th scope="col">' + escHtml(t('set.colState')) + '</th></tr></thead><tbody>';
                 (r.standard || []).forEach(s => {
                     const g = s.severity;
@@ -56,7 +56,7 @@
                           : o.urgency === 3 ? 'secondary' : 'success';
                 h += '<div class="alert alert-' + col + ' py-2 small mb-2"><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i>'
                    + escHtml(o.note) + '</div>'
-                   + '<div class="table-responsive"><table class="table table-sm align-middle mb-1"><thead><tr>'
+                   + '<div class="table-responsive"><table class="table table-sm align-middle mb-1"><caption class="visually-hidden">' + escHtml(t('sv.tableVersions')) + '</caption><thead><tr>'
                    + '<th scope="col" data-style="width:6rem">OpenSSL</th><th scope="col">' + escHtml(t('up.colVersion')) + '</th><th scope="col">' + escHtml(t('sv.colSupport')) + '</th></tr></thead><tbody>';
                 (o.installs || []).forEach(i => {
                     if (!i.present) {
@@ -110,7 +110,7 @@
                    + ' py-2 small mb-2"><i class="fas fa-crosshairs me-1" aria-hidden="true"></i>'
                    + escHtml(r.crossNote) + '</div>';
             if (touches.length) {
-                h += '<div class="table-responsive mb-2"><table class="table table-sm mb-0"><tbody>';
+                h += '<div class="table-responsive mb-2"><table class="table table-sm mb-0"><caption class="visually-hidden">' + escHtml(t('sv.tableFullList')) + '</caption><tbody>';
                 touches.forEach(entryItem => {
                     const i = entryItem.indexOf('  ->  ');
                     const keys = i < 0 ? '' : entryItem.substring(0, i);

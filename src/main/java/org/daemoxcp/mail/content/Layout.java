@@ -251,7 +251,7 @@ document.querySelectorAll('[data-set-lang-select]').forEach(function (select) {
         """ + languageSwitch(lang) + """
         <button type="button" class="theme-toggle" id="themeToggle" title="{{t:layout.theme}}" aria-label="{{t:layout.theme}}"><i class="fas fa-sun" id="themeIcon" aria-hidden="true"></i></button>
         """ + accountButton + """
-        <a class="btn btn-sm btn-logout text-white" href="#" id="logoutButton" title="{{t:nav.logout}}"><i class="fas fa-right-from-bracket" aria-hidden="true"></i><span class="d-none d-md-inline ms-1">{{t:nav.logout}}</span></a>
+        <button type="button" class="btn btn-sm btn-logout text-white" id="logoutButton" title="{{t:nav.logout}}" aria-label="{{t:nav.logout}}"><i class="fas fa-right-from-bracket" aria-hidden="true"></i><span class="d-none d-md-inline ms-1">{{t:nav.logout}}</span></button>
     </div>
 </header>
 """ + SIDEBAR_SCRIPT + LANGUAGE_SCRIPT + CONFIRM_TEMPLATE + CONFIRM_SCRIPT + rebootFrame(viewer);

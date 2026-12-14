@@ -187,12 +187,16 @@ body { display: flex; flex-direction: column; min-height: 100vh; background-colo
  * box does not scroll, so that the dropdown menus in the rows are not cut off.
  */
 @media (max-width: 991.98px) {
+    /* A row's header (th scope="row", the name that opens the row) is one of the card's cells too: before, the rules
+       named only td, and on a phone the domain's name stayed a table cell, without its column's name. */
     .table-cards thead { display: none; }
-    .table-cards, .table-cards tbody, .table-cards tr, .table-cards td { display: block; width: 100%; }
+    .table-cards, .table-cards tbody, .table-cards tr, .table-cards td, .table-cards tbody th { display: block; width: 100%; }
     .table-cards tr { border: 1px solid var(--border-color); border-radius: 8px; padding: .5rem .75rem; margin-bottom: .75rem; }
-    .table-cards td { border: 0; padding: .2rem 0; overflow-wrap: anywhere; }
-    .table-cards td[data-label]::before { content: attr(data-label); display: block; font-size: .75rem; color: var(--text-secondary); }
-    .table-cards td:empty { display: none; }
+    .table-cards td, .table-cards tbody th { border: 0; padding: .2rem 0; overflow-wrap: anywhere; }
+    .table-cards td[data-label]::before, .table-cards tbody th[data-label]::before {
+        content: attr(data-label); display: block; font-size: .75rem; font-weight: normal; color: var(--text-secondary);
+    }
+    .table-cards td:empty, .table-cards tbody th:empty { display: none; }
 }
 /*
  * Password field (passwordField): on a phone, next to the three buttons, a password of

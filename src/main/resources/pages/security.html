@@ -146,8 +146,8 @@
                             <span><i class="fas fa-lock me-2" aria-hidden="true"></i>{{t:sec.activeJails}} <span class="badge bg-secondary ms-1" id="jailsCount">-</span></span>
                             <div class="d-flex align-items-center gap-2">
                                 <small class="text-muted d-none d-md-inline"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:sec.jailsWhere}}</small>
-                                <button class="btn btn-outline-primary btn-sm" id="btnRefreshJails" data-on-click="refreshJails(true)" title="{{t:sec.refreshJails}}">
-                                    <i class="fas fa-sync" id="iconRefreshJails"></i>
+                                <button class="btn btn-outline-primary btn-sm" id="btnRefreshJails" data-on-click="refreshJails(true)" title="{{t:sec.refreshJails}}" aria-label="{{t:sec.refreshJails}}">
+                                    <i class="fas fa-sync" id="iconRefreshJails" aria-hidden="true"></i>
                                 </button>
                             </div>
                         </div>
@@ -189,12 +189,12 @@
                         <div class="card-header"><i class="fas fa-list me-2" aria-hidden="true"></i>{{t:sec.bannedIps}}</div>
                         <div class="card-body">
                             <div class="table-responsive" data-style="max-height: 300px; overflow-y: auto;">
-                                <table class="table table-sm" id="bannedTable">
+                                <table class="table table-sm" id="bannedTable"><caption class="visually-hidden">{{t:sec.tableBanned}}</caption>
                                     <thead>
                                         <tr>
-                                            <th>IP</th>
-                                            <th>Jail</th>
-                                            <th>{{t:home.colActions}}</th>
+                                            <th scope="col">IP</th>
+                                            <th scope="col">Jail</th>
+                                            <th scope="col">{{t:home.colActions}}</th>
                                         </tr>
                                     </thead>
                                     <tbody id="bannedBody">
@@ -228,12 +228,12 @@
                                 </div>
                             </div>
                             <div class="table-responsive" data-style="max-height: 250px; overflow-y: auto;">
-                                <table class="table table-sm mb-0">
+                                <table class="table table-sm mb-0"><caption class="visually-hidden">{{t:sec.tablePermaban}}</caption>
                                     <thead>
                                         <tr>
-                                            <th>IP</th>
-                                            <th>{{t:sec.runtime}}</th>
-                                            <th>{{t:home.colActions}}</th>
+                                            <th scope="col">IP</th>
+                                            <th scope="col">{{t:sec.runtime}}</th>
+                                            <th scope="col">{{t:home.colActions}}</th>
                                         </tr>
                                     </thead>
                                     <tbody id="permabanBody">
@@ -435,22 +435,22 @@
             fetch('/api/fail2ban?action=ip_info&ip=' + encodeURIComponent(ip))
                 .then(r => r.json())
                 .then(data => {
-                    let html = '<table class="table table-sm mb-2"><tbody>';
-                    html += `<tr><td data-style="width:35%"><strong>IP</strong></td><td><code>${escHtml(data.ip || ip)}</code></td></tr>`;
+                    let html = '<table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('sec.tableIpInfo')) + '</caption><tbody>';
+                    html += `<tr><th scope="row" data-style="width:35%"><strong>IP</strong></th><td><code>${escHtml(data.ip || ip)}</code></td></tr>`;
 
                     // Geographic location (GeoIP)
                     let country = '';
                     if (data.country_name && data.country) country = `${escHtml(data.country_name)} (${escHtml(data.country)})`;
                     else if (data.country) country = escHtml(data.country);
-                    if (country) html += `<tr><td><strong>${escHtml(t('sec.country'))}</strong></td><td>${country}</td></tr>`;
-                    if (data.region) html += `<tr><td><strong>${escHtml(t('sec.region'))}</strong></td><td>${escHtml(data.region)}</td></tr>`;
-                    if (data.city) html += `<tr><td><strong>${escHtml(t('sec.city'))}</strong></td><td>${escHtml(data.city)}</td></tr>`;
+                    if (country) html += `<tr><th scope="row"><strong>${escHtml(t('sec.country'))}</strong></th><td>${country}</td></tr>`;
+                    if (data.region) html += `<tr><th scope="row"><strong>${escHtml(t('sec.region'))}</strong></th><td>${escHtml(data.region)}</td></tr>`;
+                    if (data.city) html += `<tr><th scope="row"><strong>${escHtml(t('sec.city'))}</strong></th><td>${escHtml(data.city)}</td></tr>`;
 
                     // Network / Provider
-                    if (data.isp) html += `<tr><td><strong>ISP</strong></td><td>${escHtml(data.isp)}</td></tr>`;
-                    if (data.asn) html += `<tr><td><strong>ASN</strong></td><td><code>${escHtml(data.asn)}</code></td></tr>`;
-                    if (data.organization) html += `<tr><td><strong>${escHtml(t('sec.org'))}</strong></td><td>${escHtml(data.organization)}</td></tr>`;
-                    if (data.net_range) html += `<tr><td><strong>${escHtml(t('sec.netRange'))}</strong></td><td><code>${escHtml(data.net_range)}</code></td></tr>`;
+                    if (data.isp) html += `<tr><th scope="row"><strong>ISP</strong></th><td>${escHtml(data.isp)}</td></tr>`;
+                    if (data.asn) html += `<tr><th scope="row"><strong>ASN</strong></th><td><code>${escHtml(data.asn)}</code></td></tr>`;
+                    if (data.organization) html += `<tr><th scope="row"><strong>${escHtml(t('sec.org'))}</strong></th><td>${escHtml(data.organization)}</td></tr>`;
+                    if (data.net_range) html += `<tr><th scope="row"><strong>${escHtml(t('sec.netRange'))}</strong></th><td><code>${escHtml(data.net_range)}</code></td></tr>`;
 
                     html += '</tbody></table>';
 

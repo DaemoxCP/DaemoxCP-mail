@@ -9,7 +9,7 @@
                 body: JSON.stringify({ action: 'verify_active_dns', domain_id: parseInt(currentDomainId) })
             }).then(r => r.json()).then(data => {
                 if (!data.success) {
-                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1"></i>' + escHtml(data.message || data.error || t('common.errorShort')) + '</div>';
+                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(data.message || data.error || t('common.errorShort')) + '</div>';
                     return;
                 }
                 let html = '';
@@ -25,18 +25,18 @@
                              + '<div class="small mt-1">' + escHtml(data.message || '') + '</div>'
                              + '<div class="small mt-1">' + escHtml(t('dns.notVerifiableFix')) + '</div></div>';
                 }
-                html += '<table class="table table-sm mb-0 small"><tbody>';
-                html += '<tr><th data-style="width:180px">' + escHtml(t('dns.queriedRecord')) + '</th><td><code>' + escHtml(data.dns_record_name || '') + '</code></td></tr>';
-                html += '<tr><th>' + escHtml(t('dns.activeSelector')) + '</th><td><code>' + escHtml(data.selector || '') + '</code></td></tr>';
+                html += '<table class="table table-sm mb-0 small"><caption class="visually-hidden">' + escHtml(t('dns.tableDkimCheck')) + '</caption><tbody>';
+                html += '<tr><th scope="row" data-style="width:180px">' + escHtml(t('dns.queriedRecord')) + '</th><td><code>' + escHtml(data.dns_record_name || '') + '</code></td></tr>';
+                html += '<tr><th scope="row">' + escHtml(t('dns.activeSelector')) + '</th><td><code>' + escHtml(data.selector || '') + '</code></td></tr>';
                 if (data.expected_public_key) {
                     const exp = data.expected_public_key;
                     const trunc = exp.length > 60 ? exp.substring(0, 60) + '…' : exp;
-                    html += '<tr><th>' + escHtml(t('dns.expectedKey')) + '</th><td><code data-style="word-break:break-all">' + escHtml(trunc) + '</code> <small class="text-muted">' + escHtml(t('dns.chars', { n: exp.length })) + '</small></td></tr>';
+                    html += '<tr><th scope="row">' + escHtml(t('dns.expectedKey')) + '</th><td><code data-style="word-break:break-all">' + escHtml(trunc) + '</code> <small class="text-muted">' + escHtml(t('dns.chars', { n: exp.length })) + '</small></td></tr>';
                 }
                 if (data.actual_public_key) {
                     const act = data.actual_public_key;
                     const trunc = act.length > 60 ? act.substring(0, 60) + '…' : act;
-                    html += '<tr><th>' + escHtml(t('dns.foundKey')) + '</th><td><code data-style="word-break:break-all">' + escHtml(trunc) + '</code> <small class="text-muted">' + escHtml(t('dns.chars', { n: act.length })) + '</small></td></tr>';
+                    html += '<tr><th scope="row">' + escHtml(t('dns.foundKey')) + '</th><td><code data-style="word-break:break-all">' + escHtml(trunc) + '</code> <small class="text-muted">' + escHtml(t('dns.chars', { n: act.length })) + '</small></td></tr>';
                 }
                 html += '</tbody></table>';
                 if (data.raw_output) {
@@ -76,7 +76,7 @@
                 btn.disabled = false;
                 btn.innerHTML = originalBtn;
                 if (!data.success) {
-                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1"></i>' + escHtml(data.error || t('common.unknownError')) + '</div>';
+                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(data.error || t('common.unknownError')) + '</div>';
                     return;
                 }
                 const records = data.records || [];
@@ -101,7 +101,7 @@
                 let html = '<div class="alert ' + (removableCount > 0 ? 'alert-warning' : 'alert-success') + ' py-2 mb-2"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>'
                     + escHtml(t('dns.orphSummary', { zone: data.domain || '?', total: records.length, active: activeCount, grace: graceProtCount, removable: removableCount, account: data.cloudflare_account_label || '?' }))
                     + ' <span class="text-muted">' + escHtml(t('dns.orphOneZone')) + '</span></div>';
-                html += '<div class="table-responsive"><table class="table table-sm align-middle mb-0">';
+                html += '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">' + escHtml(t('dns.tableOrphans')) + '</caption>';
                 html += '<thead><tr><th scope="col">' + escHtml(t('dns.colSelector')) + '</th><th scope="col">' + escHtml(t('que.colState')) + '</th><th scope="col">' + escHtml(t('dns.colPreview')) + '</th><th scope="col" class="text-end">' + escHtml(t('home.colActions')) + '</th></tr></thead><tbody>';
                 records.forEach(r => {
                     html += '<tr>';
@@ -204,7 +204,7 @@
                     user:      { txt: t('dns.trigUser'),      icon: 'user',  badge: 'bg-primary', title: t('dns.trigUserHint') },
                     scheduler: { txt: t('dns.trigScheduler'), icon: 'robot', badge: 'bg-dark',    title: t('dns.trigSchedulerHint') }
                 };
-                let html = '<div class="table-responsive"><table class="table table-sm align-middle mb-0">';
+                let html = '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">' + escHtml(t('dns.tableDkimHistory')) + '</caption>';
                 html += '<thead><tr>';
                 html += '<th scope="col">' + escHtml(t('dns.colWhen')) + '</th>';
                 html += '<th scope="col">' + escHtml(t('dns.colEvent')) + '</th>';

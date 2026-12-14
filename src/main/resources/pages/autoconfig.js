@@ -43,7 +43,7 @@
 
             if (r.domains && r.domains.length) {
                 h += '<div class="small fw-bold mb-1">' + escHtml(t('acf.perDomain')) + '</div>'
-                   + '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr>'
+                   + '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('acf.tableDomains')) + '</caption><thead><tr>'
                    + '<th scope="col">' + escHtml(t('acf.colName')) + '</th><th scope="col">' + escHtml(t('acf.colResolves')) + '</th><th scope="col">' + escHtml(t('acf.colCert')) + '</th>'
                    + '<th scope="col">' + escHtml(t('acf.colArrives')) + '</th></tr></thead><tbody>';
                 r.domains.forEach(d => {
@@ -80,8 +80,8 @@
         }
 
         function acTick(v) {
-            return v ? '<i class="fas fa-check-circle text-success" title="' + escHtml(t('dns.yes')) + '"></i><span class="visually-hidden">' + escHtml(t('dns.yes')) + '</span>'
-                     : '<i class="fas fa-times-circle text-danger" title="' + escHtml(t('acf.no')) + '"></i><span class="visually-hidden">' + escHtml(t('acf.no')) + '</span>';
+            return v ? '<i class="fas fa-check-circle text-success" title="' + escHtml(t('dns.yes')) + '" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('dns.yes')) + '</span>'
+                     : '<i class="fas fa-times-circle text-danger" title="' + escHtml(t('acf.no')) + '" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('acf.no')) + '</span>';
         }
 
 

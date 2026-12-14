@@ -62,13 +62,13 @@
                             <button class="btn btn-outline-secondary btn-sm" data-on-click="bulkRotateSelectNone()"><i class="fas fa-square me-1" aria-hidden="true"></i>{{t:bulk.selectNone}}</button>
                         </div>
                         <div class="table-responsive" data-style="max-height:50vh">
-                            <table class="table table-sm table-hover align-middle mb-0">
+                            <table class="table table-sm table-hover align-middle mb-0"><caption class="visually-hidden">{{t:bulk.tableChoose}}</caption>
                                 <thead class="table-light sticky-top">
                                     <tr>
-                                        <th data-style="width:40px"><input type="checkbox" class="form-check-input" id="bulkRotateChkAll" data-on-change="bulkRotateToggleAll(this)" aria-label="{{t:bulk.selectAll}}"></th>
-                                        <th>Email</th>
-                                        <th>{{t:mbx.colName}}</th>
-                                        <th>{{t:bulk.vaultState}}</th>
+                                        <th scope="col" data-style="width:40px"><input type="checkbox" class="form-check-input" id="bulkRotateChkAll" data-on-change="bulkRotateToggleAll(this)" aria-label="{{t:bulk.selectAll}}"></th>
+                                        <th scope="col">Email</th>
+                                        <th scope="col">{{t:mbx.colName}}</th>
+                                        <th scope="col">{{t:bulk.vaultState}}</th>
                                     </tr>
                                 </thead>
                                 <tbody id="bulkRotateMboxList">
@@ -91,8 +91,8 @@
                             <textarea class="form-control form-control-sm font-monospace" id="bulkRotateCsv" rows="4" readonly></textarea>
                         </div>
                         <div class="table-responsive" data-style="max-height:60vh">
-                            <table class="table table-sm align-middle mb-0">
-                                <thead class="table-light sticky-top"><tr><th>Email</th><th>{{t:mbx.newPass}}</th><th>{{t:home.colState}}</th></tr></thead>
+                            <table class="table table-sm align-middle mb-0"><caption class="visually-hidden">{{t:bulk.tableResults}}</caption>
+                                <thead class="table-light sticky-top"><tr><th scope="col">Email</th><th scope="col">{{t:mbx.newPass}}</th><th scope="col">{{t:home.colState}}</th></tr></thead>
                                 <tbody id="bulkRotateResultsList"></tbody>
                             </table>
                         </div>

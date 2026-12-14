@@ -47,7 +47,7 @@
                     h += '<div class="alert alert-warning py-2"><i class="fas fa-circle-question me-1" aria-hidden="true"></i>' + escHtml(tn('cpf.unread', blindOnes)) + '</div>';
                 }
 
-                h += '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr>' +
+                h += '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">' + escHtml(t('cpf.tableJails')) + '</caption><thead><tr>' +
                      '<th scope="col">Jail</th><th scope="col">' + escHtml(t('cpf.table')) + '</th><th scope="col" class="text-end">Fail2ban</th><th scope="col" class="text-end">' + escHtml(t('cpf.inPf')) + '</th><th scope="col">' + escHtml(t('dns.colOutcome')) + '</th></tr></thead><tbody>';
                 jails.forEach(j => {
                     const f2b = (j.believed_banned || []).length;
