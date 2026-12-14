@@ -19,18 +19,13 @@
             return panelConfirm(textValue);
         }
 
-        function adEsc(v) {
-            const d = document.createElement('div');
-            d.textContent = v === null || v === undefined ? '' : String(v);
-            return d.innerHTML;
-        }
 
         function adWarnings(itemList) {
             if (!itemList || !itemList.length) return '';
             return '<div class="mt-2">' + itemList.map(a =>
                 '<div class="small d-flex gap-2 mb-1">'
                 + '<i class="fas fa-triangle-exclamation text-warning mt-1" aria-hidden="true"></i>'
-                + '<span>' + adEsc(a) + '</span></div>').join('') + '</div>';
+                + '<span>' + escHtml(a) + '</span></div>').join('') + '</div>';
         }
 
         // The reading of the card in progress: it starts by itself when the domain is chosen, and "Set up
@@ -49,9 +44,9 @@
             if (!currentDomainId) { el.innerHTML = '<span class="text-muted small">' + escHtml(t('dns.chooseDomainFirst')) + '</span>'; return; }
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('ad.askingCf'));
             const r = await autoDnsApi('status');
-            if (!r.success) { el.innerHTML = '<div class="alert alert-danger py-2 small mb-0">' + adEsc(r.error) + '</div>'; return; }
+            if (!r.success) { el.innerHTML = '<div class="alert alert-danger py-2 small mb-0">' + escHtml(r.error) + '</div>'; return; }
             if (!r.cloudflare || !r.zone) {
-                el.innerHTML = '<div class="alert alert-warning py-2 small mb-0">' + adEsc(r.note) + '</div>'
+                el.innerHTML = '<div class="alert alert-warning py-2 small mb-0">' + escHtml(r.note) + '</div>'
                              + '<div id="autoDnsOutcome" class="mt-2" aria-live="polite"></div>';
                 return;
             }
@@ -70,13 +65,13 @@
                 if (x.otherTxt > 0)
                     state += '<div class="small text-muted mt-1">' + escHtml(tn('ad.otherTxt', x.otherTxt)) + '</div>';
                 if (x.content)
-                    state += '<div class="small mt-1" data-style="word-break:break-all"><code>' + adEsc(x.content) + '</code></div>';
+                    state += '<div class="small mt-1" data-style="word-break:break-all"><code>' + escHtml(x.content) + '</code></div>';
 
                 let proposal;
                 if (x.locked) {
-                    proposal = '<div class="small text-danger">' + adEsc(x.locked) + '</div>';
+                    proposal = '<div class="small text-danger">' + escHtml(x.locked) + '</div>';
                 } else {
-                    proposal = '<code class="small" data-style="word-break:break-all">' + adEsc(x.proposed) + '</code>';
+                    proposal = '<code class="small" data-style="word-break:break-all">' + escHtml(x.proposed) + '</code>';
                     if (x.which === 'dmarc' && !x.exists)
                         proposal += '<div class="mt-1"><select class="form-select form-select-sm" id="adPolicy" data-style="max-width:22rem" aria-label="' + escHtml(t('ad.policy')) + '">'
                                   + '<option value="none" selected>p=none &mdash; ' + escHtml(t('ad.pNone')) + '</option>'
@@ -99,12 +94,12 @@
                 } else if (x.exists || x.locked) {
                     actionItem = '<span class="small text-muted">' + escHtml(x.exists ? t('ad.nothingToDo') : t('ad.cannotCreate')) + '</span>';
                 } else {
-                    actionItem = '<button class="btn btn-sm btn-outline-success" data-on-click="autoDnsCreate(\'' + adEsc(x.which) + '\')">'
+                    actionItem = '<button class="btn btn-sm btn-outline-success" data-on-click="autoDnsCreate(\'' + escHtml(x.which) + '\')">'
                            + '<i class="fas fa-cloud-arrow-up me-1" aria-hidden="true"></i>' + escHtml(t('ad.create')) + '</button>';
                 }
 
                 h += '<tr class="upd-cell"><td><strong>' + escHtml(entryName) + '</strong><br>'
-                   + '<code class="small">' + adEsc(x.name) + '</code></td>'
+                   + '<code class="small">' + escHtml(x.name) + '</code></td>'
                    + '<td>' + state + '</td><td>' + proposal + '</td>'
                    + '<td class="text-end">' + actionItem + '</td></tr>';
 
@@ -137,7 +132,7 @@
             return '<div class="card mt-2"><div class="card-body py-3">'
                  + '<div class="small mb-3"><i class="fas fa-inbox me-1" aria-hidden="true"></i>'
                  + '<strong>' + escHtml(t('ad.noReportBox')) + '</strong> ' + escHtml(t('ad.noReportBoxWhy', { address: reportList.address })) + ' '
-                 + adEsc(reportList.note || '') + ' <strong>' + escHtml(t('ad.pickOne')) + '</strong></div>'
+                 + escHtml(reportList.note || '') + ' <strong>' + escHtml(t('ad.pickOne')) + '</strong></div>'
 
                  + '<div class="row g-3">'
 
@@ -186,7 +181,7 @@
             const r = await autoDnsApi('mailboxes');
             const mailboxes = (r.success && r.mailboxes) ? r.mailboxes : [];
             sel.innerHTML = '<option value="">&mdash; ' + escHtml(t('ad.chooseAddress')) + ' &mdash;</option>'
-                + mailboxes.map(c => '<option value="' + adEsc(c) + '">' + adEsc(c) + '</option>').join('')
+                + mailboxes.map(c => '<option value="' + escHtml(c) + '">' + escHtml(c) + '</option>').join('')
                 + '<option value="__other__">&mdash; ' + escHtml(t('ad.anotherAddress')) + ' &mdash;</option>';
         }
 
@@ -211,7 +206,7 @@
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('ad.creatingFwd'));
             const r = await autoDnsApi('alias_create', { confirm: 'CREATE', destination: destination });
             el.innerHTML = '<div class="alert alert-' + (r.success ? 'success' : 'danger') + ' py-2 small mb-0">'
-                         + adEsc(r.note || r.error) + '</div>';
+                         + escHtml(r.note || r.error) + '</div>';
             // It reloads even when the panel REFUSES: the "already exists" refusal means
             // that the state on screen was stale, and that is exactly what must be read again.
             // Leaving the prompt where it is would invite pressing again.
@@ -224,11 +219,11 @@
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('ad.creatingBox'));
             const r = await autoDnsApi('mailbox_create', { confirm: 'CREATE' });
             let h = '<div class="alert alert-' + (r.success ? 'success' : 'danger') + ' py-2 small mb-0">'
-                  + adEsc(r.note || r.error) + '</div>';
+                  + escHtml(r.note || r.error) + '</div>';
             if (r.success && r.password)
                 h += '<div class="alert alert-warning py-2 small mb-0 mt-2">'
                    + '<i class="fas fa-key me-1" aria-hidden="true"></i><strong>' + escHtml(t('ad.passwordOf', { address: r.address })) + '</strong> '
-                   + '<code data-style="font-size:1.05em">' + adEsc(r.password) + '</code><br>'
+                   + '<code data-style="font-size:1.05em">' + escHtml(r.password) + '</code><br>'
                    + escHtml(t('ad.passwordKept')) + '</div>';
             el.innerHTML = h;
             // It does not reload by itself: the reload would erase the password from the screen.
@@ -267,22 +262,22 @@
                 else state = '<span class="badge bg-warning text-dark">' + escHtml(t('ad.missing')) + '</span>';
                 if (x.content)
                     state += '<div class="small mt-1" data-style="word-break:break-all"><code>'
-                           + adEsc(x.content) + '</code></div>';
+                           + escHtml(x.content) + '</code></div>';
 
                 const actionItem = (x.exists || x.conflict)
                     ? '<span class="small text-muted">' + escHtml(x.exists ? t('ad.nothingToDo') : t('ad.byHand')) + '</span>'
-                    : '<button class="btn btn-sm btn-outline-success" data-on-click="autoDnsCreateOptional(\'' + adEsc(x.which) + '\')">'
+                    : '<button class="btn btn-sm btn-outline-success" data-on-click="autoDnsCreateOptional(\'' + escHtml(x.which) + '\')">'
                       + '<i class="fas fa-cloud-arrow-up me-1" aria-hidden="true"></i>' + escHtml(t('ad.create')) + '</button>';
 
-                h += '<tr class="upd-cell"><td><strong>' + adEsc(x.type) + '</strong><br>'
-                   + '<code class="small">' + adEsc(x.name) + '</code>'
-                   + '<div class="small text-muted mt-1">' + adEsc(x.purpose) + '</div>'
+                h += '<tr class="upd-cell"><td><strong>' + escHtml(x.type) + '</strong><br>'
+                   + '<code class="small">' + escHtml(x.name) + '</code>'
+                   + '<div class="small text-muted mt-1">' + escHtml(x.purpose) + '</div>'
                    + (x.premise
                       ? '<div class="small mt-1"><i class="fas fa-circle-info me-1 text-secondary" aria-hidden="true"></i>'
-                        + '<span class="text-secondary">' + adEsc(x.premise) + '</span></div>'
+                        + '<span class="text-secondary">' + escHtml(x.premise) + '</span></div>'
                       : '') + '</td>'
                    + '<td>' + state + '</td>'
-                   + '<td><code class="small" data-style="word-break:break-all">' + adEsc(x.proposed) + '</code></td>'
+                   + '<td><code class="small" data-style="word-break:break-all">' + escHtml(x.proposed) + '</code></td>'
                    + '<td class="text-end">' + actionItem + '</td></tr>';
 
                 if (x.warning || x.conflict)
@@ -307,7 +302,7 @@
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('ad.writingCf'));
             const r = await autoDnsApi('create_optional', { confirm: 'CREATE', which: which });
             el.innerHTML = '<div class="alert alert-' + (r.success ? 'success' : 'danger') + ' py-2 small mb-0">'
-                         + adEsc(r.note || r.error) + '</div>';
+                         + escHtml(r.note || r.error) + '</div>';
             if (r.success) setTimeout(autoDnsLoad, 1200);
         }
 
@@ -328,7 +323,7 @@
                              + escHtml(t('ad.creatingName', { name: x.name })) + '</div>';
                 const r = await autoDnsApi('create_optional', { confirm: 'CREATE', which: x.which });
                 outcomes += '<div class="alert alert-' + (r.success ? 'success' : 'danger') + ' py-2 small mb-1">'
-                       + '<code>' + adEsc(x.name) + '</code> &mdash; ' + adEsc(r.note || r.error) + '</div>';
+                       + '<code>' + escHtml(x.name) + '</code> &mdash; ' + escHtml(r.note || r.error) + '</div>';
             }
             el.innerHTML = outcomes;
             setTimeout(autoDnsLoad, 1500);
@@ -345,20 +340,20 @@
 
             const a = await autoDnsApi('change_policy', { policy: fresh });
             if (!a.success) {
-                el.innerHTML = '<div class="alert alert-danger py-2 small mb-0">' + adEsc(a.error) + '</div>';
+                el.innerHTML = '<div class="alert alert-danger py-2 small mb-0">' + escHtml(a.error) + '</div>';
                 return;
             }
             if (a.unchanged) {
-                el.innerHTML = '<div class="alert alert-info py-2 small mb-0">' + adEsc(a.note) + '</div>';
+                el.innerHTML = '<div class="alert alert-info py-2 small mb-0">' + escHtml(a.note) + '</div>';
                 return;
             }
 
             el.innerHTML = '<div class="alert alert-secondary py-2 small mb-0">'
-                         + '<div class="mb-1">' + adEsc(a.note) + '</div>'
+                         + '<div class="mb-1">' + escHtml(a.note) + '</div>'
                          + '<div><span class="text-muted">' + escHtml(t('ad.before')) + '</span> <code data-style="word-break:break-all">'
-                         + adEsc(a.before) + '</code></div>'
+                         + escHtml(a.before) + '</code></div>'
                          + '<div><span class="text-muted">' + escHtml(t('ad.after')) + '</span> <code data-style="word-break:break-all">'
-                         + adEsc(a.after) + '</code></div></div>';
+                         + escHtml(a.after) + '</code></div></div>';
 
             const warning = fresh === 'reject' ? '\n\n' + t('ad.warnReject')
                 : fresh === 'quarantine' ? '\n\n' + t('ad.warnQuarantine') : '';
@@ -371,7 +366,7 @@
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('ad.editingCf'));
             const r = await autoDnsApi('change_policy', { policy: fresh, confirm: 'CHANGE' });
             el.innerHTML = '<div class="alert alert-' + (r.success ? 'success' : 'danger') + ' py-2 small mb-0">'
-                         + adEsc(r.note || r.error) + '</div>';
+                         + escHtml(r.note || r.error) + '</div>';
             if (r.success) setTimeout(autoDnsLoad, 1500);
         }
 
@@ -384,13 +379,13 @@
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('ad.writingCf'));
             const r = await autoDnsApi('create', { confirm: 'CREATE', which: which, policy: policy });
             let h = '<div class="alert alert-' + (r.success ? 'success' : 'danger') + ' py-2 small mb-1">'
-                  + adEsc(r.note || r.error) + '</div>';
+                  + escHtml(r.note || r.error) + '</div>';
             if (r.content)
                 h += '<div class="small text-muted mb-1">' + escHtml(t('ad.alreadyThere')) + ' <code data-style="word-break:break-all">'
-                   + adEsc(r.content) + '</code></div>';
+                   + escHtml(r.content) + '</code></div>';
             if (r.name && r.value)
-                h += '<div class="small text-muted"><code>' + adEsc(r.name) + '</code> &rarr; <code '
-                   + 'data-style="word-break:break-all">' + adEsc(r.value) + '</code></div>';
+                h += '<div class="small text-muted"><code>' + escHtml(r.name) + '</code> &rarr; <code '
+                   + 'data-style="word-break:break-all">' + escHtml(r.value) + '</code></div>';
             el.innerHTML = h;
             if (r.success) setTimeout(autoDnsLoad, 1200);
             else if (r.mailboxMissing) setTimeout(autoDnsLoad, 300);
@@ -418,7 +413,7 @@
             const r = await autoDnsApi('configure_all', { confirm: 'CONFIGURE' });
             if (!r.success || !r.jobId) {
                 el.innerHTML = '<div class="alert alert-danger py-2 small mb-0">'
-                             + adEsc(r.error || t('ad.startFailed')) + '</div>';
+                             + escHtml(r.error || t('ad.startFailed')) + '</div>';
                 return;
             }
             // The request returns AT ONCE with an identifier. The sequence includes waiting

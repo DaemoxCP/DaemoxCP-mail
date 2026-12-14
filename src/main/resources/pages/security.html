@@ -319,7 +319,7 @@
                         <div class="jail-card card mb-2 ${jail.enabled ? 'enabled' : ''}">
                             <div class="card-body py-2">
                                 <div class="d-flex justify-content-between align-items-center">
-                                    <strong>${escapeHtml(jail.name)}</strong>
+                                    <strong>${escHtml(jail.name)}</strong>
                                     <span class="badge bg-danger">${escHtml(tn('sec.bannedN', jail.currently_banned))}</span>
                                 </div>
                                 <small class="text-muted">
@@ -328,15 +328,15 @@
                                 <div class="mt-1">
                                     <button class="btn btn-sm btn-outline-secondary py-0" data-jail="${escHtml(jail.name)}" data-on-click="checkJailFilter(this.dataset.jail)" title="${escHtml(t('sec.seesHint'))}">
                                         <i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>${escHtml(t('sec.sees'))}</button>
-                                    <div id="filter-${escapeHtml(jail.name)}" class="small mt-1"></div>
+                                    <div id="filter-${escHtml(jail.name)}" class="small mt-1"></div>
                                 </div>
                                 <div class="small text-muted">
                                     ${escHtml(t('sec.port'))} ${jail.declared_port
-                                        ? '<code>' + escapeHtml(jail.ports) + '</code>' + (jail.ban_uses_port
+                                        ? '<code>' + escHtml(jail.ports) + '</code>' + (jail.ban_uses_port
                                             ? ' <span class="badge bg-warning text-dark" title="' + escHtml(t('sec.portBanHint')) + '">' + escHtml(t('sec.portBan')) + '</span>'
                                             : ' <span class="text-muted" title="' + escHtml(t('sec.portIndicativeHint')) + '">' + escHtml(t('sec.portIndicative')) + '</span>')
                                         : '<span title="' + escHtml(t('sec.portNoneHint')) + '">' + escHtml(t('sec.portNone')) + '</span>'}
-                                    ${jail.log ? ' &middot; Log: <code>' + escapeHtml(jail.log) + '</code>' : ''}
+                                    ${jail.log ? ' &middot; Log: <code>' + escHtml(jail.log) + '</code>' : ''}
                                 </div>
                             </div>
                         </div>
@@ -345,14 +345,14 @@
 
                     // Populate jail select
                     const select = document.getElementById('banJail');
-                    select.innerHTML = (data.active_jails || []).map(j => `<option value="${escapeHtml(j)}">${escapeHtml(j)}</option>`).join('');
+                    select.innerHTML = (data.active_jails || []).map(j => `<option value="${escHtml(j)}">${escHtml(j)}</option>`).join('');
 
                     // Recent bans
                     const recentHtml = (data.recent_bans || []).map(event => `
                         <div class="ban-event ${event.action}">
                             <i class="fas fa-${event.action === 'ban' ? 'ban text-danger' : 'unlock text-success'}" aria-hidden="true"></i>
-                            <span class="ip-badge">${escapeHtml(event.ip)}</span>
-                            <span class="text-muted ms-2">${escapeHtml(event.jail)}</span>
+                            <span class="ip-badge">${escHtml(event.ip)}</span>
+                            <span class="text-muted ms-2">${escHtml(event.jail)}</span>
                             <small class="float-end text-muted">${event.timestamp ? new Date(event.timestamp).toLocaleString(window.I18N_LANG) : ''}</small>
                         </div>
                     `).join('') || '<p class="text-muted">' + escHtml(t('sec.noRecent')) + '</p>';
@@ -376,17 +376,17 @@
                     tbody.innerHTML = data.banned.map(ban => `
                         <tr>
                             <td>
-                                <span class="ip-badge">${escapeHtml(ban.ip)}</span>
-                                <button class="btn btn-link btn-sm p-0 ms-1" data-ip="${escHtml(ban.ip)}" data-on-click="showIpInfo(this.dataset.ip)" title="${escHtml(t('sec.ipInfo'))}" aria-label="${escHtml(t('sec.ipInfo'))} ${escapeHtml(ban.ip)}">
+                                <span class="ip-badge">${escHtml(ban.ip)}</span>
+                                <button class="btn btn-link btn-sm p-0 ms-1" data-ip="${escHtml(ban.ip)}" data-on-click="showIpInfo(this.dataset.ip)" title="${escHtml(t('sec.ipInfo'))}" aria-label="${escHtml(t('sec.ipInfo'))} ${escHtml(ban.ip)}">
                                     <i class="fas fa-info-circle" aria-hidden="true"></i>
                                 </button>
                             </td>
-                            <td><small>${escapeHtml(ban.jail)}</small></td>
+                            <td><small>${escHtml(ban.jail)}</small></td>
                             <td class="d-flex gap-1">
-                                <button class="btn btn-sm btn-outline-success" data-ip="${escHtml(ban.ip)}" data-jail="${escHtml(ban.jail)}" data-on-click="unbanIp(this.dataset.ip, this.dataset.jail)" title="${escHtml(t('sec.unban'))}" aria-label="${escHtml(t('sec.unban'))} ${escapeHtml(ban.ip)}">
+                                <button class="btn btn-sm btn-outline-success" data-ip="${escHtml(ban.ip)}" data-jail="${escHtml(ban.jail)}" data-on-click="unbanIp(this.dataset.ip, this.dataset.jail)" title="${escHtml(t('sec.unban'))}" aria-label="${escHtml(t('sec.unban'))} ${escHtml(ban.ip)}">
                                     <i class="fas fa-unlock" aria-hidden="true"></i>
                                 </button>
-                                <button class="btn btn-sm btn-outline-danger" data-ip="${escHtml(ban.ip)}" data-on-click="permabanAdd(this.dataset.ip)" title="${escHtml(t('sec.permaban'))}" aria-label="${escHtml(t('sec.permaban'))} ${escapeHtml(ban.ip)}">
+                                <button class="btn btn-sm btn-outline-danger" data-ip="${escHtml(ban.ip)}" data-on-click="permabanAdd(this.dataset.ip)" title="${escHtml(t('sec.permaban'))}" aria-label="${escHtml(t('sec.permaban'))} ${escHtml(ban.ip)}">
                                     <i class="fas fa-ban" aria-hidden="true"></i>
                                 </button>
                             </td>
@@ -436,21 +436,21 @@
                 .then(r => r.json())
                 .then(data => {
                     let html = '<table class="table table-sm mb-2"><tbody>';
-                    html += `<tr><td data-style="width:35%"><strong>IP</strong></td><td><code>${escapeHtml(data.ip || ip)}</code></td></tr>`;
+                    html += `<tr><td data-style="width:35%"><strong>IP</strong></td><td><code>${escHtml(data.ip || ip)}</code></td></tr>`;
 
                     // Geographic location (GeoIP)
                     let country = '';
-                    if (data.country_name && data.country) country = `${escapeHtml(data.country_name)} (${escapeHtml(data.country)})`;
-                    else if (data.country) country = escapeHtml(data.country);
+                    if (data.country_name && data.country) country = `${escHtml(data.country_name)} (${escHtml(data.country)})`;
+                    else if (data.country) country = escHtml(data.country);
                     if (country) html += `<tr><td><strong>${escHtml(t('sec.country'))}</strong></td><td>${country}</td></tr>`;
-                    if (data.region) html += `<tr><td><strong>${escHtml(t('sec.region'))}</strong></td><td>${escapeHtml(data.region)}</td></tr>`;
-                    if (data.city) html += `<tr><td><strong>${escHtml(t('sec.city'))}</strong></td><td>${escapeHtml(data.city)}</td></tr>`;
+                    if (data.region) html += `<tr><td><strong>${escHtml(t('sec.region'))}</strong></td><td>${escHtml(data.region)}</td></tr>`;
+                    if (data.city) html += `<tr><td><strong>${escHtml(t('sec.city'))}</strong></td><td>${escHtml(data.city)}</td></tr>`;
 
                     // Network / Provider
-                    if (data.isp) html += `<tr><td><strong>ISP</strong></td><td>${escapeHtml(data.isp)}</td></tr>`;
-                    if (data.asn) html += `<tr><td><strong>ASN</strong></td><td><code>${escapeHtml(data.asn)}</code></td></tr>`;
-                    if (data.organization) html += `<tr><td><strong>${escHtml(t('sec.org'))}</strong></td><td>${escapeHtml(data.organization)}</td></tr>`;
-                    if (data.net_range) html += `<tr><td><strong>${escHtml(t('sec.netRange'))}</strong></td><td><code>${escapeHtml(data.net_range)}</code></td></tr>`;
+                    if (data.isp) html += `<tr><td><strong>ISP</strong></td><td>${escHtml(data.isp)}</td></tr>`;
+                    if (data.asn) html += `<tr><td><strong>ASN</strong></td><td><code>${escHtml(data.asn)}</code></td></tr>`;
+                    if (data.organization) html += `<tr><td><strong>${escHtml(t('sec.org'))}</strong></td><td>${escHtml(data.organization)}</td></tr>`;
+                    if (data.net_range) html += `<tr><td><strong>${escHtml(t('sec.netRange'))}</strong></td><td><code>${escHtml(data.net_range)}</code></td></tr>`;
 
                     html += '</tbody></table>';
 
@@ -459,8 +459,8 @@
                         const lat = data.latitude;
                         const lon = data.longitude;
                         const mapsUrl = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=8/${lat}/${lon}`;
-                        html += `<div class="mb-2"><small class="text-muted">${escHtml(t('sec.coords'))} <code>${escapeHtml(lat)}, ${escapeHtml(lon)}</code></small> `;
-                        html += `<a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm ms-2"><i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i>${escHtml(t('sec.openMap'))}</a></div>`;
+                        html += `<div class="mb-2"><small class="text-muted">${escHtml(t('sec.coords'))} <code>${escHtml(lat)}, ${escHtml(lon)}</code></small> `;
+                        html += `<a href="${escHtml(mapsUrl)}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm ms-2"><i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i>${escHtml(t('sec.openMap'))}</a></div>`;
                     }
 
                     if (data.geo_source) {
@@ -477,11 +477,6 @@
                 });
         }
 
-        function escapeHtml(s) {
-            const d = document.createElement('div');
-            d.textContent = s == null ? '' : String(s);
-            return d.innerHTML;
-        }
 
         function serviceAction(action) {
             fetch('/api/fail2ban', {

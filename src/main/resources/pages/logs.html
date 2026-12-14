@@ -212,17 +212,11 @@
                 // HTML ESCAPE -- mail logs often contain "<user@example.com>" which the
                 // browser interprets as an unknown HTML tag. Without escaping, tags like `<s>`
                 // or `<del>` in the logs would produce an unwanted text-decoration line-through.
-                const escLog = (s) => {
-                    if (s == null) return '';
-                    const d = document.createElement('div');
-                    d.textContent = String(s);
-                    return d.innerHTML;
-                };
                 viewer.innerHTML = data.entries.map(e => {
                     const levelClass = 'log-' + (e.level || 'INFO');
-                    const ts = escLog(e.timestamp || '');
-                    const proc = e.process ? '[' + escLog(e.process) + '] ' : '';
-                    return '<div class="log-entry ' + levelClass + '">' + ts + ' ' + proc + escLog(e.message) + '</div>';
+                    const ts = escHtml(e.timestamp || '');
+                    const proc = e.process ? '[' + escHtml(e.process) + '] ' : '';
+                    return '<div class="log-entry ' + levelClass + '">' + ts + ' ' + proc + escHtml(e.message) + '</div>';
                 }).join('');
 
                 viewer.scrollTop = viewer.scrollHeight;
@@ -244,15 +238,8 @@
                     return;
                 }
 
-                // HTML escape here too (the logs often contain "<user@example.com>")
-                const escSearch = (s) => {
-                    if (s == null) return '';
-                    const d = document.createElement('div');
-                    d.textContent = String(s);
-                    return d.innerHTML;
-                };
                 results.innerHTML = '<div class="log-viewer" data-style="max-height:200px">' +
-                    data.results.map(r => '<div class="log-entry">' + escSearch(r.raw) + '</div>').join('') +
+                    data.results.map(r => '<div class="log-entry">' + escHtml(r.raw) + '</div>').join('') +
                     '</div>';
             });
         }

@@ -15,7 +15,7 @@
                 + escHtml(t('up.colCheck')) + '</th><th scope="col">' + escHtml(t('up.colDetail')) + '</th></tr></thead><tbody>';
             (checks || []).forEach(c => {
                 h += '<tr class="upd-cell"><td>' + updBadge(c.level === 'block' ? 'wait' : c.level) + '</td>'
-                   + '<td><strong>' + updEsc(c.label) + '</strong></td><td>' + updEsc(c.detail) + '</td></tr>';
+                   + '<td><strong>' + escHtml(c.label) + '</strong></td><td>' + escHtml(c.detail) + '</td></tr>';
             });
             return h + '</tbody></table></div>';
         }
@@ -37,14 +37,14 @@
             if (o.unknownText) return '<div class="alert alert-warning py-2 mb-0">' + escHtml(o.unknownText) + '</div>' + gdAllChecks(checks);
             if (r.blocked || stops.length) {
                 let h = '<div class="alert alert-danger py-2 mb-0"><p class="mb-2"><strong>' + escHtml(t('gd.blocked')) + '</strong></p><ul class="mb-0">';
-                stops.forEach(c => { h += '<li><strong>' + updEsc(c.label) + '</strong>: ' + updEsc(c.detail) + '</li>'; });
+                stops.forEach(c => { h += '<li><strong>' + escHtml(c.label) + '</strong>: ' + escHtml(c.detail) + '</li>'; });
                 return h + '</ul></div>' + gdAllChecks(checks);
             }
             let h = '<p class="mb-2"><i class="fas fa-circle-check text-success me-1" aria-hidden="true"></i>'
                 + escHtml(tn('gd.allFine', checks.length)) + '</p>';
             if (warns.length) {
                 h += '<div class="alert alert-warning py-2"><p class="mb-1"><strong>' + escHtml(t('gd.before')) + '</strong></p><ul class="mb-0">';
-                warns.forEach(c => { h += '<li><strong>' + updEsc(c.label) + '</strong>: ' + updEsc(c.detail) + '</li>'; });
+                warns.forEach(c => { h += '<li><strong>' + escHtml(c.label) + '</strong>: ' + escHtml(c.detail) + '</li>'; });
                 h += '</ul></div>';
             }
             h += (o.extra || '') + (r.plan ? updPlanHtml(r.plan, r.signature) : '');

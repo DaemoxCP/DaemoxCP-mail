@@ -812,11 +812,6 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
         loadCfMailServerAccount();
 
         // ===== Cloudflare account for the mail server certificate =====
-        function escSslCf(s) {
-            return String(s == null ? '' : s)
-                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-        }
 
         function loadCfMailServerAccount() {
             fetch('/api/cloudflare').then(r => r.json()).then(data => {
@@ -833,7 +828,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                 let opts = '<option value="0"' + (cur === 0 ? ' selected' : '') + '>' + escHtml(t('ssl.manualNoAccount')) + '</option>';
                 accounts.forEach(a => {
                     opts += '<option value="' + a.id + '"' + (cur === a.id ? ' selected' : '') + '>'
-                        + escSslCf(a.label || ('account #' + a.id)) + '</option>';
+                        + escHtml(a.label || ('account #' + a.id)) + '</option>';
                 });
                 sel.innerHTML = opts;
                 if (hint) hint.style.display = accounts.length ? 'none' : '';
@@ -850,10 +845,10 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                 const out = document.getElementById('autoRenewCfTest');
                 if (data.success) {
                     out.innerHTML = '<span class="text-success"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>'
-                        + escSslCf(data.message || t('ssl.savedShort')) + '</span>';
+                        + escHtml(data.message || t('ssl.savedShort')) + '</span>';
                 } else {
                     out.innerHTML = '<span class="text-danger"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>'
-                        + escSslCf(data.message || data.error || t('common.errorShort')) + '</span>';
+                        + escHtml(data.message || data.error || t('common.errorShort')) + '</span>';
                 }
             }).catch(e => panelSay('danger', t('common.error', { message: e.message })));
         }
@@ -875,10 +870,10 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
             }).then(r => r.json()).then(data => {
                 if (data.success) {
                     out.innerHTML = '<div class="alert alert-success py-2 mb-0"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>'
-                        + escSslCf(data.message || t('ssl.linkOk')) + '</div>';
+                        + escHtml(data.message || t('ssl.linkOk')) + '</div>';
                 } else {
                     out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>'
-                        + escSslCf(data.error || data.message || t('dns.checkFailed')) + '</div>';
+                        + escHtml(data.error || data.message || t('dns.checkFailed')) + '</div>';
                 }
             }).catch(e => panelSay('danger', t('common.error', { message: e.message })));
         }

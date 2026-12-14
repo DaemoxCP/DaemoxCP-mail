@@ -45,7 +45,7 @@
             const osDate = osMs ? new Date(osMs) : null;
             html += '<tr><td><strong>' + escHtml(t('dns.tzOs')) + '</strong><br><small class="text-muted">' + escHtml(t('dns.tzOsHow')) + ' <code>date</code></small></td>';
             html += '<td>' + (osDate ? '<code>' + osDate.toISOString() + '</code><br><small>' + escHtml(t('dns.tzLocal', { time: osDate.toLocaleString(window.I18N_LANG) })) + '</small>' : '<em>' + escHtml(t('dns.tzUnavailable')) + '</em>') + '</td>';
-            html += '<td>' + (data.os_offset ? '<code>' + escapeHtmlCf(data.os_offset) + '</code>' : '') + ' ' + (data.os_tz ? '<small class="text-muted">' + escapeHtmlCf(data.os_tz) + '</small>' : '') + '</td>';
+            html += '<td>' + (data.os_offset ? '<code>' + escHtml(data.os_offset) + '</code>' : '') + ' ' + (data.os_tz ? '<small class="text-muted">' + escHtml(data.os_tz) + '</small>' : '') + '</td>';
             html += '</tr>';
 
             // JVM
@@ -53,22 +53,22 @@
             const jvmDate = jvmMs ? new Date(jvmMs) : null;
             html += '<tr><td><strong>Java (JVM)</strong><br><small class="text-muted">Instant.now()</small></td>';
             html += '<td>' + (jvmDate ? '<code>' + jvmDate.toISOString() + '</code>' : '') + '</td>';
-            html += '<td><code>' + escapeHtmlCf(data.jvm_default_zone || '?') + '</code> <small class="text-muted">(' + escapeHtmlCf(data.jvm_offset || '?') + ')</small></td>';
+            html += '<td><code>' + escHtml(data.jvm_default_zone || '?') + '</code> <small class="text-muted">(' + escHtml(data.jvm_offset || '?') + ')</small></td>';
             html += '</tr>';
 
             // MySQL
             const mysqlMs = data.mysql_now_ms;
             const mysqlDate = mysqlMs ? new Date(mysqlMs) : null;
             html += '<tr><td><strong>MySQL</strong><br><small class="text-muted">NOW() via UNIX_TIMESTAMP</small></td>';
-            html += '<td>' + (mysqlDate ? '<code>' + mysqlDate.toISOString() + '</code><br><small>NOW(): ' + escapeHtmlCf(data.mysql_now || '') + '</small><br><small>UTC: ' + escapeHtmlCf(data.mysql_utc_now || '') + '</small>' : '<em class="text-danger">' + escapeHtmlCf(data.mysql_error || t('dns.tzUnavailable')) + '</em>') + '</td>';
-            html += '<td>session: <code>' + escapeHtmlCf(data.mysql_session_tz || '?') + '</code><br>global: <code>' + escapeHtmlCf(data.mysql_global_tz || '?') + '</code><br>system: <code>' + escapeHtmlCf(data.mysql_system_tz || '?') + '</code></td>';
+            html += '<td>' + (mysqlDate ? '<code>' + mysqlDate.toISOString() + '</code><br><small>NOW(): ' + escHtml(data.mysql_now || '') + '</small><br><small>UTC: ' + escHtml(data.mysql_utc_now || '') + '</small>' : '<em class="text-danger">' + escHtml(data.mysql_error || t('dns.tzUnavailable')) + '</em>') + '</td>';
+            html += '<td>session: <code>' + escHtml(data.mysql_session_tz || '?') + '</code><br>global: <code>' + escHtml(data.mysql_global_tz || '?') + '</code><br>system: <code>' + escHtml(data.mysql_system_tz || '?') + '</code></td>';
             html += '</tr>';
 
             // Browser (client)
             const browserNow = new Date();
             html += '<tr><td><strong>' + escHtml(t('dns.tzBrowser')) + '</strong><br><small class="text-muted">Date.now()</small></td>';
             html += '<td><code>' + browserNow.toISOString() + '</code><br><small>' + escHtml(t('dns.tzLocal', { time: browserNow.toLocaleString(window.I18N_LANG) })) + '</small></td>';
-            html += '<td>' + escapeHtmlCf(Intl.DateTimeFormat().resolvedOptions().timeZone || '?') + '</td>';
+            html += '<td>' + escHtml(Intl.DateTimeFormat().resolvedOptions().timeZone || '?') + '</td>';
             html += '</tr>';
 
             html += '</tbody></table>';

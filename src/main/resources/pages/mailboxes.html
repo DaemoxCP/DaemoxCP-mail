@@ -168,13 +168,8 @@
         let currentMailboxes = [];
 
         // The mailbox name is free text and is NOT validated on input: a strict whitelist
-        // would reject real names such as "D'Amico Real Estate". The right defence is
-        // on output, neutralising the text when it enters the page.
-        function escMbx(v) {
-            const d = document.createElement('div');
-            d.textContent = v === null || v === undefined ? '' : String(v);
-            return d.innerHTML;
-        }
+        // would reject real names such as "D'Amico Real Estate". The right defence is on output: escHtml wherever
+        // it enters the page.
 
         function loadDomains() {
             fetch('/api/domains').then(r => r.json()).then(data => {
@@ -243,35 +238,35 @@
                 const tbody = document.getElementById('mailboxesTable');
                 currentMailboxes = data.mailboxes || [];
                 if (currentMailboxes.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="5" class="text-center">' + escMbx(t('mbx.none')) + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center">' + escHtml(t('mbx.none')) + '</td></tr>';
                     return;
                 }
                 tbody.innerHTML = currentMailboxes.map(m => `
                     <tr>
                         <td data-label="Email" class="text-long">
-                            <strong>${escMbx(m.email)}</strong>
-                            ${!m.receive_enabled ? '<span class="badge bg-secondary ms-1" title="' + escMbx(t('mbx.sendOnly')) + '"><i class="fas fa-ban" aria-hidden="true"></i> ' + escMbx(t('mbx.noReplyBadge')) + '</span>' : ''}
-                            ${!m.active ? '<span class="badge bg-danger ms-1">' + escMbx(t('mbx.inactive')) + '</span>' : ''}
+                            <strong>${escHtml(m.email)}</strong>
+                            ${!m.receive_enabled ? '<span class="badge bg-secondary ms-1" title="' + escHtml(t('mbx.sendOnly')) + '"><i class="fas fa-ban" aria-hidden="true"></i> ' + escHtml(t('mbx.noReplyBadge')) + '</span>' : ''}
+                            ${!m.active ? '<span class="badge bg-danger ms-1">' + escHtml(t('mbx.inactive')) + '</span>' : ''}
                         </td>
-                        <td data-label="${escMbx(t('mbx.colName'))}">${escMbx(m.name || '-')}</td>
-                        <td data-label="${escMbx(t('mbx.colQuota'))}">${m.quota_mb === 0 ? '<span class="text-success"><i class="fas fa-infinity" aria-hidden="true"></i> ' + escMbx(t('mbx.unlimited')) + '</span>' : m.quota_mb + ' MB'}<div class="small text-muted mbx-usage" data-quota-of="${escMbx(m.email)}"></div></td>
-                        <td data-label="${escMbx(t('mbx.colFeatures'))}">${[
-                            m.autoresponder_enabled ? '<span class="badge bg-info feature-badge" title="' + escMbx(t('mbx.arOn')) + '"><i class="fas fa-reply-all" aria-hidden="true"></i></span>' : '',
-                            m.forwarding_count > 0 ? '<span class="badge bg-warning feature-badge" title="' + escMbx(t('mbx.fwOn')) + '"><i class="fas fa-share" aria-hidden="true"></i> ' + m.forwarding_count + '</span>' : '',
-                            m.filters_count > 0 ? '<span class="badge bg-primary feature-badge" title="' + escMbx(t('mbx.svActive')) + '"><i class="fas fa-filter" aria-hidden="true"></i> ' + m.filters_count + '</span>' : ''
+                        <td data-label="${escHtml(t('mbx.colName'))}">${escHtml(m.name || '-')}</td>
+                        <td data-label="${escHtml(t('mbx.colQuota'))}">${m.quota_mb === 0 ? '<span class="text-success"><i class="fas fa-infinity" aria-hidden="true"></i> ' + escHtml(t('mbx.unlimited')) + '</span>' : m.quota_mb + ' MB'}<div class="small text-muted mbx-usage" data-quota-of="${escHtml(m.email)}"></div></td>
+                        <td data-label="${escHtml(t('mbx.colFeatures'))}">${[
+                            m.autoresponder_enabled ? '<span class="badge bg-info feature-badge" title="' + escHtml(t('mbx.arOn')) + '"><i class="fas fa-reply-all" aria-hidden="true"></i></span>' : '',
+                            m.forwarding_count > 0 ? '<span class="badge bg-warning feature-badge" title="' + escHtml(t('mbx.fwOn')) + '"><i class="fas fa-share" aria-hidden="true"></i> ' + m.forwarding_count + '</span>' : '',
+                            m.filters_count > 0 ? '<span class="badge bg-primary feature-badge" title="' + escHtml(t('mbx.svActive')) + '"><i class="fas fa-filter" aria-hidden="true"></i> ' + m.filters_count + '</span>' : ''
                         ].join(' ').trim()}</td>
-                        <td data-label="${escMbx(t('home.colActions'))}">
+                        <td data-label="${escHtml(t('home.colActions'))}">
                             <div class="btn-group">
-                                <button class="btn btn-sm btn-webmail text-white" data-on-click="openWebmail('${m.email}')" title="${escMbx(t('mbx.openWebmail'))}" aria-label="${escMbx(t('mbx.openWebmail'))}">
+                                <button class="btn btn-sm btn-webmail text-white" data-on-click="openWebmail('${m.email}')" title="${escHtml(t('mbx.openWebmail'))}" aria-label="${escHtml(t('mbx.openWebmail'))}">
                                     <i class="fas fa-envelope-open" aria-hidden="true"></i>
                                 </button>
-                                <button class="btn btn-sm btn-primary" data-on-click="editMailbox(${m.id})" title="${escMbx(t('common.edit'))}" aria-label="${escMbx(t('common.edit'))}">
+                                <button class="btn btn-sm btn-primary" data-on-click="editMailbox(${m.id})" title="${escHtml(t('common.edit'))}" aria-label="${escHtml(t('common.edit'))}">
                                     <i class="fas fa-edit" aria-hidden="true"></i>
                                 </button>
-                                <button class="btn btn-sm btn-info" data-on-click="showMailConfig('${m.email}', ${m.id})" title="${escMbx(t('mbx.clientConfig'))}" aria-label="${escMbx(t('mbx.clientConfig'))}">
+                                <button class="btn btn-sm btn-info" data-on-click="showMailConfig('${m.email}', ${m.id})" title="${escHtml(t('mbx.clientConfig'))}" aria-label="${escHtml(t('mbx.clientConfig'))}">
                                     <i class="fas fa-mobile-alt" aria-hidden="true"></i>
                                 </button>
-                                <button class="btn btn-sm btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="${escMbx(t('mbx.more'))}">
+                                <button class="btn btn-sm btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="${escHtml(t('mbx.more'))}">
                                     <i class="fas fa-cog" aria-hidden="true"></i>
                                 </button>
                                 <ul class="dropdown-menu">
@@ -279,17 +274,17 @@
                                         <i class="fas fa-reply-all me-2" aria-hidden="true"></i>Auto-Responder
                                     </a></li>
                                     <li><a class="dropdown-item" href="#" data-on-click="openForwarding(${m.id}, '${m.email}')">
-                                        <i class="fas fa-share me-2" aria-hidden="true"></i>${escMbx(t('mbx.forwarding'))}
+                                        <i class="fas fa-share me-2" aria-hidden="true"></i>${escHtml(t('mbx.forwarding'))}
                                     </a></li>
                                     <li><a class="dropdown-item" href="#" data-on-click="openSieveFilters(${m.id}, '${m.email}')">
-                                        <i class="fas fa-filter me-2" aria-hidden="true"></i>${escMbx(t('mbx.filters'))}
+                                        <i class="fas fa-filter me-2" aria-hidden="true"></i>${escHtml(t('mbx.filters'))}
                                     </a></li>
                                     <li><a class="dropdown-item" href="#" data-on-click="openToAlias(${m.id}); return false;">
-                                        <i class="fas fa-share me-2" aria-hidden="true"></i>${escMbx(t('mbx.toAlias'))}
+                                        <i class="fas fa-share me-2" aria-hidden="true"></i>${escHtml(t('mbx.toAlias'))}
                                     </a></li>
                                     <li><hr class="dropdown-divider"></li>
                                     <li><a class="dropdown-item text-danger" href="#" data-on-click="deleteMailbox(${m.id})">
-                                        <i class="fas fa-trash me-2" aria-hidden="true"></i>${escMbx(t('common.delete'))}
+                                        <i class="fas fa-trash me-2" aria-hidden="true"></i>${escHtml(t('common.delete'))}
                                     </a></li>
                                 </ul>
                             </div>
@@ -485,7 +480,7 @@
             if (pwCopy) pwCopy.disabled = true;
             if (pwReveal) {
                 pwReveal.disabled = false;
-                pwReveal.innerHTML = '<i class="fas fa-unlock me-1" aria-hidden="true"></i>' + escMbx(t('mbx.reveal'));
+                pwReveal.innerHTML = '<i class="fas fa-unlock me-1" aria-hidden="true"></i>' + escHtml(t('mbx.reveal'));
             }
             if (pwHint) pwHint.textContent = t('mbx.revealHint');
 
@@ -585,18 +580,18 @@
                         pwToggle.innerHTML = '<i class="fas fa-eye-slash" aria-hidden="true"></i>';
                     }
                     if (pwCopy) pwCopy.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>' + escMbx(t('mbx.revealed'));
-                    if (pwHint) pwHint.innerHTML = '<span class="text-success">' + escMbx(t('mbx.recovered')) + '</span>';
+                    btn.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('mbx.revealed'));
+                    if (pwHint) pwHint.innerHTML = '<span class="text-success">' + escHtml(t('mbx.recovered')) + '</span>';
                 } else {
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-unlock me-1" aria-hidden="true"></i>' + escMbx(t('mbx.reveal'));
-                    if (pwHint) pwHint.innerHTML = '<span class="text-danger">' + escMbx(data.error || t('common.errorShort')) + '</span>';
+                    btn.innerHTML = '<i class="fas fa-unlock me-1" aria-hidden="true"></i>' + escHtml(t('mbx.reveal'));
+                    if (pwHint) pwHint.innerHTML = '<span class="text-danger">' + escHtml(data.error || t('common.errorShort')) + '</span>';
                 }
             })
             .catch(e => {
                 btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-unlock me-1" aria-hidden="true"></i>' + escMbx(t('mbx.reveal'));
-                if (pwHint) pwHint.innerHTML = '<span class="text-danger">' + escMbx(t('common.networkError', { message: e.message })) + '</span>';
+                btn.innerHTML = '<i class="fas fa-unlock me-1" aria-hidden="true"></i>' + escHtml(t('mbx.reveal'));
+                if (pwHint) pwHint.innerHTML = '<span class="text-danger">' + escHtml(t('common.networkError', { message: e.message })) + '</span>';
             });
         }
 
@@ -619,7 +614,7 @@
         function openAutoResponder(mailboxId, email) {
             document.getElementById('arMailboxId').value = mailboxId;
             document.querySelector('#autoResponderModal .modal-title').innerHTML =
-                '<i class="fas fa-reply-all me-2" aria-hidden="true"></i>' + escMbx(t('mbx.arFor', { email: email }));
+                '<i class="fas fa-reply-all me-2" aria-hidden="true"></i>' + escHtml(t('mbx.arFor', { email: email }));
 
             fetch('/api/autoresponder?mailbox_id=' + mailboxId)
                 .then(r => r.json())
@@ -686,7 +681,7 @@
         function openForwarding(mailboxId, email) {
             document.getElementById('fwMailboxId').value = mailboxId;
             document.querySelector('#forwardingModal .modal-title').innerHTML =
-                '<i class="fas fa-share me-2" aria-hidden="true"></i>' + escMbx(t('mbx.fwFor', { email: email }));
+                '<i class="fas fa-share me-2" aria-hidden="true"></i>' + escHtml(t('mbx.fwFor', { email: email }));
             document.getElementById('fwDestination').value = '';
             document.getElementById('fwKeepCopy').checked = true;
 
@@ -701,17 +696,17 @@
                     const container = document.getElementById('forwardingRules');
                     const rules = data.rules || [];
                     if (rules.length === 0) {
-                        container.innerHTML = '<p class="text-muted">' + escMbx(t('mbx.fwNone')) + '</p>';
+                        container.innerHTML = '<p class="text-muted">' + escHtml(t('mbx.fwNone')) + '</p>';
                         return;
                     }
                     container.innerHTML = rules.map(r => `
                         <div class="d-flex justify-content-between align-items-center mb-2 p-2 bg-light rounded">
                             <div>
-                                <i class="fas fa-arrow-right me-2" aria-hidden="true"></i>${escMbx(r.destination)}
-                                ${r.keep_copy ? '<span class="badge bg-secondary ms-2">' + escMbx(t('mbx.localCopy')) + '</span>' : ''}
-                                ${!r.enabled ? '<span class="badge bg-warning text-dark ms-2">' + escMbx(t('mbx.disabled')) + '</span>' : ''}
+                                <i class="fas fa-arrow-right me-2" aria-hidden="true"></i>${escHtml(r.destination)}
+                                ${r.keep_copy ? '<span class="badge bg-secondary ms-2">' + escHtml(t('mbx.localCopy')) + '</span>' : ''}
+                                ${!r.enabled ? '<span class="badge bg-warning text-dark ms-2">' + escHtml(t('mbx.disabled')) + '</span>' : ''}
                             </div>
-                            <button class="btn btn-sm btn-outline-danger" data-on-click="deleteForwarding(${r.id})" aria-label="${escMbx(t('common.delete'))}">
+                            <button class="btn btn-sm btn-outline-danger" data-on-click="deleteForwarding(${r.id})" aria-label="${escHtml(t('common.delete'))}">
                                 <i class="fas fa-trash" aria-hidden="true"></i>
                             </button>
                         </div>
@@ -763,18 +758,12 @@
         let sieveConditions = [];
         let sieveActions = [];
 
-        // The filter name is chosen by whoever creates it: free text, hence neutralised
-        // when it enters the page.
-        function escSieve(v) {
-            const d = document.createElement('div');
-            d.textContent = v === null || v === undefined ? '' : String(v);
-            return d.innerHTML;
-        }
+        // The filter name is chosen by whoever creates it: free text, hence escHtml wherever it enters the page.
 
         function openSieveFilters(mailboxId, email) {
             document.getElementById('svMailboxId').value = mailboxId;
             document.querySelector('#sieveModal .modal-title').innerHTML =
-                '<i class="fas fa-filter me-2" aria-hidden="true"></i>' + escMbx(t('mbx.svFor', { email: email }));
+                '<i class="fas fa-filter me-2" aria-hidden="true"></i>' + escHtml(t('mbx.svFor', { email: email }));
 
             document.getElementById('sieveEditor').style.display = 'none';
             document.getElementById('sieveHelp').style.display = 'block';
@@ -789,14 +778,14 @@
                     const container = document.getElementById('sieveFiltersList');
                     const filters = data.filters || [];
                     if (filters.length === 0) {
-                        container.innerHTML = '<p class="text-muted">' + escMbx(t('mbx.svNone')) + '</p>';
+                        container.innerHTML = '<p class="text-muted">' + escHtml(t('mbx.svNone')) + '</p>';
                         return;
                     }
                     container.innerHTML = filters.map(f => `
                         <button type="button" class="filter-rule ${!f.enabled ? 'opacity-50' : ''}" data-on-click="editSieveFilter(${Number(f.id)})">
                             <span class="d-flex justify-content-between">
-                                <strong>${escSieve(f.name)}</strong>
-                                ${f.enabled ? '<span class="badge bg-success">' + escMbx(t('mbx.on')) + '</span>' : '<span class="badge bg-secondary">' + escMbx(t('mbx.off')) + '</span>'}
+                                <strong>${escHtml(f.name)}</strong>
+                                ${f.enabled ? '<span class="badge bg-success">' + escHtml(t('mbx.on')) + '</span>' : '<span class="badge bg-secondary">' + escHtml(t('mbx.off')) + '</span>'}
                             </span>
                         </button>
                     `).join('');
@@ -887,12 +876,12 @@
                         <option value="matches" ${c.operator==='matches'?'selected':''}>${escHtml(t('mbx.svMatches'))}</option>
                         <option value="not_contains" ${c.operator==='not_contains'?'selected':''}>${escHtml(t('mbx.svNotContains'))}</option>
                     </select>
-                    <input type="text" class="form-control form-control-sm" value="${escMbx(c.value)}" aria-label="${escMbx(t('mbx.svValue'))}" data-on-change="sieveSetCondition(${i}, 'value', this.value)">
-                    <button type="button" class="btn btn-sm btn-outline-danger" data-on-click="sieveRemoveCondition(${i})" aria-label="${escMbx(t('common.delete'))}">
+                    <input type="text" class="form-control form-control-sm" value="${escHtml(c.value)}" aria-label="${escHtml(t('mbx.svValue'))}" data-on-change="sieveSetCondition(${i}, 'value', this.value)">
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-on-click="sieveRemoveCondition(${i})" aria-label="${escHtml(t('common.delete'))}">
                         <i class="fas fa-times" aria-hidden="true"></i>
                     </button>
                 </div>
-            `).join('') || '<p class="text-muted">' + escMbx(t('mbx.svNoCond')) + '</p>';
+            `).join('') || '<p class="text-muted">' + escHtml(t('mbx.svNoCond')) + '</p>';
         }
 
         function renderSieveActions() {
@@ -907,12 +896,12 @@
                         <option value="reject" ${a.type==='reject'?'selected':''}>${escHtml(t('mbx.svReject'))}</option>
                     </select>
                     ${['move','copy','forward','reject'].includes(a.type) ?
-                        `<input type="text" class="form-control form-control-sm" value="${escMbx(a.value||'')}" placeholder="${a.type==='forward'?'email@...':escMbx(t('mbx.svFolder'))}" data-on-change="sieveSetActionValue(${i}, this.value)">` : ''}
-                    <button type="button" class="btn btn-sm btn-outline-danger" data-on-click="sieveRemoveAction(${i})" aria-label="${escMbx(t('common.delete'))}">
+                        `<input type="text" class="form-control form-control-sm" value="${escHtml(a.value||'')}" placeholder="${a.type==='forward'?'email@...':escHtml(t('mbx.svFolder'))}" data-on-change="sieveSetActionValue(${i}, this.value)">` : ''}
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-on-click="sieveRemoveAction(${i})" aria-label="${escHtml(t('common.delete'))}">
                         <i class="fas fa-times" aria-hidden="true"></i>
                     </button>
                 </div>
-            `).join('') || '<p class="text-muted">' + escMbx(t('mbx.svNoAct')) + '</p>';
+            `).join('') || '<p class="text-muted">' + escHtml(t('mbx.svNoAct')) + '</p>';
         }
 
         function saveSieveFilter() {

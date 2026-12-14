@@ -59,7 +59,6 @@
             const currentEl = document.getElementById('cfgFilterCurrent');
             if (!container) return;
 
-            const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
             currentEl.textContent = currentFilter || t('jc.notSet');
 
             // Jails without presets (daemoxcp-mail-auth, roundcube-auth, ...):
@@ -94,7 +93,7 @@
             container.innerHTML = presets.map(p => {
                 const isActive = (p.value === activeValue);
                 const badgeHtml = p.badge
-                    ? '<span class="badge bg-success ms-2" data-style="font-size:.65rem">' + esc(p.badge) + '</span>'
+                    ? '<span class="badge bg-success ms-2" data-style="font-size:.65rem">' + escHtml(p.badge) + '</span>'
                     : '';
                 const inUseBadge = isActive
                     ? '<span class="badge bg-primary ms-2" data-style="font-size:.65rem"><i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('jc.inUse')) + '</span>'
@@ -105,14 +104,14 @@
                 //    (so the color of the parent container stays visible)
                 const borderColor = isActive ? '#0d6efd' : 'rgba(128,128,128,0.35)';
                 const bg = isActive ? 'rgba(13,110,253,0.15)' : 'transparent';
-                return '<div class="filter-option" data-value="' + esc(p.value) + '" '
+                return '<div class="filter-option" data-value="' + escHtml(p.value) + '" '
                      + 'data-style="cursor:pointer; padding:10px; border:2px solid ' + borderColor + '; border-radius:6px; background:' + bg + '" '
-                     + 'data-on-click="selectFilterOption(\'' + esc(p.value) + '\')">'
+                     + 'data-on-click="selectFilterOption(\'' + escHtml(p.value) + '\')">'
                      + '<div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">'
-                     + '  <div><strong>' + esc(p.label) + '</strong> <code class="small text-muted ms-2">' + esc(p.value === '__custom__' ? t('jc.otherFilter') : p.value) + '</code>' + badgeHtml + inUseBadge + '</div>'
+                     + '  <div><strong>' + escHtml(p.label) + '</strong> <code class="small text-muted ms-2">' + escHtml(p.value === '__custom__' ? t('jc.otherFilter') : p.value) + '</code>' + badgeHtml + inUseBadge + '</div>'
                      + '</div>'
-                     + (p.catches ? '<div class="small text-success mb-0"><i class="fas fa-check-circle me-1" aria-hidden="true"></i><strong>' + escHtml(t('jc.catches')) + '</strong> ' + esc(p.catches) + '</div>' : '')
-                     + (p.misses ? '<div class="small text-muted mb-0"><i class="fas fa-times-circle me-1" aria-hidden="true"></i><strong>' + escHtml(t('jc.misses')) + '</strong> ' + esc(p.misses) + '</div>' : '')
+                     + (p.catches ? '<div class="small text-success mb-0"><i class="fas fa-check-circle me-1" aria-hidden="true"></i><strong>' + escHtml(t('jc.catches')) + '</strong> ' + escHtml(p.catches) + '</div>' : '')
+                     + (p.misses ? '<div class="small text-muted mb-0"><i class="fas fa-times-circle me-1" aria-hidden="true"></i><strong>' + escHtml(t('jc.misses')) + '</strong> ' + escHtml(p.misses) + '</div>' : '')
                      + '</div>';
             }).join('');
         }
@@ -174,15 +173,14 @@
         function renderIgnoreIpList(jail, ips) {
             const el = document.getElementById('cfgIgnoreIpList');
             if (!el) return;
-            const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
             if (!ips || ips.length === 0) {
                 el.innerHTML = '<span class="text-muted small"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>' + escHtml(t('jc.noIgnore', { jail: jail })) + '</span>';
                 return;
             }
             el.innerHTML = ips.map(ip =>
                 '<span class="badge bg-light text-dark border me-1 mb-1" data-style="font-size:.8rem">' +
-                '<code>' + esc(ip) + '</code>' +
-                ' <button class="btn btn-link btn-sm p-0 ms-1" data-style="font-size:.75rem;color:#dc3545" data-on-click="removeIgnoreIp(\'' + esc(ip) + '\')" title="' + escHtml(t('jc.removeIgnore')) + '" aria-label="' + escHtml(t('jc.removeIgnore')) + ' ' + esc(ip) + '"><i class="fas fa-times" aria-hidden="true"></i></button>' +
+                '<code>' + escHtml(ip) + '</code>' +
+                ' <button class="btn btn-link btn-sm p-0 ms-1" data-style="font-size:.75rem;color:#dc3545" data-on-click="removeIgnoreIp(\'' + escHtml(ip) + '\')" title="' + escHtml(t('jc.removeIgnore')) + '" aria-label="' + escHtml(t('jc.removeIgnore')) + ' ' + escHtml(ip) + '"><i class="fas fa-times" aria-hidden="true"></i></button>' +
                 '</span>'
             ).join('');
         }

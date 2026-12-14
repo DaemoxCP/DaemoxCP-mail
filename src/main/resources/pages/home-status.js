@@ -18,11 +18,6 @@
             }
         }
 
-        function homeEsc(v) {
-            const d = document.createElement('div');
-            d.textContent = v === null || v === undefined ? '' : String(v);
-            return d.innerHTML;
-        }
 
         // It loads by itself: it is two shell commands, it is light. And it is the thing that matters
         // most, because the DKIM rotation scheduler, the certificate renewal and the periodic report
@@ -30,12 +25,12 @@
         // stop where they are and nobody reports it.
         async function homeState() {
             const el = document.getElementById('home-startup');
-            el.innerHTML = '<span class="text-muted small"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + homeEsc(t('hs.reading')) + '</span>';
+            el.innerHTML = '<span class="text-muted small"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('hs.reading')) + '</span>';
             const r = await homeApi('rc_state');
             if (!r || r.success === false) {
                 el.innerHTML = '<div class="alert alert-secondary py-2 small mb-0">'
                              + '<i class="fas fa-question-circle me-1" aria-hidden="true"></i>'
-                             + homeEsc((r && (r.reason || r.error)) || t('hs.notChecked'))
+                             + escHtml((r && (r.reason || r.error)) || t('hs.notChecked'))
                              + '</div>';
                 return;
             }
@@ -48,8 +43,8 @@
             // the same sentence are two places that will one day write it differently.
             el.innerHTML = '<div class="alert alert-' + (ok ? 'success' : 'warning') + ' py-2 small mb-0">'
                 + '<i class="fas fa-' + (ok ? 'check-circle' : 'triangle-exclamation') + ' me-1" aria-hidden="true"></i>'
-                + '<strong>' + homeEsc(r.reason || (ok ? t('hs.restarts') : t('hs.noRestart'))) + '</strong>'
-                + (ok ? '' : ' <a href="/diagnostics#diag-os" class="alert-link">' + homeEsc(t('hs.goOs')) + '</a>')
+                + '<strong>' + escHtml(r.reason || (ok ? t('hs.restarts') : t('hs.noRestart'))) + '</strong>'
+                + (ok ? '' : ' <a href="/diagnostics#diag-os" class="alert-link">' + escHtml(t('hs.goOs')) + '</a>')
                 + '</div>';
         }
 
@@ -58,12 +53,12 @@
         async function homeTrust() {
             const el = document.getElementById('home-trust');
             el.innerHTML = '<span class="text-muted small"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>'
-                         + homeEsc(t('hs.comparingCf')) + '</span>';
+                         + escHtml(t('hs.comparingCf')) + '</span>';
             const r = await homeApi('cf_intervals');
             if (!r || !r.success) {
                 el.innerHTML = '<div class="alert alert-secondary py-2 small mb-0">'
                              + '<i class="fas fa-question-circle me-1" aria-hidden="true"></i>'
-                             + homeEsc((r && r.error) || t('hs.checkFailed')) + '</div>';
+                             + escHtml((r && r.error) || t('hs.checkFailed')) + '</div>';
                 return;
             }
             const l = r.last, n = { v4: (r.v4 || []).length, v6: (r.v6 || []).length };
@@ -75,7 +70,7 @@
             else { cls = 'secondary'; text = t('hs.cfNever', n); }
             el.innerHTML = '<div class="alert alert-' + cls + ' py-2 small mb-0">'
                 + '<i class="fas fa-' + (cls === 'success' ? 'check-circle' : 'triangle-exclamation') + ' me-1" aria-hidden="true"></i>'
-                + homeEsc(text) + ' <a href="/diagnostics#cf-body" class="alert-link">' + homeEsc(t('hs.seeList')) + '</a></div>';
+                + escHtml(text) + ' <a href="/diagnostics#cf-body" class="alert-link">' + escHtml(t('hs.seeList')) + '</a></div>';
         }
 
         document.addEventListener('DOMContentLoaded', () => {
@@ -83,7 +78,7 @@
                 homeState();
                 const f = document.getElementById('home-trust');
                 if (f) f.innerHTML = '<button class="btn btn-sm btn-outline-secondary" data-on-click="homeTrust()">'
-                    + '<i class="fas fa-user-shield me-1" aria-hidden="true"></i>' + homeEsc(t('hs.checkCf')) + '</button>';
+                    + '<i class="fas fa-user-shield me-1" aria-hidden="true"></i>' + escHtml(t('hs.checkCf')) + '</button>';
             }
         });
 
@@ -96,11 +91,11 @@
         // in that case nothing appeared, and a silence reads as "nothing to report".
         function supportLine(so) {
             const read = so.supportSourceRead ? ' <span class="text-muted">'
-                        + homeEsc(t('hs.tableCopied', { date: so.supportSourceRead })) + '</span>' : '';
+                        + escHtml(t('hs.tableCopied', { date: so.supportSourceRead })) + '</span>' : '';
             if (so.knownSeries === false || !so.endOfSupport) {
                 if (!so.series) return '';
                 return '<div class="small text-warning"><i class="fas fa-circle-question me-1" aria-hidden="true"></i>'
-                     + t('hs.unknownSeries.html', { series: homeEsc(so.series) }) + read + '</div>';
+                     + t('hs.unknownSeries.html', { series: escHtml(so.series) }) + read + '</div>';
             }
             // If the date has passed or is near, say so: a date alone does not explain itself.
             let state = '';
@@ -108,11 +103,11 @@
             if (p.length === 3) {
                 const q = new Date(+p[2], +p[1] - 1, +p[0]);
                 const dayCount = Math.round((q - Date.now()) / 86400000);
-                if (dayCount < 0) state = ' <span class="badge bg-danger">' + homeEsc(t('hs.supportEnded')) + '</span>';
-                else if (dayCount < 90) state = ' <span class="badge bg-warning text-dark">' + homeEsc(tn('hs.inDays', dayCount)) + '</span>';
+                if (dayCount < 0) state = ' <span class="badge bg-danger">' + escHtml(t('hs.supportEnded')) + '</span>';
+                else if (dayCount < 90) state = ' <span class="badge bg-warning text-dark">' + escHtml(tn('hs.inDays', dayCount)) + '</span>';
             }
-            return '<div class="small text-muted">' + homeEsc(t('hs.endOfSupport', { series: so.series }))
-                 + ' <strong>' + homeEsc(so.endOfSupport) + '</strong>' + state + read + '</div>';
+            return '<div class="small text-muted">' + escHtml(t('hs.endOfSupport', { series: so.series }))
+                 + ' <strong>' + escHtml(so.endOfSupport) + '</strong>' + state + read + '</div>';
         }
 
         // ---------- versions, restart, updates ----------
@@ -127,12 +122,12 @@
             const el = document.getElementById('home-system');
             if (!el) return;
             el.innerHTML = '<span class="text-muted small"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>'
-                         + homeEsc(t('hs.readingSystem')) + '</span>';
+                         + escHtml(t('hs.readingSystem')) + '</span>';
             const r = await homeApi('system_summary');
             if (!r || !r.success) {
                 el.innerHTML = '<div class="alert alert-secondary py-2 small mb-0">'
                              + '<i class="fas fa-question-circle me-1" aria-hidden="true"></i>'
-                             + homeEsc((r && r.error) || t('hs.systemNotRead'))
+                             + escHtml((r && r.error) || t('hs.systemNotRead'))
                              + '</div>';
                 return;
             }
@@ -140,26 +135,26 @@
             // The age of the data next to the data: a count without its date looks like a
             // current measurement even when it comes from three weeks ago.
             const ageText = (g, whatItem) => (g === undefined || g === null || g < 0) ? ''
-                : (g === 0 ? ' <span class="text-muted">' + homeEsc(t('hs.ageToday', { what: whatItem })) + '</span>'
+                : (g === 0 ? ' <span class="text-muted">' + escHtml(t('hs.ageToday', { what: whatItem })) + '</span>'
                            : ' <span class="' + (g > 14 ? 'text-warning' : 'text-muted') + '">'
-                             + homeEsc(tn('hs.ageDays', g, { what: whatItem })) + '</span>');
+                             + escHtml(tn('hs.ageDays', g, { what: whatItem })) + '</span>');
 
             let h = '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><tbody>';
             h += '<tr><td data-style="width:15rem"><strong>FreeBSD</strong></td><td><code>'
-               + homeEsc(so.userland || '?') + '</code>'
-               + (so.arch ? ' <span class="text-muted small">' + homeEsc(so.arch) + '</span>' : '')
+               + escHtml(so.userland || '?') + '</code>'
+               + (so.arch ? ' <span class="text-muted small">' + escHtml(so.arch) + '</span>' : '')
                + supportLine(so)
                + '</td></tr>';
 
             // Installed kernel and running kernel are two different things: if they differ a
             // restart is missing, and this is the only way to notice it.
             h += '<tr><td><strong>Kernel</strong></td><td>'
-               + homeEsc(t('hs.kernelRunning')) + ' <code>' + homeEsc(so.uname || '?') + '</code>'
+               + escHtml(t('hs.kernelRunning')) + ' <code>' + escHtml(so.uname || '?') + '</code>'
                + (so.installedKernel && so.installedKernel !== so.uname
-                   ? ' &middot; ' + homeEsc(t('hs.kernelInstalled')) + ' <code>' + homeEsc(so.installedKernel) + '</code>' : '')
+                   ? ' &middot; ' + escHtml(t('hs.kernelInstalled')) + ' <code>' + escHtml(so.installedKernel) + '</code>' : '')
                + (so.restartNeeded
                    ? '<div class="small text-warning"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>'
-                     + homeEsc(t('hs.kernelReboot')) + '</div>'
+                     + escHtml(t('hs.kernelReboot')) + '</div>'
                    : '')
                + '</td></tr>';
 
@@ -175,31 +170,31 @@
             // The other three categories are NOT updates, and must be kept separate: counting them
             // together gave a number that no other screen confirmed.
             const others = [];
-            if (r.newerThanCatalog) others.push(t('hs.newerThanCatalog.html', { n: homeEsc(r.newerThanCatalog) }));
-            if (r.outsideCatalog) others.push(t('hs.notInCatalog.html', { n: homeEsc(r.outsideCatalog) }));
-            if (r.notComparable) others.push(t('hs.notComparable.html', { n: homeEsc(r.notComparable) }));
-            h += '<tr><td><strong>' + homeEsc(t('hs.toUpdate')) + '</strong></td><td>'
-               + (n === 0 ? '<span class="badge bg-success">' + homeEsc(t('hs.none')) + '</span>'
+            if (r.newerThanCatalog) others.push(t('hs.newerThanCatalog.html', { n: escHtml(r.newerThanCatalog) }));
+            if (r.outsideCatalog) others.push(t('hs.notInCatalog.html', { n: escHtml(r.outsideCatalog) }));
+            if (r.notComparable) others.push(t('hs.notComparable.html', { n: escHtml(r.notComparable) }));
+            h += '<tr><td><strong>' + escHtml(t('hs.toUpdate')) + '</strong></td><td>'
+               + (n === 0 ? '<span class="badge bg-success">' + escHtml(t('hs.none')) + '</span>'
                           : '<span class="badge bg-warning text-dark">' + n + '</span>')
                // The catalog's date is that of its publication on the pkg server: the full
                // sentence (several repositories, one without a catalog) is in the title.
-               // homeEsc does not touch quotes: inside an attribute those are needed too.
+               // escHtml does not touch quotes: inside an attribute those are needed too.
                + (r.catalogDate
                    ? ' <span class="' + (r.catalogDays > 14 ? 'text-warning' : 'text-muted') + '" title="'
-                     + homeEsc(r.catalogNote || '').replace(/"/g, '&quot;') + '">'
-                     + homeEsc(t('hs.catalogPublished', { date: r.catalogDate })) + '</span>'
+                     + escHtml(r.catalogNote || '').replace(/"/g, '&quot;') + '">'
+                     + escHtml(t('hs.catalogPublished', { date: r.catalogDate })) + '</span>'
                    : (r.catalogNote ? ' <span class="text-muted" title="'
-                                       + homeEsc(r.catalogNote).replace(/"/g, '&quot;')
-                                       + '">' + homeEsc(t('hs.catalogNoDate')) + '</span>' : ''))
-               + '<div class="small text-muted">' + t('hs.toUpdateHint.html') + ' <a href="/updates">' + homeEsc(t('nav.updates')) + '</a></div>'
+                                       + escHtml(r.catalogNote).replace(/"/g, '&quot;')
+                                       + '">' + escHtml(t('hs.catalogNoDate')) + '</span>' : ''))
+               + '<div class="small text-muted">' + t('hs.toUpdateHint.html') + ' <a href="/updates">' + escHtml(t('nav.updates')) + '</a></div>'
                + (others.length
                    ? '<div class="small text-muted mt-1">' + t('hs.otherDiff.html') + ' ' + others.join('; ') + '.</div>'
                    : '')
                + '</td></tr>';
 
             const v = r.vulnerable || 0;
-            h += '<tr><td><strong>' + homeEsc(t('hs.vulnerable')) + '</strong></td><td>'
-               + (v === 0 ? '<span class="badge bg-success">' + homeEsc(t('hs.none')) + '</span>'
+            h += '<tr><td><strong>' + escHtml(t('hs.vulnerable')) + '</strong></td><td>'
+               + (v === 0 ? '<span class="badge bg-success">' + escHtml(t('hs.none')) + '</span>'
                           : '<span class="badge bg-danger">' + v + '</span>')
                + ageText(r.vulnDbDays, t('hs.database'))
                + '<div class="small text-muted">' + t('hs.vulnHint.html') + '</div>'
@@ -207,8 +202,8 @@
 
             if (so.readyExist)
                 h += '<tr><td><strong>freebsd-update</strong></td><td>'
-                   + '<span class="badge bg-warning text-dark">' + homeEsc(t('hs.fuReady')) + '</span>'
-                   + '<div class="small text-muted">' + homeEsc(t('hs.fuReadyHint')) + '</div></td></tr>';
+                   + '<span class="badge bg-warning text-dark">' + escHtml(t('hs.fuReady')) + '</span>'
+                   + '<div class="small text-muted">' + escHtml(t('hs.fuReadyHint')) + '</div></td></tr>';
 
             h += '</tbody></table></div>';
             el.innerHTML = h;

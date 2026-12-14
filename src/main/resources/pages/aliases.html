@@ -80,24 +80,19 @@
 {{part:alias-to-mailbox-modal}}{{part:password-generator-modal}}{{part:footer-section}}    <script>
         let csrfToken = document.getElementById('csrf_token').value;
 
-        function escAl(v) {
-            const d = document.createElement('div');
-            d.textContent = v === null || v === undefined ? '' : String(v);
-            return d.innerHTML;
-        }
 
         function aliasMsg(textValue, kindValue) {
             document.getElementById('aliasMsg').innerHTML = textValue
-                ? '<div class="alert alert-' + kindValue + ' py-2 small">' + escAl(textValue) + '</div>' : '';
+                ? '<div class="alert alert-' + kindValue + ' py-2 small">' + escHtml(textValue) + '</div>' : '';
         }
 
         function loadAliasDomains() {
             fetch('/api/domains').then(r => r.json()).then(data => {
                 const domainList = data.domains || [];
                 const select = document.getElementById('alDomain');
-                select.innerHTML = domainList.map(d => '<option value="' + escAl(d.domain) + '">' + escAl(d.domain) + '</option>').join('');
+                select.innerHTML = domainList.map(d => '<option value="' + escHtml(d.domain) + '">' + escHtml(d.domain) + '</option>').join('');
                 if (domainList.length === 0) {
-                    select.innerHTML = '<option value="">' + escAl(t('al.noDomain')) + '</option>';
+                    select.innerHTML = '<option value="">' + escHtml(t('al.noDomain')) + '</option>';
                     document.getElementById('alErr').textContent = t('al.addDomainFirst');
                 }
             });
@@ -109,30 +104,30 @@
             fetch('/api/aliases').then(r => r.json()).then(data => {
                 const tbody = document.getElementById('aliasesTable');
                 if (!data.success) {
-                    tbody.innerHTML = '<tr><td colspan="3" class="text-danger">' + escAl(data.error || t('al.loadError')) + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="3" class="text-danger">' + escHtml(data.error || t('al.loadError')) + '</td></tr>';
                     return;
                 }
                 currentAliases = data.aliases || [];
                 if (currentAliases.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="3">' + escAl(t('al.none')) + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="3">' + escHtml(t('al.none')) + '</td></tr>';
                     return;
                 }
                 tbody.innerHTML = currentAliases.map(a => {
                     const id = parseInt(a.id);
                     const catchAll = String(a.source).startsWith('@');
                     const shown = catchAll ? t('al.catchAllSource', { domain: String(a.source).slice(1) }) : a.source;
-                    const whoText = escAl(t('al.who', { source: shown, dest: a.destination }));
-                    return '<tr' + (a.active ? '' : ' class="text-muted"') + '><td class="text-long">' + escAl(shown)
-                        + (catchAll ? ' <span class="badge bg-info text-dark ms-1">' + escAl(t('al.catchAllBadge')) + '</span>' : '')
-                        + '</td><td class="text-long">' + escAl(a.destination)
-                        + (a.active ? '' : ' <span class="badge bg-secondary ms-1">' + escAl(t('mbx.inactive')) + '</span>') + '</td>'
+                    const whoText = escHtml(t('al.who', { source: shown, dest: a.destination }));
+                    return '<tr' + (a.active ? '' : ' class="text-muted"') + '><td class="text-long">' + escHtml(shown)
+                        + (catchAll ? ' <span class="badge bg-info text-dark ms-1">' + escHtml(t('al.catchAllBadge')) + '</span>' : '')
+                        + '</td><td class="text-long">' + escHtml(a.destination)
+                        + (a.active ? '' : ' <span class="badge bg-secondary ms-1">' + escHtml(t('mbx.inactive')) + '</span>') + '</td>'
                         + '<td class="text-nowrap">'
-                        + '<button type="button" class="btn btn-sm btn-outline-primary me-1" data-on-click="openEditAlias(' + id + ')" aria-label="' + escAl(t('al.editOf')) + ' ' + whoText + '">' + escAl(t('common.edit')) + '</button>'
+                        + '<button type="button" class="btn btn-sm btn-outline-primary me-1" data-on-click="openEditAlias(' + id + ')" aria-label="' + escHtml(t('al.editOf')) + ' ' + whoText + '">' + escHtml(t('common.edit')) + '</button>'
                         + (a.source.startsWith('@') ? '' : '<button type="button" class="btn btn-sm btn-outline-success me-1" data-on-click="openToMailbox(' + id + ')"'
-                            + ' title="' + escAl(t('al.toMailboxHint')) + '" aria-label="' + escAl(t('al.toMailboxOf', { source: a.source })) + '">' + escAl(t('al.toMailboxShort')) + '</button>')
+                            + ' title="' + escHtml(t('al.toMailboxHint')) + '" aria-label="' + escHtml(t('al.toMailboxOf', { source: a.source })) + '">' + escHtml(t('al.toMailboxShort')) + '</button>')
                         + '<button type="button" class="btn btn-sm btn-outline-secondary me-1" data-on-click="toggleAlias(' + id + ', ' + (a.active ? 'false' : 'true') + ')"'
-                        + ' aria-label="' + escAl(a.active ? t('al.disableOf') : t('al.enableOf')) + ' ' + whoText + '">' + escAl(a.active ? t('al.disable') : t('al.enable')) + '</button>'
-                        + '<button type="button" class="btn btn-sm btn-danger" data-on-click="deleteAlias(' + id + ')" aria-label="' + escAl(t('al.deleteOf')) + ' ' + whoText + '">' + escAl(t('common.delete')) + '</button>'
+                        + ' aria-label="' + escHtml(a.active ? t('al.disableOf') : t('al.enableOf')) + ' ' + whoText + '">' + escHtml(a.active ? t('al.disable') : t('al.enable')) + '</button>'
+                        + '<button type="button" class="btn btn-sm btn-danger" data-on-click="deleteAlias(' + id + ')" aria-label="' + escHtml(t('al.deleteOf')) + ' ' + whoText + '">' + escHtml(t('common.delete')) + '</button>'
                         + '</td></tr>';
                 }).join('');
             });

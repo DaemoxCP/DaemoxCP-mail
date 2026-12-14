@@ -3,11 +3,6 @@
         let cfAccounts = [];     // [{id,label,email,token_masked,...}]
         let cfDomainsCf = [];    // [{id,domain,cloudflare_account_id}]
 
-        function escapeHtmlCf(s) {
-            const d = document.createElement('div');
-            d.textContent = s == null ? '' : String(s);
-            return d.innerHTML;
-        }
 
         function refreshCloudflare() {
             const badge = document.getElementById('cfAccountsCountBadge');
@@ -34,25 +29,25 @@
                     html += '<thead><tr><th scope="col">' + escHtml(t('dns.cfLabel')) + '</th><th scope="col">' + escHtml(t('dns.cfEmail')) + '</th><th scope="col">Token</th><th scope="col">' + escHtml(t('dns.cfLinked')) + '</th><th scope="col" class="text-end">' + escHtml(t('home.colActions')) + '</th></tr></thead><tbody>';
                     cfAccounts.forEach(a => {
                         const linkedDomains = cfDomainsCf.filter(d => d.cloudflare_account_id === a.id).map(d => d.domain);
-                        const safeLabel = escapeHtmlCf(a.label).replace(/'/g, "\\'");
+                        const safeLabel = escHtml(a.label).replace(/'/g, "\\'");
                         // Display row
                         html += '<tr id="cfRowView-' + a.id + '">';
-                        html += '<td><strong>' + escapeHtmlCf(a.label) + '</strong></td>';
-                        html += '<td>' + (a.email ? escapeHtmlCf(a.email) : '<span class="text-muted">—</span>') + '</td>';
-                        html += '<td><code>' + escapeHtmlCf(a.token_masked) + '</code></td>';
+                        html += '<td><strong>' + escHtml(a.label) + '</strong></td>';
+                        html += '<td>' + (a.email ? escHtml(a.email) : '<span class="text-muted">—</span>') + '</td>';
+                        html += '<td><code>' + escHtml(a.token_masked) + '</code></td>';
                         html += '<td>' + (linkedDomains.length === 0
                             ? '<span class="text-muted small">' + escHtml(t('dns.none')) + '</span>'
-                            : linkedDomains.map(d => '<span class="badge bg-info text-dark me-1">' + escapeHtmlCf(d) + '</span>').join('')) + '</td>';
+                            : linkedDomains.map(d => '<span class="badge bg-info text-dark me-1">' + escHtml(d) + '</span>').join('')) + '</td>';
                         html += '<td class="text-end text-nowrap">';
-                        html += '<button class="btn btn-sm btn-outline-primary me-1" title="' + escHtml(t('common.edit')) + '" aria-label="' + escHtml(t('common.edit')) + ' ' + escapeHtmlCf(a.label) + '" data-on-click="cfEditOpen(' + a.id + ')"><i class="fas fa-pen" aria-hidden="true"></i></button>';
-                        html += '<button class="btn btn-sm btn-outline-danger" title="' + escHtml(t('dns.remove')) + '" aria-label="' + escHtml(t('dns.remove')) + ' ' + escapeHtmlCf(a.label) + '" data-on-click="cfDeleteAccount(' + a.id + ', \'' + safeLabel + '\')"><i class="fas fa-trash" aria-hidden="true"></i></button>';
+                        html += '<button class="btn btn-sm btn-outline-primary me-1" title="' + escHtml(t('common.edit')) + '" aria-label="' + escHtml(t('common.edit')) + ' ' + escHtml(a.label) + '" data-on-click="cfEditOpen(' + a.id + ')"><i class="fas fa-pen" aria-hidden="true"></i></button>';
+                        html += '<button class="btn btn-sm btn-outline-danger" title="' + escHtml(t('dns.remove')) + '" aria-label="' + escHtml(t('dns.remove')) + ' ' + escHtml(a.label) + '" data-on-click="cfDeleteAccount(' + a.id + ', \'' + safeLabel + '\')"><i class="fas fa-trash" aria-hidden="true"></i></button>';
                         html += '</td>';
                         html += '</tr>';
                         // Edit row (hidden until you click the pencil)
                         html += '<tr id="cfRowEdit-' + a.id + '" class="d-none table-warning"><td colspan="5">';
                         html += '<div class="row g-2 align-items-end">';
-                        html += '  <div class="col-md-3"><label class="form-label small mb-1" for="cfEditLabel-' + a.id + '">' + escHtml(t('dns.cfLabel')) + '</label><input type="text" class="form-control form-control-sm" id="cfEditLabel-' + a.id + '" value="' + escapeHtmlCf(a.label) + '"></div>';
-                        html += '  <div class="col-md-3"><label class="form-label small mb-1" for="cfEditEmail-' + a.id + '">' + escHtml(t('dns.cfEmail')) + '</label><input type="email" class="form-control form-control-sm" id="cfEditEmail-' + a.id + '" value="' + escapeHtmlCf(a.email || '') + '" placeholder="' + escHtml(t('dns.optional')) + '"></div>';
+                        html += '  <div class="col-md-3"><label class="form-label small mb-1" for="cfEditLabel-' + a.id + '">' + escHtml(t('dns.cfLabel')) + '</label><input type="text" class="form-control form-control-sm" id="cfEditLabel-' + a.id + '" value="' + escHtml(a.label) + '"></div>';
+                        html += '  <div class="col-md-3"><label class="form-label small mb-1" for="cfEditEmail-' + a.id + '">' + escHtml(t('dns.cfEmail')) + '</label><input type="email" class="form-control form-control-sm" id="cfEditEmail-' + a.id + '" value="' + escHtml(a.email || '') + '" placeholder="' + escHtml(t('dns.optional')) + '"></div>';
                         html += '  <div class="col-md-4"><label class="form-label small mb-1" for="cfEditToken-' + a.id + '">' + escHtml(t('dns.cfNewToken')) + ' <small class="text-muted">' + escHtml(t('dns.cfNewTokenHint')) + '</small></label><input type="password" class="form-control form-control-sm" id="cfEditToken-' + a.id + '" placeholder="' + escHtml(t('dns.cfNewTokenPh')) + '" autocomplete="off"></div>';
                         html += '  <div class="col-md-2 text-end">';
                         html += '    <button class="btn btn-sm btn-primary me-1" data-on-click="cfEditSave(' + a.id + ')"><i class="fas fa-save" aria-hidden="true"></i> ' + escHtml(t('common.save')) + '</button>';
@@ -73,13 +68,13 @@
                     html += '<thead><tr><th scope="col">' + escHtml(t('st.colDomain')) + '</th><th scope="col">' + escHtml(t('dns.rotationMode')) + '</th></tr></thead><tbody>';
                     cfDomainsCf.forEach(d => {
                         html += '<tr>';
-                        html += '<td><code>' + escapeHtmlCf(d.domain) + '</code></td>';
-                        html += '<td><select class="form-select form-select-sm" aria-label="' + escHtml(t('dns.rotationMode')) + ' ' + escapeHtmlCf(d.domain) + '" data-on-change="cfAssignDomain(' + d.id + ', this.value)">';
+                        html += '<td><code>' + escHtml(d.domain) + '</code></td>';
+                        html += '<td><select class="form-select form-select-sm" aria-label="' + escHtml(t('dns.rotationMode')) + ' ' + escHtml(d.domain) + '" data-on-change="cfAssignDomain(' + d.id + ', this.value)">';
                         const cur = d.cloudflare_account_id || 0;
                         html += '<option value="0"' + (cur === 0 ? ' selected' : '') + '>' + escHtml(t('dns.manualMode')) + '</option>';
                         cfAccounts.forEach(a => {
                             const lbl = a.label + (a.email ? ' — ' + a.email : '');
-                            html += '<option value="' + a.id + '"' + (cur === a.id ? ' selected' : '') + '>Cloudflare: ' + escapeHtmlCf(lbl) + '</option>';
+                            html += '<option value="' + a.id + '"' + (cur === a.id ? ' selected' : '') + '>Cloudflare: ' + escHtml(lbl) + '</option>';
                         });
                         html += '</select></td>';
                         html += '</tr>';
@@ -355,7 +350,7 @@
                     if (check.passed) {
                         badgeWrap.innerHTML = '<span class="badge bg-success"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + escHtml(t('dns.configuredOk')) + '</span>';
                         if (detailWrap) {
-                            let ok = '<div class="alert alert-success py-1 px-2 mb-0 small mt-2"><i class="fas fa-check me-1" aria-hidden="true"></i><strong>' + escHtml(t('dns.noAction')) + '</strong> ' + (check.message ? escapeHtmlBl(check.message) : '');
+                            let ok = '<div class="alert alert-success py-1 px-2 mb-0 small mt-2"><i class="fas fa-check me-1" aria-hidden="true"></i><strong>' + escHtml(t('dns.noAction')) + '</strong> ' + (check.message ? escHtml(check.message) : '');
                             // The real value is shown also when the record PASSES, not only
                             // when it fails: without it, only the proposal stays on screen and it
                             // looks as if that is what is published.
@@ -370,7 +365,7 @@
                             if (real) {
                                 const brief = real.length > 140 ? real.substring(0, 140) + '…' : real;
                                 ok += '<div class="mt-1"><span class="text-muted">' + escHtml(t('dns.published')) + '</span> '
-                                    + '<code class="small" data-style="word-break:break-all">' + escapeHtmlBl(brief) + '</code></div>';
+                                    + '<code class="small" data-style="word-break:break-all">' + escHtml(brief) + '</code></div>';
                             }
                             detailWrap.innerHTML = ok + '</div>';
                         }
@@ -380,10 +375,10 @@
                     } else {
                         badgeWrap.innerHTML = '<span class="badge bg-warning text-dark"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>' + escHtml(t('dns.toDo')) + '</span>';
                         if (detailWrap) {
-                            let html = '<div class="alert alert-warning py-2 px-2 mb-0 small mt-2"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i><strong>' + escHtml(t('dns.actionNeeded')) + '</strong> ' + escapeHtmlBl(check.message || t('dns.missingOrWrong')) + '.';
+                            let html = '<div class="alert alert-warning py-2 px-2 mb-0 small mt-2"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i><strong>' + escHtml(t('dns.actionNeeded')) + '</strong> ' + escHtml(check.message || t('dns.missingOrWrong')) + '.';
                             if (check.current_value) {
                                 const shortCur = check.current_value.length > 100 ? check.current_value.substring(0, 100) + '…' : check.current_value;
-                                html += '<div class="mt-1"><span class="text-muted">' + escHtml(t('dns.found')) + '</span> <code class="small">' + escapeHtmlBl(shortCur) + '</code></div>';
+                                html += '<div class="mt-1"><span class="text-muted">' + escHtml(t('dns.found')) + '</span> <code class="small">' + escHtml(shortCur) + '</code></div>';
                             }
                             html += '</div>';
                             detailWrap.innerHTML = html;
@@ -619,11 +614,11 @@
                     'active_grace': t('dns.stepActiveGrace')
                 };
                 nextEl.innerHTML = '<strong>' + escHtml(t('dns.rotationInProgress')) + '</strong> '
-                    + '<span class="badge bg-info text-dark ms-1">' + escapeHtmlBl(data.rotation_state) + '</span>'
+                    + '<span class="badge bg-info text-dark ms-1">' + escHtml(data.rotation_state) + '</span>'
                     + '<div class="small text-muted">'
                     + escHtml(steps[data.rotation_state] || t('dns.inProgress'))
                     + (data.rotation_pending_selector
-                        ? ' &mdash; ' + escHtml(t('dns.newSelector')) + ' <code>' + escapeHtmlBl(data.rotation_pending_selector) + '</code>' : '')
+                        ? ' &mdash; ' + escHtml(t('dns.newSelector')) + ' <code>' + escHtml(data.rotation_pending_selector) + '</code>' : '')
                     + '. ' + escHtml(t('dns.stepsBelow')) + '</div>';
             } else if (when === 'disabled') {
                 nextEl.innerHTML = '<span class="text-muted"><i class="fas fa-pause-circle me-1" aria-hidden="true"></i>' + escHtml(t('dns.notScheduled')) + '</span>' +
@@ -660,7 +655,7 @@
                 body: JSON.stringify({ action: 'schedule_get', domain_id: parseInt(domainId) })
             }).then(r => r.json()).then(data => {
                 if (!data.success) {
-                    info.innerHTML = '<span class="text-danger">' + escapeHtmlBl(data.error || t('common.errorShort')) + '</span>';
+                    info.innerHTML = '<span class="text-danger">' + escHtml(data.error || t('common.errorShort')) + '</span>';
                     return;
                 }
                 // Update the two prominent boxes
@@ -674,7 +669,7 @@
                 dkimSchedulePresets.forEach(p => {
                     const isSel = (p.days === cur);
                     if (isSel) matched = true;
-                    optionsHtml += '<option value="' + escHtml(p.days) + '"' + (isSel ? ' selected' : '') + '>' + escapeHtmlBl(p.label) + (p.days > 0 ? ' ' + escHtml(tn('dns.daysParen', p.days)) : '') + '</option>';
+                    optionsHtml += '<option value="' + escHtml(p.days) + '"' + (isSel ? ' selected' : '') + '>' + escHtml(p.label) + (p.days > 0 ? ' ' + escHtml(tn('dns.daysParen', p.days)) : '') + '</option>';
                 });
                 // Custom: if cur > 0 but matches no preset, we select custom
                 optionsHtml += '<option value="custom"' + (!matched && cur > 0 ? ' selected' : '') + '>' + escHtml(t('dns.customOption')) + '</option>';
@@ -715,7 +710,7 @@
                     if (whenHere === 'in_progress') {
                         html += escHtml(t('dns.alreadyRunning'))
                              + (data.rotation_pending_selector
-                                 ? ' (' + escHtml(t('dns.newSelector')) + ' <code>' + escapeHtmlBl(data.rotation_pending_selector) + '</code>)' : '')
+                                 ? ' (' + escHtml(t('dns.newSelector')) + ' <code>' + escHtml(data.rotation_pending_selector) + '</code>)' : '')
                              + ': ' + escHtml(t('dns.nextAfter'));
                     } else if (whenHere === 'due') {
                         html += escHtml(t('dns.dueAt', { date: nextHere ? formatPanelDate(nextHere) : data.next_rotation_at }));
@@ -824,7 +819,7 @@
             }
             if (!r || !r.success) {
                 el.innerHTML = '<div class="alert alert-danger py-2 small mb-0">'
-                             + escapeHtmlBl((r && r.error) || t('dns.requestFailed')) + '</div>';
+                             + escHtml((r && r.error) || t('dns.requestFailed')) + '</div>';
                 return;
             }
 
@@ -842,7 +837,7 @@
                 cls = 'warning';
                 textValue = tn('dns.sumUnverifiable', r.unverifiable);
             }
-            let h = '<div class="alert alert-' + cls + ' py-2 small mb-2">' + escapeHtmlBl(textValue) + '</div>';
+            let h = '<div class="alert alert-' + cls + ' py-2 small mb-2">' + escHtml(textValue) + '</div>';
 
             h += '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr>'
                + '<th scope="col">' + escHtml(t('st.colDomain')) + '</th><th scope="col">' + escHtml(t('dns.colSelector')) + '</th><th scope="col">' + escHtml(t('dns.colVerifies')) + '</th>'
@@ -877,13 +872,13 @@
                 else
                     rot = '<span class="badge bg-warning text-dark">' + escHtml(t('dns.off')) + '</span>';
 
-                h += '<tr class="upd-cell"><td><code class="small">' + escapeHtmlBl(d.domain) + '</code></td>'
-                   + '<td><code class="small">' + escapeHtmlBl(d.selector || '') + '</code>'
+                h += '<tr class="upd-cell"><td><code class="small">' + escHtml(d.domain) + '</code></td>'
+                   + '<td><code class="small">' + escHtml(d.selector || '') + '</code>'
                    + (d.rotationInProgress ? '<div class="small text-muted">' + escHtml(t('dns.rotatingNow', { state: d.rotationInProgress })) + '</div>' : '')
                    + '</td>'
                    + '<td>' + state
                    + (d.state === 'ok' ? '' : '<div class="small text-muted">'
-                        + escapeHtmlBl(d.note || d.messageText || '') + '</div>')
+                        + escHtml(d.note || d.messageText || '') + '</div>')
                    + '</td>'
                    + '<td>' + ageText + '</td><td>' + rot + '</td></tr>';
             });

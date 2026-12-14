@@ -132,11 +132,11 @@
             const el = document.getElementById('up-body'), pre = document.getElementById('up-log'), target = osRelTarget();
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('osu.checking'));
             const r = await updApi('os_upgrade_preflight', { target: target });
-            if (!r.success) { el.innerHTML = '<div class="alert alert-danger py-2 mb-0">' + updEsc(r.error) + '</div>'; return; }
+            if (!r.success) { el.innerHTML = '<div class="alert alert-danger py-2 mb-0">' + escHtml(r.error) + '</div>'; return; }
             const stops = (r.checks || []).filter(c => c.level === 'block');
             if (r.blocked || stops.length) {
                 let h = '<div class="alert alert-danger py-2 mb-0"><p class="mb-2"><strong>' + escHtml(t('osu.blocked')) + '</strong></p><ul class="mb-0">';
-                stops.forEach(c => { h += '<li><strong>' + updEsc(c.label) + '</strong>: ' + updEsc(c.detail) + '</li>'; });
+                stops.forEach(c => { h += '<li><strong>' + escHtml(c.label) + '</strong>: ' + escHtml(c.detail) + '</li>'; });
                 el.innerHTML = h + '</ul></div>';
                 return;
             }
@@ -145,7 +145,7 @@
                 text: t('osu.prepAskText', { n: (r.checks || []).length }), confirm: t('osu.prepAskGo') });
             if (!yes) return;
             const s = await updApi('os_upgrade_prepare', { confirm: 'PREPARE UPGRADE', target: target });
-            if (!s.success) { el.innerHTML = '<div class="alert alert-danger py-2 mb-0">' + updEsc(s.error) + '</div>'; return; }
+            if (!s.success) { el.innerHTML = '<div class="alert alert-danger py-2 mb-0">' + escHtml(s.error) + '</div>'; return; }
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('osu.preparing'));
             osLogBox('up-log-box', true);
             planPoll(s.jobId, el, pre, () => { el.innerHTML = ''; ucLoad(true); });
@@ -172,7 +172,7 @@
             if (!yes) return;
             const r = await updApi('jump_cancel', { confirm: 'CANCEL' });
             document.getElementById('up-body').innerHTML = '<div class="alert alert-' + (r.success ? 'success' : 'danger') + ' py-2 mb-0">'
-                + updEsc(r.note || r.error || '') + '</div>';
+                + escHtml(r.note || r.error || '') + '</div>';
             ucLoad(true);
         }
 
@@ -185,7 +185,7 @@
             if (!yes) return;
             const el = document.getElementById('up-body'), pre = document.getElementById('up-log');
             const r = await updApi('jump_continue', { confirm: 'CONTINUE', target: target });
-            if (!r.success) { el.innerHTML = '<div class="alert alert-danger py-2 mb-0">' + updEsc(r.error) + '</div>'; return; }
+            if (!r.success) { el.innerHTML = '<div class="alert alert-danger py-2 mb-0">' + escHtml(r.error) + '</div>'; return; }
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('osu.installing'));
             osLogBox('up-log-box', true);
             planPoll(r.jobId, el, pre, () => { el.innerHTML = ''; ucLoad(true); if (typeof panelRebootRefresh === 'function') panelRebootRefresh(); });
@@ -199,7 +199,7 @@
             const box = document.getElementById('jr-list');
             box.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('up.reading'));
             const r = await updApi('journal_list');
-            if (!r.success) { box.innerHTML = '<span class="text-danger">' + updEsc(r.error) + '</span>'; return; }
+            if (!r.success) { box.innerHTML = '<span class="text-danger">' + escHtml(r.error) + '</span>'; return; }
             const list = r.journals || [];
             if (!list.length) { box.innerHTML = '<p class="small mb-0">' + escHtml(t('jr.none')) + '</p>'; return; }
             const kind = { 'os-patch': t('jr.type.osPatch'), 'os-fetch': t('jr.type.osFetch'), system: t('jr.type.system'), jump: t('jr.type.jump'),

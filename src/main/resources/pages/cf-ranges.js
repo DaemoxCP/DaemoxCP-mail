@@ -8,7 +8,7 @@
             if (!entries || !entries.length) return '';
             const badge = 'badge bg-' + cls + (cls === 'warning' ? ' text-dark' : '');
             return '<div class="small fw-bold mt-2 mb-1">' + escHtml(title) + '</div><div class="mb-1">'
-                 + entries.map(c => '<span class="' + badge + ' me-1 mb-1">' + updEsc(c) + '</span>').join('') + '</div>';
+                 + entries.map(c => '<span class="' + badge + ' me-1 mb-1">' + escHtml(c) + '</span>').join('') + '</div>';
         }
 
         // An instant of the server (UTC, ISO 8601) in the page's language.
@@ -119,7 +119,7 @@
             const el = document.getElementById('cf-body');
             const r = await updApi('cf_intervals');
             if (!r || !r.success) {
-                el.innerHTML = '<div class="alert alert-secondary py-2 small mb-0">' + updEsc((r && r.error) || t('cfi.failed')) + '</div>';
+                el.innerHTML = '<div class="alert alert-secondary py-2 small mb-0">' + escHtml((r && r.error) || t('cfi.failed')) + '</div>';
                 return;
             }
             panelPortRender(r.panelPort);
@@ -133,7 +133,7 @@
             const r = await updApi('cf_accept');
             if (!r || !r.success) {
                 el.insertAdjacentHTML('afterbegin', '<div class="alert alert-danger py-2 small mb-2" role="alert">'
-                    + updEsc((r && r.error) || t('cfi.failed')) + '</div>');
+                    + escHtml((r && r.error) || t('cfi.failed')) + '</div>');
                 return;
             }
             panelPortRender(r.panelPort);
@@ -149,7 +149,7 @@
             el.innerHTML = '<span class="small"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('cfi.downloading')) + '</span>';
             const r = await updApi('cf_check');
             if (!r || !r.success) {
-                el.innerHTML = '<div class="alert alert-secondary py-2 small mb-0">' + updEsc((r && r.error) || t('cfi.failed')) + '</div>';
+                el.innerHTML = '<div class="alert alert-secondary py-2 small mb-0">' + escHtml((r && r.error) || t('cfi.failed')) + '</div>';
                 return;
             }
             panelPortRender(r.panelPort);
