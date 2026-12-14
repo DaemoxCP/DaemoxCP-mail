@@ -85,15 +85,21 @@ login() {
 }
 
 get() { curl -sk -A "$UA" -b "$JAR_COOKIES" -o "$BODY" -w '%{http_code}' "$BASE$1"; }
-# The confirmation the root part writes after a passkey or an email code, put
-# straight into MySQL as its root for the newest session: a test signed in with a console code has neither.
-confirm_session() {
-    f=$(mktemp /var/tmp/sep-root.XXXXXX); chmod 600 "$f"
+# A statement on the panel's database as MySQL's root (the database is the one that has the panel's procedures).
+root_sql() {
+    f=$(mktemp "$T/root.XXXXXX"); chmod 600 "$f"
     printf '[client]\nuser=root\npassword="%s"\n' "$(sed -n 's/^mysql_root_password=//p' /usr/local/etc/daemoxcp-mail/root-secrets.properties | sed 's/\\\(.\)/\1/g')" > "$f"
     db=$(/usr/local/bin/mysql --defaults-extra-file="$f" -N -e "SELECT DISTINCT routine_schema FROM information_schema.routines WHERE routine_name = 'check_session'")
-    /usr/local/bin/mysql --defaults-extra-file="$f" -N -e "UPDATE $db.panel_sessions SET reauth_at = UTC_TIMESTAMP() ORDER BY created_at DESC LIMIT 1"
+    /usr/local/bin/mysql --defaults-extra-file="$f" -N -e "$1" "$db"
     rm -f "$f"
 }
+# The confirmation the root part writes after a passkey or an email code, put straight into MySQL for the newest
+# session: a test signed in with a console code has neither.
+confirm_session() { root_sql "UPDATE panel_sessions SET reauth_at = UTC_TIMESTAMP() ORDER BY created_at DESC LIMIT 1"; }
+# The account of the newest session (the test's): its theme and language, saved before the test changes them and put
+# back after. The language saved in the account wins over the browser's, and the first account's is the sign-in
+# page's: left in English (until 14/12/2026), it turned the next tests' Italian answers and pages into English ones.
+ME="(SELECT admin_id FROM panel_sessions ORDER BY created_at DESC LIMIT 1)"
 post() { curl -sk -A "$UA" -b "$JAR_COOKIES" -H 'Content-Type: application/json' ${3:+-H "X-CSRF-Token: $3"} -d "$2" -o "$BODY" -w '%{http_code}' "$BASE$1"; }
 del() { curl -sk -A "$UA" -b "$JAR_COOKIES" -H "X-CSRF-Token: $CSRF" -X DELETE -o "$BODY" -w '%{http_code}' "$BASE$1"; }
 probe_root() { "$JAVA" -cp "$TESTS:$JAR" org.daemoxcp.mail.webserver.RootSocketProbe "$@"; }
@@ -224,9 +230,12 @@ for p in /api/domains /api/mailboxes "/api/statistics?days=7" /api/mailconfig /a
     c=$(get "$p"); check "GET $p: $c" "$(is "$c" 200)"
 done
 c=$(post "/api/apple-profile" '{"action":"status"}' "$CSRF"); check "POST /api/apple-profile status: $c" "$(is "$c" 200)"
+ACCOUNT_BEFORE=$(root_sql "SELECT CONCAT(IFNULL(QUOTE(theme), 'NULL'), ',', IFNULL(QUOTE(language), 'NULL')) FROM panel_admin WHERE id = $ME")
 c=$(post "/api/theme" '{"theme":"dark"}' "$CSRF"); check "POST /api/theme dark (the web part writes the theme): $c" "$(is "$c" 200)"
-c=$(post "/api/theme" '{"theme":"auto"}' "$CSRF"); check "  and back to auto: $c" "$(is "$c" 200)"
 c=$(post "/api/language" '{"language":"en"}' "$CSRF"); check "POST /api/language en (the web part writes the language): $c" "$(is "$c" 200)"
+root_sql "UPDATE panel_admin SET theme = ${ACCOUNT_BEFORE%%,*}, language = ${ACCOUNT_BEFORE#*,} WHERE id = $ME"
+check "  the account's theme and language as they were ($ACCOUNT_BEFORE)" \
+    "$(is "$(root_sql "SELECT CONCAT(IFNULL(QUOTE(theme), 'NULL'), ',', IFNULL(QUOTE(language), 'NULL')) FROM panel_admin WHERE id = $ME")" "$ACCOUNT_BEFORE")"
 c=$(del "/api/mailboxes?id=$MID"); check "remove the test mailbox: $c" "$(is "$c" 200)"
 c=$(del "/api/domains?id=$DID"); check "remove the test domain: $c" "$(is "$c" 200)"
 rm -rf "/var/vmail/$D"
