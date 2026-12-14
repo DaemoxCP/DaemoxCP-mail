@@ -11,6 +11,8 @@
 //      the webmail is then a copy of it (the same hash), the webmail answers with the same certificate, and the key in
 //      place is never written by the page.
 //   4. A key with no certificate is refused by the page, as before.
+//   5. Home's DNS table has the line for the webmail's name (built from the same answer; it never came until
+//      14/12/2026, and the Settings card's steps did not show either: both used a function no page of theirs defines).
 //   At the end the webmail goes back exactly as it was, whatever it had: nginx's files copied before the test put back
 //   (and nginx reloaded), the three paths the save writes in the panel's settings database put back, the folder the
 //   save made removed if it was not there; then the files' hashes, the paths and the certificate served are compared.
@@ -126,6 +128,15 @@ function served(port, name) {
         await page.click('[data-on-click="executeRcSslChange()"]');
         const refused = await page.waitForSelector('#panelNotices .alert-warning', { timeout: 10000 }).then(() => true, () => false);
         check('refused by the page, nothing sent', refused && JSON.parse(await state()).nginx_ssl_key === OWN + '/privkey.pem');
+
+        console.log('\n== 5. Home\'s line for the webmail\'s name ==');
+        // Home asks the same answer to add the webmail's name to its DNS table. Until 14/12/2026 the line was built with
+        // escapeHtml, which neither Home nor Settings define: the error was swallowed and the line never came.
+        await page.goto(BASE + '/home');
+        const line = await page.waitForFunction(name => (document.getElementById('dnsVerificationBody') || {}).textContent
+            && document.getElementById('dnsVerificationBody').textContent.includes(name), before.domain, { timeout: 30000 })
+            .then(() => true, () => false);
+        check('the DNS table has the line for ' + before.domain, line);
         check('no page error' + (errors.length ? ': ' + errors.join(' | ') : ''), errors.length === 0);
     } catch (e) { console.log('  FAILED ' + e.stack); failures++; }
     finally {
