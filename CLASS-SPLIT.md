@@ -3,8 +3,9 @@
 13 December 2026. **Status: chosen by the owner on 13/12 ("Mail classes first", before DaemoxCP Web's first release);
 stage 1 done (section 4): `UpdateManager` by what each part does; stage 2 done (section 5): `SSLMailServer`'s
 handlers by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 under way (section 7): 4a
-`Main` by part.** Internal work: nothing changes in what the panel does, on the pages or on the server. DaemoxCP
-Web did the same between 27/11 and 30/11 (its CLASS-SPLIT.md); its tools come with it.
+`Main` by part, 4b `Fail2banManager` by what each part does.** Internal work: nothing changes in what the panel does,
+on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11 (its CLASS-SPLIT.md); its tools come
+with it.
 
 ## In short
 
@@ -420,3 +421,70 @@ the jar; it first makes sure a driver calling what is gone does not compile.
   same output and exit code for all 18;
 - `check_api`, `check_lang` and `check_response` the same as before; `check_dom` the same apart from the number of
   files it reads (379, the four new ones).
+
+### 4b (14/12): `Fail2banManager` by what each part does
+
+Spec `tools/splits/2026-12-14-fail2ban.txt`, JavaSplit's mode owner, run on the VM. `Fail2banManager` is made once by
+the server and has no fields but its constants. It goes from 2,696 lines to 1,113 and keeps the status, the bans,
+start and stop, the permanent ban (its methods are synchronized: they never move) and what more than one part uses.
+Out of it, in `org.daemoxcp.mail.security`, each made with it, holding it in `manager` and held in a field of it:
+- `Fail2banJailSetup` (`setup`, 384): the mail jails written on the server and Roundcube's login log they read;
+- `Fail2banJailSettings` (`settings`, 555): a jail's settings from the panel and the addresses never banned;
+- `Fail2banIpLookup` (`ipLookup`, 140): what the panel knows about one address;
+- `Fail2banLogChecks` (`logChecks`, 229): a filter tried on its log, the watched logs looked for where they are written;
+- `Fail2banPfCheck` (`pfCheck`, 242): the bans compared with pf's tables;
+- `Fail2banLiveState` (`liveState`, 166): a jail's state as the running fail2ban reports it.
+The handlers of `webserver` and `Fail2banAutoSetup` reach them through the field
+(`server.fail2banManager.settings.addIgnoreIp(...)`).
+
+**The tool, three times.** Stage 2's owner mode had split a class with fields, used only from its own package, and
+reached its groups as `g.m` or through the owner:
+- with no instance field, the groups' fields had nowhere to go: they go before the first instance member that stays
+  (no initializer can run before them: an instance initializer block is refused already);
+- the handlers of `webserver` are in another package: a group's field is public where code there reaches a moved
+  method through it, as the group's class is;
+- the check read `server.fail2banManager.settings.addIgnoreIp` (the first "srv.g.m") from a path the inner scan had
+  just cleared, and in the wrong order: it stopped. The member's name now comes first, as everywhere else.
+
+**The check, stricter.** A fault planted in the result, `new Fail2banLiveState(null)` in `Fail2banManager`, passed:
+the check let the owner mode's own parts through by name and type. Every call through that field would have failed
+at its first use. Now the handler's field must be `[public] final G g = new G(this);`, the group's owner field
+`private final H owner;`, its constructor `G(H owner) { this.owner = owner; }` (javac's implicit `super();` aside),
+nothing else. Stage 2's fourteen fields and constructors pass it too.
+
+The check's own faults, each red naming its place: a group's other method through the same "srv.g.m", the same method
+through another object, a moved constant's value, a group's field made with `null`, a moved method's text through the
+owner field, a group's constructor that does not keep its owner, a group's owner field not final. The result: all OK
+(it compiles; 112 of 112 members where the spec says, with the same text and names; nothing else; the 4 files that use
+a moved member the same apart from the field in front; the other 514 the same; no moved member looked for by its name).
+
+**The tests.** No test reads the moved methods; `ConfigBackupsTest` read `Fail2banManager.backupCopy` as `private
+Path backupCopy(`, and the split made it package-private (two parts use it): it looks for it by its signature. Faults
+planted in the new classes, each red naming its file and line: an Italian word in a log line of `Fail2banJailSettings`
+(`EnglishLogsTest`), a backup copy's name built there (`ConfigBackupsTest`), a key in no language file in
+`Fail2banPfCheck` (`check_lang`).
+
+**The Security page, live.** None of the 25 live browser tests opened it, and the moved parts are reached only from
+there and from the boot. `tests/fail2ban-browser-test.js` calls the panel's API from the signed-in page and compares
+each answer with `fail2ban-client` and pf on the VM: every jail's live state, a jail's settings changed and put back,
+its filter set to the one it has, a never-banned address added and removed, a ban and an unban (fail2ban, pf's table,
+the comparison with pf), an unban from every jail, the filter tried on every jail's log, the address lookup, the health
+report, the mail jails installed again; at the end the settings, the never-banned lists and the jails' files are the
+same as at the start, and nothing it banned is left. Its first runs found its own fault: it banned the same address
+each time, and at the third `recidive` banned it for a day; the address now changes at every run. Three faults
+planted in the parts, each red naming its check: a jail's never-banned list without its last address
+(`Fail2banJailSettings`), pf's addresses dropped from the comparison (`Fail2banPfCheck`), a jail's ban time given as its
+max retry (`Fail2banLiveState`). A first plant escaped, and stays explained rather than fixed: without the runtime
+`fail2ban-client set <jail> maxretry`, the new value still arrives, because `updateJailConfig` then writes the jail's
+file and reloads fail2ban; the runtime line counts when the file cannot be written, which this machine never reaches.
+
+**Tests** (14/12), the 4b jar on the VM of 4a (installed from the README with the 4a jar):
+- the whole suite: 213 passed, none red, the same 15 not started; every class the same exit code and the same last
+  line as with 4a; the secret files the same by hash before and after (the panel's lock, its logs and the firewall's
+  hourly check time changed: the jar was deployed a second after the hashes were taken);
+- the pages byte for byte the same as 4a's; `check-pages.sh` "ALL 75 PAGES AND SCRIPT FILES HAVE VALID JAVASCRIPT",
+  the 15 simulated browser tests green, the 25 live ones green, `fail2ban-browser-test.js` green (37 checks);
+- the boot's mail jails (`Fail2banAutoSetup`, through `setup`): `jail.d/mail.local` taken away and the panel restarted:
+  written again at the start, byte for byte the same, logged, fail2ban with the same six jails;
+- `check_api`, `check_lang` and `check_response` the same as before; `check_dom` the same apart from the number of
+  files it reads (385, the six new ones).
