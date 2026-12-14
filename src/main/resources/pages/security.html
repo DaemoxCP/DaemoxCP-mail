@@ -288,6 +288,9 @@
         let csrfToken = document.getElementById('csrf_token').value;
 
         function loadStatus() {
+            // Re-read every minute by the page itself (panelRepeat): the list it asks for after the answer is the
+            // page's own request too.
+            const bannedIps = panelKeepMark(loadBannedIps);
             fetch('/api/fail2ban?action=status')
                 .then(r => r.json())
                 .then(data => {
@@ -359,7 +362,7 @@
                     document.getElementById('recentBans').innerHTML = recentHtml;
 
                     // Load banned IPs
-                    loadBannedIps();
+                    bannedIps();
                 });
         }
 

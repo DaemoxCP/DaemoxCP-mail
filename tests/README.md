@@ -622,6 +622,21 @@ cards' layout taken away (7), a row's header without its column's name (1). The 
 when the check read only the attribute: it reads the rows and the name shown now, and so it found the domains' row
 header that had stayed a table cell.
 
+`session-idle-browser-test.js` (Playwright and Node, VM): the half hour without activity and its warning, signed in,
+with the browser's clock in the test's hands. Every page of the menu left alone for ten minutes: every request it makes
+by itself carries X-Panel-Background, so the server does not count it as activity (until 14/12/2026 logs, queue,
+security, home and updates re-read themselves for ever without it, and a session left open on one of them never ended
+for inactivity); at least five pages are seen doing it (on 14/12/2026 the test found two more: Security's list of banned
+addresses, asked after each refresh's answer, and the addresses guide's check on Settings). On Domains nothing at 26
+minutes; at 28 a modal dialog named by its title, which says the half hour and the time left, with the focus on "Stay
+signed in"; Enter stays (one request to /api/session, answered 200) and the focus goes back where it was, and after it
+the half hour starts again; Esc stays too. Two tabs: the one left alone for 31 minutes while the other is used every
+five neither warns nor signs out. Nobody answers: at 29 minutes the page signs out by itself, the sign-in page says why,
+and /home goes to the sign-in page. On the test VM's panel: ALL OK (19 pages, six of them asking by themselves, every
+request marked). With the code before: 8 FAILED. Planted, each red: the mark not set (7 FAILED), the logs back to a
+plain setInterval (1, the logs only), the tabs not told (3), closing the dialog not staying (8), no sign-out by itself
+(3), the sign-in page silent (1).
+
 `webmail-key-browser-test.js` (Playwright and Node, VM): the webmail's private key stays on the server.
 `/api/roundcube-domain`, which Home asks at every visit, has the certificate and the chain and only whether a key is
 in place (until 14/12/2026 it had the key's text, by default the mail server's own key). The Settings card's key field
@@ -1809,15 +1824,16 @@ earlier passkeys tied to their user handle and still good for signing in; the ke
 outside the database. The AES-256-GCM encryption (random nonce, one character changed and it does
 not decrypt, another key does not decrypt) and the blind index. Passkeys signed by a software
 authenticator (SoftAuthenticator): valid registration and login, and refused with another session,
-another origin, another rpId, without user verification, with the counter going backwards, with
-the signature spoiled, with the challenge reused or expired, with a key of nobody or of a disabled
+another origin, another rpId, without user verification, with the counter going backwards, with the
+signature spoiled, with the challenge reused or expired, with a key of nobody or of a disabled
 administrator; the confirmation of an operation only with one's own passkey and one's own session.
 The one-time codes: only the HMAC in the database, once only, five attempts, ten minutes, the limits
-per address, IP and subnet, the console code, the confirmation one, the email change that holds
-only when the code comes back, and never a code or an address in the log. The sessions: only the
-token's fingerprint, IP and browser encrypted, the same browser, 30 minutes without requests and 12
-hours at most, the revocation (one, the others, at sign-out, by the administrator), the derived
-CSRF token.
+per address, IP and subnet, the console code, the confirmation one, the email change that holds only
+when the code comes back, and never a code or an address in the log. The sessions: only the token's
+fingerprint, IP and browser encrypted, the same browser, 30 minutes without requests and 12 hours at
+most, a page's own refresh (X-Panel-Background) that finds the session without moving its last
+activity, the revocation (one, the others, at sign-out, by the administrator), the derived CSRF
+token.
 
 **LogReadingTest** — the Logs page's reading and search (`LogManager.readLog`, `searchLogs`): the filter and the
 pattern a request gives are something to look for, never shell, and one starting with a dash is not an option of

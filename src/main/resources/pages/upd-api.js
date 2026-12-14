@@ -10,7 +10,10 @@
             // the action was slow: on page load branch_status and packages_overview start
             // first, and interruption_status came back "busy" without even asking. The notice of an
             // interrupted job (and the button to go back) never appeared (finding 176).
-            const slow = action !== 'job_status' && action !== 'interruption_status';
+            // Who holds the turn (package_turn) is a light read too: it must not wait behind the job it is asked
+            // about, and the update center asks it on its own every 15 seconds, marked as the page's own request,
+            // which it can be only if the request leaves at once (panelLater, head.html).
+            const slow = action !== 'job_status' && action !== 'interruption_status' && action !== 'package_turn';
             // Queued, not refused (finding 185): "System state" pressed while the page was loading
             // the packages answered "An operation is already running" and the card stayed empty. A request
             // waits for the one before to finish; the server has its own turns for jobs anyway.

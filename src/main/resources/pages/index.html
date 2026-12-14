@@ -238,11 +238,13 @@
         }
         document.querySelectorAll('[data-back]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); go('start'); }));
         el('linkConsole').addEventListener('click', e => { e.preventDefault(); go('console'); });
-        // Arrived here from an ended session (the jar restarted or the session expired, finding 184):
-        // we say so, and the URL becomes the login page's one again.
+        // Arrived here from an ended session (the jar restarted or the session expired, finding 184; or the
+        // page signed out after the half hour without activity, panel-session.js): we say so, and the URL becomes
+        // the login page's one again.
         const sessionParam = new URLSearchParams(location.search).get('session');
-        if (sessionParam === 'ended' || sessionParam === 'rebooted') {
-            showInfo(t(sessionParam === 'rebooted' ? 'login.serverRebooted' : 'login.sessionEnded'));
+        const sessionText = { ended: 'login.sessionEnded', rebooted: 'login.serverRebooted', idle: 'login.sessionIdle' };
+        if (Object.prototype.hasOwnProperty.call(sessionText, sessionParam)) {
+            showInfo(t(sessionText[sessionParam]));
             history.replaceState(null, '', '/index');
         }
 

@@ -304,7 +304,8 @@
             const now = (d.steps || []).find(s => s.status === 'now');
             const waiting = now && (now.who === 'you' || (!d.dns.cloudflare && addrManualIds.includes(now.id)));
             if (!waiting || now.id === 'v6Firewall' || addrRechecks >= 20) return;
-            addrTimer = setTimeout(() => {
+            // The page's own check while it waits for a step (panelLater, head.html): not the administrator's.
+            addrTimer = panelLater(() => {
                 addrRechecks++;
                 addrFetchState().then(n => {
                     if (!n || !n.success) return;
