@@ -1754,6 +1754,13 @@ calls what is gone, which must not compile; the old panel's drivers are left out
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.RehearsalSourcesTest
 
+**DatabaseLogsTest** — the database classes (`org.daemoxcp.mail.database`) write what goes wrong with the logger: in
+the service's log with the time, the level and the class. Until 14/12/2026 they had 44 bare prints
+(`e.printStackTrace()`, `System.err.println`, `System.out.println`), and a failed query said neither when nor where.
+The check reads the sources (a sample with each kind of print is found, a logger call is not); the two messages for
+the person at the console stay, and the test wants them still there: MySQL does not answer (`connect`), root cannot
+sign in to it (`connectAsRoot`). Planted: one `printStackTrace` back, red.
+
 **EnglishLogsTest** — the panel's log lines stay in English, the same for everyone. The texts written in a log call
 (a java.util.logging logger, `System.out`, `System.err`) and in the message of an exception created in the code have
 no Italian word: one of a short list English does not have (`al`, `della`, `sono`, `gia'`, `senza`...). Comments and translation

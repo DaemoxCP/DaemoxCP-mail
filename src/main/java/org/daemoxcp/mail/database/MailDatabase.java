@@ -141,7 +141,7 @@ public class MailDatabase {
         try {
             connection = open();
             connected = true;
-            if (again) System.out.println("Connected to MySQL again.");
+            if (again) LOGGER.info("Connected to MySQL again.");
             return true;
         } catch (SQLException e) {
             System.err.println(unavailableMessage(java.nio.file.Files.isExecutable(java.nio.file.Path.of(MYSQLD)), e.getMessage()));
@@ -345,7 +345,7 @@ public class MailDatabase {
                 return (theme != null && !theme.isEmpty()) ? theme : "auto";
             }
         } catch (SQLException e) {
-            System.err.println("Error getting theme: " + e.getMessage());
+            LOGGER.warning("Error getting theme: " + e.getMessage());
         }
         return "auto";
     }
@@ -363,7 +363,7 @@ public class MailDatabase {
             stmt.setString(2, username);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
-            System.err.println("Error setting theme: " + e.getMessage());
+            LOGGER.warning("Error setting theme: " + e.getMessage());
             return false;
         }
     }
@@ -455,7 +455,7 @@ public class MailDatabase {
             stmt.setString(2, value);
             stmt.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("Failed to set setting: " + e.getMessage());
+            LOGGER.warning("Failed to set setting: " + e.getMessage());
         }
     }
 
@@ -464,7 +464,7 @@ public class MailDatabase {
             stmt.setString(1, key);
             stmt.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("Failed to delete setting: " + e.getMessage());
+            LOGGER.warning("Failed to delete setting: " + e.getMessage());
         }
     }
 
@@ -495,7 +495,7 @@ public class MailDatabase {
             stmt.setString(2, version);
             stmt.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("Failed to mark component installed: " + e.getMessage());
+            LOGGER.warning("Failed to mark component installed: " + e.getMessage());
         }
     }
 
@@ -504,7 +504,7 @@ public class MailDatabase {
             stmt.setString(1, componentName);
             stmt.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("Failed to mark component uninstalled: " + e.getMessage());
+            LOGGER.warning("Failed to mark component uninstalled: " + e.getMessage());
         }
     }
 
@@ -673,11 +673,11 @@ public class MailDatabase {
         // Check if connection is still valid, reconnect if needed
         try {
             if (connection == null || connection.isClosed() || !connection.isValid(5)) {
-                System.out.println("Connection lost, attempting to reconnect...");
+                LOGGER.warning("Connection lost, attempting to reconnect...");
                 connect();
             }
         } catch (SQLException e) {
-            System.err.println("Error checking connection validity: " + e.getMessage());
+            LOGGER.warning("Error checking connection validity: " + e.getMessage());
             connect();
         }
         return connection;
@@ -783,7 +783,7 @@ public class MailDatabase {
                 return ar;
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "getAutoResponder: the query failed", e);
         }
         return null;
     }
@@ -807,7 +807,7 @@ public class MailDatabase {
             stmt.setInt(13, intervalHours);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "saveAutoResponder: the query failed", e);
             return false;
         }
     }
@@ -843,7 +843,7 @@ public class MailDatabase {
                 filters.add(f);
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "getSieveFilters: the query failed", e);
         }
         return filters;
     }
@@ -866,7 +866,7 @@ public class MailDatabase {
                 return f;
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "getSieveFilter: the query failed", e);
         }
         return null;
     }
@@ -881,7 +881,7 @@ public class MailDatabase {
             stmt.setString(6, actions);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "createSieveFilter: the query failed", e);
             return false;
         }
     }
@@ -896,7 +896,7 @@ public class MailDatabase {
             stmt.setInt(6, filterId);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "updateSieveFilter: the query failed", e);
             return false;
         }
     }
@@ -906,7 +906,7 @@ public class MailDatabase {
             stmt.setInt(1, filterId);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "deleteSieveFilter: the query failed", e);
             return false;
         }
     }
@@ -938,7 +938,7 @@ public class MailDatabase {
                 rules.add(r);
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "getForwardingRules: the query failed", e);
         }
         return rules;
     }
@@ -959,7 +959,7 @@ public class MailDatabase {
                 return r;
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "getForwardingRule: the query failed", e);
         }
         return null;
     }
@@ -971,7 +971,7 @@ public class MailDatabase {
             stmt.setBoolean(3, keepCopy);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "createForwardingRule: the query failed", e);
             return false;
         }
     }
@@ -984,7 +984,7 @@ public class MailDatabase {
             stmt.setInt(4, ruleId);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "updateForwardingRule: the query failed", e);
             return false;
         }
     }
@@ -994,7 +994,7 @@ public class MailDatabase {
             stmt.setInt(1, ruleId);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "deleteForwardingRule: the query failed", e);
             return false;
         }
     }
@@ -1046,7 +1046,7 @@ public class MailDatabase {
             stmt.executeUpdate();
         } catch (SQLException e) {
             // Don't propagate - audit logging should not break the application
-            System.err.println("Failed to log audit event: " + e.getMessage());
+            LOGGER.warning("Failed to log audit event: " + e.getMessage());
         }
     }
 
