@@ -11,12 +11,14 @@
 // With the Java, the page is reloaded while its script works (finding 210): it must say the Java is being updated, with
 // the script's log, offer nothing, and still reload by itself when the panel comes back.
 //
-// It needs updates waiting on the VM, and it changes it (packages, a boot environment, the panel's restart). The way
-// back is the boot environment the job makes before the first step (packages-before-...-update-everything): activate it
-// and restart the VM to run the test again. Through an SSH tunnel to the VM's port 2096 (self-signed certificate:
-// errors ignored, for this test machine only). Sign-in with a console code; the fresh confirmation with the "confirm"
-// mode of tests/signed-jobs-setup.sh; both helpers copied to /root/signed on the VM: tests/signed-jobs-setup.sh and
-// tests/java-update-state.sh. /root is inside the boot environment: after going back to the way back, copy them again.
+// It needs updates waiting on the VM: with none (the row says there is nothing to update, and pkg agrees) it changes
+// nothing, says NOT RUN with the row's text and ends with 3, which the kit counts apart from a failure. It changes the
+// VM (packages, a boot environment, the panel's restart). The way back is the boot environment the job makes before the
+// first step (packages-before-...-update-everything): activate it and restart the VM to run the test again. Through an
+// SSH tunnel to the VM's port 2096 (self-signed certificate: errors ignored, for this test machine only). Sign-in with
+// a console code; the fresh confirmation with the "confirm" mode of tests/signed-jobs-setup.sh; both helpers copied to
+// /root/signed on the VM: tests/signed-jobs-setup.sh and tests/java-update-state.sh. /root is inside the boot
+// environment: after going back to the way back, copy them again.
 //
 // Usage:
 //   ssh -i ~/.ssh/freebsd_test_vm -N -L 127.0.0.1:2096:127.0.0.1:2096 root@192.168.1.20 &
@@ -32,6 +34,9 @@ const VM = 'ssh -i ' + process.env.HOME + '/.ssh/freebsd_test_vm -o IdentitiesOn
 // A command on the VM; its output even when it ends with a code other than 0 (grep -c that counts 0, for one).
 const vm = cmd => { try { return execSync(VM + " '" + cmd + "'").toString().trim(); } catch (e) { return String(e.stdout || '').trim(); } };
 let failed = 0;
+// Nothing waiting to update: the test cannot run here. Not a failure, and not a pass either.
+class NotRun extends Error { }
+let notRun = null;
 const check = (what, ok) => { console.log((ok ? '  OK     ' : '  FAILED ') + what); if (!ok) failed++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const POSTFIX_PORTS = 'sockstat -l -P tcp | awk "\\$2==\\"master\\" {print \\$5, \\$6}" | sort -u | tr "\\n" " "';
@@ -66,7 +71,13 @@ async function topRow(page) {
         const lockedBefore = vm('pkg lock -l 2>/dev/null | tail -n +2 | wc -l').trim();
 
         console.log('\n== The row at the top: the steps in order, one button ==');
-        await topRow(page);
+        const first = await topRow(page);
+        if (await page.$('#uc-all .uc-head .fa-circle-check')) {
+            // Only if pkg agrees: a row that says "nothing" with updates waiting is the panel's fault, not the VM's.
+            const waiting = vm('pkg version -vRL= 2>/dev/null | grep -c "needs updating"');
+            check('the row says nothing to update, and pkg agrees (' + waiting + ' waiting)', waiting === '0');
+            throw new NotRun('nothing is waiting to update on this VM ("' + first.replace(/\s+/g, ' ').trim() + '")');
+        }
         await page.waitForSelector('#uc-all .uc-head button[data-on-click="ucEverything()"]', { timeout: 60000 });
         const steps = await page.$$eval('#uc-all .uc-head li', l => l.map(x => x.textContent.trim()));
         console.log('    ' + steps.map((s, i) => (i + 1) + '. ' + s).join('\n    '));
@@ -192,8 +203,9 @@ async function topRow(page) {
         check('postfix: inet_protocols written in main.cf, listening as before (' + portsBefore + ')',
             vm('postconf -nh inet_protocols') !== '' && vm(POSTFIX_PORTS) === portsBefore);
         check('no page error' + (errors.length ? ': ' + errors.join(' | ') : ''), errors.length === 0);
-    } catch (e) { console.error(e); failed++; }
+    } catch (e) { if (e instanceof NotRun) notRun = e.message; else { console.error(e); failed++; } }
     finally { await browser.close(); vm('sh /root/signed/signed-jobs-setup.sh confirm-stop || true'); }
+    if (notRun && failed === 0) { console.log('\nNOT RUN: ' + notRun); process.exit(3); }
     console.log('\n' + (failed === 0 ? 'ALL OK' : failed + ' CHECKS FAILED'));
     process.exit(failed ? 1 : 0);
 })();
