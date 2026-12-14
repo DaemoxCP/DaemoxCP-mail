@@ -2539,7 +2539,10 @@ public class SSLMailServer {
         Headers headers = exchange.getResponseHeaders();
         headers.set("X-Content-Type-Options", "nosniff");
         headers.set("X-Frame-Options", "DENY");
-        headers.set("X-XSS-Protection", "1; mode=block");
+        // "0": the browsers' XSS auditor is gone (Chrome 78, Edge, Safari), and where it was left "1; mode=block"
+        // could be used to tell what a page holds by blocking a part of it (OWASP Secure Headers). The defence is
+        // the Content-Security-Policy, without 'unsafe-inline'.
+        headers.set("X-XSS-Protection", "0");
         headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
         headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
         // HSTS: one year of HTTPS-only for this name, subdomains included.
