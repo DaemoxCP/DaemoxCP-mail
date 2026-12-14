@@ -46,7 +46,7 @@
             categories.forEach(cat => {
                 if (!cat.entries || cat.entries.length === 0) return;
                 html += '<div class="card mb-3">';
-                html += '<div class="card-header bg-dark text-white"><strong>' + escapePathHtml(cat.name) + '</strong> <span class="badge bg-secondary ms-2">' + cat.entries.length + '</span></div>';
+                html += '<div class="card-header bg-dark text-white"><strong>' + escHtml(cat.name) + '</strong> <span class="badge bg-secondary ms-2">' + cat.entries.length + '</span></div>';
                 html += '<div class="card-body">';
                 cat.entries.forEach(entry => {
                     totalEntries++;
@@ -55,16 +55,16 @@
                         totalExists++;
                         cls += entry.is_directory ? ' directory' : ' exists';
                     } else cls += ' missing';
-                    html += '<div class="' + cls + '" data-search="' + escapePathHtml((entry.label + ' ' + entry.path + ' ' + (entry.description || '')).toLowerCase()) + '">';
+                    html += '<div class="' + cls + '" data-search="' + escHtml((entry.label + ' ' + entry.path + ' ' + (entry.description || '')).toLowerCase()) + '">';
                     html += '<div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">';
                     html += '<div class="flex-grow-1">';
                     html += '<div class="path-label">';
                     if (entry.exists) html += '<i class="fas fa-' + (entry.is_directory ? 'folder' : 'file') + ' text-' + (entry.is_directory ? 'info' : 'success') + ' me-1" aria-hidden="true"></i>'
                         + '<span class="visually-hidden">' + escHtml(entry.is_directory ? t('pt.directory') : t('pt.file')) + ': </span>';
                     else html += '<i class="fas fa-times-circle text-danger me-1" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('pt.missing')) + ': </span>';
-                    html += escapePathHtml(entry.label) + '</div>';
-                    if (entry.description) html += '<div class="path-desc text-muted">' + escapePathHtml(entry.description) + '</div>';
-                    html += '<div class="mt-1"><code class="path-code">' + escapePathHtml(entry.path) + '</code></div>';
+                    html += escHtml(entry.label) + '</div>';
+                    if (entry.description) html += '<div class="path-desc text-muted">' + escHtml(entry.description) + '</div>';
+                    html += '<div class="mt-1"><code class="path-code">' + escHtml(entry.path) + '</code></div>';
                     // Meta
                     let meta = [];
                     if (entry.exists) {
@@ -110,16 +110,6 @@
             if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
             if (bytes < 1024*1024*1024) return (bytes/1024/1024).toFixed(1) + ' MB';
             return (bytes/1024/1024/1024).toFixed(1) + ' GB';
-        }
-
-        function escapePathHtml(s) {
-            const d = document.createElement('div');
-            d.textContent = s == null ? '' : String(s);
-            return d.innerHTML;
-        }
-
-        function escapeForJs(s) {
-            return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         }
 
         loadPaths();

@@ -21,11 +21,6 @@
             if (raw) raw.classList.toggle('d-none');
         }
 
-        function paliasEscape(s) {
-            const d = document.createElement('div');
-            d.textContent = s == null ? '' : String(s);
-            return d.innerHTML;
-        }
 
         // ===== Live state of the Fail2ban jails =====
         // For each active jail, prints the output of:
@@ -81,8 +76,8 @@
                 : '';
 
             let html = '<div class="card mb-3"><div class="card-header py-1 px-2 d-flex justify-content-between align-items-center bg-light">';
-            html += '<div><strong><code>' + paliasEscape(name) + '</code></strong>' + cbBadge + tbBadge + '</div>';
-            html += '<button class="btn btn-sm btn-link p-0" data-on-click="toggleJailRaw(this, \'' + paliasEscape(name) + '\')"><i class="fas fa-terminal me-1" aria-hidden="true"></i>' + escHtml(t('sj.raw')) + '</button>';
+            html += '<div><strong><code>' + escHtml(name) + '</code></strong>' + cbBadge + tbBadge + '</div>';
+            html += '<button class="btn btn-sm btn-link p-0" data-jail="' + escHtml(name) + '" data-on-click="toggleJailRaw(this, this.dataset.jail)"><i class="fas fa-terminal me-1" aria-hidden="true"></i>' + escHtml(t('sj.raw')) + '</button>';
             html += '</div>';
             html += '<div class="card-body p-2 small">';
             html += '<table class="table table-sm table-borderless mb-2"><tbody>';
@@ -103,13 +98,13 @@
             html += '</div>';
 
             if (j.banned_ips_raw) {
-                html += '<div class="mb-2"><strong class="small">' + escHtml(t('sj.bannedList')) + '</strong> <code class="small" data-style="word-break:break-all">' + paliasEscape(j.banned_ips_raw) + '</code></div>';
+                html += '<div class="mb-2"><strong class="small">' + escHtml(t('sj.bannedList')) + '</strong> <code class="small" data-style="word-break:break-all">' + escHtml(j.banned_ips_raw) + '</code></div>';
             }
 
             // RAW output of the "fail2ban-client status <jail>" command -- collapsed by default
-            html += '<div class="jail-raw-' + paliasEscape(name) + ' d-none">';
-            html += '<div class="small text-muted mb-1"><i class="fas fa-terminal me-1" aria-hidden="true"></i>' + escHtml(t('sj.outputOf')) + ' <code>fail2ban-client status ' + paliasEscape(name) + '</code></div>';
-            html += '<pre class="bg-dark text-light p-2 small rounded mb-0" data-style="font-size:0.75rem;white-space:pre-wrap">' + paliasEscape(j.status_raw || '') + '</pre>';
+            html += '<div class="jail-raw-' + escHtml(name) + ' d-none">';
+            html += '<div class="small text-muted mb-1"><i class="fas fa-terminal me-1" aria-hidden="true"></i>' + escHtml(t('sj.outputOf')) + ' <code>fail2ban-client status ' + escHtml(name) + '</code></div>';
+            html += '<pre class="bg-dark text-light p-2 small rounded mb-0" data-style="font-size:0.75rem;white-space:pre-wrap">' + escHtml(j.status_raw || '') + '</pre>';
             html += '</div>';
 
             html += '</div></div>';
@@ -117,7 +112,7 @@
         }
 
         function renderJailGetRow(key, value, descr, isSeconds) {
-            let display = paliasEscape(value || '');
+            let display = escHtml(value || '');
             // If it is in seconds, also show the human-readable conversion
             if (isSeconds && /^-?\d+$/.test((value || '').trim())) {
                 const n = parseInt(value, 10);
@@ -185,22 +180,22 @@
             // Tabella stato
             let html = '';
             if (overall !== 'OK') {
-                html += '<div class="alert alert-warning small"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>' + paliasEscape(data.summary || '') + ' ' + escHtml(t('sj.clickFix')) + '</div>';
+                html += '<div class="alert alert-warning small"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>' + escHtml(data.summary || '') + ' ' + escHtml(t('sj.clickFix')) + '</div>';
             } else {
-                html += '<div class="alert alert-success small mb-2"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + paliasEscape(data.summary || 'OK') + '</div>';
+                html += '<div class="alert alert-success small mb-2"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + escHtml(data.summary || 'OK') + '</div>';
             }
             html += '<table class="table table-sm align-middle mb-0">';
             const exists = '<span class="badge bg-success">' + escHtml(t('sj.exists')) + '</span>', missing = '<span class="badge bg-danger">' + escHtml(t('ad.missing')) + '</span>';
-            html += '<tr><td class="fw-bold" data-style="width:30%">' + escHtml(t('sj.source')) + '</td><td><code>' + paliasEscape(data.alias_file || '?') + '</code> ' + (data.source_exists ? exists : missing) + '</td></tr>';
-            html += '<tr><td class="fw-bold">' + escHtml(t('sj.compiled')) + '</td><td><code>' + paliasEscape(data.alias_db_file || '?') + '</code> ' + (data.db_exists ? exists : missing) + (data.db_stale_vs_source ? ' <span class="badge bg-warning text-dark">' + escHtml(t('sj.stale')) + '</span>' : '') + '</td></tr>';
+            html += '<tr><td class="fw-bold" data-style="width:30%">' + escHtml(t('sj.source')) + '</td><td><code>' + escHtml(data.alias_file || '?') + '</code> ' + (data.source_exists ? exists : missing) + '</td></tr>';
+            html += '<tr><td class="fw-bold">' + escHtml(t('sj.compiled')) + '</td><td><code>' + escHtml(data.alias_db_file || '?') + '</code> ' + (data.db_exists ? exists : missing) + (data.db_stale_vs_source ? ' <span class="badge bg-warning text-dark">' + escHtml(t('sj.stale')) + '</span>' : '') + '</td></tr>';
             if (data.alias_database_raw) {
-                html += '<tr><td class="fw-bold">alias_database (postconf)</td><td><code>' + paliasEscape(data.alias_database_raw) + '</code></td></tr>';
+                html += '<tr><td class="fw-bold">alias_database (postconf)</td><td><code>' + escHtml(data.alias_database_raw) + '</code></td></tr>';
             }
             if (data.alias_maps_raw) {
-                html += '<tr><td class="fw-bold">alias_maps (postconf)</td><td><code>' + paliasEscape(data.alias_maps_raw) + '</code></td></tr>';
+                html += '<tr><td class="fw-bold">alias_maps (postconf)</td><td><code>' + escHtml(data.alias_maps_raw) + '</code></td></tr>';
             }
             if (data.root_forward) {
-                html += '<tr><td class="fw-bold">' + escHtml(t('sj.rootTo')) + '</td><td><code>' + paliasEscape(data.root_forward) + '</code></td></tr>';
+                html += '<tr><td class="fw-bold">' + escHtml(t('sj.rootTo')) + '</td><td><code>' + escHtml(data.root_forward) + '</code></td></tr>';
             }
             html += '</table>';
             body.innerHTML = html;
@@ -227,9 +222,9 @@
             .then(data => {
                 fixBtn.disabled = false;
                 fixBtn.innerHTML = origBtn;
-                let html = '<div class="alert alert-' + (data.success ? 'success' : 'danger') + ' py-2 mb-2"><i class="fas fa-' + (data.success ? 'check' : 'times') + '-circle me-1" aria-hidden="true"></i>' + paliasEscape(data.message || '') + '</div>';
+                let html = '<div class="alert alert-' + (data.success ? 'success' : 'danger') + ' py-2 mb-2"><i class="fas fa-' + (data.success ? 'check' : 'times') + '-circle me-1" aria-hidden="true"></i>' + escHtml(data.message || '') + '</div>';
                 if (data.log) {
-                    html += '<pre class="bg-light p-2 rounded small mb-0" data-style="white-space:pre-wrap">' + paliasEscape(data.log) + '</pre>';
+                    html += '<pre class="bg-light p-2 rounded small mb-0" data-style="white-space:pre-wrap">' + escHtml(data.log) + '</pre>';
                 }
                 logEl.innerHTML = html;
                 paliasRender(data);
@@ -254,9 +249,9 @@
             })
             .then(r => r.json())
             .then(data => {
-                let html = '<div class="alert alert-' + (data.success ? 'success' : 'danger') + ' py-2 mb-2"><i class="fas fa-' + (data.success ? 'check' : 'times') + '-circle me-1" aria-hidden="true"></i>' + paliasEscape(data.message || '') + '</div>';
+                let html = '<div class="alert alert-' + (data.success ? 'success' : 'danger') + ' py-2 mb-2"><i class="fas fa-' + (data.success ? 'check' : 'times') + '-circle me-1" aria-hidden="true"></i>' + escHtml(data.message || '') + '</div>';
                 if (data.log) {
-                    html += '<pre class="bg-light p-2 rounded small mb-0" data-style="white-space:pre-wrap">' + paliasEscape(data.log) + '</pre>';
+                    html += '<pre class="bg-light p-2 rounded small mb-0" data-style="white-space:pre-wrap">' + escHtml(data.log) + '</pre>';
                 }
                 logEl.innerHTML = html;
                 paliasRender(data);
@@ -300,8 +295,8 @@
                         html += '<div class="list-group-item">';
                         html += '<div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">';
                         html += '<div class="flex-grow-1">';
-                        html += '<div><strong>' + icon + ' ' + escapeHtml(chk.label) + '</strong></div>';
-                        html += '<div class="small text-muted">' + escapeHtml(chk.status || '') + '</div>';
+                        html += '<div><strong>' + icon + ' ' + escHtml(chk.label) + '</strong></div>';
+                        html += '<div class="small text-muted">' + escHtml(chk.status || '') + '</div>';
                         if (!chk.ok && chk.unknown && chk.impact) {
                             // It could not look: what it means and what to do, not "if you don't fix it".
                             html += '<div class="small mt-1"><i class="fas fa-circle-info text-warning me-1" aria-hidden="true"></i>' + escHtml(chk.impact) + '</div>';
@@ -309,7 +304,7 @@
                             html += '<div class="small text-danger mt-1"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>' + escHtml(t('sj.ifNotFixed', { impact: chk.impact })) + '</div>';
                         }
                         if (!chk.ok && chk.fix_description) {
-                            html += '<div class="small text-info mt-1"><i class="fas fa-magic me-1" aria-hidden="true"></i>' + escapeHtml(chk.fix_description) + '</div>';
+                            html += '<div class="small text-info mt-1"><i class="fas fa-magic me-1" aria-hidden="true"></i>' + escHtml(chk.fix_description) + '</div>';
                         }
                         html += '</div>';
                         if (!chk.ok && chk.fix_action) {
@@ -365,9 +360,9 @@
                         badge = '<span class="badge bg-danger">' + escHtml(t('sj.fail')) + '</span>';
                     }
                     html += '<div class="d-flex align-items-start gap-2 mb-2">' + icon +
-                        '<div class="flex-grow-1"><div>' + badge + ' <strong>' + escapeHtml(s.label) + '</strong></div>';
-                    if (s.message) html += '<div class="small text-muted">' + escapeHtml(s.message) + '</div>';
-                    if (s.output && s.output.length > 0) html += '<details class="small mt-1"><summary>' + escHtml(t('sj.output')) + '</summary><pre class="mb-0 mt-1" data-style="font-size:0.75rem;max-height:200px;overflow:auto">' + escapeHtml(s.output) + '</pre></details>';
+                        '<div class="flex-grow-1"><div>' + badge + ' <strong>' + escHtml(s.label) + '</strong></div>';
+                    if (s.message) html += '<div class="small text-muted">' + escHtml(s.message) + '</div>';
+                    if (s.output && s.output.length > 0) html += '<details class="small mt-1"><summary>' + escHtml(t('sj.output')) + '</summary><pre class="mb-0 mt-1" data-style="font-size:0.75rem;max-height:200px;overflow:auto">' + escHtml(s.output) + '</pre></details>';
                     html += '</div></div>';
                 });
                 stepsEl.innerHTML = html;
@@ -414,17 +409,17 @@
                         hh += '<div class="d-flex align-items-start gap-2 mb-2">' +
                               (pz.ok ? '<i class="fas fa-check-circle text-success" aria-hidden="true"></i>'
                                      : '<i class="fas fa-times-circle text-danger" aria-hidden="true"></i>') +
-                              '<div class="flex-grow-1"><strong>' + escapeHtml(pz.step) + '</strong>' +
-                              '<div class="small text-muted">' + escapeHtml(pz.text) + '</div></div></div>';
+                              '<div class="flex-grow-1"><strong>' + escHtml(pz.step) + '</strong>' +
+                              '<div class="small text-muted">' + escHtml(pz.text) + '</div></div></div>';
                     });
                     (data.verification || []).forEach(v => {
                         hh += '<div class="small ' + (v.ok ? 'text-success' : 'text-danger') + '">' +
                               '<i class="fas fa-' + (v.ok ? 'check' : 'times') + ' me-1" aria-hidden="true"></i>' +
-                              escapeHtml(v.jail) + ': ' +
-                              escapeHtml(v.command || v.note || '') + '</div>';
-                        if (v.log) hh += '<pre class="small mb-2 mt-1" data-style="white-space:pre-wrap;max-height:220px;overflow:auto">' + escapeHtml(v.log) + '</pre>';
+                              escHtml(v.jail) + ': ' +
+                              escHtml(v.command || v.note || '') + '</div>';
+                        if (v.log) hh += '<pre class="small mb-2 mt-1" data-style="white-space:pre-wrap;max-height:220px;overflow:auto">' + escHtml(v.log) + '</pre>';
                     });
-                    if (data.message) hh += '<div class="mt-2">' + escapeHtml(data.message) + '</div>';
+                    if (data.message) hh += '<div class="mt-2">' + escHtml(data.message) + '</div>';
                     if (el) { el.innerHTML = hh; }
                     if (rep) rep.classList.remove('d-none');
                 }
@@ -446,14 +441,6 @@
             });
         }
 
-        // Helper escapeHtml (if not already defined elsewhere in the page)
-        if (typeof escapeHtml !== 'function') {
-            window.escapeHtml = function(text) {
-                const div = document.createElement('div');
-                div.textContent = text == null ? '' : String(text);
-                return div.innerHTML;
-            };
-        }
 
         // Soft reload (fail2ban-client reload): rereads the files without killing the daemon
         async function reloadFail2banFromPanel() {
@@ -528,8 +515,8 @@
                 // Unverified is NOT green and is not red: it is "I don't know".
                 const cls = !r.verified ? 'secondary' : (r.hooks > 0 ? 'success' : 'danger');
                 box.innerHTML = '<div class="alert alert-' + cls + ' py-1 px-2 mb-0 small">'
-                    + escapeHtml(r.messageText || '')
-                    + (r.log ? '<div class="text-muted mt-1">Log: <code>' + escapeHtml(r.log) + '</code>'
+                    + escHtml(r.messageText || '')
+                    + (r.log ? '<div class="text-muted mt-1">Log: <code>' + escHtml(r.log) + '</code>'
                         + (r.log_lines ? ' &middot; ' + escHtml(tn('sj.lines', r.log_lines)) : '') + '</div>' : '')
                     + '</div>';
             } catch (e) {

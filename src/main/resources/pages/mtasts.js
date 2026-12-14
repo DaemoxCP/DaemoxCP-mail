@@ -8,11 +8,6 @@
             return await r.json();
         }
 
-        function stsEsc(v) {
-            const d = document.createElement('div');
-            d.textContent = v === null || v === undefined ? '' : String(v);
-            return d.innerHTML;
-        }
 
         function stsTick(v) {
             return v ? '<i class="fas fa-check-circle text-success" title="' + escHtml(t('dns.yes')) + '"></i><span class="visually-hidden">' + escHtml(t('dns.yes')) + '</span>'
@@ -25,7 +20,7 @@
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('sts.asking'));
             const r = await stsApi('mtasts_status');
             if (!r.success) {
-                el.innerHTML = '<div class="alert alert-warning py-2 small mb-0">' + stsEsc(r.error) + '</div>';
+                el.innerHTML = '<div class="alert alert-warning py-2 small mb-0">' + escHtml(r.error) + '</div>';
                 return;
             }
 
@@ -38,25 +33,25 @@
                   + '<div><label class="form-label small mb-1" for="stsMode">' + escHtml(t('sts.mode')) + '</label>'
                   + '<select class="form-select form-select-sm" id="stsMode" data-style="min-width:min(26rem,100%)">'
                   + modes.map(m => '<option value="' + m[0] + '"' + (m[0] === r.mode ? ' selected' : '') + '>'
-                                + stsEsc(m[1]) + '</option>').join('')
+                                + escHtml(m[1]) + '</option>').join('')
                   + '</select></div>'
                   + '<button class="btn btn-sm btn-outline-warning" data-on-click="stsChangeMode()">'
                   + '<i class="fas fa-pen me-1" aria-hidden="true"></i>' + escHtml(t('sts.changeMode')) + '</button></div>';
 
             h += '<div class="small text-muted mb-1">' + escHtml(t('sts.served')) + '</div>'
-               + '<pre class="small p-2 border rounded mb-1">' + stsEsc(r.policy) + '</pre>'
-               + '<div class="small text-muted mb-3">' + escHtml(t('sts.txt')) + ' <code>' + stsEsc(r.recordTxt)
+               + '<pre class="small p-2 border rounded mb-1">' + escHtml(r.policy) + '</pre>'
+               + '<div class="small text-muted mb-3">' + escHtml(t('sts.txt')) + ' <code>' + escHtml(r.recordTxt)
                + '</code></div>';
 
             h += '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr>'
                + '<th scope="col">' + escHtml(t('st.colDomain')) + '</th><th scope="col">' + escHtml(t('sts.answers')) + '</th><th scope="col"><span class="visually-hidden">' + escHtml(t('home.colActions')) + '</span></th></tr></thead><tbody>';
             (r.domains || []).forEach(d => {
                 const p = d.policyReachable || {};
-                h += '<tr class="upd-cell"><td><code class="small">' + stsEsc(d.webName) + '</code>'
+                h += '<tr class="upd-cell"><td><code class="small">' + escHtml(d.webName) + '</code>'
                    + '<div class="small text-muted">' + escHtml(t('sts.txtOn', { name: d.txtName })) + '</div></td>'
                    + '<td class="small">' + stsTick(p.ok)
                    + (p.ok ? ' ' + escHtml(t('sts.answersOk'))
-                           : '<div class="text-muted">' + stsEsc(p.error || '') + '</div>') + '</td>'
+                           : '<div class="text-muted">' + escHtml(p.error || '') + '</div>') + '</td>'
                    + '<td class="text-end">' + (p.ok
                        ? '<button class="btn btn-sm btn-outline-success" data-on-click="stsPublish()">'
                          + '<i class="fas fa-cloud-arrow-up me-1" aria-hidden="true"></i>' + escHtml(t('sts.publish')) + '</button>'
@@ -86,7 +81,7 @@
             if (modeValue === 'enforce' && !await adConfirm(t('sts.confirmEnforce'), 'ENFORCE')) return;
             const r = await stsApi('mtasts_mode', { mode: modeValue });
             el.innerHTML = '<div class="alert alert-' + (r.success ? 'success' : 'danger') + ' py-2 small mb-0">'
-                         + stsEsc(r.note || r.error) + '</div>';
+                         + escHtml(r.note || r.error) + '</div>';
             if (r.success) setTimeout(stsLoad, 900);
         }
 
@@ -96,6 +91,6 @@
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('sts.publishing'));
             const r = await stsApi('mtasts_txt', { confirm: 'CREATE' });
             el.innerHTML = '<div class="alert alert-' + (r.success ? 'success' : 'danger') + ' py-2 small mb-0">'
-                         + stsEsc(r.note || r.error) + '</div>';
+                         + escHtml(r.note || r.error) + '</div>';
             if (r.success) setTimeout(stsLoad, 1200);
         }

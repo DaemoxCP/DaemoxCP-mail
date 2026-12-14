@@ -53,9 +53,4 @@
             return panelAsk({ title: t('gd.confirmTitle'), text: textValue || t('gd.confirmText'), confirm: t('gd.confirmGo') });
         }
 
-        function updEsc(v) {
-            const d = document.createElement('div');
-            d.textContent = v === null || v === undefined ? '' : String(v);
-            return d.innerHTML;
-        }
 

@@ -9,7 +9,7 @@
         // The level: problem (red), warn (yellow), todo (a step to take), info, ok. The order of the list.
         const DIAG_ORDER = { problem: 0, warn: 1, todo: 2, info: 3, ok: 4 };
 
-        function diagOpen(key) { return { label: t('diag.all.open'), action: "diagOpenCard('" + key + "')" }; }
+        function diagOpen(key) { return { label: t('diag.all.open'), action: 'diagOpenCard(' + JSON.stringify(key) + ')' }; }
 
         // The card's compatibility rules (updCompat), the same ones: red where the card is red, yellow where it
         // is yellow. The text says what and whose, component by component; the details stay in the card.
@@ -50,7 +50,7 @@
                 const ended = (r.journals || []).slice(0, 20).filter(j => j.status === 'error' || j.status === 'unfinished');
                 const bad = ended.filter(j => !j.settled);
                 if (!bad.length) return ['ok', ended.length ? tn('diag.v.jobsSettled', ended.length) : t('diag.v.jobsOk')];
-                return ['warn', tn('diag.v.jobsBad', bad.length), { label: t('diag.all.showLog'), action: "diagShowJournal('" + bad[0].name + "')" }];
+                return ['warn', tn('diag.v.jobsBad', bad.length), { label: t('diag.all.showLog'), action: 'diagShowJournal(' + JSON.stringify(bad[0].name) + ')' }];
             } },
             { key: 'svc', title: 'up.svcUsers', api: 'service_users', verdict: r => (r.problems || []).length
                 ? ['warn', t('su.warnings', { n: r.problems.length }), diagOpen('svc')] : ['ok', t('su.none')] },

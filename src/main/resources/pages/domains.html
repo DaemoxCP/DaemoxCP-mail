@@ -74,7 +74,7 @@
             fetch('/api/domains').then(r => r.json()).then(data => {
                 const tbody = document.getElementById('domainsTable');
                 if (!data.domains || data.domains.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="text-center">' + escDom(t('dom.none')) + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center">' + escHtml(t('dom.none')) + '</td></tr>';
                     return;
                 }
                 // The list is kept: this way the buttons pass an id and go fetch the
@@ -82,15 +82,15 @@
                 currentDomains = data.domains;
                 tbody.innerHTML = data.domains.map(d => `
                     <tr>
-                        <td data-label="${escDom(t('dom.colDomain'))}" class="text-long"><strong>${escDom(d.domain)}</strong></td>
-                        <td data-label="${escDom(t('dom.colDesc'))}">${escDom(d.description || '-')}</td>
-                        <td data-label="${escDom(t('nav.mailboxes'))}"><span class="badge bg-info">${d.mailbox_count || 0}</span></td>
-                        <td data-label="${escDom(t('nav.aliases'))}"><span class="badge bg-info">${d.alias_count || 0}</span></td>
-                        <td data-label="DKIM">${d.has_dkim ? '<span class="badge bg-success">' + escDom(t('dom.dkimOn')) + '</span>' : '<span class="badge bg-warning text-dark">' + escDom(t('dom.dkimOff')) + '</span>'}</td>
-                        <td data-label="${escDom(t('home.colActions'))}">
-                            <button class="btn btn-sm btn-secondary" data-on-click="editDomain(${d.id})" title="${escDom(t('dom.editDesc'))}" aria-label="${escDom(t('dom.editDescOf', { domain: d.domain }))}"><i class="fas fa-edit" aria-hidden="true"></i></button>
+                        <td data-label="${escHtml(t('dom.colDomain'))}" class="text-long"><strong>${escHtml(d.domain)}</strong></td>
+                        <td data-label="${escHtml(t('dom.colDesc'))}">${escHtml(d.description || '-')}</td>
+                        <td data-label="${escHtml(t('nav.mailboxes'))}"><span class="badge bg-info">${d.mailbox_count || 0}</span></td>
+                        <td data-label="${escHtml(t('nav.aliases'))}"><span class="badge bg-info">${d.alias_count || 0}</span></td>
+                        <td data-label="DKIM">${d.has_dkim ? '<span class="badge bg-success">' + escHtml(t('dom.dkimOn')) + '</span>' : '<span class="badge bg-warning text-dark">' + escHtml(t('dom.dkimOff')) + '</span>'}</td>
+                        <td data-label="${escHtml(t('home.colActions'))}">
+                            <button class="btn btn-sm btn-secondary" data-on-click="editDomain(${d.id})" title="${escHtml(t('dom.editDesc'))}" aria-label="${escHtml(t('dom.editDescOf', { domain: d.domain }))}"><i class="fas fa-edit" aria-hidden="true"></i></button>
                             <button class="btn btn-sm btn-primary" data-on-click="viewDnsById(${d.id})"><i class="fas fa-server" aria-hidden="true"></i> DNS</button>
-                            <button class="btn btn-sm btn-danger" data-on-click="deleteDomain(${d.id})" title="${escDom(t('common.delete'))}" aria-label="${escDom(t('dom.deleteOf', { domain: d.domain }))}"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                            <button class="btn btn-sm btn-danger" data-on-click="deleteDomain(${d.id})" title="${escHtml(t('common.delete'))}" aria-label="${escHtml(t('dom.deleteOf', { domain: d.domain }))}"><i class="fas fa-trash" aria-hidden="true"></i></button>
                         </td>
                     </tr>
                 `).join('');
@@ -130,11 +130,6 @@
         // administrator. Now the button passes an id and the text no longer goes through the HTML.
         let currentDomains = [];
 
-        function escDom(v) {
-            const d = document.createElement('div');
-            d.textContent = v === null || v === undefined ? '' : String(v);
-            return d.innerHTML;
-        }
 
         function findDomain(id) {
             return (currentDomains || []).find(x => x.id === id) || null;

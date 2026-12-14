@@ -8,11 +8,6 @@
             return await r.json();
         }
 
-        function acEsc(v) {
-            const d = document.createElement('div');
-            d.textContent = v === null || v === undefined ? '' : String(v);
-            return d.innerHTML;
-        }
 
         async function acLoad() {
             const el = document.getElementById('acBody');
@@ -20,7 +15,7 @@
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('acf.reading'));
             const r = await acApi('status');
             if (!r.success || r.error) {
-                el.innerHTML = '<div class="alert alert-warning py-2 small mb-0">' + acEsc(r.error || t('acf.unreadable')) + '</div>';
+                el.innerHTML = '<div class="alert alert-warning py-2 small mb-0">' + escHtml(r.error || t('acf.unreadable')) + '</div>';
                 return;
             }
 
@@ -32,7 +27,7 @@
                // from a search inside nginx.conf for this card's marker, and since the
                // route is installed by the 443 card in another file, the line said "the file
                // is not served" while the file was arriving.
-               + (r.why ? '<div class="mt-1">' + acEsc(r.why) + '</div>' : '')
+               + (r.why ? '<div class="mt-1">' + escHtml(r.why) + '</div>' : '')
                + '</div>';
 
             h += '<div class="small text-muted mb-2">' + escHtml(t('acf.readFrom', { conf: r.conf, host: r.mailHost })) + '</div>';
@@ -53,11 +48,11 @@
                    + '<th scope="col">' + escHtml(t('acf.colArrives')) + '</th></tr></thead><tbody>';
                 r.domains.forEach(d => {
                     const p = d.test || {};
-                    h += '<tr><td><code class="small">' + acEsc(d.name) + '</code></td>'
+                    h += '<tr><td><code class="small">' + escHtml(d.name) + '</code></td>'
                        + '<td>' + acTick(d.dns) + '</td>'
                        + '<td>' + acTick(d.certificate) + '</td>'
                        + '<td>' + acTick(p.ok)
-                       + (p.ok ? '' : '<div class="small text-muted">' + acEsc(p.error || '') + '</div>')
+                       + (p.ok ? '' : '<div class="small text-muted">' + escHtml(p.error || '') + '</div>')
                        + '</td></tr>';
                 });
                 h += '</tbody></table></div>'
@@ -95,12 +90,12 @@
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('acf.generating'));
             const r = await acApi('preview');
             if (!r.success) {
-                el.innerHTML = '<div class="alert alert-danger py-2 small mb-0">' + acEsc(r.error) + '</div>';
+                el.innerHTML = '<div class="alert alert-danger py-2 small mb-0">' + escHtml(r.error) + '</div>';
                 return;
             }
             el.innerHTML = '<div class="small text-muted mb-1">' + escHtml(t('acf.example', { domain: r.domain, n: r.domainCount })) + '</div>'
                          + '<pre class="small p-2 border rounded" data-style="max-height:22rem;overflow:auto">'
-                         + acEsc(r.xml) + '</pre>';
+                         + escHtml(r.xml) + '</pre>';
         }
 
         async function acInstall() {
@@ -109,7 +104,7 @@
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('acf.installing'));
             const r = await acApi('install', { confirm: 'INSTALL' });
             el.innerHTML = '<div class="alert alert-' + (r.success ? 'success' : 'danger') + ' py-2 small mb-0">'
-                         + acEsc(r.note || r.error) + '</div>'
+                         + escHtml(r.note || r.error) + '</div>'
                          + (r.restored ? '<div class="small text-muted mt-1">' + escHtml(t('acf.restored')) + '</div>' : '');
             if (r.success) setTimeout(acLoad, 1200);
         }

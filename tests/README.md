@@ -557,12 +557,13 @@ jail's file following; its filter set to the one it has; a documentation address
 an unban, in pf's table and in the comparison with pf, then an unban from every jail; the filter tried on every jail's
 log, the address lookup, a wrong address refused, the health report's watched logs and bans in pf; the mail jails
 installed again; then, from a second browser in Italian, a ban, an unban, an unban from every jail, a ban in a jail that
-does not exist, a jail's settings saved and a reload, each answering with the text of `it.json` (fixed English
-sentences until 14/12/2026: on the jar before, exactly these were red). At the end the settings, the never-banned lists
-and the files in `jail.local` and `jail.d` are the same as at the start, and neither the machine the test runs from nor
-the test's addresses are banned anywhere (each banned twice at most, a new one at every run: three bans of the same
-address had `recidive` ban it). No live test opened this page before CLASS-SPLIT.md stage 4b moved most of
-`Fail2banManager` into six parts; each part is reached here.
+does not exist, a jail's settings saved and a reload, each answering with the text of `it.json` (fixed English sentences
+until 14/12/2026: on the jar before, exactly these were red). At the end the settings, the never-banned lists and the
+files in `jail.local` and `jail.d` are the same as at the start, and neither the machine the test runs from nor the
+test's addresses are banned anywhere (each banned twice at most, and the two banned are documentation addresses that
+fail2ban's own log does not name: `recidive` reads that log and bans an address banned three times in a day, which three
+runs did, and later two runs whose random pick among fifty was the same). No live test opened this page before
+CLASS-SPLIT.md stage 4b moved most of `Fail2banManager` into six parts; each part is reached here.
 
 `logs-browser-test.js` (Playwright, VM): the Logs page, signed in, every count compared with grep on the machine. Its
 list has the logs the machine has, Fail2ban's among them; each of the thirteen ready filters reads its log (Fail2ban's
@@ -582,6 +583,20 @@ test's `.html` file, `/homeanything` and `/home/../setup` 404, `/home` the home 
 `message_id` of `../../tmp/<probes>/victim` are unknown actions and the file stays; `?action=quarantine` gives the plain
 state, `?action=stats` still answers. On the jar before 14/12/2026: the test's file was shown, `delete_quarantine`
 deleted it as root, 7 failed. Planted (no route check): 4 red.
+
+`action-values-browser-test.js` (Playwright and Node, VM): a value given to a page action reaches its function as it
+is. The page's own code draws the rows from answers made up in the browser (nothing asked of the server, nothing
+changed on it), the function is swapped for one that writes down what it got, and the button is clicked: the
+Cloudflare account on /dns, its label O'Brien \' "x" <b>&amp;, and a DKIM record left in the zone, its id and its
+selector with apostrophes and backslashes. With the code before: 4 FAILED (the page refused both actions, so neither
+function got anything, and the button's name did not have the label as it is).
+
+`page-names-browser-test.js` (Playwright and Node, VM): on every page of the menu, signed in, the names the page's own
+scripts call (inline and the panel's files, not the vendor's libraries) and declare nowhere are looked up in the
+loaded page; one that is not there fails, and so does a page whose scripts were not read. A page that "loads" says
+nothing: Home's call of an escapeHtml it does not define was swallowed by a catch, and its line for the webmail's name
+never came. With main before the webmail key change: 2 FAILED (Home and Settings, escapeHtml). Planted (escapeHtml
+back on Home): red, on Home only.
 
 `webmail-key-browser-test.js` (Playwright and Node, VM): the webmail's private key stays on the server.
 `/api/roundcube-domain`, which Home asks at every visit, has the certificate and the chain and only whether a key is
@@ -1677,6 +1692,22 @@ read; the rename tables of tools/renames are data and are not read either. The c
 they find four comments, among them PackagePlan's «utilita'» heading.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.EnglishCodeCommentsTest
+
+**OneHtmlEscaperTest** — one HTML escaping function on each side, and no value inside an action's string. The pages:
+escHtml, the one I18n gives every page with t(). On 14/12/2026 there were 27 helpers of the pages' own under 24 names,
+most without the quotes (a value in an attribute could close it), and Home and the Settings card called escapeHtml,
+which their pages do not define. Read in src/main/resources/pages (every .js and .html, at least 100 files): no function
+that escapes by itself (a text node read back as innerHTML, "&amp;" put by hand), none of the old names called, no value
+put inside a string of an action's text (data-on-click="f('...')", built with + or as '${...}' in a template: the
+attribute is read back before the action, so HTML escaping gives the apostrophe back and a backslash undoes an escape by
+hand; a data- attribute and this.dataset instead); and escHtml's text: the five characters, the ampersand first, null
+and undefined as no text. The Java: I18n.escapeHtml only (SSLMailServer and SecurityUtils had their own; the XML of the
+Apple profile and of autoconfig stays), run on the five characters and on null. Falsified with the code before: 5 FAILED
+(the mailboxes' five '${...}' among them); seven faults planted one at a time (a page's own helper, an old name called,
+"&amp;" by hand in a page, a value in an action's string, the same as '${...}' in the mailboxes' rows, escHtml without
+the quote, a Java escape by hand): each red.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.OneHtmlEscaperTest
 
 **I18nTest** — the interface's languages (I18n) and the pages' frame (Layout). The panel's languages
 are the files in lang/, each named with its ISO 639-1 code. Italian and English are complete, with

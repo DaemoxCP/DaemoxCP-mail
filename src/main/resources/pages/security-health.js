@@ -24,10 +24,10 @@
                     html += '<div class="list-group-item">';
                     html += '<div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">';
                     html += '<div class="flex-grow-1">';
-                    html += '<div><strong>' + icon + ' ' + escapeHtmlUb(chk.label) + '</strong></div>';
-                    html += '<div class="small text-muted">' + escapeHtmlUb(chk.status || '') + '</div>';
+                    html += '<div><strong>' + icon + ' ' + escHtml(chk.label) + '</strong></div>';
+                    html += '<div class="small text-muted">' + escHtml(chk.status || '') + '</div>';
                     if (!chk.ok && chk.impact) html += '<div class="small text-danger mt-1"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>' + escHtml(t('sj.ifNotFixed', { impact: chk.impact })) + '</div>';
-                    if (!chk.ok && chk.fix_description) html += '<div class="small text-info mt-1"><i class="fas fa-magic me-1" aria-hidden="true"></i>' + escapeHtmlUb(chk.fix_description) + '</div>';
+                    if (!chk.ok && chk.fix_description) html += '<div class="small text-info mt-1"><i class="fas fa-magic me-1" aria-hidden="true"></i>' + escHtml(chk.fix_description) + '</div>';
                     html += '</div>';
                     if (!chk.ok && chk.fix_action) {
                         html += '<button class="btn btn-warning btn-sm" data-action="' + escHtml(chk.fix_action) + '" data-on-click="runUbFix(this.dataset.action, this)">';
@@ -91,9 +91,9 @@
                     else if (s.success) { icon = '<i class="fas fa-check-circle text-success" aria-hidden="true"></i>'; badge = '<span class="badge bg-success">OK</span>'; }
                     else { icon = '<i class="fas fa-times-circle text-danger" aria-hidden="true"></i>'; badge = '<span class="badge bg-danger">' + escHtml(t('sj.fail')) + '</span>'; }
                     html += '<div class="d-flex align-items-start gap-2 mb-2">' + icon +
-                        '<div class="flex-grow-1"><div>' + badge + ' <strong>' + escapeHtmlUb(s.label) + '</strong></div>';
-                    if (s.message) html += '<div class="small text-muted">' + escapeHtmlUb(s.message) + '</div>';
-                    if (s.output && s.output.length > 0) html += '<details class="small mt-1"><summary>' + escHtml(t('sj.output')) + '</summary><pre class="mb-0 mt-1" data-style="font-size:0.75rem;max-height:200px;overflow:auto">' + escapeHtmlUb(s.output) + '</pre></details>';
+                        '<div class="flex-grow-1"><div>' + badge + ' <strong>' + escHtml(s.label) + '</strong></div>';
+                    if (s.message) html += '<div class="small text-muted">' + escHtml(s.message) + '</div>';
+                    if (s.output && s.output.length > 0) html += '<details class="small mt-1"><summary>' + escHtml(t('sj.output')) + '</summary><pre class="mb-0 mt-1" data-style="font-size:0.75rem;max-height:200px;overflow:auto">' + escHtml(s.output) + '</pre></details>';
                     html += '</div></div>';
                 });
                 stepsEl.innerHTML = html;
@@ -130,11 +130,6 @@
             });
         }
 
-        function escapeHtmlUb(s) {
-            const d = document.createElement('div');
-            d.textContent = s == null ? '' : String(s);
-            return d.innerHTML;
-        }
 
         // ===== ClamAV Health Check =====
         function loadClamavHealth() {
@@ -163,10 +158,10 @@
                         html += '<div class="list-group-item">';
                         html += '<div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">';
                         html += '<div class="flex-grow-1">';
-                        html += '<div><strong>' + icon + ' ' + escapeHtmlCav(chk.label) + '</strong></div>';
-                        html += '<div class="small text-muted">' + escapeHtmlCav(chk.status || '') + '</div>';
+                        html += '<div><strong>' + icon + ' ' + escHtml(chk.label) + '</strong></div>';
+                        html += '<div class="small text-muted">' + escHtml(chk.status || '') + '</div>';
                         if (!chk.ok && chk.impact) html += '<div class="small text-danger mt-1"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>' + escHtml(t('sj.ifNotFixed', { impact: chk.impact })) + '</div>';
-                        if (!chk.ok && chk.fix_description) html += '<div class="small text-info mt-1"><i class="fas fa-magic me-1" aria-hidden="true"></i>' + escapeHtmlCav(chk.fix_description) + '</div>';
+                        if (!chk.ok && chk.fix_description) html += '<div class="small text-info mt-1"><i class="fas fa-magic me-1" aria-hidden="true"></i>' + escHtml(chk.fix_description) + '</div>';
                         html += '</div>';
                         if (!chk.ok && chk.fix_action) {
                             html += '<button class="btn btn-warning btn-sm" data-action="' + escHtml(chk.fix_action) + '" data-on-click="runCavFix(this.dataset.action, this)">';
@@ -230,9 +225,9 @@
                     else if (s.success) { icon = '<i class="fas fa-check-circle text-success" aria-hidden="true"></i>'; badge = '<span class="badge bg-success">OK</span>'; }
                     else { icon = '<i class="fas fa-times-circle text-danger" aria-hidden="true"></i>'; badge = '<span class="badge bg-danger">' + escHtml(t('sj.fail')) + '</span>'; }
                     html += '<div class="d-flex align-items-start gap-2 mb-2">' + icon +
-                        '<div class="flex-grow-1"><div>' + badge + ' <strong>' + escapeHtmlCav(s.label) + '</strong></div>';
-                    if (s.message) html += '<div class="small text-muted">' + escapeHtmlCav(s.message) + '</div>';
-                    if (s.output && s.output.length > 0) html += '<details class="small mt-1"><summary>' + escHtml(t('sj.output')) + '</summary><pre class="mb-0 mt-1" data-style="font-size:0.75rem;max-height:200px;overflow:auto">' + escapeHtmlCav(s.output) + '</pre></details>';
+                        '<div class="flex-grow-1"><div>' + badge + ' <strong>' + escHtml(s.label) + '</strong></div>';
+                    if (s.message) html += '<div class="small text-muted">' + escHtml(s.message) + '</div>';
+                    if (s.output && s.output.length > 0) html += '<details class="small mt-1"><summary>' + escHtml(t('sj.output')) + '</summary><pre class="mb-0 mt-1" data-style="font-size:0.75rem;max-height:200px;overflow:auto">' + escHtml(s.output) + '</pre></details>';
                     html += '</div></div>';
                 });
                 stepsEl.innerHTML = html;
@@ -270,10 +265,10 @@
                     alertClass = 'alert-danger';
                     icon = '<i class="fas fa-times-circle me-2" aria-hidden="true"></i>';
                 }
-                let html = '<div class="alert ' + alertClass + ' mb-2">' + icon + escapeHtmlCav(data.message || t('shu.unknownResult')) + '</div>';
+                let html = '<div class="alert ' + alertClass + ' mb-2">' + icon + escHtml(data.message || t('shu.unknownResult')) + '</div>';
                 if (data.scan_output) {
                     html += '<details class="small"><summary>' + escHtml(t('sj.outputOf')) + ' clamdscan</summary>';
-                    html += '<pre class="mb-0 mt-1" data-style="font-size:0.8rem;max-height:200px;overflow:auto">' + escapeHtmlCav(data.scan_output) + '</pre>';
+                    html += '<pre class="mb-0 mt-1" data-style="font-size:0.8rem;max-height:200px;overflow:auto">' + escHtml(data.scan_output) + '</pre>';
                     html += '</details>';
                 }
                 html += '<div class="small text-muted mt-2"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>' + escHtml(t('shu.eicarInfo')) + '</div>';
@@ -286,11 +281,6 @@
             });
         }
 
-        function escapeHtmlCav(s) {
-            const d = document.createElement('div');
-            d.textContent = s == null ? '' : String(s);
-            return d.innerHTML;
-        }
 
         // ===== Refresh Active Jails (visual spinner + feedback) =====
         function refreshJails(userTriggered) {
@@ -394,7 +384,7 @@
                     }
                     tbody.innerHTML = list.map(item => `
                         <tr>
-                            <td><span class="ip-badge">${escapeHtmlPermaban(item.ip)}</span></td>
+                            <td><span class="ip-badge">${escHtml(item.ip)}</span></td>
                             <td>${item.at_runtime ? '<span class="badge bg-success">' + escHtml(t('shu.inPf')) + '</span>' : '<span class="badge bg-warning text-dark">' + escHtml(t('shu.notInPf')) + '</span>'}</td>
                             <td>
                                 <button class="btn btn-sm btn-outline-success" data-ip="${escHtml(item.ip)}" data-on-click="permabanRemove(this.dataset.ip)" title="${escHtml(t('shu.unban'))}" aria-label="${escHtml(t('shu.unban'))}">
@@ -413,12 +403,6 @@
                 });
         }
 
-        // Helper for permaban (escapeHtml might not be defined yet)
-        function escapeHtmlPermaban(s) {
-            const d = document.createElement('div');
-            d.textContent = s == null ? '' : String(s);
-            return d.innerHTML;
-        }
 
         // Load on page load
         loadStatus();

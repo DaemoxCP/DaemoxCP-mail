@@ -469,9 +469,11 @@ public final class I18n {
         return COOKIE + "=" + normalize(lang) + "; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Strict";
     }
 
-    // ---------- piccoli attrezzi ----------
+    // ---------- small tools ----------
 
+    /** The one HTML escaping of the Java side (the pages have escHtml, its copy): the five characters; null is no text. */
     public static String escapeHtml(String text) {
+        if (text == null) return "";
         StringBuilder out = new StringBuilder(text.length() + 16);
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);

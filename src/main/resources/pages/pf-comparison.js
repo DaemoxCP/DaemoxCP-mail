@@ -60,9 +60,9 @@
                         const severe = f2b > 0;
                         outcome = '<span class="' + (severe ? 'text-danger' : 'text-muted') + ' small">'
                               + (severe ? '<i class="fas fa-circle-question me-1" aria-hidden="true"></i><strong>' + escHtml(tn('cpf.notVerified', f2b)) + '.</strong> ' : '')
-                              + escapeHtml(j.note || t('cpf.notMeasuredOne')) + '</span>';
+                              + escHtml(j.note || t('cpf.notMeasuredOne')) + '</span>';
                         if ((j.ban_commands || []).length > 0)
-                            outcome += '<div class="small text-muted mt-1"><code>' + j.ban_commands.map(escapeHtml).join('</code><br><code>') + '</code></div>';
+                            outcome += '<div class="small text-muted mt-1"><code>' + j.ban_commands.map(escHtml).join('</code><br><code>') + '</code></div>';
                         // The raw evidence, opened on request: what fail2ban answers, what it has
                         // written in the log, and which files define this jail. It is there so that it
                         // can be read and pasted to someone else without going through ssh.
@@ -77,22 +77,22 @@
                             // is exactly what whoever looks must have in front of their eyes.
                             outcome += '<details class="small mt-2" open><summary>' + escHtml(t('cpf.whatSees')) + '</summary>' +
                                      '<pre class="mt-1 mb-0" data-style="white-space:pre-wrap;max-height:400px;overflow:auto">' +
-                                     escapeHtml(pieces.join('\n\n')) + '</pre></details>';
+                                     escHtml(pieces.join('\n\n')) + '</pre></details>';
                     } else if (j.missing_table) {
                         outcome = '<span class="text-danger"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(f2b > 0 ? tn('cpf.noTableBans', f2b) : t('cpf.noTable')) + '</span>';
                     } else if (!j.rule_present) {
                         outcome = '<span class="text-danger"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(f2b > 0 ? t('cpf.noRuleNow', { n: f2b }) : t('cpf.noRuleText')) + '</span>';
                     } else if (missingOnes.length > 0) {
-                        outcome = '<span class="text-danger"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(t('cpf.notBlocked')) + ' ' + missingOnes.map(escapeHtml).join(', ') + '</span>';
+                        outcome = '<span class="text-danger"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(t('cpf.notBlocked')) + ' ' + missingOnes.map(escHtml).join(', ') + '</span>';
                     } else if (leftovers.length > 0) {
-                        outcome = '<span class="text-warning"><i class="fas fa-broom me-1" aria-hidden="true"></i>' + escHtml(t('cpf.leftover')) + ' ' + leftovers.map(escapeHtml).join(', ') + '</span>';
+                        outcome = '<span class="text-warning"><i class="fas fa-broom me-1" aria-hidden="true"></i>' + escHtml(t('cpf.leftover')) + ' ' + leftovers.map(escHtml).join(', ') + '</span>';
                     } else if (f2b === 0 && inPf === 0) {
                         outcome = '<span class="text-success"><i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('cpf.noneActive')) + '</span>';
                     } else {
                         outcome = '<span class="text-success"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + escHtml(t('cpf.allApplied')) + '</span>';
                     }
-                    h += '<tr><td><code>' + escapeHtml(j.jail) + '</code></td>' +
-                         '<td class="small text-muted">' + (j.table ? escapeHtml(j.table) : '—') + '</td>' +
+                    h += '<tr><td><code>' + escHtml(j.jail) + '</code></td>' +
+                         '<td class="small text-muted">' + (j.table ? escHtml(j.table) : '—') + '</td>' +
                          '<td class="text-end">' + f2b + '</td>' +
                          '<td class="text-end">' + (j.read ? inPf : '?') + '</td>' +
                          '<td>' + outcome + '</td></tr>';

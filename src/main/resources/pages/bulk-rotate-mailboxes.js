@@ -1,14 +1,4 @@
         // ===== Bulk rotate passwords =====
-        // Local HTML escaping helper (we cannot depend on escapeHtmlBl
-        // which is defined only in the /dns page).
-        if (typeof escapeHtmlBl === 'undefined') {
-            window.escapeHtmlBl = function(s) {
-                const d = document.createElement('div');
-                d.textContent = s == null ? '' : String(s);
-                return d.innerHTML;
-            };
-        }
-
         let bulkRotateResults = [];
         let bulkRotatePasswordsVisible = false;
 
@@ -21,26 +11,26 @@
             updateBulkRotateCount();
             // Load the mailbox list
             const tbody = document.getElementById('bulkRotateMboxList');
-            tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escapeHtmlBl(t('common.loading')) + '</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('common.loading')) + '</td></tr>';
             fetch('/api/mailboxes').then(r => r.json()).then(data => {
                 const list = (data.mailboxes || []).sort((a, b) => a.email.localeCompare(b.email));
                 if (list.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">' + escapeHtmlBl(t('bulk.none')) + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">' + escHtml(t('bulk.none')) + '</td></tr>';
                     return;
                 }
                 let html = '';
                 list.forEach(m => {
                     html += '<tr>';
-                    html += '<td><input type="checkbox" class="form-check-input bulk-rotate-chk" value="' + m.id + '" data-on-change="updateBulkRotateCount()" aria-label="' + escapeHtmlBl(m.email) + '"></td>';
-                    html += '<td><code>' + escapeHtmlBl(m.email) + '</code></td>';
-                    html += '<td>' + escapeHtmlBl(m.name || '') + '</td>';
+                    html += '<td><input type="checkbox" class="form-check-input bulk-rotate-chk" value="' + m.id + '" data-on-change="updateBulkRotateCount()" aria-label="' + escHtml(m.email) + '"></td>';
+                    html += '<td><code>' + escHtml(m.email) + '</code></td>';
+                    html += '<td>' + escHtml(m.name || '') + '</td>';
                     // Vault status: NOT available on the /api/mailboxes list, we show a placeholder
                     html += '<td><small class="text-muted">—</small></td>';
                     html += '</tr>';
                 });
                 tbody.innerHTML = html;
             }).catch(e => {
-                tbody.innerHTML = '<tr><td colspan="4" class="text-danger">' + escapeHtmlBl(t('bulk.loadError', { message: e.message })) + '</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="4" class="text-danger">' + escHtml(t('bulk.loadError', { message: e.message })) + '</td></tr>';
             });
             new bootstrap.Modal(document.getElementById('bulkRotateModal')).show();
         }
@@ -97,7 +87,7 @@
                 return;
             }
             const box = document.getElementById('bulkRotatePreviewBox');
-            box.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escapeHtmlBl(t('bulk.generatingPreview'));
+            box.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('bulk.generatingPreview'));
             fetch('/api/mailboxes', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -106,7 +96,7 @@
             .then(r => r.json())
             .then(data => {
                 if (!data.success) {
-                    box.innerHTML = '<span class="text-danger">' + escapeHtmlBl(t('common.error', { message: data.error || '' })) + '</span>';
+                    box.innerHTML = '<span class="text-danger">' + escHtml(t('common.error', { message: data.error || '' })) + '</span>';
                     return;
                 }
                 const ent = data.entropy_bits || 0;
@@ -116,11 +106,11 @@
                 if (levelValue === 'very_strong' || levelValue === 'strong') badgeClass = 'bg-success';
                 else if (levelValue === 'fair') badgeClass = 'bg-warning text-dark';
                 else if (levelValue === 'weak') badgeClass = 'bg-danger';
-                box.innerHTML = '<strong>' + escapeHtmlBl(t('bulk.example')) + '</strong> <code class="font-monospace">' + escapeHtmlBl(data.password) +
-                    '</code>  <span class="badge ' + badgeClass + ' ms-1">' + escapeHtmlBl(label) + '</span>' +
-                    ' <span class="text-muted">' + escapeHtmlBl(t('bulk.bits', { bits: ent })) + '</span>';
+                box.innerHTML = '<strong>' + escHtml(t('bulk.example')) + '</strong> <code class="font-monospace">' + escHtml(data.password) +
+                    '</code>  <span class="badge ' + badgeClass + ' ms-1">' + escHtml(label) + '</span>' +
+                    ' <span class="text-muted">' + escHtml(t('bulk.bits', { bits: ent })) + '</span>';
             })
-            .catch(e => { box.innerHTML = '<span class="text-danger">' + escapeHtmlBl(t('common.networkError', { message: e.message })) + '</span>'; });
+            .catch(e => { box.innerHTML = '<span class="text-danger">' + escHtml(t('common.networkError', { message: e.message })) + '</span>'; });
         }
 
         async function bulkRotateRun() {
@@ -136,7 +126,7 @@
             const btn = document.getElementById('bulkRotateRunBtn');
             const origBtn = btn.innerHTML;
             btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>' + escapeHtmlBl(t('bulk.generating'));
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>' + escHtml(t('bulk.generating'));
 
             fetch('/api/mailboxes', {
                 method: 'POST',
@@ -165,7 +155,7 @@
 
                 const summary = data.summary || {};
                 document.getElementById('bulkRotateSummary').innerHTML =
-                    t('bulk.done.html', { ok: escapeHtmlBl(summary.succeeded || 0), failed: escapeHtmlBl(summary.failed || 0), total: escapeHtmlBl(summary.total || 0) });
+                    t('bulk.done.html', { ok: escHtml(summary.succeeded || 0), failed: escHtml(summary.failed || 0), total: escHtml(summary.total || 0) });
 
                 bulkRotateRenderResults();
             })
@@ -181,17 +171,17 @@
             let html = '';
             bulkRotateResults.forEach(r => {
                 html += '<tr>';
-                html += '<td><code>' + escapeHtmlBl(r.email || ('id ' + r.id)) + '</code></td>';
+                html += '<td><code>' + escHtml(r.email || ('id ' + r.id)) + '</code></td>';
                 if (r.success && r.password) {
                     const display = bulkRotatePasswordsVisible ? r.password : ('•').repeat(r.password.length);
                     html += '<td><div class="input-group input-group-sm">';
-                    html += '<input type="text" class="form-control font-monospace" value="' + escapeHtmlBl(display) + '" readonly>';
-                    html += '<button class="btn btn-outline-secondary" type="button" data-on-click="bulkRotateCopyOne(\'' + escapeHtmlBl((r.password || '').replace(/\\/g, "\\\\").replace(/'/g, "\\'")) + '\')" title="' + escapeHtmlBl(t('common.copy')) + '" aria-label="' + escapeHtmlBl(t('common.copy')) + '"><i class="fas fa-copy" aria-hidden="true"></i></button>';
+                    html += '<input type="text" class="form-control font-monospace" value="' + escHtml(display) + '" readonly>';
+                    html += '<button class="btn btn-outline-secondary" type="button" data-password="' + escHtml(r.password || '') + '" data-on-click="bulkRotateCopyOne(this.dataset.password)" title="' + escHtml(t('common.copy')) + '" aria-label="' + escHtml(t('common.copy')) + '"><i class="fas fa-copy" aria-hidden="true"></i></button>';
                     html += '</div></td>';
                     html += '<td><span class="badge bg-success">OK</span></td>';
                 } else {
                     html += '<td><span class="text-danger">—</span></td>';
-                    html += '<td><span class="badge bg-danger" title="' + escapeHtmlBl(r.error || '') + '">' + escapeHtmlBl(t('common.errorShort')) + '</span></td>';
+                    html += '<td><span class="badge bg-danger" title="' + escHtml(r.error || '') + '">' + escHtml(t('common.errorShort')) + '</span></td>';
                 }
                 html += '</tr>';
             });
@@ -202,8 +192,8 @@
             bulkRotatePasswordsVisible = !bulkRotatePasswordsVisible;
             bulkRotateRenderResults();
             document.getElementById('bulkRotateToggleVis').innerHTML = bulkRotatePasswordsVisible
-                ? '<i class="fas fa-eye-slash me-1" aria-hidden="true"></i>' + escapeHtmlBl(t('bulk.hidePasswords'))
-                : '<i class="fas fa-eye me-1" aria-hidden="true"></i>' + escapeHtmlBl(t('bulk.showPasswords'));
+                ? '<i class="fas fa-eye-slash me-1" aria-hidden="true"></i>' + escHtml(t('bulk.hidePasswords'))
+                : '<i class="fas fa-eye me-1" aria-hidden="true"></i>' + escHtml(t('bulk.showPasswords'));
         }
 
         function bulkRotateCopyOne(pw) {

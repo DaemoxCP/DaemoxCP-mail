@@ -2503,11 +2503,11 @@ public class SSLMailServer {
             sendJsonError(exchange, 503, I18n.tr("server.databaseWait"));
             return;
         }
-        String title = escapeHtmlSimple(I18n.tr("server.databaseWaitTitle"));
-        byte[] html = ("<!doctype html>\n<html lang=\"" + escapeHtmlSimple(I18n.current()) + "\"><head><meta charset=\"utf-8\">"
+        String title = I18n.escapeHtml(I18n.tr("server.databaseWaitTitle"));
+        byte[] html = ("<!doctype html>\n<html lang=\"" + I18n.escapeHtml(I18n.current()) + "\"><head><meta charset=\"utf-8\">"
                 + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
                 + "<meta http-equiv=\"refresh\" content=\"5\"><title>" + title + "</title></head>"
-                + "<body><main><h1>" + title + "</h1><p role=\"status\">" + escapeHtmlSimple(I18n.tr("server.databaseWaitText"))
+                + "<body><main><h1>" + title + "</h1><p role=\"status\">" + I18n.escapeHtml(I18n.tr("server.databaseWaitText"))
                 + "</p></main></body></html>\n").getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
         exchange.sendResponseHeaders(503, html.length);
@@ -2567,12 +2567,6 @@ public class SSLMailServer {
         } catch (Exception e) {
             return iso;
         }
-    }
-
-    static String escapeHtmlSimple(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                .replace("\"", "&quot;").replace("'", "&#39;");
     }
 
     private String getJarDirectory() {

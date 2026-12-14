@@ -23,11 +23,6 @@
             return panelConfirm(textValue);
         }
 
-        function repEsc(v) {
-            const d = document.createElement('div');
-            d.textContent = v === null || v === undefined ? '' : String(v);
-            return d.innerHTML;
-        }
 
         // The sender is NOT a free field: the panel knows the valid choices, so it
         // offers them. A text field would allow typing a website's domain into it, which is
@@ -45,8 +40,8 @@
                      + escHtml(t('rep.noMailbox', { domain: dom })) + '</div>';
             }
             return '<select class="form-select form-select-sm" id="repFrom">'
-                 + choices.map(x => '<option value="' + repEsc(x) + '"'
-                     + (s.sender === x ? ' selected' : '') + '>' + repEsc(x) + '</option>').join('')
+                 + choices.map(x => '<option value="' + escHtml(x) + '"'
+                     + (s.sender === x ? ' selected' : '') + '>' + escHtml(x) + '</option>').join('')
                  + '</select>';
         }
 
@@ -54,17 +49,17 @@
             const el = document.getElementById('rep-body');
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('rep.reading')) + '';
             const [s, id] = await Promise.all([repApi('status'), repApi('identity')]);
-            if (!s.success) { el.innerHTML = '<span class="text-danger">' + repEsc(s.error) + '</span>'; return; }
+            if (!s.success) { el.innerHTML = '<span class="text-danger">' + escHtml(s.error) + '</span>'; return; }
 
             // --- the panel's identity ---
             let h = '<h6 class="mb-1">' + escHtml(t('rep.identity')) + '</h6>';
             if (!id.success) {
-                h += '<div class="alert alert-warning py-2 small mb-2">' + repEsc(id.error) + '</div>';
+                h += '<div class="alert alert-warning py-2 small mb-2">' + escHtml(id.error) + '</div>';
             } else {
                 // A real sender whose domain has no DKIM key: the reports leave unsigned, so not green
                 const cls = id.exists && id.dkim !== false ? 'success' : (id.managedDomain ? 'warning' : 'danger');
                 h += '<div class="alert alert-' + cls + ' py-2 small mb-2">'
-                   + '<code>' + repEsc(id.sender || t('rep.toSet')) + '</code><br>' + repEsc(id.note) + '</div>';
+                   + '<code>' + escHtml(id.sender || t('rep.toSet')) + '</code><br>' + escHtml(id.note) + '</div>';
                 // The button to create appears ONLY if the address is really free:
                 // neither a mailbox nor an alias. Before, it looked only at mailboxes.
                 if (id.creatable && !id.exists && id.sender) {
@@ -108,7 +103,7 @@
                + '<button class="btn btn-sm btn-outline-primary" data-on-click="repTest()"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>' + escHtml(t('rep.sendTest')) + '</button>'
                + '</div>'
                + '<div id="rep-outcome" class="mt-2"></div>'
-               + '<div class="small text-muted mt-2">' + repEsc(s.next) + '</div>';
+               + '<div class="small text-muted mt-2">' + escHtml(s.next) + '</div>';
             if (s.lastOutcome) h += '<div class="small text-muted">' + escHtml(t('rep.lastResult', { result: s.lastOutcome })) + '</div>';
             el.innerHTML = h;
         }
@@ -119,7 +114,7 @@
             el.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('sj.inProgress')) + '</span>';
             const r = await repApi('identity_create', { confirm: 'CREATE', address: address });
             el.innerHTML = '<div class="alert alert-' + (r.success ? 'success' : 'danger') + ' py-2 small">'
-                         + repEsc(r.note || r.error) + '</div>';
+                         + escHtml(r.note || r.error) + '</div>';
             if (r.success) repLoad();
         }
 
@@ -134,7 +129,7 @@
                 active: document.getElementById('repOn').checked
             });
             el.innerHTML = '<div class="alert alert-' + (r.success ? 'success' : 'danger') + ' py-2 small mb-0">'
-                         + repEsc(r.note || r.error) + '</div>';
+                         + escHtml(r.note || r.error) + '</div>';
             if (r.success) setTimeout(repLoad, 900);
         }
 
@@ -160,9 +155,9 @@
             // an error, but not the confirmation that green would promise either.
             const cls = !r.success ? 'danger' : (r.warning ? 'warning' : 'success');
             let h = '<div class="alert alert-' + cls + ' py-2 small mb-1">'
-                  + repEsc(r.note || r.error) + '</div>';
-            if (r.subject) h += '<div class="small text-muted">' + escHtml(t('rep.subject')) + ' <code>' + repEsc(r.subject) + '</code></div>';
-            if (r.output) h += '<pre class="upd-log mt-1">' + repEsc(r.output) + '</pre>';
+                  + escHtml(r.note || r.error) + '</div>';
+            if (r.subject) h += '<div class="small text-muted">' + escHtml(t('rep.subject')) + ' <code>' + escHtml(r.subject) + '</code></div>';
+            if (r.output) h += '<pre class="upd-log mt-1">' + escHtml(r.output) + '</pre>';
             el.innerHTML = h;
         }
 
@@ -170,12 +165,12 @@
             const el = document.getElementById('rep-body');
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('rep.composing')) + '';
             const r = await repApi('preview');
-            if (!r.success) { el.innerHTML = '<span class="text-danger">' + repEsc(r.error) + '</span>'; return; }
+            if (!r.success) { el.innerHTML = '<span class="text-danger">' + escHtml(r.error) + '</span>'; return; }
             // Sender and subject as the recipient will see them: they are the first thing they read.
             el.innerHTML = '<div class="alert alert-info py-2 small">' + escHtml(t('rep.previewNote')) + '</div>'
-                         + '<div class="small text-muted">' + escHtml(t('rep.previewFrom')) + ' <code>' + repEsc(r.from) + '</code></div>'
-                         + '<div class="small text-muted mb-2">' + escHtml(t('rep.subject')) + ' <code>' + repEsc(r.subject) + '</code></div>'
-                         + '<pre class="upd-log">' + repEsc(r.text) + '</pre>'
+                         + '<div class="small text-muted">' + escHtml(t('rep.previewFrom')) + ' <code>' + escHtml(r.from) + '</code></div>'
+                         + '<div class="small text-muted mb-2">' + escHtml(t('rep.subject')) + ' <code>' + escHtml(r.subject) + '</code></div>'
+                         + '<pre class="upd-log">' + escHtml(r.text) + '</pre>'
                          + '<button class="btn btn-sm btn-outline-secondary" data-on-click="repLoad()">'
                          + '<i class="fas fa-arrow-left me-1" aria-hidden="true"></i>' + escHtml(t('rep.back')) + '</button>';
         }

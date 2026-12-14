@@ -68,11 +68,6 @@
             });
         }
 
-        function escapeHtml(s) {
-            const d = document.createElement('div');
-            d.textContent = s == null ? '' : String(s);
-            return d.innerHTML;
-        }
 
         function renderFwStatus() {
             const s = __fwState;

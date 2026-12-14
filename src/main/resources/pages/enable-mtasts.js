@@ -7,12 +7,12 @@
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('ams.reading')) + '';
             const r = await updApi('mtasts_plan');
             if (!r.success) {
-                el.innerHTML = '<div class="alert alert-danger py-2 small mb-0">' + updEsc(r.error) + '</div>';
+                el.innerHTML = '<div class="alert alert-danger py-2 small mb-0">' + escHtml(r.error) + '</div>';
                 return;
             }
             let h = '<div class="alert alert-' + (r.complete ? 'success' : 'info') + ' py-2 small mb-2">'
                   + '<i class="fas fa-' + (r.complete ? 'check-circle' : 'circle-info') + ' me-1" aria-hidden="true"></i>'
-                  + updEsc(r.note) + '</div>';
+                  + escHtml(r.note) + '</div>';
 
             h += '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><tbody>';
             (r.steps || []).forEach((p, i) => {
@@ -25,9 +25,9 @@
                             : uncertain
                               ? '<i class="fas fa-question-circle text-secondary" aria-hidden="true" title="' + escHtml(t('ams.unverifiable')) + '"></i><span class="visually-hidden">' + escHtml(t('ams.unverifiable')) + '</span>'
                               : '<i class="fas fa-circle text-warning" data-style="font-size:.6rem" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('up.pTodo')) + '</span>')
-                   + '</td><td class="small"><strong>' + (i + 1) + '. ' + updEsc(p.title) + '</strong>'
-                   + (p.detail ? '<div class="text-muted">' + updEsc(p.detail) + '</div>' : '')
-                   + (p.reason ? '<div class="text-warning">' + updEsc(p.reason) + '</div>' : '')
+                   + '</td><td class="small"><strong>' + (i + 1) + '. ' + escHtml(p.title) + '</strong>'
+                   + (p.detail ? '<div class="text-muted">' + escHtml(p.detail) + '</div>' : '')
+                   + (p.reason ? '<div class="text-warning">' + escHtml(p.reason) + '</div>' : '')
                    + '</td></tr>';
             });
             h += '</tbody></table></div>';
@@ -46,7 +46,7 @@
             const r = await updApi('mtasts_enable', { confirm: 'ENABLE' });
             if (!r.success || !r.jobId) {
                 el.innerHTML = '<div class="alert alert-danger py-2 small mb-0">'
-                             + updEsc(r.error || t('ams.startFailed')) + '</div>';
+                             + escHtml(r.error || t('ams.startFailed')) + '</div>';
                 return;
             }
             // The request returns AT ONCE with an identifier: issuing the certificate

@@ -3,12 +3,12 @@
         // 228). An older server, which does not send roles, shows the users in a row as before.
         function svcUsersRoles(s) {
             const roles = s.roles || [];
-            if (!roles.length) return '<code>' + updEsc((s.users || []).join(', ')) + '</code>';
+            if (!roles.length) return '<code>' + escHtml((s.users || []).join(', ')) + '</code>';
             let h = '<ul class="list-unstyled mb-0">';
             roles.forEach(r => {
-                h += '<li class="mb-1"><code>' + updEsc(r.user) + '</code>'
-                   + ((r.processes || []).length ? ' <span class="text-body-secondary">(' + updEsc(r.processes.join(', ')) + ')</span>' : '')
-                   + (r.purpose ? ': ' + updEsc(r.purpose) : '') + '</li>';
+                h += '<li class="mb-1"><code>' + escHtml(r.user) + '</code>'
+                   + ((r.processes || []).length ? ' <span class="text-body-secondary">(' + escHtml(r.processes.join(', ')) + ')</span>' : '')
+                   + (r.purpose ? ': ' + escHtml(r.purpose) : '') + '</li>';
             });
             return h + '</ul>';
         }
@@ -45,7 +45,7 @@
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('su.reading'));
             const r = await updApi('service_users');
             if (!r.success) {
-                el.innerHTML = '<div class="alert alert-danger py-2 small mb-0" role="alert">' + updEsc(r.error || t('su.failed')) + '</div>';
+                el.innerHTML = '<div class="alert alert-danger py-2 small mb-0" role="alert">' + escHtml(r.error || t('su.failed')) + '</div>';
                 return;
             }
 
@@ -55,7 +55,7 @@
                   + escHtml(problems.length ? t('su.warnings', { n: problems.length }) : t('su.none')) + '</div>';
             if (problems.length) {
                 h += '<ul class="small mb-3">';
-                problems.forEach(p => { h += '<li>' + updEsc(p.text) + '</li>'; });
+                problems.forEach(p => { h += '<li>' + escHtml(p.text) + '</li>'; });
                 h += '</ul>';
             }
 
@@ -67,11 +67,11 @@
                + '</th><th scope="col">' + escHtml(t('su.colUsers'))
                + '</th><th scope="col">' + escHtml(t('up.colResult')) + '</th></tr></thead><tbody>';
             (r.services || []).forEach(s => {
-                h += '<tr class="upd-cell"><td class="small"' + lab('su.colService') + '><code>' + updEsc(s.service) + '</code></td>'
+                h += '<tr class="upd-cell"><td class="small"' + lab('su.colService') + '><code>' + escHtml(s.service) + '</code></td>'
                    + '<td class="small"' + lab('su.colRoot') + '>' + svcUsersRoot(s) + '</td>'
                    + '<td class="small"' + lab('su.colUsers') + '>' + svcUsersRoles(s)
                    + (s.rootWhy ? '<div class="text-body-secondary mt-1"><i class="fas fa-circle-info me-1" aria-hidden="true"></i>'
-                       + '<span class="visually-hidden">' + escHtml(t('su.rootWhyLabel')) + ' </span>' + updEsc(s.rootWhy) + '</div>' : '')
+                       + '<span class="visually-hidden">' + escHtml(t('su.rootWhyLabel')) + ' </span>' + escHtml(s.rootWhy) + '</div>' : '')
                    + svcUsersDocs(s) + '</td>'
                    + '<td class="small"' + lab('up.colResult') + '>' + (s.ok
                        ? '<i class="fas fa-check-circle text-success" aria-hidden="true"></i> ' + escHtml(t('su.ok'))
@@ -85,9 +85,9 @@
                    + '<th scope="col">' + escHtml(t('su.colPool')) + '</th><th scope="col">' + escHtml(t('su.colUser'))
                    + '</th><th scope="col">' + escHtml(t('su.colFile')) + '</th></tr></thead><tbody>';
                 r.pools.forEach(p => {
-                    h += '<tr class="upd-cell"><td class="small"' + lab('su.colPool') + '><code>' + updEsc(p.pool) + '</code></td>'
-                       + '<td class="small"' + lab('su.colUser') + '><code>' + updEsc(p.user) + '</code></td>'
-                       + '<td class="small"' + lab('su.colFile') + '><code>' + updEsc(p.file) + '</code></td></tr>';
+                    h += '<tr class="upd-cell"><td class="small"' + lab('su.colPool') + '><code>' + escHtml(p.pool) + '</code></td>'
+                       + '<td class="small"' + lab('su.colUser') + '><code>' + escHtml(p.user) + '</code></td>'
+                       + '<td class="small"' + lab('su.colFile') + '><code>' + escHtml(p.file) + '</code></td></tr>';
                 });
                 h += '</tbody></table></div>';
             }

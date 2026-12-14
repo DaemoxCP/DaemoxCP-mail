@@ -18,7 +18,7 @@
                 if (cfInfo) {
                     if (data.cloudflare_configured) {
                         const lbl = data.cloudflare_account_label || '?';
-                        const em = data.cloudflare_account_email ? ' (' + escapeHtmlBl(data.cloudflare_account_email) + ')' : '';
+                        const em = data.cloudflare_account_email ? ' (' + escHtml(data.cloudflare_account_email) + ')' : '';
                         cfInfo.innerHTML = '<div class="alert alert-info py-2 mb-0 small"><i class="fas fa-cloud me-1" aria-hidden="true"></i><strong>' + escHtml(t('dns.autoViaCf')) + '</strong> ' + escHtml(t('dns.autoViaCfHint', { account: lbl + (data.cloudflare_account_email ? ' (' + data.cloudflare_account_email + ')' : '') })) + '</div>';
                     } else if (data.has_dkim) {
                         cfInfo.innerHTML = '<div class="alert alert-secondary py-2 mb-0 small"><i class="fas fa-edit me-1" aria-hidden="true"></i><strong>' + escHtml(t('dns.manualRotation')) + '</strong> ' + escHtml(t('dns.manualRotationHint')) + ' <a href="/cloudflare" class="alert-link">' + escHtml(t('dns.assignCf')) + '</a>.</div>';
@@ -77,18 +77,18 @@
                     html += cloudflareConfigured
                         ? '<strong><i class="fas fa-cloud me-1" aria-hidden="true"></i>' + escHtml(t('dns.recPublishedByPanel')) + '</strong>'
                         : '<strong><i class="fas fa-edit me-1" aria-hidden="true"></i>' + escHtml(t('dns.recAddYourself')) + '</strong>';
-                    html += '<div class="mt-2"><strong>' + escHtml(t('dns.recName')) + '</strong> <code>' + escapeHtmlBl(data.pending_dns_name || '') + '</code></div>';
+                    html += '<div class="mt-2"><strong>' + escHtml(t('dns.recName')) + '</strong> <code>' + escHtml(data.pending_dns_name || '') + '</code></div>';
                     html += '<div class="mt-1"><strong>' + escHtml(t('dns.recType')) + '</strong> <code>TXT</code></div>';
-                    html += '<div class="mt-1"><strong>' + escHtml(t('dns.recValueShort')) + '</strong> <code data-style="word-break:break-all">' + escapeHtmlBl(data.pending_dns_value || '') + '</code> ';
-                    html += '<button class="btn btn-sm btn-outline-secondary ms-2" data-on-click="copyDkimRotateValue(this)" data-val="' + escapeHtmlBl(data.pending_dns_value || '') + '" aria-label="' + escHtml(t('common.copy')) + '" title="' + escHtml(t('common.copy')) + '"><i class="fas fa-copy" aria-hidden="true"></i></button></div>';
+                    html += '<div class="mt-1"><strong>' + escHtml(t('dns.recValueShort')) + '</strong> <code data-style="word-break:break-all">' + escHtml(data.pending_dns_value || '') + '</code> ';
+                    html += '<button class="btn btn-sm btn-outline-secondary ms-2" data-on-click="copyDkimRotateValue(this)" data-val="' + escHtml(data.pending_dns_value || '') + '" aria-label="' + escHtml(t('common.copy')) + '" title="' + escHtml(t('common.copy')) + '"><i class="fas fa-copy" aria-hidden="true"></i></button></div>';
                     // "Until you activate" takes for granted that you are the one activating.
                     // With a Cloudflare account that is not so: the scheduler calls activatePending
                     // by itself once the propagation hours have passed, and later completeRotation
                     // by itself when the grace period is over. Telling someone they must do a thing
                     // that happens on its own keeps them waiting for a task that does not exist.
                     const autoHours = data.auto_activate_after_hours || 24;
-                    html += '<div class="mt-2 small text-muted">' + escHtml(t('dns.newSelectorIs')) + ' <code>' + escapeHtmlBl(data.pending_selector || '') + '</code>. '
-                        + escHtml(t('dns.oldKeyIs')) + ' <code>' + escapeHtmlBl(data.current_selector || '') + '</code> '
+                    html += '<div class="mt-2 small text-muted">' + escHtml(t('dns.newSelectorIs')) + ' <code>' + escHtml(data.pending_selector || '') + '</code>. '
+                        + escHtml(t('dns.oldKeyIs')) + ' <code>' + escHtml(data.current_selector || '') + '</code> '
                         + escHtml(cloudflareConfigured ? t('dns.oldSignsUntilAuto', { hours: autoHours }) : t('dns.oldSignsUntilYou')) + '</div>';
                     html += '</div>';
 
@@ -115,16 +115,16 @@
                     const graceDays = data.grace_period_days || 7;
                     const isOver = !!data.grace_period_over;
                     html += '<div class="alert ' + (isOver ? 'alert-success' : 'alert-info') + '">';
-                    html += '<strong><i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + escHtml(t('dns.newKeyActive')) + '</strong> ' + escHtml(t('dns.nowSignedWith')) + ' <code>' + escapeHtmlBl(data.current_selector || '') + '</code>.';
+                    html += '<strong><i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + escHtml(t('dns.newKeyActive')) + '</strong> ' + escHtml(t('dns.nowSignedWith')) + ' <code>' + escHtml(data.current_selector || '') + '</code>.';
                     if (data.previous_selector) {
                         if (data.previous_in_dns === false) {
                             // The grace period serves to protect a record that exists. If
                             // that record is not there, there is nothing to protect -- and the
                             // thing to say is a different one: that key was not published, so
                             // the signatures made with it could not be verified by anyone.
-                            html += '<div class="mt-2 small">' + escHtml(t('dns.oldKey')) + ' <code>' + escapeHtmlBl(data.previous_selector) + '</code> ' + escHtml(t('dns.oldNotInDns')) + '</div>';
+                            html += '<div class="mt-2 small">' + escHtml(t('dns.oldKey')) + ' <code>' + escHtml(data.previous_selector) + '</code> ' + escHtml(t('dns.oldNotInDns')) + '</div>';
                         } else {
-                            html += '<div class="mt-2 small">' + escHtml(t('dns.oldKey')) + ' <code>' + escapeHtmlBl(data.previous_selector) + '</code> ' + escHtml(tn('dns.oldStays', graceDays)) + (data.previous_in_dns === true ? ' <span class="text-muted">' + escHtml(t('dns.oldVerified')) + '</span>' : '') + '</div>';
+                            html += '<div class="mt-2 small">' + escHtml(t('dns.oldKey')) + ' <code>' + escHtml(data.previous_selector) + '</code> ' + escHtml(tn('dns.oldStays', graceDays)) + (data.previous_in_dns === true ? ' <span class="text-muted">' + escHtml(t('dns.oldVerified')) + '</span>' : '') + '</div>';
                         }
                     }
                     if (data.activated_at) {
@@ -345,7 +345,7 @@
 
                     html += '<div class="card mb-3">';
                     html += '<div class="card-header ' + headerClass + ' d-flex justify-content-between align-items-center">';
-                    html += '<div><strong>' + escHtml(labelType) + ':</strong> <code class="ms-1" data-style="background:rgba(255,255,255,0.2);padding:2px 6px;border-radius:3px;color:inherit">' + escapeHtmlBl(report.target) + '</code>' + badge + '</div>';
+                    html += '<div><strong>' + escHtml(labelType) + ':</strong> <code class="ms-1" data-style="background:rgba(255,255,255,0.2);padding:2px 6px;border-radius:3px;color:inherit">' + escHtml(report.target) + '</code>' + badge + '</div>';
                     html += '<small class="opacity-75">' + escHtml(report.elapsed_ms) + ' ms</small>';
                     html += '</div>';
                     html += '<div class="card-body p-2"><div class="table-responsive"><table class="table table-sm mb-0">';
@@ -362,10 +362,10 @@
                             stateBadge = '<span class="badge bg-success"><i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('dns.blCleanOne')) + '</span>';
                         }
                         html += '<tr>';
-                        html += '<td><strong>' + escapeHtmlBl(res.blacklist) + '</strong><br><small class="text-muted">' + escapeHtmlBl(res.zone) + '</small></td>';
+                        html += '<td><strong>' + escHtml(res.blacklist) + '</strong><br><small class="text-muted">' + escHtml(res.zone) + '</small></td>';
                         html += '<td>' + stateBadge + '</td>';
-                        html += '<td><small>' + escapeHtmlBl(res.message || '') + '</small></td>';
-                        html += '<td>' + (res.lookup_url ? '<a href="' + escapeHtmlBl(res.lookup_url) + '" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary" title="' + escHtml(t('dns.blOpenLookup')) + '" aria-label="' + escHtml(t('dns.blOpenLookup')) + ' ' + escapeHtmlBl(res.blacklist) + '"><i class="fas fa-external-link-alt" aria-hidden="true"></i></a>' : '') + '</td>';
+                        html += '<td><small>' + escHtml(res.message || '') + '</small></td>';
+                        html += '<td>' + (res.lookup_url ? '<a href="' + escHtml(res.lookup_url) + '" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary" title="' + escHtml(t('dns.blOpenLookup')) + '" aria-label="' + escHtml(t('dns.blOpenLookup')) + ' ' + escHtml(res.blacklist) + '"><i class="fas fa-external-link-alt" aria-hidden="true"></i></a>' : '') + '</td>';
                         html += '</tr>';
                     });
                     html += '</tbody></table></div></div>';
@@ -390,11 +390,6 @@
             });
         }
 
-        function escapeHtmlBl(s) {
-            const d = document.createElement('div');
-            d.textContent = s == null ? '' : String(s);
-            return d.innerHTML;
-        }
 
         async function generateDkim() {
             if (!currentDomainId) return;

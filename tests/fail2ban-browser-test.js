@@ -37,10 +37,12 @@ const PORT = 25000 + Math.floor(Math.random() * 1000);
 const BASE = 'https://' + HOST + ':' + PORT;
 const F2B = '/usr/local/bin/fail2ban-client';
 const FILES = '/usr/local/etc/fail2ban/jail.local /usr/local/etc/fail2ban/jail.d/*';
-// Documentation addresses (RFC 5737): nobody's, never routed. The one banned changes at every run: the recidive jail
-// bans an address banned three times in a day, and three runs of this test did (14/12/2026).
-const NEVER_BANNED = '192.0.2.77', BANNED = '192.0.2.' + (100 + Math.floor(Math.random() * 50));
-const BANNED_IT = '192.0.2.' + (150 + Math.floor(Math.random() * 50));
+// Documentation addresses (RFC 5737): nobody's, never routed. The two banned are ones fail2ban's own log does not
+// hold: the recidive jail reads that log and bans an address banned three times in a day. Three runs of this test
+// did that (14/12/2026); so did two runs whose random pick among fifty addresses was the same (14/12/2026, later),
+// since each run bans BANNED_IT twice.
+const NEVER_BANNED = '192.0.2.77';
+let BANNED = '', BANNED_IT = '';
 // The panel's texts, by key, with their {placeholders} filled: what an answer must say in each language.
 const LANG = { en: require(path.join(__dirname, '..', 'src/main/resources/lang/en.json')),
                it: require(path.join(__dirname, '..', 'src/main/resources/lang/it.json')) };
@@ -53,6 +55,17 @@ function portOpen(port) {
     return new Promise(resolve => { const s = net.connect(port, '127.0.0.1', () => { s.destroy(); resolve(true); }); s.on('error', () => resolve(false)); });
 }
 function f2b(args) { return remote(F2B + ' ' + args + ' 2>&1').trim(); }
+// Two documentation addresses that fail2ban's log does not name, in a random order.
+function unseenAddresses() {
+    const seen = new Set(remote("grep -hoE '(192\\.0\\.2|198\\.51\\.100|203\\.0\\.113)\\.[0-9]+' /var/log/fail2ban.log* 2>/dev/null"
+        + " | sort -u || true").split('\n').map(l => l.trim()).filter(Boolean));
+    const free = [];
+    for (const net of ['192.0.2.', '198.51.100.', '203.0.113.'])
+        for (let i = 1; i < 255; i++) if (net + i !== NEVER_BANNED && !seen.has(net + i)) free.push(net + i);
+    if (free.length < 2) throw new Error('fail2ban\'s log names every documentation address: nothing left to ban');
+    for (let i = free.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [free[i], free[j]] = [free[j], free[i]]; }
+    return free.slice(0, 2);
+}
 // "|- a\n`- b" (fail2ban-client's lists) or "a b" (the status's banned list) -> [a, b]
 function listed(out) { return out.split('\n').map(l => l.replace(/^[|`]-\s*/, '').trim()).filter(l => /^[0-9a-f.:\/]+$/i.test(l)); }
 function bannedIn(jail) {
@@ -70,6 +83,7 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
     // The address this test comes from, as the machine sees it (the tunnel's own end is 127.0.0.1): never banned.
     const me = (process.env.SSH_FROM || remote('echo $SSH_CLIENT').split(' ')[0]).trim();
     const filesBefore = remote('sha256 -r ' + FILES);
+    [BANNED, BANNED_IT] = unseenAddresses();
     let page;
     const get = q => page.evaluate(u => fetch(u).then(r => r.json()), '/api/fail2ban' + q);
     // The page's fetch: a change without a recent confirmation opens the shared dialog, answered with a console code.

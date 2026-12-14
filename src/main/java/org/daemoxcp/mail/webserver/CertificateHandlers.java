@@ -360,7 +360,7 @@ final class CertificateHandlers {
                                     case "INFO" -> "bg-info text-dark";
                                     default     -> "bg-secondary";
                                 };
-                                response.put("last_result_html", "<span class=\"badge " + cls + "\">" + code + "</span> " + SSLMailServer.escapeHtmlSimple(msg));
+                                response.put("last_result_html", "<span class=\"badge " + cls + "\">" + code + "</span> " + I18n.escapeHtml(msg));
                             } else {
                                 response.put("last_result_html", "<span class=\"text-muted\">-</span>");
                             }

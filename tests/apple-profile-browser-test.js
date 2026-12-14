@@ -46,7 +46,7 @@ async function signIn(page) {
 // Opens the client window of the mailbox in row n, on the iPhone/Mac tab, and waits for the profile check.
 async function openApple(page, n) {
     const open = page.locator('button[data-on-click^="showMailConfig("]').nth(n);
-    const email = (await open.getAttribute('data-on-click')).match(/showMailConfig\('([^']+)'/)[1];
+    const email = await open.getAttribute('data-email');    // the address in its own attribute, read as this.dataset.email
     await open.click();
     await page.waitForSelector('#mailConfigModal.show');
     await page.click('#mailConfigModal [data-bs-target="#configApple"]');

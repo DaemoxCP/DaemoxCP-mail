@@ -9,7 +9,7 @@
                 body: JSON.stringify({ action: 'verify_active_dns', domain_id: parseInt(currentDomainId) })
             }).then(r => r.json()).then(data => {
                 if (!data.success) {
-                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1"></i>' + escapeHtmlBl(data.message || data.error || t('common.errorShort')) + '</div>';
+                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1"></i>' + escHtml(data.message || data.error || t('common.errorShort')) + '</div>';
                     return;
                 }
                 let html = '';
@@ -17,30 +17,30 @@
                         html += '<div class="alert alert-success py-2 mb-2">'
                              + '<i class="fas fa-check-circle me-1" aria-hidden="true"></i><strong>' + escHtml(t('dns.verifiable')) + '</strong> '
                              + escHtml(t('dns.verifiableHint'))
-                             + '<div class="small mt-1">' + escapeHtmlBl(data.message || '') + '</div></div>';
+                             + '<div class="small mt-1">' + escHtml(data.message || '') + '</div></div>';
                 } else {
                         html += '<div class="alert alert-danger py-2 mb-2">'
                              + '<i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i><strong>' + escHtml(t('dns.notVerifiable')) + '</strong> '
                              + escHtml(t('dns.notVerifiableHint'))
-                             + '<div class="small mt-1">' + escapeHtmlBl(data.message || '') + '</div>'
+                             + '<div class="small mt-1">' + escHtml(data.message || '') + '</div>'
                              + '<div class="small mt-1">' + escHtml(t('dns.notVerifiableFix')) + '</div></div>';
                 }
                 html += '<table class="table table-sm mb-0 small"><tbody>';
-                html += '<tr><th data-style="width:180px">' + escHtml(t('dns.queriedRecord')) + '</th><td><code>' + escapeHtmlBl(data.dns_record_name || '') + '</code></td></tr>';
-                html += '<tr><th>' + escHtml(t('dns.activeSelector')) + '</th><td><code>' + escapeHtmlBl(data.selector || '') + '</code></td></tr>';
+                html += '<tr><th data-style="width:180px">' + escHtml(t('dns.queriedRecord')) + '</th><td><code>' + escHtml(data.dns_record_name || '') + '</code></td></tr>';
+                html += '<tr><th>' + escHtml(t('dns.activeSelector')) + '</th><td><code>' + escHtml(data.selector || '') + '</code></td></tr>';
                 if (data.expected_public_key) {
                     const exp = data.expected_public_key;
                     const trunc = exp.length > 60 ? exp.substring(0, 60) + '…' : exp;
-                    html += '<tr><th>' + escHtml(t('dns.expectedKey')) + '</th><td><code data-style="word-break:break-all">' + escapeHtmlBl(trunc) + '</code> <small class="text-muted">' + escHtml(t('dns.chars', { n: exp.length })) + '</small></td></tr>';
+                    html += '<tr><th>' + escHtml(t('dns.expectedKey')) + '</th><td><code data-style="word-break:break-all">' + escHtml(trunc) + '</code> <small class="text-muted">' + escHtml(t('dns.chars', { n: exp.length })) + '</small></td></tr>';
                 }
                 if (data.actual_public_key) {
                     const act = data.actual_public_key;
                     const trunc = act.length > 60 ? act.substring(0, 60) + '…' : act;
-                    html += '<tr><th>' + escHtml(t('dns.foundKey')) + '</th><td><code data-style="word-break:break-all">' + escapeHtmlBl(trunc) + '</code> <small class="text-muted">' + escHtml(t('dns.chars', { n: act.length })) + '</small></td></tr>';
+                    html += '<tr><th>' + escHtml(t('dns.foundKey')) + '</th><td><code data-style="word-break:break-all">' + escHtml(trunc) + '</code> <small class="text-muted">' + escHtml(t('dns.chars', { n: act.length })) + '</small></td></tr>';
                 }
                 html += '</tbody></table>';
                 if (data.raw_output) {
-                    html += '<details class="mt-2"><summary class="small text-muted">' + escHtml(t('dns.digOutput')) + '</summary><pre class="small mt-2" data-style="white-space:pre-wrap;word-break:break-all">' + escapeHtmlBl(data.raw_output) + '</pre></details>';
+                    html += '<details class="mt-2"><summary class="small text-muted">' + escHtml(t('dns.digOutput')) + '</summary><pre class="small mt-2" data-style="white-space:pre-wrap;word-break:break-all">' + escHtml(data.raw_output) + '</pre></details>';
                 }
                 out.innerHTML = html;
                 // The history now includes a "key_verified" event: reload it
@@ -76,7 +76,7 @@
                 btn.disabled = false;
                 btn.innerHTML = originalBtn;
                 if (!data.success) {
-                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1"></i>' + escapeHtmlBl(data.error || t('common.unknownError')) + '</div>';
+                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1"></i>' + escHtml(data.error || t('common.unknownError')) + '</div>';
                     return;
                 }
                 const records = data.records || [];
@@ -105,7 +105,7 @@
                 html += '<thead><tr><th scope="col">' + escHtml(t('dns.colSelector')) + '</th><th scope="col">' + escHtml(t('que.colState')) + '</th><th scope="col">' + escHtml(t('dns.colPreview')) + '</th><th scope="col" class="text-end">' + escHtml(t('home.colActions')) + '</th></tr></thead><tbody>';
                 records.forEach(r => {
                     html += '<tr>';
-                    html += '<td><code>' + escapeHtmlBl(r.selector || '') + '</code><br><small class="text-muted">' + escapeHtmlBl(r.name || '') + '</small></td>';
+                    html += '<td><code>' + escHtml(r.selector || '') + '</code><br><small class="text-muted">' + escHtml(r.name || '') + '</small></td>';
                     let badge;
                     let stateExtra = '';
                     if (r.is_current)       badge = '<span class="badge bg-success">' + escHtml(t('rl.active')) + '</span>';
@@ -123,10 +123,10 @@
                         badge = '<span class="badge bg-danger">' + escHtml(t('dns.orphan')) + '</span>';
                     }
                     html += '<td>' + badge + stateExtra + '</td>';
-                    html += '<td><code class="small" data-style="word-break:break-all">' + escapeHtmlBl(r.content_preview || '') + '</code></td>';
+                    html += '<td><code class="small" data-style="word-break:break-all">' + escHtml(r.content_preview || '') + '</code></td>';
                     if (r.is_orphan && !r.in_grace_period) {
                         // Removable ORPHAN (grace period expired or never active)
-                        html += '<td class="text-end"><button class="btn btn-sm btn-outline-danger" data-on-click="deleteDkimOrphan(\'' + escapeHtmlBl(r.record_id).replace(/'/g, "\\'") + '\', \'' + escapeHtmlBl(r.selector).replace(/'/g, "\\'") + '\')"><i class="fas fa-trash me-1" aria-hidden="true"></i>' + escHtml(t('common.delete')) + '</button></td>';
+                        html += '<td class="text-end"><button class="btn btn-sm btn-outline-danger" data-record-id="' + escHtml(r.record_id) + '" data-selector="' + escHtml(r.selector) + '" data-on-click="deleteDkimOrphan(this.dataset.recordId, this.dataset.selector)"><i class="fas fa-trash me-1" aria-hidden="true"></i>' + escHtml(t('common.delete')) + '</button></td>';
                     } else if (r.is_orphan && r.in_grace_period) {
                         // ORPHAN but in an extended grace period: NOT removable
                         html += '<td class="text-end"><span class="text-muted small" title="' + escHtml(t('dns.graceProtectedHint')) + '"><i class="fas fa-shield-alt me-1" aria-hidden="true"></i>' + escHtml(t('dns.graceProtected')) + '</span></td>';
@@ -226,30 +226,30 @@
                     const tsDisplay = tsDate
                         ? (typeof formatPanelDate === 'function' ? formatPanelDate(tsDate) : tsDate.toLocaleString(window.I18N_LANG))
                         : (ev.occurred_at || '');
-                    html += '<td><small class="text-nowrap">' + escapeHtmlBl(tsDisplay) + '</small></td>';
-                    html += '<td><span class="badge ' + lbl.badge + '">' + escapeHtmlBl(lbl.txt) + '</span></td>';
-                    html += '<td>' + (ev.selector ? '<code>' + escapeHtmlBl(ev.selector) + '</code>' : '<span class="text-muted">—</span>') + '</td>';
+                    html += '<td><small class="text-nowrap">' + escHtml(tsDisplay) + '</small></td>';
+                    html += '<td><span class="badge ' + lbl.badge + '">' + escHtml(lbl.txt) + '</span></td>';
+                    html += '<td>' + (ev.selector ? '<code>' + escHtml(ev.selector) + '</code>' : '<span class="text-muted">—</span>') + '</td>';
                     // Origin column
                     if (trig) {
-                        html += '<td><span class="badge ' + trig.badge + '" title="' + escapeHtmlBl(trig.title) + '" data-style="cursor:help"><i class="fas fa-' + trig.icon + ' me-1" aria-hidden="true"></i>' + escapeHtmlBl(trig.txt) + '</span></td>';
+                        html += '<td><span class="badge ' + trig.badge + '" title="' + escHtml(trig.title) + '" data-style="cursor:help"><i class="fas fa-' + trig.icon + ' me-1" aria-hidden="true"></i>' + escHtml(trig.txt) + '</span></td>';
                     } else if (ev.triggered_by) {
-                        html += '<td><span class="badge bg-secondary">' + escapeHtmlBl(ev.triggered_by) + '</span></td>';
+                        html += '<td><span class="badge bg-secondary">' + escHtml(ev.triggered_by) + '</span></td>';
                     } else {
                         html += '<td><span class="text-muted" title="' + escHtml(t('dns.noOriginHint')) + '" data-style="cursor:help">—</span></td>';
                     }
                     // DNS mode column
                     if (mode) {
-                        html += '<td><span class="badge ' + mode.badge + '" title="' + escapeHtmlBl(mode.title) + '" data-style="cursor:help">' + escapeHtmlBl(mode.txt) + '</span></td>';
+                        html += '<td><span class="badge ' + mode.badge + '" title="' + escHtml(mode.title) + '" data-style="cursor:help">' + escHtml(mode.txt) + '</span></td>';
                     } else if (ev.mode) {
-                        html += '<td><span class="badge bg-light text-dark border">' + escapeHtmlBl(ev.mode) + '</span></td>';
+                        html += '<td><span class="badge bg-light text-dark border">' + escHtml(ev.mode) + '</span></td>';
                     } else {
                         html += '<td><span class="text-muted" title="' + escHtml(t('dns.notApplicable')) + '" data-style="cursor:help">—</span></td>';
                     }
-                    html += '<td>' + (ev.cloudflare_account_label ? escapeHtmlBl(ev.cloudflare_account_label) : '<span class="text-muted">—</span>') + '</td>';
+                    html += '<td>' + (ev.cloudflare_account_label ? escHtml(ev.cloudflare_account_label) : '<span class="text-muted">—</span>') + '</td>';
                     html += '<td>' + (ev.success
                         ? '<span class="badge bg-success" title="' + escHtml(t('dns.succeeded')) + '"><i class="fas fa-check" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('dns.succeeded')) + '</span></span>'
                         : '<span class="badge bg-danger" title="' + escHtml(t('dns.failed')) + '"><i class="fas fa-times" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('dns.failed')) + '</span></span>') + '</td>';
-                    html += '<td><small>' + escapeHtmlBl(ev.message || '') + '</small></td>';
+                    html += '<td><small>' + escHtml(ev.message || '') + '</small></td>';
                     html += '</tr>';
                 });
                 html += '</tbody></table></div>';
