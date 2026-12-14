@@ -24,7 +24,9 @@
     try { channel = new BroadcastChannel('daemoxcp-mail-session'); } catch (e) { channel = null; }
     if (channel) {
         channel.onmessage = function (e) {
-            if (typeof e.data === 'number' && e.data > last && e.data <= Date.now() + 5000) last = e.data;
+            // Another tab's last request: a time, and not one from the future.
+            if (typeof e.data !== 'number' || e.data - Date.now() > 5000) return;
+            last = Math.max(last, e.data);
         };
     }
 
