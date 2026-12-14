@@ -52,9 +52,7 @@ public class LoginE2EServer {
         if (!db.connect()) throw new IllegalStateException("MySQL not reachable");
         Main.mailDatabase = db;
         db.dropAllTables();
-        db.setSetting("audit_log_file_path", dir.resolve("audit.log").toString());
-        TestSessions.prepare(db);
-        db.setSetting("audit_log_file_path", dir.resolve("audit.log").toString());
+        TestSessions.auditLogTo(db, dir.resolve("audit.log"));
         Main.mysqlAvailable = true;
         Main.setupRequired = !db.hasAdminUser();
 
