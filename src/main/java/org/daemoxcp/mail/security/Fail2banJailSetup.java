@@ -33,6 +33,25 @@ public final class Fail2banJailSetup {
      * the method does not block the install of the jail (fail2ban will report the error anyway).
      */
     /**
+     * The webmail's login log, made if missing and given mode 640 BY the webmail user. The logs folder is that user's
+     * (RoundcubeUser): root, which made the file and then ran chown and chmod on its name, followed a link put there in
+     * its place and gave the webmail user the file it pointed to (measured on the VM on 2026-12-14 with a test file:
+     * /etc/master.passwd would have gone the same way). As that user a link leads only where the user could go anyway.
+     * False, said in the log, if it fails.
+     */
+    static boolean makeLoginLog(Path file, String user, String group) {
+        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(20),
+                RunAs.line(user, group, "/bin/sh", "-c", "umask 027; [ -e \"$1\" ] || : > \"$1\"; chmod 640 \"$1\"",
+                        "sh", file.toString()));
+        if (r.success()) {
+            System.out.println("[Fail2banManager] " + file + " is ready for Fail2ban, made by " + user);
+            return true;
+        }
+        System.err.println("[Fail2banManager] WARNING: " + file + " not made by " + user + ": " + r.outputTrim());
+        return false;
+    }
+
+    /**
      * Common Roundcube paths on FreeBSD. The first one found wins.
      */
     private static final String[] ROUNDCUBE_CANDIDATE_PATHS = {
@@ -217,25 +236,26 @@ public final class Fail2banJailSetup {
                 System.out.println("[Fail2banManager] Roundcube config updated (log_logins/log_driver/log_dir)");
             }
 
-            // Create the empty userlogins file if it does not exist, owned by the webmail user, 640
-            Path logsDir = Paths.get(installPath + "/logs");
-            if (!Files.isDirectory(logsDir)) Files.createDirectories(logsDir);
-            // The same name the jail uses and Roundcube will write: a single function.
-            Path userlogins = Paths.get(getRoundcubeUserloginsPath());
-            if (!Files.exists(userlogins)) {
-                Files.createFile(userlogins);
-                System.out.println("[Fail2banManager] Created " + userlogins);
-            }
             // Roundcube's PHP writes it: roundcube after the migration (RoundcubeUser), www before.
             String rcUser = org.daemoxcp.mail.system.RoundcubeUser.runtimeUser();
-            try { manager.executeCommand("chown " + rcUser + ":" + org.daemoxcp.mail.system.RoundcubeUser.runtimeGroup() + " " + userlogins); } catch (Exception ignored) {}
-            try { manager.executeCommand("chmod 640 " + userlogins); } catch (Exception ignored) {}
+            String rcGroup = org.daemoxcp.mail.system.RoundcubeUser.runtimeGroup();
+            Path logsDir = Paths.get(installPath + "/logs");
+            if (!Files.isDirectory(logsDir, LinkOption.NOFOLLOW_LINKS)) {
+                // Made here, in the webmail's folder (root's): given to the webmail user at once, like RoundcubeUser does.
+                Files.createDirectories(logsDir);
+                java.nio.file.attribute.PosixFileAttributeView v = Files.getFileAttributeView(logsDir,
+                        java.nio.file.attribute.PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+                java.nio.file.attribute.UserPrincipalLookupService names = logsDir.getFileSystem().getUserPrincipalLookupService();
+                v.setOwner(names.lookupPrincipalByName(rcUser));
+                v.setGroup(names.lookupPrincipalByGroupName(rcGroup));
+                v.setPermissions(java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-x---"));
+            }
+            // The same name the jail uses and Roundcube will write: a single function.
+            Path userlogins = Paths.get(getRoundcubeUserloginsPath());
+            makeLoginLog(userlogins, rcUser, rcGroup);
 
-            // Post-operation check
             if (!Files.exists(userlogins)) {
                 System.err.println("[Fail2banManager] WARNING: " + userlogins + " still missing after the setup!");
-            } else {
-                System.out.println("[Fail2banManager] " + userlogins + " exists and is ready for Fail2ban");
             }
         } catch (Exception e) {
             System.err.println("[Fail2banManager] ensureRoundcubeLoggingEnabled failed: " + e.getMessage());
