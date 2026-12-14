@@ -140,6 +140,9 @@ async function shown(page) {
 
         console.log('\n== D. Nobody answers ==');
         const logouts = requests.filter(r => new URL(r.url).pathname === '/api/logout').length;
+        // From one last request of this tab's, so that the minutes count from a known moment.
+        await page.evaluate(() => fetch('/api/theme'));
+        await page.context().clock.runFor(2000); await pause(300);
         await minutes(page, 28);
         check('28 minutes without anything: the warning', await shown(page));
         await minutes(page, 2);

@@ -42,15 +42,19 @@
             // ever and a session left open on one of them never ended for inactivity, only after its twelve hours.
             // The task must make its request before its first await: the mark lasts while it runs, not after.
             var background = false;
-            function ownTurn(task) {
+            function marked(task) {
                 return function () {
+                    var was = background;
                     background = true;
-                    try { task(); } finally { background = false; }
+                    try { return task.apply(this, arguments); } finally { background = was; }
                 };
             }
-            window.panelRepeat = function (task, ms) { return setInterval(ownTurn(task), ms); };
+            window.panelRepeat = function (task, ms) { return setInterval(marked(task), ms); };
             // The same once, for a page that reschedules itself after each answer.
-            window.panelLater = function (task, ms) { return setTimeout(ownTurn(task), ms); };
+            window.panelLater = function (task, ms) { return setTimeout(marked(task), ms); };
+            // A task that asks for more when its answer comes (in a .then) takes the mark with it: called while
+            // the mark is on, this gives back the next step marked too; otherwise the step as it is.
+            window.panelKeepMark = function (task) { return background ? marked(task) : task; };
             // The time of the page's last request of the administrator's own, for panel-session.js: the server
             // ends a session after half an hour without one.
             window.panelLastActivity = Date.now();
