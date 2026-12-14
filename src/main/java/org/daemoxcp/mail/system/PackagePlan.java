@@ -337,8 +337,8 @@ public final class PackagePlan {
     }
 
     /**
-     * What {@code pkg upgrade} would do on 'pacchetti' (all of them, if the list is empty) after
-     * removing the lock from 'daSbloccare'.
+     * What {@code pkg upgrade} would do on {@code packages} (all of them, if the list is empty) after
+     * removing the lock from {@code toUnlock}.
      *
      * If there is nothing to unlock, the simulation runs on the real database: {@code -n} does
      * not write anything. If there is, it runs on a full copy of pkg's folder (catalogue
@@ -484,7 +484,7 @@ public final class PackagePlan {
     }
 
     /**
-     * The plan to upgrade 'pacchetti' removing only the necessary locks.
+     * The plan to upgrade {@code packages} removing only the necessary locks.
      *
      * We start by unlocking, in the copy, the requested packages that are locked. If pkg finds
      * other locked packages on its way -- a dependency that must change as well -- it names
@@ -1053,7 +1053,7 @@ public final class PackagePlan {
         return new JSONObject().put("success", true).put("packages", per);
     }
 
-    // ===================== utilita' =====================
+    // ===================== helpers =====================
 
     // ===================== the package overview =====================
 

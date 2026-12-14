@@ -326,7 +326,7 @@ public final class CountryCatalog {
     // United States only (quick preset)
     private static final List<String> USA_ONLY = List.of("us");
 
-    // Solo Italia
+    // Italy only (quick preset)
     private static final List<String> ITALY_ONLY = List.of("it");
 
     private static final List<CountryGroup> GROUPS = List.of(
