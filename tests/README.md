@@ -607,6 +607,15 @@ reads only as written. On the test VM's panel: ALL OK (19 pages, 183 headings, 6
 records drawn). With the code before: 56 FAILED. Planted, each red: the DNS zones' summary back to an h5 (it passed
 while the test chose no domain: the records are drawn only then), a report card's heading made an h6.
 
+`touch-motion-browser-test.js` (Playwright and Node, VM): Chromium as a phone (390 px, touch, so pointer: coarse, which
+it checks first), signed in. Every button, field, menu entry, tab, summary and check box's label shown is at least 44 by
+44 px (a label 44 px high: its width is its words; a check box inside its label is measured by the label, a hidden
+btn-check by its .btn), on the sign-in page, in the 19 pages of the menu, the menu opened and each page's dialogs, and
+every field's text is at least 16 px. A table shown as cards keeps each cell's column name, and at 320 px no page
+scrolls sideways. With less motion asked nothing on Home, SSL, Firewall and Diagnostics has a transition and
+panelScrollBehavior() says 'auto'; without, the transitions are there and it says 'smooth'. At least 1,400 controls, 60
+dialogs and 150 cells, or the test fails. TOUCH_LIVE_RESULT
+
 `webmail-key-browser-test.js` (Playwright and Node, VM): the webmail's private key stays on the server.
 `/api/roundcube-domain`, which Home asks at every visit, has the certificate and the chain and only whether a key is
 in place (until 14/12/2026 it had the key's text, by default the mail server's own key). The Settings card's key field
@@ -1728,15 +1737,18 @@ gives needs a label for. Every table header has a scope (col, or row for the fir
 a caption right after its tag (visually hidden where a heading already shows it), or an aria-label; layout tables
 (role="presentation") and the emails are left out. A table a script makes gets its aria-label within three lines. The
 name that opens a row of a table of names and values is the row's header, not a plain cell in bold. An action is a
-button: no link to "#" and no link with an action. Read in src/main/resources/pages (at least 100 files, 1,000 icons, 80
-icon buttons, 150 fields, 100 headers, 80 tables) and in the HTML the Java builds. On 14/12/2026 nineteen icons were
-bare, twenty-one icon buttons had no name (fifteen not even a title), eight fields no label, 44 headers no scope, 83
-tables no caption and 97 rows a bold plain cell for their name, and ten actions were links (the sign-in's steps, the
-logout, the mailboxes' menu). Falsified with the code before: 4 FAILED, then 3 more for the captions and the row
-headers, then 1 more for the ten links; planted (a copy button's name, a label's for, the shared field's label taken
-away, a bare icon, a made icon without aria-hidden, a caption taken away in a page, in the DNS explanation and in the
-roles table, a row header turned back into a bold cell, a made table without its name, a menu entry back to a link):
-each red.
+button: no link to "#" and no link with an action. A field's help text (class form-text) has an id that the field names
+in aria-describedby, or a screen reader that reaches the field never reads it (at least 9 found). Read in
+src/main/resources/pages (at least 100 files, 1,000 icons, 80 icon buttons, 150 fields, 100 headers, 80 tables) and in
+the HTML the Java builds. On 14/12/2026 nineteen icons were bare, twenty-one icon buttons had no name (fifteen not even
+a title), eight fields no label, 44 headers no scope, 83 tables no caption, 97 rows a bold plain cell for their name,
+ten actions were links (the sign-in's steps, the logout, the mailboxes' menu), and five help texts were tied to no field
+(the jail's three times and its filter, the certificate to paste). Falsified with the code before: 4 FAILED, then 3 more
+for the captions and the row headers, then 1 more for the ten links, then 1 more for the five help texts; planted (a
+copy button's name, a label's for, the shared field's label taken away, a bare icon, a made icon without aria-hidden, a
+caption taken away in a page, in the DNS explanation and in the roles table, a row header turned back into a bold cell,
+a made table without its name, a menu entry back to a link, a field's aria-describedby taken away, a help text's id
+taken away, an aria-describedby naming an id that is not there): each red.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageAccessibilityTest
 
@@ -1752,6 +1764,18 @@ the code before: 3 FAILED (20 pages of 22, all 28 dialog titles, and 127 heading
 collapsed guide, a dialog's title an h5, a dialog's heading an h2, Layout's confirmation title an h5): each red.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageHeadingsTest
+
+**TouchAndMotionTest** — the panel under a finger and for who asked the system for less motion, read in the pages as
+PanelContent builds them and in their sources. touch-and-motion.css exists and has its rules: under pointer: coarse
+every button 44 by 44 px and a field's text 16 px, under prefers-reduced-motion: reduce no transition and no smooth
+scrolling. Every page (each PanelContent.get...Html(), at least 20) carries those rules whole: the signed-in pages
+through common-styles.css, the sign-in and the first-run page in their own styles. No touch-target is left (its 44 px is
+everybody's now), and every scroll a script makes with a behavior asks panelScrollBehavior(), the one place that knows
+whether the system asked for less motion (at least 6). It reads the rules, not the screen: touch-motion-browser-test.js
+measures them. On 14/12/2026 only the 50 buttons given touch-target by hand had 44 px, nothing but the SSL page's cards
+listened to less motion, and six scrolls were smooth for everyone. Falsified with the code before: 5 FAILED.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.TouchAndMotionTest
 
 **I18nTest** — the interface's languages (I18n) and the pages' frame (Layout). The panel's languages
 are the files in lang/, each named with its ISO 639-1 code. Italian and English are complete, with
