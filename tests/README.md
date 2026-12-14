@@ -668,6 +668,17 @@ the paths in the panel's settings database are put back exactly and compared, wh
 before 14/12/2026: 8 failed. Planted one at a time (the key sent again, the page asking for the key, the server
 wanting it, escapeHtml back on Home, the key written 644): each red.
 
+`webmail-sso-browser-test.js` (Playwright and Node, VM): «Open webmail» signs in once per token. The token travels in
+the address, so it stays in the browser's history and in nginx's log: until 14/12/2026 it signed in as many times as it
+was opened in its 60 seconds, and any `_sso=`, even made up, signed out whoever was in the webmail before the token was
+read. The SSO plugin now keeps a file named after the token's random IV in Roundcube's temp_dir, made with `fopen`'s
+"x" (atomic), and refuses the token the second time; it signs out the user in the webmail only for a valid token; files
+older than two minutes go. A mailbox of this run: a token opened in a browser signs in and leaves its file (and a file
+of ten minutes ago goes); the same token in another browser gets the sign-in form; a made-up or used token where the
+webmail is signed in leaves it signed in; one token opened by two browsers at the same moment signs in one of them; a
+token after 60 seconds gets the form. On the jar before: 4 failed. Planted one at a time (no single use, "c" in place
+of "x", the sign out before the token is read, no removal of old files): each red.
+
 **BlacklistRetryTest** (VM, root, local_unbound as the resolver) — a blacklist that does not answer is asked a second
 time, whatever language the panel speaks. The second try was decided by the word "timeout" in the result's message, a
 translated text (both of today's languages say it; a language that does not would have lost the second try without a

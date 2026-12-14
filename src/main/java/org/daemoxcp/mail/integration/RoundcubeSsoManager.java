@@ -24,7 +24,10 @@ import java.util.*;
  * Security:
  * - the token is encrypted with AES-256-GCM, with a key that only root and the group Roundcube's PHP runs with read
  *   (the panel's file and the plugin's configuration);
- * - it holds the address, Dovecot's master password and its time: the plugin refuses it after 60 seconds.
+ * - it holds the address, Dovecot's master password and its time: the plugin refuses it after 60 seconds, and the
+ *   second time (since 14/12/2026: it travels in the address, so it stays in the browser's history and in nginx's
+ *   log); the master password logs in only from the machine itself (DovecotMasterUser.LOCAL_ONLY);
+ * - a token that is not valid changes nothing: until 14/12/2026 any "_sso=" signed the webmail's user out.
  * Until 14/12/2026 this comment said 30 seconds, single use and bound to the address that asked for it: it was none
  * of them.
  */
@@ -381,14 +384,14 @@ class daemoxcp_mail_sso extends rcube_plugin
         $token = rcube_utils::get_input_value('_sso', rcube_utils::INPUT_GET);
 
         if ($token) {
-            // Force logout if already logged in (SSO switch user)
-            if ($rcmail->user->ID) {
-                $rcmail->kill_session();
-            }
-
             $validation = $this->validate_token($token);
 
             if ($validation['valid']) {
+                // Another mailbox signed in in this browser: out, then in as the token says. Only for a valid token:
+                // until 14/12/2026 any link with "_sso=" signed out whoever opened it.
+                if ($rcmail->user->ID) {
+                    $rcmail->kill_session();
+                }
                 // Store credentials for authenticate hook
                 $this->sso_user = $validation['email'];
                 $this->sso_pass = $validation['password'];
@@ -425,6 +428,32 @@ class daemoxcp_mail_sso extends rcube_plugin
             $args['valid'] = true;
         }
         return $args;
+    }
+
+    /**
+     * True the first time a token (its random IV, 12 bytes) is seen, false afterwards: a file named after it, made
+     * with "x" (O_CREAT|O_EXCL, atomic even with two requests at once) in Roundcube's temp_dir, a folder of
+     * Roundcube's own. Files older than two minutes are of no use (the token lasts 60 seconds) and go.
+     */
+    private function first_use($iv)
+    {
+        $dir = rtrim((string) rcmail::get_instance()->config->get('temp_dir'), '/');
+        if (!is_dir($dir)) {
+            error_log('daemoxcp_mail_sso: no temp_dir to remember the used tokens');
+            return false;
+        }
+        $now = time();
+        foreach ((array) glob($dir . '/daemoxcp-sso-*') as $old) {
+            if (is_file($old) && $now - (int) @filemtime($old) > 120) {
+                @unlink($old);
+            }
+        }
+        $f = @fopen($dir . '/daemoxcp-sso-' . bin2hex($iv), 'x');
+        if ($f === false) {
+            return false;
+        }
+        fclose($f);
+        return true;
     }
 
     private function validate_token($token)
@@ -488,6 +517,12 @@ class daemoxcp_mail_sso extends rcube_plugin
             if (time() - intval($data['timestamp']) > 60) {
                 error_log('daemoxcp_mail_sso: Token expired');
                 return array('valid' => false, 'error' => 'Token expired');
+            }
+
+            // Once only: the token is in the address, so in the browser's history and in the web server's log
+            if (!$this->first_use($iv)) {
+                error_log('daemoxcp_mail_sso: Token already used');
+                return array('valid' => false, 'error' => 'Token already used');
             }
 
             $email = $data['email'];
