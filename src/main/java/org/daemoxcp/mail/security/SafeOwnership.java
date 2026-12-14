@@ -40,12 +40,17 @@ public final class SafeOwnership {
      * The script fragment that gives dir and its content to owner:group: only folders and files with a single name, on the
      * same file system, never through a link (find does not follow them). Files with several names that are not its own are
      * counted and reported. dir, owner and group are panel names, never values that came from outside.
+     *
+     * <p>chown runs from inside each folder (-execdir: find has entered it and checked it is the folder it listed), on
+     * the bare name and with -h. With -exec it got the whole paths, at the end, and the folder's new owner could swap a
+     * folder on the way for a link to /etc between find's listing and chown: chown went through the link and gave
+     * /etc's files away (measured on the VM on 2026-12-14, with the swap made just before chown).
      */
     public static String shell(String dir, String owner, String group) {
         check(dir, owner, group);
         String target = owner + ":" + group;
         return "find '" + dir + "' -xdev \\( -type d -o \\( -type f -links 1 \\) \\) ! \\( -user " + owner + " -group "
-                + group + " \\) -exec chown " + target + " {} + 2>/dev/null\n"
+                + group + " \\) -execdir chown -h " + target + " -- {} + 2>/dev/null\n"
              + "SAFE_OWNERSHIP_LEFT=$(find '" + dir + "' -xdev ! -type d ! -type l -links +1 ! -user " + owner
                 + " 2>/dev/null | wc -l | tr -d ' ')\n"
              + "[ \"$SAFE_OWNERSHIP_LEFT\" = 0 ] || echo \"WARNING: $SAFE_OWNERSHIP_LEFT file(s) in " + dir

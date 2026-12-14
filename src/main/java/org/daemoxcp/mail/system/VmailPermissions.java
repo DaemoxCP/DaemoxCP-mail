@@ -29,9 +29,15 @@ public final class VmailPermissions {
 
     static Path root = Path.of("/var/vmail");
 
-    /** The shell snippet that does the same, for the scripts that create the mailbox folders. */
+    /**
+     * The shell snippet that does the same, for the scripts that create the mailbox folders. Run BY vmail, like the
+     * chmod at boot: only vmail's own files are changed, and vmail can do that itself. Root followed a link vmail had
+     * put among its files ("-user vmail" is the link's owner, chmod changes where it points), and took group and other
+     * permissions away from any file of the system: measured on the VM on 2026-12-14 with a test file.
+     */
     public static final String SHELL =
-            "find /var/vmail -mindepth 1 -user vmail -perm +077 -exec chmod go-rwx {} + 2>/dev/null || true\n";
+            "env -i /usr/sbin/chroot -u vmail -g vmail -G vmail / /usr/bin/find /var/vmail -mindepth 1 -user vmail ! -type l"
+            + " -perm +077 -exec /bin/chmod go-rwx {} + 2>/dev/null || true\n";
 
     private VmailPermissions() {}
 
@@ -43,12 +49,14 @@ public final class VmailPermissions {
     public static void ensureAtBoot() {
         try {
             if (!Files.isDirectory(root) || Shell.run(Duration.ofSeconds(10), "id", "-u", "vmail").exitCode() != 0) return;
-            int open = count("-user vmail -perm +077");
+            int open = count("-user vmail ! -type l -perm +077");
             if (open <= 0) return;
             int dirs = count("-user vmail -type d -perm +077");
-            Shell.Result r = Shell.runShell(Duration.ofSeconds(600),
-                    "find " + root + " -mindepth 1 -user vmail -perm +077 -exec chmod go-rwx {} +");
-            int left = count("-user vmail -perm +077");
+            // As vmail (SHELL says why), with its environment and nothing of the panel's.
+            Shell.Result r = Shell.run(Duration.ofSeconds(600), org.daemoxcp.mail.security.RunAs.line("vmail", "vmail",
+                    "/usr/bin/find", root.toString(), "-mindepth", "1", "-user", "vmail", "!", "-type", "l", "-perm", "+077",
+                    "-exec", "/bin/chmod", "go-rwx", "{}", "+"));
+            int left = count("-user vmail ! -type l -perm +077");
             int foreign = count("! -user vmail");
             String unreadable = unreadableByVmail();
             if (left != 0 || unreadable != null) {
