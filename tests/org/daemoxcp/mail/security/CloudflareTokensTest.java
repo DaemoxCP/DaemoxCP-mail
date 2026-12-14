@@ -98,7 +98,13 @@ public class CloudflareTokensTest {
                 r.outcome() == CloudflareTokens.Outcome.PARTIAL && "changed-by-the-administrator-meanwhile0".equals(changed.rows.get(7)));
 
         System.out.println("\n== 3. The panel's own code");
-        String db = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/database/MailDatabase.java"));
+        // The database package as one text: since 14/12/2026 the accounts are in CloudflareAccountStore and the
+        // migration of the legacy token in MailSchema (both were in MailDatabase).
+        StringBuilder all = new StringBuilder();
+        try (var files = Files.list(Path.of("src/main/java/org/daemoxcp/mail/database"))) {
+            for (Path f : files.filter(f -> f.toString().endsWith(".java")).sorted().toList()) all.append(Files.readString(f)).append('\n');
+        }
+        String db = all.toString();
         check("a new account: sealed", db.contains("stmt.setString(3, org.daemoxcp.mail.security.CloudflareTokens.seal(apiToken));"));
         check("a new token: sealed", db.contains("stmt.setString(1, org.daemoxcp.mail.security.CloudflareTokens.seal(newToken));"));
         check("the legacy token: sealed", db.contains("ins.setString(2, org.daemoxcp.mail.security.CloudflareTokens.seal(legacyToken));"));
