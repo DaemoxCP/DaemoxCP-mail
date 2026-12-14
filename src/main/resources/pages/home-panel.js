@@ -155,7 +155,7 @@
         }
 
         function panelInfoCopyButton(which, label) {
-            const b = panelInfoEl('button', 'btn btn-sm btn-link py-0 px-1 align-baseline touch-target');
+            const b = panelInfoEl('button', 'btn btn-sm btn-link py-0 px-1 align-baseline');
             b.type = 'button';
             b.setAttribute('aria-label', label);
             b.title = label;

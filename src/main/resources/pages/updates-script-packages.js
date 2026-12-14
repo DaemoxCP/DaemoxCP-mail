@@ -78,7 +78,7 @@ function pkRender(r) {
     if (s.stackUnlocked > 0) {
         h += '<div class="alert alert-warning py-2 small d-flex flex-wrap align-items-center gap-2"><span><i class="fas fa-lock-open me-1" aria-hidden="true"></i>'
            + escHtml(tn('pkgs.stackUnlocked', s.stackUnlocked)) + '</span>'
-           + '<button type="button" class="btn btn-sm btn-success touch-target" data-on-click="updLockAll(true)"><i class="fas fa-lock me-1" aria-hidden="true"></i>' + escHtml(t('pkgs.bulk.lockAll')) + '</button></div>';
+           + '<button type="button" class="btn btn-sm btn-success" data-on-click="updLockAll(true)"><i class="fas fa-lock me-1" aria-hidden="true"></i>' + escHtml(t('pkgs.bulk.lockAll')) + '</button></div>';
     }
     h += '<div class="table-responsive"><table class="table table-cards table-sm align-middle mb-2 pk-table"><caption class="visually-hidden">' + escHtml(t('pkgs.tablePackages')) + '</caption><thead><tr>'
        + '<th scope="col">' + escHtml(t('pkgs.colPackage')) + '</th><th scope="col">' + escHtml(t('pkgs.colInstalled')) + '</th><th scope="col">' + escHtml(t('pkgs.colAvailable')) + '</th>'
@@ -95,7 +95,7 @@ function pkRender(r) {
         } else if (p.update && !p.canUpdate) {
             actionItems += '<span class="badge bg-secondary me-1 mb-1">' + escHtml(t('pkgs.heldBack')) + '</span>';
         }
-        actionItems += '<button type="button" class="btn btn-sm btn-outline-secondary touch-target mb-1 text-nowrap" data-pkg="' + escHtml(p.name) + '" data-lock="' + (p.locked ? '0' : '1') + '" data-on-click="pkLock(this.dataset.pkg, this.dataset.lock === \'1\')">'
+        actionItems += '<button type="button" class="btn btn-sm btn-outline-secondary mb-1 text-nowrap" data-pkg="' + escHtml(p.name) + '" data-lock="' + (p.locked ? '0' : '1') + '" data-on-click="pkLock(this.dataset.pkg, this.dataset.lock === \'1\')">'
                 + '<i class="fas ' + (p.locked ? 'fa-lock-open' : 'fa-lock') + ' me-1" aria-hidden="true"></i>' + escHtml(p.locked ? t('pkgs.unlock') : t('pkgs.lock')) + '</button>';
         h += '<tr class="upd-cell' + (p.vuln ? ' table-danger' : '') + '">'
            + '<td data-label="' + escHtml(t('pkgs.colPackage')) + '"><code>' + escHtml(p.name) + '</code>'
@@ -106,7 +106,7 @@ function pkRender(r) {
                 + (p.majorJump ? ' <span class="badge bg-danger">' + escHtml(t('pkgs.majorJump')) + '</span>' : '')
                 : '<span class="text-muted">' + escHtml(t('pkgs.upToDate')) + '</span>') + '</td>'
            + '<td data-label="' + escHtml(t('pkgs.colSecurity')) + '">' + pkVulnBadge(p.vuln)
-           + (detailInfo ? ' <button type="button" class="btn btn-link btn-sm touch-target p-0 ms-1 align-baseline" aria-expanded="false" aria-controls="pk-det-' + i + '" data-on-click="pkDetail(this, ' + i + ')">' + escHtml(t('pkgs.details')) + '</button>' : '') + '</td>'
+           + (detailInfo ? ' <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" aria-expanded="false" aria-controls="pk-det-' + i + '" data-on-click="pkDetail(this, ' + i + ')">' + escHtml(t('pkgs.details')) + '</button>' : '') + '</td>'
            + '<td data-label="' + escHtml(t('pkgs.colLock')) + '"><span class="badge ' + (p.locked ? 'bg-success' : 'bg-warning text-dark') + '"><i class="fas '
            + (p.locked ? 'fa-lock' : 'fa-lock-open') + ' me-1" aria-hidden="true"></i>' + escHtml(p.locked ? t('pkgs.locked') : t('pkgs.unlocked')) + '</span></td>'
            + '<td class="text-end">' + actionItems + '</td></tr>';

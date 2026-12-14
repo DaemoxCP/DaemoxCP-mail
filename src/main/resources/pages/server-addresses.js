@@ -167,7 +167,7 @@
         }
 
         function addrButton(label, action, danger) {
-            const b = addrEl('button', 'btn btn-sm touch-target ' + (danger ? 'btn-danger' : 'btn-primary'), label);
+            const b = addrEl('button', 'btn btn-sm ' + (danger ? 'btn-danger' : 'btn-primary'), label);
             b.type = 'button';
             b.setAttribute('data-on-click', action);
             return b;
@@ -195,7 +195,7 @@
         function addrCopyRow(label, value) {
             const row = addrEl('div', 'd-flex flex-wrap align-items-center gap-2 mb-2');
             const code = addrEl('code', 'text-break', value);
-            const b = addrEl('button', 'btn btn-outline-secondary btn-sm touch-target', t('addr.copy'));
+            const b = addrEl('button', 'btn btn-outline-secondary btn-sm', t('addr.copy'));
             b.type = 'button';
             b.dataset.copy = value;
             b.setAttribute('aria-label', t('addr.copy') + ': ' + label);

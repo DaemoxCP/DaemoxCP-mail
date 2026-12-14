@@ -78,8 +78,8 @@ function panelRebootRefresh() {
         alert.append(icon, text);
         if (box.getAttribute('data-can-reboot') === 'true') {
             alert.append(r.scheduled
-                ? panelRebootButton('btn btn-sm btn-outline-dark touch-target', 'fa-ban', t('rb.cancel'), 'panelRebootCancel()')
-                : panelRebootButton('btn btn-sm btn-warning touch-target', 'fa-rotate-right', t('rb.open'), 'panelRebootOpen()'));
+                ? panelRebootButton('btn btn-sm btn-outline-dark', 'fa-ban', t('rb.cancel'), 'panelRebootCancel()')
+                : panelRebootButton('btn btn-sm btn-warning', 'fa-rotate-right', t('rb.open'), 'panelRebootOpen()'));
         } else {
             alert.append(panelRebootEl('span', 'small', t('rb.askSuperadmin')));
         }
@@ -166,7 +166,7 @@ function panelRebootGo() {
         panelReboot.sawDown = false;
         window.panelRebootPending = true;
         body.replaceChildren(panelRebootEl('p', 'fw-semibold', t('rb.at', { time: panelRebootTime(panelReboot.at) })),
-            panelRebootButton('btn btn-outline-secondary touch-target', 'fa-ban', t('rb.cancel'), 'panelRebootCancel()'));
+            panelRebootButton('btn btn-outline-secondary', 'fa-ban', t('rb.cancel'), 'panelRebootCancel()'));
         go.hidden = true;
         document.getElementById('panelRebootWhen').hidden = true;
         panelRebootKeepFocus();
@@ -235,7 +235,7 @@ function panelAsk(options) {
     body.replaceChildren();
     String(options.text || '').split('\n').forEach(function (line) { if (line.trim()) body.append(panelRebootEl('p', '', line)); });
     var go = document.getElementById('panelAskGo');
-    go.className = 'btn touch-target ' + (options.danger ? 'btn-danger' : 'btn-primary');
+    go.className = 'btn ' + (options.danger ? 'btn-danger' : 'btn-primary');
     go.textContent = options.confirm || t('common.confirm');
     return new Promise(function (resolve) {
         var answered = false;
@@ -249,6 +249,12 @@ function panelAsk(options) {
 // red when something is removed. Returns a promise, like panelAsk.
 function panelConfirm(text, danger) {
     return panelAsk({ title: t('gd.confirmTitle'), text: text, confirm: t(danger ? 'gd.confirmDanger' : 'gd.confirmGo'), danger: !!danger });
+}
+
+// How a script scrolls the page: smoothly, unless the system asks for less motion (r9; the styles' own rule is in
+// touch-and-motion.css). el.scrollIntoView({ block: 'start', behavior: panelScrollBehavior() }).
+function panelScrollBehavior() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
 
 // A panel notice, instead of alert() (finding 198): it does not stop the page, screen readers read it (role

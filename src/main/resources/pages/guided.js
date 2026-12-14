@@ -49,7 +49,7 @@
             }
             h += (o.extra || '') + (r.plan ? updPlanHtml(r.plan, r.signature) : '');
             if (o.note) h += '<div class="alert alert-info py-2">' + escHtml(o.note) + '</div>';
-            h += '<button type="button" class="btn btn-primary touch-target" data-on-click="' + o.go.action + '">'
+            h += '<button type="button" class="btn btn-primary" data-on-click="' + o.go.action + '">'
                + '<i class="fas fa-play me-1" aria-hidden="true"></i>' + escHtml(o.go.label) + '</button>';
             return h + gdAllChecks(checks);
         }

@@ -258,7 +258,7 @@
             document.getElementById('cfCancelEditBtn').style.display = '';
             document.getElementById('cfTokenHint').style.display = '';
             document.getElementById('cfTestResult').innerHTML = '';
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior: panelScrollBehavior() });
         }
 
         function cfResetForm() {
