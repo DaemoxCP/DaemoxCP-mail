@@ -156,7 +156,11 @@ public final class RoundcubeDiagnostics {
                    : base + "/" + css;
         // The link is the webmail's page's, written by Roundcube's PHP (its skins, its plugins): it reaches curl as an
         // argument of its own. Before, it went between single quotes in a text run by sh as root, and a quote in the
-        // link (a.css'$(id)') ended them. It starts with https:// here, so curl cannot take it for an option.
+        // link (a.css'$(id)') ended them. Only the webmail's own address is asked for: root does not fetch, and show the
+        // headers of, whatever address the page names. So the link starts with https:// and curl cannot take it for an
+        // option.
+        if (!url.startsWith(base + "/"))
+            return r.put("url", url).put("error", I18n.tr("server.um.testCssAsset.2", java.util.Map.of("url", url)));
         String resolve = name + ":" + port + ":127.0.0.1";
         String out = Shell.run(Duration.ofSeconds(60), "curl", "-sk", "-m", "20", "-o", "/dev/null",
                 "-w", "%{http_code} %{content_type}", "--resolve", resolve, url).output().trim();
