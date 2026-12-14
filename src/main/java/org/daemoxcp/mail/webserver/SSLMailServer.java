@@ -392,7 +392,7 @@ public class SSLMailServer {
         context("/api/unbound_health", Access.api(SECURITY_VIEW, SECURITY_MANAGE, Access.actions(SECURITY_VIEW, "test_query")), unboundHandlers::handleApiUnboundHealth);
         context("/api/blacklist_check", Access.api(SECURITY_VIEW), filterHandlers::handleApiBlacklistCheck);
         context("/api/firewall", Access.api(SECURITY_VIEW, SECURITY_MANAGE), filterHandlers::handleApiFirewall);
-        context("/api/rspamd", Access.api(SECURITY_VIEW, SECURITY_MANAGE).reading("quarantine", "stats", "scan"), filterHandlers::handleApiRspamd);
+        context("/api/rspamd", Access.api(SECURITY_VIEW, SECURITY_MANAGE).reading("stats", "scan"), filterHandlers::handleApiRspamd);
 
         // ---------- Sistema ----------
         context("/updates", Access.page(SYSTEM_VIEW), this::handleProtectedPage);
@@ -2006,13 +2006,18 @@ public class SSLMailServer {
                 redirect(exchange, "/index");
                 return;
             }
+            // The page is one of the routes declared as pages, never a name taken from the request: the server hands
+            // "/home/../../x" to the route "/home" (the longest prefix), and before the path's own text became the file
+            // name, ".." included, so any .html file the panel could read was shown to a signed-in administrator.
+            Access route = routes.get(path);
+            if (!path.equals("/") && (route == null || route.kind() != Access.Kind.PAGE)) {
+                sendHtml(exchange, 404, pageNotFound());
+                return;
+            }
             String pageName = path.equals("/") ? "home" : path.substring(1);
             String csrfToken = getCsrfToken(exchange);
 
             String html = readHtmlFile(pageName + ".html");
-            if (html == null) {
-                html = readHtmlFile("home.html");
-            }
             // The theme chosen by the admin, inside the page: the <head> applies it before the first
             // paint, instead of finding it out later with /api/theme (that was the white flash).
             html = withTheme(exchange, html);
@@ -2402,6 +2407,10 @@ public class SSLMailServer {
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Could not read HTML file: " + filename, e);
         }
+        return pageNotFound();
+    }
+
+    private static String pageNotFound() {
         return "<html><body><h1>" + I18n.escapeHtml(I18n.tr("server.pageNotFound")) + "</h1></body></html>";
     }
 
@@ -2448,10 +2457,14 @@ public class SSLMailServer {
     }
 
     private void sendHtml(HttpExchange exchange, String html) throws IOException {
+        sendHtml(exchange, 200, html);
+    }
+
+    private void sendHtml(HttpExchange exchange, int status, String html) throws IOException {
         byte[] bytes = html.getBytes(StandardCharsets.UTF_8);
         addSecurityHeaders(exchange);
         exchange.getResponseHeaders().add("Content-Type", "text/html; charset=UTF-8");
-        exchange.sendResponseHeaders(200, bytes.length);
+        exchange.sendResponseHeaders(status, bytes.length);
         try (OutputStream os = exchange.getResponseBody()) {
             os.write(bytes);
         }

@@ -423,20 +423,6 @@ final class FilterHandlers {
                             response.put("success", false);
                             response.put("error", I18n.tr("server.stats.rspamdUnreachable"));
                         }
-                    } else if ("quarantine".equals(action)) {
-                        JSONArray messages = new JSONArray();
-                        for (RspamdManager.QuarantinedMessage msg : server.rspamdManager.getQuarantinedMessages(100)) {
-                            JSONObject m = new JSONObject();
-                            m.put("id", msg.id);
-                            m.put("from", msg.from);
-                            m.put("to", msg.to);
-                            m.put("subject", msg.subject);
-                            m.put("score", msg.score);
-                            m.put("timestamp", msg.timestamp);
-                            messages.put(m);
-                        }
-                        response.put("success", true);
-                        response.put("messages", messages);
                     } else {
                         response.put("success", true);
                         response.put("running", server.rspamdManager.isRunning());
@@ -471,16 +457,6 @@ final class FilterHandlers {
                             if (result.success) {
                                 Main.mailDatabase.logRspamdTraining("manual", "ham", adminId);
                             }
-                        }
-                        case "release" -> {
-                            String messageId = req.optString("message_id", "");
-                            boolean released = server.rspamdManager.releaseFromQuarantine(messageId);
-                            response.put("success", released);
-                        }
-                        case "delete_quarantine" -> {
-                            String messageId = req.optString("message_id", "");
-                            boolean deleted = server.rspamdManager.deleteFromQuarantine(messageId);
-                            response.put("success", deleted);
                         }
                         case "scan" -> {
                             String content = req.optString("content", "");
