@@ -206,10 +206,11 @@ body { display: flex; flex-direction: column; min-height: 100vh; background-colo
     .table-cards td:empty, .table-cards tbody th:empty { display: none; }
 }
 /*
- * Password field (passwordField): on a phone, next to the three buttons, a password of
- * 20 characters must be fully visible.
+ * Password field (passwordField): on a phone, next to the three buttons, the narrower padding leaves room for the
+ * password. Its text stays 16 px (touch-and-motion.css): with 14 px iOS zooms the page in when the field takes the
+ * focus; a password longer than the field scrolls inside it.
  */
-@media (max-width: 575.98px) { .password-field { font-size: .875rem; padding-left: .5rem; padding-right: .5rem; } }
+@media (max-width: 575.98px) { .password-field { padding-left: .5rem; padding-right: .5rem; } }
 /* The roles, with the same color everywhere: top bar, Administrators page. */
 .role-badge { color: #fff; font-weight: 500; }
 .role-badge.superadmin { background-color: #dc3545; }

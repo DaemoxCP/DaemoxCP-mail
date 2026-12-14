@@ -21,7 +21,7 @@
                 let html = '';
                 list.forEach(m => {
                     html += '<tr>';
-                    html += '<td><input type="checkbox" class="form-check-input bulk-rotate-chk" value="' + m.id + '" data-on-change="updateBulkRotateCount()" aria-label="' + escHtml(m.email) + '"></td>';
+                    html += '<td><label class="check-cell"><input type="checkbox" class="form-check-input bulk-rotate-chk" value="' + m.id + '" data-on-change="updateBulkRotateCount()" aria-label="' + escHtml(m.email) + '"></label></td>';
                     html += '<td><code>' + escHtml(m.email) + '</code></td>';
                     html += '<td>' + escHtml(m.name || '') + '</td>';
                     // Vault status: NOT available on the /api/mailboxes list, we show a placeholder
