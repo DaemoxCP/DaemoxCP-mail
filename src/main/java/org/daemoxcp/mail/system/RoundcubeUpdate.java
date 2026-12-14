@@ -420,6 +420,9 @@ public final class RoundcubeUpdate {
         if (!d.optBoolean("ok"))
             return new JSONObject().put("ok", false)
                     .put("error", I18n.tr("server.um.x.credsUnreadable", java.util.Map.of("reason", String.valueOf(d.optString("error", I18n.tr("server.um.x.reasonUnknown"))))));
+        // The same check as the real copy's (rcDump): user, database and host go into mysqldump's command text
+        String refused = dsnRefusal(d);
+        if (refused != null) return new JSONObject().put("ok", false).put("error", refused);
         if (!UpdateManager.ok("which mysqldump >/dev/null 2>&1", 20))
             return new JSONObject().put("ok", false)
                     .put("error", I18n.tr("server.um.testCopy.1"));
@@ -443,17 +446,28 @@ public final class RoundcubeUpdate {
         }
     }
 
+    /**
+     * Why the webmail's database user, database and host from config.inc.php cannot go into mysqldump's command text,
+     * or null when they can: plain names only. The test copy (testCopy) did not ask before 14/12/2026, the real copy
+     * (rcDump) did.
+     */
+    static String dsnRefusal(JSONObject d) {
+        String u = d.optString("user"), db = d.optString("db");
+        String h = d.optString("host");
+        String host = h.contains(":") ? h.substring(0, h.indexOf(':')) : h;
+        if (!u.matches("[A-Za-z0-9_]{1,64}") || !db.matches("[A-Za-z0-9_]{1,64}")
+                || !host.matches("[A-Za-z0-9._-]{1,128}"))
+            return I18n.tr("server.um.rcDump.1", java.util.Map.of("u", String.valueOf(u), "host", String.valueOf(host), "db", String.valueOf(db)));
+        return null;
+    }
+
     private static JSONObject rcDump(String destination) {
         JSONObject r = new JSONObject().put("ok", false);
         JSONObject d = dsnRoundcube();
         if (!d.optBoolean("ok"))
             return r.put("error", I18n.tr("server.um.x.rcCredsUnreadable", java.util.Map.of("reason", String.valueOf(d.optString("error", I18n.tr("server.um.x.reasonUnknown"))))));
-        String u = d.getString("user"), db = d.getString("db");
-        String h = d.getString("host");
-        String host = h.contains(":") ? h.substring(0, h.indexOf(':')) : h;
-        if (!u.matches("[A-Za-z0-9_]{1,64}") || !db.matches("[A-Za-z0-9_]{1,64}")
-                || !host.matches("[A-Za-z0-9._-]{1,128}"))
-            return r.put("error", I18n.tr("server.um.rcDump.1", java.util.Map.of("u", String.valueOf(u), "host", String.valueOf(host), "db", String.valueOf(db))));
+        String refused = dsnRefusal(d);
+        if (refused != null) return r.put("error", refused);
         if (!UpdateManager.ok("which mysqldump >/dev/null 2>&1", 20))
             return r.put("error", I18n.tr("server.um.testCopy.1"));
 

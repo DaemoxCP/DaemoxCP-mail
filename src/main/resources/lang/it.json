@@ -4232,6 +4232,7 @@
   "server.um.packagePreflight.8": "Versione di MySQL richiesta",
   "server.um.packagePreflight.9": "Nessuna vulnerabilità nota registrata per questo pacchetto.",
   "server.um.testCssAsset.1": "nella pagina non c'è nessun link a un .css",
+  "server.um.testCssAsset.2": "il foglio di stile della pagina è su un altro indirizzo ({url}): si chiede solo all'indirizzo della webmail",
   "server.um.testConfigOf.1": "chiavi presenti in Redis",
   "server.um.testCopy.1": "mysqldump non è installato o non è nel PATH del pannello",
   "server.um.testWebmailOrigin.1": "non trovo il blocco server della webmail",

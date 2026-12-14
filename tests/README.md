@@ -2174,6 +2174,25 @@ the refusals, the link put in `logs` (not followed), the second time, the drifts
 putting `logs` back to `www`, php84 copying `www.conf.default` again) and the three install
 scripts. It touches real owners and creates the `roundcube` user: **as root, on the VM**.
 
+**RoundcubeShellValuesTest** (VM: curl, keytool) — what the webmail gives the root part's commands. The stylesheet
+check of the Updates page (`RoundcubeDiagnostics.testCssAsset`) reads the webmail's page, written by Roundcube's PHP,
+and asks for its first stylesheet: a small HTTPS server of the test plays the webmail, with a certificate keytool makes
+for it. A stylesheet it serves gives "200 text/css"; a link to another address (or without https) is not asked for, and
+the answer names it: root does not fetch whatever address the page names; a link holding `';touch`, `$( )` or backticks
+is asked for as it is and runs nothing (on the sources before 14/12/2026 the three commands ran as root). Then the webmail's database user,
+database and host, which go into mysqldump's command text: plain names pass, a semicolon, `$( )`, a space or nothing
+do not (`RoundcubeUpdate.dsnRefusal`, asked by the real copy and now by the preflight's test copy too).
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.RoundcubeShellValuesTest
+
+**PythonReferenceNamesTest** (VM, root) — the Updates page's Python leftovers (`PythonTransition.interpreterReferences`)
+look with grep for the files that still run an old interpreter, in folders that others than root write (`/home`,
+Roundcube's temp folder). Four files of the test under `/home` run a made-up Python 3.99, named with a semicolon,
+`$( )`, backticks and a new line: no name's command runs, and each file is reported by its exact name, runnable or not.
+On the sources before 14/12/2026 the three commands ran as root and the new line made two names of one.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PythonReferenceNamesTest
+
 **AcmeUserTest** — acme.sh of earlier versions away from `/root/.acme.sh` (AcmeUser.migrate) in temporary
 folders, with fake pkg and cron and a fault for every step (the package that does not install, the cron that cannot be
 read, written, or is written and ignored, `/root/.acme.sh` that does not move): its line out of root's cron, the folder

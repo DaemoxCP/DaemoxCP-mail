@@ -4232,6 +4232,7 @@
   "server.um.packagePreflight.8": "Required MySQL version",
   "server.um.packagePreflight.9": "No known vulnerability recorded for this package.",
   "server.um.testCssAsset.1": "the page has no link to a .css",
+  "server.um.testCssAsset.2": "the page's stylesheet is on another address ({url}): only the webmail's own address is asked for",
   "server.um.testConfigOf.1": "keys present in Redis",
   "server.um.testCopy.1": "mysqldump is not installed or not in the panel's PATH",
   "server.um.testWebmailOrigin.1": "I cannot find the server block of the webmail",

@@ -217,8 +217,7 @@ public class WebDiagnostics {
             boolean watchNginx = false;
             boolean allRead = true;
             for (String name : names) {
-                RunResult lp = run("sh", "-c", "fail2ban-client get "
-                        + name.replace("\"", "") + " logpath 2>/dev/null");
+                RunResult lp = run("sh", "-c", "fail2ban-client get " + safe(name) + " logpath 2>/dev/null");
                 if (lp.code != 0) { allRead = false; continue; }
                 boolean onNginx = lp.output.contains("/nginx/") || lp.output.contains("nginx-");
                 if (onNginx) watchNginx = true;
