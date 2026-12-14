@@ -7,6 +7,7 @@ import java.util.*;
 import org.daemoxcp.mail.Main;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.integration.RoundcubeSsoManager;
+import org.daemoxcp.mail.security.ServiceFolderFile;
 import org.daemoxcp.mail.util.ErrorText;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -469,17 +470,14 @@ final class WebmailHandlers {
                             if (!chainContent.isEmpty()) {
                                 fullchainContent = certContent + "\n" + chainContent;
                                 // Also save chain separately for reference
-                                Files.writeString(Path.of(chainPath), chainContent);
+                                ServiceFolderFile.put(Path.of(chainPath), chainContent, "root", "wheel", "644", null);
                             }
 
-                            Files.writeString(Path.of(certPath), fullchainContent);
-                            Files.writeString(Path.of(keyPath), keyContent);
-
-                            // Secure permissions
-                            // TODO: migrate to Shell.run when touched
-                            new ProcessBuilder("chmod", "600", keyPath).start().waitFor();
-                            // TODO: migrate to Shell.run when touched
-                            new ProcessBuilder("chmod", "644", certPath).start().waitFor();
+                            // Each file put whole, with its owner and mode from the first byte (install -S). The key was
+                            // written with the panel's umask and closed to 600 afterwards: readable by everyone in between,
+                            // and half written while nginx could read it.
+                            ServiceFolderFile.put(Path.of(certPath), fullchainContent, "root", "wheel", "644", null);
+                            ServiceFolderFile.put(Path.of(keyPath), keyContent, "root", "wheel", "600", null);
 
                             String detail = I18n.tr("server.rcdomain.savedIn", Map.of("dir", sslDir + "/"));
                             if (!chainContent.isEmpty()) {
