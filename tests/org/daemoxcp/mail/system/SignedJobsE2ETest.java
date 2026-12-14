@@ -43,7 +43,8 @@ import java.util.TreeSet;
  * With -Doutside=<package> (a small one, not installed: tree) the real run also gets a change outside its plan,
  * a real package installed between the inventory photo and pkg, and must end in error naming it; with
  * -Doutside.when=before the same package goes in before the job, and those checks must fail.
- * The full log of each job goes to /var/tmp/signed-jobs-<mode>-<attempt>.log. The boot
+ * The full log of each job goes to a file of its own, /var/tmp/signed-jobs-<mode>-<attempt>.<random>.log (made new
+ * by the test: until 14/12/2026 a fixed name, and a link made there first had root write the log over any file). The boot
  * environments the jobs create as their way back stay: they are the way back of the run, and
  * the script removes them with "cleanup".
  */
@@ -224,7 +225,9 @@ public class SignedJobsE2ETest {
 
     static void save(String mode, String attempt, JSONObject job) throws Exception {
         if (job == null) return;
-        Files.writeString(Path.of("/var/tmp/signed-jobs-" + mode + "-" + attempt + ".log"), job.optString("consoleLog"));
+        Path jobLog = Files.createTempFile(Path.of("/var/tmp"), "signed-jobs-" + mode + "-" + attempt + ".", ".log");
+        Files.writeString(jobLog, job.optString("consoleLog"));
+        System.out.println("  the job's full log: " + jobLog);
     }
 
     /** Every installed package with its version: two equal strings, two equal machines. */

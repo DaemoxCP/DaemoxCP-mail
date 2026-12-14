@@ -24,7 +24,6 @@ const PORT = 26000 + Math.floor(Math.random() * 1000);
 const BASE = 'https://' + HOST + ':' + PORT;
 const V4 = REMOTE.split('@')[1];
 const STATE = '/usr/local/etc/daemoxcp-mail/firewall.json', GEO = '/var/db/daemoxcp-mail/geoip';
-const SAVED = '/var/tmp/geo-ipv6-test-firewall.json';
 let failures = 0, page = null;
 const PASSKEY = 'Geo ' + PORT;
 function check(what, ok) { console.log((ok ? '  OK     ' : '  FAILED ') + what); if (!ok) failures++; }
@@ -47,6 +46,9 @@ function reach(host, port) {
     const mine6 = execFileSync('ssh', SSH.concat(['-o', 'HostKeyAlias=' + V4, 'root@' + V6, "echo $SSH_CLIENT | cut -d' ' -f1"]), { encoding: 'utf8' }).trim();
     const net64 = mine6.split(':').slice(0, 4).join(':') + '::/64';
     const hadGeo = remote('test -d ' + GEO + ' && echo yes || echo no').trim() === 'yes';
+    // The firewall's state set aside in a folder of this run's own, made by mktemp: until 14/12/2026 a fixed name in
+    // /var/tmp, which anyone could make first and so choose the state put back at the end.
+    const SAVED_DIR = remote('mktemp -d /var/tmp/geo-ipv6-test.XXXXXX').trim(), SAVED = SAVED_DIR + '/firewall.json';
     remote('cp -p ' + STATE + ' ' + SAVED);
     const tunnel = spawn('ssh', SSH.concat(['-N', '-o', 'ExitOnForwardFailure=yes', '-L', PORT + ':127.0.0.1:2096', REMOTE]), { stdio: 'ignore' });
     let up = false;
@@ -157,7 +159,7 @@ function reach(host, port) {
         await browser.close();
         tunnel.kill();
         // The state file as it was, the panel restarted on it, the anchor empty as before, the folder the run made.
-        remote('cp -p ' + SAVED + ' ' + STATE + ' && rm -f ' + SAVED + ' && service daemoxcp_mail restart >/dev/null 2>&1 </dev/null; '
+        remote('cp -p ' + SAVED + ' ' + STATE + ' && rm -rf -- ' + SAVED_DIR + ' && service daemoxcp_mail restart >/dev/null 2>&1 </dev/null; '
             + 'pfctl -a panel-fw -F all >/dev/null 2>&1; ' + (hadGeo ? '' : 'rm -rf ' + GEO + '; ') + 'true');
         check('the anchor is empty again', remote('pfctl -a panel-fw -sr 2>/dev/null | wc -l').trim() === '0');
         check('SSH still answers', remote('echo alive').trim() === 'alive');

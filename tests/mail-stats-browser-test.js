@@ -57,7 +57,10 @@ except smtplib.SMTPResponseException as e:
 except smtplib.SMTPRecipientsRefused as e:
     c, t = list(e.recipients.values())[0]; print(c, t.decode())
 `;
-const HELPER_FILE = '/tmp/mail-stats-' + TOKEN + '.py';
+// The helpers in a folder of this run's own, made by mktemp: root never writes and runs a file whose name someone else
+// can make first (until 14/12/2026 /tmp/mail-stats-<time>.py, a name from the clock).
+const HELPERS = remote('mktemp -d /var/tmp/mail-stats.XXXXXX').trim();
+const HELPER_FILE = HELPERS + '/send.py';
 
 (async () => {
     const tunnel = spawn('ssh', SSH.concat(['-N', '-o', 'ExitOnForwardFailure=yes', '-L', PORT + ':127.0.0.1:2096', REMOTE]), { stdio: 'ignore' });
@@ -134,7 +137,7 @@ const HELPER_FILE = '/tmp/mail-stats-' + TOKEN + '.py';
             for (const id of made.mailboxes) await api('/api/mailboxes?id=' + id, 'DELETE', {});
             if (made.domain) await api('/api/domains?id=' + made.domain, 'DELETE', {});
             if (made.folder.includes(TOKEN)) remote('rm -rf -- "' + made.folder + '"');
-            remote('rm -f ' + HELPER_FILE);
+            remote('rm -rf -- ' + HELPERS);
             const left = ((await api('/api/mailboxes', 'GET')).mailboxes || []).filter(b => b.email.includes(TOKEN));
             const leftDomains = ((await api('/api/domains', 'GET')).domains || []).filter(d => d.domain.includes(TOKEN));
             check('mailboxes, domain and mail folder of this run removed', left.length === 0 && leftDomains.length === 0

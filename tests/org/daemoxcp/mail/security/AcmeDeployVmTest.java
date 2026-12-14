@@ -42,9 +42,10 @@ public class AcmeDeployVmTest {
         }
         I18n.setCurrent("en");
         Path ssl = Path.of("/usr/local/etc/ssl/mail"), conf = Path.of("/usr/local/etc/dovecot/conf.d/10-ssl.conf");
-        Path work = Path.of("/var/tmp/acme-deploy-test"), saved = work.resolve("saved"), acme = work.resolve("acme");
+        // The certificates of now set aside in a folder made for this run (0700, a name nobody knows): until 14/12/2026
+        // the fixed /var/tmp/acme-deploy-test, which anyone could make first and read the private key in.
+        Path work = Files.createTempDirectory("acme-deploy-test."), saved = work.resolve("saved"), acme = work.resolve("acme");
         String host = Shell.run(T, "postconf", "-h", "myhostname").outputTrim();
-        Shell.run(T, "rm", "-rf", work.toString());
         Files.createDirectories(saved);
         Files.createDirectories(acme);
         for (String f : new String[]{"fullchain.pem", "privkey.pem", "ca.pem"})

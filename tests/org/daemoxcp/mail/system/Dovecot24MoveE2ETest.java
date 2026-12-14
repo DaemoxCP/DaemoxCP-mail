@@ -31,7 +31,8 @@ import org.daemoxcp.mail.util.Shell;
  *
  * It touches the system. Only on the test VM with Dovecot 2.3, as root, with -De2e.vm=yes, from the panel's folder:
  *   cd /home/panel && java -De2e.vm=yes -cp "<tests>:<panel jar>" org.daemoxcp.mail.system.Dovecot24MoveE2ETest
- * The job's log goes to /var/tmp/dovecot24-move-back.log; the boot environment the job makes stays (its way back).
+ * The job's log goes to a file of its own, /var/tmp/dovecot24-move-back.<random>.log (until 14/12/2026 a fixed name,
+ * which a link made first turned into any file); the boot environment the job makes stays (its way back).
  */
 public class Dovecot24MoveE2ETest {
 
@@ -70,7 +71,9 @@ public class Dovecot24MoveE2ETest {
         JSONObject job = waitJob(started.optString("jobId"));
         Dovecot24Move.dovecot24ProblemsForTest = null;
         String log = job == null ? "" : job.optString("consoleLog");
-        Files.writeString(Path.of("/var/tmp/dovecot24-move-back.log"), log);
+        Path logFile = Files.createTempFile(Path.of("/var/tmp"), "dovecot24-move-back.", ".log");
+        Files.writeString(logFile, log);
+        System.out.println("  the job's log: " + logFile);
         for (String l : log.split("\n"))
             if (l.matches(".*(\\[[0-9]/8\\]|  ok  |  NO  |Putting Dovecot|configuration is back|mail tests again|Protecting).*")) System.out.println("  | " + l);
         String error = job == null ? String.valueOf(started) : job.optString("errorMessage");

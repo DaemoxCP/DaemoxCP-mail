@@ -26,7 +26,9 @@ const HOST = process.env.HOST || '127.0.0.1';
 const BASE = 'https://' + HOST + ':2096';
 const OUT = process.argv[2];
 const VM = 'ssh -i ' + process.env.HOME + '/.ssh/freebsd_test_vm -o IdentitiesOnly=yes -o ConnectTimeout=10 root@192.168.1.20';
-const DIR = '/var/tmp/restart-lock-test';
+// The stand-in's folder, made by mktemp: root compiles and runs a program in it, so its name is never one someone else
+// can make first (until 14/12/2026 the fixed /var/tmp/restart-lock-test).
+const DIR = execSync(VM + " 'mktemp -d /var/tmp/restart-lock-test.XXXXXX'").toString().trim();
 let failed = 0;
 const check = (what, ok) => { console.log((ok ? '  OK     ' : '  FAILED ') + what); if (!ok) failed++; };
 const vm = cmd => execSync(VM + " '" + cmd + "'").toString().trim();
@@ -40,7 +42,7 @@ function standIn() {
 
 (async () => {
     if (standIn() !== null) { console.error('A shutdown process is already running on the VM: not starting.'); process.exit(2); }
-    vm('mkdir -p ' + DIR + ' && cd ' + DIR + ' && printf "#include <unistd.h>\\nint main(void){sleep(1800);return 0;}\\n" > fake.c'
+    vm('cd ' + DIR + ' && printf "#include <unistd.h>\\nint main(void){sleep(1800);return 0;}\\n" > fake.c'
         + ' && cc -o shutdown fake.c && daemon -f ' + DIR + '/shutdown -r +7 restart-lock-test');
     const browser = await chromium.launch({ headless: true, channel: 'chrome', args: HOST === '127.0.0.1' ? [] : ['--host-resolver-rules=MAP ' + HOST + ' 127.0.0.1'] });
     try {

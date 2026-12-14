@@ -71,7 +71,13 @@ public class PhpRoundcubeE2ETest {
             System.out.println("Turned on with -De2e.vm=yes, as root, on the VM: it changes PHP and Roundcube.");
             System.exit(0);
         }
-        String probe = System.getProperty("e2e.probe", "/var/tmp/mail-login-probe.sh");
+        // The webmail's login probe, which root runs: only a file root alone can have written (until 14/12/2026 the
+        // default was /var/tmp/mail-login-probe.sh, a name anyone could make first and so have root run their script).
+        String probe = System.getProperty("e2e.probe");
+        if (probe == null || !TestWork.rootsOwnFile(Path.of(probe))) {
+            System.out.println("NOT TRIED: it needs -De2e.probe=<a copy of tests/mail-login-probe.sh>, a file of root's that only root can write");
+            System.exit(2);
+        }
         Path ini = PhpHardening.PHP_INI, pool = PhpHardening.POOL, rot = PhpHardening.ROTATION, config = RoundcubeCipher.CONFIG;
         String iniBefore = Files.readString(ini), poolBefore = Files.readString(pool), configBefore = Files.readString(config);
         String rotBefore = Files.exists(rot) ? Files.readString(rot) : null;

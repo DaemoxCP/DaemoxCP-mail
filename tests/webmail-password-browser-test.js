@@ -44,10 +44,11 @@ except imaplib.IMAP4.error:
     print('refused')
 `;
 function imap(user, password) {
-    const f = '/tmp/imap-check-' + TOKEN + '.py';
-    remote('cat > ' + f, IMAP);
-    try { return remote('/usr/local/bin/python3.12 ' + f + ' ' + user, password).trim(); }
-    finally { remote('rm -f ' + f); }
+    // In a folder of its own, made by mktemp: root never writes and runs a file whose name someone else can make first
+    // (until 14/12/2026 /tmp/imap-check-<time>.py, a name from the clock).
+    const d = remote('mktemp -d /var/tmp/imap-check.XXXXXX').trim();
+    try { remote('cat > ' + d + '/check.py', IMAP); return remote('/usr/local/bin/python3.12 ' + d + '/check.py ' + user, password).trim(); }
+    finally { remote('rm -rf -- ' + d); }
 }
 
 (async () => {

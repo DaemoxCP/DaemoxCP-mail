@@ -100,8 +100,11 @@ except smtplib.SMTPDataError as e:
 except smtplib.SMTPRecipientsRefused as e:
     c, t = list(e.recipients.values())[0]; print(c, t.decode())
 `;
-const HELPER_FILE = '/tmp/sending-limits-' + TOKEN + '.py';
-const READER_FILE = '/tmp/sending-limits-read-' + TOKEN + '.py';
+// The helpers in a folder of this run's own, made by mktemp: root never writes and runs a file whose name someone else
+// can make first (until 14/12/2026 /tmp/sending-limits-<time>.py and -read-<time>.py, a name from the clock).
+const HELPERS = remote('mktemp -d /var/tmp/sending-limits.XXXXXX').trim();
+const HELPER_FILE = HELPERS + '/send.py';
+const READER_FILE = HELPERS + '/read.py';
 
 (async () => {
     let tunnel = spawn('ssh', SSH.concat(['-N', '-o', 'ExitOnForwardFailure=yes', '-L', PORT + ':127.0.0.1:2096', REMOTE]), { stdio: 'ignore' });
@@ -326,7 +329,7 @@ const READER_FILE = '/tmp/sending-limits-read-' + TOKEN + '.py';
             for (const id of made.mailboxes) await api('/api/mailboxes?id=' + id, 'DELETE', {});
             if (made.domain) await api('/api/domains?id=' + made.domain, 'DELETE', {});
             if (made.folder.includes(TOKEN)) remote('rm -rf -- "' + made.folder + '"');
-            remote('rm -f ' + HELPER_FILE + ' ' + READER_FILE + ' ' + SQL_FILE);
+            remote('rm -rf -- ' + HELPERS + '; rm -f ' + SQL_FILE);
             const left = ((await api('/api/mailboxes', 'GET')).mailboxes || []).filter(b => b.email.includes(TOKEN));
             const leftLimits = ((await api('/api/ratelimits', 'GET')).limits || []).filter(l => String(l.email).includes(TOKEN));
             check('limit, mailboxes, domain and mail folder of this run removed', left.length === 0 && leftLimits.length === 0

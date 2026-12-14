@@ -63,7 +63,10 @@ elif what == 'quotaroot':
     typ, data = m.getquotaroot('INBOX'); m.logout()
     print(' '.join(x.decode() if isinstance(x, bytes) else str(x) for x in sum(data, [])))
 `;
-const HELPER_FILE = '/tmp/quota-test-' + TOKEN + '.py';
+// The helpers in a folder of this run's own, made by mktemp: root never writes and runs a file whose name someone else
+// can make first (until 14/12/2026 /tmp/quota-test-<time>.py, a name from the clock).
+const HELPERS = remote('mktemp -d /var/tmp/quota-test.XXXXXX').trim();
+const HELPER_FILE = HELPERS + '/quota.py';
 const py = (args, input) => remote('/usr/local/bin/python3.12 ' + HELPER_FILE + ' ' + args, input).trim();
 const has = (mailbox, header, value) => remote('doveadm search -u ' + mailbox + ' mailbox INBOX header ' + header + ' "' + value + '" 2>/dev/null || true').trim() !== '';
 async function waitFor(fn, seconds) { for (let i = 0; i < seconds; i++) { if (fn()) return true; await sleep(1000); } return false; }
@@ -156,7 +159,7 @@ async function waitFor(fn, seconds) { for (let i = 0; i < seconds; i++) { if (fn
             for (const id of made.mailboxes) await api('/api/mailboxes?id=' + id, 'DELETE', {});
             if (made.domain) await api('/api/domains?id=' + made.domain, 'DELETE', {});
             if (made.folder.includes(TOKEN)) remote('rm -rf -- "' + made.folder + '"');
-            remote('rm -f ' + HELPER_FILE);
+            remote('rm -rf -- ' + HELPERS);
             const left = ((await api('/api/mailboxes', 'GET')).mailboxes || []).filter(b => b.email.includes(TOKEN));
             const leftDomains = ((await api('/api/domains', 'GET')).domains || []).filter(d => d.domain.includes(TOKEN));
             check('mailboxes, domain and mail folder of this run removed', left.length === 0 && leftDomains.length === 0

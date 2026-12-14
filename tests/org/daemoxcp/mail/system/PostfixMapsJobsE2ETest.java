@@ -54,7 +54,8 @@ public class PostfixMapsJobsE2ETest {
     static final String SHADOW = "/usr/local/lib/e2e-maps-shadow";
     static final String REPO = "mapsjobs";
     static final String REPO_CONF = "/usr/local/etc/pkg/repos/zzz-mapsjobs.conf";
-    static final Path WORK = Path.of("/var/tmp/maps-jobs-e2e");
+    /** The fake packages and their repositories: a folder made for this run (until 14/12/2026 /var/tmp/maps-jobs-e2e). */
+    static Path WORK;
     static final String FAKE = "fakeshadow";
     static final String SOURCE = "/usr/local/etc/postfix/e2e-jobs-transport";
     static final String CACHE = "/var/db/postfix/e2e-jobs-verify";
@@ -82,6 +83,7 @@ public class PostfixMapsJobsE2ETest {
         String transportOld = sh("postconf -h transport_maps").trim();
         String lmdbBefore = PostfixMaps.librarySignature().get("lmdb");
         removeFake();
+        WORK = Files.createTempDirectory("maps-jobs-e2e.");
         try {
             build();
             if (!Files.isDirectory(Path.of(REPO_CONF).getParent())) {
@@ -348,7 +350,7 @@ public class PostfixMapsJobsE2ETest {
         String script = """
                 set -eu
                 W=%s
-                rm -rf "$W"; mkdir -p "$W/v10" "$W/repo11" "$W/repo12" "$W/stage"
+                mkdir -p "$W/v10" "$W/repo11" "$W/repo12" "$W/stage"
                 mk() {
                     ver=$1; out=$2; withLib=$3
                     root="$W/stage/$ver"; plist="$W/stage/$ver.plist"
@@ -369,7 +371,6 @@ public class PostfixMapsJobsE2ETest {
                 pkg repo "$W/repo12" >/dev/null
                 echo BUILT
                 """.formatted(WORK, SHADOW, SHADOW, SHADOW);
-        Files.createDirectories(WORK.getParent());
         Path f = Files.createTempFile("maps-jobs-build", ".sh");
         Files.writeString(f, script);
         Shell.Result r = Shell.run(Duration.ofSeconds(300), "sh", f.toString());

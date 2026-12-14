@@ -29,13 +29,14 @@ import java.util.stream.Stream;
  *  - the DKIM signature, if the sender's domain has one;
  *  - the two parts, text and HTML, decoded.
  * It leaves a copy of every message in -Dpanelmail.copies=<folder>, to open it in a mail
- * program.
+ * program; without it, in a folder made for the run, which it names (until 14/12/2026 the fixed
+ * /var/tmp/panel-emails/copies, where a link made first sent root's writes to any file).
  *
  * The report goes out only from a chosen sender: the test saves the test mailbox as the sender in a database of its
  * own (panel_mail_e2e) on the suite's test MySQL, never the panel's, and drops it at the end.
  * It touches the system (it sends real mail), so it only runs with -De2e.vm=yes:
  *   java -De2e.vm=yes -Dpanelmail.to=alice@rehearsal.test -Dmysql.port=33062 -Dmysql.user=... -Dmysql.password=... \
- *        -Dpanelmail.maildir=/var/vmail/rehearsal.test/alice -Dpanelmail.copies=/var/tmp/panel-emails/copies \
+ *        -Dpanelmail.maildir=/var/vmail/rehearsal.test/alice \
  *        -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PanelMailE2ETest
  * The report gathers the real data (pkg, services, space): it takes a couple of minutes.
  */
@@ -55,8 +56,9 @@ public class PanelMailE2ETest {
             System.exit(2);
         }
         Path maildir = Path.of(System.getProperty("panelmail.maildir"));
-        Path copies = Path.of(System.getProperty("panelmail.copies", "/var/tmp/panel-emails/copies"));
-        Files.createDirectories(copies);
+        String chosen = System.getProperty("panelmail.copies");
+        Path copies = chosen != null ? Files.createDirectories(Path.of(chosen)) : Files.createTempDirectory("panel-emails.");
+        System.out.println("The copies of the messages: " + copies);
         // The report goes out only from a chosen sender (report_from), read from the panel's database: a database of
         // its own on the suite's test MySQL, never the panel's, with the test mailbox as the sender (a real mailbox, as
         // the panel asks). Without the test MySQL, said and skipped.

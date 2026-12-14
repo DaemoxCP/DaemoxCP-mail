@@ -2,8 +2,10 @@
 # The separated panel as a service, on the test machine.
 #
 # Run as root on the VM, with the panel installed as a service (rc.d daemoxcp_mail) from the jar to test,
-# and the compiled tests copied to a folder the user daemoxcp_mail can read:
-#   sh tests/separation-service-test.sh /home/panel /var/tmp/sep-tests
+# and the compiled tests copied to a folder of root's that the user daemoxcp_mail can read (root runs them too, so
+# nothing in it may be writable by anyone else: the test refuses it otherwise):
+#   T=$(mktemp -d /var/tmp/sep-tests.XXXXXX); cp -R <compiled tests>/. "$T"; chown -R root:wheel "$T"; chmod -R go-w,a+rX "$T"
+#   sh tests/separation-service-test.sh /home/panel "$T"
 # With the panel's own name set (option 2 of the menu): HOST=panel.example.com sh tests/separation-service-test.sh ...
 #
 # It restarts the panel several times. With the separation on it checks who runs what (ps), who listens
@@ -20,6 +22,11 @@
 set -u
 PANEL=${1:?panel folder}
 TESTS=${2:?compiled tests folder, readable by daemoxcp_mail}
+# Root runs classes from it (RootSocketProbe): a folder whose files someone else can change would run their code as root.
+if [ -L "$TESTS" ] || [ "$(stat -f %Su "$TESTS" 2>/dev/null)" != root ] \
+    || [ -n "$(find "$TESTS" \( ! -user root -o -perm -g+w -o -perm -o+w \) -print 2>/dev/null | head -1)" ]; then
+    echo "refused: $TESTS must be root's, with nothing in it writable by anyone else"; exit 2
+fi
 JAR=$PANEL/daemoxcp-mail.jar
 JAVA=/usr/local/openjdk25/bin/java
 LOG=/var/db/daemoxcp-mail/panel.log
@@ -32,6 +39,10 @@ BASE=https://$HOST:$PORT
 curl() { command curl --resolve "$HOST:$PORT:127.0.0.1" "$@"; }
 UA="separation-service-test"
 fail=0
+# The answers' bodies in a folder of the test's own: root never writes a fixed name where anyone can create it first
+# (until 14/12/2026 /var/tmp/sep-body, which a link made beforehand turned into any file of the machine).
+T=$(mktemp -d /var/tmp/sep.XXXXXX); chmod 700 "$T"
+BODY=$T/body
 
 check() { if [ "$2" = 0 ]; then echo "  OK     $1"; else echo "  FAILED $1"; fail=$((fail + 1)); fi; }
 is() { [ "$1" = "$2" ]; echo $?; }
@@ -73,18 +84,24 @@ login() {
     CSRF=$(curl -sk -A "$UA" -c "$JAR_COOKIES" -b "$JAR_COOKIES" "$BASE/home" | sed -n 's/.*id="csrf_token" value="\([^"]*\)".*/\1/p' | head -1)
 }
 
-get() { curl -sk -A "$UA" -b "$JAR_COOKIES" -o /var/tmp/sep-body -w '%{http_code}' "$BASE$1"; }
-# The confirmation the root part writes after a passkey or an email code, put
-# straight into MySQL as its root for the newest session: a test signed in with a console code has neither.
-confirm_session() {
-    f=$(mktemp /var/tmp/sep-root.XXXXXX); chmod 600 "$f"
+get() { curl -sk -A "$UA" -b "$JAR_COOKIES" -o "$BODY" -w '%{http_code}' "$BASE$1"; }
+# A statement on the panel's database as MySQL's root (the database is the one that has the panel's procedures).
+root_sql() {
+    f=$(mktemp "$T/root.XXXXXX"); chmod 600 "$f"
     printf '[client]\nuser=root\npassword="%s"\n' "$(sed -n 's/^mysql_root_password=//p' /usr/local/etc/daemoxcp-mail/root-secrets.properties | sed 's/\\\(.\)/\1/g')" > "$f"
     db=$(/usr/local/bin/mysql --defaults-extra-file="$f" -N -e "SELECT DISTINCT routine_schema FROM information_schema.routines WHERE routine_name = 'check_session'")
-    /usr/local/bin/mysql --defaults-extra-file="$f" -N -e "UPDATE $db.panel_sessions SET reauth_at = UTC_TIMESTAMP() ORDER BY created_at DESC LIMIT 1"
+    /usr/local/bin/mysql --defaults-extra-file="$f" -N -e "$1" "$db"
     rm -f "$f"
 }
-post() { curl -sk -A "$UA" -b "$JAR_COOKIES" -H 'Content-Type: application/json' ${3:+-H "X-CSRF-Token: $3"} -d "$2" -o /var/tmp/sep-body -w '%{http_code}' "$BASE$1"; }
-del() { curl -sk -A "$UA" -b "$JAR_COOKIES" -H "X-CSRF-Token: $CSRF" -X DELETE -o /var/tmp/sep-body -w '%{http_code}' "$BASE$1"; }
+# The confirmation the root part writes after a passkey or an email code, put straight into MySQL for the newest
+# session: a test signed in with a console code has neither.
+confirm_session() { root_sql "UPDATE panel_sessions SET reauth_at = UTC_TIMESTAMP() ORDER BY created_at DESC LIMIT 1"; }
+# The account of the newest session (the test's): its theme and language, saved before the test changes them and put
+# back after. The language saved in the account wins over the browser's, and the first account's is the sign-in
+# page's: left in English (until 14/12/2026), it turned the next tests' Italian answers and pages into English ones.
+ME="(SELECT admin_id FROM panel_sessions ORDER BY created_at DESC LIMIT 1)"
+post() { curl -sk -A "$UA" -b "$JAR_COOKIES" -H 'Content-Type: application/json' ${3:+-H "X-CSRF-Token: $3"} -d "$2" -o "$BODY" -w '%{http_code}' "$BASE$1"; }
+del() { curl -sk -A "$UA" -b "$JAR_COOKIES" -H "X-CSRF-Token: $CSRF" -X DELETE -o "$BODY" -w '%{http_code}' "$BASE$1"; }
 probe_root() { "$JAVA" -cp "$TESTS:$JAR" org.daemoxcp.mail.webserver.RootSocketProbe "$@"; }
 probe_web() { as_web "$JAVA" -cp "$TESTS:$JAR" org.daemoxcp.mail.webserver.RootSocketProbe "$@"; }
 
@@ -168,7 +185,7 @@ ASSET=$(curl -sk -A "$UA" "$BASE/index" | grep -o '/assets/open/[0-9a-f]*\.js' |
 c=$(get "$ASSET"); check "a script of the sign-in page ($ASSET): $c" "$(is "$c" 200)"
 PASSET=$(curl -sk -A "$UA" -b "$JAR_COOKIES" "$BASE/home" | grep -o '/assets/[0-9a-f]*\.js' | head -1)
 c=$(get "$PASSET"); check "a script of a signed-in page ($PASSET): $c" "$(is "$c" 200)"
-c=$(post "/api/updates" '{"action":"service_users"}' "$CSRF"); B=$(cat /var/tmp/sep-body)
+c=$(post "/api/updates" '{"action":"service_users"}' "$CSRF"); B=$(cat "$BODY")
 check "POST service_users with the CSRF token: $c" "$(is "$c" 200)"
 # Each user of a service is an object of its "roles", with the processes ps shows: the panel's are --web and --web-part,
 # and only the panel runs as daemoxcp_mail.
@@ -181,20 +198,20 @@ echo
 echo "== 3b. What the web part serves by itself =="
 WM=$(stat -f %z $WEBLOG)
 D=sep-test-$$.example
-c=$(post "/api/domains" "{\"domain\":\"$D\",\"description\":\"separation test\"}" "$CSRF"); DID=$(sed -n 's/.*"id":\([0-9]*\).*/\1/p' /var/tmp/sep-body)
+c=$(post "/api/domains" "{\"domain\":\"$D\",\"description\":\"separation test\"}" "$CSRF"); DID=$(sed -n 's/.*"id":\([0-9]*\).*/\1/p' "$BODY")
 check "add a test domain: $c (id $DID)" "$(is "$c" 200)"
-c=$(post "/api/mailboxes" "{\"email\":\"probe@$D\",\"password\":\"Sep-Test-Password-2026x\",\"name\":\"Probe\",\"quota_mb\":10}" "$CSRF"); MID=$(sed -n 's/.*"id":\([0-9]*\).*/\1/p' /var/tmp/sep-body)
-check "add a test mailbox: $c (id $MID, $(cut -c1-120 /var/tmp/sep-body))" "$(is "$c" 200)"
+c=$(post "/api/mailboxes" "{\"email\":\"probe@$D\",\"password\":\"Sep-Test-Password-2026x\",\"name\":\"Probe\",\"quota_mb\":10}" "$CSRF"); MID=$(sed -n 's/.*"id":\([0-9]*\).*/\1/p' "$BODY")
+check "add a test mailbox: $c (id $MID, $(cut -c1-120 "$BODY"))" "$(is "$c" 200)"
 # The Maildir is the mailbox's folder itself (mail_path = /var/vmail/<domain>/<user>, since 20/11/2026).
 [ -d "/var/vmail/$D/probe/cur" ] && [ -d "/var/vmail/$D/probe/new" ] && [ -d "/var/vmail/$D/probe/tmp" ]; r=$?
 check "the root part made its mail folders (the mail-folders operation)" $r
 check "  owned by vmail ($(stat -f %Su /var/vmail/$D/probe 2>/dev/null))" "$(is "$(stat -f %Su /var/vmail/$D/probe 2>/dev/null)" vmail)"
-c=$(post "/api/mailbox-password" "{\"id\":$MID}" "$CSRF"); B=$(cat /var/tmp/sep-body)
+c=$(post "/api/mailbox-password" "{\"id\":$MID}" "$CSRF"); B=$(cat "$BODY")
 check "Show password asks a recent confirmation first: $c, needs_reauth" "$(is "$c$(has "$B" '"needs_reauth":true')" 4030)"
 confirm_session
-c=$(post "/api/mailbox-password" "{\"id\":$MID}" "$CSRF"); B=$(cat /var/tmp/sep-body)
+c=$(post "/api/mailbox-password" "{\"id\":$MID}" "$CSRF"); B=$(cat "$BODY")
 check "  confirmed: the password comes back from the vault, read by the root part ($c)" "$(has "$B" "Sep-Test-Password-2026x")"
-c=$(post "/api/mailboxes" "{\"action\":\"reveal_password\",\"id\":$MID}" "$CSRF"); B=$(cat /var/tmp/sep-body)
+c=$(post "/api/mailboxes" "{\"action\":\"reveal_password\",\"id\":$MID}" "$CSRF"); B=$(cat "$BODY")
 check "  the web part has no reveal of its own any more ($c $(printf '%s' "$B" | cut -c1-80))" "$(is "$(has "$B" "Sep-Test-Password-2026x")" 1)"
 # The webmail's sign-in token that nothing read (until 14/12/2026): the panel answers it as a path it never had.
 c=$(post "/api/webmail" "{\"mailbox_id\":$MID}" "$CSRF"); n=$(post "/api/no-such-route" "{\"mailbox_id\":$MID}" "$CSRF")
@@ -202,20 +219,23 @@ check "POST /api/webmail: gone, answered as a path that never existed ($c, $n)" 
 # The webmail's two routes: the web part checks who calls (loopback and the webmail's key), the root serves them.
 # The key as Roundcube sends it: base64url without padding.
 WKEY=$(sed -n 's/^webmail_key=//p' $E/panel-secrets.properties | sed 's/\\//g' | tr '+/' '-_' | tr -d '=')
-webmail() { curl -sk -H "X-DaemoxCP-Key: $1" --data-urlencode "user=probe@$D" --data-urlencode "$3" ${4:+--data-urlencode "$4"} -o /var/tmp/sep-body -w '%{http_code}' "$BASE$2"; }
-c=$(webmail "$WKEY" /api/internal/mailbox-vault "pass=Sep-Test-Password-2026x"); check "the webmail's copy route, through the root: $c $(cat /var/tmp/sep-body)" "$(is "$c" 200)"
+webmail() { curl -sk -H "X-DaemoxCP-Key: $1" --data-urlencode "user=probe@$D" --data-urlencode "$3" ${4:+--data-urlencode "$4"} -o "$BODY" -w '%{http_code}' "$BASE$2"; }
+c=$(webmail "$WKEY" /api/internal/mailbox-vault "pass=Sep-Test-Password-2026x"); check "the webmail's copy route, through the root: $c $(cat "$BODY")" "$(is "$c" 200)"
 c=$(webmail "not-the-key-$$" /api/internal/mailbox-vault "pass=Sep-Test-Password-2026x"); check "  without the webmail's key: 404 from the web part ($c)" "$(is "$c" 404)"
 c=$(webmail "$WKEY" /api/internal/mailbox-password "curpass=wrong-$$" "newpass=Sep-Test-Password-2026y"); check "the webmail's password change with a wrong current password: 403 ($c)" "$(is "$c" 403)"
-c=$(webmail "$WKEY" /api/internal/mailbox-password "curpass=Sep-Test-Password-2026x" "newpass=Sep-Test-Password-2026y"); check "  with the right one: $c $(cat /var/tmp/sep-body)" "$(is "$c" 200)"
-c=$(post "/api/mailbox-password" "{\"id\":$MID}" "$CSRF"); B=$(cat /var/tmp/sep-body)
+c=$(webmail "$WKEY" /api/internal/mailbox-password "curpass=Sep-Test-Password-2026x" "newpass=Sep-Test-Password-2026y"); check "  with the right one: $c $(cat "$BODY")" "$(is "$c" 200)"
+c=$(post "/api/mailbox-password" "{\"id\":$MID}" "$CSRF"); B=$(cat "$BODY")
 check "  the root wrote the hash and the copy: Show password gives the new one ($c)" "$(has "$B" "Sep-Test-Password-2026y")"
 for p in /api/domains /api/mailboxes "/api/statistics?days=7" /api/mailconfig /api/theme; do
     c=$(get "$p"); check "GET $p: $c" "$(is "$c" 200)"
 done
 c=$(post "/api/apple-profile" '{"action":"status"}' "$CSRF"); check "POST /api/apple-profile status: $c" "$(is "$c" 200)"
+ACCOUNT_BEFORE=$(root_sql "SELECT CONCAT(IFNULL(QUOTE(theme), 'NULL'), ',', IFNULL(QUOTE(language), 'NULL')) FROM panel_admin WHERE id = $ME")
 c=$(post "/api/theme" '{"theme":"dark"}' "$CSRF"); check "POST /api/theme dark (the web part writes the theme): $c" "$(is "$c" 200)"
-c=$(post "/api/theme" '{"theme":"auto"}' "$CSRF"); check "  and back to auto: $c" "$(is "$c" 200)"
 c=$(post "/api/language" '{"language":"en"}' "$CSRF"); check "POST /api/language en (the web part writes the language): $c" "$(is "$c" 200)"
+root_sql "UPDATE panel_admin SET theme = ${ACCOUNT_BEFORE%%,*}, language = ${ACCOUNT_BEFORE#*,} WHERE id = $ME"
+check "  the account's theme and language as they were ($ACCOUNT_BEFORE)" \
+    "$(is "$(root_sql "SELECT CONCAT(IFNULL(QUOTE(theme), 'NULL'), ',', IFNULL(QUOTE(language), 'NULL')) FROM panel_admin WHERE id = $ME")" "$ACCOUNT_BEFORE")"
 c=$(del "/api/mailboxes?id=$MID"); check "remove the test mailbox: $c" "$(is "$c" 200)"
 c=$(del "/api/domains?id=$DID"); check "remove the test domain: $c" "$(is "$c" 200)"
 rm -rf "/var/vmail/$D"
@@ -310,7 +330,7 @@ R=$(probe_web "$S" /op/session-key POST /op/session-key 1 999999999); check "  t
 R=$(probe_root "$S" /op/session-key POST /op/session-key 0 0); check "  root's own client asking the session key gets no answer ($R)" "$(has "$R" "NO ANSWER")"
 R=$(probe_web "$S" /api/admins GET /api/admins 0 0); check "daemoxcp_mail without an administrator on a signed-in route: 400 ($R)" "$(has "$R" "400 ")"
 R=$(probe_web "$S" /api/login POST /api/login 1 1 '{"action":"console_verify"}'); check "daemoxcp_mail asking a public route: 404 ($R)" "$(has "$R" "404 ")"
-rm -f "$JAR_COOKIES" /var/tmp/sep-body
+rm -f "$JAR_COOKIES" "$BODY"
 
 echo
 echo "== 5. A second start is quiet =="
@@ -377,5 +397,6 @@ check "the socket is gone" "$(is "$(ls $RUN/root.sock 2>/dev/null)" "")"
 service daemoxcp_mail start >/dev/null 2>&1
 
 echo
+rm -rf "$T"
 if [ $fail = 0 ]; then echo "ALL OK"; else echo "$fail CHECKS FAILED"; fi
 exit $fail
