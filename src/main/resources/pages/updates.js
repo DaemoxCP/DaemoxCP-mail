@@ -45,7 +45,7 @@ async function updCompat() {
     let h = '';
 
     const d = r.dovecot || {};
-    h += '<h6 class="mb-1"><i class="fas fa-inbox me-1" aria-hidden="true"></i>Dovecot</h6>';
+    h += '<h3 class="h6 mb-1"><i class="fas fa-inbox me-1" aria-hidden="true"></i>Dovecot</h3>';
     h += '<div class="small text-muted mb-2">' + escHtml(t('up.dvLine', { installed: d.installed || '?', available: d.available || '?', n: d.configFilesScanned || 0 })) + '</div>';
 
     if ((d.repoPackages || []).length) {
@@ -100,7 +100,7 @@ async function updCompat() {
 
     // ---------- Postfix: not an announced breakage, but the safety net ----------
     const pf = r.postfix || {};
-    h += '<hr><h6 class="mb-1"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>Postfix</h6>';
+    h += '<hr><h3 class="h6 mb-1"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>Postfix</h3>';
     if (!pf.present) {
         h += '<div class="small text-muted">' + escHtml(pf.note || t('up.notInstalled')) + '</div>';
     } else if (!pf.readable) {
@@ -162,7 +162,7 @@ async function updCompat() {
 
     // ---------- Rspamd: the behaviour changes, not the syntax ----------
     const rs = r.rspamd || {};
-    h += '<hr><h6 class="mb-1"><i class="fas fa-shield-halved me-1" aria-hidden="true"></i>Rspamd</h6>';
+    h += '<hr><h3 class="h6 mb-1"><i class="fas fa-shield-halved me-1" aria-hidden="true"></i>Rspamd</h3>';
     if (!rs.present) {
         h += '<div class="small text-muted">' + escHtml(rs.note || t('up.notInstalled')) + '</div>';
     } else {
@@ -208,7 +208,7 @@ async function updCompat() {
     }
 
     const m = r.mysql || {};
-    h += '<hr><h6 class="mb-1"><i class="fas fa-database me-1" aria-hidden="true"></i>MySQL</h6>';
+    h += '<hr><h3 class="h6 mb-1"><i class="fas fa-database me-1" aria-hidden="true"></i>MySQL</h3>';
     if (!m.present) {
         h += '<div class="small text-muted">' + escHtml(m.note || t('up.notInstalled')) + '</div>';
     } else {
@@ -227,7 +227,7 @@ async function updCompat() {
     }
 
     const w = r.webmail || {};
-    h += '<hr><h6 class="mb-1"><i class="fas fa-globe me-1" aria-hidden="true"></i>' + escHtml(t('up.webmailPhp')) + '</h6>';
+    h += '<hr><h3 class="h6 mb-1"><i class="fas fa-globe me-1" aria-hidden="true"></i>' + escHtml(t('up.webmailPhp')) + '</h3>';
     h += '<div class="small text-muted mb-2">' + escHtml(w.php || t('up.phpMissing')) + ' ' + escHtml(w.phpVersion || '')
        + ' &middot; ' + escHtml(w.roundcube || t('up.rcMissing')) + ' ' + escHtml(w.roundcubeVersion || '') + '</div>';
     if (w.consistent) {
@@ -450,7 +450,7 @@ async function upCheck() {
     // for those who do not already know what they are looking at.
     const be = r.environments;
     if (be && be.success) {
-        h += '<h6 class="mt-4 mb-1">' + escHtml(t('up.yourWaysBack')) + '</h6>'
+        h += '<h3 class="h6 mt-4 mb-1">' + escHtml(t('up.yourWaysBack')) + '</h3>'
            + '<p class="small text-muted mb-2">' + escHtml(be.whatTheyAre) + '</p>'
            + '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableBootEnvs')) + '</caption><thead><tr>'
            + '<th scope="col">' + escHtml(t('up.colEnv')) + '</th><th scope="col">' + escHtml(t('up.colWhatIs')) + '</th><th scope="col">' + escHtml(t('set.colState')) + '</th>'
@@ -587,7 +587,7 @@ async function sslUsage() {
     // lasts milliseconds and procstat never catches it, but it runs all the same.
     const bn = r.binaries || [];
     if (bn.length || r.commandInPath) {
-        h += '<h6 class="mt-2 mb-1">' + t('up.opensslCommand.html') + '</h6>'
+        h += '<h3 class="h6 mt-2 mb-1">' + t('up.opensslCommand.html') + '</h3>'
            + '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableOpensslPrograms')) + '</caption><thead><tr>'
            + '<th scope="col">' + escHtml(t('up.colExecutable')) + '</th><th scope="col">' + escHtml(t('up.colVersion')) + '</th><th scope="col">' + escHtml(t('up.colPackage')) + '</th><th scope="col">' + escHtml(t('up.colResult')) + '</th></tr></thead><tbody>';
         bn.forEach(b => {
@@ -637,7 +637,7 @@ async function sslUsage() {
         }
     }
     if (r.panel && r.panel.success) {
-        h += '<h6 class="mt-2 mb-1">' + escHtml(t('up.panelUses')) + '</h6>'
+        h += '<h3 class="h6 mt-2 mb-1">' + escHtml(t('up.panelUses')) + '</h3>'
            + rmBox(r.panel);
     }
     h += '<div class="alert alert-secondary py-2 small mb-0 mt-2"><strong>' + escHtml(t('up.ifRemoved')) + '</strong> '
@@ -773,7 +773,7 @@ async function where24() {
     const v = r.checks || [];
     const conf = v.filter(x => x.state === 'confirmed');
     const doubtful = v.filter(x => x.state !== 'confirmed');
-    h += '<h6 class="mb-1">' + escHtml(t('up.verifiedDocs')) + '</h6>'
+    h += '<h4 class="h6 mb-1">' + escHtml(t('up.verifiedDocs')) + '</h4>'
        + '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableSettings24')) + '</caption><tbody>';
     conf.forEach(x => {
         h += '<tr class="upd-cell"><td data-style="width:12rem"><span class="badge upd-badge-ok">' + escHtml(t('up.sConfirmed')) + '</span></td>'
@@ -788,7 +788,7 @@ async function where24() {
     });
     h += '</tbody></table></div>';
 
-    h += '<h6 class="mb-1">' + escHtml(t('up.filesAsWritten')) + '</h6>';
+    h += '<h4 class="h6 mb-1">' + escHtml(t('up.filesAsWritten')) + '</h4>';
     (r.file || []).forEach(f => {
         h += '<div class="small text-muted mt-2"><code>' + escHtml(f.path) + '</code></div>'
            + '<pre class="upd-log mb-0">' + escHtml(f.content) + '</pre>';
@@ -1039,21 +1039,21 @@ async function libsDiag() {
     el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('up.collectingDecl')) + '';
     const r = await updApi('mysql_client_diag');
     if (!r.success) { el.innerHTML = '<span class="text-danger">' + escHtml(r.error) + '</span>'; return; }
-    let h = '<h6 class="small">' + escHtml(t('up.mysqlPkgs')) + '</h6><ul class="small">';
+    let h = '<h3 class="h6 small">' + escHtml(t('up.mysqlPkgs')) + '</h3><ul class="small">';
     (r.mysqlPackages || []).forEach(p => { h += '<li><code>' + escHtml(p.name) + '</code> ' + escHtml(p.version) + '</li>'; });
     h += '</ul>';
-    h += '<h6 class="small mt-2">' + escHtml(t('up.clientUsers')) + '</h6>';
+    h += '<h3 class="h6 small mt-2">' + escHtml(t('up.clientUsers')) + '</h3>';
     (r.dependents || []).forEach(d => {
         h += '<div class="small mb-2"><code>' + escHtml(d.name) + '</code> ' + escHtml(d.version) + '<br>'
            + '<span class="text-muted">' + escHtml(t('up.depsInstalled')) + '</span> ' + escHtml(d.installedDependencies) + '<br>'
            + '<span class="text-muted">' + escHtml(t('up.depsRepo')) + '</span> ' + escHtml(d.repositoryDependencies) + '<br>'
            + '<span class="text-muted">' + escHtml(t('up.libsRequired')) + '</span> ' + escHtml(d.requiredLibraries) + '</div>';
     });
-    h += '<h6 class="small mt-2">' + escHtml(t('up.contestedLib')) + '</h6><div class="small">'
+    h += '<h3 class="h6 small mt-2">' + escHtml(t('up.contestedLib')) + '</h3><div class="small">'
        + '<span class="text-muted">' + escHtml(t('up.belongsTo')) + '</span> ' + escHtml(r.provideLib || t('fw.none')) + '<br>'
        + '<span class="text-muted">' + escHtml(t('up.fileColon')) + '</span> <code>' + escHtml(r.fileLib || t('up.absent')) + '</code></div>';
     if (r.hasConflicts) {
-        h += '<h6 class="small mt-2">' + escHtml(t('up.fileIntegrity')) + '</h6>'
+        h += '<h3 class="h6 small mt-2">' + escHtml(t('up.fileIntegrity')) + '</h3>'
            + '<pre class="upd-log mt-1">' + escHtml(r.hasConflicts) + '</pre>';
     }
     // If there are two clients and one is of no use to anyone, it can be cleaned up.
@@ -1129,7 +1129,7 @@ async function pyLeftovers() {
     // Who names the old interpreter among what REMAINS: it is what pkg does not know.
     const refEl = r.references || {};
     const prob = refEl.issues || [];
-    h += '<h6 class="mt-3 mb-1">' + escHtml(t('up.whoRefsOld')) + '</h6>'
+    h += '<h3 class="h6 mt-3 mb-1">' + escHtml(t('up.whoRefsOld')) + '</h3>'
        + '<p class="small text-muted mb-2">' + t('up.refsExamined.html', { n: escHtml(refEl.reviewed || 0), gone: escHtml((refEl.harmless || []).length) }) + '</p>';
     const quoteList = refEl.quotes || [];
     if (quoteList.length) {
@@ -1539,7 +1539,7 @@ async function updStatus() {
 
     const locked = r.lockedUpdates || [];
     if (locked.length) {
-        h += '<h6 class="mt-3">' + escHtml(t('up.lockedUpdates')) + '</h6>'
+        h += '<h3 class="h6 mt-3">' + escHtml(t('up.lockedUpdates')) + '</h3>'
            + '<div class="small text-muted mb-2">' + escHtml(t('up.lockedUpdatesNote')) + '</div>'
            + '<div class="table-responsive"><table class="table table-sm"><caption class="visually-hidden">' + escHtml(t('up.tableLocked')) + '</caption><thead><tr>'
            + '<th scope="col">' + escHtml(t('up.colPackage')) + '</th><th scope="col">' + escHtml(t('up.colFrom')) + '</th><th scope="col">' + escHtml(t('up.colTo')) + '</th><th scope="col">' + escHtml(t('up.colResult')) + '</th><th scope="col">' + escHtml(t('up.colWhy')) + '</th></tr></thead><tbody>';

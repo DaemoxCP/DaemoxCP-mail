@@ -1,6 +1,6 @@
                     <!-- Master key vault management -->
                     <div class="card mb-4 border-warning">
-                        <div class="card-header bg-warning text-dark"><i class="fas fa-shield-alt me-2" aria-hidden="true"></i>{{t:set.vaultTitle}}</div>
+                        <div class="card-header bg-warning text-dark"><h2 class="card-heading"><i class="fas fa-shield-alt me-2" aria-hidden="true"></i>{{t:set.vaultTitle}}</h2></div>
                         <div class="card-body">
                             <div class="alert alert-info py-2 mb-3 small">
                                 <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
@@ -8,7 +8,7 @@
                             </div>
                             <p class="small text-muted">{{t:set.vaultReauth}}</p>
 
-                            <h6 class="mt-3"><i class="fas fa-download me-1" aria-hidden="true"></i>{{t:set.vaultBackup}}</h6>
+                            <h3 class="h6 mt-3"><i class="fas fa-download me-1" aria-hidden="true"></i>{{t:set.vaultBackup}}</h3>
                             <p class="small text-muted mb-2">{{t:set.vaultBackupIntro}}</p>
                             <button class="btn btn-outline-primary btn-sm mb-2" data-on-click="vaultBackupKey()">
                                 <i class="fas fa-download me-1" aria-hidden="true"></i>{{t:set.vaultExport}}
@@ -17,7 +17,7 @@
 
                             <hr class="my-4">
 
-                            <h6 class="mt-3 text-warning"><i class="fas fa-sync-alt me-1" aria-hidden="true"></i>{{t:set.vaultRotation}}</h6>
+                            <h3 class="h6 mt-3 text-warning"><i class="fas fa-sync-alt me-1" aria-hidden="true"></i>{{t:set.vaultRotation}}</h3>
                             <div class="alert alert-warning py-2 small mb-2">
                                 <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
                                 {{t:set.vaultRotationInfo.html}}

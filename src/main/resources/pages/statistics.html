@@ -1,7 +1,7 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <h2 class="mb-0"><i class="fas fa-chart-line me-2" aria-hidden="true"></i>{{t:st.title}}</h2>
+                <h1 class="h2 mb-0"><i class="fas fa-chart-line me-2" aria-hidden="true"></i>{{t:st.title}}</h1>
                 <div class="d-flex gap-2 align-items-center">
                     <label class="visually-hidden" for="periodSelect">{{t:st.period}}</label>
                     <select class="form-select form-select-sm w-auto" id="periodSelect" data-on-change="loadStats()">
@@ -61,7 +61,7 @@
             <div class="row">
                 <div class="col-lg-8">
                     <div class="card mb-4">
-                        <div class="card-header"><i class="fas fa-chart-line me-2" aria-hidden="true"></i>{{t:st.traffic}}</div>
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-chart-line me-2" aria-hidden="true"></i>{{t:st.traffic}}</h2></div>
                         <div class="card-body">
                             <div class="chart-container">
                                 <canvas id="trafficChart" role="img" aria-label="{{t:st.traffic}}"></canvas>
@@ -71,7 +71,7 @@
                 </div>
                 <div class="col-lg-4">
                     <div class="card mb-4">
-                        <div class="card-header"><i class="fas fa-chart-pie me-2" aria-hidden="true"></i>{{t:st.distribution}}</div>
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-chart-pie me-2" aria-hidden="true"></i>{{t:st.distribution}}</h2></div>
                         <div class="card-body">
                             <div class="chart-container">
                                 <canvas id="distributionChart" role="img" aria-label="{{t:st.distribution}}"></canvas>
@@ -84,7 +84,7 @@
             <div class="row">
                 <div class="col-md-6">
                     <div class="card mb-4">
-                        <div class="card-header"><i class="fas fa-shield-alt me-2" aria-hidden="true"></i>{{t:st.rspamd}}</div>
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-shield-alt me-2" aria-hidden="true"></i>{{t:st.rspamd}}</h2></div>
                         <div class="card-body">
                             <div class="row text-center">
                                 <div class="col-4">
@@ -115,7 +115,7 @@
                 </div>
                 <div class="col-md-6">
                     <div class="card mb-4">
-                        <div class="card-header"><i class="fas fa-graduation-cap me-2" aria-hidden="true"></i>{{t:st.training}}</div>
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-graduation-cap me-2" aria-hidden="true"></i>{{t:st.training}}</h2></div>
                         <div class="card-body">
                             <div class="row text-center">
                                 <div class="col-6">
@@ -134,7 +134,7 @@
             </div>
 
             <div class="card">
-                <div class="card-header" id="domainStatsTitle"><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:st.perDomain}}</div>
+                <div class="card-header" id="domainStatsTitle"><h2 class="card-heading"><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:st.perDomain}}</h2></div>
                 <div class="card-body">
                     <div class="table-responsive">
                         <table class="table table-hover table-cards" aria-labelledby="domainStatsTitle">

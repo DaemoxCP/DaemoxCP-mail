@@ -598,6 +598,15 @@ nothing: Home's call of an escapeHtml it does not define was swallowed by a catc
 never came. With main before the webmail key change: 2 FAILED (Home and Settings, escapeHtml). Planted (escapeHtml
 back on Home): red, on Home only.
 
+`headings-browser-test.js` (Playwright and Node, VM): on every page of the menu, signed in, after its scripts have run,
+the outline a screen reader walks: one h1, the page's title, first; no level skipped on the way down, among the headings
+shown and the hidden ones; in each dialog the title an h2 and the other headings h3 or below. Also, page by page: the
+tab's title is there and different from the others', `<html lang>` is the language shown, and the first thing the
+keyboard reaches is a link to the content that exists. It sees the headings the scripts write, which PageHeadingsTest
+reads only as written. On the test VM's panel: ALL OK (19 pages, 183 headings, 66 dialogs, Domains chosen on DNS and its
+records drawn). With the code before: 56 FAILED. Planted, each red: the DNS zones' summary back to an h5 (it passed
+while the test chose no domain: the records are drawn only then), a report card's heading made an h6.
+
 `webmail-key-browser-test.js` (Playwright and Node, VM): the webmail's private key stays on the server.
 `/api/roundcube-domain`, which Home asks at every visit, has the certificate and the chain and only whether a key is
 in place (until 14/12/2026 it had the key's text, by default the mail server's own key). The Settings card's key field
@@ -1730,6 +1739,19 @@ roles table, a row header turned back into a bold cell, a made table without its
 each red.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageAccessibilityTest
+
+**PageHeadingsTest** — the outline of every page as the panel builds it (each PanelContent.get...Html(), its parts put
+in): what a screen reader lists and walks with its heading keys. One h1, the page's title, first; no level skipped on
+the way down; in a dialog the title is an h2 (class modal-title) and the other headings h3 or below, without skipping.
+Hidden sections count (a collapsed guide, a dialog, a warning shown only when it applies): they are read once shown.
+Also, in every page file and in the Java: every modal-title is an h2, the panel's own dialogs (Layout) included. At
+least 20 pages, 200 headings, 25 dialogs and 25 dialog titles, or the test fails. On 14/12/2026 no page had an h1,
+cards' titles were bold text or an h5 and h6 straight under the h2, and every dialog's title was an h5. Falsified with
+the code before: 3 FAILED (20 pages of 22, all 28 dialog titles, and 127 headings: the cards' titles were none); planted
+(a page's title back to h2, a second h1, a card's title an h5, a heading inside a card one level too deep, the same in a
+collapsed guide, a dialog's title an h5, a dialog's heading an h2, Layout's confirmation title an h5): each red.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageHeadingsTest
 
 **I18nTest** — the interface's languages (I18n) and the pages' frame (Layout). The panel's languages
 are the files in lang/, each named with its ISO 639-1 code. Italian and English are complete, with

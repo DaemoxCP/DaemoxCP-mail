@@ -174,14 +174,14 @@ async function pkUpdOpen(name) {
            + blocks.map(c => '<li><strong>' + escHtml(c.label) + ':</strong> ' + escHtml(c.detail) + '</li>').join('') + '</ul></div>';
     }
     const unlockedList = (r.plan && r.plan.unlockedPackages) || [];
-    h += '<h6 class="mt-3">' + escHtml(t('pkgs.m.steps')) + '</h6><ol class="small">'
+    h += '<h3 class="h6 mt-3">' + escHtml(t('pkgs.m.steps')) + '</h3><ol class="small">'
        + '<li>' + escHtml(unlockedList.length ? t('pkgs.m.stepUnlock', { list: unlockedList.join(', ') }) : t('pkgs.m.stepNoUnlock')) + '</li>'
        + '<li>' + escHtml(t('pkgs.m.stepUpgrade')) + '</li>'
        + '<li>' + escHtml(services.length ? t('pkgs.m.stepRestart', { list: services.join(', ') }) : t('pkgs.m.stepNoRestart')) + '</li>'
        + '<li>' + escHtml(unlockedList.length ? t('pkgs.m.stepRelock') : t('pkgs.m.stepCheck')) + '</li></ol>'
        + updPlanHtml(r.plan, r.signature);
     if (warnings.length) {
-        h += '<h6 class="mt-3">' + escHtml(t('pkgs.m.warnings')) + '</h6><ul class="small">'
+        h += '<h3 class="h6 mt-3">' + escHtml(t('pkgs.m.warnings')) + '</h3><ul class="small">'
            + warnings.map(c => '<li><strong>' + escHtml(c.label) + ':</strong> ' + escHtml(c.detail) + '</li>').join('') + '</ul>';
     }
     body.innerHTML = h;

@@ -17,7 +17,7 @@
 
         <div class="content-container">
             <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                <h2 class="mb-0"><i class="fas fa-file-alt me-2" aria-hidden="true"></i>{{t:lg.title}}</h2>
+                <h1 class="h2 mb-0"><i class="fas fa-file-alt me-2" aria-hidden="true"></i>{{t:lg.title}}</h1>
                 <div class="d-flex gap-2 align-items-center flex-wrap">
                     <select class="form-select form-select-sm w-auto" id="logSelect" aria-label="{{t:lg.whichLog}}" data-on-change="loadLogs()">
                         <option value="">{{t:common.loading}}</option>
@@ -30,7 +30,7 @@
             <!-- Quick filters -->
             <div class="card mb-3 border-info">
                 <div class="card-header bg-info text-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <span><i class="fas fa-filter me-2" aria-hidden="true"></i><strong>{{t:lg.quickFilters}}</strong> <small class="text-white-50 ms-2">{{t:lg.quickFiltersHint}}</small></span>
+                    <h2 class="card-heading"><i class="fas fa-filter me-2" aria-hidden="true"></i><strong>{{t:lg.quickFilters}}</strong> <small class="text-white-50 ms-2">{{t:lg.quickFiltersHint}}</small></h2>
                     <button class="btn btn-sm btn-light" data-on-click="applyPreset('all', this)" title="{{t:lg.allDesc}}"><i class="fas fa-eye me-1" aria-hidden="true"></i>{{t:lg.showAll}}</button>
                 </div>
                 <div class="card-body py-2">
@@ -95,7 +95,7 @@
 
             <!-- Search -->
             <div class="card mt-4">
-                <div class="card-header"><i class="fas fa-search me-2" aria-hidden="true"></i>{{t:lg.searchTitle}}</div>
+                <div class="card-header"><h2 class="card-heading"><i class="fas fa-search me-2" aria-hidden="true"></i>{{t:lg.searchTitle}}</h2></div>
                 <div class="card-body">
                     <div class="input-group">
                         <input type="text" class="form-control" id="searchPattern" maxlength="200" placeholder="{{t:lg.searchPlaceholder}}" aria-label="{{t:lg.searchTitle}}" data-on-keyup="searchLogsOnEnter(event)">

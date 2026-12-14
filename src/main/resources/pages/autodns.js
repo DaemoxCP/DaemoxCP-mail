@@ -243,9 +243,9 @@
             const missingOnes = itemList.filter(x => !x.exists && !x.conflict).length;
 
             let h = '<div class="card mt-3"><div class="card-header d-flex justify-content-between '
-                  + 'align-items-center flex-wrap gap-2"><span><i class="fas fa-wand-magic-sparkles me-2" aria-hidden="true"></i>'
+                  + 'align-items-center flex-wrap gap-2"><h3 class="card-heading"><i class="fas fa-wand-magic-sparkles me-2" aria-hidden="true"></i>'
                   + '<strong>' + escHtml(t('ad.optTitle')) + '</strong>'
-                  + '<span class="small text-muted ms-2">' + escHtml(t('ad.optSubtitle')) + '</span></span>'
+                  + '<span class="small text-muted ms-2">' + escHtml(t('ad.optSubtitle')) + '</span></h3>'
                   + (missingOnes > 1
                      ? '<button class="btn btn-sm btn-outline-success" data-on-click="autoDnsCreateAllOptional()">'
                        + '<i class="fas fa-cloud-arrow-up me-1" aria-hidden="true"></i>' + escHtml(t('ad.createAllMissing', { n: missingOnes })) + '</button>'

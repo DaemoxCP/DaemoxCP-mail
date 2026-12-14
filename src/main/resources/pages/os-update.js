@@ -84,7 +84,7 @@
                 { title: t('osu.s3.title'), text: t('osu.s3.text') },
                 { title: t('osu.s4.title'), text: t('osu.s4.text') },
             ];
-            let h = '<h4 class="h6 mb-3">' + escHtml(t('osu.moveTitle', { target: target })) + '</h4>';
+            let h = '<h3 class="h6 mb-3">' + escHtml(t('osu.moveTitle', { target: target })) + '</h3>';
             steps.forEach((s, i) => {
                 const n = i + 1, state = n < now ? 'done' : (n === now ? 'now' : 'later');
                 const icon = { done: 'fa-circle-check text-success', now: 'fa-circle-right text-primary', later: 'fa-circle text-muted' }[state];

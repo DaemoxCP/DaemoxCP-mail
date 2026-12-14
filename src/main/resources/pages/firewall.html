@@ -1,7 +1,7 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container-fluid mt-4" data-style="max-width: 1200px">
 
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h2 class="mb-0"><i class="fas fa-fire me-2" aria-hidden="true"></i>{{t:fw.title}}</h2>
+            <h1 class="h2 mb-0"><i class="fas fa-fire me-2" aria-hidden="true"></i>{{t:fw.title}}</h1>
             <div class="d-flex gap-2">
                 <button class="btn btn-outline-secondary btn-sm" data-on-click="loadFirewall()" title="{{t:fw.reload}}" aria-label="{{t:fw.reload}}">
                     <i class="fas fa-sync" aria-hidden="true"></i>
@@ -15,7 +15,7 @@
 {{part:provider-firewall-card}}        <!-- Stato -->
         <div class="card mb-3 border-primary">
             <div class="card-header bg-primary text-white py-2">
-                <i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:fw.statusTitle}}
+                <h2 class="card-heading"><i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:fw.statusTitle}}</h2>
             </div>
             <div class="card-body py-2" id="fwStatusBody" aria-live="polite">
                 <p class="text-muted mb-0"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:common.loading}}</p>
@@ -24,7 +24,7 @@
 
         <!-- Mode -->
         <div class="card mb-3">
-            <div class="card-header py-2"><i class="fas fa-cog me-2" aria-hidden="true"></i>{{t:fw.mode}}</div>
+            <div class="card-header py-2"><h2 class="card-heading"><i class="fas fa-cog me-2" aria-hidden="true"></i>{{t:fw.mode}}</h2></div>
             <div class="card-body">
                 <p class="small text-muted mb-3">{{t:fw.modeIntro.html}}</p>
                 <div class="row g-2" id="fwModeContainer"></div>
@@ -50,7 +50,7 @@
         <!-- Automatic GeoIP update -->
         <div class="card mb-3 border-info">
             <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2 bg-info bg-opacity-10">
-                <span><i class="fas fa-cloud-download-alt me-2" aria-hidden="true"></i>{{t:fw.autoSyncTitle}} <span id="fwAutoSyncStatus"></span></span>
+                <h2 class="card-heading"><i class="fas fa-cloud-download-alt me-2" aria-hidden="true"></i>{{t:fw.autoSyncTitle}} <span id="fwAutoSyncStatus"></span></h2>
                 <div>
                     <button class="btn btn-warning btn-sm me-1" data-on-click="fwSyncAll()" title="{{t:fw.syncNowHint}}">
                         <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:fw.syncNow}}
@@ -94,7 +94,7 @@
         <!-- Countries -->
         <div class="card mb-3" id="fwCountriesCard">
             <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:fw.countries}} <span class="badge bg-secondary ms-1" id="fwCountriesCount">0</span></span>
+                <h2 class="card-heading"><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:fw.countries}} <span class="badge bg-secondary ms-1" id="fwCountriesCount">0</span></h2>
                 <button class="btn btn-warning btn-sm" data-on-click="fwSyncAll()" title="{{t:fw.syncGeoHint}}">
                     <i class="fas fa-cloud-download-alt me-1" aria-hidden="true"></i>{{t:fw.syncGeo}}
                 </button>
@@ -182,7 +182,7 @@
         <!-- Whitelist CIDR -->
         <div class="card mb-3">
             <div class="card-header py-2 d-flex justify-content-between align-items-center">
-                <span><i class="fas fa-check-circle text-success me-2" aria-hidden="true"></i>{{t:fw.wlTitle}}</span>
+                <h2 class="card-heading"><i class="fas fa-check-circle text-success me-2" aria-hidden="true"></i>{{t:fw.wlTitle}}</h2>
                 <span class="badge bg-success" id="fwWlCount">0</span>
             </div>
             <div class="card-body">
@@ -198,7 +198,7 @@
         <!-- Blacklist CIDR -->
         <div class="card mb-3">
             <div class="card-header py-2 d-flex justify-content-between align-items-center">
-                <span><i class="fas fa-ban text-danger me-2" aria-hidden="true"></i>{{t:fw.blTitle}}</span>
+                <h2 class="card-heading"><i class="fas fa-ban text-danger me-2" aria-hidden="true"></i>{{t:fw.blTitle}}</h2>
                 <span class="badge bg-danger" id="fwBlCount">0</span>
             </div>
             <div class="card-body">
@@ -215,8 +215,8 @@
         <!-- Port 443: it was in the updates page, it belongs with the ports (finding 193). -->
             <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-shield-halved me-2" aria-hidden="true"></i><strong>{{t:up.w443}}</strong>
-                        <span class="small text-muted ms-2">{{t:up.w443Sub}}</span></span>
+                    <h2 class="card-heading"><i class="fas fa-shield-halved me-2" aria-hidden="true"></i><strong>{{t:up.w443}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.w443Sub}}</span></h2>
                     <button class="btn btn-sm btn-outline-primary" data-on-click="w443Load()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.state}}</button>
                 </div>
                 <div class="card-body">

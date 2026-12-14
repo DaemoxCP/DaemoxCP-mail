@@ -1,26 +1,28 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
-            <h2><i class="fas fa-lock me-2" aria-hidden="true"></i>{{t:ssl.title}}</h2>
+            <h1 class="h2"><i class="fas fa-lock me-2" aria-hidden="true"></i>{{t:ssl.title}}</h1>
             <p class="text-muted">{{t:ssl.subtitle}} (<strong>{{MAIL_HOSTNAME}}</strong>)</p>
             <input type="hidden" id="pageMailHostname" value="{{MAIL_HOSTNAME}}">
 
             <!-- Let's Encrypt guide -->
             <div class="card mb-4">
-                <div class="card-header bg-secondary text-white" data-style="cursor:pointer;" data-bs-toggle="collapse" data-bs-target="#leGuide" aria-expanded="false">
+                <div class="card-header bg-secondary text-white">
+                    <h2 class="card-heading"><button type="button" class="btn btn-link p-0 w-100 text-start text-reset text-decoration-none"
+                            data-bs-toggle="collapse" data-bs-target="#leGuide" aria-expanded="false" aria-controls="leGuide">
                     <i class="fas fa-book me-2" aria-hidden="true"></i><strong>{{t:ssl.guide}}</strong>
                     <small class="ms-2 text-white-50">{{t:ssl.clickToggle}}</small>
-                    <i class="fas fa-chevron-down float-end mt-1" aria-hidden="true"></i>
+                    <i class="fas fa-chevron-down float-end mt-1" aria-hidden="true"></i></button></h2>
                 </div>
                 <div id="leGuide" class="collapse">
                     <div class="card-body">
-                        <h5><i class="fas fa-clock me-2" aria-hidden="true"></i>{{t:ssl.validity}}</h5>
+                        <h3 class="h5"><i class="fas fa-clock me-2" aria-hidden="true"></i>{{t:ssl.validity}}</h3>
                         <ul>
                             <li>{{t:ssl.g1.html}}</li>
                             <li>{{t:ssl.g2.html}}</li>
                             <li>{{t:ssl.g3.html}}</li>
                         </ul>
 
-                        <h5 class="mt-3"><i class="fas fa-tachometer-alt me-2" aria-hidden="true"></i>{{t:ssl.rateLimits}}</h5>
+                        <h3 class="h5 mt-3"><i class="fas fa-tachometer-alt me-2" aria-hidden="true"></i>{{t:ssl.rateLimits}}</h3>
                         <ul>
                             <li>{{t:ssl.rl1.html}}</li>
                             <li>{{t:ssl.rl2.html}}</li>
@@ -29,7 +31,7 @@
                         </ul>
                         <p class="text-muted small">{{t:ssl.rlBlocked}}</p>
 
-                        <h5 class="mt-3"><i class="fas fa-sliders-h me-2" aria-hidden="true"></i>{{t:ssl.whichThreshold}}</h5>
+                        <h3 class="h5 mt-3"><i class="fas fa-sliders-h me-2" aria-hidden="true"></i>{{t:ssl.whichThreshold}}</h3>
                         <div class="table-responsive">
                             <table class="table table-sm table-bordered align-middle mb-2"><caption class="visually-hidden">{{t:ssl.tableThresholds}}</caption>
                                 <thead class="table-light">
@@ -46,14 +48,14 @@
                         </div>
                         <p class="mb-0">{{t:ssl.range.html}}</p>
 
-                        <h5 class="mt-3"><i class="fas fa-route me-2" aria-hidden="true"></i>HTTP-01 vs DNS-01</h5>
+                        <h3 class="h5 mt-3"><i class="fas fa-route me-2" aria-hidden="true"></i>HTTP-01 vs DNS-01</h3>
                         <ul>
                             <li>{{t:ssl.h1.html}}</li>
                             <li>{{t:ssl.h2.html}}</li>
                             <li>{{t:ssl.h3.html}}</li>
                         </ul>
 
-                        <h5 class="mt-3"><i class="fas fa-redo me-2" aria-hidden="true"></i>{{t:ssl.autoRenewal}}</h5>
+                        <h3 class="h5 mt-3"><i class="fas fa-redo me-2" aria-hidden="true"></i>{{t:ssl.autoRenewal}}</h3>
                         <ul>
                             <li>{{t:ssl.ar1}}</li>
                             <li>{{t:ssl.ar2.html}}</li>
@@ -61,7 +63,7 @@
                             <li>{{t:ssl.ar4}}</li>
                         </ul>
 
-                        <h5 class="mt-3"><i class="fas fa-bug me-2" aria-hidden="true"></i>{{t:ssl.existsWhat}}</h5>
+                        <h3 class="h5 mt-3"><i class="fas fa-bug me-2" aria-hidden="true"></i>{{t:ssl.existsWhat}}</h3>
                         <p class="mb-1">{{t:ssl.existsWhy.html}}</p>
                         <p class="mb-0">{{t:ssl.twoOptions}}</p>
                         <ul>
@@ -69,7 +71,7 @@
                             <li>{{t:ssl.opt2.html}}</li>
                         </ul>
 
-                        <h5 class="mt-3"><i class="fas fa-link me-2" aria-hidden="true"></i>{{t:ssl.references}}</h5>
+                        <h3 class="h5 mt-3"><i class="fas fa-link me-2" aria-hidden="true"></i>{{t:ssl.references}}</h3>
                         <ul class="mb-0">
                             <li><a href="https://letsencrypt.org/docs/rate-limits/" target="_blank" rel="noopener">{{t:ssl.officialRl}}</a></li>
                             <li><a href="https://github.com/acmesh-official/acme.sh/wiki" target="_blank" rel="noopener">{{t:ssl.acmeWiki}}</a></li>
@@ -80,7 +82,7 @@
 
             <!-- SSL Hostname Mismatch Warning -->
             <div id="sslHostnameMismatch" class="alert alert-danger d-none">
-                <h5><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>{{t:ssl.mismatchTitle}}</h5>
+                <h2 class="h5"><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>{{t:ssl.mismatchTitle}}</h2>
                 <p class="mb-1">{{t:ssl.mismatchIssued}} <strong><code id="sslMismatchCn">-</code></strong>,
                     {{t:ssl.mismatchButHost}} <strong><code id="sslMismatchExpected">-</code></strong>.</p>
                 <p class="mb-0"><i class="fas fa-arrow-down me-1" aria-hidden="true"></i>{{t:ssl.mismatchGen}} <strong id="sslMismatchTarget">-</strong> {{t:ssl.mismatchGenHow}}</p>
@@ -88,14 +90,14 @@
 
             <!-- Self-Signed Warning -->
             <div id="selfSignedWarning" class="alert alert-danger d-none">
-                <h5><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>{{t:ssl.selfSignedTitle}}</h5>
+                <h2 class="h5"><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>{{t:ssl.selfSignedTitle}}</h2>
                 <p class="mb-0">{{t:ssl.selfSigned.html}}</p>
                 <p class="mb-0">{{t:ssl.selfSignedFix}}</p>
             </div>
 
 {{part:acme-card}}            <!-- Current Certificate Status -->
             <div class="card mb-4">
-                <div class="card-header"><i class="fas fa-certificate me-2" aria-hidden="true"></i>{{t:ssl.current}}</div>
+                <div class="card-header"><h2 class="card-heading"><i class="fas fa-certificate me-2" aria-hidden="true"></i>{{t:ssl.current}}</h2></div>
                 <div class="card-body" id="certInfo">
                     <div class="text-center py-3">
                         <div class="spinner-border text-primary" role="status"></div>
@@ -107,7 +109,7 @@
             <!-- Auto-Renewal Card -->
             <div class="card mb-4">
                 <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-sync-alt me-2" aria-hidden="true"></i>{{t:ssl.autoRenewalCard}}</span>
+                    <h2 class="card-heading"><i class="fas fa-sync-alt me-2" aria-hidden="true"></i>{{t:ssl.autoRenewalCard}}</h2>
                     <span id="autoRenewBadge" class="badge bg-secondary">-</span>
                 </div>
                 <div class="card-body">
@@ -141,7 +143,7 @@
                             <p class="small mt-2 mb-0" id="autoRenewProgress" role="status" aria-live="polite"></p>
                             <div class="card mt-3 border-0" data-style="background: rgba(246,130,31,0.08)">
                                 <div class="card-body py-3">
-                                    <h6 class="mb-2"><i class="fas fa-cloud me-1" data-style="color:#f6821f" aria-hidden="true"></i>{{t:ssl.autoViaCf}}</h6>
+                                    <h3 class="h6 mb-2"><i class="fas fa-cloud me-1" data-style="color:#f6821f" aria-hidden="true"></i>{{t:ssl.autoViaCf}}</h3>
                                     <p class="small text-muted mb-2">
                                         {{t:ssl.cfLinkA}}
                                         (<strong id="autoRenewMailHost">{{MAIL_HOSTNAME}}</strong>){{t:ssl.cfLinkB}}
@@ -172,7 +174,7 @@
             </div>
 
             <!-- SSL Configuration Options -->
-            <h4 class="mb-1"><i class="fas fa-cogs me-2" aria-hidden="true"></i>{{t:ssl.configure}} <small class="text-muted fs-6">{{t:ssl.manualOps}}</small></h4>
+            <h2 class="h4 mb-1"><i class="fas fa-cogs me-2" aria-hidden="true"></i>{{t:ssl.configure}} <small class="text-muted fs-6">{{t:ssl.manualOps}}</small></h2>
             <div class="alert alert-secondary py-2 small">
                 <i class="fas fa-hand me-1" aria-hidden="true"></i>
                 {{t:ssl.manualSection.html}}
@@ -219,7 +221,7 @@
             <!-- Option 1: HTTP-01 Form -->
             <div id="option1Form" class="card mb-4 d-none">
                 <div class="card-header bg-success text-white">
-                    <i class="fas fa-bolt me-2" aria-hidden="true"></i>{{t:ssl.http01Title}}
+                    <h2 class="card-heading"><i class="fas fa-bolt me-2" aria-hidden="true"></i>{{t:ssl.http01Title}}</h2>
                 </div>
                 <div class="card-body">
                     <div class="alert alert-info">
@@ -247,7 +249,7 @@
             <!-- Option 2: DNS-01 Form -->
             <div id="option2Form" class="card mb-4 d-none">
                 <div class="card-header bg-primary text-white">
-                    <i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:ssl.dns01Title}}
+                    <h2 class="card-heading"><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:ssl.dns01Title}}</h2>
                 </div>
                 <div class="card-body">
                     <div class="alert alert-info">
@@ -257,7 +259,7 @@
 
                     <!-- Step 1: Hostname display -->
                     <div id="dns01Step1">
-                        <h5><span class="step-number">1</span>{{t:ssl.step1}}</h5>
+                        <h3 class="h5"><span class="step-number">1</span>{{t:ssl.step1}}</h3>
                         <div class="mb-3">
                             <div class="form-control bg-light">
                                 <strong>{{MAIL_HOSTNAME}}</strong>
@@ -291,7 +293,7 @@
 
                     <!-- Step 2: Add DNS record -->
                     <div id="dns01Step2" class="d-none">
-                        <h5><span class="step-number">2</span>{{t:ssl.recordsToAdd}}</h5>
+                        <h3 class="h5"><span class="step-number">2</span>{{t:ssl.recordsToAdd}}</h3>
                         <div id="dnsRecords"></div>
                         <div class="alert alert-warning">
                             <i class="fas fa-clock me-2" aria-hidden="true"></i>
@@ -301,7 +303,7 @@
 
                     <!-- Step 3: Verify and generate -->
                     <div id="dns01Step3" class="d-none">
-                        <h5><span class="step-number">3</span>{{t:ssl.step3}}</h5>
+                        <h3 class="h5"><span class="step-number">3</span>{{t:ssl.step3}}</h3>
                         <p>{{t:ssl.step3Hint}}</p>
                         <button class="btn btn-success" data-on-click="verifyDnsAndGenerate()">
                             <i class="fas fa-check-circle me-1" aria-hidden="true"></i>{{t:ssl.verifyGenerate}}
@@ -320,25 +322,27 @@
             <!-- Option 3: Manual Upload Form -->
             <div id="option3Form" class="card mb-4 d-none">
                 <div class="card-header bg-warning text-dark">
-                    <i class="fas fa-upload me-2" aria-hidden="true"></i>{{t:ssl.uploadManual}}
+                    <h2 class="card-heading"><i class="fas fa-upload me-2" aria-hidden="true"></i>{{t:ssl.uploadManual}}</h2>
                 </div>
                 <div class="card-body">
 
                     <!-- Manual certificate guide -->
                     <div class="card mb-4 border-info">
-                        <div class="card-header bg-info text-white" data-style="cursor:pointer;" data-bs-toggle="collapse" data-bs-target="#manualGuide" aria-expanded="true">
+                        <div class="card-header bg-info text-white">
+                            <h3 class="card-heading"><button type="button" class="btn btn-link p-0 w-100 text-start text-reset text-decoration-none"
+                                    data-bs-toggle="collapse" data-bs-target="#manualGuide" aria-expanded="true" aria-controls="manualGuide">
                             <i class="fas fa-book me-2" aria-hidden="true"></i><strong>{{t:ssl.mgTitle}}</strong>
-                            <i class="fas fa-chevron-down float-end mt-1" aria-hidden="true"></i>
+                            <i class="fas fa-chevron-down float-end mt-1" aria-hidden="true"></i></button></h3>
                         </div>
                         <div id="manualGuide" class="collapse show">
                             <div class="card-body">
 
-                                <h5><i class="fas fa-question-circle me-2" aria-hidden="true"></i>{{t:ssl.mgWhyFull}}</h5>
+                                <h4 class="h5"><i class="fas fa-question-circle me-2" aria-hidden="true"></i>{{t:ssl.mgWhyFull}}</h4>
                                 <p>
                                     {{t:ssl.mgWhyFullText.html}}
                                 </p>
 
-                                <h5 class="mt-3"><i class="fas fa-folder-open me-2" aria-hidden="true"></i>{{t:ssl.mgWhatCa}}</h5>
+                                <h4 class="h5 mt-3"><i class="fas fa-folder-open me-2" aria-hidden="true"></i>{{t:ssl.mgWhatCa}}</h4>
                                 <p>{{t:ssl.mgThree.html}}</p>
                                 <div class="table-responsive">
                                     <table class="table table-sm table-bordered align-middle"><caption class="visually-hidden">{{t:ssl.tableFiles}}</caption>
@@ -353,7 +357,7 @@
                                     </table>
                                 </div>
 
-                                <h5 class="mt-3"><i class="fas fa-tools me-2" aria-hidden="true"></i>{{t:ssl.mgBuild}}</h5>
+                                <h4 class="h5 mt-3"><i class="fas fa-tools me-2" aria-hidden="true"></i>{{t:ssl.mgBuild}}</h4>
 
                                 <p class="mb-2"><strong>{{t:ssl.mgM1}}</strong></p>
                                 <pre class="bg-dark text-light p-3 mb-3" data-style="font-size:0.85rem;">cat tuodominio.crt ca-bundle.crt > fullchain.pem</pre>
@@ -370,7 +374,7 @@
                                     <li>{{t:ssl.mgM2s7.html}}</li>
                                 </ol>
 
-                                <h5 class="mt-3"><i class="fas fa-eye me-2" aria-hidden="true"></i>{{t:ssl.mgLooks}}</h5>
+                                <h4 class="h5 mt-3"><i class="fas fa-eye me-2" aria-hidden="true"></i>{{t:ssl.mgLooks}}</h4>
 <pre class="bg-dark text-light p-3" data-style="font-size:0.85rem;">-----BEGIN CERTIFICATE-----
 MIIE...   ← (1) {{t:ssl.mgYours}}
 ... base64 ...
@@ -385,7 +389,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
 -----END CERTIFICATE-----</pre>
                                 <p class="small">{{t:ssl.mgTwoBlocks.html}}</p>
 
-                                <h5 class="mt-3"><i class="fas fa-clipboard me-2" aria-hidden="true"></i>{{t:ssl.mgFields}}</h5>
+                                <h4 class="h5 mt-3"><i class="fas fa-clipboard me-2" aria-hidden="true"></i>{{t:ssl.mgFields}}</h4>
                                 <div class="table-responsive">
                                     <table class="table table-sm table-bordered align-middle mb-2"><caption class="visually-hidden">{{t:ssl.tableFields}}</caption>
                                         <thead class="table-light"><tr><th scope="col" data-style="width:35%">{{t:ssl.mgField}}</th><th scope="col">{{t:ssl.mgContent}}</th></tr></thead>
@@ -396,7 +400,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                                     </table>
                                 </div>
 
-                                <h5 class="mt-3"><i class="fas fa-check-double me-2" aria-hidden="true"></i>{{t:ssl.mgQuick}}</h5>
+                                <h4 class="h5 mt-3"><i class="fas fa-check-double me-2" aria-hidden="true"></i>{{t:ssl.mgQuick}}</h4>
                                 <ul class="mb-0">
                                     <li>{{t:ssl.q1.html}}</li>
                                     <li>{{t:ssl.q2.html}}</li>
@@ -404,7 +408,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                                     <li>{{t:ssl.q4.html}}</li>
                                 </ul>
 
-                                <h5 class="mt-3"><i class="fas fa-exclamation-triangle text-warning me-2" aria-hidden="true"></i>{{t:ssl.mgErrors}}</h5>
+                                <h4 class="h5 mt-3"><i class="fas fa-exclamation-triangle text-warning me-2" aria-hidden="true"></i>{{t:ssl.mgErrors}}</h4>
                                 <ul class="mb-0">
                                     <li>{{t:ssl.e1.html}}</li>
                                     <li>{{t:ssl.e2.html}}</li>
@@ -416,7 +420,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                                         <code>openssl pkcs12 -in cert.pfx -nokeys -cacerts -out ca-bundle.crt</code></li>
                                 </ul>
 
-                                <h5 class="mt-3"><i class="fas fa-balance-scale me-2" aria-hidden="true"></i>{{t:ssl.mgPay}}</h5>
+                                <h4 class="h5 mt-3"><i class="fas fa-balance-scale me-2" aria-hidden="true"></i>{{t:ssl.mgPay}}</h4>
                                 <p class="mb-0">
                                     {{t:ssl.mgPayText.html}}
                                 </p>
@@ -464,7 +468,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                         <div class="cert-info cert-self-signed">
                             <div class="row">
                                 <div class="col-md-8">
-                                    <h5><i class="fas fa-exclamation-triangle text-danger me-2" aria-hidden="true"></i>${escHtml(t('ssl.selfSignedTemp'))}</h5>
+                                    <h3 class="h5"><i class="fas fa-exclamation-triangle text-danger me-2" aria-hidden="true"></i>${escHtml(t('ssl.selfSignedTemp'))}</h3>
                                     <table class="table table-sm table-borderless mb-0"><caption class="visually-hidden">${escHtml(t('ssl.tableTempCert'))}</caption>
                                         <tr><th scope="row" data-style="width:150px"><strong>${escHtml(t('ssl.cDomain'))}</strong></th><td>${escHtml(data.common_name || data.hostname || 'N/A')}</td></tr>
                                         <tr><th scope="row"><strong>${escHtml(t('ssl.cIssuer'))}</strong></th><td>${escHtml(data.issuer || t('ssl.selfSigned'))}</td></tr>
@@ -501,7 +505,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                         <div class="cert-info ${statusClass}">
                             <div class="row">
                                 <div class="col-md-8">
-                                    <h5><i class="fas fa-shield-alt text-success me-2" aria-hidden="true"></i>${escHtml(data.common_name || t('ssl.sslCert'))}</h5>
+                                    <h3 class="h5"><i class="fas fa-shield-alt text-success me-2" aria-hidden="true"></i>${escHtml(data.common_name || t('ssl.sslCert'))}</h3>
                                     <table class="table table-sm table-borderless mb-0"><caption class="visually-hidden">${escHtml(t('ssl.tableCert'))}</caption>
                                         <tr><th scope="row" data-style="width:150px"><strong>${escHtml(t('ssl.cDomain'))}</strong></th><td>${escHtml(data.common_name || 'N/A')}</td></tr>
                                         <tr><th scope="row"><strong>${escHtml(t('ssl.cIssuer'))}</strong></th><td>${escHtml(data.issuer || 'N/A')} ${certType}</td></tr>
