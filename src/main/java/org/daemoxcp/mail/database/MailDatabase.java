@@ -207,53 +207,6 @@ public class MailDatabase {
     }
 
     /**
-     * Try to connect as root via socket authentication (no password required when running as root on FreeBSD)
-     * This is the default MySQL configuration on FreeBSD - root can connect without password via unix socket
-     */
-    public boolean connectAsRootSocket() {
-        // Try multiple connection methods for FreeBSD MySQL
-        String[] socketPaths = {
-            "/var/run/mysql/mysql.sock",
-            "/tmp/mysql.sock",
-            "/var/db/mysql/mysql.sock"
-        };
-
-        // First try TCP with empty password (some FreeBSD MySQL configs allow this)
-        try {
-            String url = String.format(
-                "jdbc:mysql://%s:%d/?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC",
-                host, port
-            );
-            connection = CatalogGuard.open(url, "root", "");
-            connected = true;
-            System.out.println("Connected to MySQL as root via TCP (no password)");
-            return true;
-        } catch (SQLException e) {
-            // Try socket paths
-        }
-
-        // Try unix socket connections
-        for (String socketPath : socketPaths) {
-            try {
-                String url = String.format(
-                    "jdbc:mysql://localhost/?socket=%s&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC",
-                    socketPath
-                );
-                connection = CatalogGuard.open(url, "root", "");
-                connected = true;
-                System.out.println("Connected to MySQL as root via socket: " + socketPath);
-                return true;
-            } catch (SQLException e) {
-                // Try next socket
-            }
-        }
-
-        System.err.println("Cannot connect as root via socket authentication. MySQL may require a password.");
-        connected = false;
-        return false;
-    }
-
-    /**
      * Create the daemoxcp_mail database and user (run as root)
      */
     public void createDatabaseAndUser(String panelPassword) throws SQLException {
@@ -1051,27 +1004,6 @@ public class MailDatabase {
         }
     }
 
-    public String getInstalledComponentsJson() {
-        StringBuilder json = new StringBuilder("[");
-        try (Statement stmt = getConnection().createStatement();
-             ResultSet rs = stmt.executeQuery(SqlCatalog.MAIL_GET_INSTALLED_COMPONENTS_JSON)) {
-            boolean first = true;
-            while (rs.next()) {
-                if (!first) json.append(",");
-                json.append("{")
-                    .append("\"name\":\"").append(escapeJson(rs.getString("component_name"))).append("\",")
-                    .append("\"version\":\"").append(escapeJson(rs.getString("version"))).append("\",")
-                    .append("\"installed_at\":\"").append(rs.getString("installed_at")).append("\"")
-                    .append("}");
-                first = false;
-            }
-        } catch (SQLException e) {
-            // ignore
-        }
-        json.append("]");
-        return json.toString();
-    }
-
     // ========== DOMAIN MANAGEMENT ==========
 
     public int addDomain(String domain, String description) throws SQLException {
@@ -1092,15 +1024,6 @@ public class MailDatabase {
     public boolean deleteDomain(int domainId) throws SQLException {
         try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_DELETE_DOMAIN)) {
             stmt.setInt(1, domainId);
-            return stmt.executeUpdate() > 0;
-            // Postfix uses MySQL directly - no file sync needed
-        }
-    }
-
-    public boolean updateDomainStatus(int domainId, boolean active) throws SQLException {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_UPDATE_DOMAIN_STATUS)) {
-            stmt.setBoolean(1, active);
-            stmt.setInt(2, domainId);
             return stmt.executeUpdate() > 0;
             // Postfix uses MySQL directly - no file sync needed
         }
@@ -1314,18 +1237,6 @@ public class MailDatabase {
     public void markDkimRotationActivated(int domainId) throws SQLException {
         try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_MARK_DKIM_ROTATION_ACTIVATED)) {
             stmt.setTimestamp(1, java.sql.Timestamp.from(java.time.Instant.now()));
-            stmt.setInt(2, domainId);
-            stmt.executeUpdate();
-        }
-    }
-
-    /**
-     * Forces the timestamp of the last rotation to a specific date (epoch ms).
-     * Useful to correct "fossil" values stored before the timezone fix.
-     */
-    public void setDkimLastRotationAtMs(int domainId, long epochMs) throws SQLException {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_MARK_DKIM_ROTATION_ACTIVATED)) {
-            stmt.setTimestamp(1, java.sql.Timestamp.from(java.time.Instant.ofEpochMilli(epochMs)));
             stmt.setInt(2, domainId);
             stmt.executeUpdate();
         }
@@ -1581,21 +1492,6 @@ public class MailDatabase {
     }
 
     /**
-     * Lists all the mailboxes that have a stored encrypted password, returning
-     * only id + encrypted blob. Used for the master key rotation.
-     */
-    public java.util.List<int[]> listMailboxesWithEncryptedPassword() throws SQLException {
-        // Simple wrapper: we return pairs (id, ?) but the blobs will be needed too.
-        // Use the more complete variant below.
-        java.util.List<int[]> ids = new java.util.ArrayList<>();
-        try (Statement stmt = getConnection().createStatement();
-             ResultSet rs = stmt.executeQuery(SqlCatalog.MAIL_LIST_MAILBOXES_WITH_ENCRYPTED_PASSWORD)) {
-            while (rs.next()) ids.add(new int[]{rs.getInt(1)});
-        }
-        return ids;
-    }
-
-    /**
      * Variant with the encrypted blob: returns (id, encrypted_blob) for every mailbox with a vault.
      */
     public java.util.List<Object[]> listMailboxesWithEncryptedPasswordAndBlob() throws SQLException {
@@ -1619,34 +1515,6 @@ public class MailDatabase {
             stmt.setTimestamp(2, java.sql.Timestamp.from(java.time.Instant.now()));
             stmt.setInt(3, mailboxId);
             stmt.executeUpdate();
-        }
-    }
-
-    public boolean updateMailboxStatus(int mailboxId, boolean active) throws SQLException {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_UPDATE_MAILBOX_STATUS)) {
-            stmt.setBoolean(1, active);
-            stmt.setInt(2, mailboxId);
-            return stmt.executeUpdate() > 0;
-            // Postfix uses MySQL directly - no file sync needed
-        }
-    }
-
-    public boolean updateMailboxQuota(int mailboxId, int quotaMb) throws SQLException {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_UPDATE_MAILBOX_QUOTA)) {
-            stmt.setInt(1, quotaMb);
-            stmt.setInt(2, mailboxId);
-            return stmt.executeUpdate() > 0;
-        }
-    }
-
-    /**
-     * Update mailbox receive_enabled status (no-reply toggle)
-     */
-    public boolean updateMailboxReceiveEnabled(int mailboxId, boolean receiveEnabled) throws SQLException {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_UPDATE_MAILBOX_RECEIVE_ENABLED)) {
-            stmt.setBoolean(1, receiveEnabled);
-            stmt.setInt(2, mailboxId);
-            return stmt.executeUpdate() > 0;
         }
     }
 
@@ -1754,45 +1622,6 @@ public class MailDatabase {
         } catch (SQLException e) {
             System.err.println("Error ensuring receive_enabled column: " + e.getMessage());
         }
-    }
-
-    /**
-     * Reload Postfix configuration
-     * Postfix uses MySQL directly for virtual users, so no file sync is needed.
-     * This just tells Postfix to reload if any configuration changes were made.
-     *
-     * Postfix queries MySQL directly via:
-     * - mysql-virtual-domains.cf → SELECT domain FROM domains WHERE domain='%s' AND active=1
-     * - mysql-virtual-mailboxes.cf → SELECT ... FROM mailboxes WHERE email='%s' AND active=1 AND receive_enabled=1
-     * - mysql-virtual-aliases.cf → SELECT destination FROM aliases WHERE source='%s' AND active=1
-     *
-     * Note: receive_enabled=1 ensures no-reply accounts (receive_enabled=0) reject incoming mail
-     */
-    public boolean reloadPostfix() {
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("sh", "-c", "service postfix reload 2>/dev/null || true");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            p.waitFor();
-            System.out.println("Postfix configuration reloaded");
-            return true;
-        } catch (Exception e) {
-            System.err.println("Failed to reload Postfix: " + e.getMessage());
-            return false;
-        }
-    }
-
-    /**
-     * Sync mail server configuration after changes
-     * With Postfix + MySQL, database changes are picked up automatically.
-     * This method is kept for API compatibility.
-     */
-    public void syncAllSmtpFiles() {
-        // Postfix uses MySQL directly - no file sync needed
-        // Database changes are picked up automatically on next query
-        System.out.println("Postfix uses MySQL directly - no sync needed");
     }
 
     public Mailbox getMailbox(int mailboxId) throws SQLException {
@@ -2170,15 +1999,6 @@ public class MailDatabase {
 
     // ========== UTILITY ==========
 
-    private String escapeJson(String s) {
-        if (s == null) return "";
-        return s.replace("\\", "\\\\")
-                .replace("\"", "\\\"")
-                .replace("\n", "\\n")
-                .replace("\r", "\\r")
-                .replace("\t", "\\t");
-    }
-
     public void close() {
         try {
             if (connection != null && !connection.isClosed()) {
@@ -2202,21 +2022,6 @@ public class MailDatabase {
             connect();
         }
         return connection;
-    }
-
-    /**
-     * Ensure connection is valid before use
-     */
-    public void ensureConnection() {
-        try {
-            if (connection == null || connection.isClosed() || !connection.isValid(5)) {
-                System.out.println("Reconnecting to MySQL...");
-                connect();
-            }
-        } catch (SQLException e) {
-            System.err.println("Error checking connection: " + e.getMessage());
-            connect();
-        }
     }
 
     // ========== MODEL CLASSES ==========
@@ -2346,29 +2151,6 @@ public class MailDatabase {
             e.printStackTrace();
             return false;
         }
-    }
-
-    public List<AutoResponder> getActiveAutoResponders() {
-        List<AutoResponder> list = new ArrayList<>();
-        try (Statement stmt = getConnection().createStatement();
-             ResultSet rs = stmt.executeQuery(SqlCatalog.MAIL_GET_ACTIVE_AUTO_RESPONDERS)) {
-            while (rs.next()) {
-                AutoResponder ar = new AutoResponder();
-                ar.id = rs.getInt("id");
-                ar.mailboxId = rs.getInt("mailbox_id");
-                ar.email = rs.getString("email");
-                ar.enabled = rs.getBoolean("enabled");
-                ar.subject = rs.getString("subject");
-                ar.body = rs.getString("body");
-                ar.startDate = rs.getDate("start_date");
-                ar.endDate = rs.getDate("end_date");
-                ar.intervalHours = rs.getInt("interval_hours");
-                list.add(ar);
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return list;
     }
 
     // ========== SIEVE FILTERS ==========
@@ -2685,61 +2467,6 @@ public class MailDatabase {
         return stats;
     }
 
-    public EmailStat getTodayStats() {
-        try (Statement stmt = getConnection().createStatement();
-             ResultSet rs = stmt.executeQuery(SqlCatalog.MAIL_GET_TODAY_STATS)) {
-            if (rs.next()) {
-                EmailStat stat = new EmailStat();
-                stat.statDate = rs.getDate("stat_date");
-                stat.name = "Today";
-                stat.sentCount = rs.getInt("sent_count");
-                stat.receivedCount = rs.getInt("received_count");
-                stat.spamCount = rs.getInt("spam_count");
-                stat.virusCount = rs.getInt("virus_count");
-                stat.bouncedCount = rs.getInt("bounced_count");
-                stat.bytesSent = rs.getLong("bytes_sent");
-                stat.bytesReceived = rs.getLong("bytes_received");
-                return stat;
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return null;
-    }
-
-    public void incrementEmailStat(Integer mailboxId, Integer domainId, String statType, int count, long bytes) {
-        // One fixed statement per type: the columns are not parameters.
-        String sql = switch (statType) {
-            case "sent" -> SqlCatalog.MAIL_ADD_STAT_SENT;
-            case "received" -> SqlCatalog.MAIL_ADD_STAT_RECEIVED;
-            case "spam" -> SqlCatalog.MAIL_ADD_STAT_SPAM;
-            case "virus" -> SqlCatalog.MAIL_ADD_STAT_VIRUS;
-            case "bounced" -> SqlCatalog.MAIL_ADD_STAT_BOUNCED;
-            default -> null;
-        };
-        if (sql == null) return;
-
-        try (PreparedStatement stmt = getConnection().prepareStatement(sql)) {
-            if (mailboxId != null) {
-                stmt.setInt(1, mailboxId);
-            } else {
-                stmt.setNull(1, java.sql.Types.INTEGER);
-            }
-            if (domainId != null) {
-                stmt.setInt(2, domainId);
-            } else {
-                stmt.setNull(2, java.sql.Types.INTEGER);
-            }
-            stmt.setInt(3, count);
-            stmt.setLong(4, bytes);
-            stmt.setInt(5, count);
-            stmt.setLong(6, bytes);
-            stmt.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-    }
-
     /**
      * Like {@link #incrementEmailStat}, on the given day (UTC): that of the message read from Postfix's log
      * (MailLogStats), not the one on which it is counted. True if MySQL wrote it.
@@ -2831,130 +2558,4 @@ public class MailDatabase {
         }
     }
 
-    /**
-     * Log an audit event with user agent
-     */
-    public void logAuditEventFull(String action, String ipAddress, String details, String username, String userAgent) {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_LOG_AUDIT_EVENT_FULL)) {
-            stmt.setString(1, action);
-            stmt.setString(2, username);
-            stmt.setString(3, ipAddress);
-            stmt.setString(4, details);
-            stmt.setString(5, userAgent);
-            stmt.executeUpdate();
-        } catch (SQLException e) {
-            System.err.println("Failed to log audit event: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Data class for audit log entries
-     */
-    public static class AuditLogEntry {
-        public int id;
-        public String action;
-        public String username;
-        public String ipAddress;
-        public String details;
-        public String userAgent;
-        public java.sql.Timestamp createdAt;
-    }
-
-    /**
-     * Get audit log entries with optional filters
-     * @param action Filter by action type (null for all)
-     * @param username Filter by username (null for all)
-     * @param ipAddress Filter by IP address (null for all)
-     * @param limit Maximum number of entries to return
-     * @return List of audit log entries
-     */
-    public java.util.List<AuditLogEntry> getAuditLog(String action, String username, String ipAddress, int limit) {
-        // An empty filter is NULL, and (? IS NULL OR column = ?) lets it through: a single statement,
-        // instead of composing the WHERE with the filters present.
-        String[] filters = {
-            action == null || action.isEmpty() ? null : action,
-            username == null || username.isEmpty() ? null : username,
-            ipAddress == null || ipAddress.isEmpty() ? null : ipAddress};
-
-        java.util.List<AuditLogEntry> entries = new java.util.ArrayList<>();
-
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_GET_AUDIT_LOG)) {
-            for (int f = 0; f < filters.length; f++) {
-                stmt.setString(2 * f + 1, filters[f]);
-                stmt.setString(2 * f + 2, filters[f]);
-            }
-            stmt.setInt(7, limit);
-
-            ResultSet rs = stmt.executeQuery();
-            while (rs.next()) {
-                AuditLogEntry entry = new AuditLogEntry();
-                entry.id = rs.getInt("id");
-                entry.action = rs.getString("action");
-                entry.username = rs.getString("username");
-                entry.ipAddress = rs.getString("ip_address");
-                entry.details = rs.getString("details");
-                entry.userAgent = rs.getString("user_agent");
-                entry.createdAt = rs.getTimestamp("created_at");
-                entries.add(entry);
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-
-        return entries;
-    }
-
-    /**
-     * Get count of audit events by action type in the last N days
-     */
-    public java.util.Map<String, Integer> getAuditStats(int days) {
-        java.util.Map<String, Integer> stats = new java.util.LinkedHashMap<>();
-
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_GET_AUDIT_STATS)) {
-            stmt.setInt(1, days);
-            ResultSet rs = stmt.executeQuery();
-            while (rs.next()) {
-                stats.put(rs.getString("action"), rs.getInt("count"));
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-
-        return stats;
-    }
-
-    /**
-     * Clean up old audit log entries (older than N days)
-     * @param days Number of days to keep
-     * @return Number of deleted entries
-     */
-    public int cleanupAuditLog(int days) {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_CLEANUP_AUDIT_LOG)) {
-            stmt.setInt(1, days);
-            return stmt.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return 0;
-        }
-    }
-
-    /**
-     * Get recent login attempts for an IP address
-     * @param ipAddress The IP address to check
-     * @param minutes Time window in minutes
-     * @return Number of failed login attempts
-     */
-    public int getRecentLoginFailures(String ipAddress, int minutes) {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_GET_RECENT_LOGIN_FAILURES)) {
-            stmt.setString(1, ipAddress);
-            stmt.setInt(2, minutes);
-            ResultSet rs = stmt.executeQuery();
-            if (rs.next()) {
-                return rs.getInt(1);
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return 0;
-    }
 }

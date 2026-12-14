@@ -469,8 +469,6 @@ public final class SqlCatalog {
     /** MailDatabase.markComponentUninstalled */
     public static final String MAIL_MARK_COMPONENT_UNINSTALLED = "UPDATE installed_components SET status = 'uninstalled' WHERE component_name = ?";
 
-    /** MailDatabase.getInstalledComponentsJson */
-    public static final String MAIL_GET_INSTALLED_COMPONENTS_JSON = "SELECT component_name, version, installed_at FROM installed_components WHERE status = 'installed'";
 
     /** MailDatabase.addDomain */
     public static final String MAIL_ADD_DOMAIN = "INSERT INTO domains (domain, description) VALUES (?, ?)";
@@ -478,8 +476,6 @@ public final class SqlCatalog {
     /** MailDatabase.deleteDomain */
     public static final String MAIL_DELETE_DOMAIN = "DELETE FROM domains WHERE id = ?";
 
-    /** MailDatabase.updateDomainStatus */
-    public static final String MAIL_UPDATE_DOMAIN_STATUS = "UPDATE domains SET active = ? WHERE id = ?";
 
     /** MailDatabase.updateDomainDescription */
     public static final String MAIL_UPDATE_DOMAIN_DESCRIPTION = "UPDATE domains SET description = ? WHERE id = ?";
@@ -565,20 +561,12 @@ public final class SqlCatalog {
     /** MailDatabase.mailboxHasEncryptedPassword */
     public static final String MAIL_MAILBOX_HAS_ENCRYPTED_PASSWORD = "SELECT 1 FROM mailboxes WHERE id = ? AND password_encrypted IS NOT NULL AND password_encrypted <> ''";
 
-    /** MailDatabase.listMailboxesWithEncryptedPassword */
-    public static final String MAIL_LIST_MAILBOXES_WITH_ENCRYPTED_PASSWORD = "SELECT id FROM mailboxes WHERE password_encrypted IS NOT NULL AND password_encrypted <> ''";
 
     /** MailDatabase.listMailboxesWithEncryptedPasswordAndBlob */
     public static final String MAIL_LIST_MAILBOXES_WITH_ENCRYPTED_PASSWORD_AND_BLOB = "SELECT id, password_encrypted FROM mailboxes WHERE password_encrypted IS NOT NULL AND password_encrypted <> ''";
 
-    /** MailDatabase.updateMailboxStatus */
-    public static final String MAIL_UPDATE_MAILBOX_STATUS = "UPDATE mailboxes SET active = ? WHERE id = ?";
 
-    /** MailDatabase.updateMailboxQuota */
-    public static final String MAIL_UPDATE_MAILBOX_QUOTA = "UPDATE mailboxes SET quota_mb = ? WHERE id = ?";
 
-    /** MailDatabase.updateMailboxReceiveEnabled */
-    public static final String MAIL_UPDATE_MAILBOX_RECEIVE_ENABLED = "UPDATE mailboxes SET receive_enabled = ? WHERE id = ?";
 
     /** MailDatabase.updateMailbox */
     public static final String MAIL_UPDATE_MAILBOX = "UPDATE mailboxes SET name = ?, quota_mb = ?, active = ?, receive_enabled = ?,"
@@ -691,12 +679,6 @@ public final class SqlCatalog {
             + "VALUES (?, ?, ?, ?, ?, ?, ?)\n"
             + "ON DUPLICATE KEY UPDATE enabled = ?, subject = ?, body = ?, start_date = ?, end_date = ?, interval_hours = ?\n";
 
-    /** MailDatabase.getActiveAutoResponders */
-    public static final String MAIL_GET_ACTIVE_AUTO_RESPONDERS = "SELECT ar.*, m.email FROM auto_responders ar\n"
-            + "JOIN mailboxes m ON ar.mailbox_id = m.id\n"
-            + "WHERE ar.enabled = TRUE\n"
-            + "AND (ar.start_date IS NULL OR ar.start_date <= CURDATE())\n"
-            + "AND (ar.end_date IS NULL OR ar.end_date >= CURDATE())\n";
 
     /** MailDatabase.getSieveFilters */
     public static final String MAIL_GET_SIEVE_FILTERS = "SELECT sf.*, m.email FROM sieve_filters sf\n"
@@ -771,18 +753,6 @@ public final class SqlCatalog {
             + "WHERE es.stat_date >= DATE_SUB(CURDATE(), INTERVAL ? DAY)\n"
             + "ORDER BY es.stat_date DESC, es.domain_id, es.mailbox_id\n";
 
-    /** MailDatabase.getTodayStats */
-    public static final String MAIL_GET_TODAY_STATS = "SELECT\n"
-            + "    CURDATE() as stat_date,\n"
-            + "    SUM(sent_count) as sent_count,\n"
-            + "    SUM(received_count) as received_count,\n"
-            + "    SUM(spam_count) as spam_count,\n"
-            + "    SUM(virus_count) as virus_count,\n"
-            + "    SUM(bounced_count) as bounced_count,\n"
-            + "    SUM(bytes_sent) as bytes_sent,\n"
-            + "    SUM(bytes_received) as bytes_received\n"
-            + "FROM email_statistics\n"
-            + "WHERE stat_date = CURDATE()\n";
 
     /** MailDatabase.logRspamdTraining */
     public static final String MAIL_LOG_RSPAMD_TRAINING = "INSERT INTO rspamd_training (message_id, trained_as, trained_by) VALUES (?, ?, ?)";
@@ -793,24 +763,9 @@ public final class SqlCatalog {
     /** MailDatabase.logAuditEvent */
     public static final String MAIL_LOG_AUDIT_EVENT = "INSERT INTO audit_log (action, username, ip_address, details) VALUES (?, ?, ?, ?)";
 
-    /** MailDatabase.logAuditEventFull */
-    public static final String MAIL_LOG_AUDIT_EVENT_FULL = "INSERT INTO audit_log (action, username, ip_address, details, user_agent) VALUES (?, ?, ?, ?, ?)";
 
-    /** MailDatabase.getAuditStats */
-    public static final String MAIL_GET_AUDIT_STATS = "SELECT action, COUNT(*) as count\n"
-            + "FROM audit_log\n"
-            + "WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)\n"
-            + "GROUP BY action\n"
-            + "ORDER BY count DESC\n";
 
-    /** MailDatabase.cleanupAuditLog */
-    public static final String MAIL_CLEANUP_AUDIT_LOG = "DELETE FROM audit_log WHERE created_at < DATE_SUB(NOW(), INTERVAL ? DAY)";
 
-    /** MailDatabase.getRecentLoginFailures */
-    public static final String MAIL_GET_RECENT_LOGIN_FAILURES = "SELECT COUNT(*) FROM audit_log\n"
-            + "WHERE action = 'LOGIN_FAILURE'\n"
-            + "AND ip_address = ?\n"
-            + "AND created_at >= DATE_SUB(NOW(), INTERVAL ? MINUTE)\n";
 
     /** AuthStore.assignUserHandles */
     public static final String AUTH_ASSIGN_USER_HANDLES = "SELECT id FROM panel_admin WHERE user_handle IS NULL";
@@ -1055,30 +1010,10 @@ public final class SqlCatalog {
     /** MailDatabase.getAliasCount */
     public static final String MAIL_COUNT_ACTIVE_ALIASES = "SELECT COUNT(*) FROM aliases WHERE active = TRUE";
 
-    /** MailDatabase.incrementEmailStat */
-    public static final String MAIL_ADD_STAT_SENT = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, sent_count, bytes_sent)\n"
-            + "VALUES (CURDATE(), ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE sent_count = sent_count + ?, bytes_sent = bytes_sent + ?\n";
 
-    /** MailDatabase.incrementEmailStat */
-    public static final String MAIL_ADD_STAT_RECEIVED = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, received_count, bytes_received)\n"
-            + "VALUES (CURDATE(), ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE received_count = received_count + ?, bytes_received = bytes_received + ?\n";
 
-    /** MailDatabase.incrementEmailStat */
-    public static final String MAIL_ADD_STAT_SPAM = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, spam_count, bytes_received)\n"
-            + "VALUES (CURDATE(), ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE spam_count = spam_count + ?, bytes_received = bytes_received + ?\n";
 
-    /** MailDatabase.incrementEmailStat */
-    public static final String MAIL_ADD_STAT_VIRUS = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, virus_count, bytes_received)\n"
-            + "VALUES (CURDATE(), ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE virus_count = virus_count + ?, bytes_received = bytes_received + ?\n";
 
-    /** MailDatabase.incrementEmailStat */
-    public static final String MAIL_ADD_STAT_BOUNCED = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, bounced_count, bytes_received)\n"
-            + "VALUES (CURDATE(), ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE bounced_count = bounced_count + ?, bytes_received = bytes_received + ?\n";
 
     /** MailDatabase.incrementEmailStatOn: the day of the message (UTC), not the day it is counted on (MailLogStats) */
     public static final String MAIL_ADD_STAT_SENT_ON = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, sent_count, bytes_sent)\n"
@@ -1108,8 +1043,6 @@ public final class SqlCatalog {
     /** MailDatabase.deleteEmailStatsBefore: the counts kept for a defined time (MailLogStats.KEEP_DAYS) */
     public static final String MAIL_DELETE_STATS_BEFORE = "DELETE FROM email_statistics WHERE stat_date < ?";
 
-    /** MailDatabase.getAuditLog: an empty filter (NULL) takes everything, instead of composing the WHERE */
-    public static final String MAIL_GET_AUDIT_LOG = "SELECT * FROM audit_log WHERE (? IS NULL OR action = ?) AND (? IS NULL OR username = ?) AND (? IS NULL OR ip_address = ?) ORDER BY created_at DESC LIMIT ?";
 
     /**
      * AuthStore: the columns of an administrator. A fragment, not a statement: private, the guard does not accept it on
