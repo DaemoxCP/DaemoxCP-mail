@@ -17,7 +17,7 @@
                 h += '<div class="alert alert-warning py-2 small mb-3">' + escHtml(r.nginxProblem) + '</div>';
             } else {
                 h += '<div class="small fw-bold mb-1">' + escHtml(t('wd.sites')) + '</div>'
-                   + '<div class="table-responsive"><table class="table table-sm align-middle mb-3"><thead><tr>'
+                   + '<div class="table-responsive"><table class="table table-sm align-middle mb-3"><caption class="visually-hidden">' + escHtml(t('wd.tableSites')) + '</caption><thead><tr>'
                    + '<th scope="col">' + escHtml(t('wd.colListen')) + '</th><th scope="col">' + escHtml(t('wd.colNames')) + '</th><th scope="col">' + escHtml(t('wd.colServes')) + '</th><th scope="col">' + escHtml(t('up.colResult')) + '</th></tr></thead><tbody>';
                 (r.sites || []).forEach(s => {
                     let whatItem = [];
@@ -36,7 +36,7 @@
                 });
                 h += '</tbody></table></div>';
 
-                h += '<div class="table-responsive"><table class="table table-sm mb-3"><tbody>'
+                h += '<div class="table-responsive"><table class="table table-sm mb-3"><caption class="visually-hidden">' + escHtml(t('wd.tableLimits')) + '</caption><tbody>'
                    + webLine(t('wd.limitReq.html'), r.limitReq, escHtml(t('wd.limitReqNote')))
                    + webLine(t('wd.limitConn.html'), r.limitConn, escHtml(t('wd.limitConnNote')))
                    + webLine(escHtml(t('wd.jail')), r.fail2banRead ? r.jailNginx : null,

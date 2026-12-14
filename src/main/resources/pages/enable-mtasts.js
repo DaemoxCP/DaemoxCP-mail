@@ -14,7 +14,7 @@
                   + '<i class="fas fa-' + (r.complete ? 'check-circle' : 'circle-info') + ' me-1" aria-hidden="true"></i>'
                   + escHtml(r.note) + '</div>';
 
-            h += '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><tbody>';
+            h += '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('sts.tableSteps')) + '</caption><tbody>';
             (r.steps || []).forEach((p, i) => {
                 const done = p.state === 'done';
                 const uncertain = p.state === 'uncertain';

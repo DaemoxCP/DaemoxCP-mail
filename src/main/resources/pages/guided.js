@@ -10,7 +10,7 @@
         const gdDone = {};
 
         function gdChecksTable(checks) {
-            let h = '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr>'
+            let h = '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">' + escHtml(t('up.tableChecks')) + '</caption><thead><tr>'
                 + '<th scope="col" data-style="width:8rem">' + escHtml(t('up.colResult')) + '</th><th scope="col" data-style="width:16rem">'
                 + escHtml(t('up.colCheck')) + '</th><th scope="col">' + escHtml(t('up.colDetail')) + '</th></tr></thead><tbody>';
             (checks || []).forEach(c => {

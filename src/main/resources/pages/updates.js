@@ -81,7 +81,7 @@ async function updCompat() {
                + escHtml(d.breakingUpgradeAvailable ? t('up.dvBreakNow') : t('up.dvBreakLater'))
                + '</div>';
         }
-        h += '<div class="table-responsive"><table class="table table-sm"><thead><tr>'
+        h += '<div class="table-responsive"><table class="table table-sm"><caption class="visually-hidden">' + escHtml(t('up.tableDovecotWants')) + '</caption><thead><tr>'
            + '<th scope="col" data-style="width:30%">' + escHtml(t('up.colConstruct')) + '</th><th scope="col">' + escHtml(t('up.colWants24')) + '</th><th scope="col" data-style="width:30%">' + escHtml(t('up.colWhere')) + '</th></tr></thead><tbody>';
         (d.issues || []).forEach(i => {
             h += '<tr class="upd-cell"><td><code>' + escHtml(i.construct) + '</code></td>'
@@ -113,7 +113,7 @@ async function updCompat() {
            + escHtml(pf.explanation) + '</div>';
         const cb = pf.changes || [];
         if (cb.length) {
-            h += '<div class="table-responsive"><table class="table table-sm mb-2"><thead><tr>'
+            h += '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tablePfChanges')) + '</caption><thead><tr>'
                + '<th scope="col">' + escHtml(t('up.colLevel')) + '</th><th scope="col">' + escHtml(t('up.colWouldChange')) + '</th></tr></thead><tbody>';
             cb.forEach(x => {
                 h += '<tr class="upd-cell"><td><code>' + escHtml(x.level) + '</code></td>'
@@ -145,7 +145,7 @@ async function updCompat() {
         const ap = pf.supports || [];
         if (ap.length) {
             h += '<div class="small mb-1">' + escHtml(t('up.pfLegacy')) + '</div>'
-               + '<div class="table-responsive"><table class="table table-sm mb-2"><tbody>';
+               + '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tablePfLegacy')) + '</caption><tbody>';
             ap.forEach(x => { h += '<tr class="upd-cell"><td><code class="small">' + escHtml(x) + '</code></td></tr>'; });
             h += '</tbody></table></div>';
         }
@@ -173,7 +173,7 @@ async function updCompat() {
            + '</strong> &mdash; ' + escHtml(rs.explanation) + '</div>';
         const is = rs.issues || [];
         if (is.length) {
-            h += '<div class="table-responsive"><table class="table table-sm mb-2"><thead><tr>'
+            h += '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableRspamdIssues')) + '</caption><thead><tr>'
                + '<th scope="col">' + escHtml(t('up.colConstruct')) + '</th><th scope="col">' + escHtml(t('up.colChanges')) + '</th><th scope="col">' + escHtml(t('up.colWhere')) + '</th></tr></thead><tbody>';
             is.forEach(x => {
                 h += '<tr class="upd-cell"><td><code class="small">' + escHtml(x.construct) + '</code><br>'
@@ -291,7 +291,7 @@ async function rcPrev() {
     pre.style.display = 'block';
     pre.textContent = r.text;
     let h = '<p class="small text-muted mb-2">' + t('up.rcdIntro.html', { path: escHtml(r.path) }) + '</p>'
-          + '<div class="table-responsive"><table class="table table-sm mb-2"><tbody>'
+          + '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableRcPreview')) + '</caption><tbody>'
           + '<tr class="upd-cell"><td data-style="width:12rem"><strong>' + escHtml(t('up.workDir')) + '</strong></td><td><code>' + escHtml(r.dir) + '</code></td></tr>'
           + '<tr class="upd-cell"><td><strong>Java</strong></td><td><code>' + escHtml(r.java) + '</code></td></tr>'
           + '<tr class="upd-cell"><td><strong>Jar</strong></td><td><code>' + escHtml(r.jar) + '</code></td></tr>'
@@ -326,7 +326,7 @@ async function rcRemovePrev() {
     }
     el.innerHTML = '<div class="alert alert-warning py-2 mb-2"><strong>' + escHtml(t('up.whatHappens')) + '</strong> '
         + escHtml(r.note) + '</div>'
-        + '<div class="table-responsive"><table class="table table-sm mb-2"><tbody>'
+        + '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableRcRemove')) + '</caption><tbody>'
         + '<tr class="upd-cell"><td data-style="width:14rem"><strong>' + escHtml(t('up.rcScript')) + '</strong></td><td>'
         + (r.installed ? '<code>' + escHtml(r.path) + '</code> &mdash; ' + escHtml(t('up.willBeDeleted'))
                         : '<span class="text-muted">' + escHtml(t('up.notPresent')) + '</span>') + '</td></tr>'
@@ -373,7 +373,7 @@ async function osState() {
     el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('up.readingOs')) + '';
     const r = await updApi('os_status');
     if (!r.success) { el.innerHTML = '<span class="text-danger">' + escHtml(r.error) + '</span>'; return; }
-    let h = '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><tbody>'
+    let h = '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableKernel')) + '</caption><tbody>'
           + '<tr class="upd-cell"><td data-style="width:16rem"><strong>' + escHtml(t('up.kernelInstalled')) + '</strong></td><td><code>'
           + escHtml(r.installedKernel) + '</code></td></tr>'
           + '<tr class="upd-cell"><td><strong>' + escHtml(t('up.kernelRunning')) + '</strong></td><td><code>'
@@ -435,7 +435,7 @@ async function upCheck() {
     el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('up.comparingInventory')) + '';
     const r = await updApi('os_upgrade_verify');
     if (!r.success) { el.innerHTML = '<div class="alert alert-warning py-2 mb-0">' + escHtml(r.error) + '</div>'; return; }
-    let h = '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr>'
+    let h = '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableUpgradeChecks')) + '</caption><thead><tr>'
           + '<th scope="col" data-style="width:8rem">' + escHtml(t('up.colResult')) + '</th><th scope="col" data-style="width:16rem">' + escHtml(t('up.colCheck')) + '</th><th scope="col">' + escHtml(t('up.colDetail')) + '</th></tr></thead><tbody>';
     (r.checks || []).forEach(c => {
         h += '<tr class="upd-cell"><td>' + updBadge(c.level === 'block' ? 'wait' : c.level) + '</td>'
@@ -452,7 +452,7 @@ async function upCheck() {
     if (be && be.success) {
         h += '<h6 class="mt-4 mb-1">' + escHtml(t('up.yourWaysBack')) + '</h6>'
            + '<p class="small text-muted mb-2">' + escHtml(be.whatTheyAre) + '</p>'
-           + '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr>'
+           + '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableBootEnvs')) + '</caption><thead><tr>'
            + '<th scope="col">' + escHtml(t('up.colEnv')) + '</th><th scope="col">' + escHtml(t('up.colWhatIs')) + '</th><th scope="col">' + escHtml(t('set.colState')) + '</th>'
            + '<th scope="col" class="text-end">' + escHtml(t('up.colSpace')) + '</th><th scope="col">' + escHtml(t('adm.created')) + '</th></tr></thead><tbody>';
         (be.environments || []).forEach(x => {
@@ -528,7 +528,7 @@ async function defCheck() {
            + '<br><span class="small">' + escHtml(rm.explanation) + '</span>'
            + '<br><span class="small text-muted">' + escHtml(rm.where) + '</span></div>';
     }
-    h += '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr>'
+    h += '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableDefaults')) + '</caption><thead><tr>'
           + '<th scope="col">' + escHtml(t('up.colComponent')) + '</th><th scope="col">' + escHtml(t('up.colFbsdDefault')) + '</th><th scope="col">' + escHtml(t('up.colInstalled')) + '</th><th scope="col">' + escHtml(t('up.colResult')) + '</th></tr></thead><tbody>';
     (r.lines || []).forEach(x => {
         const cls = x.outcome === 'consistent' ? 'upd-badge-ok'
@@ -588,7 +588,7 @@ async function sslUsage() {
     const bn = r.binaries || [];
     if (bn.length || r.commandInPath) {
         h += '<h6 class="mt-2 mb-1">' + t('up.opensslCommand.html') + '</h6>'
-           + '<div class="table-responsive"><table class="table table-sm mb-2"><thead><tr>'
+           + '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableOpensslPrograms')) + '</caption><thead><tr>'
            + '<th scope="col">' + escHtml(t('up.colExecutable')) + '</th><th scope="col">' + escHtml(t('up.colVersion')) + '</th><th scope="col">' + escHtml(t('up.colPackage')) + '</th><th scope="col">' + escHtml(t('up.colResult')) + '</th></tr></thead><tbody>';
         bn.forEach(b => {
             const wins = b.path === r.commandInPath;
@@ -604,7 +604,7 @@ async function sslUsage() {
            + '<div class="small text-muted mb-3">' + escHtml(r.whoInvokesIt) + '</div>';
     }
     if (r.installed) {
-        h += '<div class="table-responsive"><table class="table table-sm mb-2"><tbody>'
+        h += '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableOpensslCallers')) + '</caption><tbody>'
            + '<tr><td class="small">' + escHtml(t('up.portVersion')) + '</td><td><code>'
            + escHtml(r.version) + '</code></td></tr>'
            + '<tr><td class="small">' + escHtml(t('up.portLibs')) + '</td><td><code>'
@@ -622,7 +622,7 @@ async function sslUsage() {
            + '</tbody></table></div>';
         const pr = r.processes || [];
         if (pr.length) {
-            h += '<div class="table-responsive"><table class="table table-sm mb-2"><thead><tr>'
+            h += '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableTlsProcesses')) + '</caption><thead><tr>'
                + '<th scope="col">PID</th><th scope="col">' + escHtml(t('up.colProcess')) + '</th><th scope="col">' + escHtml(t('up.colWhichOpenssl')) + '</th></tr></thead><tbody>';
             pr.forEach(x => {
                 h += '<tr class="upd-cell"><td><code>' + escHtml(x.pid) + '</code></td>'
@@ -717,7 +717,7 @@ async function rsTimeout() {
     }
     const g = r.inLog || [];
     if (g.length) {
-        h += '<div class="table-responsive"><table class="table table-sm mb-2"><thead><tr>'
+        h += '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableLogMessages')) + '</caption><thead><tr>'
            + '<th scope="col" class="text-end">' + escHtml(t('up.colTimes')) + '</th><th scope="col">' + escHtml(t('up.colLogMessage')) + '</th></tr></thead><tbody>';
         g.forEach(x => {
             h += '<tr class="upd-cell"><td class="text-end">' + escHtml(x.times) + '</td>'
@@ -774,7 +774,7 @@ async function where24() {
     const conf = v.filter(x => x.state === 'confirmed');
     const doubtful = v.filter(x => x.state !== 'confirmed');
     h += '<h6 class="mb-1">' + escHtml(t('up.verifiedDocs')) + '</h6>'
-       + '<div class="table-responsive"><table class="table table-sm mb-2"><tbody>';
+       + '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableSettings24')) + '</caption><tbody>';
     conf.forEach(x => {
         h += '<tr class="upd-cell"><td data-style="width:12rem"><span class="badge upd-badge-ok">' + escHtml(t('up.sConfirmed')) + '</span></td>'
            + '<td><code class="small">' + escHtml(x.setting) + '</code><br>'
@@ -804,7 +804,7 @@ async function envCheck() {
     if (!r.success) { el.innerHTML = '<span class="text-danger">' + escHtml(r.error) + '</span>'; return; }
     const cls = r.unreachable ? 'danger' : (r.absent ? 'warning' : 'success');
     let h = '<div class="alert alert-' + cls + ' py-2 small mb-2">' + escHtml(r.explanation) + '</div>'
-          + '<div class="table-responsive"><table class="table table-sm mb-2"><tbody>'
+          + '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tablePath')) + '</caption><tbody>'
           + '<tr><td class="small">' + escHtml(t('up.pathInherited')) + '</td>'
           + '<td><code class="small">' + escHtml(r.inheritedPath || t('up.empty')) + '</code></td></tr>'
           + '<tr><td class="small">' + escHtml(t('up.pathUsed')) + '</td>'
@@ -812,7 +812,7 @@ async function envCheck() {
           + (r.inheritedPath !== r.pathUsed
              ? '<br><span class="small text-muted">' + escHtml(t('up.pathCompleted')) + '</span>' : '') + '</td></tr>'
           + '</tbody></table></div>'
-          + '<div class="table-responsive"><table class="table table-sm mb-0"><thead><tr>'
+          + '<div class="table-responsive"><table class="table table-sm mb-0"><caption class="visually-hidden">' + escHtml(t('up.tableCommands')) + '</caption><thead><tr>'
           + '<th scope="col">' + escHtml(t('up.colCommand')) + '</th><th scope="col">' + escHtml(t('up.colWhatFor')) + '</th><th scope="col">' + escHtml(t('up.colResolves')) + '</th><th scope="col">' + escHtml(t('up.colResult')) + '</th>'
           + '</tr></thead><tbody>';
     (r.tools || []).forEach(x => {
@@ -847,7 +847,7 @@ async function rmCandidates() {
         h += '<div class="alert alert-warning py-2 small"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>'
            + escHtml(r.caution) + '</div>';
     }
-    h += '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr>'
+    h += '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">' + escHtml(t('up.tableRemovable')) + '</caption><thead><tr>'
        + '<th scope="col">' + escHtml(t('up.colPackage')) + '</th><th scope="col">' + escHtml(t('up.colVersion')) + '</th><th scope="col">' + escHtml(t('up.colRole')) + '</th><th scope="col">' + escHtml(t('up.colLocked')) + '</th>'
        + '<th scope="col">' + escHtml(t('up.colPanelUses')) + '</th></tr></thead><tbody>';
     c.forEach((x, i) => {
@@ -885,7 +885,7 @@ function rmBox(r) {
     }
     const u = r.commandsUsed || [];
     if (u.length) {
-        h += '<div class="table-responsive"><table class="table table-sm mb-1"><thead><tr>'
+        h += '<div class="table-responsive"><table class="table table-sm mb-1"><caption class="visually-hidden">' + escHtml(t('up.tableCommandsUsed')) + '</caption><thead><tr>'
            + '<th scope="col">' + escHtml(t('up.colCommand')) + '</th><th scope="col">' + escHtml(t('up.colNamed')) + '</th><th scope="col">' + escHtml(t('up.colIfRemoved')) + '</th></tr></thead><tbody>';
         u.forEach(x => {
             h += '<tr class="upd-cell"><td><code>' + escHtml(x.path) + '</code></td>'
@@ -956,7 +956,7 @@ async function rmDeep(entryName) {
              : '<span class="text-success">' + escHtml(t('up.noAbsRef')) + '</span>')
             + ' <span class="text-muted">(' + escHtml(t('up.classBytes', { n: r.jarBytes })) + ')</span>') + '</div>';
 
-    h += '<div class="table-responsive"><table class="table table-sm mb-1"><thead><tr>'
+    h += '<div class="table-responsive"><table class="table table-sm mb-1"><caption class="visually-hidden">' + escHtml(t('up.tableNamingFiles')) + '</caption><thead><tr>'
        + '<th scope="col">' + escHtml(t('up.colWhere')) + '</th><th scope="col" class="text-end">' + escHtml(t('up.colTextFiles')) + '</th>'
        + '<th scope="col" class="text-end">' + escHtml(t('up.colWouldBreak')) + '</th><th scope="col" class="text-end">' + escHtml(t('up.colHold')) + '</th></tr></thead><tbody>';
     (r.places || []).forEach(x => {
@@ -1114,7 +1114,7 @@ async function pyLeftovers() {
     if (!r.success) { el.innerHTML = '<span class="text-danger">' + escHtml(r.error) + '</span>'; return; }
     if (r.nothing) { el.innerHTML = '<div class="alert alert-success py-2 mb-0">' + escHtml(r.note) + '</div>'; return; }
     let h = '<p class="small text-muted mb-2">' + t('up.pyLeftIntro.html') + '</p>'
-          + '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr>'
+          + '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('up.tablePythonLeft')) + '</caption><thead><tr>'
           + '<th scope="col">' + escHtml(t('up.colPackage')) + '</th><th scope="col">' + escHtml(t('up.colVersion')) + '</th><th scope="col" class="text-end">KB</th><th scope="col">' + escHtml(t('set.colState')) + '</th></tr></thead><tbody>';
     let free = 0;
     (r.detail || []).forEach(d => {
@@ -1141,7 +1141,7 @@ async function pyLeftovers() {
     } else {
         h += '<div class="alert alert-danger py-2"><strong>' + escHtml(tn('up.oldRefs', prob.length)) + '</strong> '
            + escHtml(t('up.oldRefsBlock')) + '</div>'
-           + '<div class="table-responsive"><table class="table table-sm mb-2"><thead><tr>'
+           + '<div class="table-responsive"><table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableOldRefs')) + '</caption><thead><tr>'
            + '<th scope="col">' + escHtml(t('up.colFileLine')) + '</th><th scope="col">' + escHtml(t('up.colBelongs')) + '</th></tr></thead><tbody>';
         prob.forEach(x => { h += '<tr class="upd-cell"><td><code>' + escHtml(x.file) + '</code>'
            + (x.line ? '<br><span class="small text-muted">' + escHtml(x.line) + '</span>' : '')
@@ -1408,7 +1408,7 @@ function updPlanHtml(pn, signature) {
     let h = '';
     if ((pn.changes || []).length) {
         h += '<div class="small fw-bold mb-1">' + escHtml(tn('up.exactPlanN', pn.changes.length)) + '</div>'
-           + '<div class="table-responsive" data-style="max-height:24rem;overflow:auto"><table class="table table-sm align-middle mb-1"><thead><tr>'
+           + '<div class="table-responsive" data-style="max-height:24rem;overflow:auto"><table class="table table-sm align-middle mb-1"><caption class="visually-hidden">' + escHtml(t('up.tablePlan')) + '</caption><thead><tr>'
            + '<th scope="col" data-style="width:8rem"><span class="visually-hidden">' + escHtml(t('up.colAction')) + '</span></th><th scope="col">' + escHtml(t('up.colPackage')) + '</th><th scope="col">' + escHtml(t('up.colFrom')) + '</th><th scope="col">' + escHtml(t('up.colTo')) + '</th><th scope="col">' + escHtml(t('up.colNote')) + '</th></tr></thead><tbody>';
         pn.changes.forEach(c => {
             h += '<tr class="upd-cell"><td><span class="badge ' + (kindCls[c.type] || 'bg-secondary') + '">'
@@ -1541,7 +1541,7 @@ async function updStatus() {
     if (locked.length) {
         h += '<h6 class="mt-3">' + escHtml(t('up.lockedUpdates')) + '</h6>'
            + '<div class="small text-muted mb-2">' + escHtml(t('up.lockedUpdatesNote')) + '</div>'
-           + '<div class="table-responsive"><table class="table table-sm"><thead><tr>'
+           + '<div class="table-responsive"><table class="table table-sm"><caption class="visually-hidden">' + escHtml(t('up.tableLocked')) + '</caption><thead><tr>'
            + '<th scope="col">' + escHtml(t('up.colPackage')) + '</th><th scope="col">' + escHtml(t('up.colFrom')) + '</th><th scope="col">' + escHtml(t('up.colTo')) + '</th><th scope="col">' + escHtml(t('up.colResult')) + '</th><th scope="col">' + escHtml(t('up.colWhy')) + '</th></tr></thead><tbody>';
         locked.forEach(p => {
             const a = p.advisory;

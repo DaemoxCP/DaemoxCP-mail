@@ -162,7 +162,7 @@
                     <div class="card">
                         <div class="card-header"><i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:set.sysInfo}}</div>
                         <div class="card-body">
-                            <table class="table table-sm mb-0">
+                            <table class="table table-sm mb-0"><caption class="visually-hidden">{{t:set.tableSysInfo}}</caption>
                                 <tr><td><strong>{{t:set.version}}</strong></td><td>1.0</td></tr>
                                 <tr><td><strong>{{t:set.database}}</strong></td><td>{{DATABASE}}</td></tr>
                                 <tr><td><strong>{{t:set.platform}}</strong></td><td>{{PLATFORM}}</td></tr>
@@ -193,7 +193,7 @@
 
                         <div id="hostnameCurrentState" class="mb-3">
                             <h6><i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:set.currentState}}</h6>
-                            <table class="table table-sm table-bordered">
+                            <table class="table table-sm table-bordered"><caption class="visually-hidden">{{t:set.tableDatabases}}</caption>
                                 <tr><td><strong>SQLite</strong></td><td id="hsCurSqlite">-</td><td id="hsCurSqliteIcon"></td></tr>
                                 <tr><td><strong>MySQL</strong></td><td id="hsCurMysql">-</td><td id="hsCurMysqlIcon"></td></tr>
                                 <tr><td><strong>Postfix (main.cf)</strong></td><td id="hsCurPostfix">-</td><td id="hsCurPostfixIcon"></td></tr>

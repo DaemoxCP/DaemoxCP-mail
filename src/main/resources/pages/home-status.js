@@ -139,7 +139,7 @@
                            : ' <span class="' + (g > 14 ? 'text-warning' : 'text-muted') + '">'
                              + escHtml(tn('hs.ageDays', g, { what: whatItem })) + '</span>');
 
-            let h = '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><tbody>';
+            let h = '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('hs.tableVersions')) + '</caption><tbody>';
             h += '<tr><td data-style="width:15rem"><strong>FreeBSD</strong></td><td><code>'
                + escHtml(so.userland || '?') + '</code>'
                + (so.arch ? ' <span class="text-muted small">' + escHtml(so.arch) + '</span>' : '')

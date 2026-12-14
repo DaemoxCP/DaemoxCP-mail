@@ -80,7 +80,7 @@
             html += '<button class="btn btn-sm btn-link p-0" data-jail="' + escHtml(name) + '" data-on-click="toggleJailRaw(this, this.dataset.jail)"><i class="fas fa-terminal me-1" aria-hidden="true"></i>' + escHtml(t('sj.raw')) + '</button>';
             html += '</div>';
             html += '<div class="card-body p-2 small">';
-            html += '<table class="table table-sm table-borderless mb-2"><tbody>';
+            html += '<table class="table table-sm table-borderless mb-2"><caption class="visually-hidden">' + escHtml(t('sj.tableSettings')) + '</caption><tbody>';
             html += renderJailGetRow('maxretry',  j.maxretry,  t('sj.maxretry'));
             html += renderJailGetRow('findtime',  j.findtime,  t('sj.findtime'), true);
             html += renderJailGetRow('bantime',   j.bantime,   t('sj.bantime'), true);
@@ -184,7 +184,7 @@
             } else {
                 html += '<div class="alert alert-success small mb-2"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + escHtml(data.summary || 'OK') + '</div>';
             }
-            html += '<table class="table table-sm align-middle mb-0">';
+            html += '<table class="table table-sm align-middle mb-0"><caption class="visually-hidden">' + escHtml(t('sj.tableAliasFiles')) + '</caption>';
             const exists = '<span class="badge bg-success">' + escHtml(t('sj.exists')) + '</span>', missing = '<span class="badge bg-danger">' + escHtml(t('ad.missing')) + '</span>';
             html += '<tr><td class="fw-bold" data-style="width:30%">' + escHtml(t('sj.source')) + '</td><td><code>' + escHtml(data.alias_file || '?') + '</code> ' + (data.source_exists ? exists : missing) + '</td></tr>';
             html += '<tr><td class="fw-bold">' + escHtml(t('sj.compiled')) + '</td><td><code>' + escHtml(data.alias_db_file || '?') + '</code> ' + (data.db_exists ? exists : missing) + (data.db_stale_vs_source ? ' <span class="badge bg-warning text-dark">' + escHtml(t('sj.stale')) + '</span>' : '') + '</td></tr>';

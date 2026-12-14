@@ -25,7 +25,7 @@
                              + '<div class="small mt-1">' + escHtml(data.message || '') + '</div>'
                              + '<div class="small mt-1">' + escHtml(t('dns.notVerifiableFix')) + '</div></div>';
                 }
-                html += '<table class="table table-sm mb-0 small"><tbody>';
+                html += '<table class="table table-sm mb-0 small"><caption class="visually-hidden">' + escHtml(t('dns.tableDkimCheck')) + '</caption><tbody>';
                 html += '<tr><th scope="row" data-style="width:180px">' + escHtml(t('dns.queriedRecord')) + '</th><td><code>' + escHtml(data.dns_record_name || '') + '</code></td></tr>';
                 html += '<tr><th scope="row">' + escHtml(t('dns.activeSelector')) + '</th><td><code>' + escHtml(data.selector || '') + '</code></td></tr>';
                 if (data.expected_public_key) {
@@ -101,7 +101,7 @@
                 let html = '<div class="alert ' + (removableCount > 0 ? 'alert-warning' : 'alert-success') + ' py-2 mb-2"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>'
                     + escHtml(t('dns.orphSummary', { zone: data.domain || '?', total: records.length, active: activeCount, grace: graceProtCount, removable: removableCount, account: data.cloudflare_account_label || '?' }))
                     + ' <span class="text-muted">' + escHtml(t('dns.orphOneZone')) + '</span></div>';
-                html += '<div class="table-responsive"><table class="table table-sm align-middle mb-0">';
+                html += '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">' + escHtml(t('dns.tableOrphans')) + '</caption>';
                 html += '<thead><tr><th scope="col">' + escHtml(t('dns.colSelector')) + '</th><th scope="col">' + escHtml(t('que.colState')) + '</th><th scope="col">' + escHtml(t('dns.colPreview')) + '</th><th scope="col" class="text-end">' + escHtml(t('home.colActions')) + '</th></tr></thead><tbody>';
                 records.forEach(r => {
                     html += '<tr>';
@@ -204,7 +204,7 @@
                     user:      { txt: t('dns.trigUser'),      icon: 'user',  badge: 'bg-primary', title: t('dns.trigUserHint') },
                     scheduler: { txt: t('dns.trigScheduler'), icon: 'robot', badge: 'bg-dark',    title: t('dns.trigSchedulerHint') }
                 };
-                let html = '<div class="table-responsive"><table class="table table-sm align-middle mb-0">';
+                let html = '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">' + escHtml(t('dns.tableDkimHistory')) + '</caption>';
                 html += '<thead><tr>';
                 html += '<th scope="col">' + escHtml(t('dns.colWhen')) + '</th>';
                 html += '<th scope="col">' + escHtml(t('dns.colEvent')) + '</th>';

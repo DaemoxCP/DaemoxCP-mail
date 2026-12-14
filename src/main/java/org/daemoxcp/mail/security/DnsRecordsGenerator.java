@@ -369,11 +369,16 @@ public class DnsRecordsGenerator {
     /** A row whose long value wraps wherever it happens to (the DKIM key). */
     private static String[] wideRow(String label, String valueHtml) { return new String[] {label, valueHtml, "wide"}; }
 
+    /**
+     * The record to create, one row per field. The first row is always the type (MX, A, TXT...): it names the table for
+     * a screen reader in the caption. Each label is the row's header (th scope="row").
+     */
     private static String table(String[]... rows) {
-        StringBuilder sb = new StringBuilder("<table class=\"table table-sm\">\n");
+        StringBuilder sb = new StringBuilder("<table class=\"table table-sm\">\n<caption class=\"visually-hidden\">")
+            .append(tx("recordTable", "type", rows[0][1])).append("</caption>\n");
         for (int i = 0; i < rows.length; i++) {
-            sb.append("<tr><td").append(i == 0 ? " width=\"120\"" : "").append("><strong>").append(rows[i][0])
-              .append("</strong></td><td").append(rows[i].length > 2 ? " data-style=\"word-break:break-all\"" : "")
+            sb.append("<tr><th scope=\"row\"").append(i == 0 ? " width=\"120\"" : "").append("><strong>").append(rows[i][0])
+              .append("</strong></th><td").append(rows[i].length > 2 ? " data-style=\"word-break:break-all\"" : "")
               .append(">").append(rows[i][1]).append("</td></tr>\n");
         }
         return sb.append("</table>\n").toString();
@@ -412,8 +417,9 @@ public class DnsRecordsGenerator {
         return "<div class=\"alert alert-danger mb-3\">\n⚠️ " + th("ptr.notCf") + "<br>\n<small>" + tx("ptr.onlyHost") + "</small>\n</div>\n\n"
             + "<div class=\"alert alert-dark mb-3\">\n<strong>🎯 " + tx("ptr.what") + "</strong>\n"
             + "<table class=\"table table-sm table-bordered mt-2 mb-0 bg-white\">\n"
-            + "<tr><td width=\"120\"><strong>IP Address:</strong></td><td>" + code(ip) + "</td></tr>\n"
-            + "<tr><td><strong>Hostname:</strong></td><td>" + code(hostname) + "</td></tr>\n"
+            + "<caption class=\"visually-hidden\">" + tx("ptrTable") + "</caption>\n"
+            + "<tr><th scope=\"row\" width=\"120\"><strong>IP Address:</strong></th><td>" + code(ip) + "</td></tr>\n"
+            + "<tr><th scope=\"row\"><strong>Hostname:</strong></th><td>" + code(hostname) + "</td></tr>\n"
             + "</table>\n</div>\n\n<hr>\n\n"
             + "<div class=\"accordion\" id=\"ptrAccordion\">\n"
             + guide("hetznerGuide", "🟠 " + tx("ptr.hetzner.title"), "<ol>\n"

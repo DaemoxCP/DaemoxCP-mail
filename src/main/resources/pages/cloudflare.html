@@ -144,7 +144,7 @@
                 box.innerHTML = '<p class="text-muted mb-0">' + escHtml(t('cf.none')) + '</p>';
                 return;
             }
-            let html = '<div class="table-responsive"><table class="table table-striped align-middle mb-0">'
+            let html = '<div class="table-responsive"><table class="table table-striped align-middle mb-0"><caption class="visually-hidden">' + escHtml(t('cf.tableAccounts')) + '</caption>'
                 + '<thead><tr><th scope="col">' + escHtml(t('cf.label')) + '</th><th scope="col">Email</th><th scope="col">Token</th><th scope="col">' + escHtml(t('cf.verified')) + '</th><th scope="col" class="text-end">' + escHtml(t('home.colActions')) + '</th></tr></thead><tbody>';
             cfState.accounts.forEach(a => {
                 const verified = a.verified_at ? ('<span class="text-success"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>'
@@ -183,7 +183,7 @@
             let status = cur > 0
                 ? '<span class="badge bg-success"><i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('cf.autoOn')) + '</span>'
                 : '<span class="badge bg-secondary"><i class="fas fa-hand me-1" aria-hidden="true"></i>' + escHtml(t('cf.manual')) + '</span>';
-            box.innerHTML = '<div class="table-responsive"><table class="table align-middle mb-2">'
+            box.innerHTML = '<div class="table-responsive"><table class="table align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('cf.tableHosts')) + '</caption>'
                 + '<thead><tr><th scope="col">' + escHtml(t('cf.colHost')) + '</th><th scope="col" data-style="width:340px">' + escHtml(t('cf.colAccount')) + '</th></tr></thead><tbody>'
                 + '<tr>'
                 + '<td><i class="fas fa-server me-1 text-success" aria-hidden="true"></i><strong>' + escHtml(host) + '</strong> ' + status + '</td>'

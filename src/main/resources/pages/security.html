@@ -189,7 +189,7 @@
                         <div class="card-header"><i class="fas fa-list me-2" aria-hidden="true"></i>{{t:sec.bannedIps}}</div>
                         <div class="card-body">
                             <div class="table-responsive" data-style="max-height: 300px; overflow-y: auto;">
-                                <table class="table table-sm" id="bannedTable">
+                                <table class="table table-sm" id="bannedTable"><caption class="visually-hidden">{{t:sec.tableBanned}}</caption>
                                     <thead>
                                         <tr>
                                             <th scope="col">IP</th>
@@ -228,7 +228,7 @@
                                 </div>
                             </div>
                             <div class="table-responsive" data-style="max-height: 250px; overflow-y: auto;">
-                                <table class="table table-sm mb-0">
+                                <table class="table table-sm mb-0"><caption class="visually-hidden">{{t:sec.tablePermaban}}</caption>
                                     <thead>
                                         <tr>
                                             <th scope="col">IP</th>
@@ -435,7 +435,7 @@
             fetch('/api/fail2ban?action=ip_info&ip=' + encodeURIComponent(ip))
                 .then(r => r.json())
                 .then(data => {
-                    let html = '<table class="table table-sm mb-2"><tbody>';
+                    let html = '<table class="table table-sm mb-2"><caption class="visually-hidden">' + escHtml(t('sec.tableIpInfo')) + '</caption><tbody>';
                     html += `<tr><td data-style="width:35%"><strong>IP</strong></td><td><code>${escHtml(data.ip || ip)}</code></td></tr>`;
 
                     // Geographic location (GeoIP)

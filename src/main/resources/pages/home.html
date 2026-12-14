@@ -14,7 +14,7 @@
                 <h5><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>{{t:home.dnsEssential}}</h5>
                 <p class="mb-2">{{t:home.dnsFirst.html}}</p>
                 <div class="bg-white p-3 rounded border mb-3">
-                    <table class="table table-sm mb-0">
+                    <table class="table table-sm mb-0"><caption class="visually-hidden">{{t:home.tableCfRecord}}</caption>
                         <tr><td width="150"><strong>{{t:home.cfDomain}}</strong></td><td><code id="mailServerDomain">-</code></td></tr>
                         <tr><td><strong>{{t:home.cfType}}</strong></td><td>A</td></tr>
                         <tr><td><strong>{{t:home.cfName}}</strong></td><td><code id="mailServerSubdomain">mail</code></td></tr>
@@ -53,7 +53,7 @@
                         <i class="fas fa-spinner fa-spin me-2" aria-hidden="true"></i>{{t:home.dnsChecking}}
                     </div>
                     <div id="dnsVerificationResults" data-style="display:none;">
-                        <table class="table table-sm mb-2">
+                        <table class="table table-sm mb-2"><caption class="visually-hidden">{{t:home.tableDns}}</caption>
                             <thead><tr><th scope="col">Record</th><th scope="col">{{t:home.colName}}</th><th scope="col">{{t:home.colCurrent}}</th><th scope="col">{{t:home.colExpected}}</th><th scope="col">{{t:home.colState}}</th></tr></thead>
                             <tbody id="dnsVerificationBody"></tbody>
                         </table>
@@ -265,7 +265,7 @@
                             advice += '<div class="card border-danger mb-2"><div class="card-body py-2 px-3">' +
                                 '<h6 class="text-danger mb-2"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(t('home.aMissing')) + '</h6>' +
                                 '<p class="mb-1">' + t('home.aWhat.html') + '</p>' +
-                                '<table class="table table-sm table-bordered mb-2" data-style="max-width:500px">' +
+                                '<table class="table table-sm table-bordered mb-2" data-style="max-width:500px"><caption class="visually-hidden">{{t:home.tableARecord}}</caption>' +
                                 '<tr><td width="100"><strong>' + escHtml(t('home.cfTypeCol')) + '</strong></td><td><code>A</code></td></tr>' +
                                 '<tr><td><strong>' + escHtml(t('home.cfNameCol')) + '</strong></td><td><code>' + escHtml(subdomain) + '</code></td></tr>' +
                                 '<tr><td><strong>IPv4</strong></td><td><code>' + escHtml(c.expected) + '</code></td></tr>' +
@@ -278,7 +278,7 @@
                             advice += '<div class="card border-danger mb-2"><div class="card-body py-2 px-3">' +
                                 '<h6 class="text-danger mb-2"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(t('home.mxMissing')) + '</h6>' +
                                 '<p class="mb-1">' + t('home.mxWhat.html') + '</p>' +
-                                '<table class="table table-sm table-bordered mb-2" data-style="max-width:500px">' +
+                                '<table class="table table-sm table-bordered mb-2" data-style="max-width:500px"><caption class="visually-hidden">{{t:home.tableMxRecord}}</caption>' +
                                 '<tr><td width="100"><strong>' + escHtml(t('home.cfTypeCol')) + '</strong></td><td><code>MX</code></td></tr>' +
                                 '<tr><td><strong>' + escHtml(t('home.cfNameCol')) + '</strong></td><td>' + t('home.mxName.html', { name: escHtml(c.name) }) + '</td></tr>' +
                                 '<tr><td><strong>Server</strong></td><td><code>' + escHtml(hostname) + '</code></td></tr>' +
@@ -291,7 +291,7 @@
                             advice += '<div class="card border-warning mb-2"><div class="card-body py-2 px-3">' +
                                 '<h6 class="text-warning mb-2"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>' + escHtml(t('home.ptrMissing')) + '</h6>' +
                                 '<p class="mb-1">' + t('home.ptrWhat.html') + '</p>' +
-                                '<table class="table table-sm table-bordered mb-2" data-style="max-width:500px">' +
+                                '<table class="table table-sm table-bordered mb-2" data-style="max-width:500px"><caption class="visually-hidden">{{t:home.tablePtr}}</caption>' +
                                 '<tr><td width="100"><strong>IP</strong></td><td><code>' + escHtml(c.name) + '</code></td></tr>' +
                                 '<tr><td><strong>PTR</strong></td><td><code>' + escHtml(hostname) + '</code></td></tr>' +
                                 '</table>' +
@@ -356,7 +356,7 @@
                         summary.innerHTML += '<div class="card border-danger mb-2 mt-2"><div class="card-body py-2 px-3">' +
                             '<h6 class="text-danger mb-2"><i class="fas fa-envelope-open-text me-1" aria-hidden="true"></i>' + escHtml(t('home.rcMissing')) + '</h6>' +
                             '<p class="mb-1">' + t('home.rcWhat.html') + '</p>' +
-                            '<table class="table table-sm table-bordered mb-2" data-style="max-width:500px">' +
+                            '<table class="table table-sm table-bordered mb-2" data-style="max-width:500px"><caption class="visually-hidden">{{t:home.tableWebmailRecord}}</caption>' +
                             '<tr><td width="100"><strong>' + escHtml(t('home.cfTypeCol')) + '</strong></td><td><code>A</code></td></tr>' +
                             '<tr><td><strong>' + escHtml(t('home.cfNameCol')) + '</strong></td><td><code>' + escHtml(rcSub) + '</code></td></tr>' +
                             '<tr><td><strong>IPv4</strong></td><td><code>' + escHtml(data.server_ip || 'IP_SERVER') + '</code></td></tr>' +
