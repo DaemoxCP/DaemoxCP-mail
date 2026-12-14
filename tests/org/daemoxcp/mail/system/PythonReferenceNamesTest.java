@@ -53,7 +53,10 @@ public class PythonReferenceNamesTest {
         String mark = "pyref-mark-" + Long.toHexString(System.nanoTime());
         Path cwd = Path.of("").toAbsolutePath();
         String[] names = { "x;touch " + mark + "-1;y", "d$(touch " + mark + "-2)d", "b`touch " + mark + "-3`b", "new\nline" };
-        String shebang = "#!/usr/local/bin/python3.99\nprint('hello')\n";
+        // The interpreter's line is put together here: written whole, this file (under /root in the suite's copy, one
+        // of the folders searched) would be a file that runs Python 3.99 too.
+        String interpreter = "#!/usr/local/bin/python" + "3." + (90 + 9);
+        String shebang = interpreter + "\nprint('hello')\n";
         for (int i = 0; i < names.length; i++) {
             Path f = dir.resolve(names[i]);
             Files.writeString(f, shebang);
@@ -76,9 +79,9 @@ public class PythonReferenceNamesTest {
                     && !entry(quotes, dir.resolve(names[1]).toString()).getBoolean("runnable"));
             check("a name with a new line is one name, not two: " + files(quotes).size() + " quotations",
                     entry(quotes, dir.resolve(names[3]).toString()) != null && files(quotes).size() == 3
-                    && entry(quotes, dir.resolve(names[3]).toString()).getString("line").equals("#!/usr/local/bin/python3.99"));
+                    && entry(quotes, dir.resolve(names[3]).toString()).getString("line").equals(interpreter));
             check("each with the line that runs the interpreter", entry(issues, runnable) != null
-                    && entry(issues, runnable).getString("line").equals("#!/usr/local/bin/python3.99"));
+                    && entry(issues, runnable).getString("line").equals(interpreter));
             check("owned by no package", entry(issues, runnable) != null && !entry(issues, runnable).getString("owner").startsWith("py"));
             check("four reviewed, nothing else runs Python 3.99 (" + r.getInt("reviewed") + ")", r.getInt("reviewed") == 4
                     && harmless.length() == 0);
