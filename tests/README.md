@@ -598,12 +598,14 @@ nothing: Home's call of an escapeHtml it does not define was swallowed by a catc
 never came. With main before the webmail key change: 2 FAILED (Home and Settings, escapeHtml). Planted (escapeHtml
 back on Home): red, on Home only.
 
-`headings-browser-test.js` (Playwright and Node, VM): on every page of the menu, signed in, after its scripts have
-run, the outline a screen reader walks: one h1, the page's title, first; no level skipped on the way down, among the
-headings shown and the hidden ones; in each dialog the title an h2 and the other headings h3 or below. Also, page by
-page: the tab's title is there and different from the others', `<html lang>` is the language shown, and the first
-thing the keyboard reaches is a link to the content that exists. It sees the headings the scripts write, which
-PageHeadingsTest reads only as written. HEADINGS_LIVE_RESULT
+`headings-browser-test.js` (Playwright and Node, VM): on every page of the menu, signed in, after its scripts have run,
+the outline a screen reader walks: one h1, the page's title, first; no level skipped on the way down, among the headings
+shown and the hidden ones; in each dialog the title an h2 and the other headings h3 or below. Also, page by page: the
+tab's title is there and different from the others', `<html lang>` is the language shown, and the first thing the
+keyboard reaches is a link to the content that exists. It sees the headings the scripts write, which PageHeadingsTest
+reads only as written. On the test VM's panel: ALL OK (19 pages, 183 headings, 66 dialogs, Domains chosen on DNS and its
+records drawn). With the code before: 56 FAILED. Planted, each red: the DNS zones' summary back to an h5 (it passed
+while the test chose no domain: the records are drawn only then), a report card's heading made an h6.
 
 `webmail-key-browser-test.js` (Playwright and Node, VM): the webmail's private key stays on the server.
 `/api/roundcube-domain`, which Home asks at every visit, has the certificate and the chain and only whether a key is
