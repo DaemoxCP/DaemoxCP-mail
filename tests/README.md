@@ -549,6 +549,15 @@ the test's addresses are banned anywhere (each banned twice at most, a new one a
 address had `recidive` ban it). No live test opened this page before CLASS-SPLIT.md stage 4b moved most of
 `Fail2banManager` into six parts; each part is reached here.
 
+`logs-browser-test.js` (Playwright, VM): the Logs page, signed in, every count compared with grep on the machine. Its
+list has the logs the machine has, Fail2ban's among them; each of the thirteen ready filters reads its log (Fail2ban's
+for two, the mail log for the others but "errors") and shows as many lines as `grep -iE` finds in that log's last
+lines; a search shows as many results as `grep -E`; a quote, `$( )` and backticks written in the filter and the search
+fields run nothing (a probe folder stays empty), a search for `-v` answers, a negative number of lines gives one and a
+huge one at most 5,000; at the end no grep is left running. On the jar before 14/12/2026: the filter's quote ran its
+`touch` in the root part, the search for `-v` hung on grep (both processes still there, killed by PID), and the ready
+filters with `|` showed nothing where grep found up to 100 lines.
+
 **BlacklistRetryTest** (VM, root, local_unbound as the resolver) — a blacklist that does not answer is asked a second
 time, whatever language the panel speaks. The second try was decided by the word "timeout" in the result's message, a
 translated text (both of today's languages say it; a language that does not would have lost the second try without a

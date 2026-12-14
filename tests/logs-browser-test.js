@@ -4,10 +4,11 @@
 // test's own probes would create if a field were shell (they must not exist), in a folder of its own it removes.
 //
 //   1. The page loads with no script error; its list has the logs the machine has, Fail2ban's among them.
-//   2. Each ready filter: the log it reads, the lines it shows, as many as grep -iE finds in that log's last lines. Until
-//      14/12/2026 the filter was read as a basic expression, where the | and the parentheses of twelve of the thirteen
-//      are plain characters: they found nothing. "Panel brute force" looked for a word the panel never writes, and it
-//      and "Fail2ban events" read a log that has no Fail2ban line.
+//   2. Each ready filter: the log it reads (Fail2ban's for two, the mail log for the others but "errors", which stays on
+//      the log chosen), the lines it shows, as many as grep -iE finds in that log's last lines. Until 14/12/2026 the
+//      filter was read as a basic expression, where the | and the parentheses of twelve of the thirteen are plain
+//      characters: they found nothing. "Panel brute force" looked for a word the panel never writes, and it and
+//      "Fail2ban events" read a log that has no Fail2ban line.
 //   3. The search: the results of an extended expression, as many as grep -E finds.
 //   4. The page's two fields never run anything: a quote, $( ) and backticks written in the filter and in the search
 //      leave no file behind (until 14/12 the filter's quote ran its command in the root part), and a search for -v
@@ -74,13 +75,15 @@ function near(a, b) { return Math.abs(a - b) <= 3; }
         console.log('\n== 2. The ready filters ==');
         const presets = await page.$$eval('.log-preset-btn', bs => bs.map(b => ({ id: b.dataset.preset, regex: (b.title.match(/^REGEX: (.*)$/m) || [])[1] })));
         check('thirteen ready filters, each with its expression', presets.length === 13 && presets.every(p => p.regex));
-        let telling = 0;   // the filters with | or parentheses that have lines to find here: the ones that tell
+        let telling = 0;
+        const read = {};   // the filters with | or parentheses that have lines to find here: the ones that tell
         for (const p of presets) {
             const answer = page.waitForResponse(r => r.url().includes('/api/logs?log='));
             await page.click('.log-preset-btn[data-preset="' + p.id + '"]');
             const data = await (await answer).json();
             await page.waitForTimeout(200);
             const log = await page.$eval('#logSelect', s => s.value);
+            read[p.id] = log;
             const shown = await page.$$eval('#logViewer .log-entry', es => es.length);
             const want = Math.min(200, grepCount(paths[log], 400, p.regex, '-iE'));
             if (/[|()]/.test(p.regex) && want > 3) telling++;
@@ -96,6 +99,8 @@ function near(a, b) { return Math.abs(a - b) <= 3; }
             }
             return logs.every(l => l === 'fail2ban');
         })());
+        check('the mail log\'s filters read it, also after Fail2ban\'s (scanners: ' + read['scanners'] + ', tls: ' + read['tls'] + ')',
+            presets.filter(p => !['brute-panel', 'banned', 'errors'].includes(p.id)).every(p => read[p.id] === 'maillog'));
         check('at least three filters with | or parentheses have lines to find on this machine (' + telling + ')', telling >= 3);
 
         console.log('\n== 3. The search ==');
@@ -151,7 +156,8 @@ function near(a, b) { return Math.abs(a - b) <= 3; }
         const left = remote('ls -A ' + probes).trim();
         check('the probes\' folder is empty' + (left ? ': ' + left.replace(/\n/g, ' ') : ''), left === '');
         remote('rm -rf ' + probes);
-        const greps = remote("ps -axo pid,args | grep -E '[g]rep (-i )?-E' || true").trim();
+        // grep's own processes, not the line of this check (which holds "[g]rep")
+        const greps = remote("ps -axo pid,args | grep -E '[g]rep (-i )?-E' | grep -v '\\[g\\]rep' || true").trim();
         check('no grep left running' + (greps ? ': ' + greps : ''), greps === '');
         await browser.close();
         tunnel.kill();
