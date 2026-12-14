@@ -91,7 +91,7 @@ public class SSLMailServer {
      * passkeys, codes and sessions are written only by the root part (0.8.2, A).
      */
     static final java.util.Set<String> WEB_LOCAL_API = java.util.Set.of("/api/theme", "/api/domains",
-            "/api/mailboxes", "/api/mailconfig", "/api/webmail", "/api/statistics", "/api/apple-profile",
+            "/api/mailboxes", "/api/mailconfig", "/api/statistics", "/api/apple-profile",
             "/api/blacklist_check", "/api/session");
     // /apple-profile (the download) has been gone since 2026-11-23: the profile is signed with the key of the
     // mail certificate, which only root can read (AppleProfile.sign). The status and the preview
@@ -349,7 +349,6 @@ public class SSLMailServer {
         // How much of its limit each mailbox uses (DovecotQuota, doveadm quota get): read-only, from the root part.
         context("/api/mailbox-quota", Access.api(MAIL_VIEW), mailboxHandlers::handleApiMailboxQuota);
         // Entering a mailbox's webmail means reading its mail.
-        context("/api/webmail", Access.api(MAILBOXES), webmailHandlers::handleApiWebmail);
         context("/api/webmail/open", Access.api(MAILBOXES), webmailHandlers::handleApiWebmailOpen);
         context("/api/autoresponder", Access.api(MAIL_VIEW, MAILBOXES), mailRuleHandlers::handleApiAutoResponder);
         context("/api/sieve", Access.api(MAIL_VIEW, MAILBOXES), mailRuleHandlers::handleApiSieve);

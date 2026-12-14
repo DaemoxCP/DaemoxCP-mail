@@ -26,39 +26,6 @@ final class WebmailHandlers {
         this.server = server;
     }
 
-    void handleApiWebmail(HttpExchange exchange) throws IOException {
-        if (!server.isAuthenticated(exchange)) {
-            server.sendJsonError(exchange, 401, I18n.tr("server.unauthorized"));
-            return;
-        }
-
-        String body = server.readRequestBodyWithLimit(exchange);
-        if (body == null) {
-            server.sendJsonError(exchange, 413, I18n.tr("server.requestTooLarge"));
-            return;
-        }
-        JSONObject req = new JSONObject(body);
-        int mailboxId = req.optInt("mailbox_id", 0);
-
-        JSONObject response = new JSONObject();
-
-        try {
-            if (mailboxId > 0) {
-                String token = Main.mailDatabase.createAutoLoginToken(mailboxId);
-                response.put("success", true);
-                response.put("url", "/roundcube/?_autologin=" + token);
-            } else {
-                response.put("success", false);
-                response.put("error", I18n.tr("server.mailbox.badId"));
-            }
-        } catch (Exception e) {
-            response.put("success", false);
-            response.put("error", ErrorText.forPage("handleApiWebmail", e));
-        }
-
-        server.sendJsonResponse(exchange, response);
-    }
-
     // ============== ROUNDCUBE SSO API ==============
 
     void handleApiSso(HttpExchange exchange) throws IOException {

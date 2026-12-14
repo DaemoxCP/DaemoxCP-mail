@@ -29,7 +29,8 @@ import java.util.logging.Logger;
  *  1. the migration (WebDbAccess): the two users, the procedures with their owner and comment, the role
  *     permissions, the secrets (the web's password in its file, the panel user's moved to root's); a second run
  *     changes and logs nothing; a dropped procedure, an extra privilege, a changed password, an unlocked owner
- *     are put back;
+ *     are put back; a retired procedure goes with its EXECUTE, and the webmail token's (until 14/12/2026) with
+ *     its owner's privileges on roundcube_tokens, once;
  *  2. the web user by itself (its own JDBC connection, like anyone who took the web part): no table, no
  *     helper procedure, no DDL; the public procedures answer; the others need a live session (not expired,
  *     not idle, administrator active) whose role has the permission; the settings it reads are a closed list;
@@ -161,19 +162,19 @@ public class WebRoutinesTest {
         System.out.println("== 1. The migration ==");
         String r = ensure(db);
         check("it says the web part can use its own user (" + r + ")", r == null);
-        check("  and logs what it did (" + LOG + ")", logged("DONE") && logged("all 38 procedures") && logged("user daemoxcp_mail_web"));
+        check("  and logs what it did (" + LOG + ")", logged("DONE") && logged("all 37 procedures") && logged("user daemoxcp_mail_web"));
         check("daemoxcp_mail_routines exists and is locked",
                 rows(root, "SELECT account_locked FROM mysql.user WHERE user = 'daemoxcp_mail_routines' AND host = 'localhost'").equals(List.of("Y")));
         check("daemoxcp_mail_web exists with both names, not locked", rows(root,
                 "SELECT host, account_locked FROM mysql.user WHERE user = 'daemoxcp_mail_web' ORDER BY host").equals(List.of("127.0.0.1|N", "localhost|N")));
         List<String> procs = rows(root, "SELECT routine_name, definer, security_type, routine_comment LIKE 'daemoxcp_mail %' FROM information_schema.routines"
                 + " WHERE routine_schema = DATABASE() AND routine_type = 'PROCEDURE'");
-        check("38 procedures (" + procs.size() + "), every one of daemoxcp_mail_routines, SQL SECURITY DEFINER, with its comment",
-                procs.size() == 38 && procs.stream().allMatch(p -> p.endsWith("|daemoxcp_mail_routines@localhost|DEFINER|1")));
-        check("the web user has EXECUTE on the 37 procedures of the web and nothing else (" + rows(root,
+        check("37 procedures (" + procs.size() + "), every one of daemoxcp_mail_routines, SQL SECURITY DEFINER, with its comment",
+                procs.size() == 37 && procs.stream().allMatch(p -> p.endsWith("|daemoxcp_mail_routines@localhost|DEFINER|1")));
+        check("the web user has EXECUTE on the 36 procedures of the web and nothing else (" + rows(root,
                 "SELECT COUNT(*) FROM mysql.procs_priv WHERE user = 'daemoxcp_mail_web'") + ")",
-                rows(root, "SELECT COUNT(*) FROM mysql.procs_priv WHERE user = 'daemoxcp_mail_web' AND proc_priv = 'Execute' AND routine_name <> 'web_session_admin'").equals(List.of("74"))
-                && rows(root, "SELECT COUNT(*) FROM mysql.procs_priv WHERE user = 'daemoxcp_mail_web'").equals(List.of("74"))
+                rows(root, "SELECT COUNT(*) FROM mysql.procs_priv WHERE user = 'daemoxcp_mail_web' AND proc_priv = 'Execute' AND routine_name <> 'web_session_admin'").equals(List.of("72"))
+                && rows(root, "SELECT COUNT(*) FROM mysql.procs_priv WHERE user = 'daemoxcp_mail_web'").equals(List.of("72"))
                 && rows(root, "SHOW GRANTS FOR 'daemoxcp_mail_web'@'127.0.0.1'").stream().noneMatch(g -> g.contains("ON *.*") && !g.startsWith("GRANT USAGE")));
         int expected = 0;
         for (String role : AuthStore.ROLES) expected += AuthStore.permissionsOf(role).size();
@@ -200,7 +201,7 @@ public class WebRoutinesTest {
         check("a table privilege given by hand is taken away, and the procedures stay (" + LOG + ")", r == null
                 && logged("every other privilege of daemoxcp_mail_web revoked")
                 && rows(root, "SELECT COUNT(*) FROM information_schema.table_privileges WHERE grantee LIKE '%daemoxcp_mail_web%'").equals(List.of("0"))
-                && rows(root, "SELECT COUNT(*) FROM mysql.procs_priv WHERE user = 'daemoxcp_mail_web'").equals(List.of("74")));
+                && rows(root, "SELECT COUNT(*) FROM mysql.procs_priv WHERE user = 'daemoxcp_mail_web'").equals(List.of("72")));
         // A procedure the web part had before the asymmetric vault (the copy of a password), granted to it.
         exec(root, "CREATE DEFINER = 'daemoxcp_mail_routines'@'localhost' PROCEDURE get_mailbox_password_hash(IN p_session CHAR(64), IN p_id INT)"
                 + " SQL SECURITY DEFINER SELECT password FROM mailboxes WHERE id = p_id");
@@ -209,7 +210,23 @@ public class WebRoutinesTest {
         check("a procedure the web part no longer has is removed, and its EXECUTE with it (" + LOG + ")", r == null
                 && logged("removed: get_mailbox_password_hash")
                 && rows(root, "SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema = DATABASE() AND routine_name = 'get_mailbox_password_hash'").equals(List.of("0"))
-                && rows(root, "SELECT COUNT(*) FROM mysql.procs_priv WHERE user = 'daemoxcp_mail_web'").equals(List.of("74")));
+                && rows(root, "SELECT COUNT(*) FROM mysql.procs_priv WHERE user = 'daemoxcp_mail_web'").equals(List.of("72")));
+        // The webmail's sign-in token as it was until 14/12/2026: its procedure, granted to the web part, and the
+        // procedures' owner allowed to write roundcube_tokens for it.
+        exec(root, "CREATE DEFINER = 'daemoxcp_mail_routines'@'localhost' PROCEDURE create_webmail_token(IN p_session CHAR(64),"
+                + " IN p_token VARCHAR(64), IN p_mailbox_id INT) SQL SECURITY DEFINER"
+                + " INSERT INTO roundcube_tokens (token, mailbox_id, expires_at) VALUES (p_token, p_mailbox_id, NOW())");
+        exec(root, "GRANT EXECUTE ON PROCEDURE create_webmail_token TO 'daemoxcp_mail_web'@'localhost', 'daemoxcp_mail_web'@'127.0.0.1'");
+        exec(root, "GRANT INSERT ON roundcube_tokens TO 'daemoxcp_mail_routines'@'localhost'");
+        r = ensure(db);
+        check("the webmail's token procedure of before is removed with its EXECUTE, and its owner no longer writes"
+                + " roundcube_tokens (" + LOG + ")", r == null && logged("removed: create_webmail_token")
+                && logged("its privileges on roundcube_tokens taken back from daemoxcp_mail_routines")
+                && rows(root, "SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema = DATABASE() AND routine_name = 'create_webmail_token'").equals(List.of("0"))
+                && rows(root, "SELECT COUNT(*) FROM mysql.procs_priv WHERE user = 'daemoxcp_mail_web'").equals(List.of("72"))
+                && rows(root, "SELECT COUNT(*) FROM mysql.tables_priv WHERE user = 'daemoxcp_mail_routines' AND table_name = 'roundcube_tokens'").equals(List.of("0")));
+        r = ensure(db);
+        check("  once: the next run changes nothing (" + r + ", " + LOG + ")", r == null && LOG.isEmpty());
         exec(root, "ALTER USER 'daemoxcp_mail_web'@'127.0.0.1' IDENTIFIED BY 'someone-else-1234'");
         r = ensure(db);
         check("a password changed by someone else is set back to the one in the web's file (" + r + ", " + LOG + ")",
@@ -318,8 +335,6 @@ public class WebRoutinesTest {
                 && db.getMailbox(mid).quotaMb == 20 && db.getMailbox(mid).junkExpungeDays == 7 && db.getMailbox(mid).trashExpungeDays == 0);
         check("a new password: hash and copy", webDb.updateMailboxPassword(mid, "Wr-Other-Password-2026y")
                 && db.mailboxPasswordMatches(mid, "Wr-Other-Password-2026y"));
-        check("a webmail sign-in token", webDb.createAutoLoginToken(mid) != null
-                && rows(TestSql(), "SELECT COUNT(*) FROM roundcube_tokens WHERE mailbox_id = ?", mid).equals(List.of("1")));
         check("aliases, auto-responder, forwarding, filters, statistics, training: answered",
                 refusal(() -> webDb.getAliasesBySource("probe@" + domain)).isEmpty() && refusal(() -> webDb.getAliasesByDestination("x@" + domain)).isEmpty()
                 && webDb.getAutoResponder(mid) == null && webDb.getForwardingRules(mid).isEmpty() && webDb.getSieveFilters(mid).isEmpty()

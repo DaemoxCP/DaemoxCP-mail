@@ -651,21 +651,6 @@ public final class SqlCatalog {
     /** MailDatabase.getAllAliases */
     public static final String MAIL_GET_ALL_ALIASES = "SELECT a.*, d.domain as domain_name FROM aliases a JOIN domains d ON a.domain_id = d.id ORDER BY a.source";
 
-    /** MailDatabase.createAutoLoginToken */
-    public static final String MAIL_CREATE_AUTO_LOGIN_TOKEN = "INSERT INTO roundcube_tokens (token, mailbox_id, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 5 MINUTE))";
-
-    /** MailDatabase.validateAutoLoginToken */
-    public static final String MAIL_VALIDATE_AUTO_LOGIN_TOKEN = "SELECT m.*, d.domain as domain_name FROM mailboxes m\n"
-            + "JOIN roundcube_tokens t ON t.mailbox_id = m.id\n"
-            + "JOIN domains d ON m.domain_id = d.id\n"
-            + "WHERE t.token = ? AND t.expires_at > NOW() AND t.used = FALSE\n";
-
-    /** MailDatabase.validateAutoLoginToken */
-    public static final String MAIL_VALIDATE_AUTO_LOGIN_TOKEN_2 = "UPDATE roundcube_tokens SET used = TRUE WHERE token = ?";
-
-    /** MailDatabase.cleanupExpiredTokens */
-    public static final String MAIL_CLEANUP_EXPIRED_TOKENS = "DELETE FROM roundcube_tokens WHERE expires_at < NOW() OR used = TRUE";
-
     /** MailDatabase.serverVersion */
     public static final String MAIL_SERVER_VERSION = "SELECT VERSION()";
 
@@ -1370,9 +1355,6 @@ public final class SqlCatalog {
 
     /** WebDbAccess */
     public static final String WEB_DB_GRANT_ROUTINES_TRAINING = "GRANT SELECT ON rspamd_training TO 'daemoxcp_mail_routines'@'localhost'";
-
-    /** WebDbAccess */
-    public static final String WEB_DB_GRANT_ROUTINES_WEBMAIL_TOKENS = "GRANT INSERT ON roundcube_tokens TO 'daemoxcp_mail_routines'@'localhost'";
 
     /**
      * WebDbAccess: the procedures of the panel's database, with their comment (the fingerprint of the text) and who
@@ -2342,27 +2324,6 @@ public final class SqlCatalog {
     /** WebDbAccess */
     public static final String WEB_GRANT_ADD_ALIAS = "GRANT EXECUTE ON PROCEDURE add_alias" + WEB_TO;
 
-    /**
-     * MAIL_CREATE_AUTO_LOGIN_TOKEN in the web part, with mailboxes.manage: the login token for the webmail of
-     * a mailbox.
-     */
-    public static final String WEB_CALL_CREATE_WEBMAIL_TOKEN = "CALL create_webmail_token(?, ?, ?)";
-
-    /** WebDbAccess: the procedure of WEB_CALL_CREATE_WEBMAIL_TOKEN. */
-    public static final String WEB_CREATE_CREATE_WEBMAIL_TOKEN = WEB_CREATE + "create_webmail_token(" + WEB_SESSION
-            + ", IN p_token VARCHAR(64), IN p_mailbox_id INT)" + WEB_BEGIN
-            + "    DECLARE v_admin INT;\n"
-            + "    CALL web_session_admin(p_session, 'mailboxes.manage', v_admin);\n"
-            + "    INSERT INTO roundcube_tokens (token, mailbox_id, expires_at) VALUES (p_token, p_mailbox_id, DATE_ADD(NOW(), INTERVAL 5 MINUTE));\n"
-            + "    SELECT ROW_COUNT() AS affected;\n"
-            + "END";
-
-    /** WebDbAccess */
-    public static final String WEB_DROP_CREATE_WEBMAIL_TOKEN = "DROP PROCEDURE IF EXISTS create_webmail_token";
-
-    /** WebDbAccess */
-    public static final String WEB_GRANT_CREATE_WEBMAIL_TOKEN = "GRANT EXECUTE ON PROCEDURE create_webmail_token" + WEB_TO;
-
     /** MAIL_GET_EMAIL_STATISTICS in the web part, with mail.view: the statistics of the last few days. */
     public static final String WEB_CALL_LIST_EMAIL_STATISTICS = "CALL list_email_statistics(?, ?)";
 
@@ -2410,6 +2371,23 @@ public final class SqlCatalog {
 
     /** WebDbAccess: see WEB_DROP_RETIRED_GET_MAILBOX_VAULT_COPY. */
     public static final String WEB_DROP_RETIRED_GET_MAILBOX_PASSWORD_HASH = "DROP PROCEDURE IF EXISTS get_mailbox_password_hash";
+
+    /**
+     * WebDbAccess: see WEB_DROP_RETIRED_GET_MAILBOX_VAULT_COPY. The webmail's sign-in token (/api/webmail, until
+     * 14/12/2026): no page asked for it, and nothing ever read the token back.
+     */
+    public static final String WEB_DROP_RETIRED_CREATE_WEBMAIL_TOKEN = "DROP PROCEDURE IF EXISTS create_webmail_token";
+
+    /**
+     * WebDbAccess: the privileges the procedures' owner still has on roundcube_tokens, which it wrote for
+     * create_webmail_token. A table's privileges outlive what used them, and a GRANT no longer made does not take them
+     * back.
+     */
+    public static final String WEB_DB_ROUTINES_TOKENS_PRIVILEGES = "SELECT COUNT(*) FROM mysql.tables_priv WHERE Db = DATABASE()"
+            + " AND User = 'daemoxcp_mail_routines' AND Host = 'localhost' AND Table_name = 'roundcube_tokens'";
+
+    /** WebDbAccess: see WEB_DB_ROUTINES_TOKENS_PRIVILEGES. */
+    public static final String WEB_DB_REVOKE_ROUTINES_TOKENS = "REVOKE ALL PRIVILEGES ON roundcube_tokens FROM 'daemoxcp_mail_routines'@'localhost'";
 
     // =============== MysqlRename: the database and the users under the DaemoxCP Mail name (2026-11-17) ===============
     // In SQL an identifier is not a parameter: the users' previous names are here, in the text of the statements, and

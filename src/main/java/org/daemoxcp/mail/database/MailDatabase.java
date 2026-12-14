@@ -7,7 +7,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Unified MySQL database for Mail Panel
@@ -22,7 +21,8 @@ import java.util.UUID;
  * - domains: Mail domains
  * - mailboxes: Virtual mailboxes
  * - aliases: Email aliases
- * - roundcube_tokens: Auto-login tokens for webmail
+ * - roundcube_tokens: the webmail's sign-in tokens of before, unused since 14/12/2026 (the install scripts still
+ *   create it)
  */
 public class MailDatabase {
     private static final Logger LOGGER = Logger.getLogger(MailDatabase.class.getName());
@@ -1925,40 +1925,6 @@ public class MailDatabase {
         a.active = rs.getBoolean("active");
         a.createdAt = rs.getTimestamp("created_at");
         return a;
-    }
-
-    // ========== ROUNDCUBE AUTO-LOGIN ==========
-
-    public String createAutoLoginToken(int mailboxId) throws SQLException {
-        String token = UUID.randomUUID().toString().replace("-", "");
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_CREATE_AUTO_LOGIN_TOKEN)) {
-            stmt.setString(1, token);
-            stmt.setInt(2, mailboxId);
-            stmt.executeUpdate();
-            return token;
-        }
-    }
-
-    public Mailbox validateAutoLoginToken(String token) throws SQLException {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_VALIDATE_AUTO_LOGIN_TOKEN)) {
-            stmt.setString(1, token);
-            ResultSet rs = stmt.executeQuery();
-            if (rs.next()) {
-                // Mark token as used
-                try (PreparedStatement update = getConnection().prepareStatement(SqlCatalog.MAIL_VALIDATE_AUTO_LOGIN_TOKEN_2)) {
-                    update.setString(1, token);
-                    update.executeUpdate();
-                }
-                return mapMailbox(rs);
-            }
-        }
-        return null;
-    }
-
-    public void cleanupExpiredTokens() throws SQLException {
-        try (Statement stmt = getConnection().createStatement()) {
-            stmt.executeUpdate(SqlCatalog.MAIL_CLEANUP_EXPIRED_TOKENS);
-        }
     }
 
     // ========== STATISTICS ==========

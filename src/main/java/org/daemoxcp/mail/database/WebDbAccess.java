@@ -67,11 +67,11 @@ public final class WebDbAccess {
             SqlCatalog.WEB_DB_GRANT_ROUTINES_ALIASES, SqlCatalog.WEB_DB_GRANT_ROUTINES_RATE_LIMITS,
             SqlCatalog.WEB_DB_GRANT_ROUTINES_AUTO_RESPONDERS, SqlCatalog.WEB_DB_GRANT_ROUTINES_FORWARDING,
             SqlCatalog.WEB_DB_GRANT_ROUTINES_FILTERS, SqlCatalog.WEB_DB_GRANT_ROUTINES_STATISTICS,
-            SqlCatalog.WEB_DB_GRANT_ROUTINES_TRAINING, SqlCatalog.WEB_DB_GRANT_ROUTINES_WEBMAIL_TOKENS);
+            SqlCatalog.WEB_DB_GRANT_ROUTINES_TRAINING);
 
     /** The procedures the web part no longer has: they are dropped where they exist, and with them its grant. */
     private static final List<String> RETIRED = List.of(SqlCatalog.WEB_DROP_RETIRED_GET_MAILBOX_VAULT_COPY,
-            SqlCatalog.WEB_DROP_RETIRED_GET_MAILBOX_PASSWORD_HASH);
+            SqlCatalog.WEB_DROP_RETIRED_GET_MAILBOX_PASSWORD_HASH, SqlCatalog.WEB_DROP_RETIRED_CREATE_WEBMAIL_TOKEN);
 
     private WebDbAccess() {}
 
@@ -209,6 +209,18 @@ public final class WebDbAccess {
         }
         try (Statement st = root.createStatement()) {
             for (String grant : ROUTINES_GRANTS) st.execute(grant);
+        }
+        // What it had for a retired procedure (create_webmail_token wrote roundcube_tokens until 14/12/2026): a
+        // table's privileges stay after the procedure that used them, so they are taken back, once.
+        boolean tokens;
+        try (Statement st = root.createStatement(); ResultSet rs = st.executeQuery(SqlCatalog.WEB_DB_ROUTINES_TOKENS_PRIVILEGES)) {
+            tokens = rs.next() && rs.getInt(1) > 0;
+        }
+        if (tokens) {
+            try (Statement st = root.createStatement()) {
+                st.execute(SqlCatalog.WEB_DB_REVOKE_ROUTINES_TOKENS);
+            }
+            done.add("its privileges on roundcube_tokens taken back from " + ROUTINES_USER);
         }
     }
 

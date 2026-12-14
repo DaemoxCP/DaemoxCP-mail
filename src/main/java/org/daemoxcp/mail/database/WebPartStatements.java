@@ -41,8 +41,8 @@ public final class WebPartStatements {
             "MAIL_GET_FORWARDING_RULES", "MAIL_GET_SIEVE_FILTERS",
             "MAIL_TRANSFORM_MAILBOX_TO_ALIAS", "MAIL_TRANSFORM_MAILBOX_TO_ALIAS_2", "MAIL_TRANSFORM_MAILBOX_TO_ALIAS_3",
             "MAIL_TRANSFORM_ALIAS_TO_MAILBOX",
-            // Webmail and statistics.
-            "MAIL_CREATE_AUTO_LOGIN_TOKEN", "MAIL_GET_EMAIL_STATISTICS", "MAIL_GET_TRAINING_COUNT",
+            // Statistics.
+            "MAIL_GET_EMAIL_STATISTICS", "MAIL_GET_TRAINING_COUNT",
             // Read-only SQLite: the configuration and the previous secrets left in the columns.
             "CONFIG_DB_BUSY_TIMEOUT", "CONFIG_GET_DATA_CONFIG", "CONFIG_GET_PANEL_TLS_KEY", "CONFIG_GET_MYSQL_PASSWORD",
             "CONFIG_GET_MAIL_HOSTNAME", "CONFIG_GET_ROUNDCUBE_DOMAIN");
@@ -130,8 +130,6 @@ public final class WebPartStatements {
                     SqlCatalog.WEB_DROP_DELETE_MAILBOX_BY_ADDRESS, SqlCatalog.WEB_GRANT_DELETE_MAILBOX_BY_ADDRESS),
             new Routine(SqlCatalog.MAIL_TRANSFORM_ALIAS_TO_MAILBOX, SqlCatalog.WEB_CALL_ADD_ALIAS, SqlCatalog.WEB_CREATE_ADD_ALIAS,
                     SqlCatalog.WEB_DROP_ADD_ALIAS, SqlCatalog.WEB_GRANT_ADD_ALIAS),
-            new Routine(SqlCatalog.MAIL_CREATE_AUTO_LOGIN_TOKEN, SqlCatalog.WEB_CALL_CREATE_WEBMAIL_TOKEN, SqlCatalog.WEB_CREATE_CREATE_WEBMAIL_TOKEN,
-                    SqlCatalog.WEB_DROP_CREATE_WEBMAIL_TOKEN, SqlCatalog.WEB_GRANT_CREATE_WEBMAIL_TOKEN),
             new Routine(SqlCatalog.MAIL_GET_EMAIL_STATISTICS, SqlCatalog.WEB_CALL_LIST_EMAIL_STATISTICS, SqlCatalog.WEB_CREATE_LIST_EMAIL_STATISTICS,
                     SqlCatalog.WEB_DROP_LIST_EMAIL_STATISTICS, SqlCatalog.WEB_GRANT_LIST_EMAIL_STATISTICS),
             new Routine(SqlCatalog.MAIL_GET_TRAINING_COUNT, SqlCatalog.WEB_CALL_COUNT_TRAINING, SqlCatalog.WEB_CREATE_COUNT_TRAINING,
