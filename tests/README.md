@@ -396,15 +396,17 @@ Roundcube's folders use it (acme.sh's folders are no longer walked: root does no
 SafeOwnership: 10 FAILED.
 
 `ServiceFolderLinksTest` (as root on the VM with `-De2e.vm=yes`, from the project root): root never goes through a
-link that a service's user can put in its own folder. /usr/local/www/roundcube/logs is roundcube's, /var/vmail vmail's,
-/var/unbound and its conf.d unbound's, the DKIM keys' folder was rspamd's on the first installer's machines: the
-service's user plants a symbolic link, or a hard link, to a root file in place of the name root works on, and the root
-file is checked afterwards. ServiceFolderFile (install -S: a new file in place of the name, whatever was there); the
-webmail's login log made and given 640 by roundcube; the mail's permissions closed by vmail, at boot and in the
+link that a service's user can put in its own folder. /usr/local/www/roundcube/logs is roundcube's, /var/vmail
+vmail's, /var/unbound and its conf.d unbound's, the DKIM keys' folder was rspamd's on the first installer's machines:
+the service's user plants a symbolic link, or a hard link, to a root file in place of the name root works on, and the
+root file is checked afterwards. ServiceFolderFile (install -S: a new file in place of the name, whatever was there);
+the webmail's login log made and given 640 by roundcube; the mail's permissions closed by vmail, at boot and in the
 scripts; a folder given away while it is swapped for a link just before chown; the comments' rewrite in a folder of
 another user; Unbound's conf.d file in the installation, with conf.d itself swapped for a link; turning Unbound's
 forwarder off, which also keeps `local_unbound_forwarders="none"` in rc.conf; a DKIM key; the Logs page on a log in a
-service's folder (read by that service's user). Falsified with the old panel: 16 FAILED.
+service's folder (read by that service's user). Falsified with the old panel: 19 FAILED; each of 13 faults planted one
+at a time (root again where the service's user works, a write by name, no `-h`, `-exec` for `-execdir`, the forwarders
+taken out...) is red.
 
 `AcmeCloudflareCopyTest` (as root on the VM, from the project root): the clear copy of the Cloudflare token that
 acme.sh saved in its account.conf in earlier versions (SAVED_CF_Token, SAVED_CF_Account_ID) removed at boot: only those

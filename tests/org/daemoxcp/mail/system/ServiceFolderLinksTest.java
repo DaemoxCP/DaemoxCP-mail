@@ -187,6 +187,11 @@ public class ServiceFolderLinksTest {
                 String before = state(v);
                 as("vmail", "/bin/ln", "-s", v.toString(), tree.resolve("planted").toString());
                 as("vmail", "/bin/sh", "-c", "umask 022; echo mail > '" + tree.resolve("own") + "'");
+                // Who runs the chmod: vmail cannot enter a folder of its own with mode 000, root can. The file in there
+                // stays open only if the chmod ran as vmail (a link is never followed by root then, not even one swapped
+                // in on the way, which the test cannot time).
+                Path locked = tree.resolve("locked"), inner = locked.resolve("inner");
+                as("vmail", "/bin/sh", "-c", "umask 022; mkdir '" + locked + "' && echo mail > '" + inner + "' && chmod 000 '" + locked + "'");
                 Path saved = VmailPermissions.root;
                 VmailPermissions.root = tree;
                 try {
@@ -197,6 +202,9 @@ public class ServiceFolderLinksTest {
                 check("at boot: the root file behind vmail's link untouched (" + state(v) + ")", state(v).equals(before));
                 check("at boot: vmail's own file closed (" + state(tree.resolve("own")) + ")",
                         state(tree.resolve("own")).startsWith("vmail:vmail rw------- "));
+                check("at boot: the chmod ran as vmail, its file in a folder it cannot enter left as it is (" + state(inner) + ")",
+                        state(inner).startsWith("vmail:vmail rw-r--r-- "));
+                sh("chmod 644 '" + inner + "'");
                 Path v2 = victim(base, "victim-vmail2", "root, readable by all\n");
                 sh("chmod 644 '" + v2 + "'");
                 String before2 = state(v2);
@@ -206,6 +214,8 @@ public class ServiceFolderLinksTest {
                 check("in the scripts: the root file behind vmail's link untouched (" + state(v2) + ")", state(v2).equals(before2));
                 check("in the scripts: vmail's own file closed (" + r.exitCode() + ")",
                         state(tree.resolve("own")).startsWith("vmail:vmail rw------- "));
+                check("in the scripts: the chmod ran as vmail, its file in a folder it cannot enter left as it is (" + state(inner) + ")",
+                        state(inner).startsWith("vmail:vmail rw-r--r-- "));
             });
 
             section("4. Giving a folder away (SafeOwnership.shell), a folder swapped for a link just before chown", () -> {
@@ -219,10 +229,12 @@ public class ServiceFolderLinksTest {
                 String before = state(victimDir) + " | " + state(victimDir.resolve("f"));
                 Path shim = base.resolve("shim");
                 Files.createDirectories(shim);
-                // The new owner's swap, made the first time chown is started: the race won every time.
+                // The new owner's swap, made just before the chown that names the folder (after find has listed it as a
+                // folder): the race won every time. Made at the first chown, find would list the link and leave it out.
                 Files.writeString(shim.resolve("chown"), "#!/bin/sh\n"
-                        + "if [ ! -e \"$SWAP_DONE\" ]; then : > \"$SWAP_DONE\"; mv \"$SWAP_FROM\" \"$SWAP_FROM.aside\";"
-                        + " ln -s \"$SWAP_TO\" \"$SWAP_FROM\"; fi\nexec /usr/sbin/chown \"$@\"\n");
+                        + "for a in \"$@\"; do case \"$a\" in *olddir) if [ ! -e \"$SWAP_DONE\" ]; then : > \"$SWAP_DONE\";"
+                        + " mv \"$SWAP_FROM\" \"$SWAP_FROM.aside\"; ln -s \"$SWAP_TO\" \"$SWAP_FROM\"; fi ;; esac; done\n"
+                        + "exec /usr/sbin/chown \"$@\"\n");
                 sh("chmod 755 '" + shim.resolve("chown") + "'");
                 Shell.Result r = Shell.run(Duration.ofSeconds(60), "/usr/bin/env", "PATH=" + shim + ":/sbin:/bin:/usr/sbin:/usr/bin",
                         "SWAP_DONE=" + base.resolve("swapped"), "SWAP_FROM=" + old, "SWAP_TO=" + victimDir,
@@ -285,6 +297,8 @@ public class ServiceFolderLinksTest {
                 String before = state(v);
                 // The handler also takes local_unbound_forwarders out of rc.conf: put back as found.
                 Shell.Result fw = Shell.run(Duration.ofSeconds(10), "sysrc", "-n", "local_unbound_forwarders");
+                // Absent, as on a machine whose forwarder was turned off by an earlier panel: the switch must set it.
+                Shell.run(Duration.ofSeconds(10), "sysrc", "-x", "local_unbound_forwarders");
                 as("unbound", "/bin/ln", "-s", v.toString(), fc.toString());
                 try {
                     Class<?> c = Class.forName("org.daemoxcp.mail.webserver.UnboundHandlers");
@@ -307,6 +321,7 @@ public class ServiceFolderLinksTest {
                 } finally {
                     sh("chflags -h noschg /var/unbound/forward.conf; chflags noschg '" + v + "'; rm -f /var/unbound/forward.conf /var/unbound/forward.conf.bak.*");
                     if (fw.success()) Shell.run(Duration.ofSeconds(10), "sysrc", "local_unbound_forwarders=" + fw.outputTrim());
+                    else Shell.run(Duration.ofSeconds(10), "sysrc", "-x", "local_unbound_forwarders");
                 }
             });
 
