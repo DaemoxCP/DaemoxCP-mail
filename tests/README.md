@@ -1282,6 +1282,17 @@ rule removed 7 checks fail, the 554 through Postfix among them.
 
     java [-De2e.vm=yes] -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.HeaderFromCheckTest
 
+**DkimOrphanDeleteTest** — "Delete" on an orphan DKIM record of the DKIM page (`orphans_delete`,
+`DkimManager.deleteDkimRecordById`), against a fake Cloudflare API and the test MySQL. Until 14/12/2026 the id was
+looked for among the DKIM records just read only to refuse the keys in use and the orphans in their grace period: an
+id it did not find was deleted all the same (the zone's MX, its SPF, a subdomain's key, any record), and so was any
+id when the zone could not be read, the active key's too. Now only a record the scan read as one of this domain's DKIM
+keys, unused and past its grace period, in the zone the scan read: the MX, the SPF, a subdomain's key, an unknown id
+and a path in place of an id are refused with nothing deleted; the active key and an orphan deactivated today too; an
+unreadable zone deletes nothing and says so; the old orphan is deleted, and only it. Needs `-Dmysql.port`. On main 7
+failed; planted (the scan's failure ignored, an unknown id let through, the active key or the grace period not
+protected): each red.
+
 **DkimFallbackTest** — Rspamd signs only the domains that have their own DKIM key (`DkimFallback`): `try_fallback = false`
 in `local.d/dkim_signing.conf`. On the real server root's nightly reports (the machine's own name, not a mail domain)
 made Rspamd log «cannot load dkim key /var/db/rspamd/dkim/…» every night; on the VM installed from the README the file

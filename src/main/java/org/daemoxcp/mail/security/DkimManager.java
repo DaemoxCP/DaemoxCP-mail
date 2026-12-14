@@ -691,8 +691,11 @@ public class DkimManager {
     }
 
     /**
-     * Deletes a DNS record by ID (used to remove single orphan records identified by scanDkimRecords).
-     * Checks that the record belongs to the specified domain (security).
+     * Deletes one of the domain's DKIM records from Cloudflare by its id: one of the orphans {@link #scanDkimRecords}
+     * lists. Only a record that the scan has just read as a DKIM record of this domain, in its zone, and that no key
+     * uses: the active, pending and previous keys stay, and so does an orphan within its grace period. Until
+     * 14/12/2026 an id the scan did not find (another record of the zone: its MX, its A, a subdomain's key) was
+     * deleted all the same, and so was any id when the zone could not be read, the active key's too.
      */
     public RotationActionResult deleteDkimRecordById(int domainId, String recordId) {
         try {
@@ -702,38 +705,26 @@ public class DkimManager {
             MailDatabase.CloudflareAccount acct = cloudflare.getAccountForDomain(domainId);
             if (acct == null) return new RotationActionResult(false, I18n.tr("server.dkimm.noAccountShort"));
 
-            // GRACE PERIOD ENFORCEMENT for manual deletion of orphan records.
-            // First scans the records to identify the one to delete and
-            // check whether it is in the grace period.
             OrphanScanResult scan = scanDkimRecords(domainId);
-            if (scan.success) {
-                for (DkimRecordEntry entry : scan.records) {
-                    if (recordId.equals(entry.recordId)) {
-                        // Protection 1: block deletion of current/pending/previous records
-                        if (entry.isCurrent || entry.isPending || entry.isPrevious) {
-                            return new RotationActionResult(false, I18n.tr("server.dkimm.blockedActive", java.util.Map.of("s", String.valueOf(entry.selector), "state", String.valueOf(entry.isCurrent ? I18n.tr("server.dkimm.stateActive") : entry.isPending ? "PENDING" : "PREVIOUS"))));
-                        }
-                        // Protection 2: block deletion of orphans still in the grace period
-                        if (entry.inGracePeriod && entry.gracePeriodEndsAt != null) {
-                            long remainingMs = entry.gracePeriodEndsAt.getTime() - System.currentTimeMillis();
-                            long remainingDays = (remainingMs + 24L * 60L * 60L * 1000L - 1) / (24L * 60L * 60L * 1000L);
-                            return new RotationActionResult(false, I18n.tr("server.dkimm.blockedGrace", java.util.Map.of("s", String.valueOf(entry.selector), "g", String.valueOf(DkimRotationScheduler.GRACE_PERIOD_DAYS), "n", String.valueOf(remainingDays))));
-                        }
-                        break;
-                    }
-                }
+            if (!scan.success) return new RotationActionResult(false, scan.message);
+            DkimRecordEntry entry = null;
+            for (DkimRecordEntry e : scan.records) if (e.recordId != null && e.recordId.equals(recordId)) entry = e;
+            if (entry == null) return new RotationActionResult(false, I18n.tr("server.dkimm.notDkimRecord"));
+            // The keys in use: deleting their record makes the mail they sign fail DKIM
+            if (entry.isCurrent || entry.isPending || entry.isPrevious) {
+                return new RotationActionResult(false, I18n.tr("server.dkimm.blockedActive", java.util.Map.of("s", String.valueOf(entry.selector), "state", String.valueOf(entry.isCurrent ? I18n.tr("server.dkimm.stateActive") : entry.isPending ? "PENDING" : "PREVIOUS"))));
+            }
+            // An orphan still in its grace period: mail in transit signed with it may still need it
+            if (entry.inGracePeriod && entry.gracePeriodEndsAt != null) {
+                long remainingMs = entry.gracePeriodEndsAt.getTime() - System.currentTimeMillis();
+                long remainingDays = (remainingMs + 24L * 60L * 60L * 1000L - 1) / (24L * 60L * 60L * 1000L);
+                return new RotationActionResult(false, I18n.tr("server.dkimm.blockedGrace", java.util.Map.of("s", String.valueOf(entry.selector), "g", String.valueOf(DkimRotationScheduler.GRACE_PERIOD_DAYS), "n", String.valueOf(remainingDays))));
             }
 
-            String zoneId = d.dkimDnsZoneId;
-            if (zoneId == null) {
-                CloudflareManager.ZoneLookup zl = cloudflare.findZone(acct.apiToken, d.domain);
-                if (!zl.found) return new RotationActionResult(false, I18n.tr("server.dkimm.zoneNotFound", java.util.Map.of("e", String.valueOf(zl.error))));
-                zoneId = zl.zoneId;
-            }
-            CloudflareManager.RecordOp op = cloudflare.deleteRecord(acct.apiToken, zoneId, recordId);
+            CloudflareManager.RecordOp op = cloudflare.deleteRecord(acct.apiToken, scan.zoneId, entry.recordId);
             if (!op.success) return new RotationActionResult(false, I18n.tr("server.dkimm.cfError", java.util.Map.of("e", String.valueOf(op.error))));
-            logEvent(d, "orphan_record_deleted", null, null, true,
-                "Orphan DKIM record deleted from Cloudflare (id " + recordId + ", account '" + acct.label + "')");
+            logEvent(d, "orphan_record_deleted", entry.selector, null, true,
+                "Orphan DKIM record deleted from Cloudflare (id " + entry.recordId + ", account '" + acct.label + "')");
             return new RotationActionResult(true, I18n.tr("server.dkimm.recordDeleted"));
         } catch (Exception e) {
             return new RotationActionResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", e))));

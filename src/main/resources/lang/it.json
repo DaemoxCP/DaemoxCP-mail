@@ -2754,6 +2754,7 @@
   "server.dkimm.notYetFound": "Record DNS non ancora trovato — il provider DNS potrebbe non averlo ancora pubblicato",
   "server.dkimm.nothingToCancel": "Nessuna rotazione da annullare",
   "server.dkimm.propagated": "Record DNS propagato e corrispondente alla chiave pending",
+  "server.dkimm.notDkimRecord": "Quel record non è uno dei record DKIM di questo dominio nella sua zona (può essere cambiato da quando l'elenco è stato letto): non è stato cancellato niente. Rileggi i record.",
   "server.dkimm.recordDeleted": "Record cancellato con successo.",
   "server.dkimm.removeOld": "Puoi ora rimuovere il record DNS {n} (vecchia chiave).",
   "server.dkimm.removePending": "Puoi rimuovere il record DNS {n} (chiave non più necessaria).",
