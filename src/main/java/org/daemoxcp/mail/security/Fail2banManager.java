@@ -25,6 +25,13 @@ import java.util.regex.*;
  * FreeBSD paths:
  * - /usr/local/etc/fail2ban/
  * - /var/log/fail2ban.log
+ *
+ * <p>It keeps the status, the bans, start and stop, the permanent ban and what more than one part uses. The rest is in
+ * its parts (CLASS-SPLIT.md, stage 4b), each made with it and reached through its field: {@link Fail2banJailSetup}
+ * (the mail jails written on the server), {@link Fail2banJailSettings} (a jail's settings and the addresses never
+ * banned), {@link Fail2banIpLookup} (what the panel knows about one address), {@link Fail2banLogChecks} (the filters
+ * and the watched logs), {@link Fail2banPfCheck} (the bans compared with pf) and {@link Fail2banLiveState} (a jail's
+ * state as fail2ban reports it).
  */
 public class Fail2banManager {
 
