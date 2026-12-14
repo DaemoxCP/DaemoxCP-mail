@@ -83,6 +83,23 @@ public final class ConfigBackups {
     }
 
     /**
+     * Like {@link #copy}, for a file in a folder another user owns (/var/unbound is unbound's): the text root has already
+     * read without following a link (ServiceFolderFile.read), put next to it by ServiceFolderFile as root's only.
+     * Files.copy went through a link put there in the file's place, and made a copy of the file it pointed to, with its
+     * permissions and the folder's group: a root file readable by group became readable by unbound.
+     */
+    public static Path keep(Path original, String text) throws IOException {
+        Path dir = original.toAbsolutePath().getParent();
+        String name = original.getFileName().toString();
+        long t = System.currentTimeMillis();
+        Path target;
+        while (Files.exists(target = dir.resolve(name + ".bak." + t), LinkOption.NOFOLLOW_LINKS)) t++;
+        org.daemoxcp.mail.security.ServiceFolderFile.put(target, text, "root", "wheel", "600", null);
+        prune(dir, name, KEEP);
+        return target;
+    }
+
+    /**
      * In dir, the copies of name beyond the last keep: deleted, oldest first. Returns how many. Does not throw:
      * a copy that cannot be deleted is reported in the log and does not stop the job that asked for it.
      */

@@ -4,6 +4,7 @@ import com.sun.net.httpserver.*;
 import java.io.*;
 import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.security.ServiceFolderFile;
 import org.daemoxcp.mail.util.ErrorText;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -582,6 +583,18 @@ final class UnboundHandlers {
         return r;
     }
 
+    /** The largest Unbound file read: theirs are a few hundred bytes. */
+    private static final int UNBOUND_FILE_MAX = 1024 * 1024;
+
+    /**
+     * A file of /var/unbound, which is unbound's: put by ServiceFolderFile, root's and readable by unbound, like
+     * local-unbound-setup makes them. Never written by its name: unbound could have put there a link or a hard link to
+     * any file of the system, and root wrote on it (/etc/master.passwd too).
+     */
+    private static void putUnboundFile(java.nio.file.Path p, String text, String flags) throws java.io.IOException {
+        ServiceFolderFile.put(p, text, "root", "unbound", "644", flags);
+    }
+
     /**
      * Turns local_unbound from a forwarder into a recursive resolver:
      *  1. Backup of /var/unbound/forward.conf (and /var/unbound/unbound.conf if it contains forward-zone)
@@ -600,8 +613,14 @@ final class UnboundHandlers {
             String[] paths = { "/var/unbound/forward.conf", "/var/unbound/unbound.conf" };
             for (String path : paths) {
                 java.nio.file.Path p = java.nio.file.Paths.get(path);
-                if (!java.nio.file.Files.exists(p)) continue;
-                String content = java.nio.file.Files.readString(p);
+                if (!ServiceFolderFile.present(p)) continue;
+                String content;
+                try {
+                    content = ServiceFolderFile.read(p, UNBOUND_FILE_MAX);
+                } catch (java.io.IOException e) {
+                    log.append("⚠ ").append(I18n.tr("server.unbound.log.notTouched", Map.of("path", path, "error", String.valueOf(e.getMessage())))).append("\n");
+                    continue;
+                }
                 // Detect whether there really is a forward-zone (there may be commented ones too: we strip
                 // only the real ones)
                 boolean hasForwardZone = false;
@@ -630,9 +649,9 @@ final class UnboundHandlers {
                     }
                 }
                 if (hasForwardZone) {
-                    org.daemoxcp.mail.system.ConfigBackups.copy(p);
+                    org.daemoxcp.mail.system.ConfigBackups.keep(p, content);
                     String result = cleaned.toString();
-                    java.nio.file.Files.writeString(p, result, java.nio.charset.StandardCharsets.UTF_8);
+                    putUnboundFile(p, result, null);
                     touched++;
                     log.append("✓ ").append(I18n.tr("server.unbound.log.forwardZoneCommented", Map.of("path", path))).append("\n");
                 }
@@ -645,25 +664,23 @@ final class UnboundHandlers {
             //   2. /etc/resolv.conf  (nameserver != 127.0.0.1 entries are taken as forwarders)
             // If we do not fix both, after a reboot we are back in forwarder mode.
 
-            // 1) Empty local_unbound_forwarders in rc.conf (if present)
+            // 1) local_unbound_forwarders="none" in rc.conf: with it local-unbound-setup recurses ("style=recursing"),
+            //    as LocalResolverScript sets it. Before, the value was taken out, "none" included: local-unbound-setup
+            //    then read the forwarders from resolv.conf ("style=dynamic"), and a DHCP renewal could bring them back
+            //    (read in /usr/sbin/local-unbound-setup of FreeBSD 15.1, on 2026-12-14).
             try {
-                // TODO: migrate to Shell.run when touched
-                ProcessBuilder pbGet = new ProcessBuilder("/usr/sbin/sysrc", "-n", "local_unbound_forwarders");
-                org.daemoxcp.mail.util.Shell.applyPath(pbGet);
-                pbGet.redirectErrorStream(true);
-                Process pg = pbGet.start();
-                String currentVal = new String(pg.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
-                pg.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-                if (!currentVal.isEmpty()) {
-                    // TODO: migrate to Shell.run when touched
-                    ProcessBuilder pbDel = new ProcessBuilder("/usr/sbin/sysrc", "-x", "local_unbound_forwarders");
-                    org.daemoxcp.mail.util.Shell.applyPath(pbDel);
-                    pbDel.redirectErrorStream(true);
-                    Process pd = pbDel.start();
-                    pd.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-                    log.append("✓ ").append(I18n.tr("server.unbound.log.forwardersRemoved", Map.of("value", currentVal))).append("\n");
+                org.daemoxcp.mail.util.Shell.Result get = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5),
+                        "/usr/sbin/sysrc", "-n", "local_unbound_forwarders");
+                String currentVal = get.success() ? get.outputTrim() : "";
+                if (currentVal.equalsIgnoreCase("none")) {
+                    log.append("• ").append(I18n.tr("server.unbound.log.forwardersAlreadyNone")).append("\n");
                 } else {
-                    log.append("• ").append(I18n.tr("server.unbound.log.forwardersEmpty")).append("\n");
+                    org.daemoxcp.mail.util.Shell.Result set = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5),
+                            "/usr/sbin/sysrc", "local_unbound_forwarders=none");
+                    if (set.success())
+                        log.append("✓ ").append(I18n.tr("server.unbound.log.forwardersSetNone", Map.of("value", currentVal))).append("\n");
+                    else
+                        log.append("⚠ ").append(I18n.tr("server.unbound.log.rcConfFailed", Map.of("error", set.outputTrim()))).append("\n");
                 }
             } catch (Exception e) {
                 log.append("⚠ ").append(I18n.tr("server.unbound.log.rcConfFailed", Map.of("error", String.valueOf(e.getMessage())))).append("\n");
@@ -723,8 +740,8 @@ final class UnboundHandlers {
             //    (pkg upgrade, DHCP hook, etc), it would no longer be loaded.
             try {
                 java.nio.file.Path ucPath = java.nio.file.Paths.get("/var/unbound/unbound.conf");
-                if (java.nio.file.Files.exists(ucPath)) {
-                    String uc = java.nio.file.Files.readString(ucPath);
+                if (ServiceFolderFile.present(ucPath)) {
+                    String uc = ServiceFolderFile.read(ucPath, UNBOUND_FILE_MAX);
                     String[] lines = uc.split("\n", -1);
                     boolean changed = false;
                     StringBuilder sb = new StringBuilder();
@@ -740,11 +757,11 @@ final class UnboundHandlers {
                         }
                     }
                     if (changed) {
-                        org.daemoxcp.mail.system.ConfigBackups.copy(ucPath);
+                        org.daemoxcp.mail.system.ConfigBackups.keep(ucPath, uc);
                         // toString adds an extra \n at the end -- we remove it if needed
                         String newContent = sb.toString();
                         if (newContent.endsWith("\n\n")) newContent = newContent.substring(0, newContent.length() - 1);
-                        java.nio.file.Files.writeString(ucPath, newContent, java.nio.charset.StandardCharsets.UTF_8);
+                        putUnboundFile(ucPath, newContent, null);
                         log.append("✓ ").append(I18n.tr("server.unbound.log.includeCommented")).append("\n");
                     } else {
                         log.append("• ").append(I18n.tr("server.unbound.log.noInclude")).append("\n");
@@ -757,17 +774,15 @@ final class UnboundHandlers {
             // 5) Empty forward.conf (even though it is no longer included, for tidiness)
             try {
                 java.nio.file.Path fcPath = java.nio.file.Paths.get("/var/unbound/forward.conf");
-                if (java.nio.file.Files.exists(fcPath)) {
-                    // Remove the immutable flag if already present (to be able to overwrite)
+                if (ServiceFolderFile.present(fcPath)) {
+                    // A copy only of a file of its own: a link or a hard link put in its place is replaced, not copied.
                     try {
-                        // TODO: migrate to Shell.run when touched
-                        new ProcessBuilder("/bin/chflags", "noschg", "/var/unbound/forward.conf")
-                            .redirectErrorStream(true).start().waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-                    } catch (Exception ignored) {}
-                    org.daemoxcp.mail.system.ConfigBackups.copy(fcPath);
-                    java.nio.file.Files.writeString(fcPath,
-                        "# DaemoxCP Mail: direct recursive mode, forward-zones DISABLED\n",
-                        java.nio.charset.StandardCharsets.UTF_8);
+                        org.daemoxcp.mail.system.ConfigBackups.keep(fcPath, ServiceFolderFile.read(fcPath, UNBOUND_FILE_MAX));
+                    } catch (java.io.IOException e) {
+                        log.append("⚠ ").append(I18n.tr("server.unbound.log.noCopy", Map.of("path", fcPath.toString(), "error", String.valueOf(e.getMessage())))).append("\n");
+                    }
+                    // install(1) takes the immutable flag off the file it replaces (step 6 puts it back).
+                    putUnboundFile(fcPath, "# DaemoxCP Mail: direct recursive mode, forward-zones DISABLED\n", null);
                     log.append("✓ ").append(I18n.tr("server.unbound.log.forwardConfEmptied")).append("\n");
                 }
             } catch (Exception e) {
@@ -776,11 +791,10 @@ final class UnboundHandlers {
 
             // 6) Make forward.conf IMMUTABLE -- local-unbound-setup can no longer overwrite it
             try {
-                // TODO: migrate to Shell.run when touched
-                Process pCh = new ProcessBuilder("/bin/chflags", "schg", "/var/unbound/forward.conf")
-                    .redirectErrorStream(true).start();
-                pCh.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-                if (pCh.exitValue() == 0) {
+                // -h: on a link put there in its place, the flag goes on the link, not on the file it points to.
+                org.daemoxcp.mail.util.Shell.Result pCh = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5),
+                        "/bin/chflags", "-h", "schg", "/var/unbound/forward.conf");
+                if (pCh.success()) {
                     log.append("✓ ").append(I18n.tr("server.unbound.log.chflagsDone")).append("\n");
                 } else {
                     log.append("⚠ ").append(I18n.tr("server.unbound.log.chflagsFailed")).append("\n");

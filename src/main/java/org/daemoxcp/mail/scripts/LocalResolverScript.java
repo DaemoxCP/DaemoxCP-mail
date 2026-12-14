@@ -52,8 +52,16 @@ public final class LocalResolverScript {
         # when recursive those queries go out to the Internet and never come back. Measured on the VM on
         # 29/10/2026: every ssh login from the LAN took 30 seconds (sshd looks up the client's
         # reverse name), with this file 0. conf.d is included after lan-zones.conf, and the setup does not touch it.
+        # conf.d is unbound's: a link put in place of the file made "> file" write on another one, as root. So
+        # install -S puts it there (a link or a hard link in its place is replaced, never written through), run from
+        # inside the real folder: a link in place of conf.d is refused.
         mkdir -p /var/unbound/conf.d
-        printf 'server:\\n\\tunblock-lan-zones: no\\n\\tinsecure-lan-zones: no\\n' > /var/unbound/conf.d/daemoxcp-mail.conf
+        UNBOUND_CONF=$(mktemp /tmp/daemoxcp-mail-unbound.XXXXXX)
+        printf 'server:\\n\\tunblock-lan-zones: no\\n\\tinsecure-lan-zones: no\\n' > "$UNBOUND_CONF"
+        if ! (cd /var/unbound/conf.d && [ "$(pwd -P)" = /var/unbound/conf.d ] && install -S -m 644 -o root -g unbound "$UNBOUND_CONF" daemoxcp-mail.conf); then
+            echo "WARNING: /var/unbound/conf.d is not a real folder: daemoxcp-mail.conf not written"
+        fi
+        rm -f "$UNBOUND_CONF"
         if service local_unbound status >/dev/null 2>&1; then
             service local_unbound restart
         else

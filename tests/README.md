@@ -74,6 +74,7 @@ is always zero. A test that does not start at all, read that way, looks passed.
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.RcScriptRepairTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.SafeOwnershipTest   (VM, as root)
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeCloudflareCopyTest   (VM, as root)
+    java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.ServiceFolderLinksTest   (VM, as root: it restarts local_unbound)
     java [-De2e.vm=yes] -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.DovecotSocketsTest   (VM, as root: it restarts Dovecot)
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.DovecotMoveTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.SieveStorageTest
@@ -393,6 +394,20 @@ on a real tree with a root file hard-linked and one behind a link (both stay roo
 that are not a panel folder refused; the installation scripts, the mail folders' regeneration (created as vmail),
 Roundcube's folders use it (acme.sh's folders are no longer walked: root does nothing in them); RoundcubeUser.apply on a tree with a hard link. Falsified with the old
 SafeOwnership: 10 FAILED.
+
+`ServiceFolderLinksTest` (as root on the VM with `-De2e.vm=yes`, from the project root): root never goes through a
+link that a service's user can put in its own folder. /usr/local/www/roundcube/logs is roundcube's, /var/vmail
+vmail's, /var/unbound and its conf.d unbound's, the DKIM keys' folder was rspamd's on the first installer's machines:
+the service's user plants a symbolic link, or a hard link, to a root file in place of the name root works on, and the
+root file is checked afterwards. ServiceFolderFile (install -S: a new file in place of the name, whatever was there);
+the webmail's login log made and given 640 by roundcube; the mail's permissions closed by vmail, at boot and in the
+scripts; a folder given away while it is swapped for a link just before chown, the starting folder included and with
+nothing for chown to complain about (a file named `-R` among them); the comments' rewrite in a folder of another user;
+Unbound's conf.d file in the installation, with conf.d itself swapped for a link; turning Unbound's forwarder off,
+which also keeps `local_unbound_forwarders="none"` in rc.conf; a DKIM key; the Logs page on a log in a service's
+folder (read by that service's user). Falsified with the old panel: 19 FAILED; each of 15 faults planted one at a time
+(root again where the service's user works, a write by name, no `-h`, `-exec` for `-execdir`, the starting folder
+skipped, `--` after the owner, the forwarders taken out...) is red.
 
 `AcmeCloudflareCopyTest` (as root on the VM, from the project root): the clear copy of the Cloudflare token that
 acme.sh saved in its account.conf in earlier versions (SAVED_CF_Token, SAVED_CF_Account_ID) removed at boot: only those

@@ -350,9 +350,13 @@ public final class SendingLimits {
             if (Files.exists(SOCKET, LinkOption.NOFOLLOW_LINKS) && !Files.isDirectory(SOCKET, LinkOption.NOFOLLOW_LINKS)) Files.delete(SOCKET);
             ServerSocketChannel ch = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
             ch.bind(UnixDomainSocketAddress.of(SOCKET));
-            Shell.Result own = Shell.run(Duration.ofSeconds(10), "chown", "postfix:postfix", SOCKET.toString());
-            Files.setPosixFilePermissions(SOCKET, PosixFilePermissions.fromString("rw-------"));
+            // -h: the folder is postfix's, and between bind and these two commands postfix could put a link in the
+            // socket's place. Without -h root went through it and gave postfix the file it pointed to (chown), or took
+            // its permissions away (chmod). With -h a link there gets the change itself, and the socket is not there.
+            Shell.Result own = Shell.run(Duration.ofSeconds(10), "chown", "-h", "postfix:postfix", SOCKET.toString());
+            Shell.Result mode = Shell.run(Duration.ofSeconds(10), "chmod", "-h", "600", SOCKET.toString());
             if (!own.success()) LOGGER.warning("[SendingLimits] chown postfix of the socket failed: " + own.outputTrim());
+            if (!mode.success()) LOGGER.warning("[SendingLimits] chmod of the socket failed: " + mode.outputTrim());
             server = ch;
             Thread t = new Thread(SendingLimits::acceptLoop, "sending-limits");
             t.setDaemon(true);
