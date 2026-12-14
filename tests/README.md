@@ -583,6 +583,12 @@ test's `.html` file, `/homeanything` and `/home/../setup` 404, `/home` the home 
 state, `?action=stats` still answers. On the jar before 14/12/2026: the test's file was shown, `delete_quarantine`
 deleted it as root, 7 failed. Planted (no route check): 4 red.
 
+`page-names-browser-test.js` (Playwright and Node, VM): on every page of the menu, signed in, the names the page's own
+scripts call (inline and the panel's files, not the vendor's libraries) and declare nowhere are looked up in the
+loaded page; one that is not there fails, and so does a page whose scripts were not read. A page that "loads" says
+nothing: Home's call of an escapeHtml it does not define was swallowed by a catch, and its line for the webmail's name
+never came. Planted (escapeHtml back on Home): red, on Home only.
+
 `webmail-key-browser-test.js` (Playwright and Node, VM): the webmail's private key stays on the server.
 `/api/roundcube-domain`, which Home asks at every visit, has the certificate and the chain and only whether a key is
 in place (until 14/12/2026 it had the key's text, by default the mail server's own key). The Settings card's key field
@@ -1677,6 +1683,15 @@ read; the rename tables of tools/renames are data and are not read either. The c
 they find four comments, among them PackagePlan's «utilita'» heading.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.EnglishCodeCommentsTest
+
+**OneHtmlEscaperTest** — the pages escape text for HTML with one function, escHtml, the one I18n gives every page with
+t(). On 14/12/2026 there were 27 helpers of the pages' own under 24 names, most without the quotes (a value in an
+attribute could close it), and Home and the Settings card called escapeHtml, which their pages do not define. Read in
+src/main/resources/pages (every .js and .html, at least 100 files): no function that escapes by itself (a text node
+read back as innerHTML, "&amp;" put by hand), none of the old names called; and escHtml's text: the five characters,
+the ampersand first, null and undefined as no text. Falsified with main before the change: 2 FAILED.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.OneHtmlEscaperTest
 
 **I18nTest** — the interface's languages (I18n) and the pages' frame (Layout). The panel's languages
 are the files in lang/, each named with its ISO 639-1 code. Italian and English are complete, with
