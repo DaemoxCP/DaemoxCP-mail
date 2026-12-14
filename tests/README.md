@@ -549,6 +549,15 @@ the test's addresses are banned anywhere (each banned twice at most, a new one a
 address had `recidive` ban it). No live test opened this page before CLASS-SPLIT.md stage 4b moved most of
 `Fail2banManager` into six parts; each part is reached here.
 
+`logs-browser-test.js` (Playwright, VM): the Logs page, signed in, every count compared with grep on the machine. Its
+list has the logs the machine has, Fail2ban's among them; each of the thirteen ready filters reads its log (Fail2ban's
+for two, the mail log for the others but "errors") and shows as many lines as `grep -iE` finds in that log's last
+lines; a search shows as many results as `grep -E`; a quote, `$( )` and backticks written in the filter and the search
+fields run nothing (a probe folder stays empty), a search for `-v` answers, a negative number of lines gives one and a
+huge one at most 5,000; at the end no grep is left running. On the jar before 14/12/2026: the filter's quote ran its
+`touch` in the root part, the search for `-v` hung on grep (both processes still there, killed by PID), and the ready
+filters with `|` showed nothing where grep found up to 100 lines.
+
 **BlacklistRetryTest** (VM, root, local_unbound as the resolver) — a blacklist that does not answer is asked a second
 time, whatever language the panel speaks. The second try was decided by the word "timeout" in the result's message, a
 translated text (both of today's languages say it; a language that does not would have lost the second try without a
@@ -1668,6 +1677,16 @@ only when the code comes back, and never a code or an address in the log. The se
 token's fingerprint, IP and browser encrypted, the same browser, 30 minutes without requests and 12
 hours at most, the revocation (one, the others, at sign-out, by the administrator), the derived
 CSRF token.
+
+**LogReadingTest** — the Logs page's reading and search (`LogManager.readLog`, `searchLogs`): the filter and the
+pattern a request gives are something to look for, never shell, and one starting with a dash is not an option of
+grep. On a log written in the test's folder: a filter with a quote, a dollar, backticks or a newline finds its lines
+and runs nothing (the commands written in it would leave their files behind); the filter is an extended expression,
+like the page's ready filters; the number of lines asked is kept between 1 and 5,000. Only readLog and searchLogs are
+used, so it runs on the sources before the fix too: there the quote's `touch` ran, and the search for `-v` waited for
+ever on grep's standard input (killed by the timeout).
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.monitoring.LogReadingTest
 
 **LoginRoutesTest** — the sign-in routes on the real server, over HTTPS: the sign-in page creates
 nothing on the server and ties its token to a cookie; every request before the login wants token

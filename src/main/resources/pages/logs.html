@@ -140,19 +140,19 @@
         // catches: the hint on the button; desc: the explanation under the filters.
         const LOG_PRESETS = {
             'all':           { regex: '', catches: t('lg.allDesc'), desc: '' },
-            'brute-smtp':    { regex: 'SASL.*authentication failed', catches: t('lg.bruteSmtpCatch'), desc: t('lg.bruteSmtpDesc.html') },
-            'brute-imap':    { regex: 'dovecot.*(auth failed|Disconnected.*auth)', catches: t('lg.bruteImapCatch'), desc: t('lg.bruteImapDesc.html') },
-            'brute-panel':   { regex: 'daemoxcp-mail-auth|AUTH_FAILED', catches: t('lg.brutePanelCatch'), desc: t('lg.brutePanelDesc.html') },
-            'banned':        { regex: 'fail2ban.*(Ban |Found )', catches: t('lg.bannedCatch'), desc: t('lg.bannedDesc.html') },
-            'scanners':      { regex: 'SSL_accept error|TLS library problem|lost connection after (STARTTLS|EHLO)|http request', catches: t('lg.scannersCatch'), desc: t('lg.scannersDesc.html') },
-            'known-scanners':{ regex: 'censys-scanner|shodan|driftnet|internet-?measurement|securitytrails|binaryedge|shadowserver|stretchoid', catches: t('lg.knownScannersCatch'), desc: t('lg.knownScannersDesc.html') },
-            'anvil':         { regex: 'postfix/anvil|max connection', catches: t('lg.anvilCatch'), desc: t('lg.anvilDesc.html') },
-            'mail-sent':     { regex: 'status=sent|relay=', catches: t('lg.mailSentCatch'), desc: t('lg.mailSentDesc.html') },
-            'mail-bounce':   { regex: 'status=(bounced|deferred|rejected)|NOQUEUE.*reject', catches: t('lg.mailBounceCatch'), desc: t('lg.mailBounceDesc.html') },
-            'spam':          { regex: 'rspamd|spam|virus|clamav', catches: t('lg.spamCatch'), desc: t('lg.spamDesc.html') },
+            'brute-smtp':    { regex: 'SASL.*authentication failed', log: 'maillog', catches: t('lg.bruteSmtpCatch'), desc: t('lg.bruteSmtpDesc.html') },
+            'brute-imap':    { regex: 'dovecot.*auth failed', log: 'maillog', catches: t('lg.bruteImapCatch'), desc: t('lg.bruteImapDesc.html') },
+            'brute-panel':   { regex: '\\[daemoxcp-mail-auth\\] (Found|Ban) ', log: 'fail2ban', catches: t('lg.brutePanelCatch'), desc: t('lg.brutePanelDesc.html') },
+            'banned':        { regex: 'fail2ban.*(Ban |Found )', log: 'fail2ban', catches: t('lg.bannedCatch'), desc: t('lg.bannedDesc.html') },
+            'scanners':      { regex: 'SSL_accept error|TLS library problem|lost connection after (STARTTLS|EHLO)|http request', log: 'maillog', catches: t('lg.scannersCatch'), desc: t('lg.scannersDesc.html') },
+            'known-scanners':{ regex: 'censys-scanner|shodan|driftnet|internet-?measurement|securitytrails|binaryedge|shadowserver|stretchoid', log: 'maillog', catches: t('lg.knownScannersCatch'), desc: t('lg.knownScannersDesc.html') },
+            'anvil':         { regex: 'postfix/anvil|max connection', log: 'maillog', catches: t('lg.anvilCatch'), desc: t('lg.anvilDesc.html') },
+            'mail-sent':     { regex: 'status=sent|relay=', log: 'maillog', catches: t('lg.mailSentCatch'), desc: t('lg.mailSentDesc.html') },
+            'mail-bounce':   { regex: 'status=(bounced|deferred|rejected)|NOQUEUE.*reject', log: 'maillog', catches: t('lg.mailBounceCatch'), desc: t('lg.mailBounceDesc.html') },
+            'spam':          { regex: 'rspamd|spam|virus|clamav', log: 'maillog', catches: t('lg.spamCatch'), desc: t('lg.spamDesc.html') },
             'errors':        { regex: 'error|fatal|warning', catches: t('lg.errorsCatch'), desc: t('lg.errorsDesc.html') },
-            'connections':   { regex: 'connect from|disconnect from', catches: t('lg.connectionsCatch'), desc: t('lg.connectionsDesc.html') },
-            'tls':           { regex: 'TLS|SSL|STARTTLS|cipher', catches: t('lg.tlsCatch'), desc: t('lg.tlsDesc.html') }
+            'connections':   { regex: 'connect from|disconnect from', log: 'maillog', catches: t('lg.connectionsCatch'), desc: t('lg.connectionsDesc.html') },
+            'tls':           { regex: 'TLS|SSL|STARTTLS|cipher', log: 'maillog', catches: t('lg.tlsCatch'), desc: t('lg.tlsDesc.html') }
         };
 
         // The hint of each button: the expression and what it finds.
@@ -165,6 +165,10 @@
             const preset = LOG_PRESETS[presetId];
             if (!preset) return;
             document.getElementById('logFilter').value = preset.regex;
+            // A filter written for one log reads that log, when the server has it: the mail log's after Fail2ban's
+            // too ("errors" is for every log, and stays on the one chosen)
+            const select = document.getElementById('logSelect');
+            if (preset.log && [...select.options].some(o => o.value === preset.log)) select.value = preset.log;
             // Highlight the active button
             document.querySelectorAll('.log-preset-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
             if (btn && presetId !== 'all') { btn.classList.add('active'); btn.setAttribute('aria-pressed', 'true'); }

@@ -32,6 +32,8 @@ public class LogManager {
     public static final String DOVECOT_INFO_LOG = "/var/log/dovecot-info.log";
     public static final String RSPAMD_LOG = "/var/log/rspamd/rspamd.log";
     public static final String CLAMAV_LOG = "/var/log/clamav/clamd.log";
+    /** Fail2ban's own: the page's "Panel brute force" and "Fail2ban events" filters read it. */
+    public static final String FAIL2BAN_LOG = "/var/log/fail2ban.log";
 
     // Log file registry
     private final Map<String, LogFile> logFiles;
@@ -54,6 +56,7 @@ public class LogManager {
         registerLogFile("dovecot-info", DOVECOT_INFO_LOG, "server.log.dovecot-info", LogType.IMAP);
         registerLogFile("rspamd", RSPAMD_LOG, "server.log.rspamd", LogType.ANTISPAM);
         registerLogFile("clamav", CLAMAV_LOG, "server.log.clamav", LogType.ANTIVIRUS);
+        registerLogFile("fail2ban", FAIL2BAN_LOG, "server.log.fail2ban", LogType.SYSTEM);
     }
 
     /** description is a language key (server.log.<id>): it is translated when it goes out to the page. */
@@ -76,6 +79,54 @@ public class LogManager {
         return new ArrayList<>(logFiles.values());
     }
 
+    /** The most lines a reading or a search gives back: the page asks for 200. */
+    static final int MAX_LINES = 5000;
+
+    static int boundedLines(int lines) {
+        return Math.max(1, Math.min(lines, MAX_LINES));
+    }
+
+    /**
+     * The command that reads the last {@code lines} lines of a log, only those matching {@code filter}
+     * (an extended regular expression, without minding case) when one is given. Extended, as the page
+     * says ("Filter (regular expression)") and as its ready filters are written: before, grep read the
+     * filter as a basic expression, where {@code |} and parentheses are plain characters, so twelve of
+     * the thirteen ready filters ({@code postfix/anvil|max connection}...) found nothing on any server. The path and the filter are the script's positional
+     * parameters, never part of its text: a quote, a semicolon or a dollar in the filter are something to
+     * look for, not shell. Before, the filter went between single quotes with {@code \'} for its own
+     * quotes, which sh does not take as an escape inside single quotes: a filter like {@code x'; id #}
+     * ran its command in the root part, for anyone allowed to see the system. grep gets the filter after
+     * {@code -e}, so a filter starting with a dash is not taken for an option.
+     */
+    static List<String> readCommand(String path, int lines, String filter) {
+        int n = boundedLines(lines);
+        if (filter == null || filter.isEmpty())
+            return List.of("tail", "-n", String.valueOf(n), "--", path);
+        // twice the lines before filtering, as before: a filter keeps fewer than it reads
+        return List.of("/bin/sh", "-c", "tail -n \"$1\" -- \"$2\" | grep -i -E -e \"$3\"", "sh",
+                String.valueOf(2 * n), path, filter);
+    }
+
+    /**
+     * The command that searches a log with an extended regular expression and keeps the last
+     * {@code maxResults} lines found. The same rule as {@link #readCommand}: the values are positional
+     * parameters (this one already quoted its pattern well), and the pattern comes after {@code -e}.
+     * Before, a pattern starting with a dash was an option: {@code -v} took the log's path for the
+     * pattern, and grep waited for ever on a standard input nobody closed, with the request's thread
+     * (Shell gives /dev/null and a timeout).
+     */
+    static List<String> searchCommand(String path, String pattern, int maxResults) {
+        return List.of("/bin/sh", "-c", "grep -E -e \"$1\" -- \"$2\" | tail -n \"$3\"", "sh",
+                pattern, path, String.valueOf(boundedLines(maxResults)));
+    }
+
+    /** The output of a reading or a search, a line per element; at most a minute, like a big log's grep. */
+    static List<String> outputLines(List<String> command) {
+        org.daemoxcp.mail.util.Shell.Result r =
+                org.daemoxcp.mail.util.Shell.run(Duration.ofSeconds(60), command.toArray(String[]::new));
+        return r.output().isEmpty() ? List.of() : r.output().lines().toList();
+    }
+
     /**
      * Read last N lines from a log file
      */
@@ -86,37 +137,11 @@ public class LogManager {
         }
 
         try {
-            // Use tail command for efficiency
-            ProcessBuilder pb;
-            if (filter != null && !filter.isEmpty()) {
-                // TODO: migrate to Shell.run when touched
-                pb = new ProcessBuilder("/bin/sh", "-c",
-                    String.format("tail -n %d '%s' | grep -i '%s'", lines * 2, logFile.path, filter.replace("'", "\\'")));
-                org.daemoxcp.mail.util.Shell.applyPath(pb);
-            } else {
-                // TODO: migrate to Shell.run when touched
-                pb = new ProcessBuilder("tail", "-n", String.valueOf(lines), logFile.path);
-                org.daemoxcp.mail.util.Shell.applyPath(pb);
-            }
-
-            pb.redirectErrorStream(true);
-            Process process = pb.start();
-
-            List<String> rawLines = new ArrayList<>();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    rawLines.add(line);
-                }
-            }
-
-            process.waitFor();
-
             // Parse lines based on log type
-            return rawLines.stream()
+            return outputLines(readCommand(logFile.path, lines, filter)).stream()
                 .map(line -> parseLogLine(line, logFile.type))
                 .filter(Objects::nonNull)
-                .limit(lines)
+                .limit(boundedLines(lines))
                 .collect(Collectors.toList());
 
         } catch (Exception e) {
@@ -135,32 +160,17 @@ public class LogManager {
         }
 
         try {
-            // Use grep for efficient searching
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/bin/sh", "-c",
-                String.format("grep -E '%s' '%s' | tail -n %d",
-                    pattern.replace("'", "'\\''"), logFile.path, maxResults));
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-
-            pb.redirectErrorStream(true);
-            Process process = pb.start();
-
             List<LogEntry> results = new ArrayList<>();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    LogEntry entry = parseLogLine(line, logFile.type);
-                    if (entry != null) {
-                        // Filter by time if specified
-                        if ((from == null || entry.timestamp == null || !entry.timestamp.isBefore(from)) &&
-                            (to == null || entry.timestamp == null || !entry.timestamp.isAfter(to))) {
-                            results.add(entry);
-                        }
+            for (String line : outputLines(searchCommand(logFile.path, pattern, maxResults))) {
+                LogEntry entry = parseLogLine(line, logFile.type);
+                if (entry != null) {
+                    // Filter by time if specified
+                    if ((from == null || entry.timestamp == null || !entry.timestamp.isBefore(from)) &&
+                        (to == null || entry.timestamp == null || !entry.timestamp.isAfter(to))) {
+                        results.add(entry);
                     }
                 }
             }
-
-            process.waitFor();
             return results;
 
         } catch (Exception e) {
