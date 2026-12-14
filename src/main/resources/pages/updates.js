@@ -45,7 +45,7 @@ async function updCompat() {
     let h = '';
 
     const d = r.dovecot || {};
-    h += '<h6 class="mb-1"><i class="fas fa-inbox me-1"></i>Dovecot</h6>';
+    h += '<h6 class="mb-1"><i class="fas fa-inbox me-1" aria-hidden="true"></i>Dovecot</h6>';
     h += '<div class="small text-muted mb-2">' + escHtml(t('up.dvLine', { installed: d.installed || '?', available: d.available || '?', n: d.configFilesScanned || 0 })) + '</div>';
 
     if ((d.repoPackages || []).length) {
@@ -100,7 +100,7 @@ async function updCompat() {
 
     // ---------- Postfix: not an announced breakage, but the safety net ----------
     const pf = r.postfix || {};
-    h += '<hr><h6 class="mb-1"><i class="fas fa-paper-plane me-1"></i>Postfix</h6>';
+    h += '<hr><h6 class="mb-1"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>Postfix</h6>';
     if (!pf.present) {
         h += '<div class="small text-muted">' + escHtml(pf.note || t('up.notInstalled')) + '</div>';
     } else if (!pf.readable) {
@@ -162,7 +162,7 @@ async function updCompat() {
 
     // ---------- Rspamd: the behaviour changes, not the syntax ----------
     const rs = r.rspamd || {};
-    h += '<hr><h6 class="mb-1"><i class="fas fa-shield-halved me-1"></i>Rspamd</h6>';
+    h += '<hr><h6 class="mb-1"><i class="fas fa-shield-halved me-1" aria-hidden="true"></i>Rspamd</h6>';
     if (!rs.present) {
         h += '<div class="small text-muted">' + escHtml(rs.note || t('up.notInstalled')) + '</div>';
     } else {
@@ -208,7 +208,7 @@ async function updCompat() {
     }
 
     const m = r.mysql || {};
-    h += '<hr><h6 class="mb-1"><i class="fas fa-database me-1"></i>MySQL</h6>';
+    h += '<hr><h6 class="mb-1"><i class="fas fa-database me-1" aria-hidden="true"></i>MySQL</h6>';
     if (!m.present) {
         h += '<div class="small text-muted">' + escHtml(m.note || t('up.notInstalled')) + '</div>';
     } else {

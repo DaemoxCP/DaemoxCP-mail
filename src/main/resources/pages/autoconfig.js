@@ -80,8 +80,8 @@
         }
 
         function acTick(v) {
-            return v ? '<i class="fas fa-check-circle text-success" title="' + escHtml(t('dns.yes')) + '"></i><span class="visually-hidden">' + escHtml(t('dns.yes')) + '</span>'
-                     : '<i class="fas fa-times-circle text-danger" title="' + escHtml(t('acf.no')) + '"></i><span class="visually-hidden">' + escHtml(t('acf.no')) + '</span>';
+            return v ? '<i class="fas fa-check-circle text-success" title="' + escHtml(t('dns.yes')) + '" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('dns.yes')) + '</span>'
+                     : '<i class="fas fa-times-circle text-danger" title="' + escHtml(t('acf.no')) + '" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('acf.no')) + '</span>';
         }
 
 

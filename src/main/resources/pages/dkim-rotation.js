@@ -429,7 +429,7 @@
 
                 html += '<table class="table table-sm table-bordered"><thead><tr><th scope="col" width="80">Record</th><th scope="col" width="50">' + escHtml(t('que.colState')) + '</th><th scope="col">' + escHtml(t('dns.colCheck')) + '</th></tr></thead><tbody>';
                 data.checks.forEach(c => {
-                    const icon = c.passed ? '<i class="fas fa-check-circle text-success" title="' + escHtml(t('dns.succeeded')) + '"></i><span class="visually-hidden">' + escHtml(t('dns.succeeded')) + '</span>' : '<i class="fas fa-times-circle text-danger" title="' + escHtml(t('dns.failed')) + '"></i><span class="visually-hidden">' + escHtml(t('dns.failed')) + '</span>';
+                    const icon = c.passed ? '<i class="fas fa-check-circle text-success" title="' + escHtml(t('dns.succeeded')) + '" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('dns.succeeded')) + '</span>' : '<i class="fas fa-times-circle text-danger" title="' + escHtml(t('dns.failed')) + '" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('dns.failed')) + '</span>';
                     const rowClass = c.passed ? '' : 'table-danger';
                     html += '<tr class="' + rowClass + '">';
                     html += '<td><strong>' + escHtml(c.type) + '</strong></td>';

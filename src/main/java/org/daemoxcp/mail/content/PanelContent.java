@@ -628,9 +628,9 @@ public class PanelContent {
         return "<div class=\"table-responsive\"><table class=\"table table-sm align-middle mb-0\" id=\"roleMatrix\">"
              + "<thead><tr><th scope=\"col\">{{t:adm.area}}</th>" + head + "</tr></thead><tbody>" + rows + "</tbody></table></div>"
              + "<p class=\"small text-muted mt-2 mb-0 d-sm-none\" aria-hidden=\"true\">"
-             + "<i class=\"fas fa-pen text-success\"></i> {{t:adm.can.manage}} &middot; "
-             + "<i class=\"fas fa-eye text-primary\"></i> {{t:adm.can.view}} &middot; "
-             + "<i class=\"fas fa-minus\"></i> {{t:adm.can.none}}</p>";
+             + "<i class=\"fas fa-pen text-success\" aria-hidden=\"true\"></i> {{t:adm.can.manage}} &middot; "
+             + "<i class=\"fas fa-eye text-primary\" aria-hidden=\"true\"></i> {{t:adm.can.view}} &middot; "
+             + "<i class=\"fas fa-minus\" aria-hidden=\"true\"></i> {{t:adm.can.none}}</p>";
     }
 
     // ============== ACCOUNT.HTML ==============

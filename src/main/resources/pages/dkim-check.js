@@ -9,7 +9,7 @@
                 body: JSON.stringify({ action: 'verify_active_dns', domain_id: parseInt(currentDomainId) })
             }).then(r => r.json()).then(data => {
                 if (!data.success) {
-                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1"></i>' + escHtml(data.message || data.error || t('common.errorShort')) + '</div>';
+                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(data.message || data.error || t('common.errorShort')) + '</div>';
                     return;
                 }
                 let html = '';
@@ -76,7 +76,7 @@
                 btn.disabled = false;
                 btn.innerHTML = originalBtn;
                 if (!data.success) {
-                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1"></i>' + escHtml(data.error || t('common.unknownError')) + '</div>';
+                    out.innerHTML = '<div class="alert alert-danger py-2 mb-0"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(data.error || t('common.unknownError')) + '</div>';
                     return;
                 }
                 const records = data.records || [];
