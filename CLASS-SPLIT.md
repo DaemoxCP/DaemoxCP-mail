@@ -1,11 +1,11 @@
 # Splitting the giant classes
 
 13 December 2026. **Status: chosen by the owner on 13/12 ("Mail classes first", before DaemoxCP Web's first release);
-stage 1 done (section 4): `UpdateManager` by what each part does; stage 2 done (section 5): `SSLMailServer`'s
-handlers by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 under way (section 7): 4a
-`Main` by part, 4b `Fail2banManager` by what each part does.** Internal work: nothing changes in what the panel does,
-on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11 (its CLASS-SPLIT.md); its tools come
-with it.
+stage 1 done (section 4): `UpdateManager` by what each part does; stage 2 done (section 5): `SSLMailServer`'s handlers
+by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 under way (section 7): 4a `Main` by part, 4b
+`Fail2banManager` by what each part does, 4c `PeriodicReport` by what each part does.** Internal work: nothing changes
+in what the panel does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11 (its
+CLASS-SPLIT.md); its tools come with it.
 
 ## In short
 
@@ -488,3 +488,63 @@ file and reloads fail2ban; the runtime line counts when the file cannot be writt
   written again at the start, byte for byte the same, logged, fail2ban with the same six jails;
 - `check_api`, `check_lang` and `check_response` the same as before; `check_dom` the same apart from the number of
   files it reads (385, the six new ones).
+
+### 4c (14/12): `PeriodicReport` by what each part does
+
+Spec `tools/splits/2026-12-14-periodic-report.txt`, JavaSplit's mode members, run on the VM. `PeriodicReport` holds
+only static members but its timer. It goes from 1,388 lines to 588 and keeps the schedule (the timer, the slot, the
+moment), the settings, the state the page reads, the preview and the send with its manual twin, and what more than one
+part uses. Out of it, in `org.daemoxcp.mail.system`:
+- `ReportSender` (223): who the report comes from, its sender address and the mailbox behind it, created from the
+  panel, and what the page warns about it (no DKIM, a sender the server does not own);
+- `ReportDelivery` (416): a report, or a panel's message, handed to Postfix and followed in its log: the sendmail it
+  uses, the message's id, the lines that say where it went and the verdict shown on the page;
+- `ReportWarnings` (218): what the report warns about, the watched services, OpenSSL, the certificates, a new release,
+  Cloudflare's list, in the order of their urgency.
+
+The logger goes with the one part that writes in the log (`ReportSender`, the sender saved at boot), under
+`PeriodicReport`'s name: the log's lines are the same. Four members that stay and that the parts use were private and
+are now of the package: `setting`, `storeSetting`, `panelDomain` and the certificates' `acme`.
+
+The tool's check: it compiles; 78 of 78 members where the spec says, with the same text and names; nothing else in
+`PeriodicReport` and its parts; the 3 files that use a moved member (`AdminHandlers`, `SSLMailServer`,
+`ReportDeliveryTest`) the same apart from the class's name; the other 532 the same; no moved member looked for by its
+name. Its own faults, each red naming its place: a moved constant's value (`SECONDS_IN_LOG`), a method that was not
+there before (in `ReportWarnings`), a call of `AdminHandlers` changed beyond the class's name.
+
+**The tests.** Faults planted in the new classes, each red naming its file: a delivered report shown as a warning in
+`ReportDelivery` (`ReportDeliveryTest`), an Italian word in `ReportSender`'s log line (`EnglishLogsTest`), a key in no
+language file in `ReportWarnings` (`check_lang` and `I18nTest`). A fourth escaped: a fixed English sentence given to a
+report warning's "where" passed `FixedTextsTest`, which read only the answers' "message", "error" and "warning". It
+now reads the texts of the report's warnings and of a check too (title, what, where, note, problem, outcome; a name of
+two words there, "CNAME mta-sts", is listed, and the list may not keep a name no longer there): the same sentence is
+red, and so is a name listed that the code no longer has. Nothing in the code was such a sentence.
+
+**Found on the way: `check_response` red since 4b.** It read the `LANG` constant of `fail2ban-browser-test.js`, the
+language files loaded with `require()`, as a fake answer sending "en" and "it". A constant read from the repository's
+files was already left out when read with `readFileSync`; `require()` is now too, and a made-up constant beside it is
+still caught. Its line "fields read and never put" counted every fault, the fakes' too: it counts only those fields.
+
+**The report's card, live.** None of the live browser tests opened it. `tests/report-browser-test.js` signs in on the
+VM's panel and, on Settings, compares the card with the API: the status and the sender's identity (the same panel's
+domain, the same mailboxes to choose from), the preview from the card's button (the sender and the subject, the
+server's name in subject and text, as many things to do numbered in the text as the answer counts and in the order of
+their urgency), and "Send a test now" to a mailbox of the VM, through the panel's question and the recent
+confirmation, followed to its end (the VM has no sender: the panel's own "choose the sender first"); the schedule's
+state the same at the end. Its line of facts is the same with the jar before the split and after. Two faults planted
+in the parts, each red at its check: the warnings sorted the wrong way (`ReportWarnings`), the identity's panel domain
+changed (`ReportSender`). The delivery itself is followed end to end by `PanelMailE2ETest` in the suite, with the VM's
+Postfix.
+
+**Tests** (14/12), the 4c jar on the VM of 4a:
+- the whole suite: 238 classes, 224 passed, none red, 14 not started, as on main (the ACME tests without their Pebble,
+  the end-to-end tests that need a machine of their own, `ServerAddressesTest`'s section 7); `InstallScriptVersionTest`,
+  not started on idle's run, passed; SNAPSHOT SAME; `PanelMailE2ETest` 33 checks, the panel's messages arriving in the
+  VM's mailbox through `ReportDelivery`; the 15 simulated browser tests green, `login-browser-test.js` green with the
+  secret files the same by hash before and after;
+- `check_api`, `check_lang` and `check_response` the same as before (`check_response` both times with the two faults
+  above, then without them); `check_dom` the same apart from the number of files it reads (390, the three new ones);
+  the pages untouched;
+- the 35 live browser tests on the VM's panel with the 4c jar, the new `report-browser-test.js` among them: 34 green;
+  `everything-browser-test.js` stops where it does on main, waiting for the "update everything" button of a bench that
+  has no updates.
