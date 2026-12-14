@@ -206,23 +206,17 @@ body { display: flex; flex-direction: column; min-height: 100vh; background-colo
     .table-cards td:empty, .table-cards tbody th:empty { display: none; }
 }
 /*
- * Password field (passwordField): on a phone, next to the three buttons, a password of
- * 20 characters must be fully visible.
+ * Password field (passwordField): on a phone, next to the three buttons, the narrower padding leaves room for the
+ * password. Its text stays 16 px (touch-and-motion.css): with 14 px iOS zooms the page in when the field takes the
+ * focus; a password longer than the field scrolls inside it.
  */
-@media (max-width: 575.98px) { .password-field { font-size: .875rem; padding-left: .5rem; padding-right: .5rem; } }
+@media (max-width: 575.98px) { .password-field { padding-left: .5rem; padding-right: .5rem; } }
 /* The roles, with the same color everywhere: top bar, Administrators page. */
 .role-badge { color: #fff; font-weight: 500; }
 .role-badge.superadmin { background-color: #dc3545; }
 .role-badge.admin { background-color: #0d6efd; }
 .role-badge.operator { background-color: #198754; }
 .role-badge.viewer { background-color: #6c757d; }
-/*
- * A small button (btn-sm, a single icon) that stays at least 44 px large under a finger (r9):
- * with a mouse on the screen nothing changes. The panel card in Home uses it.
- */
-@media (pointer: coarse) {
-    .touch-target { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
-}
 /* The panel notices in place of panelSay('info', ) (finding 198): at the top, above the page, dismissible. */
 .panel-notices { position: fixed; top: 4.5rem; left: 1rem; right: 1rem; z-index: 2000; max-width: 34rem; margin-left: auto; }
 .panel-notices .alert p:last-of-type { margin-bottom: 0; }
@@ -239,4 +233,4 @@ body { display: flex; flex-direction: column; min-height: 100vh; background-colo
 /* Scheduled restart: the page in read-only mode (panel-reboot.js). The strip and the notice say so too. */
 body.panel-restart-locked #main .btn:not(.btn-close):not([data-bs-toggle]):not([data-bs-dismiss]) { opacity: .55; cursor: not-allowed; }
 body.panel-restart-locked #panelRebootBanner .btn { opacity: 1; cursor: pointer; }
-{{part:readable-colors-css}}
+{{part:readable-colors-css}}{{part:touch-and-motion-css}}

@@ -94,14 +94,14 @@
             const card = document.getElementById(c[0]);
             if (typeof window[c[1]] === 'function') window[c[1]]();
             card.focus({ preventScroll: true });
-            card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            card.scrollIntoView({ block: 'start', behavior: panelScrollBehavior() });
         }
 
         function diagShowJournal(name) {
             const card = document.getElementById('jr-card');
             jrList();
             jrShow(name);
-            card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            card.scrollIntoView({ block: 'start', behavior: panelScrollBehavior() });
         }
 
         function diagItem(c, v) {
@@ -117,8 +117,8 @@
                 + escHtml(t(c.title)) + ' <span class="small fw-normal">(' + escHtml(word) + ')</span></div>'
                 + '<div class="small">' + escHtml(v[1] || '') + '</div></div>';
             const b = v[2];
-            if (b && b.href) h += '<a class="btn btn-sm btn-primary touch-target" href="' + escHtml(b.href) + '">' + escHtml(b.label) + '</a>';
-            else if (b) h += '<button type="button" class="btn btn-sm btn-primary touch-target" data-on-click="' + escHtml(b.action) + '">' + escHtml(b.label) + '</button>';
+            if (b && b.href) h += '<a class="btn btn-sm btn-primary" href="' + escHtml(b.href) + '">' + escHtml(b.label) + '</a>';
+            else if (b) h += '<button type="button" class="btn btn-sm btn-primary" data-on-click="' + escHtml(b.action) + '">' + escHtml(b.label) + '</button>';
             li.innerHTML = h;
             return li;
         }

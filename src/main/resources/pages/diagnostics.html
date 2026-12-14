@@ -11,7 +11,7 @@
                 </div>
                 <div class="card-body">
                     <p class="small text-muted mb-2">{{t:diag.all.intro}}</p>
-                    <button type="button" class="btn btn-primary touch-target" id="diagAllGo" data-on-click="diagAll()"><i class="fas fa-play me-1" aria-hidden="true"></i>{{t:diag.all.go}}</button>
+                    <button type="button" class="btn btn-primary" id="diagAllGo" data-on-click="diagAll()"><i class="fas fa-play me-1" aria-hidden="true"></i>{{t:diag.all.go}}</button>
                     <p class="small mt-2 mb-2" id="diagAllState" role="status" aria-live="polite"></p>
                     <ul class="list-group" id="diagAllList"></ul>
                     <details class="mt-2" id="diagAllOkBox" hidden>
@@ -42,7 +42,7 @@
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h2 class="card-heading"><i class="fas fa-book me-2" aria-hidden="true"></i><strong>{{t:jr.title}}</strong>
                         <span class="small text-muted ms-2">{{t:jr.sub}}</span></h2>
-                    <button type="button" class="btn btn-sm btn-outline-primary touch-target" data-on-click="jrList()"><i class="fas fa-list me-1" aria-hidden="true"></i>{{t:jr.show}}</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-on-click="jrList()"><i class="fas fa-list me-1" aria-hidden="true"></i>{{t:jr.show}}</button>
                 </div>
                 <div class="card-body">
                     <div id="jr-list" role="status" aria-live="polite"><span class="text-muted">{{t:jr.placeholder}}</span></div>
@@ -129,8 +129,8 @@
                     <h2 class="card-heading"><i class="fas fa-envelope-open-text me-2" aria-hidden="true"></i><strong>{{t:uc.roundcube}}</strong>
                         <span class="small text-muted ms-2">{{t:diag.rcSub}}</span></h2>
                     <span class="d-flex flex-wrap gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-secondary touch-target" data-on-click="rcDiag()"><i class="fas fa-stethoscope me-1" aria-hidden="true"></i>{{t:up.whyNoAnswer}}</button>
-                        <button type="button" class="btn btn-sm btn-outline-info touch-target" data-on-click="rcNginx()"><i class="fas fa-wrench me-1" aria-hidden="true"></i>{{t:up.assetsNoStyle}}</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-on-click="rcDiag()"><i class="fas fa-stethoscope me-1" aria-hidden="true"></i>{{t:up.whyNoAnswer}}</button>
+                        <button type="button" class="btn btn-sm btn-outline-info" data-on-click="rcNginx()"><i class="fas fa-wrench me-1" aria-hidden="true"></i>{{t:up.assetsNoStyle}}</button>
                     </span>
                 </div>
                 <div class="card-body">
@@ -143,7 +143,7 @@
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h2 class="card-heading"><i class="fab fa-java me-2" aria-hidden="true"></i><strong>{{t:uc.java}}</strong>
                         <span class="small text-muted ms-2">{{t:diag.jvmSub}}</span></h2>
-                    <button type="button" class="btn btn-sm btn-outline-secondary touch-target" data-on-click="jvState()"><i class="fas fa-file-alt me-1" aria-hidden="true"></i>{{t:up.lastReport}}</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-on-click="jvState()"><i class="fas fa-file-alt me-1" aria-hidden="true"></i>{{t:up.lastReport}}</button>
                 </div>
                 <div class="card-body">
                     <div id="jv-pre"><span class="text-muted">{{t:diag.jvmPlaceholder}}</span></div>

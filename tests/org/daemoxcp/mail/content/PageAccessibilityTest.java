@@ -31,7 +31,8 @@ import java.util.stream.Stream;
  * did not. Every table has a name, its caption (visually hidden where a heading already shows it), right after the
  * tag: 83 had none; a table a script makes gets its aria-label within three lines. In a table of names and values the
  * name that opens a row is its header (th scope="row"): 97 were plain cells in bold. The shared password field (password-field.html, its id given by PanelContent.passwordField) is labelled
- * by the page that puts it: each id given there needs a label for.
+ * by the page that puts it: each id given there needs a label for. A field's help text (form-text) has an id that the
+ * field names in aria-describedby: five did not.
  *
  * <p>Anywhere (it only reads files), from the project root:
  *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageAccessibilityTest
@@ -243,6 +244,32 @@ public class PageAccessibilityTest {
             while (m.find()) hashLinks.add(f.getFileName() + ":" + line(text, m.start()));
         }
         check("no link to \"#\" and no link with an action: a button" + (hashLinks.isEmpty() ? "" : ": " + hashLinks), hashLinks.isEmpty());
+
+        // A field's help text (class form-text) is read with the field only if the field names it in aria-describedby:
+        // without, a screen reader that reaches the field never hears it. Five were not tied on 14/12/2026 (the jail's
+        // three times and its filter's name, the certificate to paste).
+        System.out.println("\n== Help texts ==");
+        Pattern help = Pattern.compile("<(?:div|small|p|span)\\b[^>]*\\bclass=\\\\?\"[^\"\\\\]*\\bform-text\\b[^>]*>");
+        Pattern idOf = Pattern.compile("\\bid=\\\\?\"([\\w-]+)");
+        StringBuilder described = new StringBuilder();
+        for (Path f : all) {
+            Matcher d = Pattern.compile("aria-describedby=\\\\?\"([^\"\\\\]+)").matcher(Files.readString(f));
+            while (d.find()) described.append(' ').append(d.group(1)).append(' ');
+        }
+        int helps = 0;
+        List<String> untied = new ArrayList<>();
+        for (Path f : all) {
+            String text = Files.readString(f);
+            Matcher m = help.matcher(text);
+            while (m.find()) {
+                helps++;
+                Matcher helpId = idOf.matcher(m.group());
+                if (!helpId.find() || !described.toString().contains(" " + helpId.group(1) + " "))
+                    untied.add(f.getFileName() + ":" + line(text, m.start()));
+            }
+        }
+        check("at least 9 found (" + helps + ")", helps >= 9);
+        check("each tied to its field by aria-describedby" + (untied.isEmpty() ? "" : ": " + untied), untied.isEmpty());
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);

@@ -10,18 +10,18 @@
                             <div class="row g-2 align-items-start">
                                 <div class="col-md-4">
                                     <label class="form-label small mb-1" for="cfgMaxRetry">{{t:jc.maxRetry}}</label>
-                                    <input type="number" class="form-control form-control-sm" id="cfgMaxRetry" min="1" max="100" value="5">
+                                    <input type="number" class="form-control form-control-sm" id="cfgMaxRetry" min="1" max="100" value="5" aria-describedby="cfgMaxRetryHelp">
                                     <div class="mt-1 d-flex gap-1 flex-wrap">
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',2)">2 <span class="text-success" aria-hidden="true">★</span><span class="visually-hidden">{{t:jc.recommendedValue}}</span></button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',3)">3</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',5)">5</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',10)">10</button>
                                     </div>
-                                    <div class="form-text small mt-1">{{t:jc.maxRetryHint.html}}</div>
+                                    <div class="form-text small mt-1" id="cfgMaxRetryHelp">{{t:jc.maxRetryHint.html}}</div>
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label small mb-1" for="cfgFindTime">{{t:jc.findTime}}</label>
-                                    <input type="number" class="form-control form-control-sm" id="cfgFindTime" min="30" max="86400" value="600">
+                                    <input type="number" class="form-control form-control-sm" id="cfgFindTime" min="30" max="86400" value="600" aria-describedby="cfgFindTimeHelp">
                                     <div class="mt-1 d-flex gap-1 flex-wrap">
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',300)">5 min</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',1200)">20 min</button>
@@ -31,11 +31,11 @@
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',21600)">6 h</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',86400)">24 h</button>
                                     </div>
-                                    <div class="form-text small mt-1">{{t:jc.findTimeHint.html}}</div>
+                                    <div class="form-text small mt-1" id="cfgFindTimeHelp">{{t:jc.findTimeHint.html}}</div>
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label small mb-1" for="cfgBanTime">{{t:jc.banTime}}</label>
-                                    <input type="number" class="form-control form-control-sm" id="cfgBanTime" min="60" max="31536000" value="3600">
+                                    <input type="number" class="form-control form-control-sm" id="cfgBanTime" min="60" max="31536000" value="3600" aria-describedby="cfgBanTimeHelp">
                                     <div class="mt-1 d-flex gap-1 flex-wrap">
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',600)">10 min</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',3600)">1 h</button>
@@ -45,7 +45,7 @@
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',2592000)">{{t:jc.days30}}</button>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',-1)">{{t:jc.permanent}}</button>
                                     </div>
-                                    <div class="form-text small mt-1">{{t:jc.banTimeHint.html}}</div>
+                                    <div class="form-text small mt-1" id="cfgBanTimeHelp">{{t:jc.banTimeHint.html}}</div>
                                 </div>
                             </div>
                             <div class="alert alert-success py-2 px-2 mt-2 mb-0 small">
@@ -101,8 +101,8 @@
 
                             <div id="cfgFilterCustom" class="d-none mb-2 mt-2">
                                 <label class="form-label small mb-1" for="cfgFilter">{{t:jc.filterName}}</label>
-                                <input type="text" class="form-control form-control-sm" id="cfgFilter" placeholder="{{t:jc.filterPh}}">
-                                <div class="form-text small">{{t:jc.filterFormat.html}}</div>
+                                <input type="text" class="form-control form-control-sm" id="cfgFilter" placeholder="{{t:jc.filterPh}}" aria-describedby="cfgFilterHelp">
+                                <div class="form-text small" id="cfgFilterHelp">{{t:jc.filterFormat.html}}</div>
                             </div>
 
                             <div class="d-flex gap-2">

@@ -159,10 +159,16 @@ public class PanelContent {
     // ============== COMMON TEMPLATES FOR PAGES ==============
 
     /**
+     * Targets of 44 px and fields' text of 16 px under a finger, no motion for who asked for less: the same rules in
+     * the signed-in pages, the sign-in and the first-run page (r9).
+     */
+    private static final String TOUCH_AND_MOTION_CSS = resource("pages/touch-and-motion.css");
+
+    /**
      * Common CSS styles used across all pages
      */
     private static String getCommonStyles() {
-        return fill("pages/common-styles.css", "readable-colors-css", ReadableColors.CSS);
+        return fill("pages/common-styles.css", "readable-colors-css", ReadableColors.CSS, "touch-and-motion-css", TOUCH_AND_MOTION_CSS);
     }
 
     /**
@@ -225,6 +231,7 @@ public class PanelContent {
         return fill("pages/index.html",
                 "page-assets-actions", PageAssets.ACTIONS,
                 "readable-colors-css", ReadableColors.CSS,
+                "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
                 "web-authn-script", getWebAuthnScript()).replace("{{YEAR}}", String.valueOf(year));
     }
 
@@ -237,7 +244,8 @@ public class PanelContent {
     public static String getSetupHtml() {
         return fill("pages/setup.html",
                 "page-assets-actions", PageAssets.ACTIONS,
-                "readable-colors-css", ReadableColors.CSS);
+                "readable-colors-css", ReadableColors.CSS,
+                "touch-and-motion-css", TOUCH_AND_MOTION_CSS);
     }
 
     // ============== HOME.HTML ==============

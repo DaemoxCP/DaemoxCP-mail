@@ -15,7 +15,7 @@
         }
 
         function ucButton(cls, icon, label, action) {
-            const b = ucEl('button', 'btn btn-sm touch-target ' + cls);
+            const b = ucEl('button', 'btn btn-sm ' + cls);
             b.type = 'button';
             const i = ucEl('i', 'fas ' + icon + ' me-1');
             i.setAttribute('aria-hidden', 'true');
@@ -67,7 +67,7 @@
             detail.hidden = false;
             detail.setAttribute('tabindex', '-1');
             detail.focus({ preventScroll: true });
-            detail.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            detail.scrollIntoView({ block: 'nearest', behavior: panelScrollBehavior() });
         }
 
         // The rows' actions: they open the panel under the row and start from there.
@@ -549,7 +549,7 @@
         // After the branch change: back to the top of this card, to see what there is to update now.
         function ucShow() {
             const title = document.getElementById('ucTitle');
-            if (title) { title.focus({ preventScroll: true }); title.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+            if (title) { title.focus({ preventScroll: true }); title.scrollIntoView({ block: 'nearest', behavior: panelScrollBehavior() }); }
         }
 
         document.addEventListener('DOMContentLoaded', () => { ucLoad(); if (document.getElementById('ucList')) ucTurn(); });

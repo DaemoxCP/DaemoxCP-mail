@@ -20,7 +20,7 @@
 
         function osRestartButton(cls) {
             if (!document.getElementById('panelRebootModal')) return '';
-            return '<button type="button" class="btn ' + (cls || 'btn-warning') + ' touch-target" data-on-click="panelRebootOpen()">'
+            return '<button type="button" class="btn ' + (cls || 'btn-warning') + '" data-on-click="panelRebootOpen()">'
                 + '<i class="fas fa-rotate-right me-1" aria-hidden="true"></i>' + escHtml(t('osu.restartGo')) + '</button>';
         }
 
@@ -103,15 +103,15 @@
         // The button (or buttons) of the current step.
         function osRelAction(n, target, jp, os) {
             if (n === 1) {
-                return '<button type="button" class="btn btn-primary touch-target" data-on-click="osRelPrepare()">'
+                return '<button type="button" class="btn btn-primary" data-on-click="osRelPrepare()">'
                     + '<i class="fas fa-clipboard-check me-1" aria-hidden="true"></i>' + escHtml(t('osu.s1.go')) + '</button>';
             }
             if (n === 2) {
                 const cmd = 'freebsd-update -r ' + target + '-RELEASE upgrade';
                 return '<pre class="upd-log mb-2" id="os-cmd">' + escHtml(cmd) + '</pre>'
                     + '<div class="d-flex flex-wrap gap-2">'
-                    + '<button type="button" class="btn btn-outline-secondary touch-target" data-on-click="osRelCopy()"><i class="fas fa-copy me-1" aria-hidden="true"></i>' + escHtml(t('osu.s2.copy')) + '</button>'
-                    + '<button type="button" class="btn btn-primary touch-target" data-on-click="osRelFetched()"><i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('osu.s2.done')) + '</button>'
+                    + '<button type="button" class="btn btn-outline-secondary" data-on-click="osRelCopy()"><i class="fas fa-copy me-1" aria-hidden="true"></i>' + escHtml(t('osu.s2.copy')) + '</button>'
+                    + '<button type="button" class="btn btn-primary" data-on-click="osRelFetched()"><i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('osu.s2.done')) + '</button>'
                     + '<span class="small align-self-center" id="os-cmd-copied" role="status"></span>'
                     + '</div><p class="small mt-3 mb-0"><button type="button" class="btn btn-link btn-sm p-0" data-on-click="osRelCancel()">' + escHtml(t('osu.cancel')) + '</button></p>';
             }
@@ -120,7 +120,7 @@
                     return '<div class="alert alert-warning py-2 mb-2">' + escHtml(t('osu.s3.restart')) + '</div>' + osRestartButton();
                 return (jp.phase === 'error' || jp.phase === 'too-many-rounds'
                         ? '<div class="alert alert-danger py-2 mb-2">' + escHtml(t('osu.s3.failed')) + '</div>' : '')
-                    + '<button type="button" class="btn btn-primary touch-target" data-on-click="osRelInstall()">'
+                    + '<button type="button" class="btn btn-primary" data-on-click="osRelInstall()">'
                     + '<i class="fas fa-download me-1" aria-hidden="true"></i>' + escHtml(t('osu.s3.go', { target: target })) + '</button>';
             }
             return '';
@@ -219,7 +219,7 @@
                    // without the alarm color.
                    + '<td><span class="badge ' + (j.settled ? 'upd-badge-info' : (badge[j.status] || 'upd-badge-info')) + '">' + escHtml(outcome[j.status] || j.status) + '</span>'
                    + (j.settled ? '<div class="small text-muted mt-1">' + escHtml(t('jr.settled')) + '</div>' : '') + '</td>'
-                   + '<td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary touch-target" data-name="' + escHtml(j.name) + '" data-on-click="jrShow(this.dataset.name)">'
+                   + '<td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary" data-name="' + escHtml(j.name) + '" data-on-click="jrShow(this.dataset.name)">'
                    + escHtml(t('jr.view')) + '</button></td></tr>';
             });
             box.innerHTML = h + '</tbody></table></div><p class="small text-muted mb-0">' + escHtml(t('jr.where', { dir: r.dir })) + '</p>';
@@ -232,5 +232,5 @@
             const r = await updApi('journal_read', { name: name });
             pre.textContent = r.success ? (r.truncated ? t('jr.truncated') + '\n' : '') + r.text : (r.error || t('common.errorShort'));
             pre.focus({ preventScroll: true });
-            pre.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            pre.scrollIntoView({ block: 'nearest', behavior: panelScrollBehavior() });
         }

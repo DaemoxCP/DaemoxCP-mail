@@ -177,7 +177,7 @@
                     // The next step (finding 187): the new catalog changes what there is to update, and the card
                     // at the top reads it again and says so, with its buttons.
                     if (ok && typeof ucShow === 'function') {
-                        const next = branchEl('button', 'btn btn-sm btn-outline-primary ms-2 touch-target', t('uc.afterBranch'));
+                        const next = branchEl('button', 'btn btn-sm btn-outline-primary ms-2', t('uc.afterBranch'));
                         next.type = 'button';
                         next.setAttribute('data-on-click', 'ucShow()');
                         done.appendChild(next);
