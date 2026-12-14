@@ -548,3 +548,66 @@ Postfix.
 - the 35 live browser tests on the VM's panel with the 4c jar, the new `report-browser-test.js` among them: 34 green;
   `everything-browser-test.js` stops where it does on main, waiting for the "update everything" button of a bench that
   has no updates.
+
+### 4d (14/12): `MailDatabase` by what each part keeps
+
+**First, what nothing calls** (#292, merged before): twenty methods of `MailDatabase` with no caller, their eighteen
+statements of the catalog and `AuditLogEntry`, then the webmail's sign-in token route that nothing read. One comment
+of what stayed, `incrementEmailStatOn`'s, still pointed to a method gone with them (`{@link #incrementEmailStat}`):
+the tool stopped on it, and it now says what the method does, in a commit of its own.
+
+**The split.** Spec `tools/splits/2026-12-14-mail-database.txt`, JavaSplit's mode owner, run on the VM.
+`MailDatabase` holds the connection, and its fields are its state: it goes from 2,527 lines to 1,053 and keeps the
+connection and its credentials, the database and the panel's user made at install and the reset that empties it, the
+administrators' theme and language, the settings, the components, the counts, the audit log, the model classes, what
+more than one part uses (`mapDomain`, `insertMailbox`, `vaultCopy`, `bcryptPart`, `cleanupDaysAllowed`, `hasColumn`)
+and the mailbox's rules: `SieveGenerator` reads them through a `MailDatabase` it is given, and two tests
+(`SieveGeneratorTest`, `DovecotHomeE2ETest`) give it one of their own that overrides those reads. Out of it, in
+`org.daemoxcp.mail.database`, each made with it, holding it in `db` and held in a public final field of it:
+- `MailSchema` (`schema`, 377): the panel's tables, made at install, and the columns and tables a database of before
+  lacks, added at every start;
+- `DomainStore` (`domainStore`, 99): the mail domains, added, described, removed and read;
+- `DkimStore` (`dkimStore`, 267): the domains' DKIM keys, the active one, the pending one of a rotation with its DNS
+  record, the rotation's schedule and state, and its history;
+- `MailboxStore` (`mailboxStore`, 334): the mailboxes, their password's hash and its copy in the vault, the automatic
+  emptying of their folders;
+- `AliasStore` (`aliasStore`, 225): the aliases, and an address turned from alias into mailbox and back;
+- `CloudflareAccountStore` (`cloudflareStore`, 136): the Cloudflare accounts, their tokens sealed in the database, and
+  the account of each domain;
+- `TrafficStore` (`trafficStore`, 188): the sending limits, the daily counts and Rspamd's training.
+Everything else reaches them through the field (`Main.mailDatabase.domainStore.getDomains()`).
+
+The groups' fields have the class's name in them: a field named `domains` or `aliases` would be hidden by the local
+variables of the same name in the moved methods, and the tool refuses that before writing anything.
+
+The tool's check: it compiles; 174 of 174 members where the spec says, with the same text and names; nothing else in
+`MailDatabase` and its parts; the 56 files that use a moved member the same apart from the field in front; the other
+484 the same; no moved member looked for by its name. Two faults planted in its result, each red naming its place: a
+moved method's text (`getDomainByName` without the lowercase) and a group's field made with `null`
+(`MailDatabase.schema`, "not from before").
+
+**By hand, after the tool** (a commit of its own): 147 of the catalog's 181 comments `/** MailDatabase.<method> */`
+name the class that now holds the method, and three other comments do (`UtcSession`, `AuthStore`, the catalog's
+cleanup columns); `CloudflareTokensTest` read `MailDatabase.java` for the token's seal and open, now in
+`CloudflareAccountStore` and, for the legacy token's migration, in `MailSchema`: it reads the whole package.
+
+**The rehearsal's driver.** `tools/rehearsal/src/org/daemoxcp/mail/RehearsalCurrentSetup.java` calls the schema's,
+the domains' and the mailboxes' methods: the tool rewrites `src` and `tests` only, and `RehearsalSourcesTest`, which
+compiles the drivers against the jar, was red in the suite (`cannot find symbol`). It reaches them through the new
+fields, in a commit of its own; the driver of the panel of before (`org/mail_panel`) is compiled against that panel's
+jar and stays as it is.
+
+**The tests.** Faults planted in the new classes, each red naming its check: a mailbox made from an alias with the
+quota fixed at 1024 (`AliasStore`, `AddressConversionTest`), a new Cloudflare token saved without being sealed
+(`CloudflareAccountStore`, `CloudflareTokensTest`), an Italian log line (`TrafficStore`, `EnglishLogsTest`), a new
+password hashed from another text (`MailboxStore`, `WebRoutinesTest`), the table of the confirmation codes no longer
+made (`MailSchema`, `ResetDatabaseTest` and `LoginSecurityTest`: the table does not exist).
+
+**Tests** (14/12), the 4d jar on the VM of 4a:
+- the whole suite: 239 classes, 223 passed, 15 not started as on main (the ACME tests without their Pebble, the
+  end-to-end tests that need a machine of their own, `ServerAddressesTest`'s section 7, `InstallScriptVersionTest`'s
+  case A), `RehearsalSourcesTest` red as above and then green; SNAPSHOT SAME;
+- `check_api`, `check_lang` and `check_response` ALL OK; the pages untouched; the 15 simulated browser tests green;
+  `login-browser-test.js` green with the secret files the same by hash before and after;
+- the 35 live browser tests on the VM's panel with the 4d jar: 34 green; `everything-browser-test.js` stops where it
+  does on main, waiting for the "update everything" button of a bench that has no updates.
