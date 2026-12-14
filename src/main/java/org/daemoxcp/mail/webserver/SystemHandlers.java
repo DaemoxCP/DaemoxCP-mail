@@ -151,7 +151,7 @@ final class SystemHandlers {
             String service = req.optString("service", "");
             String action = req.optString("action", "");
 
-            System.out.println("[SERVICE] Request: " + action + " " + service);
+            SSLMailServer.LOGGER.info("[SERVICE] Request: " + action + " " + service);
 
             // Validate service name and normalize
             // Accept both "clamav" and "clamav_clamd" for ClamAV
@@ -159,14 +159,14 @@ final class SystemHandlers {
                 service = "clamav_clamd";
             }
             if (!Set.of("postfix", "dovecot", "rspamd", "clamav_clamd", "redis", "mysql-server", "roundcube").contains(service)) {
-                System.out.println("[SERVICE] Invalid service: " + service);
+                SSLMailServer.LOGGER.warning("[SERVICE] Invalid service: " + service);
                 server.sendJsonError(exchange, 400, I18n.tr("server.service.invalid", Map.of("service", service)));
                 return;
             }
 
             // Validate action
             if (!Set.of("start", "stop", "restart").contains(action)) {
-                System.out.println("[SERVICE] Invalid action: " + action);
+                SSLMailServer.LOGGER.warning("[SERVICE] Invalid action: " + action);
                 server.sendJsonError(exchange, 400, I18n.tr("server.badActionNamed", Map.of("action", action)));
                 return;
             }
@@ -180,7 +180,7 @@ final class SystemHandlers {
             } else {
                 success = server.executeServiceCommand(service, action);
             }
-            System.out.println("[SERVICE] Result: " + (success ? "OK" : "FAILED"));
+            SSLMailServer.LOGGER.info("[SERVICE] Result: " + (success ? "OK" : "FAILED"));
             server.logAudit("SERVICE_" + action.toUpperCase(Locale.ROOT), server.getClientIp(exchange),
                     "service=" + service + (success ? "" : " (failed)"));
             // After a restart "needs restart" must disappear immediately, not in thirty seconds. Without
@@ -194,8 +194,7 @@ final class SystemHandlers {
             }
             server.sendJsonResponse(exchange, response);
         } catch (Exception e) {
-            System.err.println("[SERVICE] Exception: " + e.getMessage());
-            e.printStackTrace();
+            SSLMailServer.LOGGER.log(Level.WARNING, "[SERVICE] the request failed", e);
             server.sendJsonError(exchange, 500, I18n.tr("server.internalErrorWith", Map.of("error", ErrorText.detail("handleApiService", e))));
         }
     }
@@ -245,46 +244,9 @@ final class SystemHandlers {
         server.sendJsonResponse(exchange, r);
     }
 
-    private boolean checkServiceRunning(String serviceName) {
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("service", serviceName, "status");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-
-            // Read output
-            StringBuilder output = new StringBuilder();
-            try (java.io.BufferedReader reader = new java.io.BufferedReader(
-                    new java.io.InputStreamReader(p.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    output.append(line).append("\n");
-                }
-            }
-
-            // Timeout of 5 seconds to prevent hanging
-            boolean finished = p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            if (!finished) {
-                p.destroyForcibly();
-                System.out.println("[STATUS] " + serviceName + ": TIMEOUT");
-                return false;
-            }
-
-            int exitCode = p.exitValue();
-            String out = output.toString().trim();
-            System.out.println("[STATUS] " + serviceName + ": exit=" + exitCode + ", output=" + out);
-
-            // Some services return non-zero but are running (check output for "running")
-            if (exitCode == 0) {
-                return true;
-            }
-            // Fallback: check if output contains "running" or "is running"
-            return out.toLowerCase().contains("running");
-        } catch (Exception e) {
-            System.out.println("[STATUS] " + serviceName + ": exception=" + e.getMessage());
-            return false;
-        }
+    /** Is the service running (ServiceState: its status exits with 0 within 5 seconds)? */
+    private static boolean checkServiceRunning(String serviceName) {
+        return org.daemoxcp.mail.system.ServiceState.running(serviceName);
     }
 
     /**
@@ -363,7 +325,7 @@ final class SystemHandlers {
 
             if (isInstalled && !markedInstalled) {
                 Main.mailDatabase.markComponentInstalled(componentName, "auto-detected");
-                System.out.println("[SYNC] Marked " + componentName + " as installed (detected via pkg)");
+                SSLMailServer.LOGGER.info("[SYNC] Marked " + componentName + " as installed (detected via pkg)");
             }
         }
 
@@ -377,14 +339,14 @@ final class SystemHandlers {
         // dovecot-mysql is preferred as it includes SQL authentication support
         if (dovecotMysqlInstalled && !dovecotMarked) {
             Main.mailDatabase.markComponentInstalled("dovecot", "auto-detected");
-            System.out.println("[SYNC] Marked dovecot as installed (dovecot-mysql detected)");
+            SSLMailServer.LOGGER.info("[SYNC] Marked dovecot as installed (dovecot-mysql detected)");
         } else if (dovecotInstalled && !dovecotMysqlInstalled) {
             // Plain dovecot without MySQL support - SQL auth won't work!
-            System.out.println("[SYNC] WARNING: dovecot installed but dovecot-mysql is MISSING!");
-            System.out.println("[SYNC] SQL authentication will fail. Run: pkg install dovecot-mysql");
+            SSLMailServer.LOGGER.warning("[SYNC] dovecot installed but dovecot-mysql is MISSING!");
+            SSLMailServer.LOGGER.warning("[SYNC] SQL authentication will fail. Run: pkg install dovecot-mysql");
             if (dovecotMarked) {
                 Main.mailDatabase.markComponentUninstalled("dovecot");
-                System.out.println("[SYNC] Unmarked dovecot as installed (dovecot-mysql missing)");
+                SSLMailServer.LOGGER.info("[SYNC] Unmarked dovecot as installed (dovecot-mysql missing)");
             }
         }
 
@@ -398,15 +360,15 @@ final class SystemHandlers {
         // postfix-mysql includes full postfix functionality + MySQL support
         if (postfixMysqlInstalled && !postfixMarked) {
             Main.mailDatabase.markComponentInstalled("postfix", "auto-detected");
-            System.out.println("[SYNC] Marked postfix as installed (postfix-mysql detected)");
+            SSLMailServer.LOGGER.info("[SYNC] Marked postfix as installed (postfix-mysql detected)");
         } else if (postfixInstalled && !postfixMysqlInstalled) {
             // Plain postfix without MySQL support - this won't work for virtual mailboxes!
-            System.out.println("[SYNC] WARNING: postfix installed but postfix-mysql is MISSING!");
-            System.out.println("[SYNC] Virtual mailbox lookups will fail. Run: pkg install postfix-mysql");
+            SSLMailServer.LOGGER.warning("[SYNC] postfix installed but postfix-mysql is MISSING!");
+            SSLMailServer.LOGGER.warning("[SYNC] Virtual mailbox lookups will fail. Run: pkg install postfix-mysql");
             // Do NOT mark as installed since it's incomplete for our use case
             if (postfixMarked) {
                 Main.mailDatabase.markComponentUninstalled("postfix");
-                System.out.println("[SYNC] Unmarked postfix as installed (postfix-mysql missing)");
+                SSLMailServer.LOGGER.info("[SYNC] Unmarked postfix as installed (postfix-mysql missing)");
             }
         }
 
@@ -415,7 +377,7 @@ final class SystemHandlers {
         boolean roundcubeMarked = Main.mailDatabase.isComponentInstalled("roundcube");
         if (roundcubeInstalled && !roundcubeMarked) {
             Main.mailDatabase.markComponentInstalled("roundcube", "auto-detected");
-            System.out.println("[SYNC] Marked roundcube as installed (detected via pkg pattern)");
+            SSLMailServer.LOGGER.info("[SYNC] Marked roundcube as installed (detected via pkg pattern)");
         }
     }
 

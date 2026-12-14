@@ -33,6 +33,8 @@ import java.util.*;
  */
 public class RoundcubeSsoManager {
 
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(RoundcubeSsoManager.class.getName());
+
     // Paths
     private static final String ROUNDCUBE_PATH = "/usr/local/www/roundcube";
     private static final String ROUNDCUBE_CONFIG = ROUNDCUBE_PATH + "/config/config.inc.php";
@@ -73,10 +75,10 @@ public class RoundcubeSsoManager {
             Path masterPath = Paths.get(MASTER_PASSWORD_FILE);
             if (Files.exists(masterPath)) {
                 masterPassword = Files.readString(masterPath).trim();
-                System.out.println("Dovecot master password loaded for SSO");
+                LOGGER.fine("Dovecot master password loaded for SSO");
             }
         } catch (Exception e) {
-            System.err.println("Failed to load master password: " + e.getMessage());
+            LOGGER.warning("Failed to load master password: " + e.getMessage());
         }
     }
 
@@ -99,11 +101,11 @@ public class RoundcubeSsoManager {
                     }
                     // No /webmail - nginx serves Roundcube at root /
                     this.roundcubeUrl = url.toString();
-                    System.out.println("Roundcube SSO URL loaded from config: " + this.roundcubeUrl);
+                    LOGGER.fine("Roundcube SSO URL loaded from config: " + this.roundcubeUrl);
                 }
             }
         } catch (Exception e) {
-            System.err.println("Failed to load Roundcube URL from config: " + e.getMessage());
+            LOGGER.warning("Failed to load Roundcube URL from config: " + e.getMessage());
             // Keep default URL
         }
     }
@@ -141,7 +143,7 @@ public class RoundcubeSsoManager {
                 secretKey = made;
             }
         } catch (Exception e) {
-            System.err.println("Failed to load/generate SSO secret: " + e.getMessage());
+            LOGGER.warning("Failed to load/generate SSO secret: " + e.getMessage());
             // Generate in-memory key as fallback
             try {
                 KeyGenerator keyGen = KeyGenerator.getInstance("AES");
@@ -248,7 +250,7 @@ public class RoundcubeSsoManager {
                 return result;
             }
 
-            System.out.println("[SSO] Installing Roundcube SSO plugin...");
+            LOGGER.fine("[SSO] Installing Roundcube SSO plugin...");
 
             // The plugin with the previous name (section "roundcubePlugin" of legacy-names.json): if the panel wrote it
             // (its class has that name) it goes away, and in Roundcube's configuration it takes the current name.
@@ -260,25 +262,25 @@ public class RoundcubeSsoManager {
 
             writePluginFiles(Paths.get(ROUNDCUBE_PLUGINS), generatePluginPhp(), generatePluginConfig(),
                     org.daemoxcp.mail.system.RoundcubeUser.runtimeGroup());
-            System.out.println("[SSO] Plugin files written");
+            LOGGER.fine("[SSO] Plugin files written");
 
             // Enable plugin in Roundcube config
             enablePluginInConfig();
-            System.out.println("[SSO] Plugin enabled in Roundcube config");
+            LOGGER.fine("[SSO] Plugin enabled in Roundcube config");
 
             // The automatic emptying in the webmail settings: first the plugin's files, then the block that turns it on
             boolean cleanupChanged = false;
             try {
                 cleanupChanged = WebmailCleanupPlugin.install(Paths.get(SSO_PLUGIN_PATH).getParent());
             } catch (IOException e) {
-                System.err.println("[SSO] The automatic emptying plugin could not be written: " + e.getMessage());
+                LOGGER.warning("[SSO] The automatic emptying plugin could not be written: " + e.getMessage());
             }
 
             // Webmail password changes go through the panel (hash + encrypted copy together)
             if (panelPort > 0) {
                 boolean changed = WebmailPasswordConfig.ensure(Paths.get(ROUNDCUBE_CONFIG), panelPort,
                         org.daemoxcp.mail.security.PanelSecrets.webmailKey());
-                System.out.println("[SSO] Webmail password changes routed through the panel" + (changed ? " (config updated)" : ""));
+                LOGGER.fine("[SSO] Webmail password changes routed through the panel" + (changed ? " (config updated)" : ""));
                 // With opcache.validate_timestamps=0 PHP-FPM would keep the previous configuration
                 if (changed || cleanupChanged) org.daemoxcp.mail.util.Shell.run(Duration.ofSeconds(60), "service", "php_fpm", "reload");
             }
@@ -286,13 +288,12 @@ public class RoundcubeSsoManager {
             result.success = true;
             result.message = org.daemoxcp.mail.i18n.I18n.tr("server.sso.installed");
             result.pluginPath = SSO_PLUGIN_PATH;
-            System.out.println("[SSO] Plugin installation complete");
+            LOGGER.fine("[SSO] Plugin installation complete");
 
         } catch (Exception e) {
             result.success = false;
             result.error = org.daemoxcp.mail.i18n.I18n.tr("server.sso.installFailed", java.util.Map.of("e", org.daemoxcp.mail.util.ErrorText.detail("RoundcubeSsoManager.installPlugin", e)));
-            System.err.println("[SSO] Plugin installation failed: " + e.getMessage());
-            e.printStackTrace();
+            LOGGER.log(java.util.logging.Level.WARNING, "[SSO] Plugin installation failed", e);
         }
 
         return result;
@@ -597,7 +598,7 @@ $config['daemoxcp_mail_sso_token_expiry'] = %d;
 
         // Check if plugin already enabled
         if (config.contains("daemoxcp_mail_sso")) {
-            System.out.println("[SSO] Plugin already enabled in config");
+            LOGGER.fine("[SSO] Plugin already enabled in config");
             if (!config.equals(before)) replaceKeepingRights(configPath, config);
             return; // Already enabled
         }

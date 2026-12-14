@@ -2156,6 +2156,18 @@ client address that is not an IP, no administrator or session, a body over the l
 0660 and a connection from another user gets nothing; the in-memory exchange enforces the declared
 length, HEAD has no body, and a handler that answers nothing or throws gives a 500.
 
+**ServiceStateTest** — whether a service runs, as the pages show it: `ServiceState.running`, used by the dashboard
+(`/api/status`), ClamAV's page, the resolver's and fail2ban's, with a fake service(8) that answers as rc.subr does.
+Until 14/12/2026 four copies: the dashboard and fail2ban's page showed a stopped service as running (rc.subr says
+"redis is not running." with exit 1, and they took any output with the word "running"); all four read the output to
+its end before their 5 seconds began, so a status that hung held the request as long as it hung; and the dashboard
+wrote a line in the panel's log for every service at every refresh (1,631 on the VM). Now `service NAME status` must
+exit 0 within 5 seconds (measured on the VM: the dashboard's eight services and fail2ban exit 0 when they run). The
+fake: running, stopped, an unknown name; a name of another shape (`../../tmp/x`, an option, empty) is not even asked;
+nothing written for these; a status that hangs 30 seconds is not running after the timeout, with one warning naming
+it. No line of the panel's code decides from the word any more (the check finds a sample). Then the machine's real
+service(8), read only: postfix, dovecot, nginx and fail2ban running when their process is there. As root on the VM.
+
 **SeparatedPanelTest** — the two parts together, in one JVM with the test MySQL: a WEB_PART server on
 a port, a ROOT_PART server without one, the socket between them. A signed-in API reaches the root
 part with who asked and never the cookie, the token or the CSRF token; what the web part refuses (no

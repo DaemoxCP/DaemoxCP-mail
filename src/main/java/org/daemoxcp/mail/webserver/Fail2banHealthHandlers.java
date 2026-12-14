@@ -704,18 +704,7 @@ final class Fail2banHealthHandlers {
     }
 
     private boolean isFail2banRunning() {
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/service", "fail2ban", "status");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            return out.toLowerCase().contains("is running");
-        } catch (Exception e) {
-            return false;
-        }
+        return org.daemoxcp.mail.system.ServiceState.running("fail2ban");
     }
 
     private JSONObject installFail2ban() {
