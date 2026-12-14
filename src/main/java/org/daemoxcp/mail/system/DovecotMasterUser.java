@@ -57,7 +57,18 @@ import java.util.regex.Pattern;
  * owner, group and permissions, and at the next startup it tries again. Without active mailboxes there
  * is no one to log in as: the hash is verified by Dovecot with "doveadm pw -t", and the log says so.
  *
- * <p>Not touched: a master-users written by hand (other users, other schemes, comments), a link,
+ * <p>Only from the machine itself ({@link #LOCAL_ONLY}): the master user opens EVERY mailbox, and until 14/12/2026
+ * Dovecot let it in from any address. Measured on the VM: an IMAP login "mailbox*admin" with the key from the local
+ * network got in. Its only users are on the server, and all connect to 127.0.0.1 (Roundcube's imap_host, the panel's
+ * IMAP probe after the move to Dovecot 2.4). Dovecot's passwd-file takes the limit in the line's last field
+ * ("allow_nets", doc.dovecot.org/2.4.1/core/config/auth/databases/passwd_file.html), the same in 2.3 and 2.4; a login
+ * from elsewhere fails as with a wrong password. The installer writes it, and at startup the line of before gets it:
+ * afterwards Dovecot must let the master user in from 127.0.0.1 and refuse it from 192.0.2.1 (an address kept for
+ * documentation, RFC 5737), otherwise the file goes back as it was. Measured with the real Dovecot 2.4.5: 127.0.0.1 and
+ * ::1 in, 192.0.2.1, 2001:db8::1, the local network and a test without an address refused; the mailboxes' own
+ * passwords from the local network still in.
+ *
+ * <p>Not touched: a master-users written by hand (other users, other schemes, other fields, comments), a link,
  * a hash that is not the key's (the log says so: the SSO cannot log in), a file without the key
  * next to it. The log has the number of the test mailbox, never the address nor the key.
  */
@@ -77,11 +88,25 @@ public final class DovecotMasterUser {
     /** The bcrypt cost of the mailbox passwords (MailDatabase): Dovecot accepts it, measured. */
     static final int COST = 12;
 
+    /** The addresses the master user may log in from: the machine itself, IPv4 and IPv6. */
+    public static final String NETS = "127.0.0.1,::1";
+    /**
+     * What follows the hash in the line: passwd-file's empty uid, gid, gecos, home and shell, then the extra field
+     * that limits the addresses. Dovecot reads everything after the seventh colon as the extra fields, the colons
+     * of ::1 included (measured: ::1 in, 2001:db8::1 refused).
+     */
+    public static final String LOCAL_ONLY = "::::::allow_nets=" + NETS;
+    /** An address no client has (RFC 5737, for documentation): the master user must be refused from it. */
+    static final String OUTSIDE = "192.0.2.1";
+
     /** How it was after installation: the master user without a hash. */
     private static final Pattern WITHOUT_HASH = Pattern.compile("\\A" + USER + ":\\n?\\z");
-    /** How it is after installation when the hash is there: a single line, BLF-CRYPT like doveadm pw or jBCrypt. */
+    /**
+     * How it is after installation when the hash is there: a single line, BLF-CRYPT like doveadm pw or jBCrypt, with
+     * the limit to the machine itself or, as the installer wrote it until 14/12/2026, without.
+     */
     private static final Pattern WITH_HASH = Pattern.compile(
-            "\\A" + USER + ":(\\{BLF-CRYPT\\}\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53})\\n?\\z");
+            "\\A" + USER + ":(\\{BLF-CRYPT\\}\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53})(" + Pattern.quote(LOCAL_ONLY) + ")?\\n?\\z");
     /** A key: printable text without spaces, up to bcrypt's limit. The scripts write 24 letters and digits. */
     private static final Pattern KEY = Pattern.compile("[\\x21-\\x7E]{8,72}");
     /** An address that can go among doveadm's arguments: no "*" (the master separator). */
@@ -125,16 +150,24 @@ public final class DovecotMasterUser {
                 echo "[ERROR] doveadm gave no hash of the Dovecot master user's key: the webmail SSO of the"
                 echo "        panel cannot log in. The panel writes the hash itself at its next start."
             fi
+            # The master user opens every mailbox: only from the machine itself (allow_nets), where Roundcube
+            # connects to 127.0.0.1. Without a hash the line stays "admin:", the one the panel repairs at start.
+            if [ -n "$MASTER_PASSWORD_HASH" ]; then
+                MASTER_LINE="__USER__:${MASTER_PASSWORD_HASH}__LOCAL__"
+            else
+                MASTER_LINE='__USER__:'
+            fi
             # Dovecot's auth process runs as dovecot: with root:wheel it could not read it.
-            ( umask 027; printf '%s:%s\\n' '__USER__' "$MASTER_PASSWORD_HASH" > "$MASTER_USERS_FILE.new" )
+            ( umask 027; printf '%s\\n' "$MASTER_LINE" > "$MASTER_USERS_FILE.new" )
             chown __OWNER__:__GROUP__ "$MASTER_USERS_FILE.new"
             chmod 640 "$MASTER_USERS_FILE.new"
             mv -f "$MASTER_USERS_FILE.new" "$MASTER_USERS_FILE"
-            unset MASTER_PASSWORD MASTER_PASSWORD_HASH
+            unset MASTER_PASSWORD MASTER_PASSWORD_HASH MASTER_LINE
             """
             .replace("__KEY__", keyFile)
             .replace("__USERS__", masterUsers)
             .replace("__USER__", USER)
+            .replace("__LOCAL__", LOCAL_ONLY)
             .replace("__OWNER__", OWNER)
             .replace("__GROUP__", GROUP);
     }
@@ -159,8 +192,8 @@ public final class DovecotMasterUser {
         Mailbox testMailbox() throws Exception;
         /** doveadm user: Dovecot answers and finds the mailbox. Before changing anything. */
         Shell.Result lookup(String email);
-        /** doveadm auth test, with the password from standard input. */
-        Shell.Result authTest(String login, String password);
+        /** doveadm auth test as a client at that address, with the password from standard input. */
+        Shell.Result authTest(String login, String password, String remoteIp);
         /** doveadm -O pw -t, with the password from standard input: only when there are no mailboxes. */
         Shell.Result verifyHash(String hash, String password);
     }
@@ -207,12 +240,14 @@ public final class DovecotMasterUser {
                 && MODE.equals(attrs.permissions());
         String was = attrs.owner().getName() + ":" + attrs.group().getName() + " " + PosixFilePermissions.toString(attrs.permissions());
         String hash;
+        boolean localOnly = false;
         if (withHash.matches()) {
             hash = withHash.group(1);
+            localOnly = withHash.group(2) != null;
             if (!matches(key, hash))
                 return new Report(Outcome.MISMATCH, file + " has a hash that is not the one of " + at.keyFile()
                         + ": the webmail SSO cannot log in; nothing changed");
-            if (attrsRight) return new Report(Outcome.NOTHING, "");
+            if (attrsRight && localOnly) return new Report(Outcome.NOTHING, "");
         } else {
             hash = "{BLF-CRYPT}" + BCrypt.hashpw(key, BCrypt.gensalt(COST));
         }
@@ -247,8 +282,14 @@ public final class DovecotMasterUser {
         String change;
         try {
             if (withoutHash) {
-                write(file, (USER + ":" + hash + "\n").getBytes(StandardCharsets.US_ASCII), owner, group, MODE);
-                change = "the master user had no hash (as the installer left it): hash of " + at.keyFile() + " written";
+                write(file, (USER + ":" + hash + LOCAL_ONLY + "\n").getBytes(StandardCharsets.US_ASCII), owner, group, MODE);
+                change = "the master user had no hash (as the installer left it): hash of " + at.keyFile()
+                        + " written, only from " + NETS;
+            } else if (!localOnly) {
+                write(file, (USER + ":" + hash + LOCAL_ONLY + "\n").getBytes(StandardCharsets.US_ASCII), owner, group, MODE);
+                change = "the master user could log in from any address: now only from " + NETS
+                        + (attrsRight ? "" : ", and it was " + was + ": now " + OWNER + ":" + GROUP + " "
+                                + PosixFilePermissions.toString(MODE));
             } else {
                 PosixFileAttributeView v = Files.getFileAttributeView(file, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
                 v.setOwner(owner);
@@ -264,7 +305,7 @@ public final class DovecotMasterUser {
         String failed = verify(sv, box, hash, key);
         if (failed != null) return rollBack(before, change + ", but " + failed);
         return new Report(Outcome.DONE, file + ": " + change + "; "
-                + (box != null ? "Dovecot lets " + box.who() + "*" + USER + " in with the key"
+                + (box != null ? "Dovecot lets " + box.who() + "*" + USER + " in with the key from 127.0.0.1, not from " + OUTSIDE
                                : "verified with doveadm pw -t only: there is no active mailbox for a real master login"));
     }
 
@@ -285,13 +326,21 @@ public final class DovecotMasterUser {
         }
     }
 
-    /** null if the master user logs in with the key; if not, the reason, without addresses or key. */
+    /**
+     * null if the master user logs in with the key from the machine itself and is refused from {@link #OUTSIDE}; if
+     * not, the reason, without addresses or key.
+     */
     private static String verify(Services sv, Mailbox box, String hash, String key) {
         if (box != null) {
-            Shell.Result r = sv.authTest(box.email() + "*" + USER, key);
-            if (r.success() && r.output().contains("auth succeeded")) return null;
-            return "doveadm auth test as " + box.who() + "*" + USER + " failed (exit " + r.exitCode() + ": "
-                    + oneLine(r.output().replace(box.email(), box.who()).replace(key, "<key>")) + ")";
+            Shell.Result r = sv.authTest(box.email() + "*" + USER, key, "127.0.0.1");
+            if (!r.success() || !r.output().contains("auth succeeded"))
+                return "doveadm auth test as " + box.who() + "*" + USER + " from 127.0.0.1 failed (exit " + r.exitCode() + ": "
+                        + oneLine(r.output().replace(box.email(), box.who()).replace(key, "<key>")) + ")";
+            Shell.Result out = sv.authTest(box.email() + "*" + USER, key, OUTSIDE);
+            if (out.output().contains("auth succeeded"))
+                return "Dovecot let " + box.who() + "*" + USER + " in from " + OUTSIDE
+                        + " too: the limit to the machine itself is not in force";
+            return null;
         }
         Shell.Result r = sv.verifyHash(hash, key);
         if (r.success() && r.output().contains("(verified)")) return null;
@@ -344,6 +393,11 @@ public final class DovecotMasterUser {
 
     // ===================== the real services =====================
 
+    /** The real Dovecot and the panel's database: for the test on the VM. */
+    static Services realServices() {
+        return new RealServices();
+    }
+
     private static final class RealServices implements Services {
         private static final Duration SHORT = Duration.ofSeconds(20);
 
@@ -357,8 +411,8 @@ public final class DovecotMasterUser {
         @Override public Shell.Result lookup(String email) {
             return Shell.run(SHORT, "doveadm", "user", email);
         }
-        @Override public Shell.Result authTest(String login, String password) {
-            return Shell.runWithInput(SHORT, password + "\n", "doveadm", "auth", "test", login);
+        @Override public Shell.Result authTest(String login, String password, String remoteIp) {
+            return Shell.runWithInput(SHORT, password + "\n", "doveadm", "auth", "test", "-x", "rip=" + remoteIp, login);
         }
         @Override public Shell.Result verifyHash(String hash, String password) {
             return Shell.runWithInput(SHORT, password + "\n", "doveadm", "-O", "pw", "-t", hash);

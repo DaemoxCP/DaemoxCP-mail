@@ -1036,6 +1036,13 @@ The repair on real files with real owners and a fake Dovecot that reads like the
 step (nothing changes, or the file goes back byte for byte with owner and mode); files that are not the scripts' left
 alone (a hand-written {PLAIN}, two users, a comment, a link, another key's hash); the shell piece run with the real
 doveadm, also without a configuration, where main's piece of before leaves "admin:" without a hash. As root on the VM.
+Since 14/12/2026 the master user logs in only from the machine itself: the line ends with
+`::::::allow_nets=127.0.0.1,::1` (`DovecotMasterUser.LOCAL_ONLY`). Until then it got in from anywhere: measured on the
+VM, `mailbox*admin` with the key read every mailbox over IMAP and sent as it on 587 from the local network. The piece
+writes the limit, the repair adds it to the line of before and keeps it only if Dovecot lets the master user in from
+127.0.0.1 and refuses it from 192.0.2.1 (a fake Dovecot that ignores the limit: put back); with `-De2e.vm=yes` the
+VM's real Dovecot, through the same `doveadm auth test -x rip=` as the repair: in from 127.0.0.1 and ::1, refused from
+192.0.2.1, 2001:db8::1 and 198.51.100.7.
 
 **FullMailStackCleanupTest** — the cleanup of the «all» installation (FullMailStackScript, phase 1) removes only the
 users phase 2 creates again (finding 226). It used to run pw userdel on www, a base system user (uid 80), and on the
