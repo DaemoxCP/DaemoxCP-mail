@@ -193,6 +193,9 @@ for action in sorted(read_fields):
         failures.append(f'the page reads "{k}" from the response of "{action}", which nobody puts '
                       f"(methods: {', '.join(sorted(methods[action]))})")
 
+# The fields the pages read that nobody puts, counted before the fakes add their own faults to the same list.
+never_put = sum(1 for g in failures if g.startswith("the page reads "))
+
 # --- 2. and the tests' FAKES must not send names the server does not send ---
 #
 # It was the third side of the same name, and the most insidious: the fakes of
@@ -241,9 +244,10 @@ for f in sorted(glob.glob(os.path.join(root, "tests/*.js"))):
     t = open(f, encoding="utf-8", errors="replace").read()
     blocks = [object_text(t, m.end()) for m in re.finditer(r"json\(\s*route\s*,", t)]
     # An uppercase constant read from the repository's files is not a response's shape: address-guide-browser-test.js's
-    # LANG = { en: <en.json>, it: <it.json> } read as a fake that sends "en" and "it" (13/12/2026).
+    # LANG = { en: <en.json>, it: <it.json> } read as a fake that sends "en" and "it" (13/12/2026), and the same LANG of
+    # fail2ban-browser-test.js, which reads the files with require() (14/12/2026).
     blocks += [b for b in (object_text(t, m.end()) for m in re.finditer(r"^const\s+[A-Z][A-Z0-9_]*\s*=\s*", t, re.M))
-               if "readFileSync" not in b]
+               if "readFileSync" not in b and "require(" not in b]
     for b in blocks:
         for k in set(re.findall(r"[{,]\s*([a-z][A-Za-z0-9_]*)\s*:", b)):
             if k in vocabulary or k in actions or k in OUT_OF_VOCABULARY:
@@ -254,7 +258,7 @@ for k, files in sorted(fakes.items()):
     failures.append(f'a fake sends "{k}", which the server puts nowhere: '
                   f"{', '.join(sorted(files))}")
 
-print(f"  fields read and never put: {len(failures)}")
+print(f"  fields read and never put: {never_put}")
 if failures:
     print()
     for g in failures:
