@@ -7,7 +7,6 @@ import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -58,27 +57,6 @@ public class RspamdManager {
      */
     public TrainingResult trainHam(String messageContent) {
         return train(messageContent, "learnham");
-    }
-
-    /**
-     * Train Rspamd with a message file
-     */
-    public TrainingResult trainSpamFromFile(String filePath) {
-        try {
-            String content = Files.readString(Path.of(filePath));
-            return trainSpam(content);
-        } catch (IOException e) {
-            return new TrainingResult(false, "Cannot read file: " + e.getMessage());
-        }
-    }
-
-    public TrainingResult trainHamFromFile(String filePath) {
-        try {
-            String content = Files.readString(Path.of(filePath));
-            return trainHam(content);
-        } catch (IOException e) {
-            return new TrainingResult(false, "Cannot read file: " + e.getMessage());
-        }
     }
 
     private TrainingResult train(String messageContent, String endpoint) {
@@ -279,126 +257,6 @@ public class RspamdManager {
             e.printStackTrace();
         }
         return null;
-    }
-
-    // ========== QUARANTINE ==========
-
-    public static class QuarantinedMessage {
-        public String id;
-        public String from;
-        public String to;
-        public String subject;
-        public double score;
-        public long timestamp;
-        public String filePath;
-    }
-
-    /**
-     * Get quarantined messages from Rspamd quarantine directory
-     */
-    public List<QuarantinedMessage> getQuarantinedMessages(int limit) {
-        List<QuarantinedMessage> messages = new ArrayList<>();
-
-        // Common quarantine locations
-        String[] quarantineDirs = {
-            "/var/db/rspamd/quarantine",
-            "/var/spool/rspamd/quarantine",
-            "/var/mail/quarantine"
-        };
-
-        for (String dirPath : quarantineDirs) {
-            Path dir = Path.of(dirPath);
-            if (Files.exists(dir) && Files.isDirectory(dir)) {
-                try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
-                    int count = 0;
-                    for (Path file : stream) {
-                        if (count >= limit) break;
-
-                        if (Files.isRegularFile(file)) {
-                            QuarantinedMessage msg = parseQuarantinedMessage(file);
-                            if (msg != null) {
-                                messages.add(msg);
-                                count++;
-                            }
-                        }
-                    }
-                } catch (IOException e) {
-                    e.printStackTrace();
-                }
-                break;
-            }
-        }
-
-        return messages;
-    }
-
-    private QuarantinedMessage parseQuarantinedMessage(Path file) {
-        try {
-            QuarantinedMessage msg = new QuarantinedMessage();
-            msg.id = file.getFileName().toString();
-            msg.filePath = file.toString();
-            msg.timestamp = Files.getLastModifiedTime(file).toMillis();
-
-            // Read first lines to extract headers
-            List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
-            for (String line : lines) {
-                if (line.isEmpty()) break; // End of headers
-
-                if (line.toLowerCase().startsWith("from:")) {
-                    msg.from = line.substring(5).trim();
-                } else if (line.toLowerCase().startsWith("to:")) {
-                    msg.to = line.substring(3).trim();
-                } else if (line.toLowerCase().startsWith("subject:")) {
-                    msg.subject = line.substring(8).trim();
-                } else if (line.toLowerCase().startsWith("x-spam-score:")) {
-                    try {
-                        msg.score = Double.parseDouble(line.substring(13).trim());
-                    } catch (NumberFormatException ignored) {}
-                }
-            }
-
-            return msg;
-        } catch (IOException e) {
-            return null;
-        }
-    }
-
-    /**
-     * Release a message from quarantine (deliver it)
-     */
-    public boolean releaseFromQuarantine(String messageId) {
-        // This would typically involve:
-        // 1. Reading the quarantined message
-        // 2. Reinjecting it into the mail queue
-        // 3. Deleting from quarantine
-
-        // For now, we just delete from quarantine as "released"
-        return deleteFromQuarantine(messageId);
-    }
-
-    /**
-     * Delete a message from quarantine
-     */
-    public boolean deleteFromQuarantine(String messageId) {
-        String[] quarantineDirs = {
-            "/var/db/rspamd/quarantine",
-            "/var/spool/rspamd/quarantine",
-            "/var/mail/quarantine"
-        };
-
-        for (String dirPath : quarantineDirs) {
-            Path file = Path.of(dirPath, messageId);
-            if (Files.exists(file)) {
-                try {
-                    Files.delete(file);
-                    return true;
-                } catch (IOException e) {
-                    e.printStackTrace();
-                }
-            }
-        }
-
-        return false;
     }
 
     // ========== UTILITIES ==========
