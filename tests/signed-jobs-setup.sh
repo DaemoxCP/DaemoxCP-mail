@@ -44,12 +44,13 @@ mode="${1:-}"
 # The boot environments of now, the first time: "cleanup" removes only those born after.
 [ -f "$W/bes-before.txt" ] || bectl list -H | cut -f1 | sort > "$W/bes-before.txt"
 
+# MySQL root's password in a file of the state folder ($1, root.cnf if not given), removed when its mode is done.
 root_cnf() {
     umask 077
     # The file is in the properties format: "\!" stands for "!", "\\" for "\".
     pw=$(sed -n 's/^mysql_root_password=//p' /usr/local/etc/daemoxcp-mail/root-secrets.properties | sed 's/\\\(.\)/\1/g')
     [ -n "$pw" ] || { echo "mysql_root_password is missing"; exit 1; }
-    printf '[client]\nuser=root\npassword="%s"\nhost=localhost\n' "$pw" > "$W/root.cnf"
+    printf '[client]\nuser=root\npassword="%s"\nhost=localhost\n' "$pw" > "${1:-$W/root.cnf}"
     unset pw
 }
 
@@ -157,12 +158,14 @@ confirm)
     if [ -f "$W/confirm.pid" ] && ps -o command= -p "$(cat "$W/confirm.pid")" 2>/dev/null | grep -q 'signed-jobs-confirm'; then
         kill "$(cat "$W/confirm.pid")" && echo "stopped the previous confirmation"
     fi
-    root_cnf
-    db=$(mysql --defaults-file="$W/root.cnf" -N -e "SELECT DISTINCT routine_schema FROM information_schema.routines WHERE routine_name = 'check_session'")
-    id=$(mysql --defaults-file="$W/root.cnf" -N -e "SELECT id FROM $db.panel_sessions ORDER BY created_at DESC LIMIT 1")
-    [ -n "$id" ] || { echo "no panel session in $db: sign in first (console code), then confirm"; rm -f "$W/root.cnf"; exit 1; }
+    # Its own copy of the password, removed by confirm-stop or when the hour ends (until 14/12/2026 root.cnf, left
+    # behind after every test that asked for the confirmation).
+    root_cnf "$W/confirm.cnf"
+    db=$(mysql --defaults-file="$W/confirm.cnf" -N -e "SELECT DISTINCT routine_schema FROM information_schema.routines WHERE routine_name = 'check_session'")
+    id=$(mysql --defaults-file="$W/confirm.cnf" -N -e "SELECT id FROM $db.panel_sessions ORDER BY created_at DESC LIMIT 1")
+    [ -n "$id" ] || { echo "no panel session in $db: sign in first (console code), then confirm"; rm -f "$W/confirm.cnf"; exit 1; }
     echo "confirming session $id of $db for an hour"
-    nohup sh -c "end=\$((\$(date +%s) + 3600)); while [ \$(date +%s) -lt \$end ]; do mysql --defaults-file=$W/root.cnf -N -e 'UPDATE $db.panel_sessions SET reauth_at = UTC_TIMESTAMP() WHERE id = $id'; sleep 60; done # signed-jobs-confirm" \
+    nohup sh -c "end=\$((\$(date +%s) + 3600)); while [ \$(date +%s) -lt \$end ]; do mysql --defaults-file=$W/confirm.cnf -N -e 'UPDATE $db.panel_sessions SET reauth_at = UTC_TIMESTAMP() WHERE id = $id'; sleep 60; done; rm -f $W/confirm.cnf # signed-jobs-confirm" \
         > "$W/confirm.out" 2>&1 &
     echo $! > "$W/confirm.pid"
     ;;
@@ -170,7 +173,7 @@ confirm-stop)
     if [ -f "$W/confirm.pid" ] && ps -o command= -p "$(cat "$W/confirm.pid")" 2>/dev/null | grep -q 'signed-jobs-confirm'; then
         kill "$(cat "$W/confirm.pid")" && echo "confirmation stopped"
     fi
-    rm -f "$W/confirm.pid"
+    rm -f "$W/confirm.pid" "$W/confirm.cnf"
     ;;
 cleanup)
     for be in $(bectl list -H | cut -f1 | sort | comm -13 "$W/bes-before.txt" -); do
