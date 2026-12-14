@@ -10,7 +10,7 @@ import java.util.stream.Stream;
 
 /**
  * What a screen reader needs from the pages' HTML, read in their sources: icons out of its way, a name for every button
- * that is only an icon, a label for every field.
+ * that is only an icon, a label for every field, a scope for every table header and a caption for every table.
  *
  * <p>A Font Awesome icon is a picture drawn by the style sheet: a screen reader that reaches it reads a private character
  * or nothing, and where the icon has a title and a hidden text beside it, both. So every icon is aria-hidden="true",
@@ -28,7 +28,8 @@ import java.util.stream.Stream;
  * generator's minus and plus). A field (input, select, textarea) has a label tied to it (label for, or inside a label)
  * or an aria-label or aria-labelledby: eight had none (the Sieve filters' selects, the generator's slider, the revealed
  * passwords). Every table header says what it heads (th scope="col", or "row" for the first cell of a body row): 44
- * did not. The shared password field (password-field.html, its id given by PanelContent.passwordField) is labelled
+ * did not. Every table has a name, its caption (visually hidden where a heading already shows it), right after the
+ * tag: 83 had none. The shared password field (password-field.html, its id given by PanelContent.passwordField) is labelled
  * by the page that puts it: each id given there needs a label for.
  *
  * <p>Anywhere (it only reads files), from the project root:
@@ -156,7 +157,7 @@ public class PageAccessibilityTest {
         int headers = 0;
         List<String> noScope = new ArrayList<>();
         Matcher th;
-        for (Path f : pages) {
+        for (Path f : all) {
             String text = Files.readString(f);
             th = Pattern.compile("<th\\b([^>]*)>").matcher(text);
             while (th.find()) {
@@ -166,6 +167,33 @@ public class PageAccessibilityTest {
         }
         check("at least 100 found (" + headers + ")", headers >= 100);
         check("each says what it heads (scope: col or row)" + (noScope.isEmpty() ? "" : ": " + noScope), noScope.isEmpty());
+
+        // A table's name: a caption as its first child (right after the tag, maybe across a string's ' + ' or " + "),
+        // or an aria-label or aria-labelledby on the tag. Layout tables (role="presentation") have none. The emails
+        // (PanelMail) are not pages: each of their tables sits under its section's heading.
+        System.out.println("\n== Tables ==");
+        int tables = 0;
+        List<String> noCaption = new ArrayList<>();
+        Pattern table = Pattern.compile("<table\\b([^>]*)>");
+        for (Path f : all) {
+            if (f.getFileName().toString().equals("PanelMail.java")) continue;
+            String text = Files.readString(f);
+            Matcher m = table.matcher(text);
+            while (m.find()) {
+                String tag = m.group(1).replace("\\\"", "\"");
+                if (tag.contains("role=\"presentation\"")) continue;
+                // "<table>" in a comment (pf's syntax, in Fail2banPfCheck and WebProtection) is not a table
+                String lineText = text.substring(text.lastIndexOf('\n', m.start()) + 1, m.start()).trim();
+                if (lineText.startsWith("//") || lineText.startsWith("*") || lineText.startsWith("#")) continue;
+                tables++;
+                String after = text.substring(m.end(), Math.min(text.length(), m.end() + 120));
+                boolean named = after.replaceFirst("^(\\\\n|[\"']\\s*\\+\\s*[\"']|\\s)*", "").startsWith("<caption")
+                        || tag.contains("aria-label=") || tag.contains("aria-labelledby=");
+                if (!named) noCaption.add(f.getFileName() + ":" + line(text, m.start()));
+            }
+        }
+        check("at least 80 found (" + tables + ")", tables >= 80);
+        check("each named by its caption (or aria-label)" + (noCaption.isEmpty() ? "" : ": " + noCaption), noCaption.isEmpty());
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
