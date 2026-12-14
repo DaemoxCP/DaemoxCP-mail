@@ -409,7 +409,6 @@ public class SSLMailServer {
         context("/api/service", Access.api(SYSTEM_MANAGE), systemHandlers::handleApiService);
         context("/api/timezone-diag", Access.api(SYSTEM_VIEW, SYSTEM_MANAGE), systemHandlers::handleApiTimezoneDiag);
         context("/api/postfix-aliases-health", Access.api(SYSTEM_VIEW, SYSTEM_MANAGE), mailboxHandlers::handleApiPostfixAliases);
-        context("/api/sso", Access.api(SYSTEM_VIEW, SYSTEM_MANAGE).reading("status"), webmailHandlers::handleApiSso);
         context("/admins", Access.page(ADMINS), this::handleProtectedPage);
         // The vault key: exporting or changing it requires vault.manage (and a recent confirmation).
         context("/api/admins", Access.api(ADMINS, ADMINS, Access.actions(VAULT, "vault_backup_key", "vault_rotate_key")), adminHandlers::handleApiAdmins);

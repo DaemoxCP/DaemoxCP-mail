@@ -772,32 +772,6 @@ $config['daemoxcp_mail_sso_token_expiry'] = %d;
         return status;
     }
 
-    /**
-     * Uninstall SSO plugin
-     */
-    public boolean uninstallPlugin() {
-        try {
-            // Remove plugin directory
-            if (Files.exists(Paths.get(SSO_PLUGIN_PATH))) {
-                executeCommand("rm -rf " + SSO_PLUGIN_PATH);
-            }
-
-            // Remove from Roundcube config
-            Path configPath = Paths.get(ROUNDCUBE_CONFIG);
-            if (Files.exists(configPath)) {
-                String config = Files.readString(configPath);
-                config = config.replace("'daemoxcp_mail_sso',", "");
-                config = config.replace("'daemoxcp_mail_sso'", "");
-                Files.writeString(configPath, config);
-            }
-
-            return true;
-        } catch (Exception e) {
-            System.err.println("Failed to uninstall SSO plugin: " + e.getMessage());
-            return false;
-        }
-    }
-
     private String executeCommand(String command) throws Exception {
         // TODO: migrate to Shell.run when touched
         ProcessBuilder pb = new ProcessBuilder("sh", "-c", command);

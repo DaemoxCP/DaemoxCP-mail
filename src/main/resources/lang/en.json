@@ -2401,7 +2401,6 @@
   "server.autoresponder.saveFailed": "I couldn't save the auto-reply.",
   "server.badAction": "Invalid action.",
   "server.badActionNamed": "Invalid action: {action}",
-  "server.rcUrlUpdated": "Roundcube URL updated.",
   "server.jailNameRequired": "The jail name is required.",
   "server.ipRequired": "An IP address is required.",
   "server.unknownLanguage": "Unknown language.",

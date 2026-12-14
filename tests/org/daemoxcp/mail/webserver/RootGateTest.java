@@ -50,6 +50,10 @@ public class RootGateTest {
         check("a root route with its method passes", passes("/api/logs", "GET", "log=maillog&lines=100", null));
         check("a route that is not in the list is refused", !passes("/api/run", "GET", null, null));
         check("a route the web part serves itself is not in the list", !passes("/api/domains", "GET", null, null));
+        // /api/sso (until 14/12/2026): the webmail's sign-in plugin uninstalled and its address set from the web part,
+        // a route no page ever called; the plugin is installed and checked at every start.
+        check("/api/sso, which no page called, is no longer in the list", !passes("/api/sso", "GET", "action=status", null)
+                && !passes("/api/sso", "POST", null, "{\"action\":\"uninstall\"}"));
         check("a method the handler does not use is refused", !passes("/api/logs", "DELETE", null, null)
                 && !passes("/api/service", "GET", null, null) && !passes("/api/versions", "POST", null, "{}"));
 
