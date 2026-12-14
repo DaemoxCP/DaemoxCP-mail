@@ -260,6 +260,9 @@ public class LoginRoutesTest {
             String policy = SecurityHeaders.CONTENT_SECURITY_POLICY;
             check("the login page and the home send the policy, without unsafe-inline", policy.equals(page.headers().firstValue("Content-Security-Policy").orElse(""))
                     && policy.equals(home.headers().firstValue("Content-Security-Policy").orElse("")) && !policy.contains("unsafe-"));
+            check("the login page and the home turn the browsers' old XSS auditor off (X-XSS-Protection: 0)",
+                    "0".equals(page.headers().firstValue("X-XSS-Protection").orElse(""))
+                    && "0".equals(home.headers().firstValue("X-XSS-Protection").orElse("")));
             for (HttpResponse<String> r : List.of(page, home)) {
                 String b = r.body();
                 check("no inline script, style block, handler or style attribute in " + r.uri().getPath(),
@@ -278,9 +281,10 @@ public class LoginRoutesTest {
                 HttpResponse<String> r = ask("GET", a, null);
                 openOk &= r.statusCode() == 200 && r.headers().firstValue("Content-Type").orElse("").startsWith(a.endsWith(".css") ? "text/css" : "text/javascript")
                         && r.headers().firstValue("Cache-Control").orElse("").equals("public, max-age=31536000, immutable")
-                        && r.headers().firstValue("X-Content-Type-Options").orElse("").equals("nosniff");
+                        && r.headers().firstValue("X-Content-Type-Options").orElse("").equals("nosniff")
+                        && r.headers().firstValue("X-XSS-Protection").orElse("").equals("0");
             }
-            check("the shared files: to anybody, with their type, nosniff and a year of cache", openOk);
+            check("the shared files: to anybody, with their type, nosniff, the XSS auditor off and a year of cache", openOk);
             boolean ownOk = true;
             for (String a : ownAssets) {
                 ownOk &= ask("GET", a, null).statusCode() == 404;
