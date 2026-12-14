@@ -116,7 +116,7 @@ function served(port, name) {
         check('the same key, by its hash', keyBefore !== '' && hash(after.nginx_ssl_key) === keyBefore);
         check('the key in place before is the same file it was', hash(before.nginx_ssl_key) === keyBefore);
         check('the webmail answers with the same certificate', served(port, before.domain) === certBefore && certBefore !== '');
-        check('its key readable by root only', remote('stat -f "%Su %Lp" ' + OWN + '/privkey.pem').trim() === 'root 600');
+        check('its key readable by root only', remote('stat -f "%Su %Lp" ' + OWN + '/privkey.pem 2>/dev/null || true').trim() === 'root 600');
 
         console.log('\n== 4. A key with no certificate ==');
         await page.goto(BASE + '/settings');
