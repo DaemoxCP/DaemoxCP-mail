@@ -1709,6 +1709,16 @@ the quote, a Java escape by hand): each red.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.i18n.OneHtmlEscaperTest
 
+**PageIconsTest** — every Font Awesome icon is aria-hidden="true", its meaning written next to it, or a picture with
+its own name (role="img" and aria-label): a screen reader that reaches a bare icon reads a private character or
+nothing, and with a title and a hidden text beside it, both. Read in src/main/resources/pages (at least 100 files, at
+least 1,000 icons) and in the HTML the Java builds; and every icon a script makes (createElement('i'), xxEl('i', ...))
+gets aria-hidden within the next three lines. On 14/12/2026 nineteen were bare, and the jails' refresh button had no
+name. Falsified with the code before: 1 FAILED; planted (a bare icon in a page, a made icon without aria-hidden): each
+red.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageIconsTest
+
 **I18nTest** — the interface's languages (I18n) and the pages' frame (Layout). The panel's languages
 are the files in lang/, each named with its ISO 639-1 code. Italian and English are complete, with
 the same keys. Every language, partial ones too, has only keys Italian has, no empty text, the same
