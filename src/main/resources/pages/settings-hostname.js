@@ -1,4 +1,4 @@
-        // ========== IPv4 e IPv6 (IpFamily) ==========
+        // ========== IPv4 and IPv6 (IpFamily) ==========
 
         function ipfName(k) {
             switch (k) {
@@ -360,7 +360,10 @@
 
                     // Populate SSL fields with file contents
                     document.getElementById('rcSslCertInput').value = data.ssl_cert_content || '';
-                    document.getElementById('rcSslKeyInput').value = data.ssl_key_content || '';
+                    // The key in place is never sent to the page: an empty field keeps it.
+                    document.getElementById('rcSslKeyInput').value = '';
+                    rcSslKeySet = data.ssl_key_set === true;
+                    document.getElementById('rcSslKeyHelp').hidden = !rcSslKeySet;
                     document.getElementById('rcSslChainInput').value = data.ssl_chain_content || '';
                     const sslPath = data.nginx_ssl_cert || '';
                     document.getElementById('rcSslPathInfo').textContent = sslPath ? t('set.currentFiles', { files: sslPath + ', ' + (data.nginx_ssl_key || '') }) : '';
@@ -481,6 +484,9 @@
             });
         }
 
+        // Whether the webmail has a key in place (the server says so, never sends it): then a certificate alone keeps it.
+        let rcSslKeySet = false;
+
         async function executeRcSslChange() {
             const sslCert = document.getElementById('rcSslCertInput').value.trim();
             const sslKey = document.getElementById('rcSslKeyInput').value.trim();
@@ -489,7 +495,7 @@
             if (!sslCert && !sslKey) {
                 if (!await panelConfirm(t('set.confirmEmptySsl'))) return;
             }
-            if ((sslCert && !sslKey) || (!sslCert && sslKey)) {
+            if ((sslCert && !sslKey && !rcSslKeySet) || (!sslCert && sslKey)) {
                 panelSay('warning', t('set.needBoth'));
                 return;
             }
