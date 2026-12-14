@@ -260,6 +260,9 @@ public class LoginRoutesTest {
             String policy = SecurityHeaders.CONTENT_SECURITY_POLICY;
             check("the login page and the home send the policy, without unsafe-inline", policy.equals(page.headers().firstValue("Content-Security-Policy").orElse(""))
                     && policy.equals(home.headers().firstValue("Content-Security-Policy").orElse("")) && !policy.contains("unsafe-"));
+            check("the login page and the home turn the browsers' old XSS auditor off (X-XSS-Protection: 0)",
+                    "0".equals(page.headers().firstValue("X-XSS-Protection").orElse(""))
+                    && "0".equals(home.headers().firstValue("X-XSS-Protection").orElse("")));
             for (HttpResponse<String> r : List.of(page, home)) {
                 String b = r.body();
                 check("no inline script, style block, handler or style attribute in " + r.uri().getPath(),

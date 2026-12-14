@@ -1851,9 +1851,9 @@ cookie; asking for a code for nobody's address answers as for a real one (status
 so does a wrong code; right code, console code and passkey open a session in the database with the
 __Host- cookie; /api/account wants the session's token; administrators have an email and no
 password; the vault wants a recent confirmation; signing out closes the session in the database; the
-old routes with password and TOTP no longer answer; the shared page files come with their type,
-nosniff, X-XSS-Protection 0 (the browsers' auditor is gone, and its block mode could be used to read
-a page) and a year of cache.
+old routes with password and TOTP no longer answer; the sign-in page, the home and the shared page
+files send X-XSS-Protection 0 (the browsers' auditor is gone, and its block mode could be used to read
+a page); the shared files come with their type, nosniff and a year of cache.
 
 **MailboxPasswordTest** — mailbox passwords can always be seen again, with the test MySQL and the
 real server. Every password is saved twice, bcrypt hash and encrypted copy; if the vault does not
