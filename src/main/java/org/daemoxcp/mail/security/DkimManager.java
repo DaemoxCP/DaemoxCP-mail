@@ -134,7 +134,7 @@ public class DkimManager {
             return new DkimResult(true, selector, k.publicKeyDns(), k.dnsRecord(), null);
 
         } catch (Exception e) {
-            return new DkimResult(false, selector, null, null, e.getMessage());
+            return new DkimResult(false, selector, null, null, org.daemoxcp.mail.util.ErrorText.forPage("DkimManager", e));
         }
     }
 
@@ -202,6 +202,22 @@ public class DkimManager {
         return out;
     }
 
+    /**
+     * The id of the TXT record on that name that holds this public key, or null. Cancelling and completing a rotation
+     * delete the record of the key they drop; until 15/12/2026 they took the first TXT record on the name, whatever
+     * it held: a record someone else put there went with it.
+     */
+    private static String recordWithKey(CloudflareManager cf, String token, String zoneId, String name, String publicKey) {
+        if (publicKey == null || publicKey.isBlank()) return null;
+        String key = "p=" + publicKey.replaceAll("\\s", "");
+        for (CloudflareManager.TxtRecordInfo t : cf.listTxtRecordsContaining(token, zoneId, name)) {
+            if (t.name == null || !t.name.equalsIgnoreCase(name)) continue;
+            for (String tag : DnsRules.cloudflareContent(t.content).replaceAll("\\s", "").split(";"))
+                if (tag.equals(key)) return t.id;
+        }
+        return null;
+    }
+
     /** Creates the record, reads it back, and only if it is there installs the new key (if there is one). */
     private static RecordStep publishThenInstall(CloudflareManager cf, String token, String zoneId, String name,
                                                  String value, NewKey k, KeyInstaller installer) throws Exception {
@@ -225,8 +241,16 @@ public class DkimManager {
      * nobody can verify, if publishing then fails.
      */
     public void install(int domainId, String domain, NewKey k) throws Exception {
-        database.dkimStore.setDkim(domainId, k.selector(), k.privateKeyPem(), k.publicKeyDns());
+        // The file first: a key in the database without its file made the domain look signed while rspamd, at its next
+        // configuration, could not load the key (try_fallback = false: the domain's mail went out unsigned). If the
+        // database then refuses, the file goes: no key of this domain uses that name yet.
         writePrivateKeyFile(domain, k.selector(), k.privateKeyPem());
+        try {
+            database.dkimStore.setDkim(domainId, k.selector(), k.privateKeyPem(), k.publicKeyDns());
+        } catch (Exception e) {
+            try { Files.deleteIfExists(keyFile(domain, k.selector())); } catch (Exception ignore) { }
+            throw e;
+        }
         updateRspamdConfig();
     }
 
@@ -801,11 +825,15 @@ public class DkimManager {
             String baseSelector = "r" + dateSuffix;
             String newSelector = baseSelector;
 
-            // If for some reason it matches the current selector or a previous one,
-            // add a counter (rYYYYMMDD-2, -3, ...)
+            // A selector the domain has had is never taken again (rYYYYMMDD-2, -3, ...): the current one, the
+            // previous one, and every one its history names. A rotation cancelled today left rYYYYMMDD behind, and
+            // its record may still be in DNS (published by hand, or not deleted from Cloudflare): the same name with
+            // the new key made two DKIM records under one selector, and the signature fails once it is activated.
+            java.util.Set<String> used = database.dkimStore.selectorsUsed(domainId);
             int counter = 1;
             while (newSelector.equalsIgnoreCase(d.dkimSelector)
-                || newSelector.equalsIgnoreCase(d.dkimPreviousSelector)) {
+                || newSelector.equalsIgnoreCase(d.dkimPreviousSelector)
+                || used.contains(newSelector.toLowerCase(java.util.Locale.ROOT))) {
                 counter++;
                 newSelector = baseSelector + "-" + counter;
             }
@@ -822,11 +850,23 @@ public class DkimManager {
             // Save as pending in DB (initial state: pending_dns).
             // Also store the rotation "mode", so all subsequent events
             // (dns_propagated, key_activated, rotation_completed) inherit it automatically.
+            // The UPDATE takes the rotation only if none is in progress (the check above is a read, and the schedule
+            // and a click can pass it together): the one that comes second stops here, before touching the key file.
             String rotationMode = automatic ? "automatic" : "manual";
-            database.dkimStore.setDkimPending(domainId, newSelector, privateKeyPem, publicKeyDns, "pending_dns", rotationMode);
+            if (!database.dkimStore.setDkimPending(domainId, newSelector, privateKeyPem, publicKeyDns, "pending_dns", rotationMode)) {
+                MailDatabase.Domain now = database.domainStore.getDomain(domainId);
+                return new RotationStartResult(false, null, null, null, I18n.tr("server.dkimm.inProgress",
+                    java.util.Map.of("s", String.valueOf(now == null ? null : now.dkimRotationState))));
+            }
 
-            // Write the key to disk (Rspamd will use it ONLY after activatePending)
-            writePrivateKeyFile(d.domain, newSelector, privateKeyPem);
+            // Write the key to disk (Rspamd will use it ONLY after activatePending). If it cannot be written the
+            // rotation is given back: a pending key without its file, once activated, signs nothing.
+            try {
+                writePrivateKeyFile(d.domain, newSelector, privateKeyPem);
+            } catch (Exception e) {
+                database.dkimStore.clearDkimPending(domainId);
+                throw e;
+            }
 
             String dnsRecordName = newSelector + "._domainkey." + d.domain;
 
@@ -848,6 +888,12 @@ public class DkimManager {
                         return new RotationStartResult(true, newSelector, dnsRecordName, dnsRecordValue,
                             I18n.tr("server.dkimm.genNoZone", java.util.Map.of("a", String.valueOf(acct.label), "e", String.valueOf(zl.error))));
                     }
+                    // A name that already holds a record is left alone: a second one under the same selector makes
+                    // the signature fail. The rotation stays to be published by hand (an unreadable zone: the same).
+                    if (!dkimContents(cloudflare, acct.apiToken, zl.zoneId, dnsRecordName).isEmpty()) {
+                        return new RotationStartResult(true, newSelector, dnsRecordName, dnsRecordValue,
+                            I18n.tr("server.dkimm.genNameTaken", java.util.Map.of("n", dnsRecordName)));
+                    }
                     CloudflareManager.RecordOp op = cloudflare.createTxtRecord(acct.apiToken, zl.zoneId, dnsRecordName, dnsRecordValue, 300);
                     if (!op.success) {
                         return new RotationStartResult(true, newSelector, dnsRecordName, dnsRecordValue,
@@ -867,7 +913,7 @@ public class DkimManager {
             return new RotationStartResult(true, newSelector, dnsRecordName, dnsRecordValue, null);
 
         } catch (Exception e) {
-            return new RotationStartResult(false, null, null, null, e.getMessage());
+            return new RotationStartResult(false, null, null, null, org.daemoxcp.mail.util.ErrorText.forPage("DkimManager", e));
         }
     }
 
@@ -1044,12 +1090,11 @@ public class DkimManager {
                         } catch (Exception ignore) {}
                     }
                     if (zoneId != null) {
-                        // Find the record_id to delete: stored or via lookup by name
+                        // The record to delete: the one the panel made (its id), or the one on the name with this key
                         String recordId = d.dkimPreviousDnsRecordId;
                         if (recordId == null) {
                             try {
-                                CloudflareManager.RecordOp findOp = cloudflare.findTxtRecord(acct.apiToken, zoneId, prevRecordName);
-                                if (findOp.success) recordId = findOp.recordId;
+                                recordId = recordWithKey(cloudflare, acct.apiToken, zoneId, prevRecordName, d.dkimPreviousPublicKey);
                             } catch (Exception ignore) {}
                         }
                         if (recordId != null) {
@@ -1119,11 +1164,11 @@ public class DkimManager {
                         } catch (Exception ignore) {}
                     }
                     if (zoneId != null) {
+                        // The record the panel made (its id), or the one on the name with the pending key
                         String recordId = d.dkimPendingDnsRecordId;
                         if (recordId == null) {
                             try {
-                                CloudflareManager.RecordOp findOp = cloudflare.findTxtRecord(acct.apiToken, zoneId, pendingRecordName);
-                                if (findOp.success) recordId = findOp.recordId;
+                                recordId = recordWithKey(cloudflare, acct.apiToken, zoneId, pendingRecordName, d.dkimPendingPublicKey);
                             } catch (Exception ignore) {}
                         }
                         if (recordId != null) {
