@@ -97,8 +97,8 @@ function skips(list, start) {
             check('the first thing the keyboard reaches skips to the content (' + r.skip + ')', r.skipTarget);
         }
         console.log('');
-        check('at least 19 pages, 100 headings and 10 dialogs measured (' + PAGES.length + ', ' + pageHeadings + ', ' + dialogs + ')',
-            PAGES.length >= 19 && pageHeadings >= 100 && dialogs >= 10);
+        check('at least 19 pages, 170 headings and 60 dialogs measured (' + PAGES.length + ', ' + pageHeadings + ', ' + dialogs + ')',
+            PAGES.length >= 19 && pageHeadings >= 170 && dialogs >= 60);
     } catch (e) { console.log('  FAILED ' + e.stack); failed++; }
     finally {
         await browser.close(); tunnel.kill();
