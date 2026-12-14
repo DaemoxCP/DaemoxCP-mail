@@ -406,7 +406,8 @@ final class WebmailHandlers {
                             server.sendJsonResponse(exchange, response);
                             return;
                         }
-                        keyContent = Files.readString(currentKey).trim();
+                        // As it is, byte for byte: the copy is the same file, not a key with its last newline taken off.
+                        keyContent = Files.readString(currentKey);
                     }
 
                     // Validate PEM format
