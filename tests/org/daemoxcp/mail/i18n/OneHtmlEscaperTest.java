@@ -48,10 +48,11 @@ public class OneHtmlEscaperTest {
 
     /**
      * A value put inside a string of an action's text, data-on-click="f('...')": written as \'' + or ('" + in the
-     * script that builds it. The attribute is HTML, read back before the action is: escaped for HTML, an apostrophe in
-     * the value ends the string; escaped by hand for the string, a backslash in it undoes the escape.
+     * script that builds it, or as '${...}' in a template (the mailboxes' rows had five, not even escaped). The
+     * attribute is HTML, read back before the action is: escaped for HTML, an apostrophe in the value ends the string;
+     * escaped by hand for the string, a backslash in it undoes the escape.
      */
-    static final Pattern QUOTED_ARGUMENT = Pattern.compile("\\\\''\\s*\\+|\\('\"\\s*\\+");
+    static final Pattern QUOTED_ARGUMENT = Pattern.compile("\\\\''\\s*\\+|\\('\"\\s*\\+|data-on-[a-z]+=\"[^\"]*'\\$\\{");
 
     public static void main(String[] args) throws Exception {
         Path pages = Path.of("src/main/resources/pages");

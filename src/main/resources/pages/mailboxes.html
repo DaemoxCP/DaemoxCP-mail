@@ -257,26 +257,26 @@
                         ].join(' ').trim()}</td>
                         <td data-label="${escHtml(t('home.colActions'))}">
                             <div class="btn-group">
-                                <button class="btn btn-sm btn-webmail text-white" data-on-click="openWebmail('${m.email}')" title="${escHtml(t('mbx.openWebmail'))}" aria-label="${escHtml(t('mbx.openWebmail'))}">
+                                <button class="btn btn-sm btn-webmail text-white" data-email="${escHtml(m.email)}" data-on-click="openWebmail(this.dataset.email)" title="${escHtml(t('mbx.openWebmail'))}" aria-label="${escHtml(t('mbx.openWebmail'))}">
                                     <i class="fas fa-envelope-open" aria-hidden="true"></i>
                                 </button>
                                 <button class="btn btn-sm btn-primary" data-on-click="editMailbox(${m.id})" title="${escHtml(t('common.edit'))}" aria-label="${escHtml(t('common.edit'))}">
                                     <i class="fas fa-edit" aria-hidden="true"></i>
                                 </button>
-                                <button class="btn btn-sm btn-info" data-on-click="showMailConfig('${m.email}', ${m.id})" title="${escHtml(t('mbx.clientConfig'))}" aria-label="${escHtml(t('mbx.clientConfig'))}">
+                                <button class="btn btn-sm btn-info" data-email="${escHtml(m.email)}" data-on-click="showMailConfig(this.dataset.email, ${m.id})" title="${escHtml(t('mbx.clientConfig'))}" aria-label="${escHtml(t('mbx.clientConfig'))}">
                                     <i class="fas fa-mobile-alt" aria-hidden="true"></i>
                                 </button>
                                 <button class="btn btn-sm btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="${escHtml(t('mbx.more'))}">
                                     <i class="fas fa-cog" aria-hidden="true"></i>
                                 </button>
                                 <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" href="#" data-on-click="openAutoResponder(${m.id}, '${m.email}')">
+                                    <li><a class="dropdown-item" href="#" data-email="${escHtml(m.email)}" data-on-click="openAutoResponder(${m.id}, this.dataset.email)">
                                         <i class="fas fa-reply-all me-2" aria-hidden="true"></i>Auto-Responder
                                     </a></li>
-                                    <li><a class="dropdown-item" href="#" data-on-click="openForwarding(${m.id}, '${m.email}')">
+                                    <li><a class="dropdown-item" href="#" data-email="${escHtml(m.email)}" data-on-click="openForwarding(${m.id}, this.dataset.email)">
                                         <i class="fas fa-share me-2" aria-hidden="true"></i>${escHtml(t('mbx.forwarding'))}
                                     </a></li>
-                                    <li><a class="dropdown-item" href="#" data-on-click="openSieveFilters(${m.id}, '${m.email}')">
+                                    <li><a class="dropdown-item" href="#" data-email="${escHtml(m.email)}" data-on-click="openSieveFilters(${m.id}, this.dataset.email)">
                                         <i class="fas fa-filter me-2" aria-hidden="true"></i>${escHtml(t('mbx.filters'))}
                                     </a></li>
                                     <li><a class="dropdown-item" href="#" data-on-click="openToAlias(${m.id}); return false;">
