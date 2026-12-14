@@ -2,7 +2,7 @@
     <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
             <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2><i class="fas fa-shield-alt me-2" aria-hidden="true"></i>{{t:sec.title}}</h2>
+                <h1 class="h2"><i class="fas fa-shield-alt me-2" aria-hidden="true"></i>{{t:sec.title}}</h1>
                 <div>
                     <span class="badge bg-secondary me-2" id="statusBadge">{{t:sec.checkingBadge}}</span>
                     <button class="btn btn-outline-primary btn-sm" data-on-click="loadStatus()">
@@ -14,7 +14,7 @@
             <!-- Setup Wizard / Health Check -->
             <div class="card mb-4 border-primary">
                 <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-stethoscope me-2" aria-hidden="true"></i><strong>{{t:sec.f2bState}}</strong> <small class="ms-2" id="fhcOverallStatus"></small></span>
+                    <h2 class="card-heading"><i class="fas fa-stethoscope me-2" aria-hidden="true"></i><strong>{{t:sec.f2bState}}</strong> <small class="ms-2" id="fhcOverallStatus"></small></h2>
                     <div class="d-flex gap-2 flex-wrap">
                         <button class="btn btn-sm btn-warning d-none" id="btnFixAll" data-on-click="runFhcFixAll()">
                             <i class="fas fa-magic me-1" aria-hidden="true"></i>{{t:sec.fixAll}}
@@ -34,7 +34,7 @@
                     <p class="text-muted mb-0"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:sec.diagnosing}}</p>
                 </div>
                 <div class="card-body border-top d-none" id="fhcFixAllReport">
-                    <h6 class="mb-2"><i class="fas fa-list-check me-1" aria-hidden="true"></i>{{t:sec.fixReport}}</h6>
+                    <h3 class="h6 mb-2"><i class="fas fa-list-check me-1" aria-hidden="true"></i>{{t:sec.fixReport}}</h3>
                     <div id="fhcFixAllSteps"></div>
                 </div>
             </div>
@@ -42,7 +42,7 @@
             <!-- Fail2ban Live Jail status (output of fail2ban-client get/status) -->
             <div class="card mb-4 border-secondary">
                 <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-microscope me-2" aria-hidden="true"></i><strong>{{t:sec.liveTitle}}</strong> <small class="ms-2 text-white-50">{{t:sec.liveHint}}</small></span>
+                    <h2 class="card-heading"><i class="fas fa-microscope me-2" aria-hidden="true"></i><strong>{{t:sec.liveTitle}}</strong> <small class="ms-2 text-white-50">{{t:sec.liveHint}}</small></h2>
                     <button class="btn btn-sm btn-light" data-on-click="loadJailLiveState()">
                         <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:common.refresh}}
                     </button>
@@ -55,7 +55,7 @@
             <!-- Postfix Aliases Health / Auto-fix -->
             <div class="card mb-4 border-info">
                 <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-at me-2" aria-hidden="true"></i><strong>{{t:sec.paliasTitle}}</strong> <small class="ms-2" id="paliasOverallBadge"></small></span>
+                    <h2 class="card-heading"><i class="fas fa-at me-2" aria-hidden="true"></i><strong>{{t:sec.paliasTitle}}</strong> <small class="ms-2" id="paliasOverallBadge"></small></h2>
                     <div class="d-flex gap-2">
                         <button class="btn btn-sm btn-warning d-none" id="paliasFixBtn" data-on-click="paliasFix()">
                             <i class="fas fa-magic me-1" aria-hidden="true"></i>{{t:sec.fix}}
@@ -69,7 +69,7 @@
                     <p class="text-muted mb-0"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:common.loading}}</p>
                 </div>
                 <div class="card-body border-top">
-                    <h6 class="mb-2"><i class="fas fa-share me-1" aria-hidden="true"></i>{{t:sec.rootFwd}}</h6>
+                    <h3 class="h6 mb-2"><i class="fas fa-share me-1" aria-hidden="true"></i>{{t:sec.rootFwd}}</h3>
                     <p class="small text-muted mb-2">{{t:sec.rootFwdHint.html}}</p>
                     <div class="input-group input-group-sm">
                         <span class="input-group-text">root →</span>
@@ -83,7 +83,7 @@
             <!-- Unbound (resolver DNS locale) Health Check -->
             <div class="card mb-4 border-info">
                 <div class="card-header bg-info text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <span><i class="fas fa-network-wired me-2" aria-hidden="true"></i><strong>{{t:sec.unbound}}</strong> <small class="ms-2" id="ubOverallStatus"></small></span>
+                    <h2 class="card-heading"><i class="fas fa-network-wired me-2" aria-hidden="true"></i><strong>{{t:sec.unbound}}</strong> <small class="ms-2" id="ubOverallStatus"></small></h2>
                     <div class="d-flex gap-2">
                         <button class="btn btn-sm btn-light" id="btnUbTestQuery" data-on-click="runUbTestQuery()" title="{{t:sec.testQueryHint}}">
                             <i class="fas fa-vial me-1" aria-hidden="true"></i>{{t:sec.testQuery}}
@@ -100,11 +100,11 @@
                     <p class="text-muted mb-0"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:sec.diagnosing}}</p>
                 </div>
                 <div class="card-body border-top d-none" id="ubTestResult">
-                    <h6 class="mb-2"><i class="fas fa-vial me-1" aria-hidden="true"></i>{{t:sec.testQueryResult}}</h6>
+                    <h3 class="h6 mb-2"><i class="fas fa-vial me-1" aria-hidden="true"></i>{{t:sec.testQueryResult}}</h3>
                     <pre id="ubTestBody" class="small mb-0" data-style="white-space:pre-wrap"></pre>
                 </div>
                 <div class="card-body border-top d-none" id="ubFixAllReport">
-                    <h6 class="mb-2"><i class="fas fa-list-check me-1" aria-hidden="true"></i>{{t:sec.fixReport}}</h6>
+                    <h3 class="h6 mb-2"><i class="fas fa-list-check me-1" aria-hidden="true"></i>{{t:sec.fixReport}}</h3>
                     <div id="ubFixAllSteps"></div>
                 </div>
             </div>
@@ -115,7 +115,7 @@
                 <div class="col-md-4">
                     <div class="card text-center">
                         <div class="card-body">
-                            <h3 class="text-danger" id="totalBanned">-</h3>
+                            <p class="h3 text-danger" id="totalBanned">-</p>
                             <small class="text-muted">{{t:sec.bannedNow}}</small>
                         </div>
                     </div>
@@ -123,7 +123,7 @@
                 <div class="col-md-4">
                     <div class="card text-center">
                         <div class="card-body">
-                            <h3 class="text-info" id="totalJails">-</h3>
+                            <p class="h3 text-info" id="totalJails">-</p>
                             <small class="text-muted">{{t:sec.activeJails}}</small>
                         </div>
                     </div>
@@ -131,7 +131,7 @@
                 <div class="col-md-4">
                     <div class="card text-center">
                         <div class="card-body">
-                            <h3 class="text-warning" id="totalBannedAll">-</h3>
+                            <p class="h3 text-warning" id="totalBannedAll">-</p>
                             <small class="text-muted">{{t:sec.totalBans}}</small>
                         </div>
                     </div>
@@ -143,7 +143,7 @@
                 <div class="col-md-6">
                     <div class="card mb-4">
                         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                            <span><i class="fas fa-lock me-2" aria-hidden="true"></i>{{t:sec.activeJails}} <span class="badge bg-secondary ms-1" id="jailsCount">-</span></span>
+                            <h2 class="card-heading"><i class="fas fa-lock me-2" aria-hidden="true"></i>{{t:sec.activeJails}} <span class="badge bg-secondary ms-1" id="jailsCount">-</span></h2>
                             <div class="d-flex align-items-center gap-2">
                                 <small class="text-muted d-none d-md-inline"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:sec.jailsWhere}}</small>
                                 <button class="btn btn-outline-primary btn-sm" id="btnRefreshJails" data-on-click="refreshJails(true)" title="{{t:sec.refreshJails}}" aria-label="{{t:sec.refreshJails}}">
@@ -158,7 +158,7 @@
 
                     <!-- Manual Ban -->
                     <div class="card mb-4">
-                        <div class="card-header"><i class="fas fa-ban me-2" aria-hidden="true"></i>{{t:sec.manualBan}}</div>
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-ban me-2" aria-hidden="true"></i>{{t:sec.manualBan}}</h2></div>
                         <div class="card-body">
                             <div class="row g-2">
                                 <div class="col-5">
@@ -179,14 +179,14 @@
                 <!-- Recent Bans & Banned IPs -->
                 <div class="col-md-6">
                     <div class="card mb-4">
-                        <div class="card-header"><i class="fas fa-history me-2" aria-hidden="true"></i>{{t:sec.recent}}</div>
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-history me-2" aria-hidden="true"></i>{{t:sec.recent}}</h2></div>
                         <div class="card-body" data-style="max-height: 300px; overflow-y: auto;" id="recentBans">
                             <p class="text-muted">{{t:common.loading}}</p>
                         </div>
                     </div>
 
                     <div class="card mb-4">
-                        <div class="card-header"><i class="fas fa-list me-2" aria-hidden="true"></i>{{t:sec.bannedIps}}</div>
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-list me-2" aria-hidden="true"></i>{{t:sec.bannedIps}}</h2></div>
                         <div class="card-body">
                             <div class="table-responsive" data-style="max-height: 300px; overflow-y: auto;">
                                 <table class="table table-sm" id="bannedTable"><caption class="visually-hidden">{{t:sec.tableBanned}}</caption>
@@ -209,7 +209,7 @@
                     <!-- Permaban list (via pf, independent from Fail2ban) -->
                     <div class="card">
                         <div class="card-header d-flex justify-content-between align-items-center">
-                            <span><i class="fas fa-ban me-2 text-danger" aria-hidden="true"></i>Permaban (pf)</span>
+                            <h2 class="card-heading"><i class="fas fa-ban me-2 text-danger" aria-hidden="true"></i>Permaban (pf)</h2>
                             <span class="badge bg-danger" id="permabanCount">0</span>
                         </div>
                         <div class="card-body">
@@ -256,7 +256,7 @@
 
             <!-- Service Controls -->
             <div class="card mt-4">
-                <div class="card-header"><i class="fas fa-cogs me-2" aria-hidden="true"></i>{{t:sec.service}}</div>
+                <div class="card-header"><h2 class="card-heading"><i class="fas fa-cogs me-2" aria-hidden="true"></i>{{t:sec.service}}</h2></div>
                 <div class="card-body">
                     <button class="btn btn-success me-2" data-on-click="serviceAction('start')">
                         <i class="fas fa-play" aria-hidden="true"></i> {{t:sec.start}}
@@ -277,7 +277,7 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">{{t:sec.ipInfo}}</h5>
+                    <h2 class="modal-title h5">{{t:sec.ipInfo}}</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
                 </div>
                 <div class="modal-body" id="ipInfo"></div>

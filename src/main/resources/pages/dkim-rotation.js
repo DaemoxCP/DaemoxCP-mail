@@ -345,7 +345,7 @@
 
                     html += '<div class="card mb-3">';
                     html += '<div class="card-header ' + headerClass + ' d-flex justify-content-between align-items-center">';
-                    html += '<div><strong>' + escHtml(labelType) + ':</strong> <code class="ms-1" data-style="background:rgba(255,255,255,0.2);padding:2px 6px;border-radius:3px;color:inherit">' + escHtml(report.target) + '</code>' + badge + '</div>';
+                    html += '<h3 class="card-heading"><strong>' + escHtml(labelType) + ':</strong> <code class="ms-1" data-style="background:rgba(255,255,255,0.2);padding:2px 6px;border-radius:3px;color:inherit">' + escHtml(report.target) + '</code>' + badge + '</h3>';
                     html += '<small class="opacity-75">' + escHtml(report.elapsed_ms) + ' ms</small>';
                     html += '</div>';
                     html += '<div class="card-body p-2"><div class="table-responsive"><table class="table table-sm mb-0"><caption class="visually-hidden">' + escHtml(t('dns.tableBlacklists')) + '</caption>';
@@ -423,7 +423,7 @@
                 container.classList.remove('d-none');
 
                 let html = '<div class="d-flex justify-content-between align-items-center mb-3">';
-                html += '<h5>' + escHtml(t('dns.domainIs', { domain: data.domain })) + '</h5>';
+                html += '<h3 class="h5">' + escHtml(t('dns.domainIs', { domain: data.domain })) + '</h3>';
                 html += '<span class="score-badge badge ' + (data.all_passed ? 'bg-success' : 'bg-warning') + '">' + escHtml(data.score) + '%</span>';
                 html += '</div>';
 

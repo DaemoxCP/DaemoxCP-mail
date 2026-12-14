@@ -1,7 +1,7 @@
             <!-- ClamAV Health Check -->
             <div class="card mb-4 border-success">
                 <div class="card-header bg-success text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <span><i class="fas fa-virus-slash me-2" aria-hidden="true"></i><strong>{{t:sec.clamav}}</strong> <small class="ms-2" id="cavOverallStatus"></small></span>
+                    <h2 class="card-heading"><i class="fas fa-virus-slash me-2" aria-hidden="true"></i><strong>{{t:sec.clamav}}</strong> <small class="ms-2" id="cavOverallStatus"></small></h2>
                     <div class="d-flex gap-2">
                         <button class="btn btn-sm btn-info" id="btnCavTestEicar" data-on-click="runCavTestEicar()" title="{{t:sec.eicarHint}}">
                             <i class="fas fa-flask me-1" aria-hidden="true"></i>{{t:sec.eicar}}
@@ -18,11 +18,11 @@
                     <p class="text-muted mb-0"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>{{t:sec.diagnosing}}</p>
                 </div>
                 <div class="card-body border-top d-none" id="cavEicarResult">
-                    <h6 class="mb-2"><i class="fas fa-flask me-1" aria-hidden="true"></i>{{t:sec.eicarResult}}</h6>
+                    <h3 class="h6 mb-2"><i class="fas fa-flask me-1" aria-hidden="true"></i>{{t:sec.eicarResult}}</h3>
                     <div id="cavEicarBody"></div>
                 </div>
                 <div class="card-body border-top d-none" id="cavFixAllReport">
-                    <h6 class="mb-2"><i class="fas fa-list-check me-1" aria-hidden="true"></i>{{t:sec.fixReport}}</h6>
+                    <h3 class="h6 mb-2"><i class="fas fa-list-check me-1" aria-hidden="true"></i>{{t:sec.fixReport}}</h3>
                     <div id="cavFixAllSteps"></div>
                 </div>
             </div>

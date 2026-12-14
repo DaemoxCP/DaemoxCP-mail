@@ -1,13 +1,13 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
-            <h2><i class="fas fa-cog me-2" aria-hidden="true"></i>{{t:nav.settings}}</h2>
+            <h1 class="h2"><i class="fas fa-cog me-2" aria-hidden="true"></i>{{t:nav.settings}}</h1>
             <p class="text-muted">{{t:set.intro}}</p>
 
             <!-- Port 465: it was in the updates page, it belongs with the mail settings (finding 193). -->
             <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-lock me-2" aria-hidden="true"></i><strong>{{t:up.p465}}</strong>
-                        <span class="small text-muted ms-2">{{t:up.p465Sub}}</span></span>
+                    <h2 class="card-heading"><i class="fas fa-lock me-2" aria-hidden="true"></i><strong>{{t:up.p465}}</strong>
+                        <span class="small text-muted ms-2">{{t:up.p465Sub}}</span></h2>
                     <button class="btn btn-sm btn-outline-primary" data-on-click="upd465()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:set.verify}}</button>
                 </div>
                 <div class="card-body">
@@ -30,7 +30,7 @@
                 <div class="col-md-6">
                     <!-- Mail Hostname -->
                     <div class="card mb-4">
-                        <div class="card-header"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:set.mailHostname}}</div>
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:set.mailHostname}}</h2></div>
                         <div class="card-body">
                             <div class="d-flex align-items-center mb-2">
                                 <div class="form-control bg-light flex-grow-1" id="mailHostnameDisplay">
@@ -47,7 +47,7 @@
 
                     <!-- Roundcube Domain -->
                     <div class="card mb-4">
-                        <div class="card-header"><i class="fas fa-envelope-open-text me-2" aria-hidden="true"></i>{{t:set.rcDomain}}</div>
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-envelope-open-text me-2" aria-hidden="true"></i>{{t:set.rcDomain}}</h2></div>
                         <div class="card-body">
                             <div class="d-flex align-items-center mb-2">
                                 <div class="form-control bg-light flex-grow-1" id="rcDomainDisplay">
@@ -64,7 +64,7 @@
 
                     <!-- POP3 -->
                     <div class="card mb-4">
-                        <div class="card-header"><i class="fas fa-inbox me-2" aria-hidden="true"></i>{{t:set.pop3Title}}</div>
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-inbox me-2" aria-hidden="true"></i>{{t:set.pop3Title}}</h2></div>
                         <div class="card-body">
                             <div class="form-check form-switch mb-2">
                                 <input class="form-check-input" type="checkbox" role="switch" id="pop3Switch" data-on-change="pop3Toggle()" disabled aria-describedby="pop3Status pop3Hint">
@@ -77,7 +77,7 @@
 
                     <!-- Server addresses: IPv4 and IPv6, with the guide in both directions (ServerAddresses) -->
                     <div class="card mb-4" id="addrCard">
-                        <div class="card-header"><i class="fas fa-route me-2" aria-hidden="true"></i>{{t:addr.title}}</div>
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-route me-2" aria-hidden="true"></i>{{t:addr.title}}</h2></div>
                         <div class="card-body">
                             <p class="small text-muted">{{t:addr.intro}}</p>
                             <div class="table-responsive mb-3">
@@ -125,7 +125,7 @@
 
                     <!-- IPv4 e IPv6 (IpFamily) -->
                     <div class="card mb-4">
-                        <div class="card-header"><i class="fas fa-network-wired me-2" aria-hidden="true"></i>{{t:set.ipfTitle}}</div>
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-network-wired me-2" aria-hidden="true"></i>{{t:set.ipfTitle}}</h2></div>
                         <div class="card-body">
                             <fieldset class="mb-2" aria-describedby="ipfStatus ipfHint">
                                 <legend class="fs-6">{{t:set.ipfLegend}}</legend>
@@ -160,7 +160,7 @@
 
                     <!-- System Info -->
                     <div class="card">
-                        <div class="card-header"><i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:set.sysInfo}}</div>
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:set.sysInfo}}</h2></div>
                         <div class="card-body">
                             <table class="table table-sm mb-0"><caption class="visually-hidden">{{t:set.tableSysInfo}}</caption>
                                 <tr><th scope="row"><strong>{{t:set.version}}</strong></th><td>1.0</td></tr>
@@ -180,7 +180,7 @@
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title"><i class="fas fa-exchange-alt me-2" aria-hidden="true"></i>{{t:set.changeHostnameTitle}}</h5>
+                    <h2 class="modal-title h5"><i class="fas fa-exchange-alt me-2" aria-hidden="true"></i>{{t:set.changeHostnameTitle}}</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
                 </div>
                 <div class="modal-body">
@@ -192,7 +192,7 @@
                         </div>
 
                         <div id="hostnameCurrentState" class="mb-3">
-                            <h6><i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:set.currentState}}</h6>
+                            <h3 class="h6"><i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:set.currentState}}</h3>
                             <table class="table table-sm table-bordered"><caption class="visually-hidden">{{t:set.tableDatabases}}</caption>
                                 <tr><th scope="row"><strong>SQLite</strong></th><td id="hsCurSqlite">-</td><td id="hsCurSqliteIcon"></td></tr>
                                 <tr><th scope="row"><strong>MySQL</strong></th><td id="hsCurMysql">-</td><td id="hsCurMysqlIcon"></td></tr>
@@ -222,16 +222,16 @@
 
                     <!-- Step 3: Results -->
                     <div id="hostnameStep3" data-style="display:none;">
-                        <h6><i class="fas fa-clipboard-check me-2" aria-hidden="true"></i>{{t:set.autoDone}}</h6>
+                        <h3 class="h6"><i class="fas fa-clipboard-check me-2" aria-hidden="true"></i>{{t:set.autoDone}}</h3>
                         <div id="hostnameAutoSteps" class="mb-3"></div>
 
                         <hr>
-                        <h6><i class="fas fa-hand-point-right me-2" aria-hidden="true"></i>{{t:set.manualNeeded}}</h6>
+                        <h3 class="h6"><i class="fas fa-hand-point-right me-2" aria-hidden="true"></i>{{t:set.manualNeeded}}</h3>
                         <p class="text-muted">{{t:set.manualIntro}}</p>
                         <div id="hostnameManualActions" class="mb-3"></div>
 
                         <hr>
-                        <h6><i class="fas fa-stethoscope me-2" aria-hidden="true"></i>{{t:set.dnsCheck}}</h6>
+                        <h3 class="h6"><i class="fas fa-stethoscope me-2" aria-hidden="true"></i>{{t:set.dnsCheck}}</h3>
                         <p class="text-muted">{{t:set.dnsCheckIntro}}</p>
                         <button class="btn btn-info w-100 mb-2" data-on-click="checkHostnameDns()">
                             <i class="fas fa-search me-1" aria-hidden="true"></i>{{t:set.checkDnsRecords}}
@@ -251,7 +251,7 @@
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title"><i class="fas fa-envelope-open-text me-2" aria-hidden="true"></i>{{t:set.changeRcTitle}}</h5>
+                    <h2 class="modal-title h5"><i class="fas fa-envelope-open-text me-2" aria-hidden="true"></i>{{t:set.changeRcTitle}}</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
                 </div>
                 <div class="modal-body">
@@ -279,7 +279,7 @@
                         </button>
 
                         <hr>
-                        <h6><i class="fas fa-lock me-2" aria-hidden="true"></i>{{t:set.rcSsl}}</h6>
+                        <h3 class="h6"><i class="fas fa-lock me-2" aria-hidden="true"></i>{{t:set.rcSsl}}</h3>
                         <p class="text-muted small">{{t:set.rcSslIntro}}</p>
                         <small class="text-muted mb-2 d-block" id="rcSslPathInfo"></small>
                         <div class="mb-2">
@@ -310,15 +310,15 @@
 
                     <!-- Step 3: Results -->
                     <div id="rcDomainStep3" data-style="display:none;">
-                        <h6><i class="fas fa-clipboard-check me-2" aria-hidden="true"></i>{{t:set.autoDone}}</h6>
+                        <h3 class="h6"><i class="fas fa-clipboard-check me-2" aria-hidden="true"></i>{{t:set.autoDone}}</h3>
                         <div id="rcDomainAutoSteps" class="mb-3"></div>
 
                         <hr>
-                        <h6><i class="fas fa-hand-point-right me-2" aria-hidden="true"></i>{{t:set.manualNeeded}}</h6>
+                        <h3 class="h6"><i class="fas fa-hand-point-right me-2" aria-hidden="true"></i>{{t:set.manualNeeded}}</h3>
                         <div id="rcDomainManualActions" class="mb-3"></div>
 
                         <hr>
-                        <h6><i class="fas fa-stethoscope me-2" aria-hidden="true"></i>{{t:set.dnsCheck}}</h6>
+                        <h3 class="h6"><i class="fas fa-stethoscope me-2" aria-hidden="true"></i>{{t:set.dnsCheck}}</h3>
                         <p class="text-muted">{{t:set.dnsCheckIntro2}}</p>
                         <button class="btn btn-info w-100 mb-2" data-on-click="checkRcDomainDns()">
                             <i class="fas fa-search me-1" aria-hidden="true"></i>{{t:set.checkRcDns}}

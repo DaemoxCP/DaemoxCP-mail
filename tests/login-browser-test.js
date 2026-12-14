@@ -292,7 +292,7 @@ async function shot(page, name) {
             && !menu.includes('/admins') && !menu.includes('/settings'));
         const denied = await viewer.goto(BASE + '/settings');
         check('opening /settings anyway: 403 with "Access denied" inside the panel frame',
-            denied.status() === 403 && (await viewer.locator('h2').innerText()).includes('Access denied') && await viewer.locator('.sidebar').count() === 1);
+            denied.status() === 403 && (await viewer.locator('h1').innerText()).includes('Access denied') && await viewer.locator('.sidebar').count() === 1);
         await viewer.goto(BASE + '/mailboxes');
         check('the mailboxes page says "Read only" in the top bar', await viewer.locator('.topbar-readonly').isVisible());
         const refused = await viewer.evaluate(async () => {

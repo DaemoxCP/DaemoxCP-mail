@@ -75,6 +75,13 @@ body { display: flex; flex-direction: column; min-height: 100vh; background-colo
 [data-theme="dark"] .text-muted { color: var(--text-muted) !important; }
 [data-theme="dark"] .bg-light { background-color: var(--table-stripe) !important; }
 [data-theme="dark"] h1, [data-theme="dark"] h2, [data-theme="dark"] h3, [data-theme="dark"] h4, [data-theme="dark"] h5, [data-theme="dark"] h6 { color: var(--text-primary); }
+
+/*
+ * A card's title is a heading (r9: what looks like a title is one for a screen reader too: h2, or h3 for a card inside
+ * a card), with the look the header's text had, not a heading's: size, weight, color, no margin. Two classes, so the
+ * dark theme's color for headings above does not win over the header's own (white on a colored header).
+ */
+.card-header .card-heading { font-size: inherit; font-weight: inherit; line-height: inherit; color: inherit; margin: 0; }
 [data-theme="dark"] .input-group-text { background-color: var(--table-stripe); border-color: var(--border-color); color: var(--text-primary); }
 [data-theme="dark"] .btn-secondary { background-color: var(--table-stripe); border-color: var(--border-color); color: var(--text-primary); }
 [data-theme="dark"] pre, [data-theme="dark"] code { background-color: var(--table-stripe); color: #f8f9fa; }

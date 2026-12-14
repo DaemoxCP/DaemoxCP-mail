@@ -1,7 +1,7 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
             <div class="welcome-banner">
-                <h2><i class="fas fa-envelope-open-text me-2" aria-hidden="true"></i>{{t:home.dashTitle}}</h2>
+                <h1 class="h2"><i class="fas fa-envelope-open-text me-2" aria-hidden="true"></i>{{t:home.dashTitle}}</h1>
                 <p class="mb-0">{{t:home.subtitle}}</p>
             </div>
 
@@ -11,7 +11,7 @@
                  the JS closes it: an alarm that appears and disappears is still an alarm
                  you have read. -->
             <div class="alert alert-danger mt-4" id="dnsSetupWarning" data-style="display:none;">
-                <h5><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>{{t:home.dnsEssential}}</h5>
+                <h2 class="h5"><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>{{t:home.dnsEssential}}</h2>
                 <p class="mb-2">{{t:home.dnsFirst.html}}</p>
                 <div class="bg-white p-3 rounded border mb-3">
                     <table class="table table-sm mb-0"><caption class="visually-hidden">{{t:home.tableCfRecord}}</caption>
@@ -33,7 +33,7 @@
 
             <!-- SSL CERTIFICATE MISMATCH WARNING -->
             <div class="alert alert-danger mt-3" id="sslMismatchWarning" data-style="display:none;">
-                <h5><i class="fas fa-shield-alt me-2" aria-hidden="true"></i>{{t:home.sslMismatch}}</h5>
+                <h2 class="h5"><i class="fas fa-shield-alt me-2" aria-hidden="true"></i>{{t:home.sslMismatch}}</h2>
                 <p class="mb-1">{{t:home.sslIssuedFor}} <strong><code id="sslCnDisplay">-</code></strong></p>
                 <p class="mb-1">{{t:home.sslExpected}} <strong><code id="sslExpectedDisplay">-</code></strong></p>
                 <p class="mb-1">{{t:home.sslClients}}</p>
@@ -46,7 +46,7 @@
             <!-- DNS VERIFICATION STATUS -->
             <div class="card mt-3 mb-4" id="dnsVerificationCard" data-style="display:none;">
                 <div class="card-header" id="dnsVerificationHeader">
-                    <i class="fas fa-stethoscope me-2" aria-hidden="true"></i>{{t:home.dnsLive}}
+                    <h2 class="card-heading"><i class="fas fa-stethoscope me-2" aria-hidden="true"></i>{{t:home.dnsLive}}</h2>
                 </div>
                 <div class="card-body">
                     <div id="dnsVerificationLoading" class="text-center py-2">
@@ -65,21 +65,21 @@
                 </div>
             </div>
 
-{{part:home-panel-card}}            <h3><i class="fas fa-chart-line me-2" aria-hidden="true"></i>{{t:home.overview}}</h3>
+{{part:home-panel-card}}            <h2 class="h3"><i class="fas fa-chart-line me-2" aria-hidden="true"></i>{{t:home.overview}}</h2>
             <div class="row">
                 <div class="col-md-4 mb-3">
-                    <div class="card stat-card"><div class="card-body"><h5 class="card-title"><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:nav.domains}}</h5><p class="card-text" id="domainCount">{{t:home.total}} -</p></div></div>
+                    <div class="card stat-card"><div class="card-body"><h3 class="h5 card-title"><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:nav.domains}}</h3><p class="card-text" id="domainCount">{{t:home.total}} -</p></div></div>
                 </div>
                 <div class="col-md-4 mb-3">
-                    <div class="card stat-card"><div class="card-body"><h5 class="card-title"><i class="fas fa-inbox me-2" aria-hidden="true"></i>{{t:nav.mailboxes}}</h5><p class="card-text" id="mailboxCount">{{t:home.total}} -</p></div></div>
+                    <div class="card stat-card"><div class="card-body"><h3 class="h5 card-title"><i class="fas fa-inbox me-2" aria-hidden="true"></i>{{t:nav.mailboxes}}</h3><p class="card-text" id="mailboxCount">{{t:home.total}} -</p></div></div>
                 </div>
                 <div class="col-md-4 mb-3">
-                    <div class="card stat-card"><div class="card-body"><h5 class="card-title"><i class="fas fa-share me-2" aria-hidden="true"></i>{{t:nav.aliases}}</h5><p class="card-text" id="aliasCount">{{t:home.total}} -</p></div></div>
+                    <div class="card stat-card"><div class="card-body"><h3 class="h5 card-title"><i class="fas fa-share me-2" aria-hidden="true"></i>{{t:nav.aliases}}</h3><p class="card-text" id="aliasCount">{{t:home.total}} -</p></div></div>
                 </div>
             </div>
 
             <div class="d-flex justify-content-between align-items-center mt-4 mb-1">
-                <h3 class="mb-0"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:home.services}}</h3>
+                <h2 class="h3 mb-0"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:home.services}}</h2>
                 <button type="button" class="btn btn-outline-secondary btn-sm" id="versionsReread" data-on-click="loadVersions(true)"><i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:home.rereadVersions}}</button>
             </div>
             <p class="small text-muted mb-2" id="versionsState" role="status">{{t:home.readingVersions}}</p>
@@ -91,7 +91,7 @@
                 </table>
             </div>
 
-            <h3 class="mt-4"><i class="fas fa-cubes me-2" aria-hidden="true"></i>{{t:home.otherSoftware}}</h3>
+            <h2 class="h3 mt-4"><i class="fas fa-cubes me-2" aria-hidden="true"></i>{{t:home.otherSoftware}}</h2>
             <div class="table-responsive">
                 <table class="table table-hover table-cards" aria-label="{{t:home.otherTable}}">
                     <thead class="table-light"><tr><th scope="col">Software</th><th scope="col">{{t:home.colPurpose}}</th><th scope="col">{{t:home.colVersion}}</th></tr></thead>
@@ -263,7 +263,7 @@
                     failed.forEach(c => {
                         if (c.type === 'A') {
                             advice += '<div class="card border-danger mb-2"><div class="card-body py-2 px-3">' +
-                                '<h6 class="text-danger mb-2"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(t('home.aMissing')) + '</h6>' +
+                                '<h3 class="h6 text-danger mb-2"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(t('home.aMissing')) + '</h3>' +
                                 '<p class="mb-1">' + t('home.aWhat.html') + '</p>' +
                                 '<table class="table table-sm table-bordered mb-2" data-style="max-width:500px"><caption class="visually-hidden">' + escHtml(t('home.tableARecord')) + '</caption>' +
                                 '<tr><th scope="row" width="100"><strong>' + escHtml(t('home.cfTypeCol')) + '</strong></th><td><code>A</code></td></tr>' +
@@ -276,7 +276,7 @@
                                 '</div></div>';
                         } else if (c.type === 'MX') {
                             advice += '<div class="card border-danger mb-2"><div class="card-body py-2 px-3">' +
-                                '<h6 class="text-danger mb-2"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(t('home.mxMissing')) + '</h6>' +
+                                '<h3 class="h6 text-danger mb-2"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + escHtml(t('home.mxMissing')) + '</h3>' +
                                 '<p class="mb-1">' + t('home.mxWhat.html') + '</p>' +
                                 '<table class="table table-sm table-bordered mb-2" data-style="max-width:500px"><caption class="visually-hidden">' + escHtml(t('home.tableMxRecord')) + '</caption>' +
                                 '<tr><th scope="row" width="100"><strong>' + escHtml(t('home.cfTypeCol')) + '</strong></th><td><code>MX</code></td></tr>' +
@@ -289,7 +289,7 @@
                                 '</div></div>';
                         } else if (c.type === 'PTR') {
                             advice += '<div class="card border-warning mb-2"><div class="card-body py-2 px-3">' +
-                                '<h6 class="text-warning mb-2"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>' + escHtml(t('home.ptrMissing')) + '</h6>' +
+                                '<h3 class="h6 text-warning mb-2"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>' + escHtml(t('home.ptrMissing')) + '</h3>' +
                                 '<p class="mb-1">' + t('home.ptrWhat.html') + '</p>' +
                                 '<table class="table table-sm table-bordered mb-2" data-style="max-width:500px"><caption class="visually-hidden">' + escHtml(t('home.tablePtr')) + '</caption>' +
                                 '<tr><th scope="row" width="100"><strong>IP</strong></th><td><code>' + escHtml(c.name) + '</code></td></tr>' +
@@ -354,7 +354,7 @@
                         const rcSub = data.domain.indexOf('.') > 0 ? data.domain.substring(0, data.domain.indexOf('.')) : data.domain;
                         const rcBaseDomain = data.domain.indexOf('.') > 0 ? data.domain.substring(data.domain.indexOf('.') + 1) : data.domain;
                         summary.innerHTML += '<div class="card border-danger mb-2 mt-2"><div class="card-body py-2 px-3">' +
-                            '<h6 class="text-danger mb-2"><i class="fas fa-envelope-open-text me-1" aria-hidden="true"></i>' + escHtml(t('home.rcMissing')) + '</h6>' +
+                            '<h3 class="h6 text-danger mb-2"><i class="fas fa-envelope-open-text me-1" aria-hidden="true"></i>' + escHtml(t('home.rcMissing')) + '</h3>' +
                             '<p class="mb-1">' + t('home.rcWhat.html') + '</p>' +
                             '<table class="table table-sm table-bordered mb-2" data-style="max-width:500px"><caption class="visually-hidden">' + escHtml(t('home.tableWebmailRecord')) + '</caption>' +
                             '<tr><th scope="row" width="100"><strong>' + escHtml(t('home.cfTypeCol')) + '</strong></th><td><code>A</code></td></tr>' +

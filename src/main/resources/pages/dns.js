@@ -207,7 +207,7 @@
                 const mailServerParentDomain = mailHostnameParts.slice(1).join('.');
 
                 let html = '<div class="alert alert-info mb-4">';
-                html += '<h5><i class="fas fa-info-circle me-2" aria-hidden="true"></i>' + escHtml(t('dns.zonesSummary')) + '</h5>';
+                html += '<h2 class="h5"><i class="fas fa-info-circle me-2" aria-hidden="true"></i>' + escHtml(t('dns.zonesSummary')) + '</h2>';
                 // The two zones differ only when the mail hostname is in another
                 // domain. When they coincide (the normal case), announcing "2 different
                 // DNS zones" and listing the same name twice sends people looking for a

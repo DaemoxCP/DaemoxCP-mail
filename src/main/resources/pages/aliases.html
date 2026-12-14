@@ -1,7 +1,7 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
             <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                <h2><i class="fas fa-share me-2" aria-hidden="true"></i>{{t:al.title}}</h2>
+                <h1 class="h2"><i class="fas fa-share me-2" aria-hidden="true"></i>{{t:al.title}}</h1>
                 <button class="btn btn-mail" data-bs-toggle="modal" data-bs-target="#addAliasModal"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:al.add}}</button>
             </div>
             <p>{{t:al.intro}}</p>
@@ -19,7 +19,7 @@
     <div class="modal fade" id="addAliasModal" tabindex="-1" aria-labelledby="addAliasTitle">
         <div class="modal-dialog">
             <div class="modal-content">
-                <div class="modal-header"><h5 class="modal-title" id="addAliasTitle">{{t:al.add}}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button></div>
+                <div class="modal-header"><h2 class="modal-title h5" id="addAliasTitle">{{t:al.add}}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button></div>
                 <div class="modal-body">
                     <form id="addAliasForm" data-on-submit="addAlias(); return false;">
                         <label class="form-label" for="alLocal">{{t:al.source}}</label>
@@ -57,7 +57,7 @@
     <div class="modal fade" id="editAliasModal" tabindex="-1" aria-labelledby="editAliasTitle">
         <div class="modal-dialog">
             <div class="modal-content">
-                <div class="modal-header"><h5 class="modal-title" id="editAliasTitle">{{t:al.edit}}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button></div>
+                <div class="modal-header"><h2 class="modal-title h5" id="editAliasTitle">{{t:al.edit}}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button></div>
                 <div class="modal-body">
                     <form id="editAliasForm" data-on-submit="saveAlias(); return false;">
                         <input type="hidden" id="edAliasId">

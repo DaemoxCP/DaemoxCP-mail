@@ -1,7 +1,7 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                <h2 class="mb-0"><i class="fas fa-list-ol me-2" aria-hidden="true"></i>{{t:que.title}}</h2>
+                <h1 class="h2 mb-0"><i class="fas fa-list-ol me-2" aria-hidden="true"></i>{{t:que.title}}</h1>
                 <div class="d-flex flex-wrap gap-2">
                     <button type="button" class="btn btn-success btn-sm" id="flushBtn" data-on-click="flushQueue()">
                         <i class="fas fa-play" aria-hidden="true"></i> {{t:que.flush}}
@@ -58,7 +58,7 @@
 
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span id="queueTableTitle">{{t:que.messages}}</span>
+                    <h2 class="card-heading" id="queueTableTitle">{{t:que.messages}}</h2>
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-on-click="refreshQueue()">
                         <i class="fas fa-sync" aria-hidden="true"></i> {{t:common.refresh}}
                     </button>
@@ -92,7 +92,7 @@
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="messageModalTitle">{{t:que.details}}</h5>
+                    <h2 class="modal-title h5" id="messageModalTitle">{{t:que.details}}</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
                 </div>
                 <div class="modal-body">
@@ -222,7 +222,7 @@
                 .then(msg => {
                     const row = (label, value) => '<dt class="col-sm-4">' + escHtml(label) + '</dt><dd class="col-sm-8 text-break">' + escHtml(value || '-') + '</dd>';
                     let html = '<div class="row"><div class="col-md-6">';
-                    html += '<h6>' + escHtml(t('que.headers')) + '</h6>';
+                    html += '<h3 class="h6">' + escHtml(t('que.headers')) + '</h3>';
                     if (msg.success) {
                         html += '<dl class="row small">' + row(t('que.hFrom'), msg.from) + row(t('que.hTo'), msg.to)
                             + row(t('que.hSubject'), msg.subject) + row(t('que.hDate'), msg.date) + '</dl>';
@@ -230,7 +230,7 @@
                         html += '<p class="small text-danger">' + escHtml(msg.error || t('common.unknownErrorCap')) + '</p>';
                     }
                     html += '</div><div class="col-md-6">';
-                    html += '<h6>' + escHtml(t('que.envelope')) + '</h6>';
+                    html += '<h3 class="h6">' + escHtml(t('que.envelope')) + '</h3>';
                     html += '<dl class="row small">' + row(t('que.colId'), env.id || id)
                         + row(t('que.colState'), QUEUE_STATES[env.state] || '')
                         + row(t('que.colFrom'), env.sender || t('que.nullSender'))
@@ -239,13 +239,13 @@
                     html += '</div></div>';
                     const recipients = env.recipients || [];
                     if (recipients.length) {
-                        html += '<h6>' + escHtml(t('que.recipients')) + '</h6><ul class="queue-recipients small mb-3">';
+                        html += '<h3 class="h6">' + escHtml(t('que.recipients')) + '</h3><ul class="queue-recipients small mb-3">';
                         html += recipients.map(r => '<li class="mb-1"><code>' + escHtml(r.address) + '</code>'
                             + (r.reason ? '<br><span class="text-danger">' + escHtml(r.reason) + '</span>' : '') + '</li>').join('');
                         html += '</ul>';
                     }
                     if (msg.success && msg.body_preview) {
-                        html += '<h6>' + escHtml(t('que.bodyPreview')) + (msg.body_truncated ? ' <small class="text-muted">' + escHtml(t('que.truncated')) + '</small>' : '') + '</h6>';
+                        html += '<h3 class="h6">' + escHtml(t('que.bodyPreview')) + (msg.body_truncated ? ' <small class="text-muted">' + escHtml(t('que.truncated')) + '</small>' : '') + '</h3>';
                         html += '<pre class="bg-light p-2 border rounded small queue-preview">' + escHtml(msg.body_preview) + '</pre>';
                     }
                     document.getElementById('messageDetails').innerHTML = html;
