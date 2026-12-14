@@ -296,16 +296,14 @@ final class ClamavHandlers {
         if (!java.nio.file.Files.exists(logPath)) return result;
 
         try {
-            // Read the last ~200 lines of the log
-            java.util.List<String> lines = new java.util.ArrayList<>();
-            try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(logPath.toFile(), "r")) {
-                long fileSize = raf.length();
-                long start = Math.max(0, fileSize - 32 * 1024); // last 32KB
-                raf.seek(start);
-                if (start > 0) raf.readLine(); // discard the partial line
-                String line;
-                while ((line = raf.readLine()) != null) lines.add(line);
-            }
+            // The last 32 KB of the log, read by clamav: /var/log/clamav is its folder, and a link put there in the
+            // log's place made root show here a line of any file (LogManager.reader).
+            org.daemoxcp.mail.util.Shell.Result tail = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(20),
+                    org.daemoxcp.mail.monitoring.LogManager.asReader(logPath.toString(),
+                            java.util.List.of("tail", "-c", "32768", "--", logPath.toString())).toArray(String[]::new));
+            if (!tail.success()) return result;
+            java.util.List<String> lines = new java.util.ArrayList<>(tail.output().lines().toList());
+            if (tail.output().length() >= 32 * 1024 && !lines.isEmpty()) lines.remove(0); // the partial first line
 
             // Search from the last line back to the first for the line showing a successful update or check
             // Positive patterns: "up-to-date", "is up to date", "updated", "Downloading", "Time:"

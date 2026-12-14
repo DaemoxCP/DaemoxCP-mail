@@ -120,6 +120,33 @@ public class LogManager {
                 pattern, path, String.valueOf(boundedLines(maxResults)));
     }
 
+    /**
+     * The user that reads a log: null (root) for a log in a folder of root's, the folder's owner for a log in a service's
+     * own folder (/var/log/rspamd is rspamd's, /var/log/clamav clamav's). That user can put in the log's place a link, or
+     * a hard link, to any file, and root showed it on the Logs page: the panel's secrets too, to anyone allowed to see
+     * the logs. Read by the folder's owner, with its own group, a link shows only what that user can read anyway.
+     */
+    public static String[] reader(String path) {
+        try {
+            Path dir = Paths.get(path).toAbsolutePath().getParent();
+            java.nio.file.attribute.PosixFileAttributes a = Files.readAttributes(dir,
+                    java.nio.file.attribute.PosixFileAttributes.class, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+            String owner = a.owner().getName();
+            if (owner.equals("root")) return null;
+            org.daemoxcp.mail.util.Shell.Result g = org.daemoxcp.mail.util.Shell.run(Duration.ofSeconds(10), "id", "-gn", "--", owner);
+            return new String[] {owner, g.success() ? g.outputTrim() : "nobody"};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** The command as {@link #reader}'s user, or as it is when root reads. */
+    public static List<String> asReader(String path, List<String> command) {
+        String[] who = reader(path);
+        if (who == null) return command;
+        return List.of(org.daemoxcp.mail.security.RunAs.line(who[0], who[1], command.toArray(String[]::new)));
+    }
+
     /** The output of a reading or a search, a line per element; at most a minute, like a big log's grep. */
     static List<String> outputLines(List<String> command) {
         org.daemoxcp.mail.util.Shell.Result r =
@@ -138,7 +165,7 @@ public class LogManager {
 
         try {
             // Parse lines based on log type
-            return outputLines(readCommand(logFile.path, lines, filter)).stream()
+            return outputLines(asReader(logFile.path, readCommand(logFile.path, lines, filter))).stream()
                 .map(line -> parseLogLine(line, logFile.type))
                 .filter(Objects::nonNull)
                 .limit(boundedLines(lines))
@@ -161,7 +188,7 @@ public class LogManager {
 
         try {
             List<LogEntry> results = new ArrayList<>();
-            for (String line : outputLines(searchCommand(logFile.path, pattern, maxResults))) {
+            for (String line : outputLines(asReader(logFile.path, searchCommand(logFile.path, pattern, maxResults)))) {
                 LogEntry entry = parseLogLine(line, logFile.type);
                 if (entry != null) {
                     // Filter by time if specified
@@ -194,7 +221,7 @@ public class LogManager {
             stopLogStream(logId);
 
             // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("tail", "-f", "-n", "0", logFile.path);
+            ProcessBuilder pb = new ProcessBuilder(asReader(logFile.path, List.of("tail", "-f", "-n", "0", "--", logFile.path)));
             org.daemoxcp.mail.util.Shell.applyPath(pb);
             Process process = pb.start();
             tailProcesses.put(logId, process);
