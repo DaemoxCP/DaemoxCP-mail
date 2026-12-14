@@ -128,14 +128,15 @@ import java.util.stream.Stream;
  *   group   <a group's qualified name, in the handler's package> <the handler's methods it takes>
  *   field   <the handler's field that holds the group>              (optional, after its group line: lowerCamel)
  *   doc     ...
- * The groups name methods only: the fields stay, they are the handler's state. A moved instance method stays one, in
- * a group made with the handler ("final G g = new G(this);" before the handler's first instance field, so that an
- * initializer there can already call it). In a moved method the handler's own members are reached through the owner
- * field ("server.x"), its "this" is the owner field, another group's method is "server.g2.m"; in the handler and in
- * the other files a moved method is reached through the group's field ("g.m", "srv.g.m", "g::m"). Refused: "super",
- * "Handler.this", a member the handler inherits reached without a name in front, a variable that would hide the owner
- * field or a group's field. The check compares the texts without those names in front (and the owner field alone as
- * "this"), every name to the same declaration.
+ * The groups name methods only: the fields stay, they are the handler's state. A moved instance method stays one, in a
+ * group made with the handler ("final G g = new G(this);" before the handler's first instance field, so that an
+ * initializer there can already call it; with no instance field, before its first instance member that stays; public
+ * where code in another package reaches a moved method through it). In a moved method the handler's own members are
+ * reached through the owner field ("server.x"), its "this" is the owner field, another group's method is "server.g2.m";
+ * in the handler and in the other files a moved method is reached through the group's field ("g.m", "srv.g.m", "g::m").
+ * Refused: "super", "Handler.this", a member the handler inherits reached without a name in front, a variable that
+ * would hide the owner field or a group's field. The check compares the texts without those names in front (and the
+ * owner field alone as "this"), every name to the same declaration.
  *
  * A static initializer stays in the handler, and what it uses stays with it; a group may not name that (stage 4e). It
  * runs when the handler is first used, which a moved member no longer does: the report says so, and what it
@@ -1771,13 +1772,25 @@ public class JavaSplit {
         }
         for (Member m : p.members.values()) if (m.to != null) handlerEdits.add(new Edit(m.regionStart, m.regionEnd, ""));
         if (spec.owner != null) {
-            // the groups' fields, before the handler's first instance field: an initializer there may call a moved method
+            // the groups' fields, before the handler's first instance field: an initializer there may call a moved method.
+            // A handler without instance fields (stage 4b, Fail2banManager: only constants) has no initializer that
+            // could run before them (an instance initializer block is refused above): they go before its first
+            // instance member that stays.
             int at = -1;
             for (Member m : p.members.values())
                 if (m.tree instanceof VariableTree && !m.element.getModifiers().contains(Modifier.STATIC)) { at = m.regionStart; break; }
-            if (at < 0) throw new IllegalStateException("mode owner: " + p.simple + " has no instance field to put the groups' fields before");
+            if (at < 0)
+                for (Member m : p.members.values())
+                    if (m.to == null && !m.element.getModifiers().contains(Modifier.STATIC)) { at = m.regionStart; break; }
+            if (at < 0) throw new IllegalStateException("mode owner: " + p.simple + " has no instance member to put the groups' fields before");
             StringBuilder f = new StringBuilder("    // The groups split out of this class (CLASS-SPLIT.md, stage " + spec.stage + "), each made with it\n");
-            for (Group g : spec.groups) f.append("    final ").append(g.simple()).append(' ').append(g.field).append(" = new ").append(g.simple()).append("(this);\n");
+            // public where code in another package reaches a moved method through it (stage 4b: Fail2banManager's parts,
+            // used by the handlers of webserver), as the group's class is
+            for (Group g : spec.groups) {
+                boolean reached = p.members.values().stream().anyMatch(m -> m.to == g && m.access == 2);
+                f.append(reached ? "    public final " : "    final ").append(g.simple()).append(' ').append(g.field)
+                        .append(" = new ").append(g.simple()).append("(this);\n");
+            }
             handlerEdits.add(new Edit(at, at, f.append('\n').toString()));
         }
         String handler = apply(p.text, 0, p.text.length(), handlerEdits);

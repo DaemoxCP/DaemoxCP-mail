@@ -1,0 +1,34 @@
+# CLASS-SPLIT.md stage 4b: Fail2banManager by what each part does, with tools/JavaSplit.java in mode owner.
+# Fail2banManager has no fields of its own but its constants; each group is made with it and holds it in "manager".
+# Status, bans, start/stop and the permanent ban (synchronized: it never moves) stay, with what more than one group
+# uses.
+class   org.daemoxcp.mail.security.Fail2banManager
+mode    owner
+owner   manager
+stage   4b
+
+group   org.daemoxcp.mail.security.Fail2banJailSetup installMailJails detectRoundcubeInstallPath getRoundcubeUserloginsPath roundcubeLogExtension ensureRoundcubeLoggingEnabled
+field   setup
+doc     The mail jails written on the server: jail.local and the panel's filters, and Roundcube's login log they read.
+
+group   org.daemoxcp.mail.security.Fail2banJailSettings getJailConfig updateJailConfig updateAllJailsConfig setJailFilter getIgnoreIps addIgnoreIp removeIgnoreIp
+field   settings
+doc     A jail's settings from the panel (ban time, find time, retries, filter) and the addresses never banned, written
+doc     in the jail's own file and reloaded.
+
+group   org.daemoxcp.mail.security.Fail2banIpLookup getIpInfo
+field   ipLookup
+doc     What the panel knows about one address: the jails that ban it and where it is (GeoIP).
+
+group   org.daemoxcp.mail.security.Fail2banLogChecks verifyFilter reviewWatchedLogs activeJailNames
+field   logChecks
+doc     The checks on what the jails read: a filter tried on its log, and every watched log looked for where it is
+doc     written.
+
+group   org.daemoxcp.mail.security.Fail2banPfCheck compareBansWithPf
+field   pfCheck
+doc     The bans compared with pf's tables: what fail2ban says it banned against what pf really blocks.
+
+group   org.daemoxcp.mail.security.Fail2banLiveState getJailLiveState
+field   liveState
+doc     A jail's state as the running fail2ban reports it.
