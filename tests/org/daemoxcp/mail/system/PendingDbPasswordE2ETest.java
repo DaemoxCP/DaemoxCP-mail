@@ -274,7 +274,11 @@ public class PendingDbPasswordE2ETest {
 
     static Run child(Path d, String... step) throws Exception {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        List<String> cmd = new ArrayList<>(List.of(java, "-Ddaemoxcp.mail.secrets.dir=" + d.resolve("secrets"),
+        // The child's temporary files in this run's folder, not in /tmp: the panel loads SQLite's native library by
+        // copying it into java.io.tmpdir, and a panel killed with -9 (two of the cases here) cannot take its copy
+        // away. Each run left three copies of 1.1 MB in the VM's /tmp (measured on 14/12/2026).
+        List<String> cmd = new ArrayList<>(List.of(java, "-Djava.io.tmpdir=" + System.getProperty("java.io.tmpdir"),
+                "-Ddaemoxcp.mail.secrets.dir=" + d.resolve("secrets"),
                 "-cp", absolute(System.getProperty("java.class.path")),
                 PendingDbPasswordE2ETest.class.getName(), "child"));
         cmd.addAll(List.of(step));
