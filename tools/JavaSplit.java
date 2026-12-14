@@ -1956,8 +1956,11 @@ public class JavaSplit {
                     if (oq == -2) {
                         MemberSelectTree ms = (MemberSelectTree) node.getExpression();
                         edits.add(new Edit(a.end(cu, ms) - ms.getIdentifier().length(), id, ""));
-                        scan(new TreePath(new TreePath(getCurrentPath(), ms), ms.getExpression()), v);
+                        // the member's name first, then what is in front, as below and in the file before (stage 4b, the
+                        // first "srv.g.m": server.fail2banManager.settings.addIgnoreIp); and scan(TreePath) leaves the
+                        // scanner without a current path when it returns: nothing reads it after
                         name(node.getIdentifier().toString(), getCurrentPath());
+                        scan(new TreePath(new TreePath(getCurrentPath(), ms), ms.getExpression()), v);
                         return null;
                     }
                 }
@@ -1986,8 +1989,8 @@ public class JavaSplit {
                     if (oq == -2) {
                         MemberSelectTree ms = (MemberSelectTree) q;
                         edits.add(new Edit(a.end(cu, ms.getExpression()), a.end(cu, ms), ""));
+                        name(node.getName().toString(), getCurrentPath());   // first, as in visitMemberSelect
                         scan(new TreePath(new TreePath(getCurrentPath(), ms), ms.getExpression()), v);
-                        name(node.getName().toString(), getCurrentPath());
                         return null;
                     }
                 }
