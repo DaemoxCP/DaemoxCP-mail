@@ -10,6 +10,7 @@ import com.sun.source.tree.CompoundAssignmentTree;
 import com.sun.source.tree.ContinueTree;
 import com.sun.source.tree.DoWhileLoopTree;
 import com.sun.source.tree.EnhancedForLoopTree;
+import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.ForLoopTree;
 import com.sun.source.tree.IdentifierTree;
@@ -128,14 +129,15 @@ import java.util.stream.Stream;
  *   group   <a group's qualified name, in the handler's package> <the handler's methods it takes>
  *   field   <the handler's field that holds the group>              (optional, after its group line: lowerCamel)
  *   doc     ...
- * The groups name methods only: the fields stay, they are the handler's state. A moved instance method stays one, in
- * a group made with the handler ("final G g = new G(this);" before the handler's first instance field, so that an
- * initializer there can already call it). In a moved method the handler's own members are reached through the owner
- * field ("server.x"), its "this" is the owner field, another group's method is "server.g2.m"; in the handler and in
- * the other files a moved method is reached through the group's field ("g.m", "srv.g.m", "g::m"). Refused: "super",
- * "Handler.this", a member the handler inherits reached without a name in front, a variable that would hide the owner
- * field or a group's field. The check compares the texts without those names in front (and the owner field alone as
- * "this"), every name to the same declaration.
+ * The groups name methods only: the fields stay, they are the handler's state. A moved instance method stays one, in a
+ * group made with the handler ("final G g = new G(this);" before the handler's first instance field, so that an
+ * initializer there can already call it; with no instance field, before its first instance member that stays; public
+ * where code in another package reaches a moved method through it). In a moved method the handler's own members are
+ * reached through the owner field ("server.x"), its "this" is the owner field, another group's method is "server.g2.m";
+ * in the handler and in the other files a moved method is reached through the group's field ("g.m", "srv.g.m", "g::m").
+ * Refused: "super", "Handler.this", a member the handler inherits reached without a name in front, a variable that
+ * would hide the owner field or a group's field. The check compares the texts without those names in front (and the
+ * owner field alone as "this"), every name to the same declaration.
  *
  * A static initializer stays in the handler, and what it uses stays with it; a group may not name that (stage 4e). It
  * runs when the handler is first used, which a moved member no longer does: the report says so, and what it
@@ -1771,13 +1773,25 @@ public class JavaSplit {
         }
         for (Member m : p.members.values()) if (m.to != null) handlerEdits.add(new Edit(m.regionStart, m.regionEnd, ""));
         if (spec.owner != null) {
-            // the groups' fields, before the handler's first instance field: an initializer there may call a moved method
+            // the groups' fields, before the handler's first instance field: an initializer there may call a moved method.
+            // A handler without instance fields (stage 4b, Fail2banManager: only constants) has no initializer that
+            // could run before them (an instance initializer block is refused above): they go before its first
+            // instance member that stays.
             int at = -1;
             for (Member m : p.members.values())
                 if (m.tree instanceof VariableTree && !m.element.getModifiers().contains(Modifier.STATIC)) { at = m.regionStart; break; }
-            if (at < 0) throw new IllegalStateException("mode owner: " + p.simple + " has no instance field to put the groups' fields before");
+            if (at < 0)
+                for (Member m : p.members.values())
+                    if (m.to == null && !m.element.getModifiers().contains(Modifier.STATIC)) { at = m.regionStart; break; }
+            if (at < 0) throw new IllegalStateException("mode owner: " + p.simple + " has no instance member to put the groups' fields before");
             StringBuilder f = new StringBuilder("    // The groups split out of this class (CLASS-SPLIT.md, stage " + spec.stage + "), each made with it\n");
-            for (Group g : spec.groups) f.append("    final ").append(g.simple()).append(' ').append(g.field).append(" = new ").append(g.simple()).append("(this);\n");
+            // public where code in another package reaches a moved method through it (stage 4b: Fail2banManager's parts,
+            // used by the handlers of webserver), as the group's class is
+            for (Group g : spec.groups) {
+                boolean reached = p.members.values().stream().anyMatch(m -> m.to == g && m.access == 2);
+                f.append(reached ? "    public final " : "    final ").append(g.simple()).append(' ').append(g.field)
+                        .append(" = new ").append(g.simple()).append("(this);\n");
+            }
             handlerEdits.add(new Edit(at, at, f.append('\n').toString()));
         }
         String handler = apply(p.text, 0, p.text.length(), handlerEdits);
@@ -1943,8 +1957,11 @@ public class JavaSplit {
                     if (oq == -2) {
                         MemberSelectTree ms = (MemberSelectTree) node.getExpression();
                         edits.add(new Edit(a.end(cu, ms) - ms.getIdentifier().length(), id, ""));
-                        scan(new TreePath(new TreePath(getCurrentPath(), ms), ms.getExpression()), v);
+                        // the member's name first, then what is in front, as below and in the file before (stage 4b, the
+                        // first "srv.g.m": server.fail2banManager.settings.addIgnoreIp); and scan(TreePath) leaves the
+                        // scanner without a current path when it returns: nothing reads it after
                         name(node.getIdentifier().toString(), getCurrentPath());
+                        scan(new TreePath(new TreePath(getCurrentPath(), ms), ms.getExpression()), v);
                         return null;
                     }
                 }
@@ -1973,8 +1990,8 @@ public class JavaSplit {
                     if (oq == -2) {
                         MemberSelectTree ms = (MemberSelectTree) q;
                         edits.add(new Edit(a.end(cu, ms.getExpression()), a.end(cu, ms), ""));
+                        name(node.getName().toString(), getCurrentPath());   // first, as in visitMemberSelect
                         scan(new TreePath(new TreePath(getCurrentPath(), ms), ms.getExpression()), v);
-                        name(node.getName().toString(), getCurrentPath());
                         return null;
                     }
                 }
@@ -2070,6 +2087,34 @@ public class JavaSplit {
     }
 
     /** The same declaration in another analysis, by its key. */
+    /** Mode owner: a group's constructor is "G(H owner) { this.owner = owner; }" and nothing else. */
+    static boolean ownerConstructor(Analysis after, Element e, String owner) {
+        if (!(after.trees.getPath(e).getLeaf() instanceof MethodTree mt) || !e.getModifiers().isEmpty()) return false;
+        if (!mt.getParameters().get(0).getName().contentEquals(owner) || mt.getBody() == null) return false;
+        List<StatementTree> body = new ArrayList<>(mt.getBody().getStatements());
+        // javac writes the implicit "super();" in front of the body itself
+        if (!body.isEmpty() && body.get(0) instanceof ExpressionStatementTree first && first.getExpression() instanceof MethodInvocationTree mi
+                && mi.getArguments().isEmpty() && mi.getMethodSelect() instanceof IdentifierTree sup && sup.getName().contentEquals("super"))
+            body.remove(0);
+        return body.size() == 1 && body.get(0) instanceof ExpressionStatementTree es && es.getExpression() instanceof AssignmentTree as
+                && as.getVariable() instanceof MemberSelectTree ms && ms.getExpression() instanceof IdentifierTree t
+                && t.getName().contentEquals("this") && ms.getIdentifier().contentEquals(owner)
+                && as.getExpression() instanceof IdentifierTree v && v.getName().contentEquals(owner);
+    }
+
+    /** Mode owner: the handler's field of a group is "[public] final G g = new G(this);" and nothing else. */
+    static boolean groupFieldMade(Analysis after, Element e, Group g) {
+        TreePath path = after.trees.getPath(e);
+        Set<Modifier> mods = e.getModifiers();
+        if (!(path.getLeaf() instanceof VariableTree vt) || !(mods.equals(Set.of(Modifier.FINAL)) || mods.equals(Set.of(Modifier.PUBLIC, Modifier.FINAL))))
+            return false;
+        if (!(vt.getInitializer() instanceof NewClassTree nc) || nc.getClassBody() != null || nc.getEnclosingExpression() != null
+                || nc.getArguments().size() != 1 || !(nc.getArguments().get(0) instanceof IdentifierTree t) || !t.getName().contentEquals("this"))
+            return false;
+        Element made = after.trees.getElement(new TreePath(path, nc));
+        return made != null && made.getEnclosingElement() instanceof TypeElement te && te.getQualifiedName().contentEquals(g.qualified);
+    }
+
     static Element findSame(Analysis after, Element e, Analysis before) {
         String k = key(e, before.elements);
         Element top = e;
@@ -2264,13 +2309,18 @@ public class JavaSplit {
                 boolean constructor = !isHandler && e.getKind() == ElementKind.CONSTRUCTOR && e.getModifiers().contains(Modifier.PRIVATE)
                         && ((ExecutableElement) e).getParameters().isEmpty();
                 // mode owner: a group's constructor taking the handler, its owner field, the handler's field of a group
+                // (stage 4b: by their text too, not only by name and type: "new G(null)" in the handler passed)
                 boolean ownerParts = false;
                 if (spec.owner != null) {
                     if (!isHandler && e.getKind() == ElementKind.CONSTRUCTOR && ((ExecutableElement) e).getParameters().size() == 1
-                            && ((ExecutableElement) e).getParameters().get(0).asType().toString().equals(spec.cls)) ownerParts = true;
-                    if (!isHandler && e.getKind() == ElementKind.FIELD && n.equals(spec.owner) && e.asType().toString().equals(spec.cls)) ownerParts = true;
+                            && ((ExecutableElement) e).getParameters().get(0).asType().toString().equals(spec.cls))
+                        ownerParts = ownerConstructor(after, e, spec.owner);
+                    if (!isHandler && e.getKind() == ElementKind.FIELD && n.equals(spec.owner) && e.asType().toString().equals(spec.cls))
+                        ownerParts = after.trees.getPath(e).getLeaf() instanceof VariableTree vt && vt.getInitializer() == null
+                                && e.getModifiers().equals(Set.of(Modifier.PRIVATE, Modifier.FINAL));
                     if (isHandler && e.getKind() == ElementKind.FIELD)
-                        for (Group g : spec.groups) if (g.field.equals(n) && e.asType().toString().equals(g.qualified)) ownerParts = true;
+                        for (Group g : spec.groups)
+                            if (g.field.equals(n) && e.asType().toString().equals(g.qualified)) ownerParts = groupFieldMade(after, e, g);
                 }
                 if (!action && !theTable && !constructor && !ownerParts) extra.add(t.getSimpleName() + "." + n);
             }

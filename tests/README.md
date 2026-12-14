@@ -535,6 +535,17 @@ three rules from the server's real ports, Cloudflare's official list ready to pa
 confirmation in the panel's window, then "current list", the state file 0600; Diagnostics "Check everything" with the
 provider firewall fine and outgoing port 25 closed (the VM's network closes it), naming what to ask the provider.
 
+`fail2ban-browser-test.js` (Playwright, VM): the Security page's Fail2ban, its API called from the signed-in page (the
+page's fetch, with its CSRF token and its recent confirmation, given with a console code), each answer compared with
+`fail2ban-client` and pf on the machine. Every active jail's live state; a jail's settings changed and put back, the
+jail's file following; its filter set to the one it has; a documentation address never banned, then removed; a ban and
+an unban, in pf's table and in the comparison with pf, then an unban from every jail; the filter tried on every jail's
+log, the address lookup, a wrong address refused, the health report's watched logs and bans in pf; the mail jails
+installed again. At the end the settings, the never-banned lists and the files in `jail.local` and `jail.d` are the
+same as at the start, and neither the machine the test runs from nor the test's addresses are banned anywhere (the
+banned one changes at every run: three runs had `recidive` ban it). No live test opened this page before CLASS-SPLIT.md
+stage 4b moved most of `Fail2banManager` into six parts; each part is reached here.
+
 `ip-family-browser-test.js` (Playwright, VM): IPv4 only, IPv6 only and both, through the real panel. IPv6 only without
 an IPv6 default route is refused; IPv4 only and IPv6 only (with a temporary IPv6 default route, removed at the end) are
 measured on the listening sockets of 25, 993 and 8443, on pf's rule and from this computer over both families; both

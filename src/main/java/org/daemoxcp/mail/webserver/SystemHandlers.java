@@ -903,7 +903,7 @@ final class SystemHandlers {
 
             // === Roundcube (auto-detect) ===
             JSONArray rcEntries = new JSONArray();
-            String rcInstall = server.fail2banManager.detectRoundcubeInstallPath();
+            String rcInstall = server.fail2banManager.setup.detectRoundcubeInstallPath();
             if (rcInstall != null) {
                 rcEntries.put(pathEntry(I18n.tr("server.paths.install"), rcInstall, I18n.tr("server.paths.installDesc")));
                 rcEntries.put(pathEntry(I18n.tr("server.paths.configFile"), rcInstall + "/config/config.inc.php", I18n.tr("server.paths.configFileDesc")));

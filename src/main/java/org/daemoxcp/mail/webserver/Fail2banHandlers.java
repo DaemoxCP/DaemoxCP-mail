@@ -162,7 +162,7 @@ final class Fail2banHandlers {
                         response.put("success", false);
                         response.put("error", I18n.tr("server.f2b.badJail"));
                     } else {
-                        Fail2banManager.JailLiveState s = server.fail2banManager.getJailLiveState(jailName);
+                        Fail2banManager.JailLiveState s = server.fail2banManager.liveState.getJailLiveState(jailName);
                         response.put("success", s.success);
                         if (s.error != null) response.put("error", s.error);
                         fillJailLiveStateJson(response, s);
@@ -184,7 +184,7 @@ final class Fail2banHandlers {
                             = new java.util.ArrayList<>();
                         for (String jail : overall.activeJails) {
                             futures.add(java.util.concurrent.CompletableFuture.supplyAsync(
-                                I18n.withCurrentSupplier(() -> server.fail2banManager.getJailLiveState(jail)), exec));
+                                I18n.withCurrentSupplier(() -> server.fail2banManager.liveState.getJailLiveState(jail)), exec));
                         }
                         for (var f : futures) {
                             Fail2banManager.JailLiveState s = f.get(20, java.util.concurrent.TimeUnit.SECONDS);
@@ -235,7 +235,7 @@ final class Fail2banHandlers {
                         response.put("success", false);
                         response.put("error", I18n.tr("server.badIp"));
                     } else {
-                        Fail2banManager.IpInfo info = server.fail2banManager.getIpInfo(ip);
+                        Fail2banManager.IpInfo info = server.fail2banManager.ipLookup.getIpInfo(ip);
                         response.put("success", info.found);
                         response.put("ip", info.ip);
                         response.put("country", info.country);
@@ -275,7 +275,7 @@ final class Fail2banHandlers {
                     // "the jail sees nothing", which on screen are the same zero.
                     case "verify_filter" -> {
                         String jail = json.optString("jail", "");
-                        Fail2banManager.FilterCheck c = server.fail2banManager.verifyFilter(jail);
+                        Fail2banManager.FilterCheck c = server.fail2banManager.logChecks.verifyFilter(jail);
                         response.put("success", true)
                                 .put("jail", c.jail).put("log", c.log)
                                 .put("verified", c.verified).put("hooks", c.hooks)
@@ -286,7 +286,7 @@ final class Fail2banHandlers {
                     // banned with the ones pf really blocks. "Currently banned" says that the
                     // ban command was run, not that the address is blocked.
                     case "pf_comparison" -> {
-                        Fail2banManager.PfComparison c = server.fail2banManager.compareBansWithPf();
+                        Fail2banManager.PfComparison c = server.fail2banManager.pfCheck.compareBansWithPf();
                         JSONArray jj = new JSONArray();
                         for (Fail2banManager.JailPf j : c.jails) {
                             jj.put(new JSONObject()
@@ -370,7 +370,7 @@ final class Fail2banHandlers {
                         response.put("message", result.message);
                     }
                     case "install_mail_jails" -> {
-                        Fail2banManager.InstallResult result = server.fail2banManager.installMailJails();
+                        Fail2banManager.InstallResult result = server.fail2banManager.setup.installMailJails();
                         response.put("success", result.success);
                         response.put("message", result.message);
                         if (result.configPath != null) {
@@ -399,7 +399,7 @@ final class Fail2banHandlers {
                             response.put("message", I18n.tr("server.f2b.outOfRange"));
                             break;
                         }
-                        Fail2banManager.BanAction result = server.fail2banManager.updateJailConfig(jailName, maxRetry, findTime, banTime);
+                        Fail2banManager.BanAction result = server.fail2banManager.settings.updateJailConfig(jailName, maxRetry, findTime, banTime);
                         response.put("success", result.success);
                         response.put("message", result.message);
                         server.logAudit(result.success ? "FAIL2BAN_JAIL_UPDATED" : "FAIL2BAN_JAIL_UPDATE_FAILED",
@@ -418,7 +418,7 @@ final class Fail2banHandlers {
                             break;
                         }
                         Fail2banManager.BulkJailConfigResult bulk =
-                            server.fail2banManager.updateAllJailsConfig(maxRetry, findTime, banTime);
+                            server.fail2banManager.settings.updateAllJailsConfig(maxRetry, findTime, banTime);
                         response.put("success", bulk.success);
                         response.put("success_count", bulk.successCount);
                         response.put("fail_count", bulk.failCount);
@@ -511,7 +511,7 @@ final class Fail2banHandlers {
                             response.put("message", I18n.tr("server.f2b.badJail"));
                             break;
                         }
-                        Fail2banManager.JailConfig cfg = server.fail2banManager.getJailConfig(jailName);
+                        Fail2banManager.JailConfig cfg = server.fail2banManager.settings.getJailConfig(jailName);
                         if (cfg == null || !cfg.found) {
                             response.put("success", false);
                             response.put("message", I18n.tr("server.f2b.jailNotFound"));
@@ -526,7 +526,7 @@ final class Fail2banHandlers {
                             response.put("logpath", cfg.logpath == null ? "" : cfg.logpath);
                             // List of the ignoreip entries at runtime (more reliable than from the file)
                             JSONArray ignArr = new JSONArray();
-                            for (String s : server.fail2banManager.getIgnoreIps(jailName)) ignArr.put(s);
+                            for (String s : server.fail2banManager.settings.getIgnoreIps(jailName)) ignArr.put(s);
                             response.put("ignoreip", ignArr);
                         }
                     }
@@ -538,7 +538,7 @@ final class Fail2banHandlers {
                             response.put("message", I18n.tr("server.f2b.badJail"));
                             break;
                         }
-                        Fail2banManager.BanAction r = server.fail2banManager.setJailFilter(jailName, filter);
+                        Fail2banManager.BanAction r = server.fail2banManager.settings.setJailFilter(jailName, filter);
                         response.put("success", r.success);
                         response.put("message", r.message);
                         server.logAudit(r.success ? "FAIL2BAN_FILTER_CHANGED" : "FAIL2BAN_FILTER_CHANGE_FAILED",
@@ -553,7 +553,7 @@ final class Fail2banHandlers {
                             response.put("message", I18n.tr("server.f2b.badJail"));
                             break;
                         }
-                        Fail2banManager.BanAction r = server.fail2banManager.addIgnoreIp(jailName, ip);
+                        Fail2banManager.BanAction r = server.fail2banManager.settings.addIgnoreIp(jailName, ip);
                         response.put("success", r.success);
                         response.put("message", r.message);
                         server.logAudit(r.success ? "FAIL2BAN_IGNOREIP_ADDED" : "FAIL2BAN_IGNOREIP_ADD_FAILED",
@@ -568,7 +568,7 @@ final class Fail2banHandlers {
                             response.put("message", I18n.tr("server.f2b.badJail"));
                             break;
                         }
-                        Fail2banManager.BanAction r = server.fail2banManager.removeIgnoreIp(jailName, ip);
+                        Fail2banManager.BanAction r = server.fail2banManager.settings.removeIgnoreIp(jailName, ip);
                         response.put("success", r.success);
                         response.put("message", r.message);
                         server.logAudit(r.success ? "FAIL2BAN_IGNOREIP_REMOVED" : "FAIL2BAN_IGNOREIP_REMOVE_FAILED",

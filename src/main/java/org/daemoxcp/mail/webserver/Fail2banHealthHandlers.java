@@ -82,7 +82,7 @@ final class Fail2banHealthHandlers {
                         server.logAudit("FAIL2BAN_AUTOSETUP_TRIGGERED", clientIp, "manual trigger from health page");
                     }
                     case "install_mail_jails" -> {
-                        Fail2banManager.InstallResult res = server.fail2banManager.installMailJails();
+                        Fail2banManager.InstallResult res = server.fail2banManager.setup.installMailJails();
                         response.put("success", res.success);
                         response.put("message", res.success ? res.message : (res.error != null ? res.error : I18n.tr("server.install.failed")));
                         if (res.configPath != null) response.put("config_path", res.configPath);
@@ -302,7 +302,7 @@ final class Fail2banHealthHandlers {
         Fail2banManager.LogReview review = null;
         String reviewError = null;
         try {
-            if (f2bRunning) review = server.fail2banManager.reviewWatchedLogs();
+            if (f2bRunning) review = server.fail2banManager.logChecks.reviewWatchedLogs();
         } catch (Exception e) { reviewError = ErrorText.detail("buildFail2banHealthReport", e); }
 
         boolean logOk;
@@ -417,12 +417,12 @@ final class Fail2banHealthHandlers {
                 appliedBans = false;
                 appliedBansDetail = I18n.tr("server.f2b.pf.notRunning");
             } else {
-                Fail2banManager.PfComparison cf = server.fail2banManager.compareBansWithPf();
+                Fail2banManager.PfComparison cf = server.fail2banManager.pfCheck.compareBansWithPf();
                 if (cf.totalUnmeasured() > 0) {
                     // Fail2ban not answering in time (a reload, a big log to reread) lasts a moment:
                     // a second read after a few seconds, before saying anything.
                     try { Thread.sleep(3000); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
-                    cf = server.fail2banManager.compareBansWithPf();
+                    cf = server.fail2banManager.pfCheck.compareBansWithPf();
                 }
                 int withoutRule = cf.totalWithoutRule();
                 int notApplied = cf.totalNotApplied();
@@ -1048,7 +1048,7 @@ final class Fail2banHealthHandlers {
             // "already configured and active", and the wrong path would have stayed forever.
             boolean wrongLogs = false;
             try {
-                wrongLogs = !server.fail2banManager.reviewWatchedLogs(activeJailsNow).issues.isEmpty();
+                wrongLogs = !server.fail2banManager.logChecks.reviewWatchedLogs(activeJailsNow).issues.isEmpty();
             } catch (Exception ignored) { }
 
             // And not even "the jails are there and watch the right file" is enough: recidive had the
@@ -1057,14 +1057,14 @@ final class Fail2banHealthHandlers {
             // gate looked at something easier than what matters, the fault got through.
             boolean withoutRule = false;
             try {
-                withoutRule = server.fail2banManager.compareBansWithPf().totalWithoutRule() > 0;
+                withoutRule = server.fail2banManager.pfCheck.compareBansWithPf().totalWithoutRule() > 0;
             } catch (Exception ignored) { }
 
             if (f2bInstalled && (!mailFileOk || !allActive || wrongLogs || withoutRule)) {
                 // Missing file OR runtime not aligned -> install (regenerates everything: correct
                 // paths from the auto-detect, missing log files, updated filters, reload).
                 // install_mail_jails is idempotent: safe to call even if almost everything is OK.
-                Fail2banManager.InstallResult res = server.fail2banManager.installMailJails();
+                Fail2banManager.InstallResult res = server.fail2banManager.setup.installMailJails();
                 JSONObject jres = new JSONObject().put("success", res.success)
                     .put("message", res.success ? res.message : (res.error != null ? res.error : I18n.tr("server.operationFailed")));
                 steps.put(server.buildStep("install_mail_jails",
@@ -1287,7 +1287,7 @@ final class Fail2banHealthHandlers {
         String logpath = switch (jailName) {
             case "dovecot", "postfix-auth" -> "/var/log/maillog";
             case "roundcube-auth" -> {
-                String detected = server.fail2banManager.getRoundcubeUserloginsPath();
+                String detected = server.fail2banManager.setup.getRoundcubeUserloginsPath();
                 yield detected != null ? detected : "/usr/local/www/roundcube/logs/userlogins";
             }
             case "rspamd" -> "/var/log/rspamd/rspamd.log";
@@ -1347,7 +1347,7 @@ final class Fail2banHealthHandlers {
 
     private JSONObject reloadFail2banAction() {
         // Prereq: Roundcube log file (if missing, the roundcube-auth jail makes the whole reload fail)
-        try { server.fail2banManager.ensureRoundcubeLoggingEnabled(); } catch (Exception ignored) {}
+        try { server.fail2banManager.setup.ensureRoundcubeLoggingEnabled(); } catch (Exception ignored) {}
         var r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(15),
             "/usr/local/bin/fail2ban-client", "reload");
         return shellResultToJson(r, "Fail2ban reload OK", "Reload");
