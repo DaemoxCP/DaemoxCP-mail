@@ -186,12 +186,6 @@ public final class DnsRules {
         return n;
     }
 
-    /** The mechanism is there as a real term, not as a piece of another word. */
-    public static boolean hasMechanism(String spf, String name) {
-        for (String t : terms(spf)) if (mechanismName(t).equals(name)) return true;
-        return false;
-    }
-
     /** How the record ends: "-all", "~all", "?all", "+all" or null if it does not end. */
     public static String closing(String spf) {
         String found = null;
@@ -239,14 +233,98 @@ public final class DnsRules {
         return v;
     }
 
-    /** The SPF authorizes that IP with an explicit ip4 (prefixes included). */
+    /**
+     * The mechanisms an SPF lets a sender pass with, in the order a receiver reads them: the ones without a qualifier
+     * or with "+", up to the first "all" (RFC 7208 section 4.6.2: the first mechanism that matches decides, and "all"
+     * matches everything, so what follows it is never read). Modifiers (redirect=, exp=) are not mechanisms. Until
+     * 15/12/2026 any term counted wherever it stood: "-ip4:" with the server's address (refused) read as an explicit
+     * authorization, and so did an "mx" written after "-all".
+     */
+    public static List<String> passing(String spf) {
+        List<String> out = new ArrayList<>();
+        for (String t : terms(spf)) {
+            String name = mechanismName(t);
+            String rest = withoutQualifier(t);
+            if (rest.length() > name.length() && rest.charAt(name.length()) == '=') continue;
+            if (name.equals("all")) break;
+            char q = t.charAt(0);
+            if (q == '-' || q == '~' || q == '?') continue;
+            out.add(t);
+        }
+        return out;
+    }
+
+    /** The SPF lets that name's mechanism pass ("mx", "a"), before its first "all". */
+    public static boolean passesWith(String spf, String name) {
+        for (String t : passing(spf)) if (mechanismName(t).equals(name)) return true;
+        return false;
+    }
+
+    /** The SPF authorizes that IP with an explicit ip4 that passes (prefixes included). */
     public static boolean authorizeIp4(String spf, String ip) {
         if (ip == null || ip.isBlank()) return false;
-        for (String t : terms(spf)) {
+        for (String t : passing(spf)) {
             if (!mechanismName(t).equals("ip4")) continue;
             if (ip4Covers(mechanismValue(t), ip)) return true;
         }
         return false;
+    }
+
+    /** The SPF authorizes that IPv6 with an explicit ip6 that passes (prefixes included). */
+    public static boolean authorizeIp6(String spf, String ip) {
+        if (ip == null || ip.isBlank()) return false;
+        for (String t : passing(spf)) {
+            if (!mechanismName(t).equals("ip6")) continue;
+            if (ip6Covers(mechanismValue(t), ip)) return true;
+        }
+        return false;
+    }
+
+    /** The SPF authorizes that address, IPv4 or IPv6, with an explicit ip4 or ip6 that passes. */
+    public static boolean authorizes(String spf, String ip) {
+        return ip != null && ip.contains(":") ? authorizeIp6(spf, ip) : authorizeIp4(spf, ip);
+    }
+
+    /** An ip6 mechanism's value ("2001:db8::/32", or one address) covers that IPv6. */
+    public static boolean ip6Covers(String spec, String ip) {
+        if (spec == null || ip == null) return false;
+        String network = spec.trim();
+        int bits = 128;
+        int s = network.indexOf('/');
+        if (s >= 0) {
+            try {
+                bits = Integer.parseInt(network.substring(s + 1).trim());
+            } catch (NumberFormatException e) {
+                return false;
+            }
+            network = network.substring(0, s);
+        }
+        if (bits < 0 || bits > 128 || !network.contains(":") || !ip.contains(":")) return false;
+        byte[] n, a;
+        try {
+            n = java.net.InetAddress.ofLiteral(network).getAddress();
+            a = java.net.InetAddress.ofLiteral(ip.trim()).getAddress();
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        if (n.length != 16 || a.length != 16) return false;
+        for (int i = 0; i < bits; i++) {
+            int mask = 0x80 >> (i % 8);
+            if ((n[i / 8] & mask) != (a[i / 8] & mask)) return false;
+        }
+        return true;
+    }
+
+    /**
+     * The addresses an SPF leaves without authorization, among the ones given (the server's sending addresses): those
+     * no passing ip4 or ip6 covers. A passing "mx" or "a" covers them all, as long as those names point here (the MX,
+     * A and AAAA checks say whether they do), so then nothing is left out. An "include" is not judged here.
+     */
+    public static List<String> spfLeavesOut(SpfOutcome e, List<String> addresses) {
+        List<String> out = new ArrayList<>();
+        if (e == null || e.record == null || e.viaMx || e.viaA) return out;
+        for (String ip : addresses) if (!authorizes(e.record, ip)) out.add(ip);
+        return out;
     }
 
     public static class SpfOutcome {
@@ -254,13 +332,13 @@ public final class DnsRules {
         public boolean valid;
         public String record;
         public String problem;
-        public boolean explicitAuthorization, viaMx, viaA;
+        public boolean viaMx, viaA;
         public int directLookups, include;
         public String closing;
         public final List<String> warnings = new ArrayList<>();
     }
 
-    public static SpfOutcome analyzeSpf(List<String> recordTxt, String ipServer) {
+    public static SpfOutcome analyzeSpf(List<String> recordTxt) {
         SpfOutcome e = new SpfOutcome();
         List<String> spf = onlySpf(recordTxt);
         e.howMany = spf.size();
@@ -279,9 +357,8 @@ public final class DnsRules {
 
         e.valid = true;
         e.record = spf.get(0);
-        e.explicitAuthorization = authorizeIp4(e.record, ipServer);
-        e.viaMx = hasMechanism(e.record, "mx");
-        e.viaA = hasMechanism(e.record, "a");
+        e.viaMx = passesWith(e.record, "mx");
+        e.viaA = passesWith(e.record, "a");
         e.directLookups = directDnsLookups(e.record);
         e.include = includeCount(e.record);
         e.closing = closing(e.record);

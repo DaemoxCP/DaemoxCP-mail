@@ -132,10 +132,17 @@ public class AutoDns {
 
         if (!pertinent.isEmpty()) {
             if (spf) {
-                DnsRules.SpfOutcome e = DnsRules.analyzeSpf(contents, serverIp());
+                // The addresses mail leaves from, the IPv6 too when mail leaves over IPv6: until 15/12/2026 only the
+                // IPv4 was looked at, and an "ip4:" SPF raised no warning while the mail leaving over IPv6 failed it.
+                org.daemoxcp.mail.system.IpFamily.Family family = org.daemoxcp.mail.system.IpFamily.effective();
+                String ip4 = serverIp();
+                java.util.List<String> sending = DnsRecordsGenerator.sendingAddresses(ip4,
+                        family.sends6() ? serverIpv6() : "", family);
+                DnsRules.SpfOutcome e = DnsRules.analyzeSpf(contents);
                 for (String x : e.warnings) warnings.put(x);
-                if (e.valid && !e.explicitAuthorization && !e.viaMx && !e.viaA && e.include == 0)
-                    warnings.put(I18n.tr("server.adns.spfNotAuth", java.util.Map.of("ip", String.valueOf(serverIp()))));
+                java.util.List<String> leftOut = DnsRules.spfLeavesOut(e, sending);
+                if (e.valid && e.include == 0 && !leftOut.isEmpty())
+                    warnings.put(I18n.tr("server.adns.spfNotAuth", java.util.Map.of("ip", String.join(", ", leftOut))));
             } else {
                 DnsRules.DmarcOutcome e = DnsRules.analyzeDmarc(contents, d.domain);
                 if (e.valid) o.put("currentPolicy", e.policy == null ? "none" : e.policy);
