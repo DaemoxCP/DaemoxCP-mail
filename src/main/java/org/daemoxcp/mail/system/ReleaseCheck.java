@@ -310,7 +310,8 @@ public final class ReleaseCheck {
                 JSONObject n = r.optJSONObject("newest");
                 if (n != null) LOGGER.info("[ReleaseCheck] A newer version is published on GitHub: " + n.optString("version"));
             }
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
+            // What leaves a periodic task stops all its later runs, without a word (ScheduledExecutorService): an Error too
             LOGGER.warning("[ReleaseCheck] Check failed: " + e.getClass().getSimpleName());
         }
     }

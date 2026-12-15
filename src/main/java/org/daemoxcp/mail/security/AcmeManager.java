@@ -173,8 +173,9 @@ public class AcmeManager {
             try {
                 LOGGER.info("[ACME] Daily certificate check...");
                 daily();
-            } catch (Exception e) {
-                LOGGER.warning("[ACME] Auto-renewal check failed: " + e.getMessage());
+            } catch (Throwable e) {
+                // What leaves a periodic task stops all its later runs, without a word (ScheduledExecutorService): an Error too
+                LOGGER.warning("[ACME] Auto-renewal check failed: " + e);
             }
         }, 24, 24, TimeUnit.HOURS);
         LOGGER.info("[ACME] Auto-renewal scheduler started (checks at startup + daily)");

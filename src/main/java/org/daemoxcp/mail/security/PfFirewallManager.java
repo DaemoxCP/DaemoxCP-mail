@@ -192,8 +192,9 @@ public class PfFirewallManager {
                 }
                 LOGGER.info("Auto-sync completed: " + done + " countries updated");
             }
-        } catch (Exception e) {
-            LOGGER.warning("Auto-sync tick failed: " + e.getMessage());
+        } catch (Throwable e) {
+            // What leaves a periodic task stops all its later runs, without a word (ScheduledExecutorService): an Error too
+            LOGGER.warning("Auto-sync tick failed: " + e);
         }
     }
 
