@@ -2789,6 +2789,8 @@
   "server.dnsg.dmarcPresent": "DMARC present.",
   "server.dnsg.dmarcQuarantine": "OK: p=quarantine, whoever does not authenticate ends up in quarantine.",
   "server.dnsg.dmarcReject": "OK: p=reject, whoever does not authenticate is rejected.",
+  "server.dnsg.dnsNotAsked": "The DNS could not be asked from this server (dig: {m}): nothing is known about this record yet, and it does not mean the record is missing. Try again in a few minutes.",
+  "server.dnsg.dnsTimedOut": "The DNS did not answer within {s} seconds: nothing is known about this record yet, and it does not mean the record is missing. Try again in a few minutes.",
   "server.dnsg.fcrdnsBad": "FCrDNS NOT valid: PTR {ptr} points to {ip} but {ptr} resolves to '{fwd}'. The forward A record must match the PTR.",
   "server.dnsg.found": "Record found",
   "server.dnsg.idByPanel": "the panel generates it when it publishes the record",

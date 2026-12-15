@@ -763,17 +763,11 @@ public class MtaStsSetup {
         return outside;
     }
 
-    private static boolean certificateCovers(String name) {
+    static boolean certificateCovers(String name) {
         try {
             Path cert = Path.of("/usr/local/etc/ssl/mail/fullchain.pem");
             if (!Files.isReadable(cert)) return false;
-            ProcessBuilder pb = new ProcessBuilder("openssl", "x509", "-in", cert.toString(),
-                    "-noout", "-text");
-            Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes());
-            p.waitFor();
+            String out = Shell.run(Shell.SERVICE_LIMIT, "openssl", "x509", "-in", cert.toString(), "-noout", "-text").output();
             // A single implementation of reading the names, shared with AcmeManager:
             // two separate readings end up diverging, and one of the two goes wrong silently.
             for (String n : AcmeManager.namesFromSubjectAltName(out))
@@ -915,18 +909,10 @@ public class MtaStsSetup {
     }
 
 
-    private static boolean resolves(String name) {
-        try {
-            ProcessBuilder pb = new ProcessBuilder("dig", "+short", name);
-            Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes()).trim();
-            p.waitFor();
-            return !out.isEmpty();
-        } catch (Exception e) {
-            return false;
-        }
+    /** The name answers in DNS; false also when the DNS could not be asked (see Shell.digAnswers). */
+    static boolean resolves(String name) {
+        java.util.List<String> answers = Shell.digAnswers(Shell.run(Shell.DIG_LIMIT, "dig", "+short", "+time=5", "+tries=2", name));
+        return answers != null && !answers.isEmpty();
     }
 
     /**
@@ -938,12 +924,12 @@ public class MtaStsSetup {
      * case (the only dangerous one, because it is a public declaration already out there)
      * disappeared. Three different answers want three different values.
      *
-     * NON_CHIESTO means "I don't know": dig that does not start, a DNS that does not answer, or a
+     * NOT_ASKED means "I don't know": dig that does not start, a DNS that does not answer, or a
      * DNS that answers with an error (SERVFAIL, REFUSED) instead of with the content of the name.
      *
-     * TROPPI means more than one v=STSv1 record on the same name: for senders it is like having
+     * TOO_MANY means more than one v=STSv1 record on the same name: for senders it is like having
      * none (RFC 8461 Section 3.1, see DnsRules.onlyMtaSts). Before, the first one was read and the
-     * answer was PRESENTE, and the step could appear done on an MTA-STS nobody uses.
+     * answer was PRESENT, and the step could appear done on an MTA-STS nobody uses.
      *
      * It is public because the DNS page needs the same reading: two readings of the same record
      * are two readings that one day answer differently.
@@ -953,14 +939,14 @@ public class MtaStsSetup {
     public static final class TxtReading {
         public final TxtOutcome outcome;
         /**
-         * With PRESENTE, the record. Otherwise empty, even with TROPPI: there, "the" record does not
+         * With PRESENT, the record. Otherwise empty, even with TOO_MANY: there, "the" record does not
          * exist.
          */
         public final String content;
-        /** All the v=STSv1 records found: one with PRESENTE, more than one with TROPPI. */
+        /** All the v=STSv1 records found: one with PRESENT, more than one with TOO_MANY. */
         public final List<String> values;
         /**
-         * With NON_CHIESTO, the reason: "the DNS answers SERVFAIL" and "no DNS answers"
+         * With NOT_ASKED, the reason: "the DNS answers SERVFAIL" and "no DNS answers"
          * lead to looking for the fault in different places.
          */
         public final String reason;
@@ -985,22 +971,20 @@ public class MtaStsSetup {
     }
 
     public static TxtReading readTxt(String domain) {
-        try {
-            // Without +short: the status of the answer is needed. With +short a SERVFAIL (a broken
-            // zone, a DNSSEC that does not validate) exits with 0 and prints nothing, exactly like a
-            // name without records: the plan read "absent" and offered to publish a record that
-            // might already be there.
-            ProcessBuilder pb = new ProcessBuilder("dig", "+noall", "+comments", "+answer",
-                    "TXT", "_mta-sts." + domain);
-            Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes());
-            return parseTxt(p.waitFor(), out);
-        } catch (Exception e) {
-            // dig missing or not starting: I asked nobody anything.
-            return unknown(I18n.tr("server.sts.digNoStart"));
-        }
+        // Without +short: the status of the answer is needed. With +short a SERVFAIL (a broken
+        // zone, a DNSSEC that does not validate) exits with 0 and prints nothing, exactly like a
+        // name without records: the plan read "absent" and offered to publish a record that
+        // might already be there.
+        return fromDig(Shell.run(Shell.DIG_LIMIT, "dig", "+time=5", "+tries=2", "+noall", "+comments", "+answer",
+                "TXT", "_mta-sts." + domain));
+    }
+
+    /** The reading of a dig run that may not have asked anybody: dig missing, or out of time. */
+    static TxtReading fromDig(Shell.Result r) {
+        // dig missing or not starting: I asked nobody anything
+        if (r.exitCode() == -2) return unknown(I18n.tr("server.sts.digNoStart"));
+        // Out of time: no server answered, as dig's own exit 9 says
+        return parseTxt(r.timedOut() ? 9 : r.exitCode(), r.output());
     }
 
     // ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 55131"
@@ -1016,11 +1000,11 @@ public class MtaStsSetup {
      * tests use it too, and they are in another package.
      *
      * The status of the answer decides before the content:
-     *   NOERROR  -> the name exists: its v=STSv1 records are counted. None is ASSENTE, one
-     *               is PRESENTE, more than one is TROPPI;
-     *   NXDOMAIN -> the name does not exist: ASSENTE;
+     *   NOERROR  -> the name exists: its v=STSv1 records are counted. None is ABSENT, one
+     *               is PRESENT, more than one is TOO_MANY;
+     *   NXDOMAIN -> the name does not exist: ABSENT;
      *   another status (SERVFAIL, REFUSED...) or none -> the DNS did not say what is there:
-     *   NON_CHIESTO.
+     *   NOT_ASKED.
      */
     public static TxtReading parseTxt(int digOutput, String printed) {
         // dig returns 0 even when the name does not exist: a non-zero exit means that I
@@ -1060,15 +1044,6 @@ public class MtaStsSetup {
     }
 
     private static boolean jailActive() {
-        try {
-            ProcessBuilder pb = new ProcessBuilder("fail2ban-client", "status", WebProtection.NAME);
-            Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            p.getInputStream().readAllBytes();
-            return p.waitFor() == 0;
-        } catch (Exception e) {
-            return false;
-        }
+        return Shell.run(Shell.SERVICE_LIMIT, "fail2ban-client", "status", WebProtection.NAME).success();
     }
 }

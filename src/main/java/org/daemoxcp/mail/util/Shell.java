@@ -120,6 +120,28 @@ public final class Shell {
         return runInternal(timeout, Arrays.asList(cmd));
     }
 
+    /** The time limit of a service's reload or restart, and of the short checks around one. */
+    public static final Duration SERVICE_LIMIT = Duration.ofSeconds(120);
+
+    /** The time limit of a dig run with +time=5 +tries=2 (two tries of five seconds, and the start). */
+    public static final Duration DIG_LIMIT = Duration.ofSeconds(15);
+
+    /**
+     * The values a dig +short run answered: its lines, without the ones dig writes about itself (";; connection timed
+     * out; no servers could be reached"). Null when dig could not ask: it ended with an error, or ran out of time. Until
+     * 15/12/2026 "the name resolves" read any output that was not empty, and a DNS that did not answer, with that
+     * line, read as "it resolves".
+     */
+    public static java.util.List<String> digAnswers(Result r) {
+        if (r == null || !r.success()) return null;
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String line : r.output().split("\n")) {
+            String t = line.trim();
+            if (!t.isEmpty() && !t.startsWith(";")) out.add(t);
+        }
+        return out;
+    }
+
     /**
      * Runs a command with separate arguments, with the default timeout (30s).
      */

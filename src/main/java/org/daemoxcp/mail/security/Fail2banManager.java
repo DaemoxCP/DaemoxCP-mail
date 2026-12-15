@@ -822,23 +822,20 @@ public class Fail2banManager {
         public long logLines2;
     }
 
+    /** The time limit of a fail2ban command; tests make it shorter. */
+    java.time.Duration commandLimit = org.daemoxcp.mail.util.Shell.SERVICE_LIMIT;
+
+    /**
+     * A fail2ban command, with a time limit. Until 15/12/2026 the panel waited for it without one: a fail2ban-client
+     * that never got an answer from its server held the page's request for good. Out of time it is an error, not an
+     * empty answer: "no jail" read from nothing would be a wrong answer.
+     */
     String executeCommand(String command) throws Exception {
-        // TODO: migrate to Shell.run when touched
-        ProcessBuilder pb = new ProcessBuilder("sh", "-c", command);
-        org.daemoxcp.mail.util.Shell.applyPath(pb);
-        pb.redirectErrorStream(true);
-        Process process = pb.start();
-
-        StringBuilder output = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                output.append(line).append("\n");
-            }
-        }
-
-        process.waitFor();
-        return output.toString().trim();
+        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.runShell(commandLimit, command);
+        if (r.timedOut())
+            throw new java.io.IOException("no answer within " + commandLimit.toSeconds() + " s: " + command);
+        if (r.exitCode() == -2) throw new java.io.IOException(r.output());
+        return r.output().trim();
     }
 
     // Data classes

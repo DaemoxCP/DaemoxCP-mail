@@ -2789,6 +2789,8 @@
   "server.dnsg.dmarcPresent": "DMARC presente.",
   "server.dnsg.dmarcQuarantine": "OK: p=quarantine, chi non si autentica finisce in quarantena.",
   "server.dnsg.dmarcReject": "OK: p=reject, chi non si autentica viene rifiutato.",
+  "server.dnsg.dnsNotAsked": "Dal server non è stato possibile interrogare il DNS (dig: {m}): di questo record non si sa ancora niente, e non vuol dire che manchi. Riprova fra qualche minuto.",
+  "server.dnsg.dnsTimedOut": "Il DNS non ha risposto entro {s} secondi: di questo record non si sa ancora niente, e non vuol dire che manchi. Riprova fra qualche minuto.",
   "server.dnsg.fcrdnsBad": "FCrDNS NON valido: PTR {ptr} punta a {ip} ma {ptr} risolve a '{fwd}'. Il forward A record deve combaciare col PTR.",
   "server.dnsg.found": "Record trovato",
   "server.dnsg.idByPanel": "lo genera il pannello quando pubblica il record",
