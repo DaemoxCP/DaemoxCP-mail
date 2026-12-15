@@ -157,11 +157,15 @@ public class DkimSchedulerTest {
                 ps.setInt(1, id);
                 ps.executeUpdate();
             }
+            // The step breaks inside the activation, in rspamd's configuration (a method of DkimManager the rotation
+            // calls, so the case holds wherever the rotation's code lives)
             DkimManager breaking = new DkimManager(db) {
-                @Override public RotationActionResult activatePending(int domainId, boolean force) {
+                @Override public boolean updateRspamdConfig() {
                     throw new AssertionError("a step that breaks");
                 }
             };
+            breaking.keysDir = dir.resolve("keys");
+            breaking.rspamdConfig = dir.resolve("local.d").resolve("dkim_signing.conf");
             logged.clear();
             Throwable out = null;
             try {
