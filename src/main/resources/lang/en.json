@@ -2657,6 +2657,8 @@
   "server.clam.step.rspamdDone": "Rspamd → ClamAV already configured",
   "server.clam.step.startClamd": "Start clamd (the scanner)",
   "server.clamav.confWritten": "antivirus.conf written and Rspamd reloaded",
+  "server.clamav.confWrittenNoReload": "antivirus.conf written, but Rspamd did not reload (exit {code}): until it does, it runs with its old settings, without the antivirus.",
+  "server.cmd.timedOut": "{what} did not finish within {s} seconds: stopped.",
   "server.confirmMissing": "The confirmation is missing.",
   "server.convert.alreadyMailbox": "{a} is already a mailbox.",
   "server.convert.archiveFailed": "I couldn't set the earlier mail aside ({error}): I changed nothing.",

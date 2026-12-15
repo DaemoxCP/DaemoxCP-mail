@@ -2015,7 +2015,10 @@ an answer. Until 15/12/2026 about twenty places waited for dig, openssl or fail2
 dig's own lines when no server answered (";; no servers could be reached", exit 9) as the record's value: the DNS page
 said "Record found", MTA-STS and autoconfig "the name resolves". It reads dig's output in every case measured, asks
 192.0.2.1 for real (nobody answers there), times a fail2ban command out after 1 second, and lists every `waitFor()`
-left without a limit in the sources with its reason. Runs on the VM (part 3 needs dig).
+left without a limit in the sources with its reason. It also finds every command whose output is read to its end before
+its timed wait (a command that hangs keeps the output open, so the limit never fires; about thirty places did it until
+15/12/2026), stops a hanging command at its limit through each page's helper, and checks the timeout message and the
+antivirus page's "Rspamd did not reload". Runs on the VM (part 3 needs dig).
 
 **ConfigBackupsTest** — the backup copies the panel makes of a configuration file before changing it: the latest ten
 of each file are kept. Found walking every function of the 0.9.0 panel (18/11/2026): no copy was ever removed, and the

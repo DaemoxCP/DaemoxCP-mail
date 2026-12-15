@@ -1,17 +1,11 @@
 package org.daemoxcp.mail.security;
 
-import java.io.BufferedReader;
 import org.daemoxcp.mail.i18n.I18n;
-import java.io.IOException;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -354,30 +348,10 @@ public class PostfixAliasesManager {
 
     private CommandResult runCommand(String... cmd) {
         CommandResult r = new CommandResult();
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder(cmd);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            StringBuilder sb = new StringBuilder();
-            try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = br.readLine()) != null) sb.append(line).append('\n');
-            }
-            boolean done = p.waitFor(10, TimeUnit.SECONDS);
-            if (!done) {
-                p.destroyForcibly();
-                r.exitCode = -1;
-                r.output = sb + "\n[timeout after 10s]";
-                return r;
-            }
-            r.exitCode = p.exitValue();
-            r.output = sb.toString().trim();
-        } catch (Exception e) {
-            r.exitCode = -2;
-            r.output = "exception: " + e.getMessage();
-        }
+        // Shell.run: the output was read to its end before the wait of 10 seconds, so the limit never fired
+        org.daemoxcp.mail.util.Shell.Result run = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), cmd);
+        r.exitCode = run.exitCode();
+        r.output = run.timedOut() ? run.output() + "\n[timeout after 10s]" : run.output().trim();
         return r;
     }
 

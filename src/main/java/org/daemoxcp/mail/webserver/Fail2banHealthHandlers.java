@@ -689,18 +689,22 @@ final class Fail2banHealthHandlers {
     }
 
     private boolean isFail2banEnabledAtBoot() {
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/sysrc", "-n", "fail2ban_enable");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
-            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            return out.equalsIgnoreCase("YES");
-        } catch (Exception e) {
-            return false;
-        }
+        return run(5, "/usr/sbin/sysrc", "-n", "fail2ban_enable").output().trim().equalsIgnoreCase("YES");
+    }
+
+    /**
+     * A command of this page, with its time limit. Until 15/12/2026 every call here read the command's output to its
+     * end and only then waited with a limit: a command that hung held the page's request for good, and the limit never
+     * fired. Out of time the command is stopped, and the exit is -1.
+     */
+    private static org.daemoxcp.mail.util.Shell.Result run(int seconds, String... cmd) {
+        return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(seconds), cmd);
+    }
+
+    /** "exit=N" for a page, or that the command ran out of its time. */
+    private static String exitText(String what, org.daemoxcp.mail.util.Shell.Result r, int seconds) {
+        return r.timedOut() ? I18n.tr("server.cmd.timedOut", Map.of("what", what, "s", String.valueOf(seconds)))
+                : what + " exit=" + r.exitCode();
     }
 
     private boolean isFail2banRunning() {
@@ -714,15 +718,10 @@ final class Fail2banHealthHandlers {
     private JSONObject runInstallFail2ban() {
         JSONObject r = new JSONObject();
         try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/pkg", "install", "-y", FAIL2BAN_ORIGIN);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            boolean done = p.waitFor(180, java.util.concurrent.TimeUnit.SECONDS);
-            if (!done) { p.destroyForcibly(); r.put("success", false); r.put("message", I18n.tr("server.install.timeout")); return r; }
-            int exit = p.exitValue();
+            org.daemoxcp.mail.util.Shell.Result run = run(180, "/usr/sbin/pkg", "install", "-y", FAIL2BAN_ORIGIN);
+            String out = run.output();
+            if (run.timedOut()) { r.put("success", false); r.put("message", I18n.tr("server.install.timeout")); return r; }
+            int exit = run.exitCode();
             r.put("success", exit == 0);
             r.put("message", exit == 0 ? I18n.tr("server.f2b.installed") : "pkg install exit=" + exit);
             r.put("output", out.length() > 4000 ? out.substring(out.length() - 4000) : out);
@@ -737,16 +736,10 @@ final class Fail2banHealthHandlers {
     private JSONObject enableFail2banAtBoot() {
         JSONObject r = new JSONObject();
         try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/sysrc", "fail2ban_enable=YES");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-            r.put("success", p.exitValue() == 0);
-            r.put("message", p.exitValue() == 0 ? I18n.tr("server.bootEnabled") : "sysrc exit=" + p.exitValue());
-            r.put("output", out);
+            org.daemoxcp.mail.util.Shell.Result run = run(10, "/usr/sbin/sysrc", "fail2ban_enable=YES");
+            r.put("success", run.success());
+            r.put("message", run.success() ? I18n.tr("server.bootEnabled") : exitText("sysrc", run, 10));
+            r.put("output", run.output());
             return r;
         } catch (Exception e) {
             r.put("success", false);
@@ -781,17 +774,11 @@ final class Fail2banHealthHandlers {
                 r.put("message", I18n.tr("server.pf.alreadyLoaded"));
                 return r;
             }
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/sbin/kldload", "pf");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-            boolean ok = p.exitValue() == 0 && isPfModuleLoaded();
+            org.daemoxcp.mail.util.Shell.Result run = run(10, "/sbin/kldload", "pf");
+            boolean ok = run.success() && isPfModuleLoaded();
             r.put("success", ok);
-            r.put("message", ok ? I18n.tr("server.pf.loaded") : I18n.tr("server.pf.loadFailed", Map.of("exit", p.exitValue())));
-            r.put("output", out);
+            r.put("message", ok ? I18n.tr("server.pf.loaded") : I18n.tr("server.pf.loadFailed", Map.of("exit", run.exitCode())));
+            r.put("output", run.timedOut() ? exitText("kldload", run, 10) : run.output());
 
             // Persistence: add pf_load=YES to /boot/loader.conf if missing
             if (ok) {
@@ -816,16 +803,7 @@ final class Fail2banHealthHandlers {
     }
 
     private boolean isPfEnabledAtBoot() {
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/sysrc", "-n", "pf_enable");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
-            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            return out.equalsIgnoreCase("YES");
-        } catch (Exception e) { return false; }
+        return run(5, "/usr/sbin/sysrc", "-n", "pf_enable").output().trim().equalsIgnoreCase("YES");
     }
 
     /** pf on. The implementation lives in Fail2banAutoSetup, a single one for the whole panel. */
@@ -846,14 +824,9 @@ final class Fail2banHealthHandlers {
 
             // PRE-FLIGHT 2: pfctl -nf checks the syntax without loading the rules.
             // If the syntax is invalid, we do not start the service.
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder testPb = new ProcessBuilder("/sbin/pfctl", "-nf", "/etc/pf.conf");
-            org.daemoxcp.mail.util.Shell.applyPath(testPb);
-            testPb.redirectErrorStream(true);
-            Process tp = testPb.start();
-            String testOut = new String(tp.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            tp.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-            if (tp.exitValue() != 0) {
+            org.daemoxcp.mail.util.Shell.Result test = run(10, "/sbin/pfctl", "-nf", "/etc/pf.conf");
+            String testOut = test.timedOut() ? exitText("pfctl -nf", test, 10) : test.output();
+            if (!test.success()) {
                 r.put("success", false);
                 r.put("message", I18n.tr("server.pf.startBadSyntax", Map.of("errors", testOut.trim())));
                 r.put("output", testOut);
@@ -861,21 +834,16 @@ final class Fail2banHealthHandlers {
             }
 
             // OK -- start
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/service", "pf", "start");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            p.waitFor(15, java.util.concurrent.TimeUnit.SECONDS);
-            boolean ok = p.exitValue() == 0;
+            org.daemoxcp.mail.util.Shell.Result start = run(15, "/usr/sbin/service", "pf", "start");
+            String out = start.timedOut() ? exitText("service pf start", start, 15) : start.output();
+            boolean ok = start.success();
             // Check that it is now really in the "Enabled" state
             if (ok && !isPfRunning()) {
                 ok = false;
                 out += "\n\n" + I18n.tr("server.pf.stillDisabled");
             }
             r.put("success", ok);
-            r.put("message", ok ? I18n.tr("server.pf.started") : I18n.tr("server.pf.startFailed", Map.of("exit", p.exitValue())));
+            r.put("message", ok ? I18n.tr("server.pf.started") : I18n.tr("server.pf.startFailed", Map.of("exit", start.exitCode())));
             r.put("output", out);
             return r;
         } catch (Exception e) {
@@ -888,16 +856,10 @@ final class Fail2banHealthHandlers {
     private JSONObject enablePfAtBoot() {
         JSONObject r = new JSONObject();
         try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/sysrc", "pf_enable=YES");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-            r.put("success", p.exitValue() == 0);
-            r.put("message", p.exitValue() == 0 ? I18n.tr("server.pf.bootEnabled") : "sysrc exit=" + p.exitValue());
-            r.put("output", out);
+            org.daemoxcp.mail.util.Shell.Result run = run(10, "/usr/sbin/sysrc", "pf_enable=YES");
+            r.put("success", run.success());
+            r.put("message", run.success() ? I18n.tr("server.pf.bootEnabled") : exitText("sysrc", run, 10));
+            r.put("output", run.output());
             return r;
         } catch (Exception e) {
             r.put("success", false);
@@ -934,14 +896,9 @@ final class Fail2banHealthHandlers {
             // we first write to a temp file, validate, then copy.
             java.nio.file.Path tmp = java.nio.file.Files.createTempFile("pf-conf-", ".tmp");
             java.nio.file.Files.writeString(tmp, content, java.nio.charset.StandardCharsets.UTF_8);
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder testPb = new ProcessBuilder("/sbin/pfctl", "-nf", tmp.toString());
-            org.daemoxcp.mail.util.Shell.applyPath(testPb);
-            testPb.redirectErrorStream(true);
-            Process tp = testPb.start();
-            String testOut = new String(tp.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            tp.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-            if (tp.exitValue() != 0) {
+            org.daemoxcp.mail.util.Shell.Result test = run(10, "/sbin/pfctl", "-nf", tmp.toString());
+            String testOut = test.timedOut() ? exitText("pfctl -nf", test, 10) : test.output();
+            if (!test.success()) {
                 java.nio.file.Files.deleteIfExists(tmp);
                 r.put("success", false);
                 r.put("message", I18n.tr("server.pf.badSyntax", Map.of("output", testOut)));
@@ -1017,17 +974,9 @@ final class Fail2banHealthHandlers {
             // Runtime check: all 4 jails active?
             java.util.Set<String> activeJailsNow = new java.util.HashSet<>();
             if (isFail2banRunning()) {
-                try {
-                    // TODO: migrate to Shell.run when touched
-                    ProcessBuilder pb = new ProcessBuilder("/usr/local/bin/fail2ban-client", "status");
-                    org.daemoxcp.mail.util.Shell.applyPath(pb);
-                    pb.redirectErrorStream(true);
-                    Process p = pb.start();
-                    String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                    p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("Jail list:\\s*(.*)").matcher(out);
-                    if (m.find()) for (String n : m.group(1).split(",")) activeJailsNow.add(n.trim());
-                } catch (Exception ignored) {}
+                String out = run(5, "/usr/local/bin/fail2ban-client", "status").output();
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("Jail list:\\s*(.*)").matcher(out);
+                if (m.find()) for (String n : m.group(1).split(",")) activeJailsNow.add(n.trim());
             }
             boolean allActive = activeJailsNow.contains("dovecot") && activeJailsNow.contains("postfix-auth");
 
@@ -1213,14 +1162,9 @@ final class Fail2banHealthHandlers {
                 java.nio.charset.StandardCharsets.UTF_8);
 
             // Syntax test before reloading
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder testPb = new ProcessBuilder("/sbin/pfctl", "-nf", "/etc/pf.conf");
-            org.daemoxcp.mail.util.Shell.applyPath(testPb);
-            testPb.redirectErrorStream(true);
-            Process tp = testPb.start();
-            String testOut = new String(tp.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            tp.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-            if (tp.exitValue() != 0) {
+            org.daemoxcp.mail.util.Shell.Result test = run(10, "/sbin/pfctl", "-nf", "/etc/pf.conf");
+            String testOut = test.timedOut() ? exitText("pfctl -nf", test, 10) : test.output();
+            if (!test.success()) {
                 // Rollback
                 java.nio.file.Files.copy(java.nio.file.Paths.get(bakPath), pfConfPath,
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING);
@@ -1232,20 +1176,14 @@ final class Fail2banHealthHandlers {
             // loaded at the next start)
             String loadOut = "";
             if (isPfRunning()) {
-                // TODO: migrate to Shell.run when touched
-                ProcessBuilder loadPb = new ProcessBuilder("/sbin/pfctl", "-f", "/etc/pf.conf");
-                org.daemoxcp.mail.util.Shell.applyPath(loadPb);
-                loadPb.redirectErrorStream(true);
-                Process lp = loadPb.start();
-                loadOut = new String(lp.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                lp.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-                if (lp.exitValue() != 0) {
+                org.daemoxcp.mail.util.Shell.Result load = run(10, "/sbin/pfctl", "-f", "/etc/pf.conf");
+                loadOut = load.timedOut() ? exitText("pfctl -f", load, 10) : load.output();
+                if (!load.success()) {
                     // Rollback if the load fails at runtime (the config was valid but the reload is refused?)
                     java.nio.file.Files.copy(java.nio.file.Paths.get(bakPath), pfConfPath,
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                     // Re-load the backup version
-                    // TODO: migrate to Shell.run when touched
-                    new ProcessBuilder("/sbin/pfctl", "-f", "/etc/pf.conf").redirectErrorStream(true).start().waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
+                    run(10, "/sbin/pfctl", "-f", "/etc/pf.conf");
                     r.put("success", false);
                     r.put("message", I18n.tr("server.f2bfix.anchorReloadFailed", Map.of("output", loadOut)));
                     return r;

@@ -16,6 +16,20 @@ import org.json.JSONObject;
  */
 final class ClamavHandlers {
 
+    /**
+     * A command of this page, with its time limit. Until 15/12/2026 every call here read the command's output to its
+     * end and only then waited with a limit: a command that hung held the page's request for good, and the limit never
+     * fired. Out of time the command is stopped (timedOut, exit -1).
+     */
+    private static org.daemoxcp.mail.util.Shell.Result run(int seconds, String... cmd) {
+        return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(seconds), cmd);
+    }
+
+    /** ClamAV's package is installed. 30 seconds: pkg waits for another pkg that holds its database. */
+    static boolean clamavInstalled() {
+        return run(30, "/usr/sbin/pkg", "info", "-e", "clamav").success();
+    }
+
     private final SSLMailServer server;
 
     ClamavHandlers(SSLMailServer server) {
@@ -113,15 +127,7 @@ final class ClamavHandlers {
 
         // 1. ClamAV installed
         boolean installed;
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/pkg", "info", "-e", "clamav");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            installed = p.exitValue() == 0;
-        } catch (Exception e) { installed = false; }
+        installed = clamavInstalled();
         checks.put(server.makeCheck("clamav-installed", I18n.tr("server.clam.checkInstalled"), installed,
             installed ? I18n.tr("server.clam.pkgPresent") : I18n.tr("server.clam.pkgMissing"),
             installed ? null : I18n.tr("server.clam.impactInstalled"),
@@ -173,22 +179,14 @@ final class ClamavHandlers {
         } catch (Exception ignored) {}
         // Fallback: if clamd answers clamdscan, the DB is there even if we do not recognise its files
         if (!dbPresent) {
-            try {
-                // TODO: migrate to Shell.run when touched
-                ProcessBuilder pb = new ProcessBuilder("/usr/local/bin/clamdscan", "--version");
-                org.daemoxcp.mail.util.Shell.applyPath(pb);
-                pb.redirectErrorStream(true);
-                Process p = pb.start();
-                String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-                // clamdscan --version returns info on clamd including the database version
-                // e.g.: "ClamAV 1.5.1/27582/Wed May 14 ..."
-                if (out.contains("/") && out.matches("(?s).*\\d+/.*")) {
-                    dbPresent = true;
-                    // estimated age 0 because clamd answers correctly
-                    if (dbAgeDays < 0) dbAgeDays = 0;
-                }
-            } catch (Exception ignored) {}
+            String out = run(5, "/usr/local/bin/clamdscan", "--version").output();
+            // clamdscan --version returns info on clamd including the database version
+            // e.g.: "ClamAV 1.5.1/27582/Wed May 14 ..."
+            if (out.contains("/") && out.matches("(?s).*\\d+/.*")) {
+                dbPresent = true;
+                // estimated age 0 because clamd answers correctly
+                if (dbAgeDays < 0) dbAgeDays = 0;
+            }
         }
         String dbStatus = dbPresent
             ? I18n.tr("server.clam.dbFound", Map.of("days", dbAgeDays))
@@ -354,16 +352,11 @@ final class ClamavHandlers {
     private JSONObject runInstallClamav() {
         JSONObject r = new JSONObject();
         try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/pkg", "install", "-y", "clamav");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            boolean done = p.waitFor(300, java.util.concurrent.TimeUnit.SECONDS);
-            if (!done) { p.destroyForcibly(); r.put("success", false); r.put("message", I18n.tr("server.install.timeout5")); return r; }
-            r.put("success", p.exitValue() == 0);
-            r.put("message", p.exitValue() == 0 ? I18n.tr("server.clam.installed") : "pkg install exit=" + p.exitValue());
+            org.daemoxcp.mail.util.Shell.Result run = run(300, "/usr/sbin/pkg", "install", "-y", "clamav");
+            String out = run.output();
+            if (run.timedOut()) { r.put("success", false); r.put("message", I18n.tr("server.install.timeout5")); return r; }
+            r.put("success", run.success());
+            r.put("message", run.success() ? I18n.tr("server.clam.installed") : "pkg install exit=" + run.exitCode());
             r.put("output", out.length() > 4000 ? out.substring(out.length() - 4000) : out);
         } catch (Exception e) {
             r.put("success", false);
@@ -375,16 +368,11 @@ final class ClamavHandlers {
     private JSONObject runFreshclam() {
         JSONObject r = new JSONObject();
         try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/local/bin/freshclam", "--foreground", "--stdout");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            boolean done = p.waitFor(600, java.util.concurrent.TimeUnit.SECONDS); // 10 min
-            if (!done) { p.destroyForcibly(); r.put("success", false); r.put("message", I18n.tr("server.clam.timeout")); return r; }
-            r.put("success", p.exitValue() == 0);
-            r.put("message", p.exitValue() == 0 ? I18n.tr("server.clam.dbUpdated") : I18n.tr("server.clam.exit", Map.of("code", String.valueOf(p.exitValue()))));
+            org.daemoxcp.mail.util.Shell.Result run = run(600, "/usr/local/bin/freshclam", "--foreground", "--stdout"); // 10 min
+            String out = run.output();
+            if (run.timedOut()) { r.put("success", false); r.put("message", I18n.tr("server.clam.timeout")); return r; }
+            r.put("success", run.success());
+            r.put("message", run.success() ? I18n.tr("server.clam.dbUpdated") : I18n.tr("server.clam.exit", Map.of("code", String.valueOf(run.exitCode()))));
             r.put("output", out.length() > 4000 ? out.substring(out.length() - 4000) : out);
         } catch (Exception e) {
             r.put("success", false);
@@ -418,15 +406,10 @@ final class ClamavHandlers {
             } catch (Exception ignored) {}
 
             // Run clamdscan
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/local/bin/clamdscan", "--no-summary", tmp.toString());
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            boolean done = p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS);
-            if (!done) { p.destroyForcibly(); r.put("success", false); r.put("message", I18n.tr("server.clam.scanTimeout")); return r; }
-            int exit = p.exitValue();
+            org.daemoxcp.mail.util.Shell.Result scan = run(30, "/usr/local/bin/clamdscan", "--no-summary", tmp.toString());
+            String out = scan.output();
+            if (scan.timedOut()) { r.put("success", false); r.put("message", I18n.tr("server.clam.scanTimeout")); return r; }
+            int exit = scan.exitCode();
 
             // Interpreting the clamdscan exit code:
             //   0 = no virus
@@ -485,17 +468,12 @@ final class ClamavHandlers {
                 org.daemoxcp.mail.system.ConfigBackups.copy(conf);
             }
             java.nio.file.Files.writeString(conf, content, java.nio.charset.StandardCharsets.UTF_8);
-            // Reload rspamd
-            try {
-                // TODO: migrate to Shell.run when touched
-                ProcessBuilder pb = new ProcessBuilder("/usr/sbin/service", "rspamd", "reload");
-                org.daemoxcp.mail.util.Shell.applyPath(pb);
-                pb.redirectErrorStream(true);
-                Process p = pb.start();
-                p.waitFor(15, java.util.concurrent.TimeUnit.SECONDS);
-            } catch (Exception ignored) {}
+            // Reload rspamd. The page said "rspamd reloaded" also when the reload failed: until rspamd reloads, it runs
+            // with its old settings, without the antivirus
+            org.daemoxcp.mail.util.Shell.Result reload = run(120, "/usr/sbin/service", "rspamd", "reload");
             r.put("success", true);
-            r.put("message", I18n.tr("server.clamav.confWritten"));
+            r.put("message", reload.success() ? I18n.tr("server.clamav.confWritten")
+                    : I18n.tr("server.clamav.confWrittenNoReload", Map.of("code", String.valueOf(reload.exitCode()))));
         } catch (Exception e) {
             r.put("success", false);
             r.put("message", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("ensureRspamdAntivirusConfig", e))));
@@ -511,15 +489,7 @@ final class ClamavHandlers {
 
         // 1. Install
         boolean installed;
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/pkg", "info", "-e", "clamav");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            installed = p.exitValue() == 0;
-        } catch (Exception e) { installed = false; }
+        installed = clamavInstalled();
         if (!installed) {
             JSONObject res = installClamav();
             steps.put(server.buildStep("install_clamav", I18n.tr("server.clam.step.install"), res));

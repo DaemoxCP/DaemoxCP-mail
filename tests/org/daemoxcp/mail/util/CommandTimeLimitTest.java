@@ -59,6 +59,11 @@ public class CommandTimeLimitTest {
         {"SystemHandlers.java", "p.waitFor();", "date"},
     };
 
+    /** Output read inline before a timed wait, each with its reason: file, a piece of the process's line, why. */
+    static final String[][] READ_ALLOWED = {
+        {"MailLogStats.java", "\"/usr/bin/bzcat\"", "bzcat of a local file, read up to a size: closing the stream stops it"},
+    };
+
     public static void main(String[] args) throws Exception {
         System.out.println("== 1. dig's answer, read ==");
         check("an answer: its lines", List.of("192.0.2.10", "192.0.2.11")
@@ -258,6 +263,75 @@ public class CommandTimeLimitTest {
                         && !settings.contains(".contains(hostname.toLowerCase())")
                         && webmail.contains("containsAddress(String.join(\" \", dnsResult), serverIp)")
                         && webmail.contains("containsAddress(String.join(\" \", aResult), serverIp)"));
+
+        System.out.println("\n== 7. No output read to its end before a timed wait ==");
+        // Read first, then waitFor(N): a command that hangs keeps its output open, the read never ends, and the
+        // limit never fires. Until 15/12/2026 about thirty places did it: the fail2ban, ClamAV and unbound pages,
+        // the services page's start and stop, the blacklists, the Postfix aliases, the permanent bans.
+        List<String> readFirst = new ArrayList<>();
+        Map<String, Integer> readUsed = new LinkedHashMap<>();
+        for (String[] a : READ_ALLOWED) readUsed.put(a[0] + " " + a[1], 0);
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            for (Path p : files.filter(x -> x.toString().endsWith(".java")).sorted().toList()) {
+                if (p.getFileName().toString().equals("Shell.java")) continue;
+                String[] lines = Files.readString(p).split("\n", -1);
+                for (int i = 0; i < lines.length; i++) {
+                    String start = lines[i].replaceAll("//.*", "");
+                    if (!start.contains("new ProcessBuilder(") && !start.contains("getRuntime().exec(")) continue;
+                    boolean read = false, parallel = false, flagged = false;
+                    for (int j = i; j < Math.min(lines.length, i + 40); j++) {
+                        String l = lines[j].replaceAll("//.*", "");
+                        if (l.contains("CompletableFuture") || l.contains("FutureTask") || l.contains("Thread.ofVirtual")
+                                || l.contains("new Thread(")) parallel = true;
+                        if (l.contains("readAllBytes()") || l.contains("readLine()")) read = true;
+                        if (l.matches(".*\\.waitFor\\(\\s*[^)\\s].*")) { flagged = read && !parallel; break; }
+                    }
+                    if (!flagged) continue;
+                    String at = p.getFileName() + ":" + (i + 1);
+                    String why = null;
+                    for (String[] a : READ_ALLOWED)
+                        if (a[0].equals(p.getFileName().toString()) && start.contains(a[1])) {
+                            why = a[2];
+                            readUsed.merge(a[0] + " " + a[1], 1, Integer::sum);
+                        }
+                    System.out.println("    " + (why == null ? "READS FIRST  " : "allowed  ") + at + "  "
+                            + (why == null ? start.trim() : "(" + why + ")"));
+                    if (why == null) readFirst.add(at);
+                }
+            }
+        }
+        check("no command's output is read to its end before its timed wait " + readFirst, readFirst.isEmpty());
+        List<String> readStale = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : readUsed.entrySet()) if (e.getValue() == 0) readStale.add(e.getKey());
+        check("every reason here still has its read " + readStale, readStale.isEmpty());
+
+        for (String c : new String[] {"Fail2banHealthHandlers", "ClamavHandlers", "UnboundHandlers"}) {
+            Method run = Class.forName("org.daemoxcp.mail.webserver." + c).getDeclaredMethod("run", int.class, String[].class);
+            run.setAccessible(true);
+            long t1 = System.nanoTime();
+            Shell.Result r = (Shell.Result) run.invoke(null, 1, new String[] {"sh", "-c", "echo started; sleep 20"});
+            long took = (System.nanoTime() - t1) / 1_000_000;
+            check(c + ": a command that hangs is stopped at its limit (" + took + " ms), its output kept",
+                    r.timedOut() && took < 6000 && r.output().contains("started"));
+        }
+        Method exitText = Class.forName("org.daemoxcp.mail.webserver.Fail2banHealthHandlers")
+                .getDeclaredMethod("exitText", String.class, Shell.Result.class, int.class);
+        exitText.setAccessible(true);
+        check("out of time, the page says so, not 'exit=-1'",
+                I18n.tr("server.cmd.timedOut", Map.of("what", "sysrc", "s", "10"))
+                        .equals(exitText.invoke(null, "sysrc", new Shell.Result(-1, "", true, List.of("sysrc")), 10))
+                        && "sysrc exit=3".equals(exitText.invoke(null, "sysrc", new Shell.Result(3, "", false, List.of("sysrc")), 10)));
+        Method refusedConf = unbound.getDeclaredMethod("checkconfRefused", Shell.Result.class);
+        refusedConf.setAccessible(true);
+        check("unbound-checkconf: a failure or no answer refuses the file; a checkconf that is not there does not",
+                (Boolean) refusedConf.invoke(null, new Shell.Result(1, "syntax error", false, List.of("x")))
+                        && (Boolean) refusedConf.invoke(null, new Shell.Result(-1, "", true, List.of("x")))
+                        && !(Boolean) refusedConf.invoke(null, new Shell.Result(-2, "IOException: Cannot run program", false, List.of("x")))
+                        && !(Boolean) refusedConf.invoke(null, new Shell.Result(0, "no errors", false, List.of("x"))));
+        String clamav = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/ClamavHandlers.java"));
+        check("the antivirus page says when rspamd did not reload, not 'reloaded'",
+                clamav.contains("reload.success() ? I18n.tr(\"server.clamav.confWritten\")")
+                        && clamav.contains("\"server.clamav.confWrittenNoReload\""));
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);

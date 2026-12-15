@@ -126,14 +126,10 @@ public final class Fail2banAutoSetup {
                     // Pre-flight syntax check with a temporary file
                     Path tmp = Files.createTempFile("pf-permaban-", ".conf");
                     Files.writeString(tmp, newContent);
-                    // TODO: migrate to Shell.run when touched
-                    ProcessBuilder testPb = new ProcessBuilder("/sbin/pfctl", "-nf", tmp.toString());
-                    org.daemoxcp.mail.util.Shell.applyPath(testPb);
-                    testPb.redirectErrorStream(true);
-                    Process tp = testPb.start();
-                    String testOut = new String(tp.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                    tp.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-                    if (tp.exitValue() != 0) {
+                    org.daemoxcp.mail.util.Shell.Result test = org.daemoxcp.mail.util.Shell.run(
+                            java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-nf", tmp.toString());
+                    String testOut = test.output();
+                    if (!test.success()) {
                         LOGGER.warning("[Fail2banAutoSetup] pf.conf permaban check failed, NOT applied: " + testOut);
                         Files.deleteIfExists(tmp);
                     } else {
@@ -144,29 +140,15 @@ public final class Fail2banAutoSetup {
                         org.daemoxcp.mail.system.ConfigBackups.copy(pfConf);
                         Files.move(tmp, pfConf, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                         // Live reload
-                        try {
-                            // TODO: migrate to Shell.run when touched
-                            ProcessBuilder loadPb = new ProcessBuilder("/sbin/pfctl", "-f", "/etc/pf.conf");
-                            org.daemoxcp.mail.util.Shell.applyPath(loadPb);
-                            loadPb.redirectErrorStream(true);
-                            Process lp = loadPb.start();
-                            lp.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-                        } catch (Exception ignored) {}
+                        org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-f", "/etc/pf.conf");
                         LOGGER.info("[Fail2banAutoSetup] Permaban anchor added to /etc/pf.conf");
                     }
                 }
             }
 
             // 3. Reload the runtime table from the file (if pf is active)
-            try {
-                // TODO: migrate to Shell.run when touched
-                ProcessBuilder pb = new ProcessBuilder("/sbin/pfctl", "-t", Fail2banManager.PERMABAN_TABLE,
+            org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-t", Fail2banManager.PERMABAN_TABLE,
                     "-T", "replace", "-f", Fail2banManager.PERMABAN_FILE);
-                org.daemoxcp.mail.util.Shell.applyPath(pb);
-                pb.redirectErrorStream(true);
-                Process p = pb.start();
-                p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-            } catch (Exception ignored) {}
 
         } catch (Exception e) {
             LOGGER.warning("[Fail2banAutoSetup] ensurePermabanSetup failed: " + e.getMessage());
@@ -282,18 +264,9 @@ public final class Fail2banAutoSetup {
 
     /** What a command says, stderr included; empty string if it could not be launched. */
     private static String runSaying(String... command) {
-        try {
-            ProcessBuilder pb = new ProcessBuilder(command);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            pb.redirectInput(ProcessBuilder.Redirect.from(new java.io.File("/dev/null")));
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            return out;
-        } catch (Exception e) {
-            return "";
-        }
+        // Shell.run: the output was read to its end before the wait of 5 seconds, so the limit never fired
+        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5), command);
+        return r.exitCode() == -2 ? "" : r.output();
     }
 
     /**
