@@ -418,6 +418,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'verify', domain: domain })
             }).then(r => r.json()).then(data => {
+                if (panelRefused(data)) return;
                 const container = document.getElementById('verificationResults');
                 const body = document.getElementById('verificationBody');
                 container.classList.remove('d-none');
@@ -452,7 +453,7 @@
                 }
 
                 body.innerHTML = html;
-            });
+            }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
         }
 
         function copyToClipboard(el) {

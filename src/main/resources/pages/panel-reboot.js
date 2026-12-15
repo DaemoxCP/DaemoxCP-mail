@@ -283,6 +283,15 @@ function panelSay(kind, text) {
 
 // A notice taken away. Inside a window, if it had the focus (its own close button), the focus goes to the window:
 // left on the body, Escape no longer closed the window (sieve-rules-browser-test.js, 15/12/2026).
+// A refused answer said as one, for the pages that draw what comes back (a report, a table, the next step) and would
+// otherwise draw it empty and say nothing: true, after a red notice with the server's words, when the server answered
+// success false. Until 15/12/2026 a refused DNS check, "fix everything" or hostname change showed an empty result.
+function panelRefused(data) {
+    if (!data || data.success !== false) return false;
+    panelSay('danger', '\u2717 ' + (data.error || data.message || t('common.errorShort')));
+    return true;
+}
+
 function panelNoticeDrop(n) {
     var m = n.closest('.modal');
     var had = n.contains(document.activeElement);
