@@ -129,20 +129,6 @@ final class DnsHandlers {
                         }
                     }
 
-                } else if ("verify".equals(action)) {
-                    String domain = req.optString("domain", "");
-                    String selector = req.optString("selector", "mail");
-
-                    DkimManager.DkimVerifyResult result = server.dkimManager.verifyDkimDns(domain, selector);
-                    response.put("success", true);
-                    response.put("valid", result.valid);
-                    response.put("message", result.message);
-
-                } else if ("delete".equals(action)) {
-                    int domainId = req.optInt("domain_id", 0);
-                    boolean deleted = server.dkimManager.deleteDkim(domainId);
-                    response.put("success", deleted);
-
                 } else if ("rotate_start".equals(action)) {
                     // PHASE 1: generate a new pending key, return the DNS record to publish.
                     // If "auto"=true and Cloudflare is configured, the record is created through the API.
@@ -268,14 +254,13 @@ final class DnsHandlers {
                             // An instruction to follow about something that does not exist sends
                             // you looking for a fault where there is none, and hides the real one:
                             // that the key was never published.
-                            try {
-                                DkimManager.DkimVerifyResult pv =
-                                    server.dkimManager.verifyDkimDns(info.domain, info.previousSelector);
-                                response.put("previous_in_dns", pv != null && pv.valid);
-                            } catch (Exception e) {
-                                // Not knowing is neither yes nor no: the field is omitted and the
-                                // card goes back to saying the cautious thing.
-                            }
+                            // Its record with ITS key: until 15/12/2026 any DKIM record on the name was
+                            // enough, also one holding another key. Not knowing (dig failed or ran out of
+                            // time) is neither yes nor no: the field is omitted and the card goes back to
+                            // saying the cautious thing.
+                            Boolean inDns = server.dkimManager.keyInDns(info.domain, info.previousSelector,
+                                info.previousPublicKey);
+                            if (inDns != null) response.put("previous_in_dns", inDns.booleanValue());
                         }
                     }
 

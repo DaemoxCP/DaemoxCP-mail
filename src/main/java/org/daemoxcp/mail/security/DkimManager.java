@@ -1219,6 +1219,7 @@ public class DkimManager {
         if (d.dkimPreviousSelector != null) {
             info.previousSelector = d.dkimPreviousSelector;
             info.previousDnsName = d.dkimPreviousSelector + "._domainkey." + d.domain;
+            info.previousPublicKey = d.dkimPreviousPublicKey;
         }
         return info;
     }
@@ -1253,73 +1254,30 @@ public class DkimManager {
         return info;
     }
 
-    /**
-     * Delete DKIM configuration for a domain
-     */
-    public boolean deleteDkim(int domainId) {
-        try {
-            MailDatabase.Domain domain = database.domainStore.getDomain(domainId);
-            if (domain == null) {
-                return false;
-            }
+    /** How long dig may take for the DNS check: 2 tries of 5 seconds, and a margin. */
+    static final java.time.Duration DIG_TIMEOUT = java.time.Duration.ofSeconds(15);
 
-            // Delete key file
-            String selector = domain.dkimSelector != null ? domain.dkimSelector : "mail";
-            Path keyFile = keyFile(domain.domain, selector);
-            Files.deleteIfExists(keyFile);
-
-            // Clear from database
-            database.dkimStore.setDkim(domainId, "mail", null, null);
-
-            // Update Rspamd config
-            updateRspamdConfig();
-
-            return true;
-        } catch (Exception e) {
-            System.err.println("Error deleting DKIM: " + e.getMessage());
-            return false;
-        }
-    }
+    /** Runs dig; the tests put a fake in its place. */
+    java.util.function.Function<String[], org.daemoxcp.mail.util.Shell.Result> dig =
+        cmd -> org.daemoxcp.mail.util.Shell.run(DIG_TIMEOUT, cmd);
 
     /**
-     * Verify DKIM DNS record is properly configured
-     * Uses dig to check if the record exists and matches
+     * Whether the server's resolver finds, on selector._domainkey.domain, a TXT record that holds this public key:
+     * null if it could not be asked (dig failed or ran out of time) or there is no key to look for. Until 15/12/2026
+     * the check (verifyDkimDns) took any record with v=DKIM1, k=rsa and p= for good, also one holding another key, ran
+     * dig with no time limit, and its texts were English only.
      */
-    public DkimVerifyResult verifyDkimDns(String domain, String selector) {
-        try {
-            String recordName = selector + "._domainkey." + domain;
-
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("dig", "+short", "TXT", recordName);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process process = pb.start();
-
-            StringBuilder output = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    output.append(line);
-                }
-            }
-
-            process.waitFor();
-
-            String result = output.toString().trim();
-            if (result.isEmpty()) {
-                return new DkimVerifyResult(false, "DNS record not found: " + recordName);
-            }
-
-            // Check if it contains DKIM1
-            if (result.contains("v=DKIM1") && result.contains("k=rsa") && result.contains("p=")) {
-                return new DkimVerifyResult(true, "DKIM DNS record verified successfully");
-            } else {
-                return new DkimVerifyResult(false, "Invalid DKIM record format: " + result);
-            }
-
-        } catch (Exception e) {
-            return new DkimVerifyResult(false, "Error verifying DNS: " + e.getMessage());
+    public Boolean keyInDns(String domain, String selector, String publicKey) {
+        if (domain == null || selector == null || publicKey == null || publicKey.isBlank()) return null;
+        String name = selector + "._domainkey." + domain;
+        org.daemoxcp.mail.util.Shell.Result r = dig.apply(new String[] {"dig", "+short", "+time=5", "+tries=2", "TXT", name});
+        if (r == null || !r.success()) return null;
+        String key = "p=" + publicKey.replaceAll("\\s", "");
+        for (String value : DnsRules.recordTxt(r.output())) {
+            for (String tag : value.replaceAll("\\s", "").split(";"))
+                if (tag.equals(key)) return true;
         }
+        return false;
     }
 
     // ============== Result Classes ==============
@@ -1348,16 +1306,6 @@ public class DkimManager {
         public String dnsRecordName;
         public String dnsRecordValue;
         public boolean keyFileExists;
-    }
-
-    public static class DkimVerifyResult {
-        public final boolean valid;
-        public final String message;
-
-        public DkimVerifyResult(boolean valid, String message) {
-            this.valid = valid;
-            this.message = message;
-        }
     }
 
     /** Result of startRotation: contains the new selector and the DNS record to publish. */
@@ -1420,5 +1368,7 @@ public class DkimManager {
 
         public String previousSelector;
         public String previousDnsName;
+        /** Not sent to the page: for the check that its record is still in DNS. */
+        public String previousPublicKey;
     }
 }

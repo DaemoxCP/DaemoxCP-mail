@@ -1313,6 +1313,17 @@ ignored, any record on the name deleted, the id kept at the start, the UPDATE un
 rollback of a failed write, the first key's database row before its file, its file kept, the exception's text on the
 page twice, 63 characters again): each red.
 
+**DkimDnsCheckTest** — The check that a DKIM key is in DNS (`DkimManager.keyInDns`), which the rotation card uses to
+say whether the previous key's record is still there. Until 15/12/2026 (`verifyDkimDns`) any record with `v=DKIM1`,
+`k=rsa` and `p=` was taken for good, also one holding another key; dig ran with no time limit; its texts were English
+only. The DKIM API also had two actions no page sends: `verify` (that check, on the selector `mail` when none was
+given) and `delete` (it removed the key file before the database row and left the pending and previous keys behind).
+Now true only for a record that holds the key (one string or several), false for none or another key, null when dig
+failed or ran out of time or there is no key; dig runs with `+time`, `+tries` and a time limit; the two actions and
+`deleteDkim` are gone; the rotation's information carries the previous key. A real dig for a `.invalid` name answers
+false in time. The card's part needs `-Dmysql.port`. Planted (any DKIM record taken, a long time limit, a failure read
+as false, dig without `+time`, the previous key not carried, a blank key asked, the `verify` action back): each red.
+
 **DkimFallbackTest** — Rspamd signs only the domains that have their own DKIM key (`DkimFallback`): `try_fallback = false`
 in `local.d/dkim_signing.conf`. On the real server root's nightly reports (the machine's own name, not a mail domain)
 made Rspamd log «cannot load dkim key /var/db/rspamd/dkim/…» every night; on the VM installed from the README the file
