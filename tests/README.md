@@ -757,6 +757,16 @@ cloudflare, a word that is not a choice, a file that says something else). With 
 `pfctl -nvf` accepts the file with the table in the three families and prints the panel's rule (syntax only, nothing
 loaded; the permanent bans' file is an empty one in the temporary folder, so it runs on a VM without the mail panel).
 
+**PfConfFileTest** — `/etc/pf.conf` is replaced in one way only (PfConfFile), by the countries' firewall, PfPolicy, the
+boot's permaban anchor and the Firewall page: a text pfctl refuses leaves the same file, bytes and mode, with no copy and
+no temporary file; an accepted one becomes a new file with the old mode, after a copy of the one before; a missing
+pf.conf is created 0644; a load pf refuses puts the old text back and loads it again; a disabled pf is not asked. The
+panel's anchor (PfFirewallManager.withAnchor) in its place, accepted by the real pfctl. In the sources nobody else
+writes pf.conf. As root on the VM: pfctl is a stand-in in the test's folder that checks with the real `pfctl -nf`
+(nothing is loaded), and the folder is the one the test runs from, another file system than the temporary one.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.PfConfFileTest
+
 **ServerAddressesTest** — the server's addresses (ServerAddresses): ifconfig and netstat read (only global IPv6 counts,
 not link-local, local fd00::/8 or tentative), Hetzner's network configuration read for the IPv6 suggestion, the short
 form of RFC 5952, the checks of what is typed (an address with other characters never reaches a command). On a

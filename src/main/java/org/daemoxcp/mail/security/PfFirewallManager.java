@@ -42,7 +42,6 @@ public class PfFirewallManager {
     private static final String STATE_FILE = STATE_DIR + "/firewall.json";
     private static final String GEOIP_DIR  = "/var/db/daemoxcp-mail/geoip";
     private static final String ANCHOR_FILE = "/etc/pf.anchors/panel-fw.conf";
-    private static final String PF_CONF    = "/etc/pf.conf";
 
     // === Ports protected by the geo-whitelist (AUTH/USER-facing) ===
     // Port 25 (SMTP receive) is NOT in the whitelist by default: foreign mail servers
@@ -628,16 +627,6 @@ public class PfFirewallManager {
     }
 
     /**
-     * Atomic apply:
-     *  1. Writes the new anchor to temp
-     *  2. pfctl -nf -a panel-fw temp  -> syntax check
-     *  3. If OK: cp temp -> ANCHOR_FILE
-     *  4. pfctl -a panel-fw -f ANCHOR_FILE -> loads into the kernel
-     *  5. Backs up the old anchor with .bak.timestamp
-     *
-     * In case of error, the previous anchor stays active.
-     */
-    /**
      * Computes the total number of CIDRs loaded in the zone files of the selected countries.
      * Used to size net.pf.request_maxcount.
      */
@@ -699,6 +688,14 @@ public class PfFirewallManager {
         }
     }
 
+    /**
+     * Applies the rules:
+     *  1. writes the new anchor to a temporary file and checks it with pfctl -nf;
+     *  2. if it passes, copies the old anchor aside and puts the new one in its place;
+     *  3. makes sure pf.conf names the anchor and raises the table limit (ensureAnchorInPfConf, through PfConfFile);
+     *  4. loads the anchor with pfctl -a panel-fw -f.
+     * In case of error before step 4, the previous anchor stays active.
+     */
     public ApplyResult applyConfiguration() {
         ApplyResult r = new ApplyResult();
         try {
@@ -771,13 +768,31 @@ public class PfFirewallManager {
     }
 
     /**
-     * Checks that /etc/pf.conf includes 'anchor "panel-fw"' and 'load anchor panel-fw'.
-     * If missing, adds it (with a backup).
+     * Checks that /etc/pf.conf names 'anchor "panel-fw"', raises the table limit and has no 'load anchor panel-fw';
+     * if not, writes it so through PfConfFile: only a text pfctl accepts replaces it, and if pf refuses to load it the
+     * pf.conf of before goes back. Until 15/12/2026 it was written in place without asking pfctl and kept when the
+     * load failed: pf would refuse it again at the next boot, with every port open.
      */
     private void ensureAnchorInPfConf() throws IOException {
-        Path pfConf = Paths.get(PF_CONF);
+        Path pfConf = PfConfFile.path();
         if (!Files.exists(pfConf)) return;
         String content = Files.readString(pfConf);
+        long totalCidrs = countTotalGeoCidrs() + state.whitelistCidrs.size() + state.blacklistCidrs.size();
+        long targetLimit = Math.max(totalCidrs * 2L, 2_000_000L);
+        String newContent = withAnchor(content, targetLimit);
+        if (newContent == null) return;
+        PfConfFile.Replaced replaced = PfConfFile.replace(newContent);
+        if (!replaced.done()) throw new IOException("pfctl refused /etc/pf.conf with the panel's anchor, left as it was: " + replaced.refused());
+        String refused = PfConfFile.loadOrPutBack(content);
+        if (refused != null) throw new IOException("pf refused /etc/pf.conf with the panel's anchor, the previous one is back: " + refused);
+        LOGGER.info("pf.conf with anchor panel-fw (empty) + table-entries limit " + targetLimit + "; the previous one is " + replaced.backup());
+    }
+
+    /**
+     * pf.conf with 'anchor "panel-fw"' (without "load anchor") and a "set limit table-entries" of targetLimit if it has
+     * none; null if it already is so. Pure.
+     */
+    static String withAnchor(String content, long targetLimit) {
         boolean hasAnchor = content.contains("anchor \"panel-fw\"") || content.contains("anchor panel-fw");
         // IMPORTANT: we do NOT use "load anchor" in pf.conf. Pf loads the whole config
         // atomically with the OLD table limit active during the parse,
@@ -800,13 +815,7 @@ public class PfFirewallManager {
 
         boolean hasLoadAnchor = content.contains("load anchor \"panel-fw\"") || content.contains("load anchor panel-fw");
 
-        if (hasAnchor && hasTableLimit && !hasLoadAnchor) return; // already OK
-
-        long totalCidrs = countTotalGeoCidrs() + state.whitelistCidrs.size() + state.blacklistCidrs.size();
-        long targetLimit = Math.max(totalCidrs * 2L, 2_000_000L);
-
-        // Backup
-        org.daemoxcp.mail.system.ConfigBackups.copy(pfConf);
+        if (hasAnchor && hasTableLimit && !hasLoadAnchor) return null; // already OK
 
         String newContent = content;
 
@@ -850,15 +859,7 @@ public class PfFirewallManager {
             newContent += "anchor \"panel-fw\"\n";
         }
 
-        Files.writeString(pfConf, newContent, StandardCharsets.UTF_8);
-
-        // Reload pf.conf - now without "load anchor" the reload is only for set limit + structure
-        Shell.Result reload = Shell.run(Duration.ofSeconds(30), "/sbin/pfctl", "-f", PF_CONF);
-        if (!reload.success()) {
-            LOGGER.warning("pf.conf reload failed: " + reload.output());
-        } else {
-            LOGGER.info("pf.conf reload OK with anchor panel-fw (empty) + table-entries limit " + targetLimit);
-        }
+        return newContent;
     }
 
     /**

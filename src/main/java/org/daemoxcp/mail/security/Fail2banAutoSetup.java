@@ -93,7 +93,7 @@ public final class Fail2banAutoSetup {
             }
 
             // 2. The anchor and the table in pf.conf
-            Path pfConf = Paths.get("/etc/pf.conf");
+            Path pfConf = PfConfFile.path();
             if (Files.exists(pfConf)) {
                 String content = Files.readString(pfConf, java.nio.charset.StandardCharsets.UTF_8);
                 boolean hasTable = content.contains("table <permaban>");
@@ -123,25 +123,15 @@ public final class Fail2banAutoSetup {
                     // Append (rules with 'quick' work even if placed at the end)
                     String newContent = content + (content.endsWith("\n") ? "" : "\n") + additions.toString();
 
-                    // Pre-flight syntax check with a temporary file
-                    Path tmp = Files.createTempFile("pf-permaban-", ".conf");
-                    Files.writeString(tmp, newContent);
-                    org.daemoxcp.mail.util.Shell.Result test = org.daemoxcp.mail.util.Shell.run(
-                            java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-nf", tmp.toString());
-                    String testOut = test.output();
-                    if (!test.success()) {
-                        LOGGER.warning("[Fail2banAutoSetup] pf.conf permaban check failed, NOT applied: " + testOut);
-                        Files.deleteIfExists(tmp);
+                    // Only a text pfctl accepts replaces pf.conf, in one step, and the copy of the one before is made
+                    // only then: made before, a refused text left one copy too many at every boot (PfConfFile).
+                    PfConfFile.Replaced replaced = PfConfFile.replace(newContent);
+                    if (!replaced.done()) {
+                        LOGGER.warning("[Fail2banAutoSetup] pf.conf permaban check failed, NOT applied: " + replaced.refused());
                     } else {
-                        // The backup copy is made NOW, not before: made before, a
-                        // failed syntax check left one .bak.<timestamp> too many
-                        // at every boot, i.e. one more file every time the
-                        // repair did NOT happen.
-                        org.daemoxcp.mail.system.ConfigBackups.copy(pfConf);
-                        Files.move(tmp, pfConf, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                        // Live reload
-                        org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-f", "/etc/pf.conf");
-                        LOGGER.info("[Fail2banAutoSetup] Permaban anchor added to /etc/pf.conf");
+                        String refused = PfConfFile.loadOrPutBack(content);
+                        if (refused == null) LOGGER.info("[Fail2banAutoSetup] Permaban anchor added to /etc/pf.conf");
+                        else LOGGER.warning("[Fail2banAutoSetup] pf refused pf.conf with the permaban anchor, the previous one is back: " + refused);
                     }
                 }
             }
