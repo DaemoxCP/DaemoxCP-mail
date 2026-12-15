@@ -263,9 +263,10 @@ public final class PanelDbPassword {
     static final List<Path> SERVICE_DIRS = List.of(Path.of("/usr/local/etc/postfix"), Path.of("/usr/local/etc/dovecot"),
             Path.of(RoundcubeDbUser.ROUNDCUBE_DIR, "config"), Path.of("/usr/local/etc/mail"));
     /**
-     * The copies left by the per-component scripts: /usr/local/etc/mail/mysql_password (FullMailStackScript, from
+     * The copies left by the per-component scripts: /usr/local/etc/mail/mysql_password (the «all» installation, from
      * which DovecotConfig re-reads it if it does not receive it) and /usr/local/etc/daemoxcp-mail/mysql.json
-     * (MySQLMailScript; formerly /usr/local/etc/mailpanel, moved by ProductRename). If they have the old one they
+     * (the MySQL component's script; formerly /usr/local/etc/mailpanel, moved by ProductRename). Both scripts are
+     * removed, but the copies can still be on a server installed with them. If they have the old one they
      * receive the new one; if they have something else they stay as they are.
      */
     static final List<Path> COPIES = List.of(Path.of("/usr/local/etc/mail/mysql_password"),

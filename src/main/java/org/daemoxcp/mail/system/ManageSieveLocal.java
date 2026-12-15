@@ -21,9 +21,10 @@ import java.util.regex.Pattern;
  *
  * Measured on 2026-11-20 during a clean install from the README on the VM: Dovecot listened on 4190 on all
  * interfaces (`*:4190`), even after the first panel startup. From outside pf stopped it, since it does not open it,
- * but the README calls it "local only", and the only one using it is Roundcube, with the managesieve plugin, on
- * 127.0.0.1:4190 (RoundcubeScript). A service nobody must reach from outside must not even be listening outside: if
- * one day pf were turned off or rewritten by hand, the port would stay closed anyway.
+ * but the README calls it "local only". The only one that used it was Roundcube's managesieve plugin, which the
+ * retired install_roundcube.sh set to 127.0.0.1:4190; the full installation does not turn that plugin on. A service
+ * nobody must reach from outside must not even be listening outside: if one day pf were turned off or rewritten by
+ * hand, the port would stay closed anyway.
  *
  * The file conf.d/10-managesieve-local.conf adds the address 127.0.0.1 to the "sieve" listener of
  * managesieve-login; the port stays the one in the main file, because Dovecot merges blocks with the same name. In

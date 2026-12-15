@@ -1,72 +1,19 @@
 /**
- * ╔══════════════════════════════════════════════════════════════════════════════╗
- * ║                      DaemoxCP Mail - Scripts Package                     ║
- * ╠══════════════════════════════════════════════════════════════════════════════╣
- * ║                                                                               ║
- * ║  This package contains shell script generators for FreeBSD mail services.    ║
- * ║  Each class generates a .sh script that is executed to install/configure     ║
- * ║  the corresponding service.                                                   ║
- * ║                                                                               ║
- * ╠══════════════════════════════════════════════════════════════════════════════╣
- * ║                              SCRIPT CLASSES                                   ║
- * ╠══════════════════════════════════════════════════════════════════════════════╣
- * ║                                                                               ║
- * ║  ┌─────────────────────────────────────────────────────────────────────────┐ ║
- * ║  │  FullMailServerScript.java                                              │ ║
- * ║  │  ─────────────────────────────────────────────────────────────────────  │ ║
- * ║  │  • Main installation script - installs EVERYTHING                       │ ║
- * ║  │  • Postfix, Dovecot, Rspamd, ClamAV, MySQL, Redis                       │ ║
- * ║  │  • Generated: ./install_scripts/install_mail_server.sh                  │ ║
- * ║  └─────────────────────────────────────────────────────────────────────────┘ ║
- * ║                                                                               ║
- * ║  ┌─────────────────────────────────────────────────────────────────────────┐ ║
- * ║  │  PostfixScript.java                                                     │ ║
- * ║  │  ─────────────────────────────────────────────────────────────────────  │ ║
- * ║  │  • Standalone Postfix installation                                      │ ║
- * ║  │  • Service: postfix                                                     │ ║
- * ║  │  • Config: /usr/local/etc/postfix/main.cf                               │ ║
- * ║  └─────────────────────────────────────────────────────────────────────────┘ ║
- * ║                                                                               ║
- * ║  ┌─────────────────────────────────────────────────────────────────────────┐ ║
- * ║  │  DovecotScript.java                                                     │ ║
- * ║  │  ─────────────────────────────────────────────────────────────────────  │ ║
- * ║  │  • Dovecot IMAP/POP3 installation                                       │ ║
- * ║  │  • LMTP: private/dovecot-lmtp                                           │ ║
- * ║  │  • Config: /usr/local/etc/dovecot/                                      │ ║
- * ║  └─────────────────────────────────────────────────────────────────────────┘ ║
- * ║                                                                               ║
- * ║  ┌─────────────────────────────────────────────────────────────────────────┐ ║
- * ║  │  RspamdScript.java                                                      │ ║
- * ║  │  ─────────────────────────────────────────────────────────────────────  │ ║
- * ║  │  • Rspamd anti-spam installation                                        │ ║
- * ║  │  • Integrates with Postfix via milter (port 11332)                      │ ║
- * ║  │  • Config: /usr/local/etc/rspamd/                                       │ ║
- * ║  └─────────────────────────────────────────────────────────────────────────┘ ║
- * ║                                                                               ║
- * ║  ┌─────────────────────────────────────────────────────────────────────────┐ ║
- * ║  │  ClamAVScript.java                                                      │ ║
- * ║  │  ─────────────────────────────────────────────────────────────────────  │ ║
- * ║  │  • ClamAV antivirus installation                                        │ ║
- * ║  │  • Services: clamav_clamd, clamav_freshclam                             │ ║
- * ║  │  • Socket: /var/run/clamav/clamd.sock                                   │ ║
- * ║  └─────────────────────────────────────────────────────────────────────────┘ ║
- * ║                                                                               ║
- * ║  ┌─────────────────────────────────────────────────────────────────────────┐ ║
- * ║  │  SetTimeOnSystemScript.java                                             │ ║
- * ║  │  ─────────────────────────────────────────────────────────────────────  │ ║
- * ║  │  • System timezone and DNS configuration                                │ ║
- * ║  │  • Sets CloudFlare DNS (1.1.1.1)                                        │ ║
- * ║  └─────────────────────────────────────────────────────────────────────────┘ ║
- * ║                                                                               ║
- * ╠══════════════════════════════════════════════════════════════════════════════╣
- * ║                                                                               ║
- * ║         ╔═══════════════════════════════════════════════════════╗            ║
- * ║         ║  IMPORTANT: All scripts use Postfix as the MTA.      ║            ║
- * ║         ║                                                       ║            ║
- * ║         ║  Service commands:                                    ║            ║
- * ║         ║    service postfix start|stop|restart|reload          ║            ║
- * ║         ╚═══════════════════════════════════════════════════════╝            ║
- * ║                                                                               ║
- * ╚══════════════════════════════════════════════════════════════════════════════╝
+ * The installation scripts the panel writes and runs, and the shell pieces they share.
+ *
+ * <ul>
+ *   <li>FullMailServerScript: the whole installation (MySQL, Redis, Postfix, Dovecot, Rspamd, ClamAV, Roundcube),
+ *       written as ./install_scripts/install_mail_server.sh.</li>
+ *   <li>SetTimeOnSystem and SetTimeOnSystemScript: time zone, NTP and the first DNS resolver, written as
+ *       ./install_scripts/setup_timezone_and_dns.sh.</li>
+ *   <li>InstallScripts: writes both at every start of the jar, and sets aside as name.sh.retired the scripts of
+ *       older versions that nobody writes any more (the per-component installers of Roundcube, Rspamd, ClamAV and
+ *       Dovecot, and the Let's Encrypt one).</li>
+ *   <li>The pieces, each in one place: PackageInstall (install_packages), DovecotConfig, LocalMtaScript,
+ *       LocalResolverScript, PostfixLevelScript, PostfixMaps, RoundcubeDbAccountScript.</li>
+ *   <li>ConfigRegeneratorScript: the mail folders and the reloads after a change in the database.</li>
+ * </ul>
+ *
+ * Every script uses Postfix as the MTA.
  */
 package org.daemoxcp.mail.scripts;

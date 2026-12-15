@@ -28,7 +28,7 @@ import java.util.regex.Pattern;
  * <p>The file is written by DkimManager, with the domains and their keys; here only the extra line:
  * <ul>
  *   <li>the file is not there: DkimManager writes it from the database (on a new server, no domain with DKIM);</li>
- *   <li>the file belongs to the panel (the DkimManager header or that of the RspamdScript installer) and does not
+ *   <li>the file belongs to the panel (the DkimManager header or that of the retired Rspamd installer) and does not
  *       say try_fallback: the line after allow_username_mismatch, the rest byte for byte as it was;</li>
  *   <li>try_fallback is already there, with any value, or the file was written by someone else: as it is.</li>
  * </ul>
@@ -41,7 +41,7 @@ public final class DkimFallback {
     private static final Logger LOGGER = Logger.getLogger(DkimFallback.class.getName());
 
     static final Path FILE = Path.of(DkimManager.CONFIG_PATH);
-    /** The header that the RspamdScript installer writes. */
+    /** The header that the Rspamd installer (install_rspamd.sh, retired) wrote. */
     static final String SCRIPT_HEADER = "# DKIM Signing\n# Keys are generated per-domain by the panel\n";
     static final Pattern ANY_FALLBACK = Pattern.compile("(?m)^\\s*try_fallback\\s*=");
     static final Pattern ALLOW_LINE = Pattern.compile("(?m)^allow_username_mismatch = true;\\n");

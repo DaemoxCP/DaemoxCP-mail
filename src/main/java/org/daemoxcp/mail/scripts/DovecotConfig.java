@@ -10,7 +10,7 @@ import java.sql.ResultSet;
  * SINGLE source of the Dovecot configuration.
  *
  * Why it exists: the panel had three distinct generators (DovecotScript,
- * FullMailStackScript, FullMailServerScript) that diverged over time. Depending on
+ * FullMailStackScript, FullMailServerScript; the first two since removed) that diverged over time. Depending on
  * which one was run you got a different server -- static userdb versus sql userdb,
  * Sieve present or absent, a different protocols list -- and two of the three wrote a
  * HARD-CODED and wrong database name (`daemoxcp_mail` instead of the configured one), which

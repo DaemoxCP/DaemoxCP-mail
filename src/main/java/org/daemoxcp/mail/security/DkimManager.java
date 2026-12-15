@@ -298,10 +298,10 @@ public class DkimManager {
 
     /**
      * The private key in the keys' folder, for rspamd: rspamd's from the start, 600, put by ServiceFolderFile (install -S).
-     * The folder was rspamd's on the installations of the first installer (RspamdScript), and root wrote the key by its
-     * name, then ran chown and chmod on that name: a link put there in its place made root write a private key on any
-     * file of the system and give that file to rspamd. And between the write and the chmod the key was readable by
-     * everyone, with the panel's umask.
+     * The folder was rspamd's on the installations of the first installer (install_rspamd.sh, retired), and root wrote
+     * the key by its name, then ran chown and chmod on that name: a link put there in its place made root write a
+     * private key on any file of the system and give that file to rspamd. And between the write and the chmod the key
+     * was readable by everyone, with the panel's umask.
      */
     void writePrivateKeyFile(String domain, String selector, String privateKeyPem) throws IOException {
         Files.createDirectories(keysDir);

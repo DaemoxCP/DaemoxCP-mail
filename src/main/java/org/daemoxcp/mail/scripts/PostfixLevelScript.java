@@ -4,8 +4,8 @@ import org.daemoxcp.mail.system.PostfixLevels;
 
 /**
  * The Postfix compatibility level at installation: the one the installed Postfix asks for, if the panel
- * has examined it. It is used by the three scripts that write main.cf (FullMailServerScript, FullMailStackScript,
- * PostfixScript), after main.cf and before startup.
+ * has examined it. It is used by the script that writes main.cf (FullMailServerScript), after main.cf and before
+ * startup.
  *
  * main.cf is created with compatibility_level = 3.6, a floor: below it, mynetworks_style = subnet made the whole
  * network of the server an open relay. But the installed package was Postfix 3.11, which asks for 3.11: Diagnostics
@@ -14,8 +14,8 @@ import org.daemoxcp.mail.system.PostfixLevels;
  *
  * The level is stated by Postfix: `postfix check` writes 'To disable backwards compatibility use "postconf
  * compatibility_level=N"'. It goes up to N only if N is among the levels of PostfixLevels, where what changes is
- * written down for each one; PostfixLevelTest checks that every parameter that changes is decided in main.cf by each
- * of the three scripts, or that it does not matter (TLS-RPT off). So going up does not change how mail behaves: it
+ * written down for each one; PostfixLevelTest checks that every parameter that changes is decided in main.cf by the
+ * script, or that it does not matter (TLS-RPT off). So going up does not change how mail behaves: it
  * only removes the network and the warning. A level that the panel has not examined yet stays as it is, and this is
  * said: Diagnostics shows it, and someone has to read what changes before going up.
  *

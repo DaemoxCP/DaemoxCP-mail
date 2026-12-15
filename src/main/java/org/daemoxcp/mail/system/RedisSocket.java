@@ -54,7 +54,7 @@ public final class RedisSocket {
     static final String MID = MARK + SOCKET_LINES;
     public static final String FINAL = MID + "port 0\n";
 
-    /** rspamd's redis.conf as the installers wrote it (FullMailServerScript; FullMailStackScript and RspamdScript). */
+    /** rspamd's redis.conf as the installers wrote it (FullMailServerScript; before, the stack and Rspamd ones). */
     static final Set<String> OLD_RSPAMD = Set.of("servers = \"127.0.0.1\";\n", "servers = \"127.0.0.1:6379\";\n");
     static final String NEW_RSPAMD = "servers = \"" + SOCKET + "\";\n";
 

@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * on restart postfix stops listening on IPv6 (finding 42). The panel sees it and does not restart
  * (InstallSideEffects), but the step stops: in the test of "Update all" on the VM (finding 207) the chain
  * stopped at the postfix-mysql step because of this. The full installation did not write the line; the stack
- * one and PostfixScript did.
+ * one and the Postfix component's script did (both removed since).
  *
  * Here the line is written with the current value, the one {@code postconf -h} reads: nothing changes in what
  * Postfix does, so there is no need to reload it, and the script has nothing left to write. A value already
