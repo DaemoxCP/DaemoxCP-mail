@@ -219,7 +219,14 @@ body { display: flex; flex-direction: column; min-height: 100vh; background-colo
 .role-badge.viewer { background-color: #6c757d; }
 /* The panel notices in place of panelSay('info', ) (finding 198): at the top, above the page, dismissible. */
 .panel-notices { position: fixed; top: 4.5rem; left: 1rem; right: 1rem; z-index: 2000; max-width: 34rem; margin-left: auto; }
-.panel-notices .alert p:last-of-type { margin-bottom: 0; }
+.panel-notices .alert p:last-of-type, .panel-dialog-notices .alert p:last-of-type { margin-bottom: 0; }
+/*
+ * With a window open, the page's notices go under its dark backdrop: above it, they covered the window's buttons
+ * (three refusals on the Firewall page and its question's "Yes" could not be pressed, 15/12/2026). What is said
+ * while the window is open goes inside it, above its buttons (panelNoticeBox, panel-reboot.js).
+ */
+body:has(.modal.show) .panel-notices { z-index: 1040; }
+.panel-dialog-notices { padding: 0 var(--bs-modal-padding, 1rem); }
 /*
  * The notices sit ABOVE the page: in the dark theme the transparent tints of the alerts let what is
  * underneath show through (light text on a light-blue bar, unreadable; 2026-11-17, SSL page). Under the

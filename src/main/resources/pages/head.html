@@ -22,7 +22,8 @@
                 var n = document.getElementById('panelDbWait');
                 if (!on) { if (n) n.remove(); return; }
                 if (n) return;
-                var box = document.getElementById('panelNotices');
+                // Where the panel's notices go (panel-reboot.js): inside a window, when one is open.
+                var box = window.panelNoticeBox ? panelNoticeBox() : document.getElementById('panelNotices');
                 if (!box) {
                     box = document.createElement('div');
                     box.id = 'panelNotices';

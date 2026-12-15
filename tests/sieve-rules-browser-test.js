@@ -4,7 +4,7 @@
 //
 // PHASE=refused (the default), with /var/mail at FreeBSD's 0775, so root refuses to write any rule (finding 221):
 //  1. Mailboxes, "Forwarding" of alice: a forward added. The notice says the change is saved in the panel but the
-//     mail server did not get it (server.sieve.notWritten), it stays until closed, it is on top of the dialog; the
+//     mail server did not get it (server.sieve.notWritten), it stays until closed, it is inside the dialog; the
 //     forward is in the list (saved in the panel) and the field is empty, so nobody adds it twice.
 //  2. "Auto-Responder" of alice: saved. The same notice; the dialog stays open to try again.
 //  3. Aliases, "To mailbox" of bob, who left filters as a mailbox of before: the dialog closes, the alias list says
@@ -45,11 +45,11 @@ async function photo(page, name) {
 
 // The notices of panelSay: their texts, and whether the last one is on top of everything at its middle.
 async function notices(page) {
-    return page.evaluate(() => [...document.querySelectorAll('#panelNotices .alert')].map(n => {
+    return page.evaluate(() => [...document.querySelectorAll('#panelNotices .alert, .panel-dialog-notices .alert')].map(n => {
         const r = n.getBoundingClientRect();
         const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return { kind: n.className, role: n.getAttribute('role'), text: [...n.querySelectorAll('p')].map(p => p.textContent).join('\n'),
-                 onTop: !!top && n.contains(top) };
+                 onTop: !!top && n.contains(top), where: n.closest('.modal') ? n.closest('.modal').id : 'page' };
     }));
 }
 
@@ -59,13 +59,14 @@ function soon(promise) {
 }
 
 async function closeNotices(page) {
-    for (const b of await page.locator('#panelNotices .btn-close').all()) await b.click();
+    for (const b of await page.locator('#panelNotices .btn-close, .panel-dialog-notices .btn-close').all()) await b.click();
 }
 
 async function menuOf(page, address, item) {
     const row = page.locator('tr', { hasText: address });
     await row.locator('button[aria-label="' + IT['mbx.more'] + '"]').click();
-    await row.locator('a.dropdown-item', { hasText: item }).click();
+    // Buttons since 14/12/2026 (they were links to #): the class, not the element
+    await row.locator('.dropdown-item', { hasText: item }).click();
 }
 
 (async () => {
@@ -95,13 +96,13 @@ async function menuOf(page, address, item) {
         await shown(page, 'forwardingModal');
         await page.fill('#fwDestination', 'far@elsewhere.example');
         await page.click('#forwardingModal button.btn-success');
-        await soon(page.waitForSelector('#panelNotices .alert-danger', { timeout: 5000 }));
+        await soon(page.waitForSelector('#panelNotices .alert-danger, .panel-dialog-notices .alert-danger', { timeout: 5000 }));
         await soon(page.waitForFunction(() => document.getElementById('forwardingRules').textContent.includes('far@elsewhere.example'),
             null, { timeout: 5000 }));
         let n = await notices(page);
         check('the notice says it, in Italian: ' + JSON.stringify(n.map(x => x.text)),
             n.length === 1 && n[0].text === IT['server.sieve.notWritten'] && n[0].kind.includes('alert-danger') && n[0].role === 'alert');
-        check('it is on top of the dialog, not behind it', n.length === 1 && n[0].onTop);
+        check('it is inside the dialog, on top (' + (n[0] || {}).where + ')', n.length === 1 && n[0].onTop && n[0].where === 'forwardingModal');
         check('the forward is in the list: it is saved in the panel', (await page.textContent('#forwardingRules')).includes('far@elsewhere.example'));
         check('the field is empty: adding it again is not the next thing', (await page.inputValue('#fwDestination')) === '');
         await photo(page, 'forwarding');
@@ -118,10 +119,10 @@ async function menuOf(page, address, item) {
         await page.fill('#arSubject', 'Out of office');
         await page.fill('#arBody', 'Torno lunedi.');
         await page.click('#autoResponderModal .modal-footer button.btn-primary');
-        await soon(page.waitForSelector('#panelNotices .alert-danger', { timeout: 5000 }));
+        await soon(page.waitForSelector('#panelNotices .alert-danger, .panel-dialog-notices .alert-danger', { timeout: 5000 }));
         n = await notices(page);
         check('the same notice: ' + JSON.stringify(n.map(x => x.text)), n.length === 1 && n[0].text === IT['server.sieve.notWritten']);
-        check('on top of the dialog', n.length === 1 && n[0].onTop);
+        check('inside the dialog, on top', n.length === 1 && n[0].onTop && n[0].where === 'autoResponderModal');
         check('the dialog stays open, to try again', await page.isVisible('#autoResponderModal'));
         await photo(page, 'autoresponder');
         await closeNotices(page);

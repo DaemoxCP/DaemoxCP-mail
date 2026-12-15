@@ -112,9 +112,7 @@ function panelRestartBlocked(e) {
     e.preventDefault();
     e.stopImmediatePropagation();
     if (!panelReboot.notice || !panelReboot.notice.isConnected) {
-        panelSay('warning', t('rb.lockedClick'));
-        var all = document.querySelectorAll('#panelNotices .alert');
-        panelReboot.notice = all.length ? all[all.length - 1] : null;
+        panelReboot.notice = panelSay('warning', t('rb.lockedClick'));
     }
 }
 document.addEventListener('click', panelRestartBlocked, true);
@@ -260,17 +258,12 @@ function panelScrollBehavior() {
 // A panel notice, instead of alert() (finding 198): it does not stop the page, screen readers read it (role
 // alert for errors and requests, status for outcomes), the color says what it is and so does the hidden word.
 // Successful outcomes disappear by themselves after 10 s; errors and requests stay until they are closed.
+// It gives back the notice, for whoever wants to take it away before.
 function panelSay(kind, text) {
     var s = String(text === undefined || text === null ? '' : text);
     var k = { success: 1, danger: 1, warning: 1, info: 1 }[kind] ? kind : 'info';
     if (/^\u2713/.test(s)) k = 'success'; else if (/^\u2717/.test(s)) k = 'danger'; else if (/^\u26a0/.test(s)) k = 'warning';
-    var box = document.getElementById('panelNotices');
-    if (!box) {
-        box = document.createElement('div');
-        box.id = 'panelNotices';
-        box.className = 'panel-notices';
-        document.body.appendChild(box);
-    }
+    var box = panelNoticeBox();
     var n = panelRebootEl('div', 'alert alert-' + k + ' alert-dismissible shadow-sm mb-2');
     n.setAttribute('role', k === 'danger' || k === 'warning' ? 'alert' : 'status');
     n.append(panelRebootEl('span', 'visually-hidden', t('notice.' + k) + ': '));
@@ -279,11 +272,66 @@ function panelSay(kind, text) {
     close.type = 'button';
     close.className = 'btn-close';
     close.setAttribute('aria-label', t('common.close'));
-    close.addEventListener('click', function () { n.remove(); });
+    close.addEventListener('click', function () { panelNoticeDrop(n); });
     n.append(close);
     box.append(n);
-    if (k === 'success' || k === 'info') setTimeout(function () { n.remove(); }, 10000);
+    // In a window taller than the screen, the notice in sight, next to the buttons that asked for it.
+    if (box.id !== 'panelNotices' && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' });
+    if (k === 'success' || k === 'info') setTimeout(function () { panelNoticeDrop(n); }, 10000);
+    return n;
 }
+
+// A notice taken away. Inside a window, if it had the focus (its own close button), the focus goes to the window:
+// left on the body, Escape no longer closed the window (sieve-rules-browser-test.js, 15/12/2026).
+function panelNoticeDrop(n) {
+    var m = n.closest('.modal');
+    var had = n.contains(document.activeElement);
+    n.remove();
+    if (m && had && m.classList.contains('show')) m.focus();
+}
+
+// Where a notice goes. With a window open, inside the one on top, just above its buttons. Above the page, the notices
+// covered the windows: three refusals on the Firewall page, and the "Yes" of the question that came after them could
+// not be pressed (15/12/2026); the errors of the Mailboxes windows lay over the windows' own fields; and for a screen
+// reader an open window (aria-modal) hides the rest of the page, so a notice outside it was not read. Without a
+// window, at the top of the page. The page's notices, while a window is open, are under it (common-styles.css).
+function panelNoticeBox(except) {
+    var open = Array.prototype.filter.call(document.querySelectorAll('.modal.show'),
+        function (m) { return m !== except; });
+    var top = open.length ? open[open.length - 1] : null;
+    var box;
+    if (top) {
+        box = top.querySelector('.panel-dialog-notices');
+        if (box) return box;
+        box = document.createElement('div');
+        box.className = 'panel-dialog-notices';
+        var foot = top.querySelector('.modal-footer');
+        if (foot) foot.parentNode.insertBefore(box, foot);
+        else (top.querySelector('.modal-body') || top.querySelector('.modal-content') || top).append(box);
+        return box;
+    }
+    box = document.getElementById('panelNotices');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'panelNotices';
+        box.className = 'panel-notices';
+        document.body.appendChild(box);
+    }
+    return box;
+}
+
+// A window that closes gives its notices to what is left: the window below, or the page. An error stays until it is
+// closed, and a page that says something and then closes the window would have said it where nobody sees it.
+document.addEventListener('hide.bs.modal', function (e) {
+    if (e.defaultPrevented || !e.target.querySelector) return;
+    var box = e.target.querySelector('.panel-dialog-notices');
+    if (!box) return;
+    var notices = Array.prototype.slice.call(box.children);
+    box.remove();
+    if (!notices.length) return;
+    var to = panelNoticeBox(e.target);
+    notices.forEach(function (n) { to.append(n); });
+});
 
 // The same, with the red button: for what removes, revokes or resets.
 function panelConfirmDanger(text) {
