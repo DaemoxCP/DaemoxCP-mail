@@ -856,19 +856,9 @@ public class DnsRecordsGenerator {
 
         try {
             // 1. Reverse lookup: dig -x <IP>
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder revPb = new ProcessBuilder("dig", "+short", "-x", serverIp);
-            org.daemoxcp.mail.util.Shell.applyPath(revPb);
-            revPb.redirectErrorStream(true);
-            Process revP = revPb.start();
-            String revOut;
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(revP.getInputStream()))) {
-                StringBuilder sb = new StringBuilder();
-                String line;
-                while ((line = r.readLine()) != null) sb.append(line).append("\n");
-                revOut = sb.toString().trim();
-            }
-            revP.waitFor();
+            java.util.List<String> reverse = dig(check, "-x", serverIp);
+            if (reverse == null) return check;
+            String revOut = String.join("\n", reverse);
 
             if (revOut.isEmpty()) {
                 check.passed = false;
@@ -892,19 +882,9 @@ public class DnsRecordsGenerator {
             }
 
             // 3. FCrDNS -- resolve the PTR and check that it leads back to the same IP
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder fwdPb = new ProcessBuilder("dig", "+short", "A", ptr);
-            org.daemoxcp.mail.util.Shell.applyPath(fwdPb);
-            fwdPb.redirectErrorStream(true);
-            Process fwdP = fwdPb.start();
-            String fwdOut;
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(fwdP.getInputStream()))) {
-                StringBuilder sb = new StringBuilder();
-                String line;
-                while ((line = r.readLine()) != null) sb.append(line).append("\n");
-                fwdOut = sb.toString().trim();
-            }
-            fwdP.waitFor();
+            java.util.List<String> forward = dig(check, "A", ptr);
+            if (forward == null) return check;
+            String fwdOut = String.join("\n", forward);
 
             boolean fcrdnsOk = false;
             if (!fwdOut.isEmpty()) {
@@ -1018,23 +998,9 @@ public class DnsRecordsGenerator {
         check.recordName = name;
 
         try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("dig", "+short", type, name);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process process = pb.start();
-
-            StringBuilder output = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    output.append(line).append("\n");
-                }
-            }
-
-            process.waitFor();
-
-            String result = output.toString().trim();
+            java.util.List<String> answers = dig(check, type, name);
+            if (answers == null) return check;
+            String result = String.join("\n", answers);
             if (result.isEmpty()) {
                 check.passed = false;
                 check.message = I18n.tr("server.dnsg.notFound");
@@ -1054,6 +1020,47 @@ public class DnsRecordsGenerator {
         }
 
         return check;
+    }
+
+    /**
+     * dig +short with a time limit, its answer read by Shell.digAnswers. When the DNS could not be asked, the check is
+     * failed with a message that says so, and the method returns null.
+     *
+     * Until 15/12/2026 the panel waited for dig without a limit, and took dig's own lines for the record's value when no
+     * server answered (";; communications error to ...: timed out", ";; no servers could be reached", exit 9): the row
+     * read "Record found", then "the MX points to communications" or "wrong IP".
+     */
+    private static java.util.List<String> dig(DnsCheck check, String... query) {
+        String[] cmd = new String[query.length + 4];
+        cmd[0] = "dig";
+        cmd[1] = "+short";
+        cmd[2] = "+time=5";
+        cmd[3] = "+tries=2";
+        System.arraycopy(query, 0, cmd, 4, query.length);
+        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(org.daemoxcp.mail.util.Shell.DIG_LIMIT, cmd);
+        java.util.List<String> answers = org.daemoxcp.mail.util.Shell.digAnswers(r);
+        if (answers != null) return answers;
+        check.passed = false;
+        check.currentValue = null;
+        check.message = digTrouble(r);
+        return null;
+    }
+
+    /** Why dig could not ask, for the page: not a missing record, and not to be read as one. */
+    static String digTrouble(org.daemoxcp.mail.util.Shell.Result r) {
+        if (r.exitCode() == -2 && r.output().contains("Cannot run program")) return I18n.tr("server.dnsg.noDig");
+        if (r.timedOut())
+            return I18n.tr("server.dnsg.dnsTimedOut",
+                    java.util.Map.of("s", String.valueOf(org.daemoxcp.mail.util.Shell.DIG_LIMIT.toSeconds())));
+        // dig's last line about itself: "no servers could be reached"
+        String said = "";
+        for (String line : r.output().split("\n")) {
+            String t = line.trim();
+            if (t.startsWith(";;")) said = t.substring(2).trim();
+            else if (said.isEmpty() && !t.isEmpty()) said = t;
+        }
+        if (said.isEmpty()) said = "exit " + r.exitCode();
+        return I18n.tr("server.dnsg.dnsNotAsked", java.util.Map.of("m", said));
     }
 
     /**

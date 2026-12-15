@@ -276,21 +276,6 @@ public class RspamdManager {
         }
     }
 
-    /**
-     * Reload Rspamd configuration
-     */
-    public boolean reloadConfig() {
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("service", "rspamd", "reload");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            Process p = pb.start();
-            return p.waitFor() == 0;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
     private String readResponse(InputStream is) throws IOException {
         if (is == null) return "";
         BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));

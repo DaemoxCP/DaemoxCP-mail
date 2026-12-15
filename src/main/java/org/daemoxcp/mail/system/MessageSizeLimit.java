@@ -99,16 +99,12 @@ public class MessageSizeLimit {
 
     private record RunResult(int code, String output) {}
 
+    /**
+     * The command with a time limit, the one of a service's reload or restart: until 15/12/2026 the panel waited for it
+     * without one, and a command that never ended held the page's request for good.
+     */
     private static RunResult run(String... cmd) {
-        try {
-            ProcessBuilder pb = new ProcessBuilder(cmd);
-            Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes());
-            return new RunResult(p.waitFor(), out);
-        } catch (Exception e) {
-            return new RunResult(-1, String.valueOf(e.getMessage()));
-        }
+        Shell.Result r = Shell.run(Shell.SERVICE_LIMIT, cmd);
+        return new RunResult(r.exitCode(), r.output());
     }
 }

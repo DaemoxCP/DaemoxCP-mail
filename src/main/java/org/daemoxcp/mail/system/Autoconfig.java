@@ -200,8 +200,10 @@ public class Autoconfig {
             for (var d : allItems) {
                 String name = "autoconfig." + d.domain;
                 JSONObject j = new JSONObject().put("domain", d.domain).put("name", name);
-                j.put("dns", resolves(name));
-                j.put("certificate", certificateCovers(name));
+                // The same readings as MTA-STS's: until 15/12/2026 this class had its own two, without a time limit, and
+                // its "resolves" read a DNS that did not answer as a name that resolves
+                j.put("dns", MtaStsSetup.resolves(name));
+                j.put("certificate", MtaStsSetup.certificateCovers(name));
                 // The test that counts: we ASK for the file the way Thunderbird would ask for it.
                 // Reading the nginx configuration says what should happen; this test
                 // says what does happen. They are not the same thing, and when they diverge it is
@@ -309,46 +311,6 @@ public class Autoconfig {
     private static String firstLineWith(String text, String ago) {
         for (String r : text.split("\n")) if (r.contains(ago)) return r.trim();
         return "";
-    }
-
-    /** The name resolves in DNS (the autoconfig.* CNAME created by the DNS page). */
-    private static boolean resolves(String name) {
-        try {
-            ProcessBuilder pb = new ProcessBuilder("dig", "+short", name);
-            Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes()).trim();
-            p.waitFor();
-            return !out.isEmpty();
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    /** The certificate in use contains that name among its SANs. */
-    private static boolean certificateCovers(String name) {
-        try {
-            Path cert = Path.of("/usr/local/etc/ssl/mail/fullchain.pem");
-            if (!Files.isReadable(cert)) return false;
-            ProcessBuilder pb = new ProcessBuilder("openssl", "x509", "-in", cert.toString(),
-                    "-noout", "-text");
-            Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes());
-            p.waitFor();
-            for (String r : out.split("\n")) {
-                if (!r.contains("DNS:")) continue;
-                for (String piece : r.split(",")) {
-                    String s = piece.trim();
-                    if (s.startsWith("DNS:") && s.substring(4).trim().equalsIgnoreCase(name)) return true;
-                }
-            }
-            return false;
-        } catch (Exception e) {
-            return false;
-        }
     }
 
     /*
@@ -513,17 +475,13 @@ public class Autoconfig {
 
     private record Outcome(int code, String output) {}
 
+    /**
+     * The command with a time limit, the one of a service's reload or restart: until 15/12/2026 the panel waited for it
+     * without one, and a command that never ended held the page's request for good.
+     */
     private static Outcome run(String... cmd) {
-        try {
-            ProcessBuilder pb = new ProcessBuilder(cmd);
-            Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes());
-            return new Outcome(p.waitFor(), out);
-        } catch (Exception e) {
-            return new Outcome(-1, String.valueOf(e.getMessage()));
-        }
+        Shell.Result r = Shell.run(Shell.SERVICE_LIMIT, cmd);
+        return new Outcome(r.exitCode(), r.output());
     }
 
     /** The preview of the file, to look at it before installing anything. */

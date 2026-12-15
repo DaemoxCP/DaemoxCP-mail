@@ -2010,6 +2010,13 @@ With `-Droundcube.dir=<roundcubemail-1.6.x-complete unpacked>` and `php` it also
 real code (webmail-roundcube-test.php): the httpapi driver with its Guzzle and the daemoxcp_mail_sso
 plugin's login hook, against the panel.
 
+**CommandTimeLimitTest** — The commands a page runs have a time limit, and a DNS that does not answer is not read as
+an answer. Until 15/12/2026 about twenty places waited for dig, openssl or fail2ban-client without a limit, and read
+dig's own lines when no server answered (";; no servers could be reached", exit 9) as the record's value: the DNS page
+said "Record found", MTA-STS and autoconfig "the name resolves". It reads dig's output in every case measured, asks
+192.0.2.1 for real (nobody answers there), times a fail2ban command out after 1 second, and lists every `waitFor()`
+left without a limit in the sources with its reason. Runs on the VM (part 3 needs dig).
+
 **ConfigBackupsTest** — the backup copies the panel makes of a configuration file before changing it: the latest ten
 of each file are kept. Found walking every function of the 0.9.0 panel (18/11/2026): no copy was ever removed, and the
 real server had 221 of /etc/pf.conf and 267 of the firewall anchor. Only the two names the panel writes count
