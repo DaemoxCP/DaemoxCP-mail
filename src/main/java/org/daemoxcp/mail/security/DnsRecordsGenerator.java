@@ -600,29 +600,51 @@ public class DnsRecordsGenerator {
             byte[] b = InetAddress.getByName(ip).getAddress();
             if (b.length != 16) return false;
             if ((b[0] & 0xE0) != 0x20) return false;
-            return !(b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0d && (b[3] & 0xff) == 0xb8);
+            // The documentation prefixes: 2001:db8::/32 and, since 2024, 3fff::/20 (RFC 9637), left out until 15/12/2026.
+            if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0d && (b[3] & 0xff) == 0xb8) return false;
+            return !((b[0] & 0xff) == 0x3f && (b[1] & 0xff) == 0xff && (b[2] & 0xf0) == 0);
         } catch (Exception e) {
             return false;
         }
     }
 
-    /** True if that address is among the addresses in a dig output (compared as an address, not as text). Pure. */
+    /**
+     * True if that address is among the addresses in a dig output (compared as an address, not as text). Pure: no
+     * name is looked up. Until 15/12/2026 every word made of hex digits, dots and colons went to InetAddress.getByName,
+     * which asks the DNS for a name such as "cafe.face." and reads "3600" or "127.1" as addresses.
+     */
     public static boolean containsAddress(String digOutput, String ip) {
-        if (digOutput == null || ip == null || ip.isEmpty()) return false;
-        try {
-            InetAddress want = InetAddress.getByName(ip);
-            for (String tok : digOutput.trim().split("\\s+")) {
-                if (!tok.matches("[0-9a-fA-F:.]{2,45}")) continue;
-                try {
-                    if (InetAddress.getByName(tok).equals(want)) return true;
-                } catch (Exception ignore) {
-                    // not an address
-                }
-            }
-        } catch (Exception e) {
-            return false;
-        }
+        InetAddress want = literalAddress(ip);
+        if (digOutput == null || want == null) return false;
+        for (String tok : digOutput.trim().split("\\s+"))
+            if (want.equals(literalAddress(tok))) return true;
         return false;
+    }
+
+    /** The words of a dig output that are addresses, as written there (the names of a CNAME chain left out). Pure. */
+    public static List<String> addressesIn(String digOutput) {
+        List<String> out = new ArrayList<>();
+        if (digOutput == null) return out;
+        for (String tok : digOutput.trim().split("\\s+"))
+            if (literalAddress(tok) != null) out.add(tok);
+        return out;
+    }
+
+    /**
+     * The address a word writes as dig writes one, or null: four decimal parts for IPv4, or an IPv6 with its colons.
+     * Never a name, and never a short form such as "127.1". Pure.
+     */
+    static InetAddress literalAddress(String word) {
+        if (word == null) return null;
+        String w = word.trim();
+        boolean v4 = w.matches("(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
+        boolean v6 = w.contains(":") && w.matches("[0-9a-fA-F:.]{2,45}");
+        if (!v4 && !v6) return null;
+        try {
+            return InetAddress.ofLiteral(w);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     /**
@@ -636,6 +658,17 @@ public class DnsRecordsGenerator {
         // ip6 when mail goes out over IPv6, even outbound only (explicit: "mx" already covers it with the AAAA).
         if (family.sends6() && isPublicIpv6(ip6)) { b.append(" ip6:").append(ip6); any = true; }
         return any ? b.append(" mx -all").toString() : null;
+    }
+
+    /**
+     * The addresses mail leaves from, the ones known: the IPv4 when the family uses IPv4, the IPv6 when mail leaves
+     * over IPv6 (even outbound only), as spfValue puts them in the record. Pure.
+     */
+    public static List<String> sendingAddresses(String ip4, String ip6, org.daemoxcp.mail.system.IpFamily.Family family) {
+        List<String> out = new ArrayList<>();
+        if (family.v4() && isPublicIpv4(ip4)) out.add(ip4);
+        if (family.sends6() && isPublicIpv6(ip6)) out.add(ip6);
+        return out;
     }
 
     // ============== Model Classes ==============

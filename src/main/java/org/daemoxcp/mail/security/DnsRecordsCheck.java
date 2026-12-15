@@ -19,6 +19,17 @@ public final class DnsRecordsCheck {
         this.generator = generator;
     }
 
+    /** How dig is asked: Shell.digShort. The tests give a stand-in that answers from a table. */
+    static java.util.function.Function<String[], org.daemoxcp.mail.util.Shell.Result> digCommand =
+            org.daemoxcp.mail.util.Shell::digShort;
+    /** The address family in use. The tests choose one. */
+    static java.util.function.Supplier<org.daemoxcp.mail.system.IpFamily.Family> familyInUse =
+            org.daemoxcp.mail.system.IpFamily::effective;
+    /** The MTA-STS record's reading and the policy's test, both asked of the network. The tests give stand-ins. */
+    static java.util.function.Function<String, org.daemoxcp.mail.system.MtaStsSetup.TxtReading> stsRecord =
+            org.daemoxcp.mail.system.MtaStsSetup::readTxt;
+    static java.util.function.Function<String, org.json.JSONObject> stsPolicy = org.daemoxcp.mail.system.MtaSts::publicTest;
+
     // ============== DNS Verification ==============
 
     /**
@@ -38,23 +49,9 @@ public final class DnsRecordsCheck {
         DnsRecordsGenerator.DnsCheck aCheck = verifyRecord(mailHostname, "A");
         aCheck.recordType = "A";
         aCheck.expectedValue = serverIp;
-        if (aCheck.passed && aCheck.currentValue != null) {
-            String foundIp = aCheck.currentValue.trim().split("\\n")[0]; // Get first IP if multiple
-            if (foundIp.equals(serverIp)) {
-                aCheck.message = "OK: " + mailHostname + " → " + serverIp;
-            } else {
-                aCheck.passed = false;
-                aCheck.message = I18n.tr("server.dnsg.wrongIp", java.util.Map.of("found", String.valueOf(foundIp), "expected", String.valueOf(serverIp)));
-            }
-        } else if (aCheck.message == null || aCheck.message.equals(I18n.tr("server.dnsg.notFound"))) {
-            // Only if the query succeeded and found nothing. If instead it had
-            // failed, the precise message is already there, and overwriting it with "not found"
-            // turns a broken tool into a missing DNS record: two problems with two
-            // opposite remedies, and the reader goes looking in the wrong place.
-            aCheck.message = I18n.tr("server.dnsg.noA", java.util.Map.of("h", String.valueOf(mailHostname)));
-        }
+        addressRow(aCheck, mailHostname, serverIp, "server.dnsg.noA");
         // With IPv6 only the A record is not needed: the check is still shown, but does not count.
-        org.daemoxcp.mail.system.IpFamily.Family family = org.daemoxcp.mail.system.IpFamily.effective();
+        org.daemoxcp.mail.system.IpFamily.Family family = familyInUse.get();
         result.checks.add(aCheck);
         if (!aCheck.passed && family.v4()) result.allPassed = false;
 
@@ -67,17 +64,7 @@ public final class DnsRecordsCheck {
             DnsRecordsGenerator.DnsCheck aaaa = verifyRecord(mailHostname, "AAAA");
             aaaa.recordType = "AAAA";
             aaaa.expectedValue = serverIp6;
-            if (aaaa.passed && aaaa.currentValue != null) {
-                if (!serverIp6.isEmpty() && DnsRecordsGenerator.containsAddress(aaaa.currentValue, serverIp6)) {
-                    aaaa.message = "OK: " + mailHostname + " → " + serverIp6;
-                } else {
-                    aaaa.passed = false;
-                    aaaa.message = I18n.tr("server.dnsg.wrongIp", java.util.Map.of("found", String.valueOf(aaaa.currentValue.trim().split("\\n")[0]),
-                            "expected", String.valueOf(serverIp6)));
-                }
-            } else if (aaaa.message == null || aaaa.message.equals(I18n.tr("server.dnsg.notFound"))) {
-                aaaa.message = I18n.tr("server.dnsg.noAaaa", java.util.Map.of("h", String.valueOf(mailHostname)));
-            }
+            addressRow(aaaa, mailHostname, serverIp6, "server.dnsg.noAaaa");
             result.checks.add(aaaa);
             if (!aaaa.passed) result.allPassed = false;
         }
@@ -91,16 +78,23 @@ public final class DnsRecordsCheck {
             // "xmail.esempio.it" contains "mail.esempio.it" and passed as correct, while the
             // mail would have ended up at a server that is not this one.
             java.util.List<String> elsewhere = new java.util.ArrayList<>();
-            boolean ours = false;
+            boolean ours = false, nullMx = false;
             for (String line : mxCheck.currentValue.split("\n")) {
                 String t = line.trim();
                 if (t.isEmpty()) continue;
                 String[] fields = t.split("\\s+");
                 String target = fields.length >= 2 ? fields[1] : fields[0];
-                if (DnsRules.sameName(target, mailHostname)) ours = true;
+                if (target.equals(".")) nullMx = true;
+                else if (DnsRules.sameName(target, mailHostname)) ours = true;
                 else elsewhere.add(target);
             }
-            if (ours) {
+            // A null MX ("0 .", RFC 7505) says the domain receives no mail, and senders give up at once; it must
+            // stand alone, so next to an MX pointing here it is still a fault. Until 15/12/2026 it read as an MX
+            // pointing elsewhere: "they point to .".
+            if (nullMx) {
+                mxCheck.passed = false;
+                mxCheck.message = I18n.tr("server.dnsg.mxNull", java.util.Map.of("h", String.valueOf(mailHostname)));
+            } else if (ours) {
                 mxCheck.passed = true;
                 mxCheck.message = I18n.tr("server.dnsg.mxOk", java.util.Map.of("h", String.valueOf(mailHostname)))
                         + (elsewhere.isEmpty() ? "" : ". " + I18n.tr("server.dnsg.mxOthers", java.util.Map.of("list", String.valueOf(String.join(", ", elsewhere)))));
@@ -114,8 +108,12 @@ public final class DnsRecordsCheck {
         result.checks.add(mxCheck);
         if (!mxCheck.passed) result.allPassed = false;
 
-        // 3. Check SPF - verify it contains our server IP
-        String expectedSpf = "v=spf1 ip4:" + serverIp + " mx -all";
+        // 3. Check SPF - verify it authorizes the addresses mail leaves from: the IPv4, and the IPv6 when mail leaves
+        // over IPv6. Until 15/12/2026 only the IPv4 was looked at, and the record shown as expected had only that: an
+        // "ip4:" SPF read "OK" while the mail that left over IPv6 failed it.
+        java.util.List<String> sending = DnsRecordsGenerator.sendingAddresses(serverIp, serverIp6, family);
+        String expectedSpf = DnsRecordsGenerator.spfValue(serverIp, serverIp6, family);
+        if (expectedSpf == null) expectedSpf = "v=spf1 mx -all";
         // The raw TXT is read and the rules of RFC 7208 are applied, instead of searching for
         // substrings. The old check did contains("mx"): an SPF like
         // "v=spf1 include:_spf.mxlogic.com -all", which does NOT authorize this server, passed
@@ -126,15 +124,17 @@ public final class DnsRecordsCheck {
         spfCheck.recordName = domain;
         spfCheck.expectedValue = expectedSpf;
         if (spfCheck.currentValue != null) {
-            DnsRules.SpfOutcome e = DnsRules.analyzeSpf(DnsRules.recordTxt(spfCheck.currentValue), serverIp);
+            DnsRules.SpfOutcome e = DnsRules.analyzeSpf(DnsRules.recordTxt(spfCheck.currentValue));
             if (e.record != null) spfCheck.currentValue = e.record;
             if (!e.valid) {
                 spfCheck.passed = false;
                 spfCheck.message = e.problem;
             } else {
                 spfCheck.passed = true;
-                if (e.explicitAuthorization) {
-                    spfCheck.message = I18n.tr("server.dnsg.spfOkIp", java.util.Map.of("ip", String.valueOf(serverIp)));
+                java.util.List<String> leftOut = new java.util.ArrayList<>();
+                for (String ip : sending) if (!DnsRules.authorizes(e.record, ip)) leftOut.add(ip);
+                if (!sending.isEmpty() && leftOut.isEmpty()) {
+                    spfCheck.message = I18n.tr("server.dnsg.spfOkIp", java.util.Map.of("ip", String.join(", ", sending)));
                 } else if (e.viaMx) {
                     spfCheck.message = I18n.tr("server.dnsg.spfOkMx");
                 } else if (e.viaA) {
@@ -145,9 +145,12 @@ public final class DnsRecordsCheck {
                     spfCheck.message = e.include == 1
                             ? I18n.tr("server.dnsg.spfInclude.one")
                             : I18n.tr("server.dnsg.spfInclude.other", java.util.Map.of("n", String.valueOf(e.include)));
+                } else if (sending.isEmpty()) {
+                    spfCheck.passed = false;
+                    spfCheck.message = I18n.tr("server.dnsg.ipNotDetected");
                 } else {
                     spfCheck.passed = false;
-                    spfCheck.message = I18n.tr("server.dnsg.spfNotAuth", java.util.Map.of("ip", String.valueOf(serverIp)));
+                    spfCheck.message = I18n.tr("server.dnsg.spfNotAuth", java.util.Map.of("ip", String.join(", ", leftOut)));
                 }
             }
             if (!e.warnings.isEmpty())
@@ -305,7 +308,8 @@ public final class DnsRecordsCheck {
         //    mail coming from IPs without a PTR or with broken FCrDNS.
         DnsRecordsGenerator.DnsCheck ptrCheck = checkPtrAndFcrdns(serverIp, mailHostname);
         result.checks.add(ptrCheck);
-        if (!ptrCheck.passed) result.allPassed = false;
+        // With IPv6 only the IPv4 reverse DNS is not needed, as the A record: shown, but it does not count.
+        if (!ptrCheck.passed && family.v4()) result.allPassed = false;
 
         // 8-bis. The IPv6 reverse DNS, when mail also goes out over IPv6: Gmail ("550 5.7.1 ... IPv6 sending
         // guidelines regarding PTR records") and Microsoft (450 4.7.25) require it. The check above looks for an A,
@@ -327,9 +331,7 @@ public final class DnsRecordsCheck {
 
         // 9. Check MTA-STS (optional but recommended)
         // Note: MTA-STS ID is just a version timestamp, doesn't need to match exactly
-        DnsRecordsGenerator.DnsCheck mtaStsCheck = mtaStsCheck(domain,
-                org.daemoxcp.mail.system.MtaStsSetup.readTxt(domain),
-                org.daemoxcp.mail.system.MtaSts::publicTest);
+        DnsRecordsGenerator.DnsCheck mtaStsCheck = mtaStsCheck(domain, stsRecord.apply(domain), stsPolicy);
         mtaStsCheck.expectedValue = org.daemoxcp.mail.system.MtaSts.currentTxtRecord();
         result.checks.add(mtaStsCheck);
         // Don't fail overall for optional records
@@ -348,7 +350,8 @@ public final class DnsRecordsCheck {
         checkSrv(srvSmtpCheck, mailHostname, 587, I18n.tr("server.dnsg.outgoing"));
         result.checks.add(srvSmtpCheck);
 
-        // The score counts the essential records: A, MX, SPF, DKIM, DMARC.
+        // The score counts the essential records: A, MX, SPF, DKIM, DMARC; with IPv6 only, AAAA in place of A (as
+        // for allPassed: until 15/12/2026 the score of a domain on IPv6 only counted the A it does not need).
         //
         // Before, it counted them BY POSITION, "the first five in the list". It worked, but it only
         // takes someone inserting a check in the middle or moving one for the score to start
@@ -357,8 +360,9 @@ public final class DnsRecordsCheck {
         // of itself whether it counts, and the position no longer has anything to do with it.
         for (DnsRecordsGenerator.DnsCheck c : result.checks) {
             String t = c.recordType == null ? "" : c.recordType;
-            c.indispensable = t.equals("A") || t.equals("MX") || t.equals("SPF")
-                            || t.equals("DKIM") || t.equals("DMARC");
+            c.indispensable = (t.equals("A") && family.v4())
+                            || (t.equals("AAAA") && family == org.daemoxcp.mail.system.IpFamily.Family.IPV6)
+                            || t.equals("MX") || t.equals("SPF") || t.equals("DKIM") || t.equals("DMARC");
         }
         int indispensable = 0, passed = 0;
         for (DnsRecordsGenerator.DnsCheck c : result.checks)
@@ -366,6 +370,33 @@ public final class DnsRecordsCheck {
         result.score = indispensable == 0 ? 0 : (passed * 100) / indispensable;
 
         return result;
+    }
+
+    /**
+     * An A or AAAA row read: passed when the name's addresses include the server's. dig +short prints the names of a
+     * CNAME chain before the addresses, and a name can have several addresses: until 15/12/2026 the A row took the
+     * first line and compared it as text, so a mail name that is a CNAME read "Wrong IP: <the CNAME's target>" with
+     * the right address on the next line, and so did a name whose first address was another of the server's.
+     */
+    private static void addressRow(DnsRecordsGenerator.DnsCheck row, String name, String serverIp, String noRecordKey) {
+        if (row.passed && row.currentValue != null) {
+            if (serverIp == null || serverIp.isEmpty()) {
+                row.passed = false;
+                row.message = I18n.tr("server.dnsg.ipNotDetected");
+            } else if (DnsRecordsGenerator.containsAddress(row.currentValue, serverIp)) {
+                row.message = "OK: " + name + " → " + serverIp;
+            } else {
+                row.passed = false;
+                java.util.List<String> found = DnsRecordsGenerator.addressesIn(row.currentValue);
+                row.message = I18n.tr("server.dnsg.wrongIp", java.util.Map.of("found",
+                        found.isEmpty() ? row.currentValue.trim() : String.join(", ", found), "expected", serverIp));
+            }
+        } else if (row.message == null || row.message.equals(I18n.tr("server.dnsg.notFound"))) {
+            // Only if the query succeeded and found nothing. If instead it had failed, the precise message is already
+            // there, and overwriting it with "not found" turns a broken tool into a missing DNS record: two problems
+            // with two opposite remedies, and the reader goes looking in the wrong place.
+            row.message = I18n.tr(noRecordKey, java.util.Map.of("h", String.valueOf(name)));
+        }
     }
 
     /**
@@ -577,7 +608,7 @@ public final class DnsRecordsCheck {
      * read "Record found", then "the MX points to communications" or "wrong IP".
      */
     private static java.util.List<String> dig(DnsRecordsGenerator.DnsCheck check, String... query) {
-        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.digShort(query);
+        org.daemoxcp.mail.util.Shell.Result r = digCommand.apply(query);
         java.util.List<String> answers = org.daemoxcp.mail.util.Shell.digAnswers(r);
         if (answers != null) return answers;
         check.passed = false;
