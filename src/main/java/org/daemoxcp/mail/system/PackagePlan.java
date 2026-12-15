@@ -43,6 +43,9 @@ import java.util.regex.Pattern;
  * The formats read here are those of pkg's source (src/utils.c, src/audit.c,
  * src/version.c), not remembered ones: a line misread here means promising an
  * upgrade different from the one that will happen.
+ *
+ * The second question is answered by {@link VulnerabilityFixes}; what the real upgrade did, against the signed plan,
+ * by {@link UpgradeOutcome}. This class keeps the plan and the inventory of the installed packages.
  */
 public final class PackagePlan {
 
@@ -685,7 +688,8 @@ public final class PackagePlan {
             if (validVersion(line.trim())) { to = line.trim(); break; }
         if (!validVersion(from) || !validVersion(to)) return null;
         try {
-            return VulnerabilityFixes.pkgComparison().compare(to, from) > 0 ? new JSONObject().put("from", from).put("to", to) : null;
+            return VulnerabilityFixes.pkgComparison().compare(to, from) > 0
+                    ? new JSONObject().put("from", from).put("to", to) : null;
         } catch (RuntimeException e) {
             return null;
         }
@@ -695,8 +699,6 @@ public final class PackagePlan {
     static boolean validVersion(String v) {
         return v != null && v.matches("[A-Za-z0-9._,+~]{1,64}");
     }
-
-    // ===================== helpers =====================
 
     // ===================== the package overview =====================
 

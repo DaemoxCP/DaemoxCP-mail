@@ -473,7 +473,7 @@ public final class PackageOverview {
      *    -- never entered the block: always zero CVEs, in both directions.
      *    On php84 8.4.26, truly vulnerable, the panel's report was "[ok] No known
      *    vulnerability recorded for this package", while pkg said
-     *    "php84 is vulnerable" and PackagePlan.fixes, which asks the question correctly,
+     *    "php84 is vulnerable" and VulnerabilityFixes.fixes, which asks the question correctly,
      *    found the fix in 8.4.27.
      *    The form that answers the right question is `pkg audit name-version`: with
      *    "nginx-1.30.6,3" it says "0 problem(s)", with "php84-8.4.26" it finds the only real problem.
