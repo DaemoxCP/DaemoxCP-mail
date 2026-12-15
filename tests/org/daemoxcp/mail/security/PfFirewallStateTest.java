@@ -19,7 +19,8 @@ import java.util.stream.Stream;
  * <p>In a folder of its own (daemoxcp.mail.firewall.dir), as root on the test machine, with managers that only read the
  * saved state (no background jobs, nothing applied to pf):
  * <ol>
- *   <li>a change saved: the file there, 0600, with the change; nothing else left in the folder;</li>
+ *   <li>a change saved: the file there, 0600 root:wheel (in a folder of another group too), with the change;
+ *       nothing else left in the folder;</li>
  *   <li>saved again: a new file put in its place (another inode), the old one never rewritten;</li>
  *   <li>read back by a new manager;</li>
  *   <li>firewall.json a link to another file: the save puts a file in its place, and the other file is the same;</li>
@@ -59,6 +60,9 @@ public class PfFirewallStateTest {
 
     public static void main(String[] args) throws Exception {
         Path dir = Files.createTempDirectory("firewall-state");
+        // Another group on the folder, as the panel's (root:daemoxcp_mail): a new file in it takes that group on BSD
+        Files.setAttribute(dir, "posix:group", dir.getFileSystem().getUserPrincipalLookupService()
+                .lookupPrincipalByGroupName("nobody"));
         System.setProperty("daemoxcp.mail.firewall.dir", dir.toString());
         Path file = dir.resolve("firewall.json");
         try {
@@ -77,8 +81,13 @@ public class PfFirewallStateTest {
             PfFirewallManager m = manager();
             m.setAutoSync(true, 9);
             m.addCidrWhitelist("192.0.2.10/32");
-            check("the file is there, root's only (0600)", Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
-                    && PosixFilePermissions.toString(Files.getPosixFilePermissions(file)).equals("rw-------"));
+            String owner = Files.getOwner(file, LinkOption.NOFOLLOW_LINKS).getName() + ":"
+                    + ((java.nio.file.attribute.GroupPrincipal) Files.getAttribute(file, "posix:group",
+                    LinkOption.NOFOLLOW_LINKS)).getName();
+            check("the file is there, root's only (0600 " + owner + ")",
+                    Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
+                    && PosixFilePermissions.toString(Files.getPosixFilePermissions(file)).equals("rw-------")
+                    && owner.equals("root:wheel"));
             String text = Files.readString(file);
             check("with the change", text.contains("\"auto_sync_interval_days\": 9") && text.contains("192.0.2.10/32"));
             check("nothing else left in the folder: " + names(dir), names(dir).equals(List.of("firewall.json")));

@@ -303,9 +303,11 @@ public class PfFirewallManager {
             j.put("geo_last_sync", syncObj);
             // Whole or not at all, and never through a link (RootOnlyPath: a new file, synced, renamed over the old
             // one, root's only). Written in place until 15/12/2026: a stop half way left a file the next start could
-            // not read
+            // not read. The group wheel, as the separated panel keeps root's files (PanelSeparation): a new file in
+            // the panel's folder would take the folder's group, daemoxcp_mail
             Path dir = Files.createDirectories(stateDir());
-            RootOnlyPath.replace(dir, STATE_NAME, j.toString(2).getBytes(StandardCharsets.UTF_8), null, null,
+            RootOnlyPath.replace(dir, STATE_NAME, j.toString(2).getBytes(StandardCharsets.UTF_8), null,
+                    dir.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByGroupName("wheel"),
                     java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
         } catch (Exception e) {
             LOGGER.warning("Cannot save firewall state: " + e.getMessage());
