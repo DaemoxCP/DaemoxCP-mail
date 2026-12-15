@@ -13,10 +13,13 @@
 //     page has still three. Tab reaches the notice's close button, inside the window.
 //  4. Escape closes the window: its notice is now at the top of the page, with the three, and on top again.
 //  5. A page that says something and closes the window at once: the notice is on the page, not lost in the window.
-//  6. "Reveal" again while the database restarts (503 with X-Panel-Database, then the refusal): the strip that says so
+//  6. Two windows open, "Go ahead?" over the edit window: a notice said meanwhile (a page's background request, say) is
+//     in the one on top; "Go ahead?" cancelled, the notice is in the edit window below; that closed, on the page.
+//  7. "Reveal" again while the database restarts (503 with X-Panel-Database, then the refusal): the strip that says so
 //     is inside the window while the request waits, and gone when the answer comes. The refusal closed from the
 //     keyboard (Tab to its button, Enter): gone, the focus still inside the window, and Escape still closes it.
-//  7. A narrow screen (375 x 812), the notices on the page: the edit window's buttons are not covered.
+//  8. A narrow screen (375 x 812), the notices on the page: the edit window's buttons are not covered; the window at its
+//     top, "Reveal" refused: the notice, before the buttons far below, is brought into sight.
 //
 // The server is simulated (the mailbox list, the mailbox, the password). Usage (from the project root, with the pages of
 // PageGenerator in $D, see csp-browser-test.js):
@@ -180,7 +183,29 @@ async function serve(route) {
             n.some(x => x.where === 'page' && x.text === '✓ Said before closing' && x.role === 'status')
             && await page.locator('#editMailboxModal .panel-dialog-notices').count() === 0);
 
-        console.log('\n== 6. The database restarting, with the window open ==');
+        console.log('\n== 6. Two windows open ==');
+        await openEdit();
+        const askedTwo = shown('panelAskModal');
+        askedTwo.catch(() => {});
+        await page.click('#editMailboxModal [data-on-click="revealMailboxStoredPassword()"]');
+        await askedTwo;
+        await page.evaluate(() => panelSay('danger', '\u2717 Said while two windows are open'));
+        const twoWhere = () => page.evaluate(() => [...document.querySelectorAll('#panelNotices .alert, .panel-dialog-notices .alert')]
+            .filter(n => n.textContent.includes('Said while two windows are open'))
+            .map(n => n.closest('.modal') ? n.closest('.modal').id : 'page'));
+        let two = await twoWhere();
+        check('the notice is in the window on top, "Go ahead?" (' + two.join(', ') + ')', two.length === 1 && two[0] === 'panelAskModal');
+        await page.keyboard.press('Escape');
+        await hidden('panelAskModal').catch(() => {});
+        two = await twoWhere();
+        check('"Go ahead?" cancelled: the notice is in the edit window below (' + two.join(', ') + ')',
+            two.length === 1 && two[0] === 'editMailboxModal');
+        await page.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('editMailboxModal')).hide());
+        await hidden('editMailboxModal');
+        two = await twoWhere();
+        check('the edit window closed: on the page (' + two.join(', ') + ')', two.length === 1 && two[0] === 'page');
+
+        console.log('\n== 7. The database restarting, with the window open ==');
         databaseWaits = 1;
         await openEdit();
         const askedAgain = shown('panelAskModal');
@@ -216,13 +241,30 @@ async function serve(route) {
             await hidden('editMailboxModal');
         }
 
-        console.log('\n== 7. A narrow screen ==');
+        console.log('\n== 8. A narrow screen ==');
         await page.setViewportSize({ width: 375, height: 812 });
         await openEdit();
         const narrow = await free('#editMailboxModal .modal-footer .btn');
         check('the edit window\'s buttons are not covered by the ' + (await pageCount()) + ' notices of the page (' + narrow.join(', ') + ')',
             narrow.length === 2 && narrow.every(Boolean));
         if (shots) await page.screenshot({ path: path.join(shots, 'dialog-notices-narrow.png') });
+        await page.evaluate(() => { document.getElementById('editMailboxModal').scrollTop = 0; });
+        const askedNarrow = shown('panelAskModal');
+        askedNarrow.catch(() => {});
+        await page.click('#editMailboxModal [data-on-click="revealMailboxStoredPassword()"]');
+        await askedNarrow;
+        await page.click('#panelAskGo', { timeout: 5000 });
+        await page.waitForFunction(() => document.querySelector('#editMailboxModal .panel-dialog-notices .alert'), null, { timeout: 5000 })
+            .catch(() => {});
+        await page.waitForTimeout(300);
+        const sight = await page.evaluate(() => {
+            const n = document.querySelector('#editMailboxModal .panel-dialog-notices .alert');
+            if (!n) return null;
+            const r = n.getBoundingClientRect();
+            return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: window.innerHeight };
+        });
+        check('the window at its top, the refusal said: the notice is brought into sight (' + JSON.stringify(sight) + ')',
+            !!sight && sight.top >= 0 && sight.bottom <= sight.height);
     } catch (e) {
         check('the test went to the end (' + e.message.split('\n')[0] + ')', false);
     } finally {
