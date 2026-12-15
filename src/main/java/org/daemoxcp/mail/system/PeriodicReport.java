@@ -6,8 +6,6 @@ import org.json.JSONObject;
 import org.daemoxcp.mail.Main;
 import org.daemoxcp.mail.util.Shell;
 
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDateTime;

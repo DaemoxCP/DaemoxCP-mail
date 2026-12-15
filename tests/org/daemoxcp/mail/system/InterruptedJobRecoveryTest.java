@@ -1,6 +1,5 @@
 package org.daemoxcp.mail.system;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.Shell;

@@ -8,7 +8,6 @@ import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.security.AcmeManager;
 import org.daemoxcp.mail.security.AutoDns;
 import org.daemoxcp.mail.security.CloudflareManager;
-import org.daemoxcp.mail.security.DnsRules;
 import org.daemoxcp.mail.util.Shell;
 
 import java.nio.file.Files;
@@ -17,8 +16,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * MTA-STS turned on with a single button.

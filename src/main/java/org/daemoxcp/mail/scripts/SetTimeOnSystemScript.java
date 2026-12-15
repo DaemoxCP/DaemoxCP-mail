@@ -1,9 +1,5 @@
 package org.daemoxcp.mail.scripts;
 
-import java.io.File;
-import java.io.FileWriter;
-import java.io.IOException;
-
 /**
  * Wrapper for SetTimeOnSystem script with file writing capability
  */

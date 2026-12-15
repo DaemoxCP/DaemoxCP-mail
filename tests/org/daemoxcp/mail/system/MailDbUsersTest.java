@@ -4,7 +4,6 @@ import org.daemoxcp.mail.scripts.DovecotConfig;
 import org.daemoxcp.mail.scripts.FullMailServerScript;
 import org.daemoxcp.mail.util.Shell;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;

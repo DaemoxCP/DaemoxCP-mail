@@ -2706,3 +2706,12 @@ Fail2banManager, DnsRecordsGenerator, PackagePlan). The check fails on samples f
 the 59, and one old name put back is red with its file and line. Anywhere (it only reads files).
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.ErrorCallerNamesTest
+
+**UnusedImportsTest** — no source imports a name it never uses, in `src/main/java`, `tests` and `tools`. An import is
+used when its simple name appears as a word anywhere else in the file, comments included (a Javadoc link needs its
+import): generous, so it misses some and never reports one wrongly; imports with "*" are not checked. On 15/12/2026 it
+found 65: 42 in the panel's sources, 29 of them in SSLMailServer, left there by the class split when its handlers went
+to their own classes, and 23 in the tests and tools. The check fails on samples first; one unused import put back is
+red with its file and line. Anywhere (it only reads files).
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.UnusedImportsTest

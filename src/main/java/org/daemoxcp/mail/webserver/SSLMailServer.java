@@ -1,10 +1,8 @@
 package org.daemoxcp.mail.webserver;
 
 import org.daemoxcp.mail.util.ErrorText;
-import org.daemoxcp.mail.database.SqlCatalog;
 
 import com.sun.net.httpserver.*;
-import org.json.JSONArray;
 import org.json.JSONObject;
 import org.daemoxcp.mail.Main;
 import org.daemoxcp.mail.content.Layout;
@@ -22,33 +20,6 @@ import org.daemoxcp.mail.security.DkimRotationScheduler;
 import org.daemoxcp.mail.security.DnsRecordsGenerator;
 import org.daemoxcp.mail.security.Fail2banManager;
 import org.daemoxcp.mail.security.AuthStore;
-import org.daemoxcp.mail.system.UpdateManager;
-import org.daemoxcp.mail.system.BootEnvironments;
-import org.daemoxcp.mail.system.BranchChange;
-import org.daemoxcp.mail.system.CompatibilityChecks;
-import org.daemoxcp.mail.system.ConfigJobs;
-import org.daemoxcp.mail.system.Dovecot24Move;
-import org.daemoxcp.mail.system.EverythingUpdate;
-import org.daemoxcp.mail.system.ForeignClientCleanup;
-import org.daemoxcp.mail.system.FreebsdPatches;
-import org.daemoxcp.mail.system.FreebsdRelease;
-import org.daemoxcp.mail.system.GuidedUpdate;
-import org.daemoxcp.mail.system.JavaUpdate;
-import org.daemoxcp.mail.system.Mysql84Move;
-import org.daemoxcp.mail.system.PackageLocks;
-import org.daemoxcp.mail.system.PackageMaintenance;
-import org.daemoxcp.mail.system.PackageOverview;
-import org.daemoxcp.mail.system.PackageRemoval;
-import org.daemoxcp.mail.system.PanelBootStart;
-import org.daemoxcp.mail.system.PanelUsage;
-import org.daemoxcp.mail.system.PythonTransition;
-import org.daemoxcp.mail.system.Relinking;
-import org.daemoxcp.mail.system.RoundcubeDiagnostics;
-import org.daemoxcp.mail.system.RoundcubeUpdate;
-import org.daemoxcp.mail.system.RspamdCacheCleanup;
-import org.daemoxcp.mail.system.ServerReboot;
-import org.daemoxcp.mail.system.SystemChecks;
-import org.daemoxcp.mail.system.VersionJump;
 
 import javax.net.ssl.*;
 import java.io.*;
