@@ -38,7 +38,7 @@ public class PfFirewallManager {
 
     // === Paths ===
     private static final String STATE_DIR  = "/usr/local/etc/daemoxcp-mail";
-    private static final String STATE_FILE = STATE_DIR + "/firewall.json";
+    private static final String STATE_NAME = "firewall.json";
     private static final String GEOIP_DIR  = "/var/db/daemoxcp-mail/geoip";
     private static final String ANCHOR_FILE = "/etc/pf.anchors/panel-fw.conf";
 
@@ -204,8 +204,14 @@ public class PfFirewallManager {
     }
 
     // ================================================================
-    // STATO: load / save JSON
+    // STATE: load / save JSON
     // ================================================================
+
+    /** The state's folder: the panel's own, or a test's own root-only folder (daemoxcp.mail.firewall.dir). */
+    private static Path stateDir() {
+        return Paths.get(System.getProperty("daemoxcp.mail.firewall.dir", STATE_DIR));
+    }
+
     public synchronized FirewallState getState() {
         // Returns a copy to avoid accidental mutations
         FirewallState copy = new FirewallState();
@@ -224,9 +230,9 @@ public class PfFirewallManager {
     }
 
     private synchronized void loadState() {
+        Path p = stateDir().resolve(STATE_NAME);
         try {
-            Path p = Paths.get(STATE_FILE);
-            if (!Files.exists(p)) return;
+            if (!Files.exists(p, LinkOption.NOFOLLOW_LINKS)) return;
             String content = Files.readString(p);
             org.json.JSONObject j = new org.json.JSONObject(content);
             state.mode = Mode.valueOf(j.optString("mode", "CIDR_ONLY"));
@@ -262,13 +268,25 @@ public class PfFirewallManager {
                 }
             }
         } catch (Exception e) {
-            LOGGER.warning("Cannot load firewall state: " + e.getMessage());
+            // A state that cannot be read is put aside, never written over, and not half of it kept: the panel starts
+            // with the firewall off and empty lists (half of a geo whitelist could shut everyone out), and before
+            // 15/12/2026 its next save (the hourly check, at the latest) wrote them over the file for good
+            state = new FirewallState();
+            String aside = STATE_NAME + ".unreadable-" + java.time.format.DateTimeFormatter
+                    .ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(java.time.ZoneOffset.UTC).format(Instant.now());
+            try {
+                Files.move(p, p.resolveSibling(aside));
+                LOGGER.warning("Cannot read the firewall state (" + e.getMessage() + "): kept as " + aside
+                        + ", the panel's firewall starts off");
+            } catch (IOException moved) {
+                LOGGER.warning("Cannot read the firewall state (" + e.getMessage() + "), nor put it aside: "
+                        + moved.getMessage());
+            }
         }
     }
 
     private synchronized void saveState() {
         try {
-            Files.createDirectories(Paths.get(STATE_DIR));
             org.json.JSONObject j = new org.json.JSONObject();
             j.put("mode", state.mode.name());
             j.put("enabled", state.enabled);
@@ -283,11 +301,12 @@ public class PfFirewallManager {
             org.json.JSONObject syncObj = new org.json.JSONObject();
             state.geoLastSync.forEach(syncObj::put);
             j.put("geo_last_sync", syncObj);
-            Files.writeString(Paths.get(STATE_FILE), j.toString(2), StandardCharsets.UTF_8);
-            // perms restrittive (root only)
-            try { Files.setPosixFilePermissions(Paths.get(STATE_FILE),
-                    java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")); }
-            catch (Exception ignored) {}
+            // Whole or not at all, and never through a link (RootOnlyPath: a new file, synced, renamed over the old
+            // one, root's only). Written in place until 15/12/2026: a stop half way left a file the next start could
+            // not read
+            Path dir = Files.createDirectories(stateDir());
+            RootOnlyPath.replace(dir, STATE_NAME, j.toString(2).getBytes(StandardCharsets.UTF_8), null, null,
+                    java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
         } catch (Exception e) {
             LOGGER.warning("Cannot save firewall state: " + e.getMessage());
         }

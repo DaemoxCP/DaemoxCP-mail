@@ -122,7 +122,7 @@ public class PfFirewallStateTest {
             check("a save after that writes firewall.json and leaves the kept file as it was",
                     Files.isRegularFile(file) && kept != null
                             && java.util.Arrays.equals(Files.readAllBytes(kept), cut));
-            Files.delete(kept);
+            if (kept != null) Files.delete(kept);
 
             System.out.println("\n== 6. A wrong value at the end ==");
             Files.writeString(file, "{\"mode\": \"GEO_WHITELIST\", \"enabled\": true,"
