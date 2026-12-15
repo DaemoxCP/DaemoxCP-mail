@@ -51,8 +51,9 @@ public class PostfixDaneTest {
         String installer = new org.daemoxcp.mail.scripts.FullMailServerScript().getScriptContent();
         check("the installer: dnssec lookups and dane", installer.contains("\nsmtp_dns_support_level = dnssec\nsmtp_tls_security_level = dane\n")
                 && !installer.contains("\nsmtp_tls_security_level = may\n"));
-        String server = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SSLMailServer.java"));
-        int auth = server.indexOf("PostfixSubmissionAuth.ensureAtBoot();"), dane = server.indexOf("PostfixDane.ensureAtBoot();");
+        // The boot sequence, in BootSequence since SSLMailServer's split (CLASS-SPLIT.md stage 4i)
+        String boot = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"));
+        int auth = boot.indexOf("PostfixSubmissionAuth.ensureAtBoot();"), dane = boot.indexOf("PostfixDane.ensureAtBoot();");
         check("the panel's start runs the repair", auth > 0 && dane > auth);
 
         if (!"yes".equals(System.getProperty("e2e.vm"))) {

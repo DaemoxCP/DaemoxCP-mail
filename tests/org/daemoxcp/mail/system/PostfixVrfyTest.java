@@ -36,7 +36,7 @@ public class PostfixVrfyTest {
         System.out.println("\n== 3. Where it is written");
         String installer = new org.daemoxcp.mail.scripts.FullMailServerScript().getScriptContent();
         check("the installer's main.cf has disable_vrfy_command = yes", installer.contains("\ndisable_vrfy_command = yes\n"));
-        check("the panel's start runs the repair", Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SSLMailServer.java"))
+        check("the panel's start runs the repair", Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"))
                 .contains("org.daemoxcp.mail.system.PostfixVrfy.ensureAtBoot();"));
 
         if (!"yes".equals(System.getProperty("e2e.vm"))) {

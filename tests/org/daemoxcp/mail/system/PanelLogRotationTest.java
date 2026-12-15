@@ -176,9 +176,11 @@ public class PanelLogRotationTest {
         System.out.println("\n== 5. The sources");
         String start = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/RootPartStart.java"));
         String server = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SSLMailServer.java"));
+        String boot = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"));
         check("the service's panel starts it (RootPartStart), after its server",
                 start.indexOf("PanelLogRotation.start()") > start.indexOf("server.start();") && start.contains("server.start();"));
-        check("SSLMailServer, which the tests build, does not", !server.contains("PanelLogRotation"));
+        check("SSLMailServer and its boot sequence, which the tests build, do not", !server.contains("PanelLogRotation")
+                && !boot.contains("PanelLogRotation"));
         check("the logs are the rc script's and the web part's", real.equals(List.of(Path.of(PanelRcScript.LOG), PanelSeparation.webLog))
                 && real.get(0).toString().equals("/var/db/daemoxcp-mail/panel.log")
                 && real.get(1).toString().equals("/var/db/daemoxcp-mail/panel-web.log"));

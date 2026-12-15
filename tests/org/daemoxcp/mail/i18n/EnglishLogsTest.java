@@ -289,7 +289,7 @@ public class EnglishLogsTest {
                 && !speaksEnglish("I18n.setCurrent(\"en\");\n x();\n I18n.clearCurrent();") && !speaksEnglish("try { x(); } finally { I18n.clearCurrent(); }"));
         String[][] places = {
                 {"security/PfFirewallManager.java", "scheduler.schedule(() -> {", "}, 10, java.util.concurrent.TimeUnit.SECONDS);"},
-                {"webserver/SSLMailServer.java", "private void autoInstallSsoPlugin() {", "\n    }\n"},
+                {"webserver/BootSequence.java", "private void autoInstallSsoPlugin() {", "\n    }\n"},
                 {"security/DkimRotationScheduler.java", "void tick() {", "\n    }\n"},
                 {"security/PostfixAliasesManager.java", "public void ensureAtBoot() {", "\n    }\n"},
         };
