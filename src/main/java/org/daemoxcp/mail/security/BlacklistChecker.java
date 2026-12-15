@@ -1,8 +1,6 @@
 package org.daemoxcp.mail.security;
 
-import java.io.BufferedReader;
 import org.daemoxcp.mail.i18n.I18n;
-import java.io.InputStreamReader;
 import java.util.*;
 import java.util.concurrent.*;
 
