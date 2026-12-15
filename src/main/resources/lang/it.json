@@ -3577,7 +3577,6 @@
   "server.rp.rfcUnread.one": "Non sono riuscito a controllare 1 specifica presso il RFC Editor: non vuol dire che non sia cambiato niente, vuol dire che non lo so.",
   "server.rp.rfcUnread.other": "Non sono riuscito a controllare {n} specifiche presso il RFC Editor: non vuol dire che non sia cambiato niente, vuol dire che non lo so.",
   "server.runs": "Esegue: {command}",
-  "server.scanFailed": "Scansione non riuscita.",
   "server.service.cmdOk": "Servizio {svc} {cmd} OK",
   "server.service.commandFailed": "Comando non riuscito: {command}",
   "server.service.invalid": "Servizio non valido: {service}",

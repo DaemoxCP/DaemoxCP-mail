@@ -48,7 +48,7 @@ final class RootGate {
             Map.entry("/api/dkim", GET_POST), Map.entry("/api/ssl", GET_POST), Map.entry("/api/cloudflare", GET_POST),
             Map.entry("/api/autodns", POST), Map.entry("/api/autoconfig", POST), Map.entry("/api/fail2ban", GET_POST),
             Map.entry("/api/fail2ban_health", GET_POST), Map.entry("/api/clamav_health", GET_POST),
-            Map.entry("/api/unbound_health", GET_POST), Map.entry("/api/firewall", GET_POST), Map.entry("/api/rspamd", GET_POST),
+            Map.entry("/api/unbound_health", GET_POST), Map.entry("/api/firewall", GET_POST), Map.entry("/api/rspamd", GET),
             Map.entry("/api/updates", GET_POST), Map.entry("/api/logs", GET_POST), Map.entry("/api/system_paths", GET),
             Map.entry("/api/panel_info", GET), Map.entry("/api/mailbox-quota", GET), Map.entry("/api/service", POST), Map.entry("/api/timezone-diag", GET_POST),
             Map.entry("/api/postfix-aliases-health", GET_POST), Map.entry("/api/admins", GET_POST),

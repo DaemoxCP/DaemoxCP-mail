@@ -161,14 +161,22 @@ public final class TrafficStore {
 
     // ========== RSPAMD TRAINING ==========
 
-    public boolean logRspamdTraining(String messageId, String trainedAs, int trainedBy) {
-        try (PreparedStatement stmt = db.getConnection().prepareStatement(SqlCatalog.MAIL_LOG_RSPAMD_TRAINING)) {
-            stmt.setString(1, messageId);
-            stmt.setString(2, trainedAs);
-            stmt.setInt(3, trainedBy);
-            return stmt.executeUpdate() > 0;
+    /**
+     * The messages Rspamd learned in one round from the users' own moves (SpamLearner), one row each, with no
+     * administrator: the statistics page counts them.
+     */
+    public boolean logLearnedFromMoves(String trainedAs, int count) {
+        if (count <= 0) return true;
+        try (PreparedStatement stmt = db.getConnection().prepareStatement(SqlCatalog.MAIL_LOG_RSPAMD_LEARNED)) {
+            for (int i = 0; i < count; i++) {
+                stmt.setString(1, "users-move");
+                stmt.setString(2, trainedAs);
+                stmt.addBatch();
+            }
+            stmt.executeBatch();
+            return true;
         } catch (SQLException e) {
-            MailDatabase.LOGGER.log(Level.WARNING, "logRspamdTraining: the query failed", e);
+            MailDatabase.LOGGER.log(Level.WARNING, "logLearnedFromMoves: the query failed", e);
             return false;
         }
     }

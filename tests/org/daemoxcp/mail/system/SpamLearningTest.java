@@ -121,8 +121,11 @@ public class SpamLearningTest {
             Files.writeString(hamDir.resolve("1700000007.dddddddd"), "Subject: ham\n\nham\n");
 
             List<String> seen = new ArrayList<>();
-            SpamLearner.Round r = SpamLearner.round(spool, (kind, msg) -> { seen.add(kind + ":" + new String(msg)); return 204; }, Instant.now());
+            // 204: what the controller answers when it has learned (measured on 20/11/2026)
+            java.util.Map<String, Integer> taught = new java.util.LinkedHashMap<>();
+            SpamLearner.Round r = SpamLearner.round(spool, SpamLearner.counting((kind, msg) -> { seen.add(kind + ":" + new String(msg)); return 204; }, taught), Instant.now());
             check("learned the two spam and the ham (" + r.learned() + ")", r.learned() == 3 && !r.stopped());
+            check("counted by kind for the statistics page, a 204 too (" + taught + ")", taught.equals(java.util.Map.of("spam", 2, "ham", 1)));
             check("oldest first, ham after spam", seen.size() == 3 && seen.get(0).contains("spam one") && seen.get(1).contains("spam two")
                     && seen.get(2).startsWith("ham:"));
             check("learned ones deleted", !Files.exists(spam.resolve("1700000001.aaaaaaaa")) && !Files.exists(hamDir.resolve("1700000007.dddddddd")));
@@ -136,14 +139,16 @@ public class SpamLearningTest {
 
             Files.writeString(spam.resolve("1700000010.eeeeeeee"), "Subject: a\n\na\n");
             Files.writeString(spam.resolve("1700000011.ffffffff"), "Subject: b\n\nb\n");
-            SpamLearner.Round down = SpamLearner.round(spool, (kind, msg) -> -1, Instant.now());
+            java.util.Map<String, Integer> none = new java.util.LinkedHashMap<>();
+            SpamLearner.Round down = SpamLearner.round(spool, SpamLearner.counting((kind, msg) -> -1, none), Instant.now());
             check("Rspamd not answering: the round stops, the messages stay", down.stopped() && down.lastStatus() == -1
                     && Files.exists(spam.resolve("1700000010.eeeeeeee")) && Files.exists(spam.resolve("1700000011.ffffffff")));
-            SpamLearner.Round refused = SpamLearner.round(spool, (kind, msg) -> 400, Instant.now());
+            SpamLearner.Round refused = SpamLearner.round(spool, SpamLearner.counting((kind, msg) -> 400, none), Instant.now());
             check("a 400: dropped, not retried", refused.dropped() == 2 && !Files.exists(spam.resolve("1700000010.eeeeeeee")));
             Files.writeString(spam.resolve("1700000012.gggggggg"), "Subject: c\n\nc\n");
-            SpamLearner.Round wrong = SpamLearner.round(spool, (kind, msg) -> 401, Instant.now());
+            SpamLearner.Round wrong = SpamLearner.round(spool, SpamLearner.counting((kind, msg) -> 401, none), Instant.now());
             check("a 401 (wrong password): kept for the next round", wrong.stopped() && Files.exists(spam.resolve("1700000012.gggggggg")));
+            check("not answering, 400 and 401 are not counted as learned (" + none + ")", none.isEmpty());
         } finally {
             try (Stream<Path> s = Files.walk(spool)) {
                 for (Path p : s.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);

@@ -392,107 +392,48 @@ final class FilterHandlers {
         return jo;
     }
 
-    // ============== RSPAMD TRAINING API ==============
+    // ============== RSPAMD STATISTICS API ==============
 
+    /**
+     * GET only: ?action=stats, Rspamd's statistics (the statistics page); anything else, whether it answers. The POST
+     * actions train_spam, train_ham and scan were removed on 15/12/2026: no page used them, and the training always
+     * said "failed" (see RspamdManager).
+     */
     void handleApiRspamd(HttpExchange exchange) throws IOException {
         if (!server.isAuthenticated(exchange)) {
             server.sendJsonError(exchange, 401, I18n.tr("server.unauthorized"));
             return;
         }
-
-        String method = exchange.getRequestMethod();
-        JSONObject response = new JSONObject();
-
-        try {
-            switch (method) {
-                case "GET" -> {
-                    String action = server.extractParamFromQuery(exchange.getRequestURI().getQuery(), "action");
-
-                    if ("stats".equals(action)) {
-                        RspamdManager.RspamdStats stats = server.rspamdManager.getStatistics();
-                        if (stats != null) {
-                            response.put("success", true);
-                            response.put("scanned", stats.scanned);
-                            response.put("learned", stats.learned);
-                            response.put("spam_count", stats.spamCount);
-                            response.put("ham_count", stats.hamCount);
-                            response.put("spam_percent", stats.spamPercent);
-                            response.put("uptime", stats.uptime);
-                            response.put("version", stats.version);
-                        } else {
-                            response.put("success", false);
-                            response.put("error", I18n.tr("server.stats.rspamdUnreachable"));
-                        }
-                    } else {
-                        response.put("success", true);
-                        response.put("running", server.rspamdManager.isRunning());
-                    }
-                }
-                case "POST" -> {
-                    String body = server.readRequestBodyWithLimit(exchange);
-        if (body == null) {
-            server.sendJsonError(exchange, 413, I18n.tr("server.requestTooLarge"));
+        if (!"GET".equals(exchange.getRequestMethod())) {
+            server.sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed"));
             return;
         }
-                    JSONObject req = new JSONObject(body);
-                    String action = req.optString("action", "");
-
-                    int adminId = getSessionAdminId(exchange);
-
-                    switch (action) {
-                        case "train_spam" -> {
-                            String content = req.optString("content", "");
-                            RspamdManager.TrainingResult result = server.rspamdManager.trainSpam(content);
-                            response.put("success", result.success);
-                            response.put("message", result.message);
-                            if (result.success) {
-                                Main.mailDatabase.trafficStore.logRspamdTraining("manual", "spam", adminId);
-                            }
-                        }
-                        case "train_ham" -> {
-                            String content = req.optString("content", "");
-                            RspamdManager.TrainingResult result = server.rspamdManager.trainHam(content);
-                            response.put("success", result.success);
-                            response.put("message", result.message);
-                            if (result.success) {
-                                Main.mailDatabase.trafficStore.logRspamdTraining("manual", "ham", adminId);
-                            }
-                        }
-                        case "scan" -> {
-                            String content = req.optString("content", "");
-                            RspamdManager.ScanResult result = server.rspamdManager.scanMessage(content);
-                            if (result != null) {
-                                response.put("success", true);
-                                response.put("is_spam", result.isSpam);
-                                response.put("score", result.score);
-                                response.put("required_score", result.requiredScore);
-                                response.put("action", result.action);
-                                response.put("symbols", new JSONArray(result.symbols));
-                            } else {
-                                response.put("success", false);
-                                response.put("error", I18n.tr("server.scanFailed"));
-                            }
-                        }
-                        default -> {
-                            response.put("success", false);
-                            response.put("error", I18n.tr("server.unknownAction"));
-                        }
-                    }
+        JSONObject response = new JSONObject();
+        try {
+            String action = server.extractParamFromQuery(exchange.getRequestURI().getQuery(), "action");
+            if ("stats".equals(action)) {
+                RspamdManager.RspamdStats stats = server.rspamdManager.getStatistics();
+                if (stats != null) {
+                    response.put("success", true);
+                    response.put("scanned", stats.scanned);
+                    response.put("learned", stats.learned);
+                    response.put("spam_count", stats.spamCount);
+                    response.put("ham_count", stats.hamCount);
+                    response.put("spam_percent", stats.spamPercent);
+                    response.put("uptime", stats.uptime);
+                    response.put("version", stats.version);
+                } else {
+                    response.put("success", false);
+                    response.put("error", I18n.tr("server.stats.rspamdUnreachable"));
                 }
-                default -> {
-                    server.sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed"));
-                    return;
-                }
+            } else {
+                response.put("success", true);
+                response.put("running", server.rspamdManager.isRunning());
             }
         } catch (Exception e) {
             response.put("success", false);
             response.put("error", ErrorText.forPage("handleApiRspamd", e));
         }
-
         server.sendJsonResponse(exchange, response);
-    }
-
-    private int getSessionAdminId(HttpExchange exchange) {
-        return server.currentSession(exchange).map(s -> (int) s.admin().id()).orElse(0);
     }
 }

@@ -393,7 +393,7 @@ public class SSLMailServer {
         context("/api/unbound_health", Access.api(SECURITY_VIEW, SECURITY_MANAGE, Access.actions(SECURITY_VIEW, "test_query")), unboundHandlers::handleApiUnboundHealth);
         context("/api/blacklist_check", Access.api(SECURITY_VIEW), filterHandlers::handleApiBlacklistCheck);
         context("/api/firewall", Access.api(SECURITY_VIEW, SECURITY_MANAGE), filterHandlers::handleApiFirewall);
-        context("/api/rspamd", Access.api(SECURITY_VIEW, SECURITY_MANAGE).reading("stats", "scan"), filterHandlers::handleApiRspamd);
+        context("/api/rspamd", Access.api(SECURITY_VIEW), filterHandlers::handleApiRspamd);
 
         // ---------- Sistema ----------
         context("/updates", Access.page(SYSTEM_VIEW), this::handleProtectedPage);

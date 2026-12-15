@@ -475,15 +475,35 @@ public final class SendingLimits {
 
     /** A test query, like Postfix: without authentication the answer must be DUNNO. */
     static String ask(Map<String, String> attributes) {
-        try (SocketChannel ch = SocketChannel.open(StandardProtocolFamily.UNIX)) {
-            ch.connect(UnixDomainSocketAddress.of(SOCKET));
-            StringBuilder req = new StringBuilder();
-            attributes.forEach((k, v) -> req.append(k).append('=').append(v).append('\n'));
-            req.append('\n');
-            ch.write(ByteBuffer.wrap(req.toString().getBytes(StandardCharsets.US_ASCII)));
-            BufferedReader in = new BufferedReader(new InputStreamReader(Channels.newInputStream(ch), StandardCharsets.US_ASCII));
-            String line = in.readLine();
-            return line == null ? "(no answer)" : line;
+        return ask(SOCKET, attributes, Duration.ofSeconds(5));
+    }
+
+    /**
+     * The query with a limit: a channel on a UNIX socket has no read timeout, so the reading runs in a thread of its
+     * own and the channel is closed when the time is up. Until 15/12/2026 it waited for ever: a service that accepted
+     * and did not answer held the start of the root part, which runs this before changing Postfix.
+     */
+    static String ask(Path socket, Map<String, String> attributes, Duration limit) {
+        try (var threads = Executors.newVirtualThreadPerTaskExecutor();
+             SocketChannel ch = SocketChannel.open(StandardProtocolFamily.UNIX)) {
+            java.util.concurrent.Future<String> answer = threads.submit(() -> {
+                ch.connect(UnixDomainSocketAddress.of(socket));
+                StringBuilder req = new StringBuilder();
+                attributes.forEach((k, v) -> req.append(k).append('=').append(v).append('\n'));
+                req.append('\n');
+                ch.write(ByteBuffer.wrap(req.toString().getBytes(StandardCharsets.US_ASCII)));
+                BufferedReader in = new BufferedReader(new InputStreamReader(Channels.newInputStream(ch), StandardCharsets.US_ASCII));
+                String line = in.readLine();
+                return line == null ? "(no answer)" : line;
+            });
+            try {
+                return answer.get(limit.toMillis(), TimeUnit.MILLISECONDS);
+            } catch (java.util.concurrent.TimeoutException e) {
+                ch.close();
+                return "(no answer within " + limit.toSeconds() + " s)";
+            }
+        } catch (java.util.concurrent.ExecutionException e) {
+            return "(" + e.getCause().getClass().getSimpleName() + ")";
         } catch (Exception e) {
             return "(" + e.getClass().getSimpleName() + ")";
         }

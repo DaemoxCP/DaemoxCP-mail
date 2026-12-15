@@ -2648,3 +2648,15 @@ folder others can write, a plugin's folder of another user: refused, nothing wri
 written with the process's umask and closed afterwards by chmod and chown, which followed a link.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.integration.SsoPluginFilesTest
+
+**RspamdControllerCallsTest** — what the panel asks Rspamd's controller: the statistics read from `/stat` with the
+controller's password (none sent while there is none yet), a refusal or an answer that is not JSON give none rather
+than zeros, a controller that accepts and says nothing is given up after the read limit (until 15/12/2026 there was no
+limit, and the statistics page and the home page's report waited for ever), and the ping the same. In the sources: no
+training, scan or fuzzy call left in RspamdManager (the training counted only a 200, while the controller answers 204
+when it has learned: it always said "failed", and no page used it), `/api/rspamd` reads only, in the route and in the
+root part's list, and every `openConnection()` of the panel sets both limits and every `HttpRequest` its timeout. The
+statistics page's "Marked as spam" and "Marked as ham" count what SpamLearner teaches from the users' own moves:
+SpamLearningTest counts them by kind, ResetDatabaseTest checks the start's migration that lets `trained_by` be empty.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.integration.RspamdControllerCallsTest

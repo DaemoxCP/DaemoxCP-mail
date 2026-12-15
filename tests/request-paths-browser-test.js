@@ -108,11 +108,16 @@ function raw(path, session) {
         for (const action of ['delete_quarantine', 'release']) {
             const r = await post('/api/rspamd', { action, message_id: '../../tmp/' + name + '/victim' });
             const there = remote('[ -f ' + probes + '/victim ] && echo yes || echo no').trim();
+            // Since 15/12/2026 /api/rspamd only reads: the root part's list refuses a POST before any handler
             check(action + ' with "../../tmp/<probes>/victim": refused (' + (r.error || JSON.stringify(r)) + '), the file still there',
-                r.success === false && there === 'yes');
+                r.success !== true && typeof r.error === 'string' && there === 'yes');
         }
         const list = await page.evaluate(() => fetch('/api/rspamd?action=quarantine').then(r => r.json()));
         check('?action=quarantine lists nothing: the plain state instead (' + JSON.stringify(list) + ')', !('messages' in list) && 'running' in list);
+        for (const action of ['train_spam', 'train_ham', 'scan']) {
+            const r = await post('/api/rspamd', { action, content: 'Subject: x\n\nx\n' });
+            check(action + ': gone, refused (' + (r.error || JSON.stringify(r)) + ')', r.success !== true && typeof r.error === 'string');
+        }
         const stats = await page.evaluate(() => fetch('/api/rspamd?action=stats').then(r => r.json()));
         check('?action=stats still answers (' + (stats.success ? 'version ' + stats.version : stats.error) + ')', stats.success === true);
     } catch (e) { console.log('  FAILED ' + e.stack); failures++; }
