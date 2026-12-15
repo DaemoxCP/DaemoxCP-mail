@@ -27,12 +27,12 @@ public final class ServerInstallation {
         // to close at every opening of the menu (finding 172).
         SetTimeOnSystemScript timezoneScript = new SetTimeOnSystemScript();
         timezoneScript.write_file();
-        if (!timezoneScript.writed)
+        if (!timezoneScript.written)
             new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.attention"), org.daemoxcp.mail.i18n.I18n.tr("console.cannotWriteScript", java.util.Map.of("script", "install_scripts/setup_timezone_and_dns.sh"))).show(gui);
 
         FullMailServerScript mailServerScript = new FullMailServerScript();
         mailServerScript.write_file();
-        if (!mailServerScript.writed)
+        if (!mailServerScript.written)
             new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.attention"), org.daemoxcp.mail.i18n.I18n.tr("console.cannotWriteScript", java.util.Map.of("script", "install_scripts/install_mail_server.sh"))).show(gui);
     }
 

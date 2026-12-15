@@ -1,46 +1,25 @@
 package org.daemoxcp.mail.scripts;
 
-import java.io.File;
-import java.io.FileWriter;
-import java.io.IOException;
-
 /**
- * ╔══════════════════════════════════════════════════════════════════════════════╗
- * ║              Complete Mail Server Installation Script for FreeBSD            ║
- * ╠══════════════════════════════════════════════════════════════════════════════╣
- * ║                                                                               ║
- * ║  This script installs and configures the complete mail server stack:         ║
- * ║                                                                               ║
- * ║  ┌─────────────────────────────────────────────────────────────────────────┐ ║
- * ║  │  COMPONENTS INSTALLED                                                   │ ║
- * ║  ├─────────────────────────────────────────────────────────────────────────┤ ║
- * ║  │  1. Postfix (SMTP)        - ports 25/587/465                            │ ║
- * ║  │     • Virtual users via MySQL                                           │ ║
- * ║  │     • SASL auth via Dovecot                                             │ ║
- * ║  │     • Config: /usr/local/etc/postfix/                                   │ ║
- * ║  │                                                                         │ ║
- * ║  │  2. Dovecot (IMAP)        - ports 143/993                               │ ║
- * ║  │     • LMTP via private/dovecot-lmtp                                     │ ║
- * ║  │     • SASL authentication for Postfix                                   │ ║
- * ║  │     • Mailboxes in /var/vmail/{domain}/{user}                           │ ║
- * ║  │                                                                         │ ║
- * ║  │  3. Rspamd (Anti-Spam)    - port 11332 (milter)                         │ ║
- * ║  │     • Integrated with Postfix via milter                                │ ║
- * ║  │                                                                         │ ║
- * ║  │  4. ClamAV (Antivirus)    - integrated with Rspamd                      │ ║
- * ║  │                                                                         │ ║
- * ║  │  5. Redis                 - Unix socket only, cache for Rspamd          │ ║
- * ║  │                                                                         │ ║
- * ║  │  6. MySQL 8.0             - port 3306, mail database                    │ ║
- * ║  │                                                                         │ ║
- * ║  │  7. Self-signed SSL       - temporary, replace with Let's Encrypt       │ ║
- * ║  └─────────────────────────────────────────────────────────────────────────┘ ║
- * ║                                                                               ║
- * ╚══════════════════════════════════════════════════════════════════════════════╝
+ * The whole installation of the mail server on FreeBSD, the only installer the panel runs: written at every start as
+ * ./install_scripts/install_mail_server.sh (InstallScripts) and run by the console menu's installation
+ * (ServerInstallation) and by the detached reinstallation (Main --reinstall).
+ *
+ * <ul>
+ *   <li>MySQL 8.4 (mysql84-server): the mail database; the panel keeps it on 127.0.0.1 (MysqlListen).</li>
+ *   <li>Postfix with the MySQL maps: 25, 587 and 465; SASL through Dovecot; delivery to Dovecot's LMTP socket.</li>
+ *   <li>Dovecot (2.4 where the catalog has it, else 2.3) with Pigeonhole: IMAP on 143 and 993, mailboxes in
+ *       /var/vmail/domain/user.</li>
+ *   <li>Rspamd as Postfix's milter on 127.0.0.1:11332, with Redis (its Unix socket only) and ClamAV (clamd's
+ *       socket, for the clamav group).</li>
+ *   <li>fail2ban, dig (bind-tools) and the local recursive resolver (LocalResolverScript).</li>
+ *   <li>nginx, PHP 8.4 and Roundcube: the webmail.</li>
+ *   <li>A self-signed certificate, only until the panel gets a real one (the SSL certificates page).</li>
+ * </ul>
  */
 public class FullMailServerScript {
 
-    public boolean writed = false;
+    public boolean written = false;
     private static final String SCRIPT_PATH = "./install_scripts/install_mail_server.sh";
 
     private final String data = """
@@ -1405,7 +1384,7 @@ mkdir -p /var/db/daemoxcp-mail
 
     /** Always, all or nothing, with the jar's fingerprint (InstallScripts): never a script from a previous version. */
     public void write_file() {
-        this.writed = InstallScripts.write(SCRIPT_PATH, this.data);
+        this.written = InstallScripts.write(SCRIPT_PATH, this.data);
     }
 
     public String getScriptContent() {
