@@ -422,7 +422,7 @@ public class DkimManager {
 
             if (!d.hasDkim || d.dkimPublicKey == null) {
                 r.success = false; r.message = I18n.tr("server.dkimm.noKey");
-                logEvent(d, "key_verified", d.dkimSelector, null, false, r.message);
+                logEvent(d, "key_verified", d.dkimSelector, null, false, "No active key in the panel");
                 return r;
             }
             r.expectedPublicKey = d.dkimPublicKey;
@@ -466,7 +466,10 @@ public class DkimManager {
                 r.actualPublicKey = other;
                 r.message = I18n.tr("server.dkimm.keyMismatch");
             }
-            logEvent(d, "key_verified", d.dkimSelector, null, r.match, r.message);
+            // The history's texts are English, as every other event's: until 15/12/2026 this one kept the page's text,
+            // in the language of whoever clicked
+            logEvent(d, "key_verified", d.dkimSelector, null, r.match, r.match ? "Active key found in public DNS (" + resolverUsed + ")"
+                    : other == null ? "No DKIM record at " + r.dnsRecordName : "The record at " + r.dnsRecordName + " holds another key");
             return r;
 
         } catch (Exception e) {
