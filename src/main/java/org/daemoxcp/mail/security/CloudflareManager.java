@@ -759,6 +759,16 @@ public class CloudflareManager {
         }
     }
 
+    /**
+     * Cloudflare's words, for the log and the page: printable characters, at most 200. They come from outside (an API
+     * error, an exception's message), so they are never written as they are. Until 15/12/2026 in AcmeDns only.
+     */
+    public static String shown(String s) {
+        if (s == null) return "?";
+        String p = s.replaceAll("[^\\x20-\\x7E\\u00A0-\\u024F]", "?");
+        return p.length() > 200 ? p.substring(0, 200) + "..." : p;
+    }
+
     public static class ZoneLookup {
         public final boolean found;
         public final String zoneId;

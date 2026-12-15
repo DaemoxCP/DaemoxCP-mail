@@ -3624,6 +3624,7 @@
   "server.sts.answersAll": "risponde per tutti (richiesta HTTPS vera: prova DNS, certificato e ciò che viene servito; parte però da questo server, quindi non dimostra la raggiungibilità da altre reti)",
   "server.sts.answersFromOutside": "eppure il nome risponde e nella zona non c'è nemmeno un jolly *.{d}: la risposta arriva da fuori di questa zona",
   "server.sts.answersNoCf": "il nome risponde, ma il dominio non è su Cloudflare: non posso verificare che il record punti a questo server. Lo conferma semmai la prova della politica qui sotto.",
+  "server.sts.blindCfError": "Cloudflare non ha detto se la zona c'è: {e}",
   "server.sts.blindDns": "Su questi domini il pannello non arriva al DNS: se la politica risponde lo dirà la prova qui sotto, che è una verifica vera. Ma \"non ho potuto controllare\" non è \"va tutto bene\", quindi non lo segno come fatto.",
   "server.sts.blindEmpty": "Cloudflare non ha restituito nessun record per la zona: una lista vuota non vuol dire che vada tutto bene",
   "server.sts.blindNoAccount": "non è collegato a un account Cloudflare: il record non lo posso né vedere né creare",

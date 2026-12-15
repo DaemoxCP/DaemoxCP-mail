@@ -112,7 +112,7 @@ public final class AcmeDns {
             for (MailDatabase.CloudflareAccount a : usable) {
                 CloudflareManager.ZoneLookup z = cf.findZone(a.apiToken, name);
                 if (!z.found) {
-                    if (z.failed) failed = shown(z.error);
+                    if (z.failed) failed = CloudflareManager.shown(z.error);
                     continue;
                 }
                 if (!CloudflareManager.isCloudflareId(z.zoneId) || z.zoneName == null || !PemTls.dnsName(z.zoneName)) continue;
@@ -146,7 +146,7 @@ public final class AcmeDns {
             placed.add(p);
             CloudflareManager.RecordOp op = cf.createTxtRecord(token, z.zone(), t.name(), t.value(), TTL);
             if (!op.success)
-                return Step.refused(I18n.tr("server.acme.dns.notWritten", Map.of("name", t.name(), "why", shown(op.error))));
+                return Step.refused(I18n.tr("server.acme.dns.notWritten", Map.of("name", t.name(), "why", CloudflareManager.shown(op.error))));
             if (!CloudflareManager.isCloudflareId(op.recordId))
                 return Step.refused(I18n.tr("server.acme.dns.notWritten", Map.of("name", t.name(), "why", I18n.tr("server.acme.dns.noRecordId"))));
             Placed withId = new Placed(p.account(), p.zone(), p.zoneName(), p.name(), p.value(), op.recordId);
@@ -174,7 +174,7 @@ public final class AcmeDns {
             try {
                 there = cf.listTxtNamed(token, p.zone(), p.name());
             } catch (RuntimeException e) {
-                LOGGER.warning("[AcmeDns] " + p.name() + ": Cloudflare's records not read, kept for the next try: " + shown(e.getMessage()));
+                LOGGER.warning("[AcmeDns] " + p.name() + ": Cloudflare's records not read, kept for the next try: " + CloudflareManager.shown(e.getMessage()));
                 all = false;
                 continue;
             }
@@ -198,7 +198,7 @@ public final class AcmeDns {
                 CloudflareManager.RecordOp op = cf.deleteRecord(token, p.zone(), id);
                 if (!op.success) {
                     gone = false;
-                    LOGGER.warning("[AcmeDns] " + p.name() + ": not removed, kept for the next try: " + shown(op.error));
+                    LOGGER.warning("[AcmeDns] " + p.name() + ": not removed, kept for the next try: " + CloudflareManager.shown(op.error));
                 }
             }
             if (gone) forget(settings, p); else all = false;
@@ -262,7 +262,7 @@ public final class AcmeDns {
             String token = tokens.get(p.account());
             if (token == null) return Step.refused(I18n.tr("server.acme.dns.noAccount"));
             CloudflareManager.NameServers n = cf.zoneNameServers(token, p.zone());
-            if (!n.ok) return Step.refused(I18n.tr("server.acme.dns.nsUnknown", Map.of("zone", p.zoneName())) + " " + shown(n.error));
+            if (!n.ok) return Step.refused(I18n.tr("server.acme.dns.nsUnknown", Map.of("zone", p.zoneName())) + " " + CloudflareManager.shown(n.error));
             out.put(p.zone(), n.names);
         }
         return Step.ok(out);
@@ -423,12 +423,5 @@ public final class AcmeDns {
             a.put(new JSONObject().put("account", p.account()).put("zone", p.zone()).put("zoneName", p.zoneName())
                     .put("name", p.name()).put("value", p.value()).put("record", p.record()));
         settings.set(PENDING, all.isEmpty() ? "" : a.toString());
-    }
-
-    /** Cloudflare's words, for the log and the page: printable characters, at most 200. */
-    static String shown(String s) {
-        if (s == null) return "?";
-        String p = s.replaceAll("[^\\x20-\\x7E\\u00A0-\\u024F]", "?");
-        return p.length() > 200 ? p.substring(0, 200) + "..." : p;
     }
 }
