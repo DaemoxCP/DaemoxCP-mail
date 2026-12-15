@@ -22,6 +22,7 @@ is always zero. A test that does not start at all, read that way, looks passed.
     javac -cp target/daemoxcp-mail.jar -d tests tests/org/daemoxcp/mail/security/PasswordGeneratorTest.java
     javac -cp target/daemoxcp-mail.jar -d tests tests/org/daemoxcp/mail/security/MtaStsRecordTest.java
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.MtaStsTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.MtaStsCnameReviewTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PackageCatalogTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.MtaStsRecordTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PropagationWaitTest
@@ -877,6 +878,16 @@ failed on every machine that did not have it.
 It also tests `MtaStsPlan.testAndTxtSteps()`, where the record's step becomes "done": with two
 v=STSv1 records it must not, because for senders two records count as zero (RFC 8461 §3.1). Before,
 the reading took the first record: if it was the right one, the step came out done.
+
+**MtaStsCnameReviewTest** — the review of each domain's mta-sts record in its Cloudflare zone
+(`MtaStsDns.reviewCname`), what the CNAME step of the plan stands on, with the zone in memory and a
+DNS of its own. What cannot be read is BLIND with its reason: no account, a zone Cloudflare says is
+not there, Cloudflare refusing (its own error, made printable, not "the zone is not visible"),
+records that cannot be read, an empty zone, an error. No record with the name is ABSENT with what
+answers instead: a proxied wildcard (absent AND through the proxy), a straight one, an answer from
+outside the zone. A record that is there is RIGHT (names compared as DNS names) or TO_FIX: not a
+CNAME, pointing elsewhere, behind the proxy, or both, each fact on its own. Until 15/12/2026 no test
+reached this logic: it built its own CloudflareManager and read the database.
 
 **MtaStsRecordTest** — the `_mta-sts` record from Cloudflare's side and the DNS page's, without a
 network. The common rule (`DnsRules.eMtaSts`: it counts every record that at least one real sender
