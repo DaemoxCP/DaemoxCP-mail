@@ -656,3 +656,41 @@ and two tests' comments name the class that now holds the method, and so do thre
   apart from the server's clock;
 - the live browser tests that open the DNS page, on the VM's panel with the split jar (`action-values`, `headings`,
   `page-names`, `separated-panel`): green; the 15 simulated browser tests on the split jar's pages: green.
+
+### 4f (15/12): `DnsRecordsGenerator`'s verification out
+
+**The split.** Spec `tools/splits/2026-12-15-dns-records.txt`, JavaSplit's mode owner, run on the VM, one group.
+`DnsRecordsGenerator` goes from 1,291 lines to 709. It keeps the database it is given, the records it makes for a
+domain (MX, A, DKIM, DMARC, the clients' discovery, PTR, MTA-STS) with their explanations, the server's addresses
+and the SPF value. `DnsRecordsCheck` (605 lines, in `org.daemoxcp.mail.security`) takes what the public DNS answers
+for a domain's records, each compared with what the panel would publish: `verifyAllRecords`, `checkPtrAndFcrdns`,
+`checkSrv`, `verifyRecord`, `mtaStsCheck`, `dig` and `digTrouble`. It is made with the generator, holds it in
+`generator`, and is held in its public final field `verification`
+(`server.dnsGenerator.verification.verifyAllRecords(domain)`).
+
+The tool's check: it compiles; 44 of 44 members where the spec says, with the same text and names; nothing else in
+`DnsRecordsGenerator` and its part; the 2 files that use a moved member the same apart from the class or field in
+front; the other 566 the same. Its reflection check was red, as it should be: `CommandTimeLimitTest` looks for `dig`
+and `digTrouble` by name on `DnsRecordsGenerator`.
+
+**By hand, after the tool** (a commit of its own): `CommandTimeLimitTest` looks for them on `DnsRecordsCheck`, and its
+list of the classes that build no process of their own names `DnsRecordsCheck` too (dig now runs there);
+`DnsRecordsGenerator`'s class comment, a comment of `ReverseDns` and PRIVILEGE-SEPARATION.md's table name the new
+class.
+
+**The tests.**
+- the whole suite on the VM with the split jar, 254 classes: 240 passed, the 14 not are the usual ones (13 guarded,
+  `ServerAddressesTest` section 7 not tried); SNAPSHOT SAME;
+- the VM's panel read through `/api/dns` (the records made and the records verified, for the bench's domain and for
+  example.com) with the jar before and the split jar: the same answers, byte for byte;
+- 5 faults planted: three in the suite (`mtaStsCheck` never green, `dig` leaving the row green when dig could not ask,
+  `digTrouble` not saying "out of time"), each red in `MtaStsRecordTest` or `CommandTimeLimitTest`; two through
+  `/api/dns`, since nothing in the suite runs `verifyAllRecords` (the `verification` field made without its generator,
+  the score divided by one more): each changed the answers;
+- the live browser tests that open the DNS page (`action-values`, `headings`, `page-names`, `separated-panel`) and the
+  15 simulated browser tests: green.
+
+**Found on the way, for the next PR:** the verification of the A record reads only dig's first line (a CNAME's name
+when the mail server's name is one) and compares it as text; a null MX (RFC 7505, "0 .") is read as an MX pointing
+elsewhere ("they point to ."); the SPF check never looks at IPv6, although the panel sends over IPv6 when the address
+family says so; and nothing in the suite runs `verifyAllRecords`.
