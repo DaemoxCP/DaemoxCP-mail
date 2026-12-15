@@ -151,7 +151,7 @@ public class CommandTimeLimitTest {
                         && !I18n.t("it", "server.dnsg.dnsNotAsked").equals(I18n.t("en", "server.dnsg.dnsNotAsked"))
                         && !I18n.t("it", "server.dnsg.dnsTimedOut").equals(I18n.t("en", "server.dnsg.dnsTimedOut")));
 
-        Class<?> sts = Class.forName("org.daemoxcp.mail.system.MtaStsSetup");
+        Class<?> sts = Class.forName("org.daemoxcp.mail.system.MtaStsDns");
         Method fromDig = sts.getDeclaredMethod("fromDig", Shell.Result.class);
         fromDig.setAccessible(true);
         Object late = fromDig.invoke(null, result(-1, "", true));
@@ -249,12 +249,12 @@ public class CommandTimeLimitTest {
         check("every reason here still has its wait (the list does not outlive the code) " + stale, stale.isEmpty());
         check("the fixed classes build no process of their own", noProcessBuilder(
                 "system/OpensslExpiry", "system/WebProtection", "system/MessageSizeLimit", "system/WebDiagnostics",
-                "system/SubmissionPort", "system/Autoconfig", "system/MtaStsSetup", "security/DnsRecordsGenerator",
-                "security/DnsRecordsCheck"));
+                "system/SubmissionPort", "system/Autoconfig", "system/MtaStsSetup", "system/MtaStsDns", "system/MtaStsPlan",
+                "security/DnsRecordsGenerator", "security/DnsRecordsCheck"));
         String autoconfig = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/system/Autoconfig.java"));
         check("autoconfig reads the name and the certificate as MTA-STS does, not with two readings of its own",
                 !autoconfig.contains("boolean resolves(") && !autoconfig.contains("boolean certificateCovers(")
-                        && autoconfig.contains("MtaStsSetup.resolves(") && autoconfig.contains("MtaStsSetup.certificateCovers("));
+                        && autoconfig.contains("MtaStsDns.resolves(") && autoconfig.contains("MtaStsSetup.certificateCovers("));
 
         System.out.println("\n== 6. The other pages' readings of dig ==");
         check("one dig command: dig +short +time=5 +tries=2, then the query",

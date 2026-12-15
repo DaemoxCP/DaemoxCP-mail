@@ -855,27 +855,28 @@ panel service stopped (the test uses its port 2096, the only one the VM's firewa
 
 ## What they test
 
-**MtaStsTest** — `split()`, that is how the domains end up in the plan's steps, and the reading of
-the `_mta-sts` record. It covers the case of domain-d.test (no record, a proxied wildcard answers) and
-the case of a record that is both wrong and proxied. The reading decides from the status of the DNS
-answer: with NOERROR the v=STSv1 records are counted (none is ABSENT, one is PRESENT, more than one
-is TOO_MANY); NXDOMAIN is ABSENT; an error (SERVFAIL, REFUSED) or no answer is NOT_ASKED, with the
-reason the plan writes next to the domain. It is tested in two ways:
-- `parseTxt()` with real `dig` outputs, recorded on 2/10/2026 (published record, SERVFAIL of
-  dnssec-failed.org, NXDOMAIN, name without TXT, DNS not answering), plus variants built on those
+**MtaStsTest** — `MtaStsSetup.split()`, that is how the domains end up in the plan's steps, and the
+reading of the `_mta-sts` record (`MtaStsDns`). It covers the case of domain-d.test (no record, a
+proxied wildcard answers) and the case of a record that is both wrong and proxied. The reading
+decides from the status of the DNS answer: with NOERROR the v=STSv1 records are counted (none is
+ABSENT, one is PRESENT, more than one is TOO_MANY); NXDOMAIN is ABSENT; an error (SERVFAIL, REFUSED)
+or no answer is NOT_ASKED, with the reason the plan writes next to the domain. It is tested in two
+ways:
+- `MtaStsDns.parseTxt()` with real `dig` outputs, recorded on 2/10/2026 (published record, SERVFAIL
+  of dnssec-failed.org, NXDOMAIN, name without TXT, DNS not answering), plus variants built on those
   (split record, next to other TXT records, behind a CNAME, REFUSED, two v=STSv1 records in various
   forms). It holds anywhere, even without a network;
-- `readTxt()` on the real DNS. If `dig` reaches a DNS from here the real facts are required: on
-  domain-d.test the record is there, a nonexistent name does not have it, and if the resolver
-  validates DNSSEC the SERVFAIL of dnssec-failed.org is NOT_ASKED. If it does not reach one (`dig`
-  missing or network closed) NOT_ASKED is required, never a made-up ABSENT.
+- `MtaStsDns.readTxt()` on the real DNS. If `dig` reaches a DNS from here the real facts are
+  required: on domain-d.test the record is there, a nonexistent name does not have it, and if the
+  resolver validates DNSSEC the SERVFAIL of dnssec-failed.org is NOT_ASKED. If it does not reach one
+  (`dig` missing or network closed) NOT_ASKED is required, never a made-up ABSENT.
 Before, the reading used `dig +short`, which for a SERVFAIL prints nothing, as for a name without a
-record: the plan read "absent" and proposed publishing a record that might already be there.
-Against that version the test fails in five points. And before that the test took the DNS for
-granted and failed on every machine that did not have it.
-It also tests `testAndTxtSteps()`, where the record's step becomes "done": with two v=STSv1 records
-it must not, because for senders two records count as zero (RFC 8461 §3.1). Before, the reading
-took the first record: if it was the right one, the step came out done.
+record: the plan read "absent" and proposed publishing a record that might already be there. Against
+that version the test fails in five points. And before that the test took the DNS for granted and
+failed on every machine that did not have it.
+It also tests `MtaStsPlan.testAndTxtSteps()`, where the record's step becomes "done": with two
+v=STSv1 records it must not, because for senders two records count as zero (RFC 8461 §3.1). Before,
+the reading took the first record: if it was the right one, the step came out done.
 
 **MtaStsRecordTest** — the `_mta-sts` record from Cloudflare's side and the DNS page's, without a
 network. The common rule (`DnsRules.eMtaSts`: it counts every record that at least one real sender

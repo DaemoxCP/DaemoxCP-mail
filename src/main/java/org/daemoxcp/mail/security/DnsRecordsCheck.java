@@ -525,7 +525,7 @@ public final class DnsRecordsCheck {
      * The MTA-STS row of the DNS page, from what DNS says about the record and from how the
      * policy answers.
      *
-     * The record is read with the same function as the MTA-STS plan (MtaStsSetup.readTxt).
+     * The record is read with the same function as the MTA-STS plan (MtaStsDns.readTxt).
      * Before, it was enough here for "v=STSv1" to appear in the output of "dig +short": two records,
      * which for senders count as zero (RFC 8461 Section 3.1), gave "Active", and a SERVFAIL gave
      * "Not active". It stands on its own so that the tests can check it without DNS and without the

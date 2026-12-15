@@ -22,7 +22,6 @@ public final class MtaStsDns {
 
     private MtaStsDns() {}
 
-
     // ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 55131"
     private static final Pattern DIG_STATE = Pattern.compile("->>HEADER<<-.*\\bstatus:\\s*([A-Z]+)");
     // "_mta-sts.domain-d.test.  3600  IN  TXT  "v=STSv1; id=..."": name, TTL and class, then the type
@@ -155,7 +154,7 @@ public final class MtaStsDns {
                                         resolves, found.proxied, crooked));
             } catch (Exception e) {
                 out.add(new NameReview(d.domain, NameState.BLIND,
-                        I18n.tr("server.sts.checkError", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("MtaStsSetup", e))), resolves));
+                        I18n.tr("server.sts.checkError", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("MtaStsDns", e))), resolves));
             }
         }
         return out;

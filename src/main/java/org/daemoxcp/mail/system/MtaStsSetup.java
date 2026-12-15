@@ -39,6 +39,10 @@ import java.util.regex.Pattern;
  * there. Each step verifies its own outcome before the next one begins, and at the first
  * one that fails it stops, explaining what is missing: going on after a failure would mean
  * building on nothing.
+ *
+ * <p>What the page shows before the button is pressed (each step done, to do or uncertain) is
+ * {@link MtaStsPlan}; what the public DNS says about the mta-sts CNAME and the _mta-sts TXT
+ * record is {@link MtaStsDns} (CLASS-SPLIT.md, stage 4h).
  */
 public class MtaStsSetup {
 
