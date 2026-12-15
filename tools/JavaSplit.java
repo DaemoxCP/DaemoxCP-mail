@@ -851,13 +851,19 @@ public class JavaSplit {
                         fe.add(new Edit(a.start(other, q), a.end(other, q), simple ? m.to.simple() : m.to.qualified));
                     }
                     @Override public Void visitImport(ImportTree node, Void v) { return null; }
+                    // A tree without an end is not in the text: the type javac writes for a "var" ("var kept =
+                    // DnsRecordsCheck.stsRecord;" holds a Function<String, MtaStsSetup.TxtReading> nobody wrote).
+                    // Nothing to rename there; until 15/12/2026 it was an edit ending at -1 and the tool stopped.
+                    boolean written(Tree node) { return a.end(other, node) >= 0; }
                     @Override public Void visitIdentifier(IdentifierTree node, Void v) {
+                        if (!written(node)) return null;
                         Member m = moved();
                         if (m != null) throw new IllegalStateException(a.file(other) + ": " + m.name + " named alone (a static import?)");
                         if (a.trees.getElement(getCurrentPath()) == p.cls && a.end(other, node) >= 0 && !requalified.contains(node)) handlerUses[0]++;
                         return super.visitIdentifier(node, v);
                     }
                     @Override public Void visitMemberSelect(MemberSelectTree node, Void v) {
+                        if (!written(node)) return null;
                         Member m = moved();
                         if (m != null && spec.owner != null && instanceMember(m)) {
                             // mode owner: a handler's instance method reached through a handler: the group's field after it
@@ -870,6 +876,7 @@ public class JavaSplit {
                         return super.visitMemberSelect(node, v);
                     }
                     @Override public Void visitMemberReference(MemberReferenceTree node, Void v) {
+                        if (!written(node)) return null;
                         Member m = moved();
                         if (m != null && spec.owner != null && instanceMember(m)) {
                             int qe = a.end(other, node.getQualifierExpression());
@@ -1883,6 +1890,8 @@ public class JavaSplit {
             boolean in(Tree t) {
                 int s = a.start(cu, t);
                 if (s < from || s >= to) return false;
+                // a tree without an end is not in the text (the type javac writes for a "var"): nothing to compare
+                if (a.end(cu, t) < 0) return false;
                 for (int[] r : skip) if (s >= r[0] && s < r[1]) return false;
                 return true;
             }
