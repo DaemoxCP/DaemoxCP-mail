@@ -450,7 +450,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'reload_fail2ban', csrf_token: ensureFhcCsrfToken() })
             }).then(r => r.json()).then(data => {
-                panelSay('success', (data.success ? '✅ ' : '❌ ') + (data.message || t('common.done')) +
+                panelSay('success', (data.success ? '✓ ' : '✗ ') + (data.message || t('common.done')) +
                     (data.output ? '\n\n' + t('sj.output') + ':\n' + data.output : ''));
                 loadFail2banHealth();
                 if (typeof loadJailLiveState === 'function') loadJailLiveState();
@@ -465,7 +465,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'restart_service', csrf_token: ensureFhcCsrfToken() })
             }).then(r => r.json()).then(data => {
-                panelSay('success', (data.success ? '✅ ' : '❌ ') + (data.message || t('common.done')) +
+                panelSay('success', (data.success ? '✓ ' : '✗ ') + (data.message || t('common.done')) +
                     (data.output ? '\n\n' + t('sj.output') + ':\n' + data.output : ''));
                 loadFail2banHealth();
                 if (typeof loadJailLiveState === 'function') loadJailLiveState();
@@ -489,7 +489,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'start_service', csrf_token: ensureFhcCsrfToken() })
             }).then(r => r.json()).then(data => {
-                panelSay('success', (data.success ? '✅ ' : '❌ ') + (data.message || t('common.done')) +
+                panelSay('success', (data.success ? '✓ ' : '✗ ') + (data.message || t('common.done')) +
                     (data.output ? '\n\n' + t('sj.output') + ':\n' + data.output : ''));
                 if (typeof loadFail2banHealth === 'function') loadFail2banHealth();
                 if (typeof loadJailLiveState === 'function') loadJailLiveState();
