@@ -309,7 +309,6 @@ public final class PackagePlan {
 
     // ===================== asking pkg for the plan =====================
 
-    /** Only plausible package names: they end up in a command line. */
     /** The type of change ("upgrade", "remove"...) in the reader's language. */
     public static String typeName(String type) {
         return switch (type == null ? "" : type) {
@@ -322,6 +321,7 @@ public final class PackagePlan {
         };
     }
 
+    /** Only plausible package names: they end up in a command line. */
     static boolean isValidName(String n) {
         return n != null && n.matches("[A-Za-z0-9._+-]{1,64}");
     }

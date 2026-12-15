@@ -101,10 +101,10 @@ public final class SieveCompiler {
     private SieveCompiler() {}
 
     /**
-     * COMPILED: done. REFUSED: the script has errors (sievec reports them line by line). NOT_COMPILED: it could
-     * not be done.
+     * COMPILED: done. UNCHANGED: compiled, and it was already equal to the one beside the script (SieveBinaries,
+     * finding 241). REFUSED: the script has errors (sievec reports them line by line). NOT_COMPILED: it could not be
+     * done.
      */
-    /** UNCHANGED: compiled, and it was already equal to the one beside the script (SieveBinaries, finding 241). */
     public enum Status { COMPILED, UNCHANGED, REFUSED, NOT_COMPILED }
 
     /** The result, with sievec's text or the reason. */

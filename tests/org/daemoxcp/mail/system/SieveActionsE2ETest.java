@@ -380,13 +380,13 @@ public class SieveActionsE2ETest {
         return run(30, "/bin/sh", "-c", "mysql --defaults-extra-file='" + work.resolve("root.cnf") + "' " + db + " < '" + f + "'");
     }
 
-    /** The output of a command, or null if it fails or does not finish in time. */
     /** The mailbox's folder exists (doveadm mailbox list), without creating it. */
     static boolean folderExists(String user, String folder) throws Exception {
         String list = run(20, "doveadm", "mailbox", "list", "-u", user);
         return list != null && list.lines().anyMatch(l -> l.trim().equals(folder));
     }
 
+    /** The output of a command, or null if it fails or does not finish in time. */
     static String run(int seconds, String... cmd) throws Exception {
         ProcessBuilder pb = new ProcessBuilder(cmd).redirectErrorStream(true);
         pb.environment().put("PATH", "/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin");

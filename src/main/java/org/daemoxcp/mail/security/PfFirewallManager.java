@@ -690,11 +690,12 @@ public class PfFirewallManager {
 
     /**
      * Applies the rules:
+     *  0. with a country mode, raises net.pf.request_maxcount if the tables need it;
      *  1. writes the new anchor to a temporary file and checks it with pfctl -nf;
-     *  2. if it passes, copies the old anchor aside and puts the new one in its place;
+     *  2. if it passes, copies the old anchor aside (ConfigBackups) and puts the new one in its place;
      *  3. makes sure pf.conf names the anchor and raises the table limit (ensureAnchorInPfConf, through PfConfFile);
      *  4. loads the anchor with pfctl -a panel-fw -f.
-     * In case of error before step 4, the previous anchor stays active.
+     * In case of error, the anchor already loaded in pf stays active.
      */
     public ApplyResult applyConfiguration() {
         ApplyResult r = new ApplyResult();

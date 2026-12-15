@@ -26,14 +26,6 @@ public final class PackageMaintenance {
 
 
     /**
-     * A step of the plan, identified by a stable KEY and not by a number.
-     *
-     * The numbers shifted: the steps on single packages disappear when the package has nothing
-     * left to do -- it is the consequence of the state being derived instead of stored -- and
-     * what was "number 3" became another one. Whoever follows a guide must be able to say "I
-     * did openssl", not "I did number three" and then discover that three is now nginx.
-     */
-    /**
      * The letter of each phase, tied to its KEY and not to the order of appearance.
      *
      * Assigning them while going through the list looked stable as long as the phases were
@@ -384,6 +376,14 @@ public final class PackageMaintenance {
         return step;
     }
 
+    /**
+     * A step of the plan, identified by a stable KEY and not by a number.
+     *
+     * The numbers shifted: the steps on single packages disappear when the package has nothing
+     * left to do -- it is the consequence of the state being derived instead of stored -- and
+     * what was "number 3" became another one. Whoever follows a guide must be able to say "I
+     * did openssl", not "I did number three" and then discover that three is now nginx.
+     */
     private static JSONObject step(String key, String group, String title, String state,
                                     String situation, String why, JSONObject action) {
         JSONObject o = new JSONObject().put("key", key).put("group", group)
@@ -553,13 +553,6 @@ public final class PackageMaintenance {
     }
 
     /**
-     * Unlocks -> updates -> re-locks EXACTLY what was locked.
-     * The re-lock is in a finally: it must happen even if the update fails or
-     * throws an exception. Leaving the packages unlocked after an error is the worst
-     * scenario, because nobody notices until a later upgrade takes away
-     * a service.
-     */
-    /**
      * Who stays locked during the full maintenance, and why; and the exact plan that
      * results. The preview and the real job call THIS function: if the decision were
      * written twice, sooner or later it would become two different decisions, and the preview
@@ -595,6 +588,13 @@ public final class PackageMaintenance {
                 .put("protectedNames", new JSONArray(new ArrayList<>(protectedNames)));
     }
 
+    /**
+     * Unlocks -> updates -> re-locks EXACTLY what it unlocked.
+     * The re-lock is in a finally: it must happen even if the update fails or
+     * throws an exception. Leaving the packages unlocked after an error is the worst
+     * scenario, because nobody notices until a later upgrade takes away
+     * a service.
+     */
     private static void runMaintenanceJob(UpdateManager.Job job, String approvedSignature) {
         job.status = "running";
         List<String> toRelock = new ArrayList<>();

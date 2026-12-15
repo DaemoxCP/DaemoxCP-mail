@@ -20,14 +20,6 @@ public final class FreebsdRelease {
     private FreebsdRelease() {}
 
     /**
-     * Which versions it makes sense to go to, starting from the installed one.
-     *
-     * A free text field let one write 16.0 (major jump, all packages to be
-     * rebuilt), 15.9 (does not exist), or 14.4 (backwards). The panel knows which releases are
-     * supported and knows where it starts from: it can offer only the sensible choices instead of
-     * accepting anything and then complaining about it.
-     */
-    /**
      * How the installed version relates to the chosen one.
      *
      * A function of its own because it must be TESTABLE. Inside the preflight it was unreachable by
@@ -48,6 +40,14 @@ public final class FreebsdRelease {
         return b1 == a1 ? "minor" : "major";
     }
 
+    /**
+     * Which versions it makes sense to go to, starting from the installed one.
+     *
+     * A free text field let one write 16.0 (major jump, all packages to be
+     * rebuilt), 15.9 (does not exist), or 14.4 (backwards). The panel knows which releases are
+     * supported and knows where it starts from: it can offer only the sensible choices instead of
+     * accepting anything and then complaining about it.
+     */
     public static JSONObject targetVersions() {
         try {
             JSONObject os = SystemChecks.operatingSystem();
@@ -78,6 +78,19 @@ public final class FreebsdRelease {
         }
     }
 
+    /**
+     * Preliminary checks for the release jump of the base system. All read-only.
+     *
+     * Sources: FreeBSD Handbook, chapter "Updating and Upgrading FreeBSD" (the
+     * freebsd-update upgrade procedure), the bectl(8) manual for boot environments, and the page
+     * https://www.FreeBSD.org/security/ for the end-of-support dates.
+     *
+     * The point that decides everything: 15.0 and 15.1 have the SAME package ABI
+     * (FreeBSD:15:arch), because the ABI carries only the major number. The Handbook requires
+     * "pkg-static upgrade -f" only for MAJOR version jumps, precisely because of the
+     * ABI change. Here the ABI does not change: the locked packages must not be touched. A major
+     * jump is a different procedure, and this check blocks it.
+     */
     public static JSONObject systemUpgradePreflight(String targetVersion) {
         JSONObject r = new JSONObject();
         JSONArray checks = new JSONArray();

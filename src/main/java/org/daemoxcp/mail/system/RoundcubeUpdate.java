@@ -24,30 +24,9 @@ public final class RoundcubeUpdate {
     private RoundcubeUpdate() {}
 
 
-    /** Copy of the webmail database. The final marker of mysqldump proves it is complete. */
-    /**
-     * Copy of the webmail database, with the reason for the failure when it fails.
-     *
-     * The previous version sent stderr to /dev/null and returned true/false: when it did not
-     * succeed, the panel only knew that it had not succeeded -- that is, exactly nothing
-     * useful. The mysqldump error IS the diagnosis; throwing it away was the worst defect here.
-     *
-     * Two options deserve an explanation, because they look like details and they are not:
-     *  - --no-tablespaces: without it, the MySQL 8 mysqldump queries the tablespace information
-     *    and to do so requires the PROCESS privilege, which an application user does not have and
-     *    must not have. It is the most common cause of an "Access denied" that has nothing to do
-     *    with the tables to copy.
-     *  - --routines and --triggers require still more privileges (SHOW_ROUTINE, TRIGGER). On the
-     *    Roundcube schema there is none of that, so if the first attempt fails there it is
-     *    retried without them -- and that is WRITTEN DOWN, instead of delivering a poorer copy
-     *    than the one promised while pretending nothing happened.
-     */
-    /**
-     * The ways of copying, from the most complete to the least demanding. One list for both the test and the
-     * real copy.
-     */
     /**
      * The ways of copying, from the least privileged to the most powerful. Third column: with which user.
+     * One list for both the test copy (testCopy) and the real one (rcDump).
      *
      * --no-tablespaces: without it, the MySQL 8 mysqldump reads the tablespace information and to
      *   do so requires PROCESS, which an application user does not have and must not have.
@@ -111,13 +90,6 @@ public final class RoundcubeUpdate {
     }
 
     /**
-     * Preliminary checks for the Roundcube major version jump. Read-only.
-     *
-     * The delicate point is not the package but the database SCHEMA: 1.7 changes it, and
-     * until bin/updatedb.sh is run the webmail does not work. And the schema upgrade
-     * cannot be undone, so a copy of the database taken beforehand is needed.
-     */
-    /**
      * The "root ...roundcube" lines in the nginx configurations, with the exact position.
      *
      * From 1.7 Roundcube requires the web server to point to the public_html subfolder:
@@ -149,6 +121,14 @@ public final class RoundcubeUpdate {
         return ma > 1 || (ma == 1 && mi >= 7);
     }
 
+    /**
+     * Preliminary checks for the Roundcube major version jump. Read-only, apart from the test copy of the
+     * schema (testCopy), removed at once.
+     *
+     * The delicate point is not the package but the database SCHEMA: 1.7 changes it, and
+     * until bin/updatedb.sh is run the webmail does not work. And the schema upgrade
+     * cannot be undone, so a copy of the database taken beforehand is needed.
+     */
     public static JSONObject roundcubePreflight() {
         JSONObject r = new JSONObject();
         JSONArray checks = new JSONArray();
@@ -461,6 +441,23 @@ public final class RoundcubeUpdate {
         return null;
     }
 
+    /**
+     * Copy of the webmail database, with the reason for the failure when it fails.
+     *
+     * The previous version sent stderr to /dev/null and returned true/false: when it did not
+     * succeed, the panel only knew that it had not succeeded -- that is, exactly nothing
+     * useful. The mysqldump error IS the diagnosis; throwing it away was the worst defect here.
+     *
+     * Two options deserve an explanation, because they look like details and they are not:
+     *  - --no-tablespaces: without it, the MySQL 8 mysqldump queries the tablespace information
+     *    and to do so requires the PROCESS privilege, which an application user does not have and
+     *    must not have. It is the most common cause of an "Access denied" that has nothing to do
+     *    with the tables to copy.
+     *  - --routines and --triggers require still more privileges (SHOW_ROUTINE, TRIGGER). On the
+     *    Roundcube schema there is none of that, so if the first attempt fails there it is
+     *    retried without them, then in the other ways of COPY_MODES -- and that is WRITTEN DOWN,
+     *    instead of delivering a poorer copy than the one promised while pretending nothing happened.
+     */
     private static JSONObject rcDump(String destination) {
         JSONObject r = new JSONObject().put("ok", false);
         JSONObject d = dsnRoundcube();
@@ -489,6 +486,7 @@ public final class RoundcubeUpdate {
         return r.put("error", history.toString().trim());
     }
 
+    /** One attempt at the copy of the webmail database. The final marker of mysqldump proves it is complete. */
     private static JSONObject rcDumpOneAttempt(String options, String connection,
                                                 String pass, String dest) {
         JSONObject r = new JSONObject().put("ok", false);

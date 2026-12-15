@@ -103,7 +103,6 @@ public final class PfPolicy {
      */
     static final String METADATA_RULE = "block return out quick proto { tcp, udp } to 169.254.169.254 user != 0";
 
-    /** The rules this class writes: in a file with its HEADER they are recognised and rewritten. */
     /** Mail that does not go out over IPv6 (IPv4 only): Postfix can send over both, pf decides the family. */
     static final String SMTP_OUT6_RULE = "block return out inet6 proto tcp to port 25";
 
@@ -111,6 +110,7 @@ public final class PfPolicy {
     static final String TABLE = "<" + CloudflareRanges.PF_TABLE + ">";
     static final String FROM_CLOUDFLARE = " proto tcp from " + TABLE + " to port ";
 
+    /** The beginnings of the rules this class writes: in a file with its HEADER they are recognised and rewritten. */
     private static final List<String> POLICY_PREFIXES = List.of("block in all", "pass out all keep state", METADATA_RULE,
             "pass in inet proto icmp ", "pass in inet6 proto icmp6", "pass in inet proto udp from port 67 to port 68",
             "pass in proto tcp to port {", "pass in inet proto tcp to port {", "pass in inet6 proto tcp to port {",

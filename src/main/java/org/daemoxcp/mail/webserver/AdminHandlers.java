@@ -25,6 +25,13 @@ final class AdminHandlers {
         this.server = server;
     }
 
+    /**
+     * The periodic report belongs to the SETTINGS, not to the updates: recipient,
+     * sender and frequency are choices, not diagnosis. It had ended up in the Updates
+     * page only because the call plumbing already existed there -- convenient for
+     * whoever writes the code, not for whoever uses it -- and on top of that the email
+     * footer already said to look for it in the Settings.
+     */
     void handleApiReport(HttpExchange exchange) throws IOException {
         if (!server.isAuthenticated(exchange)) { server.sendJsonError(exchange, 401, I18n.tr("server.unauthorized")); return; }
         if (!"POST".equals(exchange.getRequestMethod())) { server.sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed")); return; }

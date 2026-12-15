@@ -20,19 +20,6 @@ final class UpdatesReport {
     private UpdatesReport() {}
 
     /**
-     * Everything a periodic report must be able to say, gathered in a single read.
-     *
-     * It lives here and not in the class that sends the email for a precise reason: here live the
-     * tools that query the system, and duplicating them elsewhere would mean having two
-     * versions that drift apart over time. The report class composes the text, this one
-     * gathers the facts.
-     *
-     * The "toDo" key is the report's reason for being: a list of things to do,
-     * sorted by urgency, already written in Italian. If it is empty, there is nothing to do -
-     * and that must be said too, otherwise an email that arrives every week becomes noise
-     * that people stop reading.
-     */
-    /**
      * With updateDatabase = false it does not touch the network: it is the form for the preview.
      *
      * "pkg audit -F" downloads the vulnerability database. The preview used to call it, so
@@ -76,6 +63,19 @@ final class UpdatesReport {
                 .put("toUpdate", toUpdate);
     }
 
+    /**
+     * Everything a periodic report must be able to say, gathered in a single read.
+     *
+     * It lives here and not in the class that sends the email for a precise reason: here live the
+     * tools that query the system, and duplicating them elsewhere would mean having two
+     * versions that drift apart over time. The report class composes the text, this one
+     * gathers the facts.
+     *
+     * The "toDo" key is the report's reason for being: a list of things to do,
+     * sorted by urgency, already written in the report's language. If it is empty, there is nothing to do -
+     * and that must be said too, otherwise an email that arrives every week becomes noise
+     * that people stop reading.
+     */
     public static JSONObject reportData(boolean updateDatabase) {
         JSONObject r = new JSONObject();
         JSONArray toDo = new JSONArray();
@@ -395,7 +395,6 @@ final class UpdatesReport {
         }
     }
 
-    /** For how many days a file has not been touched. -1 if it does not exist or cannot be read. */
     /** True if the file was modified at or after {@code epochSeconds}. */
     private static boolean modifiedSince(String path, long epochSeconds) {
         try {

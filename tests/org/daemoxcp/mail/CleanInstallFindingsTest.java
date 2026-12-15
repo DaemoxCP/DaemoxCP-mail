@@ -36,7 +36,6 @@ public class CleanInstallFindingsTest {
         return Files.readString(Path.of(path));
     }
 
-    /** The code of a method, from its declaration to the next one at the same indentation. */
     /**
      * A JavaScript function of the pages: from its declaration to the closing brace at the declaration's indentation.
      */
@@ -48,6 +47,7 @@ public class CleanInstallFindingsTest {
         return end < 0 ? "" : src.substring(i, end + indent.length() + 2);
     }
 
+    /** The code of a method, from its declaration to the next one at the same indentation. */
     static String method(String src, String declaration) {
         int i = src.indexOf(declaration);
         if (i < 0) return "";

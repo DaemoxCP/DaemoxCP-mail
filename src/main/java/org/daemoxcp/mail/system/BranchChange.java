@@ -18,6 +18,11 @@ public final class BranchChange {
      * The branch for the defaults tab: PkgBranch reads it, like the "Package branch" tab.
      * Before, this took the first pkg.FreeBSD.org address, which could be the one for the
      * kernel modules, and a mixed branch could not be seen.
+     *
+     * The branch changes how long a fix takes to arrive. pkg merges /etc/pkg/FreeBSD.conf with the files in
+     * /usr/local/etc/pkg/repos/, and only "pkg -vv", which PkgBranch reads, prints the configuration really in use.
+     * From the FreeBSD Handbook: quarterly is cut from HEAD in January, April, July and October and still receives
+     * security fixes, even as a version update; what it keeps out are new features.
      */
     public static JSONObject branchRepositories() {
         JSONObject st = PkgBranch.state(PkgBranch.real());

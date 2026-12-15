@@ -348,16 +348,16 @@ final class UnboundHandlers {
         return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(seconds), cmd);
     }
 
-    /**
-     * What the local resolver answers for a name: its lines without dig's own, null if it could not be asked
-     * (Shell.digAnswers). dig's standard error went to /dev/null here, so its ";;" lines did not count as answers;
-     * Shell.digAnswers drops them instead, and wants exit 0.
-     */
     /** unbound-checkconf refused the file: it ran and failed, or ran out of time. Not when it does not start (-2): there is none. */
     static boolean checkconfRefused(org.daemoxcp.mail.util.Shell.Result r) {
         return r.exitCode() != -2 && !r.success();
     }
 
+    /**
+     * What the local resolver answers for a name: its lines without dig's own, null if it could not be asked
+     * (Shell.digAnswers). dig's standard error went to /dev/null here, so its ";;" lines did not count as answers;
+     * Shell.digAnswers drops them instead, and wants exit 0.
+     */
     private static java.util.List<String> askLocal(String name) {
         return org.daemoxcp.mail.util.Shell.digAnswers(
                 run(5, "dig", "@127.0.0.1", "+short", "+time=3", "+tries=1", "A", name));
@@ -394,13 +394,6 @@ final class UnboundHandlers {
     }
 
     /**
-     * Runs a test DNSBL query against Spamhaus.
-     * 2.0.0.127.zen.spamhaus.org is an "always listed" IP used for testing.
-     * If the answer is 127.0.0.X (excluding 127.255.X) -> the resolver works fine for DNSBL.
-     * If it is 127.255.255.254 -> Spamhaus is blocking us (forwarder/public resolver).
-     * If it is empty -> the query failed.
-     */
-    /**
      * One of the answers is an IPv4 address. Not a text that contains one: until 15/12/2026 the check after switching
      * resolv.conf to unbound read dig's own line (";; communications error to 127.0.0.1#53: connection refused", exit 9,
      * measured) as an address, and kept a resolver that did not answer, with no rollback: the server stayed without DNS.
@@ -411,6 +404,13 @@ final class UnboundHandlers {
         return false;
     }
 
+    /**
+     * Runs a test DNSBL query against Spamhaus.
+     * 2.0.0.127.zen.spamhaus.org is an "always listed" IP used for testing.
+     * If the answer is 127.0.0.X (excluding 127.255.X) -> the resolver works fine for DNSBL.
+     * If it is 127.255.255.254 -> Spamhaus is blocking us (forwarder/public resolver).
+     * If it is empty -> the query failed.
+     */
     private boolean testDnsblQuery() {
         try {
             java.util.List<String> answers = askLocal("2.0.0.127.zen.spamhaus.org");

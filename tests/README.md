@@ -2679,3 +2679,11 @@ none missing inside a copy, a median of at most 30 lines lost at a truncation; s
 SSLMailServer the tests build. As root on the VM (part 3 needs daemon(8)).
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PanelLogRotationTest
+
+**DocCommentsAttachedTest** — every doc comment of src/main/java, tests and tools stands above the member it describes:
+on 15/12/2026 63 in the panel, two in the tests and one in tools stood above another doc comment, left behind when
+their member was moved elsewhere, often to another class, and javadoc attached them to nothing. An orphan is a doc
+comment followed, past blank lines and line comments, by another doc comment, the class's closing brace or the end of
+the file; text blocks are not read. The check fails on samples first. Anywhere (it only reads files).
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.DocCommentsAttachedTest

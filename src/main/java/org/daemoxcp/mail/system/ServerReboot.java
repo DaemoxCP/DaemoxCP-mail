@@ -66,63 +66,6 @@ public final class ServerReboot {
     }
 
     /**
-     * Preliminary checks for the release jump of the base system. All read-only.
-     *
-     * Sources: FreeBSD Handbook, chapter "Updating and Upgrading FreeBSD" (the
-     * freebsd-update upgrade procedure), the bectl(8) manual for boot environments, and the page
-     * https://www.FreeBSD.org/security/ for the end-of-support dates.
-     *
-     * The point that decides everything: 15.0 and 15.1 have the SAME package ABI
-     * (FreeBSD:15:arch), because the ABI carries only the major number. The Handbook requires
-     * "pkg-static upgrade -f" only for MAJOR version jumps, precisely because of the
-     * ABI change. Here the ABI does not change: the 41 locked packages must not be touched. Were
-     * it a major jump, it would be a different procedure.
-     */
-    /**
-     * The panel's rc.d script: content, and installation on request.
-     *
-     * It is needed because today, if the server restarts for any reason, the panel stays
-     * off and nobody reports it. With this it comes back up on its own, in --web mode.
-     *
-     * Structure taken from the official article "Practical rc.d scripting in BSD" in the
-     * FreeBSD documentation: the PROVIDE/REQUIRE/KEYWORD lines for rcorder, the inclusion of
-     * /etc/rc.subr, name, rcvar, load_rc_config and run_rc_command.
-     *
-     * Two choices that the documentation itself suggests:
-     *  - the panel is NOT a daemon: it stays in the foreground. The documentation says that in such
-     *    cases one defines a custom start_cmd, and here daemon(8) is used to detach it, with -p
-     *    for the pidfile and -o for the log.
-     *  - procname is the path of java, not /usr/sbin/daemon: rc.subr compares the pid in the
-     *    pidfile with procname, and daemon -p writes the pid of the CHILD - which after the exec is
-     *    java. Getting this wrong, "service daemoxcp_mail status" would always say it is not running.
-     *
-     * REQUIRE stays LOGIN and nothing else: the panel tolerates MySQL being down (it reports it and
-     * carries on), so tying it to mysql would make it more fragile without gaining anything.
-     */
-    /**
-     * Server restart from the panel.
-     *
-     * It is the most irreversible action the panel can perform, and it makes sense only since the
-     * panel comes back up on its own: without the rc.d script, pressing this button would mean
-     * switching off the only interface you are using it from. That is why, without rc.d enabled,
-     * it refuses instead of warning.
-     *
-     * The restart is SCHEDULED, not immediate, for two reasons. The first is technical: shutdown
-     * with a future time keeps running until the given moment (shutdown(8) manual),
-     * so it must be launched detached or the HTTP response would never arrive. The second is human:
-     * one minute is the window to change one's mind, and the panel has a button to cancel it.
-     * (On FreeBSD it is canceled by terminating the shutdown process: "-c" is power cycle, not cancel.)
-     */
-    /**
-     * Cancels a scheduled restart.
-     *
-     * On FreeBSD there is no option to cancel: the shutdown(8) manual says
-     * "A scheduled shutdown can be canceled by killing the shutdown process (a SIGTERM should
-     * suffice)". Beware of "shutdown -c": on Linux it cancels, on FreeBSD it is POWER CYCLE -
-     * it switches the machine off and on again. On 2026-08-31 I wrote it from memory and got it
-     * wrong: it is exactly the kind of memory that must be verified before using it.
-     */
-    /**
      * Where a command really is, asked of the system instead of remembered.
      *
      * On 2026-08-31 the restart button restarted nothing because I had written
@@ -139,6 +82,15 @@ public final class ServerReboot {
         return "";
     }
 
+    /**
+     * Cancels a scheduled restart.
+     *
+     * On FreeBSD there is no option to cancel: the shutdown(8) manual says
+     * "A scheduled shutdown can be canceled by killing the shutdown process (a SIGTERM should
+     * suffice)". Beware of "shutdown -c": on Linux it cancels, on FreeBSD it is POWER CYCLE -
+     * it switches the machine off and on again. On 2026-08-31 I wrote it from memory and got it
+     * wrong: it is exactly the kind of memory that must be verified before using it.
+     */
     public static JSONObject cancelReboot() {
         try {
             String pid = UpdateManager.sh("pgrep -x shutdown 2>/dev/null | head -1", 20).trim();
@@ -163,6 +115,22 @@ public final class ServerReboot {
         }
     }
 
+    /**
+     * Server restart from the panel.
+     *
+     * It is the most irreversible action the panel can perform, and it makes sense only since the
+     * panel comes back up on its own: without the rc.d script, pressing this button would mean
+     * switching off the only interface you are using it from. That is why, without rc.d enabled,
+     * it refuses instead of warning. It also refuses while a job is running (runningWork), which the
+     * restart would cut off halfway.
+     *
+     * The restart is SCHEDULED, not immediate, for two reasons. The first is technical: shutdown
+     * with a future time keeps running until the given moment (shutdown(8) manual),
+     * so it must be launched detached or the HTTP response would never arrive. The second is human:
+     * the minutes before it (one by default, at most 60) are the window to change one's mind, and the
+     * panel has a button to cancel it.
+     * (On FreeBSD it is canceled by terminating the shutdown process: "-c" is power cycle, not cancel.)
+     */
     public static JSONObject restartServer(boolean run, int minutes) {
         JSONObject r = new JSONObject();
         try {

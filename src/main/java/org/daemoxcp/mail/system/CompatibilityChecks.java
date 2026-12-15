@@ -403,19 +403,6 @@ public final class CompatibilityChecks {
                 .replaceAll("(?i)(secret\\s*=\\s*)\\S+", "$1********");
     }
 
-    /**
-     * Postfix has no announced break like Dovecot 2.4: it has a different, and
-     * declared, mechanism called compatibility_level.
-     *
-     * Since 3.0, when Postfix changes a default value in an incompatible way, it does NOT
-     * apply it: it keeps using the old one and writes in the log "using backwards-compatible
-     * default setting name=value". The safety net is removed by raising
-     * compatibility_level to the version number. So the right question for Postfix is not
-     * "what will break?" but "which old settings am I relying on right now?",
-     * and Postfix itself writes the answer.
-     *
-     * Source: https://www.postfix.org/COMPATIBILITY_README.html and postconf(5).
-     */
     // What changes at each Postfix compatibility level: in PostfixLevels, which the installation also reads.
 
     /**
@@ -423,7 +410,8 @@ public final class CompatibilityChecks {
      * declared, mechanism called compatibility_level.
      *
      * Since 3.0, when a default value changes in an incompatible way, Postfix does NOT
-     * apply it: it keeps using the old one until the administrator raises the level.
+     * apply it: it keeps using the old one, writing in the log "using backwards-compatible
+     * default setting name=value", until the administrator raises the level.
      * So the right question is not "what will break?" but "how far behind am I, and what
      * would change if I caught up?".
      *
@@ -431,6 +419,8 @@ public final class CompatibilityChecks {
      * printed something, and produced the absurd sentence "it is using 0 old settings,
      * listed below" with no list. The right comparison is between the level set and
      * the one Postfix itself indicates in its own message.
+     *
+     * Source: https://www.postfix.org/COMPATIBILITY_README.html and postconf(5).
      */
     public static JSONObject postfixCompatibility() {
         JSONObject r = new JSONObject().put("success", true);

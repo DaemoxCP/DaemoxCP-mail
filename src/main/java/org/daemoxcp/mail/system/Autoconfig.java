@@ -243,13 +243,6 @@ public class Autoconfig {
     }
 
     /**
-     * Asks for the file exactly as Thunderbird would and looks at what comes back.
-     *
-     * The outcomes are kept separate on purpose: "the certificate is not valid for that name"
-     * and "the file is not there" are two different faults with two opposite remedies, and
-     * confusing them would send someone off to redo the wrong thing.
-     */
-    /**
      * The verdict, split out of state() so that a test can reach it.
      *
      * This is the line that was wrong: it used to say "ready" based on a text search inside
@@ -267,6 +260,13 @@ public class Autoconfig {
         return readList && reviewed > 0 && working == reviewed;
     }
 
+    /**
+     * Asks for the file exactly as Thunderbird would and looks at what comes back.
+     *
+     * The outcomes are kept separate on purpose: "the certificate is not valid for that name"
+     * and "the file is not there" are two different faults with two opposite remedies, and
+     * confusing them would send someone off to redo the wrong thing.
+     */
     private static JSONObject testDownload(String name, String domain) {
         JSONObject r = new JSONObject();
         String url = "https://" + name + "/mail/config-v1.1.xml?emailaddress=test@" + domain;

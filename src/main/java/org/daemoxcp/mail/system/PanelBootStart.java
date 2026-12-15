@@ -20,6 +20,18 @@ public final class PanelBootStart {
         return b == null || b.isEmpty() ? a : a + "\n\n" + b;
     }
 
+    /**
+     * Does the panel come back up on its own after a server restart?
+     *
+     * The answer already existed, but only INSIDE restartServer(): it served to refuse a
+     * restart, and it was never told to anyone. So the most important fact - whether the
+     * panel switches back on or not - was discovered only by trying to restart, that is at the
+     * worst moment to discover it.
+     *
+     * It matters more than it seems: inside the web server live the DKIM rotation
+     * scheduler, the automatic certificate renewal and the periodic report. If the panel does not
+     * restart, those things do not break - they stop where they are, and nobody reports it.
+     */
     public static JSONObject autoStart() {
         JSONObject r = new JSONObject();
         try {
@@ -137,6 +149,27 @@ public final class PanelBootStart {
         }
     }
 
+    /**
+     * The panel's rc.d script: content, and installation on request.
+     *
+     * It is needed because today, if the server restarts for any reason, the panel stays
+     * off and nobody reports it. With this it comes back up on its own, in --web mode.
+     *
+     * Structure taken from the official article "Practical rc.d scripting in BSD" in the
+     * FreeBSD documentation: the PROVIDE/REQUIRE/KEYWORD lines for rcorder, the inclusion of
+     * /etc/rc.subr, name, rcvar, load_rc_config and run_rc_command.
+     *
+     * Two choices that the documentation itself suggests:
+     *  - the panel is NOT a daemon: it stays in the foreground. The documentation says that in such
+     *    cases one defines a custom start_cmd, and here daemon(8) is used to detach it, with -p
+     *    for the pidfile and -o for the log.
+     *  - procname is the path of java, not /usr/sbin/daemon: rc.subr compares the pid in the
+     *    pidfile with procname, and daemon -p writes the pid of the CHILD - which after the exec is
+     *    java. Getting this wrong, "service daemoxcp_mail status" would always say it is not running.
+     *
+     * REQUIRE stays LOGIN and nothing else: the panel tolerates MySQL being down (it reports it and
+     * carries on), so tying it to mysql would make it more fragile without gaining anything.
+     */
     public static JSONObject panelRcScript(boolean run) {
         JSONObject r = new JSONObject();
         try {

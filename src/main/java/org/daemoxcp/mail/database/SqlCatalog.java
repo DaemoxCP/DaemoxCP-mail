@@ -496,13 +496,13 @@ public final class SqlCatalog {
     /** DomainStore.getDomainByName */
     public static final String MAIL_GET_DOMAIN_BY_NAME = "SELECT * FROM domains WHERE domain = ?";
 
-    /** DomainStore.getDomains */
     /**
      * DomainCache: the names of the hosted domains, for autoconfig and MTA-STS (in the web part, the public procedure
      * list_domain_names)
      */
     public static final String MAIL_GET_DOMAIN_NAMES = "SELECT domain FROM domains ORDER BY domain";
 
+    /** DomainStore.getDomains */
     public static final String MAIL_GET_DOMAINS = "SELECT d.*,\n"
             + "       (SELECT COUNT(*) FROM mailboxes m WHERE m.domain_id = d.id) as mailbox_count,\n"
             + "       (SELECT COUNT(*) FROM aliases a WHERE a.domain_id = d.id) as alias_count\n"
@@ -852,10 +852,10 @@ public final class SqlCatalog {
     /** dataBaseManager.update_panel_config */
     public static final String CONFIG_UPDATE_PANEL_CONFIG = "UPDATE config SET panel_host = ?, panel_port = ?, panel_ssl_cert = ?, panel_ssl_cert_key = ?, panel_ssl_chain = ?, panel_sessions_prefix = ? WHERE id = 1";
 
-    /** dataBaseManager.update_mysql_config */
     /** MysqlRename: the panel's database and user under the current name; the password stays */
     public static final String CONFIG_RENAME_MYSQL = "UPDATE config SET mysql_user = ?, mysql_database = ? WHERE id = 1";
 
+    /** dataBaseManager.update_mysql_config */
     public static final String CONFIG_UPDATE_MYSQL_CONFIG = "UPDATE config SET mysql_host = ?, mysql_port = ?, mysql_user = ?, mysql_password = ?, mysql_database = ? WHERE id = 1";
 
     /** dataBaseManager.insert_data_default */
@@ -1234,7 +1234,6 @@ public final class SqlCatalog {
     /** database: the columns added after the first version */
     public static final String CONFIG_DB_ADD_MAIL_HOSTNAME = "ALTER TABLE config ADD COLUMN mail_hostname TEXT DEFAULT ''";
 
-    /** database: the columns added after the first version */
     /**
      * database: the configuration columns under the product's previous name (2026-11-17); a column name is not a
      * parameter
@@ -1246,6 +1245,7 @@ public final class SqlCatalog {
     public static final String CONFIG_DB_RENAME_MAIL_PANEL_HOST = "ALTER TABLE config RENAME COLUMN mail_panel_host TO panel_host";
     public static final String CONFIG_DB_RENAME_MAIL_PANEL_PORT = "ALTER TABLE config RENAME COLUMN mail_panel_port TO panel_port";
 
+    /** database: the columns added after the first version */
     public static final String CONFIG_DB_ADD_PANEL_SSL_CHAIN = "ALTER TABLE config ADD COLUMN panel_ssl_chain TEXT DEFAULT ''";
 
     /** database: the columns added after the first version */

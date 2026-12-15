@@ -28,7 +28,6 @@ final class FilterHandlers {
 
     // ============== FAIL2BAN HEALTH CHECK ==============
 
-    /** Endpoint for Fail2ban diagnosis and automatic setup. */
     // ============== UNBOUND HEALTH CHECK (Resolver DNS locale) ==============
     // ============== FIREWALL API ==============
 

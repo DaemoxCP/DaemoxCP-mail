@@ -291,28 +291,6 @@ public final class PeriodicReport {
     // ===================== the panel's identity =====================
 
     /**
-     * The panel has no identity until one is created for it.
-     *
-     * A report can also go out with a sender that does not exist as a mailbox - sendmail
-     * accepts it - but it would be a choice paid for later: whoever replies gets a rejection,
-     * the recipients' anti-spam checks look at whether the sender exists, and any
-     * non-delivery notification would go back nowhere.
-     *
-     * So the panel creates a real mailbox for itself on the domain it manages. The password is
-     * random and of no use to anyone: the report does not log in, it goes out through local
-     * sendmail. It stays in the panel's vault like every other mailbox, so it can be recovered
-     * if one day those replies really needed to be read.
-     */
-    /**
-     * What already occupies an address: a mailbox, an alias, or nothing.
-     *
-     * The first version looked ONLY at the mailboxes. On domain-a.test the no-reply address
-     * existed as an ALIAS of the site: the panel said "it does not exist", offered to create it,
-     * and by creating it put a mailbox in front of a working alias - changing where the mail
-     * for that address ends up. A check that looks at half of the things does not say
-     * "I don't know": it says "free", and that is much worse.
-     */
-    /**
      * When a mailbox or alias was made, as the report writes its dates: "12 December 2026 at 19:15 CET", in the server's
      * time zone and the page's language. Before it was the raw Timestamp, "2026-12-12 20:15:43.0", an hour late too
      * until the MySQL sessions were in UTC (UtcSession).
