@@ -236,13 +236,13 @@ final class CertificateHandlers {
                 response.put("acme_installed", server.acmeManager.isAcmeInstalled());
                 response.put("acme_account", server.acmeManager.hasAccount());
 
-                AcmeManager.CertificateInfo certInfo = server.acmeManager.getCertificateInfo();
+                AcmeManager.CertificateInfo certInfo = server.acmeManager.inPlace.getCertificateInfo();
                 if (certInfo != null && certInfo.installed) {
                     response.put("certificate_installed", true);
                     response.put("common_name", certInfo.commonName);
                     response.put("issuer", certInfo.issuer);
                     response.put("lets_encrypt", certInfo.letsEncrypt);
-                    response.put("self_signed", server.acmeManager.isSelfSigned());
+                    response.put("self_signed", server.acmeManager.inPlace.isSelfSigned());
                     response.put("days_until_expiry", certInfo.daysUntilExpiry);
                     response.put("expired", certInfo.expired);
                     response.put("expiring_soon", certInfo.expiringSoon);
@@ -297,7 +297,7 @@ final class CertificateHandlers {
                         String mailHostname = req.optString("mail_hostname", "");
                         if (mailHostname.isEmpty()) {
                             // Get from certificate
-                            AcmeManager.CertificateInfo info = server.acmeManager.getCertificateInfo();
+                            AcmeManager.CertificateInfo info = server.acmeManager.inPlace.getCertificateInfo();
                             if (info != null) {
                                 mailHostname = info.commonName;
                             }
@@ -323,12 +323,12 @@ final class CertificateHandlers {
                     case "get_auto_renewal_settings" -> {
                         try {
                             response.put("success", true);
-                            response.put("enabled", server.acmeManager.isAutoRenewalEnabled());
-                            response.put("threshold_days", server.acmeManager.getRenewalThresholdDays());
+                            response.put("enabled", server.acmeManager.renewal.isAutoRenewalEnabled());
+                            response.put("threshold_days", server.acmeManager.renewal.getRenewalThresholdDays());
 
-                            String lastCheck = server.acmeManager.getLastCheckTime();
-                            String lastResult = server.acmeManager.getLastCheckResult();
-                            String lastRenewal = server.acmeManager.getLastRenewalTime();
+                            String lastCheck = server.acmeManager.renewal.getLastCheckTime();
+                            String lastResult = server.acmeManager.renewal.getLastCheckResult();
+                            String lastRenewal = server.acmeManager.renewal.getLastRenewalTime();
 
                             response.put("last_check", lastCheck);
                             response.put("last_check_human", SSLMailServer.humanizeDateTime(lastCheck));
@@ -353,7 +353,7 @@ final class CertificateHandlers {
                             }
 
                             // Compute the next check (if enabled): 24h after the last one
-                            if (server.acmeManager.isAutoRenewalEnabled() && lastCheck != null && !lastCheck.isEmpty()) {
+                            if (server.acmeManager.renewal.isAutoRenewalEnabled() && lastCheck != null && !lastCheck.isEmpty()) {
                                 try {
                                     java.time.LocalDateTime last = java.time.LocalDateTime.parse(lastCheck);
                                     java.time.LocalDateTime next = last.plusHours(24);
@@ -361,7 +361,7 @@ final class CertificateHandlers {
                                 } catch (Exception ignored) {
                                     response.put("next_check_human", I18n.tr("server.ssl.within24h"));
                                 }
-                            } else if (server.acmeManager.isAutoRenewalEnabled()) {
+                            } else if (server.acmeManager.renewal.isAutoRenewalEnabled()) {
                                 response.put("next_check_human", I18n.tr("server.ssl.within24h"));
                             } else {
                                 response.put("next_check_human", I18n.tr("server.ssl.autoOff"));
@@ -376,8 +376,8 @@ final class CertificateHandlers {
                         try {
                             boolean enabled = req.optBoolean("enabled", true);
                             int thresholdDays = req.optInt("threshold_days", 30);
-                            server.acmeManager.setAutoRenewalEnabled(enabled);
-                            server.acmeManager.setRenewalThresholdDays(thresholdDays);
+                            server.acmeManager.renewal.setAutoRenewalEnabled(enabled);
+                            server.acmeManager.renewal.setRenewalThresholdDays(thresholdDays);
                             response.put("success", true);
                             response.put("message", I18n.tr("server.settingsSaved"));
                             server.logAudit("SSL_AUTO_RENEWAL_SETTINGS_CHANGED", server.getClientIp(exchange),
@@ -390,7 +390,7 @@ final class CertificateHandlers {
 
                     case "trigger_manual_check" -> {
                         try {
-                            AcmeManager.CertificateResult res = server.acmeManager.checkAndRenewCertificates(true);
+                            AcmeManager.CertificateResult res = server.acmeManager.renewal.checkAndRenewCertificates(true);
                             response.put("success", res.success);
                             response.put("message", res.message);
                             server.logAudit("SSL_MANUAL_CHECK_TRIGGERED", server.getClientIp(exchange),
@@ -429,7 +429,7 @@ final class CertificateHandlers {
                             response.put("success", false);
                             response.put("error", I18n.tr("server.ssl.hostnameRequired"));
                         } else {
-                            AcmeManager.DnsChallengeResult result = server.acmeManager.generateDnsChallenge(hostname, forceRegenerate);
+                            AcmeManager.DnsChallengeResult result = server.acmeManager.manual.generateDnsChallenge(hostname, forceRegenerate);
                             response.put("success", result.success);
                             response.put("message", result.message);
                             JSONArray records = new JSONArray();
@@ -463,7 +463,7 @@ final class CertificateHandlers {
                             response.put("success", false);
                             response.put("error", I18n.tr("server.ssl.hostnameRequired"));
                         } else {
-                            AcmeManager.CertificateResult result = server.acmeManager.verifyDnsAndIssue(hostname);
+                            AcmeManager.CertificateResult result = server.acmeManager.manual.verifyDnsAndIssue(hostname);
                             response.put("success", result.success);
                             response.put("message", result.message);
                             if (result.output != null) {
@@ -497,7 +497,7 @@ final class CertificateHandlers {
 
                     case "check_self_signed" -> {
                         // Check if current certificate is self-signed
-                        boolean selfSigned = server.acmeManager.isSelfSigned();
+                        boolean selfSigned = server.acmeManager.inPlace.isSelfSigned();
                         response.put("success", true);
                         response.put("self_signed", selfSigned);
                     }

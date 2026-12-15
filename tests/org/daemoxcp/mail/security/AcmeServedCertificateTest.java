@@ -60,17 +60,17 @@ public class AcmeServedCertificateTest {
 
         try {
             System.out.println("== What a port presents ==");
-            String seen = AcmeManager.servedSerial("127.0.0.1", port, "mail.example.test", 5000);
+            String seen = AcmeInstalled.servedSerial("127.0.0.1", port, "mail.example.test", 5000);
             check("the serial read over the wire is the one in the key store (" + seen + ")", expected.equals(seen));
-            check("with an SNI too (" + AcmeManager.servedSerial("127.0.0.1", port, "mta-sts.example.test", 5000) + ")",
-                    expected.equals(AcmeManager.servedSerial("127.0.0.1", port, "mta-sts.example.test", 5000)));
-            check("the same as the PEM file's (" + AcmeManager.serialOf(pem) + ")", expected.equals(AcmeManager.serialOf(pem)));
+            check("with an SNI too (" + AcmeInstalled.servedSerial("127.0.0.1", port, "mta-sts.example.test", 5000) + ")",
+                    expected.equals(AcmeInstalled.servedSerial("127.0.0.1", port, "mta-sts.example.test", 5000)));
+            check("the same as the PEM file's (" + AcmeInstalled.serialOf(pem) + ")", expected.equals(AcmeInstalled.serialOf(pem)));
 
             System.out.println("\n== Nothing to read: null, never a guess ==");
             int closed;
             try (java.net.ServerSocket s = new java.net.ServerSocket(0)) { closed = s.getLocalPort(); }
-            check("a closed port", AcmeManager.servedSerial("127.0.0.1", closed, null, 2000) == null);
-            check("a file that is not a certificate", AcmeManager.serialOf(dir.resolve("missing.pem")) == null);
+            check("a closed port", AcmeInstalled.servedSerial("127.0.0.1", closed, null, 2000) == null);
+            check("a file that is not a certificate", AcmeInstalled.serialOf(dir.resolve("missing.pem")) == null);
 
             System.out.println("\n== The name to ask nginx on 443 ==");
             check("an mta-sts name the certificate covers",

@@ -6,6 +6,7 @@ import org.json.JSONObject;
 import org.daemoxcp.mail.Main;
 import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.security.AcmeManager;
+import org.daemoxcp.mail.security.AcmeInstalled;
 import org.daemoxcp.mail.security.AutoDns;
 import org.daemoxcp.mail.security.CloudflareManager;
 import org.daemoxcp.mail.util.Shell;
@@ -554,10 +555,10 @@ public class MtaStsSetup {
         List<String> outside = new ArrayList<>();
         try {
             AcmeManager acme = new AcmeManager(Main.mailDatabase);
-            var certAcct = acme.certificateAccount(MtaSts.mailHost());
+            var certAcct = acme.cloudflare.certificateAccount(MtaSts.mailHost());
             if (certAcct == null) return outside;
             for (var d : Main.mailDatabase.domainStore.getDomains()) {
-                var a = acme.accountOf(d.id);
+                var a = acme.cloudflare.accountOf(d.id);
                 if (a == null || a.id != certAcct.id) outside.add(d.domain);
             }
         } catch (Exception ignore) {}
@@ -571,7 +572,7 @@ public class MtaStsSetup {
             String out = Shell.run(Shell.SERVICE_LIMIT, "openssl", "x509", "-in", cert.toString(), "-noout", "-text").output();
             // A single implementation of reading the names, shared with AcmeManager:
             // two separate readings end up diverging, and one of the two goes wrong silently.
-            for (String n : AcmeManager.namesFromSubjectAltName(out))
+            for (String n : AcmeInstalled.namesFromSubjectAltName(out))
                 if (n.equalsIgnoreCase(name)) return true;
         } catch (Exception ignore) {}
         return false;

@@ -499,10 +499,10 @@ final class SettingsHandlers {
 
                 // Current SSL cert info
                 if (server.acmeManager != null) {
-                    AcmeManager.CertificateInfo certInfo = server.acmeManager.getCertificateInfo();
+                    AcmeManager.CertificateInfo certInfo = server.acmeManager.inPlace.getCertificateInfo();
                     if (certInfo != null && certInfo.installed) {
                         response.put("ssl_cn", certInfo.commonName);
-                        response.put("ssl_self_signed", server.acmeManager.isSelfSigned());
+                        response.put("ssl_self_signed", server.acmeManager.inPlace.isSelfSigned());
                         response.put("ssl_days_until_expiry", certInfo.daysUntilExpiry);
                     }
                 }

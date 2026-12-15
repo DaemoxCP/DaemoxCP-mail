@@ -122,7 +122,7 @@ public class RootDistrustsDataTest {
                 String acmeMarker = "/tmp/root-distrust-acme-" + ProcessHandle.current().pid();
                 db.setSetting("dns_challenge_hostname", "mail.good-test.example");
                 db.setSetting("dns_challenge_records", "[{\"name\":\"_acme-challenge.x; touch " + acmeMarker + " #\",\"value\":\"planted-value\"}]");
-                AcmeManager.CertificateResult r = new AcmeManager(db).verifyDnsAndIssue("mail.good-test.example");
+                AcmeManager.CertificateResult r = new AcmeManager(db).manual.verifyDnsAndIssue("mail.good-test.example");
                 check("the planted records are not an order's: refused (" + (r == null ? "null" : r.message) + ")", r != null && !r.success);
                 check("and the command in the planted record name did not run", !Files.exists(Path.of(acmeMarker)));
                 db.deleteSetting("dns_challenge_hostname");

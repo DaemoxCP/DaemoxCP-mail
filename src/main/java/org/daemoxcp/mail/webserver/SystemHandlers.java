@@ -97,7 +97,7 @@ final class SystemHandlers {
 
             // SSL certificate mismatch check
             if (server.acmeManager != null && !mailHostname.isEmpty()) {
-                AcmeManager.CertificateInfo certInfo = server.acmeManager.getCertificateInfo();
+                AcmeManager.CertificateInfo certInfo = server.acmeManager.inPlace.getCertificateInfo();
                 if (certInfo != null && certInfo.installed) {
                     String certCn = certInfo.commonName != null ? certInfo.commonName : "";
                     boolean sslMatch = certCn.equalsIgnoreCase(mailHostname);
@@ -112,7 +112,7 @@ final class SystemHandlers {
                     }
                     status.put("ssl_cn", certCn);
                     status.put("ssl_match", sslMatch);
-                    status.put("ssl_self_signed", server.acmeManager.isSelfSigned());
+                    status.put("ssl_self_signed", server.acmeManager.inPlace.isSelfSigned());
                 } else {
                     status.put("ssl_cn", "");
                     status.put("ssl_match", false);
