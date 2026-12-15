@@ -295,11 +295,17 @@ public class DkimManager {
      *
      * @throws IllegalArgumentException if either of the two names does not pass
      */
-    static Path keyFile(String domain, String selector) {
+    Path keyFile(String domain, String selector) {
         if (!SafeNames.domain(domain) || !SafeNames.selector(selector))
             throw new IllegalArgumentException("invalid DKIM domain or selector");
-        return SafeNames.under(Paths.get(DKIM_KEY_DIR), domain + "." + selector + ".key");
+        return SafeNames.under(keysDir, domain + "." + selector + ".key");
     }
+
+    /**
+     * The keys' folder: the tests put their own folder in place. Until 15/12/2026 it was fixed, and a test that started
+     * a rotation on the test database wrote its keys into the VM's real folder and left them there.
+     */
+    Path keysDir = Paths.get(DKIM_KEY_DIR);
 
     /**
      * The private key in the keys' folder, for rspamd: rspamd's from the start, 600, put by ServiceFolderFile (install -S).
@@ -309,7 +315,7 @@ public class DkimManager {
      * everyone, with the panel's umask.
      */
     private void writePrivateKeyFile(String domain, String selector, String privateKeyPem) throws IOException {
-        Files.createDirectories(Paths.get(DKIM_KEY_DIR));
+        Files.createDirectories(keysDir);
         ServiceFolderFile.put(keyFile(domain, selector), privateKeyPem, "rspamd", "rspamd", "600", null);
     }
 

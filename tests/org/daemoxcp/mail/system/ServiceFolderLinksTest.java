@@ -336,27 +336,25 @@ public class ServiceFolderLinksTest {
                 }
             });
 
-            section("8. A DKIM key in the keys' folder as the first installer made it, rspamd's (DkimManager)", () -> {
-                Path dir = Path.of("/usr/local/etc/mail/dkim");
-                check("the VM has no keys' folder of its own", !Files.exists(dir, LinkOption.NOFOLLOW_LINKS));
-                Path made = Files.exists(dir.getParent()) ? null : dir.getParent();
-                Files.createDirectories(dir);
-                sh("chown rspamd:rspamd '" + dir + "' && chmod 750 '" + dir + "'");
-                try {
-                    Path v = victim(base, "victim-dkim", "root only\n");
-                    String before = state(v);
-                    as("rspamd", "/bin/ln", "-s", v.toString(), dir.resolve("example.test.dkim1.key").toString());
-                    Object dkim = Class.forName("org.daemoxcp.mail.security.DkimManager")
-                            .getConstructor(Class.forName("org.daemoxcp.mail.database.MailDatabase")).newInstance((Object) null);
-                    Method w = dkim.getClass().getDeclaredMethod("writePrivateKeyFile", String.class, String.class, String.class);
-                    w.setAccessible(true);
-                    w.invoke(dkim, "example.test", "dkim1", "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----\n");
-                    check("the root file behind rspamd's link untouched (" + state(v).replace('\n', ' ') + ")", state(v).equals(before));
-                    check("the key is a new file, rspamd's, 600 (" + state(dir.resolve("example.test.dkim1.key")).replace('\n', ' ') + ")",
-                            state(dir.resolve("example.test.dkim1.key")).startsWith("rspamd:rspamd rw------- [-] -----BEGIN PRIVATE KEY-----"));
-                } finally {
-                    sh("rm -rf '" + dir + "'" + (made != null ? "; rmdir '" + made + "'" : ""));
-                }
+            // A keys' folder of the test's own, rspamd's: until 15/12/2026 the section made the VM's real
+            // /usr/local/etc/mail/dkim and removed it at the end with whatever another test had left in it
+            section("8. A DKIM key in a keys' folder that is rspamd's, as the first installer made it (DkimManager)", () -> {
+                Path dir = folderOf(base, "dkim-keys", "rspamd");
+                sh("chmod 750 '" + dir + "'");
+                Path v = victim(base, "victim-dkim", "root only\n");
+                String before = state(v);
+                as("rspamd", "/bin/ln", "-s", v.toString(), dir.resolve("example.test.dkim1.key").toString());
+                Object dkim = Class.forName("org.daemoxcp.mail.security.DkimManager")
+                        .getConstructor(Class.forName("org.daemoxcp.mail.database.MailDatabase")).newInstance((Object) null);
+                java.lang.reflect.Field keys = dkim.getClass().getDeclaredField("keysDir");
+                keys.setAccessible(true);
+                keys.set(dkim, dir);
+                Method w = dkim.getClass().getDeclaredMethod("writePrivateKeyFile", String.class, String.class, String.class);
+                w.setAccessible(true);
+                w.invoke(dkim, "example.test", "dkim1", "-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----\n");
+                check("the root file behind rspamd's link untouched (" + state(v).replace('\n', ' ') + ")", state(v).equals(before));
+                check("the key is a new file, rspamd's, 600 (" + state(dir.resolve("example.test.dkim1.key")).replace('\n', ' ') + ")",
+                        state(dir.resolve("example.test.dkim1.key")).startsWith("rspamd:rspamd rw------- [-] -----BEGIN PRIVATE KEY-----"));
             });
 
             section("9. The Logs page on a log in a service's folder (LogManager)", () -> {
