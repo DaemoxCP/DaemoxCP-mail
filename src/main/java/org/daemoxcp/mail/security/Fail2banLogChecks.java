@@ -212,18 +212,9 @@ public final class Fail2banLogChecks {
 
     /** Runs without a shell: arguments stay arguments, metacharacters are not interpreted. */
     private String runArgv(java.util.List<String> argv) {
-        try {
-            ProcessBuilder pb = new ProcessBuilder(argv);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            StringBuilder sb = new StringBuilder();
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
-                String l;
-                while ((l = r.readLine()) != null) sb.append(l).append('\n');
-            }
-            if (!p.waitFor(120, java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); return null; }
-            return sb.toString();
-        } catch (Exception e) { return null; }
+        // Shell.run: the output was read to its end before the wait of 120 seconds, so the limit never fired
+        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(120),
+                argv.toArray(new String[0]));
+        return r.timedOut() || r.exitCode() == -2 ? null : r.output();
     }
 }

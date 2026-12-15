@@ -963,16 +963,8 @@ final class SystemHandlers {
                     hostname = envHost;
                 } else {
                     // Fallback 2: hostname command
-                    try {
-                        // TODO: migrate to Shell.run when touched
-                        ProcessBuilder pb = new ProcessBuilder("/bin/hostname");
-                        org.daemoxcp.mail.util.Shell.applyPath(pb);
-                        pb.redirectErrorStream(true);
-                        Process p = pb.start();
-                        String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
-                        p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS);
-                        if (!out.isEmpty()) hostname = out;
-                    } catch (Exception ignored2) {}
+                    org.daemoxcp.mail.util.Shell.Result named = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(3), "/bin/hostname");
+                    if (named.success() && !named.outputTrim().isEmpty()) hostname = named.outputTrim();
                 }
             }
             response.put("hostname", hostname);

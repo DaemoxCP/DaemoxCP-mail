@@ -1027,19 +1027,12 @@ public class Fail2banManager {
     /** Returns the IPs currently loaded in the pf table <permaban> (runtime). */
     public java.util.Set<String> listPermanentBanRuntime() {
         java.util.Set<String> result = new java.util.HashSet<>();
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "show");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            for (String line : out.split("\n")) {
-                String trimmed = line.trim();
-                if (!trimmed.isEmpty() && isValidIp(trimmed)) result.add(trimmed);
-            }
-        } catch (Exception ignored) {}
+        // Shell.run: the output was read to its end before the wait of 5 seconds, so the limit never fired
+        String out = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5), "/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "show").output();
+        for (String line : out.split("\n")) {
+            String trimmed = line.trim();
+            if (!trimmed.isEmpty() && isValidIp(trimmed)) result.add(trimmed);
+        }
         return result;
     }
 

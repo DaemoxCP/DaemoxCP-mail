@@ -2358,42 +2358,17 @@ public class SSLMailServer {
     }
 
     boolean executeServiceCommand(String service, String action) {
-        try {
-            System.out.println("[EXEC] Running: service " + service + " " + action);
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("service", service, action);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-
-            // Read output
-            StringBuilder output = new StringBuilder();
-            try (java.io.BufferedReader reader = new java.io.BufferedReader(
-                    new java.io.InputStreamReader(p.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    output.append(line).append("\n");
-                }
-            }
-
-            // Timeout of 30 seconds for service commands
-            boolean finished = p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS);
-            if (!finished) {
-                System.out.println("[EXEC] Timeout! Killing process");
-                p.destroyForcibly();
-                return false;
-            }
-
-            int exitCode = p.exitValue();
-            System.out.println("[EXEC] Exit code: " + exitCode);
-            if (output.length() > 0) {
-                System.out.println("[EXEC] Output: " + output.toString().trim());
-            }
-            return exitCode == 0;
-        } catch (Exception e) {
-            System.err.println("[EXEC] Exception: " + e.getMessage());
+        System.out.println("[EXEC] Running: service " + service + " " + action);
+        // Shell.run: until 15/12/2026 the output was read to its end before the wait of 30 seconds, so a service that
+        // hung held the page for good and the limit never fired
+        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(30), "service", service, action);
+        if (r.timedOut()) {
+            System.out.println("[EXEC] Timeout after 30 s: stopped");
             return false;
         }
+        System.out.println("[EXEC] Exit code: " + r.exitCode());
+        if (!r.output().isBlank()) System.out.println("[EXEC] Output: " + r.output().trim());
+        return r.success();
     }
 
     private String executeScript(String scriptContent, String scriptName) throws Exception {
@@ -2631,16 +2606,8 @@ public class SSLMailServer {
     }
 
     boolean isSysrcYes(String key) {
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/sysrc", "-n", key);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
-            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            return out.equalsIgnoreCase("YES");
-        } catch (Exception e) { return false; }
+        return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5), "/usr/sbin/sysrc", "-n", key)
+                .output().trim().equalsIgnoreCase("YES");
     }
 
     /** Is the service running (ServiceState: its status exits with 0 within 5 seconds)? */
@@ -2651,16 +2618,10 @@ public class SSLMailServer {
     JSONObject sysrcSet(String key, String value) {
         JSONObject r = new JSONObject();
         try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/sysrc", key + "=" + value);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-            r.put("success", p.exitValue() == 0);
-            r.put("message", p.exitValue() == 0 ? "OK: " + key + "=" + value : "sysrc exit=" + p.exitValue());
-            r.put("output", out);
+            org.daemoxcp.mail.util.Shell.Result run = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/usr/sbin/sysrc", key + "=" + value);
+            r.put("success", run.success());
+            r.put("message", run.success() ? "OK: " + key + "=" + value : "sysrc exit=" + run.exitCode());
+            r.put("output", run.output());
         } catch (Exception e) {
             r.put("success", false);
             r.put("message", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("sysrcSet", e))));
@@ -2671,16 +2632,13 @@ public class SSLMailServer {
     JSONObject serviceCommand(String svc, String cmd, int timeoutSeconds) {
         JSONObject r = new JSONObject();
         try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/service", svc, cmd);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            p.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS);
-            boolean ok = p.exitValue() == 0;
+            org.daemoxcp.mail.util.Shell.Result run = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(timeoutSeconds), "/usr/sbin/service", svc, cmd);
+            String out = run.timedOut()
+                    ? I18n.tr("server.cmd.timedOut", Map.of("what", "service " + svc + " " + cmd, "s", String.valueOf(timeoutSeconds)))
+                    : run.output();
+            boolean ok = run.success();
             r.put("success", ok);
-            r.put("message", ok ? I18n.tr("server.service.cmdOk", java.util.Map.of("svc", String.valueOf(svc), "cmd", String.valueOf(cmd))) : "service " + svc + " " + cmd + " exit=" + p.exitValue());
+            r.put("message", ok ? I18n.tr("server.service.cmdOk", java.util.Map.of("svc", String.valueOf(svc), "cmd", String.valueOf(cmd))) : "service " + svc + " " + cmd + " exit=" + run.exitCode());
             r.put("output", out);
         } catch (Exception e) {
             r.put("success", false);

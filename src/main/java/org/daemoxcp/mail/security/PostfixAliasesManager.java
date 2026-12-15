@@ -354,30 +354,10 @@ public class PostfixAliasesManager {
 
     private CommandResult runCommand(String... cmd) {
         CommandResult r = new CommandResult();
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder(cmd);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            StringBuilder sb = new StringBuilder();
-            try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = br.readLine()) != null) sb.append(line).append('\n');
-            }
-            boolean done = p.waitFor(10, TimeUnit.SECONDS);
-            if (!done) {
-                p.destroyForcibly();
-                r.exitCode = -1;
-                r.output = sb + "\n[timeout after 10s]";
-                return r;
-            }
-            r.exitCode = p.exitValue();
-            r.output = sb.toString().trim();
-        } catch (Exception e) {
-            r.exitCode = -2;
-            r.output = "exception: " + e.getMessage();
-        }
+        // Shell.run: the output was read to its end before the wait of 10 seconds, so the limit never fired
+        org.daemoxcp.mail.util.Shell.Result run = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), cmd);
+        r.exitCode = run.exitCode();
+        r.output = run.timedOut() ? run.output() + "\n[timeout after 10s]" : run.output().trim();
         return r;
     }
 

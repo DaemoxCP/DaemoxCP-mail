@@ -229,27 +229,18 @@ public class BlacklistChecker {
         r.lookupUrl = bl.lookupUrl;
         try {
             int totalTimeout = timeSeconds * tries + 3; // wall clock max
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("dig", "+short",
-                "+time=" + timeSeconds, "+tries=" + tries, "A", queryHost);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            // Merge stderr into stdout: dig prints network errors on stderr with the ';;' prefix
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            StringBuilder out = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) out.append(line).append("\n");
-            }
-            boolean done = p.waitFor(totalTimeout, TimeUnit.SECONDS);
-            if (!done) {
-                p.destroyForcibly();
+            // Shell.run: stderr in the output too (dig prints network errors there with the ';;' prefix). Until
+            // 15/12/2026 the output was read to its end before the timed wait, so the limit never fired
+            org.daemoxcp.mail.util.Shell.Result run = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(totalTimeout),
+                "dig", "+short", "+time=" + timeSeconds, "+tries=" + tries, "A", queryHost);
+            String out = run.output();
+            if (run.timedOut()) {
                 r.error = true;
                 r.timedOut = true;
                 r.message = I18n.tr("server.bl.noAnswer", java.util.Map.of("s", String.valueOf(totalTimeout)));
                 return r;
             }
-            String response = out.toString().trim();
+            String response = out.trim();
 
             // Filter out dig error lines (they start with ';;') and empty lines.
             // Keep only the actual answers (IP or nothing).

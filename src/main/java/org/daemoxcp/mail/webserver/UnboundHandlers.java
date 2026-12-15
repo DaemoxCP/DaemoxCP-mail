@@ -177,15 +177,8 @@ final class UnboundHandlers {
         // 1. Local resolver available (unbound pkg OR local_unbound from the base system)
         //    On FreeBSD there is 'local_unbound' in the base system: same effect, already installed by default.
         boolean pkgInstalled;
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/pkg", "info", "-e", "unbound");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            pkgInstalled = p.exitValue() == 0;
-        } catch (Exception e) { pkgInstalled = false; }
+        // 30 seconds: pkg waits for another pkg that holds its database
+        pkgInstalled = run(30, "/usr/sbin/pkg", "info", "-e", "unbound").success();
 
         boolean baseUnboundAvailable = java.nio.file.Files.exists(java.nio.file.Paths.get("/usr/sbin/local-unbound"));
         boolean baseUnboundRunning = server.isServiceRunning("local_unbound");
@@ -332,32 +325,42 @@ final class UnboundHandlers {
     }
 
     private boolean isPortListeningOnLocalhost(int port) {
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/bin/sockstat", "-l", "-4", "-6");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
-            String line;
-            // FreeBSD sockstat uses "IP.PORT" (with a dot), Linux uses "IP:PORT"
-            String[] patterns = {
-                "127.0.0.1:" + port, "127.0.0.1." + port,
-                "*:" + port, "*." + port,
-                "::1:" + port, "::1." + port
-            };
-            while ((line = reader.readLine()) != null) {
-                // We check that it ends with the pattern or is followed by a space (part of the address field)
-                for (String pat : patterns) {
-                    if (line.contains(pat + " ") || line.endsWith(pat) || line.contains(pat + "\t")) {
-                        p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
-                        return true;
-                    }
-                }
-            }
-            p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
-            return false;
-        } catch (Exception e) { return false; }
+        // FreeBSD sockstat uses "IP.PORT" (with a dot), Linux uses "IP:PORT"
+        String[] patterns = {
+            "127.0.0.1:" + port, "127.0.0.1." + port,
+            "*:" + port, "*." + port,
+            "::1:" + port, "::1." + port
+        };
+        for (String line : run(10, "/usr/bin/sockstat", "-l", "-4", "-6").output().split("\n")) {
+            // We check that it ends with the pattern or is followed by a space (part of the address field)
+            for (String pat : patterns)
+                if (line.contains(pat + " ") || line.endsWith(pat) || line.contains(pat + "\t")) return true;
+        }
+        return false;
+    }
+
+    /**
+     * A command of this page, with its time limit. Until 15/12/2026 every call here read the command's output to its
+     * end and only then waited with a limit: a command that hung held the page's request for good, and the limit never
+     * fired. Out of time the command is stopped (timedOut, exit -1).
+     */
+    private static org.daemoxcp.mail.util.Shell.Result run(int seconds, String... cmd) {
+        return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(seconds), cmd);
+    }
+
+    /**
+     * What the local resolver answers for a name: its lines without dig's own, null if it could not be asked
+     * (Shell.digAnswers). dig's standard error went to /dev/null here, so its ";;" lines did not count as answers;
+     * Shell.digAnswers drops them instead, and wants exit 0.
+     */
+    /** unbound-checkconf refused the file: it ran and failed, or ran out of time. Not when it does not start (-2): there is none. */
+    static boolean checkconfRefused(org.daemoxcp.mail.util.Shell.Result r) {
+        return r.exitCode() != -2 && !r.success();
+    }
+
+    private static java.util.List<String> askLocal(String name) {
+        return org.daemoxcp.mail.util.Shell.digAnswers(
+                run(5, "dig", "@127.0.0.1", "+short", "+time=3", "+tries=1", "A", name));
     }
 
     /**
@@ -410,19 +413,9 @@ final class UnboundHandlers {
 
     private boolean testDnsblQuery() {
         try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("dig", "@127.0.0.1", "+short", "+time=3", "+tries=1",
-                "A", "2.0.0.127.zen.spamhaus.org");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectError(ProcessBuilder.Redirect.DISCARD);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            boolean done = p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            if (!done) { p.destroyForcibly(); return false; }
-            if (p.exitValue() != 0) return false;
-            for (String line : out.split("\n")) {
-                String t = line.trim();
-                if (t.isEmpty()) continue;
+            java.util.List<String> answers = askLocal("2.0.0.127.zen.spamhaus.org");
+            if (answers == null) return false;
+            for (String t : answers) {
                 // 127.0.0.X (excluding 127.255.255.X) = really LISTED = query works
                 if (t.matches("^127\\.0\\.0\\.\\d{1,3}$")) return true;
                 // 127.255.255.X = Spamhaus block = does NOT work
@@ -434,24 +427,10 @@ final class UnboundHandlers {
 
     private boolean testUnboundQuerySimple() {
         try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("dig", "@127.0.0.1", "+short", "+time=3", "+tries=1", "A", "freebsd.org");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            // NO redirectErrorStream: dig's stderr (e.g. "communications error") must be kept separate
-            // so we do not mistake it for a valid answer.
-            pb.redirectError(ProcessBuilder.Redirect.DISCARD);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            boolean done = p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            if (!done) { p.destroyForcibly(); return false; }
-            // dig +short prints ONLY the value (e.g. "1.2.3.4") on stdout if it succeeds,
-            // nothing if there is no answer. Errors go to stderr (discarded above).
-            // Also: dig's exit code is != 0 when it fails.
-            if (p.exitValue() != 0) return false;
+            java.util.List<String> answers = askLocal("freebsd.org");
+            if (answers == null) return false;
             // Check that the FIRST useful line is a valid IPv4 (not some odd message)
-            for (String line : out.split("\n")) {
-                String t = line.trim();
-                if (t.isEmpty()) continue;
+            for (String t : answers) {
                 // It must be a pure IPv4 (possibly CNAME -> IP on the following lines)
                 if (t.matches("^\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}$")) return true;
                 // If the first useful line is a CNAME, check the next one
@@ -470,16 +449,11 @@ final class UnboundHandlers {
     private JSONObject runInstallUnbound() {
         JSONObject r = new JSONObject();
         try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/pkg", "install", "-y", "unbound");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            boolean done = p.waitFor(180, java.util.concurrent.TimeUnit.SECONDS);
-            if (!done) { p.destroyForcibly(); r.put("success", false); r.put("message", I18n.tr("server.install.timeout")); return r; }
-            r.put("success", p.exitValue() == 0);
-            r.put("message", p.exitValue() == 0 ? I18n.tr("server.unbound.installed") : "pkg install exit=" + p.exitValue());
+            org.daemoxcp.mail.util.Shell.Result run = run(180, "/usr/sbin/pkg", "install", "-y", "unbound");
+            String out = run.output();
+            if (run.timedOut()) { r.put("success", false); r.put("message", I18n.tr("server.install.timeout")); return r; }
+            r.put("success", run.success());
+            r.put("message", run.success() ? I18n.tr("server.unbound.installed") : "pkg install exit=" + run.exitCode());
             r.put("output", out.length() > 4000 ? out.substring(out.length() - 4000) : out);
         } catch (Exception e) {
             r.put("success", false);
@@ -505,20 +479,12 @@ final class UnboundHandlers {
                 java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--")); } catch (Exception ignored) {}
 
             // Syntax test with unbound-checkconf if available
-            try {
-                // TODO: migrate to Shell.run when touched
-                ProcessBuilder pb = new ProcessBuilder("/usr/local/sbin/unbound-checkconf", UNBOUND_CONF_PATH);
-                org.daemoxcp.mail.util.Shell.applyPath(pb);
-                pb.redirectErrorStream(true);
-                Process p = pb.start();
-                String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-                if (p.exitValue() != 0) {
-                    r.put("success", false);
-                    r.put("message", I18n.tr("server.unbound.checkconfErrors", Map.of("output", out)));
-                    return r;
-                }
-            } catch (Exception ignored) {}
+            org.daemoxcp.mail.util.Shell.Result check = run(10, "/usr/local/sbin/unbound-checkconf", UNBOUND_CONF_PATH);
+            if (checkconfRefused(check)) {
+                r.put("success", false);
+                r.put("message", I18n.tr("server.unbound.checkconfErrors", Map.of("output", check.output())));
+                return r;
+            }
 
             r.put("success", true);
             r.put("message", I18n.tr("server.unbound.configWritten", Map.of("path", UNBOUND_CONF_PATH)));
@@ -720,21 +686,14 @@ final class UnboundHandlers {
 
             // 3) Disable resolvconf if active (otherwise DHCP rewrites resolv.conf at reboot)
             try {
-                // TODO: migrate to Shell.run when touched
-                ProcessBuilder pbGet = new ProcessBuilder("/usr/sbin/sysrc", "-n", "resolvconf_enable");
-                org.daemoxcp.mail.util.Shell.applyPath(pbGet);
-                pbGet.redirectErrorStream(true);
-                Process pg = pbGet.start();
-                String currentVal = new String(pg.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
-                pg.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
+                String currentVal = run(5, "/usr/sbin/sysrc", "-n", "resolvconf_enable").output().trim();
                 if (currentVal.equalsIgnoreCase("YES")) {
-                    // TODO: migrate to Shell.run when touched
-                    ProcessBuilder pbSet = new ProcessBuilder("/usr/sbin/sysrc", "resolvconf_enable=NO");
-                    org.daemoxcp.mail.util.Shell.applyPath(pbSet);
-                    pbSet.redirectErrorStream(true);
-                    Process ps = pbSet.start();
-                    ps.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-                    log.append("✓ ").append(I18n.tr("server.unbound.log.resolvconfDisabled")).append("\n");
+                    org.daemoxcp.mail.util.Shell.Result off = run(5, "/usr/sbin/sysrc", "resolvconf_enable=NO");
+                    if (off.success())
+                        log.append("✓ ").append(I18n.tr("server.unbound.log.resolvconfDisabled")).append("\n");
+                    else
+                        log.append("⚠ ").append(I18n.tr("server.unbound.log.resolvconfFailed",
+                                Map.of("error", "sysrc exit " + off.exitCode()))).append("\n");
                 }
             } catch (Exception e) {
                 log.append("⚠ ").append(I18n.tr("server.unbound.log.resolvconfFailed", Map.of("error", String.valueOf(e.getMessage())))).append("\n");
@@ -809,14 +768,12 @@ final class UnboundHandlers {
             }
 
             // 7) RESTART (not reload) -- reload does not reread forward.conf if the include has changed
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/service", "local_unbound", "restart");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String reloadOut = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            p.waitFor(20, java.util.concurrent.TimeUnit.SECONDS);
-            log.append("✓ ").append(I18n.tr("server.unbound.log.restarted")).append("\n");
+            // The log said "restarted" also when the restart failed: now it says the exit
+            org.daemoxcp.mail.util.Shell.Result restart = run(20, "/usr/sbin/service", "local_unbound", "restart");
+            String reloadOut = restart.output();
+            if (restart.success()) log.append("✓ ").append(I18n.tr("server.unbound.log.restarted")).append("\n");
+            else log.append("⚠ service local_unbound restart: exit ").append(restart.exitCode())
+                    .append(restart.timedOut() ? " (" + I18n.tr("server.cmd.timedOut", Map.of("what", "service", "s", "20")) + ")" : "").append("\n");
             if (!reloadOut.isEmpty()) log.append("  output: ").append(reloadOut.trim()).append("\n");
 
             try { Thread.sleep(1500); } catch (Exception ignored) {}
@@ -875,20 +832,12 @@ final class UnboundHandlers {
             //         "127.0.0.2" reverse = "2.0.0.127.zen.spamhaus.org" -> always listed (test address)
             String dnsblOut = "";
             boolean dnsblOk = false;
-            try {
-                // TODO: migrate to Shell.run when touched
-                ProcessBuilder pb = new ProcessBuilder("dig", "@127.0.0.1", "+short", "+time=3", "A", "2.0.0.127.zen.spamhaus.org");
-                org.daemoxcp.mail.util.Shell.applyPath(pb);
-                pb.redirectErrorStream(true);
-                Process p = pb.start();
-                dnsblOut = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
-                p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-                // If the answer starts with 127.0.0.* (excluding 127.255.*) -> the Spamhaus query works
-                if (!dnsblOut.isEmpty()) {
-                    String first = dnsblOut.split("\n")[0].trim();
-                    dnsblOk = first.startsWith("127.0.0.") || first.startsWith("127.0.0.2");
-                }
-            } catch (Exception ignored) {}
+            org.daemoxcp.mail.util.Shell.Result asked = run(15, "dig", "@127.0.0.1", "+short", "+time=3", "A", "2.0.0.127.zen.spamhaus.org");
+            java.util.List<String> dnsbl = org.daemoxcp.mail.util.Shell.digAnswers(asked);
+            // Not asked: what dig said, for the page
+            dnsblOut = dnsbl == null ? asked.output().trim() : String.join("\n", dnsbl);
+            // If the answer starts with 127.0.0.* (excluding 127.255.*) -> the Spamhaus query works
+            dnsblOk = dnsbl != null && !dnsbl.isEmpty() && dnsbl.get(0).startsWith("127.0.0.");
 
             r.put("success", basic);
             StringBuilder msg = new StringBuilder();
@@ -916,15 +865,8 @@ final class UnboundHandlers {
         //           if it is not available, use pkg unbound
         boolean baseAvailable = java.nio.file.Files.exists(java.nio.file.Paths.get("/usr/sbin/local-unbound"));
         boolean pkgInstalled;
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/usr/sbin/pkg", "info", "-e", "unbound");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            pkgInstalled = p.exitValue() == 0;
-        } catch (Exception e) { pkgInstalled = false; }
+        // 30 seconds: pkg waits for another pkg that holds its database
+        pkgInstalled = run(30, "/usr/sbin/pkg", "info", "-e", "unbound").success();
 
         // If local_unbound is available, we use it (zero install, already in the base)
         String svcName;
