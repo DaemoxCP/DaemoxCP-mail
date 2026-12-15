@@ -1,0 +1,13 @@
+# CLASS-SPLIT.md stage 4f: DnsRecordsGenerator's verification out, with tools/JavaSplit.java in mode owner.
+# DnsRecordsGenerator keeps the database it is given, the records it makes for a domain (MX, A, DKIM, DMARC, the
+# clients' discovery, PTR, MTA-STS) with their explanations, the server's addresses and the SPF value; the check is
+# made with it and holds it in "generator".
+class   org.daemoxcp.mail.security.DnsRecordsGenerator
+mode    owner
+owner   generator
+stage   4f
+
+group   org.daemoxcp.mail.security.DnsRecordsCheck verifyAllRecords checkPtrAndFcrdns checkSrv verifyRecord mtaStsCheck dig digTrouble
+field   verification
+doc     What the public DNS answers for a domain's records, each compared with what the panel would publish: MX, SPF,
+doc     DKIM, DMARC, the clients' discovery, PTR and forward-confirmed reverse DNS, MTA-STS.

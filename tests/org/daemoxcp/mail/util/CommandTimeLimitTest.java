@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.util;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.security.DnsRecordsCheck;
 import org.daemoxcp.mail.security.DnsRecordsGenerator;
 
 import java.lang.reflect.Field;
@@ -180,7 +181,7 @@ public class CommandTimeLimitTest {
             DnsRecordsGenerator.DnsCheck c = new DnsRecordsGenerator.DnsCheck();
             c.passed = true;
             c.currentValue = "left from before";
-            Method dig = DnsRecordsGenerator.class.getDeclaredMethod("dig", DnsRecordsGenerator.DnsCheck.class, String[].class);
+            Method dig = DnsRecordsCheck.class.getDeclaredMethod("dig", DnsRecordsGenerator.DnsCheck.class, String[].class);
             dig.setAccessible(true);
             t0 = System.nanoTime();
             Object answers = dig.invoke(null, c, new String[] {"@192.0.2.1", "A", "example.com"});
@@ -248,7 +249,8 @@ public class CommandTimeLimitTest {
         check("every reason here still has its wait (the list does not outlive the code) " + stale, stale.isEmpty());
         check("the fixed classes build no process of their own", noProcessBuilder(
                 "system/OpensslExpiry", "system/WebProtection", "system/MessageSizeLimit", "system/WebDiagnostics",
-                "system/SubmissionPort", "system/Autoconfig", "system/MtaStsSetup", "security/DnsRecordsGenerator"));
+                "system/SubmissionPort", "system/Autoconfig", "system/MtaStsSetup", "security/DnsRecordsGenerator",
+                "security/DnsRecordsCheck"));
         String autoconfig = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/system/Autoconfig.java"));
         check("autoconfig reads the name and the certificate as MTA-STS does, not with two readings of its own",
                 !autoconfig.contains("boolean resolves(") && !autoconfig.contains("boolean certificateCovers(")
@@ -482,7 +484,7 @@ public class CommandTimeLimitTest {
     }
 
     static String trouble(Shell.Result r) throws Exception {
-        Method m = DnsRecordsGenerator.class.getDeclaredMethod("digTrouble", Shell.Result.class);
+        Method m = DnsRecordsCheck.class.getDeclaredMethod("digTrouble", Shell.Result.class);
         m.setAccessible(true);
         return (String) m.invoke(null, r);
     }
