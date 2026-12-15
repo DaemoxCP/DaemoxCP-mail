@@ -734,3 +734,56 @@ empty "helpers" heading left in `PackagePlan` are gone; a line the class name ma
 (`ErrorText.detail("UpdateManager", e)` in `ConfigJobs`, `"DkimManager"` in `DkimRotation`, `"PackagePlan"` in
 `VulnerabilityFixes`, and more): the name is there to find the line's code from the log, and it points to the wrong
 file.
+
+### 4h (15/12): `MtaStsSetup` by what each part does
+
+**The split.** Spec `tools/splits/2026-12-15-mta-sts.txt`, JavaSplit's mode members, run on the VM, two groups.
+`MtaStsSetup` goes from 1,049 lines to 586. It keeps the sequence the button runs (`run`, its steps' outcomes, the
+wait for a new record to be seen) and what both the sequence and the page's plan read: the domains, the names the
+certificate must cover, whether it covers them, the jail, and `split`, which spreads the reviewed names over the steps.
+`MtaStsDns` (276 lines) is what the public DNS says about a domain's MTA-STS names: `NameState`, `NameReview`,
+`reviewCname`, `resolves`, `TxtOutcome`, `TxtReading`, `found`, `unknown`, `readTxt`, `fromDig`, `parseTxt`.
+`MtaStsPlan` (233 lines) is where the setup stands, as the page shows it before the button is pressed: `Step`, `step`,
+`plan`, `TxtReview`, `testAndTxtSteps`, `expectedTxt`.
+
+**The tool, fixed on the way** (two commits of its own, before the split):
+- the type javac writes for a `var` is a tree with no end in the text: `var keepRecord = DnsRecordsCheck.stsRecord;`
+  in `DnsRecordsCheckTest` holds a `Function<String, MtaStsSetup.TxtReading>` nobody wrote. The tool tried to rename
+  it, made an edit that ends at -1 and stopped; with that skipped, its check still compared the names in it. Such
+  trees are now left out of both;
+- the reflection check knew only `Handler.class.getDeclaredMethod("x")`. `CommandTimeLimitTest` keeps
+  `Class.forName("...MtaStsSetup")` in a variable and looks for `fromDig`, which goes to `MtaStsDns`: the check said
+  OK, and only the suite would have failed. It now also sees `Class.forName` with the handler's name and a variable
+  holding either; run again on the same spec it named `CommandTimeLimitTest: fromDig`.
+
+The tool's check: it compiles; 42 of 42 members where the spec says, with the same text and names; nothing else in
+`MtaStsSetup` and its parts; the 7 files that use a moved member the same apart from the class in front; the other 566
+the same; no moved member looked for by name on `MtaStsSetup` once the test names `MtaStsDns`.
+
+**By hand, after the tool** (a commit of its own): `MtaStsDns`'s error line named `MtaStsSetup`, the rule
+`ErrorCallerNamesTest` keeps; `CommandTimeLimitTest` looks for `fromDig` on `MtaStsDns`, reads `MtaStsDns.resolves(` in
+`Autoconfig`, and counts the two new classes among those that build no process of their own; `MtaStsSetup`'s class
+comment, a comment of `DnsRecordsCheck` and the tests README name the new classes; a double blank line is gone.
+
+**The tests.**
+- the whole suite on the VM with the split jar, 256 classes: 242 passed, the 14 not are the usual ones (13 guarded,
+  `ServerAddressesTest` section 7 not tried); SNAPSHOT SAME;
+- 9 faults planted in the moved code (two records read as one, dig out of time read as an answer, a name that does
+  not exist read as "not asked", only the first TXT line read, an empty answer taken as a name that resolves, a record
+  with an old id taken as up to date, two records on a domain whose policy does not answer not reported, a step's
+  detail and reason swapped, the record step "todo" when the DNS was not asked): seven red in `MtaStsTest`,
+  `MtaStsRecordTest` or `CommandTimeLimitTest`; two went unseen (the empty answer, the old id), so the checks they
+  showed missing were added (a commit of its own: on the real DNS `resolves()` gets a name with an address, one that
+  does not exist and one that exists without an address; the record step gets one record with an old id), and then
+  both were red;
+- the VM's panel read with main's jar and the split jar: the MTA-STS plan (`mtasts_plan`, all eight steps, among them
+  the CNAME step "uncertain" and the test and record steps) and the DNS page's records and verification: the same
+  answers, byte for byte;
+- the live browser tests `ssl-orders`, `page-names`, `headings`, `action-values`, `separated-panel` and the 15
+  simulated browser tests: green.
+
+**Found on the way, for the next PR:** no test reaches `reviewCname`, the review of each domain's mta-sts record in
+the Cloudflare zone (a wildcard behind the proxy, a record that is not a CNAME, a CNAME pointing elsewhere, a proxied
+one): it builds its own `CloudflareManager` and reads the database. And when Cloudflare refuses or does not answer
+about the zone, the reason it shows is "the zone is not visible with this Cloudflare token", which is not what
+happened.
