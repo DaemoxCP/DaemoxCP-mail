@@ -45,6 +45,12 @@ import java.util.logging.Logger;
  *     services checked, reloaded and looked at live; any refusal puts the previous certificate back (MailCertificate).</li>
  * </ol>
  * acme.sh's whole output goes to the panel's ACME log (root's alone); the page gets the panel's own lines.
+ *
+ * <p>Here the orders themselves (the package, the account, the challenges, the install) and what they share; made
+ * with this class and held by it (CLASS-SPLIT.md, stage 4k): the certificate in place ({@link AcmeInstalled}, in
+ * {@code inPlace}), the automatic renewal ({@link AcmeRenewal}, in {@code renewal}), the Cloudflare accounts an order
+ * uses ({@link AcmeCloudflare}, in {@code cloudflare}) and the order with records written by hand
+ * ({@link AcmeManualOrder}, in {@code manual}).
  */
 public class AcmeManager {
 
@@ -78,7 +84,6 @@ public class AcmeManager {
     public final AcmeRenewal renewal = new AcmeRenewal(this);
     public final AcmeCloudflare cloudflare = new AcmeCloudflare(this);
     public final AcmeManualOrder manual = new AcmeManualOrder(this);
-
 
     final MailDatabase database;
     private final ScheduledExecutorService scheduler;

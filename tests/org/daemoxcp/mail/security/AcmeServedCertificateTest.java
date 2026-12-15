@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The look the certificate deploy now takes at the end (AcmeManager.reloadAndVerify): which certificate a port really
+ * The look the certificate deploy now takes at the end (AcmeInstalled.reloadAndVerify): which certificate a port really
  * presents, compared with the file just installed. A real local TLS server with a certificate made by keytool, so the
  * serial read over the wire is compared with the one in the key store and in the PEM file.
  *

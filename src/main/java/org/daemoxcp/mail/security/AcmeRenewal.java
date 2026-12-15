@@ -131,7 +131,7 @@ public final class AcmeRenewal {
             return checked(now, "OK", msg, new AcmeManager.CertificateResult(true, msg, null));
         } catch (Exception e) {
             AcmeManager.LOGGER.warning("[ACME] Certificate check failed: " + e.getMessage());
-            String msg = I18n.tr("server.acme.error", Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("AcmeManager", e)));
+            String msg = I18n.tr("server.acme.error", Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("AcmeRenewal", e)));
             return checked(now, "FAIL", msg, new AcmeManager.CertificateResult(false, msg, null));
         }
     }
