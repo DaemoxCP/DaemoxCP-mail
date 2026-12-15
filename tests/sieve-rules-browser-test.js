@@ -65,7 +65,8 @@ async function closeNotices(page) {
 async function menuOf(page, address, item) {
     const row = page.locator('tr', { hasText: address });
     await row.locator('button[aria-label="' + IT['mbx.more'] + '"]').click();
-    await row.locator('a.dropdown-item', { hasText: item }).click();
+    // Buttons since 14/12/2026 (they were links to #): the class, not the element
+    await row.locator('.dropdown-item', { hasText: item }).click();
 }
 
 (async () => {
