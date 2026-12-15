@@ -266,11 +266,24 @@ public final class IpFamily {
 
     // ===================== applying it =====================
 
-    /** The outcome of a choice: done, to be confirmed (with the warnings), or refused (with the reason). */
-    public record Outcome(boolean done, boolean confirm, List<String> warnings, String error) {
-        static Outcome ok(List<String> w) { return new Outcome(true, false, w, null); }
-        static Outcome ask(List<String> w) { return new Outcome(false, true, w, null); }
-        static Outcome no(String why) { return new Outcome(false, false, List.of(), why); }
+    /**
+     * The outcome of a choice: done, to be confirmed (with the warnings), or refused (with the reason, in the language
+     * of whoever chose and in English for the log). Until 15/12/2026 the log line of a refusal from the page took the
+     * page's text, in the administrator's language.
+     */
+    public record Outcome(boolean done, boolean confirm, List<String> warnings, String error, String errorForLog) {
+        static Outcome ok(List<String> w) { return new Outcome(true, false, w, null, null); }
+        static Outcome ask(List<String> w) { return new Outcome(false, true, w, null, null); }
+        static Outcome no(Reason why) { return new Outcome(false, false, List.of(), why.text(), why.english()); }
+        /** A refusal already in English: what align() says of a service. */
+        static Outcome no(String english) { return new Outcome(false, false, List.of(), english, english); }
+    }
+
+    /** Why a choice is refused, by its key: the text in the language of whoever chose, and in English for the log. */
+    record Reason(String key, Map<String, ?> params) {
+        static Reason of(String key) { return new Reason(key, Map.of()); }
+        String text() { return org.daemoxcp.mail.i18n.I18n.tr(key, params); }
+        String english() { return org.daemoxcp.mail.i18n.I18n.t("en", key, params); }
     }
 
     /**
@@ -283,14 +296,14 @@ public final class IpFamily {
      */
     public static synchronized Outcome choose(Family f, boolean confirmed, String via) {
         org.daemoxcp.mail.database.MailDatabase db = org.daemoxcp.mail.Main.mailDatabase;
-        if (db == null) return Outcome.no(org.daemoxcp.mail.i18n.I18n.tr("server.ipf.noDatabase"));
-        if (f == null) return Outcome.no(org.daemoxcp.mail.i18n.I18n.tr("server.badRequest"));
-        String missing = missingNetwork(f);
+        if (db == null) return Outcome.no(Reason.of("server.ipf.noDatabase"));
+        if (f == null) return Outcome.no(Reason.of("server.badRequest"));
+        Reason missing = missingNetwork(f);
         if (missing != null) return Outcome.no(missing);
         // From the panel, mail goes over IPv6 only with the IPv6 reverse DNS in place (Gmail and Microsoft refuse
         // without it). Not from the console: it is the way out, and it must always work.
         if (via != null) {
-            String ptr = missingPtr6(f);
+            Reason ptr = missingPtr6(f);
             if (ptr != null) return Outcome.no(ptr);
         }
         List<String> warnings = warnings(f, via);
@@ -327,7 +340,7 @@ public final class IpFamily {
     }
 
     /** The reason why the family cannot be chosen on this server, or null. */
-    static String missingNetwork(Family f) {
+    static Reason missingNetwork(Family f) {
         boolean v4 = false, v6 = false;
         try {
             for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
@@ -338,15 +351,15 @@ public final class IpFamily {
                 }
             }
         } catch (Exception e) {
-            return org.daemoxcp.mail.i18n.I18n.tr("server.ipf.noInterfaces");
+            return Reason.of("server.ipf.noInterfaces");
         }
         boolean route4 = hasDefaultRoute(Shell.run(Duration.ofSeconds(10), "netstat", "-rn", "-f", "inet").output());
         boolean route6 = hasDefaultRoute(Shell.run(Duration.ofSeconds(10), "netstat", "-rn", "-f", "inet6").output());
-        if (f == Family.IPV4 && !(v4 && route4)) return org.daemoxcp.mail.i18n.I18n.tr("server.ipf.noIpv4");
-        if (f == Family.IPV6 && !(v6 && route6)) return org.daemoxcp.mail.i18n.I18n.tr("server.ipf.noIpv6");
-        if (f == Family.IPV6_OUT && !(v4 && route4)) return org.daemoxcp.mail.i18n.I18n.tr("server.ipf.noIpv4");
-        if (f == Family.IPV6_OUT && !(v6 && route6)) return org.daemoxcp.mail.i18n.I18n.tr("server.ipf.noIpv6");
-        if (f == Family.BOTH && !(v4 && route4) && !(v6 && route6)) return org.daemoxcp.mail.i18n.I18n.tr("server.ipf.noNetwork");
+        if (f == Family.IPV4 && !(v4 && route4)) return Reason.of("server.ipf.noIpv4");
+        if (f == Family.IPV6 && !(v6 && route6)) return Reason.of("server.ipf.noIpv6");
+        if (f == Family.IPV6_OUT && !(v4 && route4)) return Reason.of("server.ipf.noIpv4");
+        if (f == Family.IPV6_OUT && !(v6 && route6)) return Reason.of("server.ipf.noIpv6");
+        if (f == Family.BOTH && !(v4 && route4) && !(v6 && route6)) return Reason.of("server.ipf.noNetwork");
         return null;
     }
 
@@ -356,7 +369,7 @@ public final class IpFamily {
      * global IPv6 it is not needed (mail does not go out over IPv6); without a mail name it cannot be checked and it
      * does not block.
      */
-    static String missingPtr6(Family f) {
+    static Reason missingPtr6(Family f) {
         if (!f.sends6()) return null;
         ServerAddresses.State s = ServerAddresses.read();
         if (s.v6().addresses().isEmpty()) return null;
@@ -365,7 +378,7 @@ public final class IpFamily {
         if (host == null || !host.matches("[a-zA-Z0-9.-]{1,253}")) return null;
         String ip = s.v6().addresses().get(0);
         org.daemoxcp.mail.security.ReverseDns.Check c = org.daemoxcp.mail.security.ReverseDns.check(ip, host);
-        return c.ok() ? null : org.daemoxcp.mail.i18n.I18n.tr("server.ipf.noPtr6", Map.of("ip", ip, "h", host));
+        return c.ok() ? null : new Reason("server.ipf.noPtr6", Map.of("ip", ip, "h", host));
     }
 
     /**

@@ -150,6 +150,20 @@ public class EnglishLogsTest {
         return out;
     }
 
+    /** The text of src from the first {@code from} to the first {@code to} after it, both included; empty if missing. */
+    static String region(String src, String from, String to) {
+        int a = src.indexOf(from);
+        if (a < 0) return "";
+        int b = src.indexOf(to, a + from.length());
+        return b < 0 ? "" : src.substring(a, b + to.length());
+    }
+
+    /** English set, then given back in a finally after it: what a job outside a request must do to log in English. */
+    static boolean speaksEnglish(String region) {
+        int en = region.indexOf("I18n.setCurrent(\"en\")"), fin = region.lastIndexOf("finally {"), clear = region.lastIndexOf("I18n.clearCurrent()");
+        return en >= 0 && fin > en && clear > fin;
+    }
+
     /** The Italian words of a text, in the order they appear. */
     static List<String> italianWords(String text) {
         List<String> out = new ArrayList<>();
@@ -266,6 +280,27 @@ public class EnglishLogsTest {
                 translated.addAll(translatedLogLines(p.toString().replaceFirst("^src/main/java/org/daemoxcp/mail/", ""), Files.readString(p)));
         }
         check("no logger call gets I18n.tr or a job's description" + show(translated), translated.isEmpty());
+
+        System.out.println("\n== 5. Work outside a request that logs what a step gave back speaks English ==");
+        // Part 4 sees I18n.tr in a logger call, not a result's text made by a step in the thread's language: outside
+        // a request that is the process's, Italian. Until 15/12/2026 these places wrote it into the service's log.
+        check("the check can fail: without the finally the language stays", speaksEnglish(
+                "I18n.setCurrent(\"en\");\n try { x(); } finally { I18n.clearCurrent(); }")
+                && !speaksEnglish("I18n.setCurrent(\"en\");\n x();\n I18n.clearCurrent();") && !speaksEnglish("try { x(); } finally { I18n.clearCurrent(); }"));
+        String[][] places = {
+                {"security/PfFirewallManager.java", "scheduler.schedule(() -> {", "}, 10, java.util.concurrent.TimeUnit.SECONDS);"},
+                {"webserver/SSLMailServer.java", "private void autoInstallSsoPlugin() {", "\n    }\n"},
+                {"security/DkimRotationScheduler.java", "void tick() {", "\n    }\n"},
+                {"security/PostfixAliasesManager.java", "public void ensureAtBoot() {", "\n    }\n"},
+        };
+        for (String[] p : places) {
+            String r = region(Files.readString(Path.of("src/main/java/org/daemoxcp/mail/" + p[0])), p[1], p[2]);
+            check(p[0] + ": English from " + p[1].trim() + " to its end, the thread's language given back in a finally",
+                    !r.isEmpty() && speaksEnglish(r));
+        }
+        String settings = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SettingsHandlers.java"));
+        check("a refused IPv4/IPv6 choice from the page logs its reason in English, the page reads the administrator's language",
+                settings.contains("was not applied: \" + o.errorForLog());") && settings.contains("response.put(\"error\", o.error());"));
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);

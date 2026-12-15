@@ -139,6 +139,23 @@ public class IpFamilyTest {
         check("an IPv6 country list line counts as a CIDR", org.daemoxcp.mail.security.PfFirewallManager.countCidr(
                 "2.32.0.0/12\n# IPv6\n2001:0678:0012:0000:0000:0000:0000:0000/48\nnot a line\n") == 2);
 
+        System.out.println("\n== A refusal: the administrator's language for the page, English for the log ==");
+        // Until 15/12/2026 the log line of a refusal from the page took the page's text
+        org.daemoxcp.mail.i18n.I18n.setCurrent("it");
+        IpFamily.Outcome no = org.daemoxcp.mail.Main.mailDatabase == null ? IpFamily.choose(IpFamily.Family.IPV4, false, "192.0.2.5") : null;
+        IpFamily.Reason ptr = new IpFamily.Reason("server.ipf.noPtr6", java.util.Map.of("ip", "2001:db8::5", "h", "mail.example.org"));
+        String ptrText = ptr.text(), ptrEnglish = ptr.english();
+        org.daemoxcp.mail.i18n.I18n.clearCurrent();
+        check("refused before anything changes (no database): the page's text Italian, the log's English ("
+                        + (no == null ? "not run" : no.error() + " / " + no.errorForLog()) + ")",
+                no != null && !no.done() && !no.confirm()
+                        && no.error().equals(org.daemoxcp.mail.i18n.I18n.t("it", "server.ipf.noDatabase"))
+                        && no.errorForLog().equals(org.daemoxcp.mail.i18n.I18n.t("en", "server.ipf.noDatabase"))
+                        && !no.error().equals(no.errorForLog()));
+        check("a reason with values: both texts carry them", ptrText.equals(org.daemoxcp.mail.i18n.I18n.t("it", "server.ipf.noPtr6",
+                java.util.Map.of("ip", "2001:db8::5", "h", "mail.example.org"))) && ptrEnglish.contains("2001:db8::5")
+                && ptrEnglish.contains("mail.example.org") && !ptrEnglish.equals(ptrText));
+
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         if (failed > 0) System.exit(1);
     }

@@ -124,12 +124,17 @@ public class PfFirewallManager {
         // so at boot the panel-fw anchor is empty until the panel loads it.
         if (state.enabled && state.mode != Mode.DISABLED) {
             scheduler.schedule(() -> {
+                // Only the log reads what comes back, and the log is English: outside a request the process language
+                // is Italian, and until 15/12/2026 a failure reached the log in Italian
+                I18n.setCurrent("en");
                 try {
                     LOGGER.info("Auto-apply firewall config at boot (mode=" + state.mode + ")");
                     ApplyResult r = applyConfiguration();
                     LOGGER.info("Auto-apply at boot: " + (r.success ? "OK" : "FAIL — " + r.message));
                 } catch (Exception e) {
                     LOGGER.warning("Auto-apply at boot failed: " + e.getMessage());
+                } finally {
+                    I18n.clearCurrent();
                 }
             }, 10, java.util.concurrent.TimeUnit.SECONDS);
         }
