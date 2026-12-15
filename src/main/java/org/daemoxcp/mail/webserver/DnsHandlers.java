@@ -543,7 +543,7 @@ final class DnsHandlers {
                 if ("verify".equals(action)) {
                     String domain = req.optString("domain", "");
 
-                    DnsRecordsGenerator.DnsVerificationResult result = server.dnsGenerator.verifyAllRecords(domain);
+                    DnsRecordsGenerator.DnsVerificationResult result = server.dnsGenerator.verification.verifyAllRecords(domain);
 
                     response.put("success", true);
                     response.put("domain", result.domain);
