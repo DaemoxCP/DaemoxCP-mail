@@ -14,7 +14,7 @@ import org.json.JSONObject;
  *    the header is "nginx is vulnerable:", WITHOUT the version, so the details reader — which looks
  *    for "name-version is vulnerable:" — never entered the block: zero CVEs always, both ways;
  *  - on php84 8.4.26, really vulnerable, the panel's card said "[ok] No known vulnerability
- *    recorded for this package", while PackagePlan.fixes found the fix in 8.4.27;
+ *    recorded for this package", while VulnerabilityFixes.fixes found the fix in 8.4.27;
  *  - without the vulnerability database pkg says "vulnxml file vuln.xml does not exist" and exits
  *    1, and whoever looks only for the "is vulnerable" lines concludes "no vulnerability": a
  *    reassurance instead of an "I could not check".
@@ -105,7 +105,7 @@ public class AuditReportTest {
         if (!hasPkg()) {
             skip("the comparison with real pkg: pkg is not on this machine");
         } else {
-            JSONObject fixes = PackagePlan.fixes();
+            JSONObject fixes = VulnerabilityFixes.fixes();
             if (!fixes.optBoolean("success")) {
                 skip("the comparison with real pkg: " + fixes.optString("error")
                     + " (it needs the vulnerability database: pkg audit -F)");

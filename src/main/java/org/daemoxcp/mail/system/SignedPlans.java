@@ -343,15 +343,15 @@ final class SignedPlans {
      */
     static JSONArray compareWithInventory(UpdateManager.Job job, Map<String, String> before,
                                                      JSONObject plan, String who) {
-        JSONArray outside = PackagePlan.divergences(before,
-                PackagePlan.versionsOnly(PackagePlan.installed()), plan);
+        JSONArray outside = UpgradeOutcome.divergences(before,
+                UpgradeOutcome.versionsOnly(PackagePlan.installed()), plan);
         job.write("  " + I18n.tr("server.um.x.divergenceHeader"));
         if (outside.isEmpty()) {
             job.write("    ok  " + I18n.tr("server.plan.d.none"));
             return outside;
         }
         for (int i = 0; i < outside.length(); i++)
-            job.write("    NO  " + PackagePlan.divergenceInLine(outside.getJSONObject(i)));
+            job.write("    NO  " + UpgradeOutcome.divergenceInLine(outside.getJSONObject(i)));
         job.write("  " + I18n.tr("server.um.x.divergenceNote"));
         // Outside the job's log, which lives in memory and goes away with the panel: a
         // change that nobody approved on a mail server must stay written down.
@@ -575,7 +575,7 @@ final class SignedPlans {
         static volatile Runnable afterTaken;
 
         static PlanWatch take(InstallSideEffects.Watch sideEffects) {
-            Map<String, String> inventory = PackagePlan.versionsOnly(PackagePlan.installed());
+            Map<String, String> inventory = UpgradeOutcome.versionsOnly(PackagePlan.installed());
             sideEffects.takeBefore();
             PlanWatch w = new PlanWatch(inventory, sideEffects, PostfixMaps.before());
             Runnable r = afterTaken;
@@ -610,7 +610,7 @@ final class SignedPlans {
         String maps = PostfixMaps.afterUpgrade(watch.mapsBefore(), l -> job.write("  " + l)).problem();
         job.write(I18n.tr("server.um.runGuidedUpdate.12"));
         boolean notFollowed = false;
-        JSONArray verification = PackagePlan.verifyOutcome(plan);
+        JSONArray verification = UpgradeOutcome.verifyOutcome(plan);
         for (int i = 0; i < verification.length(); i++) {
             JSONObject v = verification.getJSONObject(i);
             job.write("    " + (v.getBoolean("ok") ? "ok  " : "NO  ") + I18n.tr("server.um.x.expectedFound", java.util.Map.of(

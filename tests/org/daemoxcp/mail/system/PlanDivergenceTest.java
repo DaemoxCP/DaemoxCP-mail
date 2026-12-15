@@ -29,11 +29,11 @@ public class PlanDivergenceTest {
         // ===== 1. Finding 14, with its data =====
         // Before: lmdb installed. The plan: install lmdb0, upgrade nginx, reinstall cyrus-sasl. No
         // removal. After: lmdb is no longer there.
-        Map<String, String> before = PackagePlan.versionsOnly(PackagePlan.installed(
+        Map<String, String> before = UpgradeOutcome.versionsOnly(PackagePlan.installed(
                 "lmdb\t1.0.2,1\t0\n"
               + "nginx\t1.30.5_1,3\t1\n"
               + "cyrus-sasl\t2.1.28_5\t0\n"));
-        Map<String, String> after = PackagePlan.versionsOnly(PackagePlan.installed(
+        Map<String, String> after = UpgradeOutcome.versionsOnly(PackagePlan.installed(
                 "lmdb0\t0.9.35\t0\n"
               + "nginx\t1.30.5_4,3\t1\n"
               + "cyrus-sasl\t2.1.28_5\t0\n"));
@@ -42,7 +42,7 @@ public class PlanDivergenceTest {
                 change("upgrade", "nginx", "1.30.5_1,3", "1.30.5_4,3"),
                 change("reinstall", "cyrus-sasl", "2.1.28_5", "2.1.28_5"));
 
-        JSONArray d = PackagePlan.divergences(before, after, plan);
+        JSONArray d = UpgradeOutcome.divergences(before, after, plan);
         check("finding 14: the removal outside the plan is seen", d.length() == 1);
         if (d.length() == 1) {
             JSONObject x = d.getJSONObject(0);
@@ -51,22 +51,22 @@ public class PlanDivergenceTest {
             check("  with the version that was there", "1.0.2,1".equals(x.optString("from")));
             check("  and the reason is that it was not in the plan", !x.optString("why").isEmpty());
             check("  the line to show names the package",
-                 PackagePlan.divergenceInLine(x).contains("lmdb"));
+                 UpgradeOutcome.divergenceInLine(x).contains("lmdb"));
         }
         check("the planned installation and the planned upgrade are not divergences",
              d.length() == 1);
 
         // ===== 2. Everything as planned: no divergence =====
         check("plan followed to the letter: no divergence",
-             PackagePlan.divergences(
-                 PackagePlan.versionsOnly(PackagePlan.installed("nginx\t1.30.5_1,3\t1\nredis\t8.10.2\t1\n")),
-                 PackagePlan.versionsOnly(PackagePlan.installed("nginx\t1.30.6,3\t1\nredis\t8.10.2\t1\n")),
+             UpgradeOutcome.divergences(
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("nginx\t1.30.5_1,3\t1\nredis\t8.10.2\t1\n")),
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("nginx\t1.30.6,3\t1\nredis\t8.10.2\t1\n")),
                  plan(change("upgrade", "nginx", "1.30.5_1,3", "1.30.6,3"))).isEmpty());
 
         // ===== 3. An installed package that was not in the plan =====
-        JSONArray inst = PackagePlan.divergences(
-                PackagePlan.versionsOnly(PackagePlan.installed("nginx\t1.30.6,3\t1\n")),
-                PackagePlan.versionsOnly(PackagePlan.installed("nginx\t1.30.6,3\t1\nlibzip\t1.12.1\t0\n")),
+        JSONArray inst = UpgradeOutcome.divergences(
+                UpgradeOutcome.versionsOnly(PackagePlan.installed("nginx\t1.30.6,3\t1\n")),
+                UpgradeOutcome.versionsOnly(PackagePlan.installed("nginx\t1.30.6,3\t1\nlibzip\t1.12.1\t0\n")),
                 plan());
         check("an installation outside the plan is seen",
              inst.length() == 1 && "installed".equals(field(inst, "happened"))
@@ -74,19 +74,29 @@ public class PlanDivergenceTest {
         check("  and it says to which version", "1.12.1".equals(field(inst, "to")));
 
         // ===== 4. It was in the plan, but it ended at a DIFFERENT version =====
-        JSONArray other = PackagePlan.divergences(
-                PackagePlan.versionsOnly(PackagePlan.installed("nginx\t1.30.5_1,3\t1\n")),
-                PackagePlan.versionsOnly(PackagePlan.installed("nginx\t1.31.0,3\t1\n")),
+        JSONArray other = UpgradeOutcome.divergences(
+                UpgradeOutcome.versionsOnly(PackagePlan.installed("nginx\t1.30.5_1,3\t1\n")),
+                UpgradeOutcome.versionsOnly(PackagePlan.installed("nginx\t1.31.0,3\t1\n")),
                 plan(change("upgrade", "nginx", "1.30.5_1,3", "1.30.6,3")));
         check("a target version different from the approved one is seen", other.length() == 1);
         check("  and the reason says what the plan said", field(other, "why").contains("1.30.6,3"));
 
         // ===== 5. A PLANNED removal is not a divergence =====
         check("a planned removal is not a divergence",
-             PackagePlan.divergences(
-                 PackagePlan.versionsOnly(PackagePlan.installed("lmdb\t1.0.2,1\t0\n")),
-                 PackagePlan.versionsOnly(PackagePlan.installed("")),
+             UpgradeOutcome.divergences(
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("lmdb\t1.0.2,1\t0\n")),
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("")),
                  plan(change("remove", "lmdb", "1.0.2,1", ""))).isEmpty());
+
+        // ===== 5b. A package the plan upgrades, removed instead =====
+        // The plan names it, so this is not "outside the plan": the kind of change decides. Nothing checked it until
+        // 15/12/2026, when a fault planted there (any removal taken as planned) went unseen.
+        JSONArray gone = UpgradeOutcome.divergences(
+                UpgradeOutcome.versionsOnly(PackagePlan.installed("nginx\t1.30.5_1,3\t1\n")),
+                UpgradeOutcome.versionsOnly(PackagePlan.installed("")),
+                plan(change("upgrade", "nginx", "1.30.5_1,3", "1.30.6,3")));
+        check("a package the plan upgrades, removed instead, is seen",
+             gone.length() == 1 && "removed".equals(field(gone, "happened")) && "nginx".equals(field(gone, "name")));
 
         // ===== 6. A reinstallation leaves no trace in the inventory =====
         // Same version before and after: it cannot be seen from here, and it MUST not be. That the
@@ -94,9 +104,9 @@ public class PlanDivergenceTest {
         // The two checks complement each other: this one looks at what changed without permission,
         // that one at what was promised and did not happen.
         check("a reinstallation produces no divergences",
-             PackagePlan.divergences(
-                 PackagePlan.versionsOnly(PackagePlan.installed("cyrus-sasl\t2.1.28_5\t0\n")),
-                 PackagePlan.versionsOnly(PackagePlan.installed("cyrus-sasl\t2.1.28_5\t0\n")),
+             UpgradeOutcome.divergences(
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("cyrus-sasl\t2.1.28_5\t0\n")),
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("cyrus-sasl\t2.1.28_5\t0\n")),
                  plan(change("reinstall", "cyrus-sasl", "2.1.28_5", "2.1.28_5"))).isEmpty());
 
         // ===== 7. An upgrade promised and not done is NOT a divergence =====
@@ -105,43 +115,43 @@ public class PlanDivergenceTest {
         // here too, the same fault would be said twice with two different names.
         //
         check("an upgrade promised and not done does not appear here (verifyOutcome catches it)",
-             PackagePlan.divergences(
-                 PackagePlan.versionsOnly(PackagePlan.installed("nginx\t1.30.5_1,3\t1\n")),
-                 PackagePlan.versionsOnly(PackagePlan.installed("nginx\t1.30.5_1,3\t1\n")),
+             UpgradeOutcome.divergences(
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("nginx\t1.30.5_1,3\t1\n")),
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("nginx\t1.30.5_1,3\t1\n")),
                  plan(change("upgrade", "nginx", "1.30.5_1,3", "1.30.6,3"))).isEmpty());
 
         // ===== 8. A planned downgrade, and pkg updating itself =====
         check("a planned downgrade is not a divergence",
-             PackagePlan.divergences(
-                 PackagePlan.versionsOnly(PackagePlan.installed("redis\t8.10.2\t1\n")),
-                 PackagePlan.versionsOnly(PackagePlan.installed("redis\t8.9.0\t1\n")),
+             UpgradeOutcome.divergences(
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("redis\t8.10.2\t1\n")),
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("redis\t8.9.0\t1\n")),
                  plan(change("downgrade", "redis", "8.10.2", "8.9.0"))).isEmpty());
         check("pkg updating itself, if the plan declares it, is not a divergence",
-             PackagePlan.divergences(
-                 PackagePlan.versionsOnly(PackagePlan.installed("pkg\t2.1.0\t0\n")),
-                 PackagePlan.versionsOnly(PackagePlan.installed("pkg\t2.2.0\t0\n")),
+             UpgradeOutcome.divergences(
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("pkg\t2.1.0\t0\n")),
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("pkg\t2.2.0\t0\n")),
                  plan(change("upgrade", "pkg", "2.1.0", "2.2.0"))).isEmpty());
         check("and if the plan does NOT declare it, yes, it is a divergence",
-             PackagePlan.divergences(
-                 PackagePlan.versionsOnly(PackagePlan.installed("pkg\t2.1.0\t0\n")),
-                 PackagePlan.versionsOnly(PackagePlan.installed("pkg\t2.2.0\t0\n")),
+             UpgradeOutcome.divergences(
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("pkg\t2.1.0\t0\n")),
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("pkg\t2.2.0\t0\n")),
                  plan()).length() == 1);
 
         // ===== 9. No measurable plan: no verdict is made up =====
         check("with a plan without changes, every change is outside the plan",
-             PackagePlan.divergences(
-                 PackagePlan.versionsOnly(PackagePlan.installed("nginx\t1.30.5_1,3\t1\n")),
-                 PackagePlan.versionsOnly(PackagePlan.installed("nginx\t1.30.6,3\t1\n")),
+             UpgradeOutcome.divergences(
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("nginx\t1.30.5_1,3\t1\n")),
+                 UpgradeOutcome.versionsOnly(PackagePlan.installed("nginx\t1.30.6,3\t1\n")),
                  new JSONObject()).length() == 1);
         check("identical inventories and an empty plan: nothing to say",
-             PackagePlan.divergences(Map.of("nginx", "1.30.6,3"), Map.of("nginx", "1.30.6,3"),
+             UpgradeOutcome.divergences(Map.of("nginx", "1.30.6,3"), Map.of("nginx", "1.30.6,3"),
                  new JSONObject()).isEmpty());
 
         // ===== 10. The contract with real pkg =====
         if (!hasPkg()) {
             skip("pkg's real inventory: pkg is not on this machine");
         } else {
-            Map<String, String> inventory = PackagePlan.versionsOnly(PackagePlan.installed());
+            Map<String, String> inventory = UpgradeOutcome.versionsOnly(PackagePlan.installed());
             check("the real inventory is not empty", !inventory.isEmpty());
             boolean sensibleVersions = true;
             for (Map.Entry<String, String> e : inventory.entrySet())
@@ -150,7 +160,7 @@ public class PlanDivergenceTest {
             // Two inventories in a row, without touching anything: zero divergences. If this
             // failed, the comparison would give false alarms at every upgrade.
             check("two inventories in a row produce no divergences",
-                 PackagePlan.divergences(inventory, PackagePlan.versionsOnly(PackagePlan.installed()),
+                 UpgradeOutcome.divergences(inventory, UpgradeOutcome.versionsOnly(PackagePlan.installed()),
                          new JSONObject()).isEmpty());
         }
 

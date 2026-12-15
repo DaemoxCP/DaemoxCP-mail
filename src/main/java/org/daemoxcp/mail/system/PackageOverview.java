@@ -145,7 +145,7 @@ public final class PackageOverview {
         Map<String, String> update = PackagePlan.toUpdate(ev.output());
         if (ev.exitCode() != 0 && update.isEmpty())
             r.put("catalogError", "pkg version -U -vRL= (" + ev.exitCode() + ")" + (ev.output().isBlank() ? "" : ": " + ev.output().trim()));
-        JSONObject fixes = PackagePlan.fixes();
+        JSONObject fixes = VulnerabilityFixes.fixes();
         JSONObject vuln = fixes.optBoolean("success") ? fixes.getJSONObject("packages") : new JSONObject();
         if (!fixes.optBoolean("success")) r.put("vulnError", fixes.optString("error"));
 
@@ -430,7 +430,7 @@ public final class PackageOverview {
         // version may still be vulnerable, and the fix may exist in a version that your
         // catalog does not have. The VuXML ranges say so.
         if (vulnerable.length() > 0) {
-            JSONObject fixes = PackagePlan.fixes();
+            JSONObject fixes = VulnerabilityFixes.fixes();
             if (fixes.optBoolean("success")) {
                 JSONObject per = fixes.getJSONObject("packages");
                 for (int i = 0; i < vulnerable.length(); i++) {
@@ -473,7 +473,7 @@ public final class PackageOverview {
      *    -- never entered the block: always zero CVEs, in both directions.
      *    On php84 8.4.26, truly vulnerable, the panel's report was "[ok] No known
      *    vulnerability recorded for this package", while pkg said
-     *    "php84 is vulnerable" and PackagePlan.fixes, which asks the question correctly,
+     *    "php84 is vulnerable" and VulnerabilityFixes.fixes, which asks the question correctly,
      *    found the fix in 8.4.27.
      *    The form that answers the right question is `pkg audit name-version`: with
      *    "nginx-1.30.6,3" it says "0 problem(s)", with "php84-8.4.26" it finds the only real problem.

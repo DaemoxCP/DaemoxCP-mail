@@ -1538,15 +1538,16 @@ and runs the piece in a fake folder, with the system paths replaced and checked:
 writes nothing, repeated it rewrites nothing, a different mailer.conf is set aside, a message left
 in dma's queue is said. It does not touch the system.
 
-**PackagePlanTest** — the exact plan of an update and the answer to "is the patch there?". It reads
-outputs of `pkg upgrade -n` and of `pkg audit -Rjson` in the form pkg's source prints them
-(sections, totals at the bottom, `(vulnerable!)`, VuXML ranges like ">= a : < b"), and refuses to
-call complete a plan with a line it does not understand or with totals that do not add up. Inside
-is the case that prompted it: nginx 1.30.4,3 with the catalog stuck at the same version and VuXML
-"< 1.30.5,3" — the fix exists, the branch does not have it, and the lock has nothing to do with it.
-At the end the Packages tab's readings: the "<" lines of `pkg version -U -vRL=` (with real lines
-from FreeBSD 15.1: the "?" and ">" are not updates, a version with strange characters stays out),
-`pkg query '%n\t%v\t%k'` with version and lock, the kind of change in the reader's language.
+**PackagePlanTest** — the exact plan of an update (PackagePlan) and the answer to "is the patch
+there?" (VulnerabilityFixes). It reads outputs of `pkg upgrade -n` and of `pkg audit -Rjson` in the
+form pkg's source prints them (sections, totals at the bottom, `(vulnerable!)`, VuXML ranges like
+">= a : < b"), and refuses to call complete a plan with a line it does not understand or with totals
+that do not add up. Inside is the case that prompted it: nginx 1.30.4,3 with the catalog stuck at
+the same version and VuXML "< 1.30.5,3" — the fix exists, the branch does not have it, and the lock
+has nothing to do with it. At the end the Packages tab's readings: the "<" lines of
+`pkg version -U -vRL=` (with real lines from FreeBSD 15.1: the "?" and ">" are not updates, a
+version with strange characters stays out), `pkg query '%n\t%v\t%k'` with version and lock, the kind
+of change in the reader's language.
 
 **PackageQueueTest** — one job at a time on the packages, and the list to lock them again really
 written before unlocking them. It comes from a review of the web panel, and the defect here

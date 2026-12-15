@@ -48,7 +48,7 @@ public final class UpdateManager {
      */
     static JSONObject jobSnapshot() {
         JSONObject inv = new JSONObject();
-        for (Map.Entry<String, String> e : PackagePlan.versionsOnly(PackagePlan.installed()).entrySet()) inv.put(e.getKey(), e.getValue());
+        for (Map.Entry<String, String> e : UpgradeOutcome.versionsOnly(PackagePlan.installed()).entrySet()) inv.put(e.getKey(), e.getValue());
         JSONObject svc = new JSONObject();
         for (Map.Entry<String, Boolean> e : servicesState().entrySet()) svc.put(e.getKey(), e.getValue());
         return new JSONObject().put("inventory", inv).put("services", svc);
