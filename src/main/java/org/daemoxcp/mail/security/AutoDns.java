@@ -812,13 +812,6 @@ public class AutoDns {
         }
     }
 
-    /**
-     * The existing record is already the one the panel would write.
-     *
-     * For a CNAME the destination name is enough; for an SRV the port also matters, which is
-     * the only reason that record exists, and so does the destination. The comparison of names is
-     * exact: "xmail.example.com" contains "mail.example.com" and would pass as right.
-     */
     /** The SRV record in the complete form "priority weight port target". */
     private static String fullSrv(CloudflareManager.DnsRecordInfo t) {
         if (!"SRV".equalsIgnoreCase(t.type) || t.srvPort == null || t.srvDestination == null)
@@ -828,6 +821,13 @@ public class AutoDns {
              + t.srvPort + " " + t.srvDestination;
     }
 
+    /**
+     * The existing record is already the one the panel would write.
+     *
+     * For a CNAME the destination name is enough; for an SRV the port also matters, which is
+     * the only reason that record exists, and so does the destination. The comparison of names is
+     * exact: "xmail.example.com" contains "mail.example.com" and would pass as right.
+     */
     static boolean coincide(CloudflareManager.DnsRecordInfo t, boolean srv, String target, int port) {
         String c = t.content == null ? "" : t.content.trim();
         if (!srv) return DnsRules.sameName(c, target);

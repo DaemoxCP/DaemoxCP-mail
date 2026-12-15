@@ -93,11 +93,6 @@ public final class PackageOverview {
      */
     private static final String[] ALWAYS_WAIT = { "^openjdk[0-9]*$" };
 
-    /**
-     * Extracts from the `pkg audit` report the block about a package: description,
-     * CVE identifiers and references. Without this the panel would only say "it is
-     * vulnerable", which is not enough to decide whether it is worth unlocking and updating.
-     */
     /** The line with which pkg audit closes the report. It is the proof that the check took place. */
     private static final Pattern FULL_AUDIT = Pattern.compile(
             "(\\d+)\\s+problem\\(s\\)\\s+in\\s+(\\d+)\\s+[^\\n]*package\\(s\\)\\s+found");
@@ -523,6 +518,11 @@ public final class PackageOverview {
                 .put("cve", new JSONArray()).put("references", new JSONArray()).put("description", "");
     }
 
+    /**
+     * Extracts from the `pkg audit` report the block about a package: description,
+     * CVE identifiers and references. Without this the panel would only say "it is
+     * vulnerable", which is not enough to decide whether it is worth unlocking and updating.
+     */
     static JSONObject vulnerabilityDetail(String audit, String pkgName) {
         JSONArray cve = new JSONArray();
         JSONArray references = new JSONArray();

@@ -1085,27 +1085,6 @@ final class MailboxHandlers {
     // ============== HOSTNAME CHANGE API ==============
 
     /**
-     * API endpoint for changing the mail server hostname.
-     *
-     * GET  /api/hostname           - Returns current hostname state and consistency checks
-     * POST /api/hostname           - Performs the hostname change with full orchestration
-     *
-     * The change process:
-     *   1. Validate the new hostname format
-     *   2. Read the old hostname from both SQLite and MySQL
-     *   3. Update SQLite config.mail_hostname
-     *   4. Update MySQL panel_settings.mail_hostname
-     *   5. Update Postfix main.cf (myhostname, mydomain)
-     *   6. Clean stale SSL/DNS settings in MySQL
-     *   7. Reload Postfix, Dovecot, Nginx
-     *   8. Return a checklist of what was done and what the user must do manually (DNS, SSL cert)
-     */
-    /**
-     * GET: whether POP3 is on. POST {"enabled": true|false}: turns it on or off (Pop3.choose), then the
-     * country rules, if active, are redone with the current ports. A choice that cannot be applied
-     * leaves everything as it was.
-     */
-    /**
      * "Show password" (POST {id}): the copy of the password from the vault, only if it is still the
      * mailbox's password (compared with the current hash), because an old copy is not shown. The root
      * serves it: the web part does not have the private key of the vault.

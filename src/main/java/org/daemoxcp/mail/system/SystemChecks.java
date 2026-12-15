@@ -165,6 +165,14 @@ public final class SystemChecks {
         }
     }
 
+    /**
+     * Verification after the release jump, comparing with what had been noted down BEFORE.
+     *
+     * "The system switched on" is not a verification: a service may not have restarted and
+     * nobody notice it until someone tries to send a mail. Here the comparison is with
+     * the inventory taken during the preparation - version, packages, services - because a
+     * comparison needs two terms, and the first must be taken when things were working.
+     */
     public static JSONObject verifyAfterUpdate() {
         JSONObject r = new JSONObject();
         JSONArray checks = new JSONArray();
@@ -256,6 +264,21 @@ public final class SystemChecks {
         }
     }
 
+    /**
+     * A single report, in text, to copy and paste.
+     *
+     * The data is all already there, but scattered across six tabs: when it has to be sent to someone
+     * one ends up copying pieces by hand, and the pieces that get forgotten are always the ones that
+     * were needed. Here they are together, in the order in which one would ask for them.
+     *
+     * Two deliberate choices:
+     *  - the installed versions and the repository ones are read with only TWO queries
+     *    (pkg query and pkg rquery -U on everything) and joined here: querying pkg 41 times for 41
+     *    packages would take minutes for the same information.
+     *  - NOTHING secret goes in: names, versions, states and warnings. No configuration
+     *    file, no password, no key. A report made to be
+     *    pasted must be pasteable without rereading it line by line.
+     */
     public static JSONObject systemReport() {
         StringBuilder t = new StringBuilder();
         try {
@@ -386,6 +409,11 @@ public final class SystemChecks {
         }
     }
 
+    /**
+     * Compares the official defaults with what is really installed.
+     * The "installed" column comes from the system, the "default" one from the official source:
+     * the comparison is the point, because it is the divergence that breaks things.
+     */
     public static JSONObject defaultsConsistency() {
         JSONArray lines = new JSONArray();
         for (String[] d : UpdateManager.DEFAULTS) {

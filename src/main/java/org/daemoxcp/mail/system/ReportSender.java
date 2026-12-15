@@ -18,6 +18,15 @@ public final class ReportSender {
 
     private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(PeriodicReport.class.getName());
 
+    /**
+     * What already occupies an address: a mailbox, an alias, or nothing.
+     *
+     * The first version looked ONLY at the mailboxes. On domain-a.test the no-reply address
+     * existed as an ALIAS of the site: the panel said "it does not exist", offered to create it,
+     * and by creating it put a mailbox in front of a working alias - changing where the mail
+     * for that address ends up. A check that looks at half of the things does not say
+     * "I don't know": it says "free", and that is much worse.
+     */
     private static JSONObject busy(org.daemoxcp.mail.database.MailDatabase.Domain dom, String address)
             throws Exception {
         for (var m : Main.mailDatabase.mailboxStore.getMailboxes(dom.id))
@@ -175,7 +184,15 @@ public final class ReportSender {
         }
     }
 
-    /** Creates the panel's mailbox. Touches nothing if it already exists. */
+    /**
+     * Creates the panel's mailbox. Touches nothing if it already exists.
+     *
+     * A report could also go out with a sender that is not a mailbox (sendmail accepts it), but whoever replies gets
+     * a rejection, the recipients' anti-spam checks look at whether the sender exists, and a non-delivery notice would
+     * go back nowhere. The password is random and of no use to anyone: the report does not log in, it goes out through
+     * the local sendmail. It stays in the panel's vault like every other mailbox, so it can be recovered if those
+     * replies ever need to be read.
+     */
     public static JSONObject createIdentity(String address) {
         JSONObject r = new JSONObject().put("address", address);
         if (address == null || !org.daemoxcp.mail.webserver.SecurityUtils.isValidEmail(address))

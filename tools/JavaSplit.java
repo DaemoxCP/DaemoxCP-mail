@@ -2086,7 +2086,6 @@ public class JavaSplit {
         return b.toString();
     }
 
-    /** The same declaration in another analysis, by its key. */
     /** Mode owner: a group's constructor is "G(H owner) { this.owner = owner; }" and nothing else. */
     static boolean ownerConstructor(Analysis after, Element e, String owner) {
         if (!(after.trees.getPath(e).getLeaf() instanceof MethodTree mt) || !e.getModifiers().isEmpty()) return false;
@@ -2115,6 +2114,7 @@ public class JavaSplit {
         return made != null && made.getEnclosingElement() instanceof TypeElement te && te.getQualifiedName().contentEquals(g.qualified);
     }
 
+    /** The same declaration in another analysis, by its key. */
     static Element findSame(Analysis after, Element e, Analysis before) {
         String k = key(e, before.elements);
         Element top = e;

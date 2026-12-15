@@ -296,6 +296,14 @@ public final class Fail2banAutoSetup {
         }
     }
 
+    /** The filter was written by the panel: it starts with its signature, the current or a previous one. */
+    public static boolean ownFilter(String existing) {
+        if (existing == null) return false;
+        for (String f : org.daemoxcp.mail.system.PanelMarker.forms(MARKER_SECTION, MARKER))
+            if (existing.startsWith(f)) return true;
+        return false;
+    }
+
     /**
      * A filter already on disk: do we rewrite it?
      *
@@ -305,14 +313,6 @@ public final class Fail2banAutoSetup {
      * (legacy-names.json): on a server installed earlier the filter is rewritten once, and
      * takes the current one.
      */
-    /** The filter was written by the panel: it starts with its signature, the current or a previous one. */
-    public static boolean ownFilter(String existing) {
-        if (existing == null) return false;
-        for (String f : org.daemoxcp.mail.system.PanelMarker.forms(MARKER_SECTION, MARKER))
-            if (existing.startsWith(f)) return true;
-        return false;
-    }
-
     static boolean shouldRewriteFilter(String existing) {
         if (existing == null) return true;
         if (existing.equals(filterContent())) return false;

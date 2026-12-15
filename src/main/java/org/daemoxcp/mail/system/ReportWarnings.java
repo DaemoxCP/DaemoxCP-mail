@@ -113,7 +113,6 @@ final class ReportWarnings {
         }
     }
 
-    /** The certificate also goes among the things to do, if it is about to expire or has expired. */
     /**
      * A new version of the panel among the GitHub releases (ReleaseCheck), from the last saved outcome:
      * whoever never opens the panel reads it here. Low urgency: there is nothing wrong with the running panel.
@@ -182,6 +181,10 @@ final class ReportWarnings {
         };
     }
 
+    /**
+     * The certificate also goes among the things to do, if it is missing, about to expire (15 days or less) or
+     * expired, or could not be read.
+     */
     static JSONObject certificateWarning() {
         if (PeriodicReport.acme == null) return null;
         try {

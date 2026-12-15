@@ -322,18 +322,6 @@ public final class FreebsdPatches {
     }
 
     /**
-     * Does the panel come back up on its own after a server restart?
-     *
-     * The answer already existed, but only INSIDE restartServer(): it served to refuse a
-     * restart, and it was never told to anyone. So the most important fact - whether the
-     * panel switches back on or not - was discovered only by trying to restart, that is at the
-     * worst moment to discover it.
-     *
-     * It matters more than it seems: inside the web server live the DKIM rotation
-     * scheduler, the automatic certificate renewal and the periodic report. If the panel does not
-     * restart, those things do not break - they stop where they are, and nobody reports it.
-     */
-    /**
      * One line per range, blank lines and comments discarded.
      *
      * @param ipv4 the expected family: a line of the wrong family is discarded. The

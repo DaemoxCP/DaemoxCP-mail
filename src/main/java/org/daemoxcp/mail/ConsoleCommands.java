@@ -174,13 +174,6 @@ public final class ConsoleCommands {
     }
 
     /**
-     * --ip-family: IPv4, IPv6, both, or mail over IPv6 outbound only (ipv6out), from the console, like the Settings
-     * tab but without warnings to confirm: it is the road for whoever chose a single family and from there can no
-     * longer reach the panel. The same checks (address and route in the family that remains) and the same return
-     * to how it was if a service does not hold.
-     * As root: rewrites the Postfix, Dovecot and nginx configurations and reloads pf.
-     */
-    /**
      * --empty-folders: the emergency emptying of Junk and/or Trash, of all mailboxes (all) or of the given
      * ones, right now (EmergencyEmpty). Only as root and from a terminal: shows how many messages it removes and
      * asks to type that number. The everyday emptying is automatic, mailbox by mailbox, from the panel or from
@@ -263,6 +256,15 @@ public final class ConsoleCommands {
         }
     }
 
+    /**
+     * --ip-family: IPv4, IPv6, both, or mail over IPv6 outbound only (ipv6out), from the console, like the Settings
+     * tab but without warnings to confirm: it is the road for whoever chose a single family and from there can no
+     * longer reach the panel. The same checks (address and route in the family that remains) and the same return
+     * to how it was if a service does not hold.
+     * As root: writes pf for the new choice, brings Postfix, Dovecot and nginx to their universal form if they
+     * are not there yet (IpFamily.align), then reloads the panel's firewall. Unlike the page, the IPv6 reverse
+     * DNS is not required: it is the way out, and it must always work.
+     */
     static int setIpFamily(String value) {
         org.daemoxcp.mail.system.IpFamily.Family f = org.daemoxcp.mail.system.IpFamily.Family.of(value);
         if (f == null) {

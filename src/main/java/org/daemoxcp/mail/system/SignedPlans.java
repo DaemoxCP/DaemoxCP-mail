@@ -31,6 +31,9 @@ final class SignedPlans {
      */
     static final ThreadLocal<Map<String, String>> APPROVED_CHANGES = new ThreadLocal<>();
 
+    /** What fetchAndRecheck decided: stop (stop not null) or go ahead with the given plan. */
+    record Recheck(String stop, JSONObject plan) {}
+
     /**
      * Downloads the packages that the update will install and recomputes the plan: the plan
      * depends on what is in the pkg CACHE.
@@ -47,7 +50,7 @@ final class SignedPlans {
      * /usr/local/bin/mdb_copy, and the removal that follows does not appear in the plan. It
      * appears during the run, when the solver redoes its sums.
      *
-     * It is not a detail: the panel REFUSES the plans that remove packages ("The plan
+     * It is not a detail: the panel REFUSES the plans that remove packages, harmless replacements aside ("The plan
      * removes packages: pkg would remove lmdb 1.0.2,1. The panel does not run updates
      * that take packages off the server"), and that refusal was bypassed every time the
      * packages had not been downloaded yet -- that is, at the first attempt, always. It is the
@@ -57,11 +60,9 @@ final class SignedPlans {
      * The download does not add work: it is the same bytes that would be needed an instant
      * later. What it adds is the chance to stop before.
      *
-     * @return null if pkg would do the same things, otherwise the reason to stop
+     * @return the Recheck: stop is null if pkg would do the same things (or only harmless replacements were added,
+     *         and then with the new plan), otherwise the reason to stop
      */
-    /** What fetchAndRecheck decided: stop (stop not null) or go ahead with the given plan. */
-    record Recheck(String stop, JSONObject plan) {}
-
     static Recheck fetchAndRecheck(UpdateManager.Job job, String fetchCommand, JSONObject approved,
                                               java.util.function.Supplier<JSONObject> recompute) throws Exception {
         job.write("  " + I18n.tr("server.um.x.fetchFirst"));

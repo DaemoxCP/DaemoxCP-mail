@@ -18,16 +18,6 @@ public final class ConfigJobs {
     // ===================== the two jobs =====================
 
     /**
-     * Rewrites ONLY the Dovecot configuration from the single source, without touching the
-     * packages. It was needed: before, to apply a fix to the configuration one had to go
-     * through the reinstallation of the package -- `pkg delete` and reinstallation -- which is
-     * out of proportion for rewriting some text files and introduces unrelated risks.
-     *
-     * The reload happens only if doveconf accepted: if it refuses, the fragment has
-     * already put back the previous configuration and exits non-zero, so here nothing is
-     * reloaded and the service carries on as it was.
-     */
-    /**
      * The MTA-STS activation as a background job.
      *
      * Issuing the certificate takes longer than a proxy's time limit: kept inside
@@ -108,6 +98,16 @@ public final class ConfigJobs {
         return new JSONObject().put("success", true).put("jobId", id).put("async", true);
     }
 
+    /**
+     * Rewrites ONLY the Dovecot configuration from the single source, without touching the
+     * packages. It was needed: before, to apply a fix to the configuration one had to go
+     * through the reinstallation of the package -- `pkg delete` and reinstallation -- which is
+     * out of proportion for rewriting some text files and introduces unrelated risks.
+     *
+     * The reload happens only if doveconf accepted: if it refuses, the fragment has
+     * already put back the previous configuration and exits non-zero, so here nothing is
+     * reloaded and the service carries on as it was.
+     */
     public static JSONObject startDovecotRegeneration() {
         String id = "dovecot-cfg-" + System.currentTimeMillis();
         UpdateManager.Job j = new UpdateManager.Job(id, "dovecot_config");

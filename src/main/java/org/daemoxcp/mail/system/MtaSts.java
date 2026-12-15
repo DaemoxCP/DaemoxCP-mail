@@ -181,14 +181,6 @@ public class MtaSts {
     }
 
     /**
-     * Asks for the policy as a sending server would, and looks at what comes back.
-     *
-     * It is the only check that counts: reading the nginx configuration says what SHOULD
-     * happen, this says what happens. The outcomes stay distinct because "the certificate
-     * does not cover that name" and "the file is not there" have two opposite remedies.
-     */
-    /** Like testPolicy, but for any domain: the DNS check uses it. */
-    /**
      * The TXT record that matches the policy served NOW.
      *
      * The only place where that value is computed. There were two: here the policy, and in
@@ -209,6 +201,10 @@ public class MtaSts {
         }
     }
 
+    /**
+     * Like testPolicy, for the policy of any domain (mta-sts.domain), with the current mail host and mode: the
+     * MTA-STS setup (MtaStsSetup) and the autoconfig installation (Autoconfig) use it.
+     */
     public static JSONObject publicTest(String domain) {
         return testPolicy("mta-sts." + domain, mailHost(), currentMode());
     }
@@ -233,6 +229,13 @@ public class MtaSts {
         return " " + I18n.tr("server.mtasts.cfCode", java.util.Map.of("c", String.valueOf(code), "what", String.valueOf(what)));
     }
 
+    /**
+     * Asks for the policy as a sending server would, and looks at what comes back.
+     *
+     * It is the only check that counts: reading the nginx configuration says what SHOULD
+     * happen, this says what happens. The outcomes stay distinct because "the certificate
+     * does not cover that name" and "the file is not there" have two opposite remedies.
+     */
     private static JSONObject testPolicy(String webName, String mailHost, String mode) {
         JSONObject r = new JSONObject();
         String url = "https://" + webName + PATH;

@@ -31,6 +31,11 @@ final class SettingsHandlers {
     /** The administrator has looked at the provider's firewall and lets IPv6 in (UTC instant), empty if not. */
     private static final String ADDRESS_V6_FIREWALL = "address_v6_firewall_confirmed";
 
+    /**
+     * GET: whether POP3 is on. POST {"enabled": true|false}: turns it on or off (Pop3.choose), then the
+     * panel's firewall rules (lists, countries), if active, are redone with the current ports. A choice that
+     * cannot be applied leaves everything as it was.
+     */
     void handleApiPop3(HttpExchange exchange) throws IOException {
         JSONObject response = new JSONObject();
         try {
@@ -430,6 +435,23 @@ final class SettingsHandlers {
         server.sendJsonResponse(exchange, response);
     }
 
+    /**
+     * API endpoint for changing the mail server hostname.
+     *
+     * GET  /api/hostname                  - Returns current hostname state and consistency checks
+     * POST /api/hostname action=change    - Performs the hostname change with full orchestration
+     * POST /api/hostname action=check_dns - Checks the A/AAAA, MX and PTR records of a hostname
+     *
+     * The change process:
+     *   1. Validate the new hostname format
+     *   2. Read the old hostname from SQLite
+     *   3. Update SQLite config.mail_hostname
+     *   4. Update MySQL panel_settings.mail_hostname
+     *   5. Update Postfix main.cf (myhostname, mydomain)
+     *   6. Clean stale SSL/DNS settings in MySQL
+     *   7. Reload Postfix, Dovecot, Nginx
+     *   8. Return a checklist of what was done and what the user must do manually (DNS, SSL cert)
+     */
     void handleApiHostname(HttpExchange exchange) throws IOException {
         if (!server.isAuthenticated(exchange)) {
             server.sendJsonError(exchange, 401, I18n.tr("server.unauthorized"));

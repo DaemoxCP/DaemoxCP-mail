@@ -16,17 +16,17 @@ final class WebPartMain {
     private WebPartMain() {}
 
 
+    /** True in the web part of the separated panel (--web-part). */
+    static volatile boolean webPart = false;
+
     /**
      * The web part of the separated panel, with the daemoxcp_mail user: the panel's port, the filters, the access,
      * the pages and the public routes; the APIs of whoever has logged in are passed to the root part
      * (SSLMailServer in WEB_PART mode). SQLite read-only: only root writes the configuration.
      *
-     * @return false if it did not start: daemon(8) restarts it, and the root after ANSWER_SECONDS goes back to
-     *         today's mode
+     * @return false if it did not start: daemon(8) restarts it, and if it does not answer within
+     *         PanelSeparation.ANSWER_SECONDS the root part stops it and serves everything itself, as before
      */
-    /** True in the web part of the separated panel (--web-part). */
-    static volatile boolean webPart = false;
-
     static boolean startWebPart() {
         Main.nonInteractive = true;
         webPart = true;

@@ -26,19 +26,6 @@ final class CertificateHandlers {
     }
 
     /**
-     * Serves the static files from the jar's resources: Font Awesome under /fa, Bootstrap and
-     * Chart.js under /vendor.
-     *
-     * Before, they came from a CDN, stuck at 6.0.0-beta3, where two of the icons used did not
-     * exist at all. Now they travel inside the jar (356 KB in all): the panel no longer
-     * depends on an external site, and the version is the chosen one, not the one that
-     * the CDN address carries with it.
-     *
-     * The requested path is cleaned before being used: it is the only place in the
-     * panel where a string coming from the network becomes the name of a resource to
-     * read, so "../" and strange names must not get through.
-     */
-    /**
      * The file that Thunderbird looks for by itself. No authentication: it is the client that asks
      * for it before knowing anything about the user.
      *

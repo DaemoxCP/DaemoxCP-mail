@@ -155,7 +155,6 @@ public final class MailSchema {
         }
     }
 
-    /** The language column in panel_admin, for earlier installations (NULL: never chosen). */
     /**
      * The columns and tables added by later versions, for earlier installations. The root calls them
      * at startup (SSLMailServer) and before preparing the web part's MySQL user (WebDbAccess), whose per-column
@@ -196,6 +195,7 @@ public final class MailSchema {
         }
     }
 
+    /** The language column in panel_admin, for earlier installations (NULL: never chosen). */
     public void ensureLanguageColumn() {
         try (Statement stmt = db.getConnection().createStatement(); ResultSet rs = stmt.executeQuery(SqlCatalog.MAIL_ENSURE_LANGUAGE_COLUMN)) {
             if (rs.next() && rs.getInt(1) == 0) {

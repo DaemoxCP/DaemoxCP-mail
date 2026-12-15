@@ -39,6 +39,7 @@ final class Fail2banHealthHandlers {
     /** To ASK for the installed version: pkg query wants a name, and here it goes by pattern. */
     private static final String FAIL2BAN_PACKAGE_GLOB = "py*-fail2ban";
 
+    /** Endpoint for Fail2ban diagnosis and automatic setup. */
     void handleApiFail2banHealth(HttpExchange exchange) throws IOException {
         if (!server.isAuthenticated(exchange)) {
             server.sendJsonError(exchange, 401, I18n.tr("server.unauthorized"));
@@ -748,14 +749,12 @@ final class Fail2banHealthHandlers {
         }
     }
 
-    /** Checks whether the pf kernel module is loaded (kldstat). */
-    /** The pf module in the kernel. Same implementation as Fail2banAutoSetup. */
+    /** The pf module in the kernel (kldstat). Same implementation as Fail2banAutoSetup. */
     private boolean isPfModuleLoaded() {
         return org.daemoxcp.mail.security.Fail2banAutoSetup.pfModuleLoaded();
     }
 
-    /** Checks whether the panel is running inside a FreeBSD jail (security.jail.jailed). */
-    /** Inside a FreeBSD jail modules cannot be loaded. Same implementation. */
+    /** Inside a FreeBSD jail (security.jail.jailed) modules cannot be loaded. Same implementation. */
     private boolean isRunningInsideFreebsdJail() {
         return org.daemoxcp.mail.security.Fail2banAutoSetup.insideFreebsdJail();
     }
@@ -1220,13 +1219,6 @@ final class Fail2banHealthHandlers {
     }
 
     /**
-     * Reloads Fail2ban with fail2ban-client reload.
-     * Before the reload it ensures the prerequisites that could make the loading of
-     * some jails fail (e.g. Roundcube's userlogins file).
-     * If a single jail fails, fail2ban rejects the WHOLE reload -- so
-     * it is always better to be proactive.
-     */
-    /**
      * Helper: converts a {@link org.daemoxcp.mail.util.Shell.Result} into a JSONObject
      * with success/message/output fields, reducing boilerplate.
      */
@@ -1239,6 +1231,13 @@ final class Fail2banHealthHandlers {
             .put("output", r.output());
     }
 
+    /**
+     * Reloads Fail2ban with fail2ban-client reload.
+     * Before the reload it ensures the prerequisites that could make the loading of
+     * some jails fail (e.g. Roundcube's userlogins file).
+     * If a single jail fails, fail2ban rejects the WHOLE reload -- so
+     * it is always better to be proactive.
+     */
     private JSONObject reloadFail2banAction() {
         // Prereq: Roundcube log file (if missing, the roundcube-auth jail makes the whole reload fail)
         try { server.fail2banManager.setup.ensureRoundcubeLoggingEnabled(); } catch (Exception ignored) {}

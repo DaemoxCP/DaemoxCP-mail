@@ -270,19 +270,6 @@ public final class PythonTransition {
     }
 
     /**
-     * The leftovers of the old Python family, removed one by one instead of with autoremove.
-     *
-     * autoremove reasons about the whole system: here it would also take away capstone, which has
-     * nothing to do with Python, and for this reason it is rightly skipped. But that way the old
-     * interpreter stays installed with its vulnerabilities. The way out is not to run autoremove
-     * turning a blind eye: it is to remove ONLY the packages of the family, one at a time, each
-     * after checking that nobody requires it any more. That way the list of what disappears is
-     * written in full before starting, and contains no surprises.
-     *
-     * In repeated passes because dependencies free up in a chain: as long as py311-pyinotify
-     * is there, python311 has a dependent and cannot be removed; once that is removed, it can be.
-     */
-    /**
      * Who refers to the old interpreter, among the things that WILL REMAIN.
      *
      * pkg knows the dependencies between packages, not a file written by hand with
@@ -393,6 +380,19 @@ public final class PythonTransition {
         finally { PackageLocks.refreshLockTrace(); PackageQueue.release(id); }
     }
 
+    /**
+     * The leftovers of the old Python family, removed one by one instead of with autoremove.
+     *
+     * autoremove reasons about the whole system: here it would also take away capstone, which has
+     * nothing to do with Python, and for this reason it is rightly skipped. But that way the old
+     * interpreter stays installed with its vulnerabilities. The way out is not to run autoremove
+     * turning a blind eye: it is to remove ONLY the packages of the family, one at a time, each
+     * after checking that nobody requires it any more. That way the list of what disappears is
+     * written in full before starting, and contains no surprises.
+     *
+     * In repeated passes because dependencies free up in a chain: as long as py311-pyinotify
+     * is there, python311 has a dependent and cannot be removed; once that is removed, it can be.
+     */
     private static JSONObject pythonLeftoversNow(boolean run) {
         JSONObject r = new JSONObject();
         try {

@@ -480,18 +480,6 @@ public final class DovecotConfig {
     static final String AUTH_WORKER_FILE =
             org.daemoxcp.mail.system.DovecotAuthWorker.fileContent("dovecot").stripTrailing();
 
-    /**
-     * 2.4 syntax -- translation of the configuration above, done on Dovecot 2.4's official
-     * pages (one by one: mail_location, databases/sql,
-     * databases/static, master_users, plugins/sieve, and the 2.3->2.4 migration guide).
-     *
-     * Tested on a real Dovecot 2.4.5 on 2026-11-09, on the VM, when the latest branch offered it as a separate
-     * package (dovecot24-mysql, finding 213). Until then it had never run, and 2.4 refused two lines:
-     * ssl_server_prefer_ciphers = yes ("Invalid value", the values are client and server) and address = 127.0.0.1 in
-     * the LMTP listener ("Unknown setting", it is called listen). Once corrected, 2.4 accepts it, and on it run IMAP
-     * login over TLS, AUTH from Postfix on 587, LMTP delivery, ManageSieve with the same extensions as 2.3 and the
-     * master user. The calling fragment ALWAYS submits it to `doveconf -n` anyway before putting it into service.
-     */
     // =====================================================================
     // Dovecot 2.4 -- content of the files, single source
     // =====================================================================
@@ -544,6 +532,18 @@ public final class DovecotConfig {
      */
     public record FileConf(String path, String content, boolean expand) {}
 
+    /**
+     * 2.4 syntax -- translation of the configuration above, done on Dovecot 2.4's official
+     * pages (one by one: mail_location, databases/sql,
+     * databases/static, master_users, plugins/sieve, and the 2.3->2.4 migration guide).
+     *
+     * Tested on a real Dovecot 2.4.5 on 2026-11-09, on the VM, when the latest branch offered it as a separate
+     * package (dovecot24-mysql, finding 213). Until then it had never run, and 2.4 refused two lines:
+     * ssl_server_prefer_ciphers = yes ("Invalid value", the values are client and server) and address = 127.0.0.1 in
+     * the LMTP listener ("Unknown setting", it is called listen). Once corrected, 2.4 accepts it, and on it run IMAP
+     * login over TLS, AUTH from Postfix on 587, LMTP delivery, ManageSieve with the same extensions as 2.3 and the
+     * master user. The calling fragment ALWAYS submits it to `doveconf -n` anyway before putting it into service.
+     */
     public static java.util.List<FileConf> file24() {
         java.util.List<FileConf> f = new java.util.ArrayList<>();
 

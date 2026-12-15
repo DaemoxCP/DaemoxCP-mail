@@ -578,13 +578,6 @@ public class SSLMailServer {
         return context;
     }
 
-    /**
-     * The route's permission for this request. True if the request can go on; false if
-     * the response has already been sent: without a session a page redirects to the login and an API says
-     * 401; without the permission a page shows "access denied" (403) in the panel frame and
-     * an API answers 403 with forbidden: true. For action-based APIs the action comes from ?action= or
-     * from the JSON body, which is put back in its place for the handler.
-     */
     /** Where accessAllowed leaves the action of the request it has read (from the body, for a POST). */
     private static final String ACTION_ATTRIBUTE = "daemoxcp.mail.action";
 
@@ -677,6 +670,13 @@ public class SSLMailServer {
         try (OutputStream os = exchange.getResponseBody()) { os.write(json); }
     }
 
+    /**
+     * The route's permission for this request. True if the request can go on; false if
+     * the response has already been sent: without a session a page redirects to the login and an API says
+     * 401; without the permission a page shows "access denied" (403) in the panel frame and
+     * an API answers 403 with forbidden: true. For action-based APIs the action comes from ?action= or
+     * from the JSON body, which is put back in its place for the handler.
+     */
     private boolean accessAllowed(HttpExchange exchange, Access access) throws IOException {
         Optional<WebSessions.Current> session = currentSession(exchange);
         boolean pageGet = access.kind() == Access.Kind.PAGE && "GET".equals(exchange.getRequestMethod());
@@ -2111,11 +2111,6 @@ public class SSLMailServer {
     }
 
     /**
-     * GET /i18n/(language).js: the scripts' dictionary, with t() and tn(). Public (it holds only the
-     * interface texts, and the login page needs it too) and cacheable:
-     * the address changes with the texts (?v=fingerprint).
-     */
-    /**
      * GET /assets/...: a script or stylesheet of a page (PageAssets). The name is the
      * fingerprint of the content, so the file never changes and is cached for a year.
      * Those of the protected pages only to logged-in users: to the others 404, as if they did not exist.
@@ -2143,6 +2138,11 @@ public class SSLMailServer {
         }
     }
 
+    /**
+     * GET /i18n/(language).js: the scripts' dictionary, with t() and tn(). Public (it holds only the
+     * interface texts, and the login page needs it too) and cacheable:
+     * the address changes with the texts (?v=fingerprint).
+     */
     private void handleI18nScript(HttpExchange exchange) throws IOException {
         try (exchange) {
             String path = exchange.getRequestURI().getPath();
@@ -2208,7 +2208,6 @@ public class SSLMailServer {
         }
     }
 
-    /** POST /api/logout: closes the session, in the database too, and removes the cookie. */
     /**
      * "Stay signed in" (panel-session.js): a request of the administrator's and nothing else. The filters have
      * already found the session and moved its last activity (currentSession), as for every request that is not a
@@ -2222,6 +2221,7 @@ public class SSLMailServer {
         sendJsonResponse(exchange, new JSONObject().put("success", true));
     }
 
+    /** POST /api/logout: closes the session, in the database too, and removes the cookie. */
     private void handleLogout(HttpExchange exchange) throws IOException {
         if (!"POST".equals(exchange.getRequestMethod())) {
             sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed"));
@@ -2434,6 +2434,18 @@ public class SSLMailServer {
                 + "</main></body></html>";
     }
 
+    /**
+     * Serves the static files from the jar's resources: Font Awesome under /fa, Bootstrap and
+     * Chart.js (and the pages' icon) under /vendor.
+     *
+     * Before, they came from a CDN, stuck at 6.0.0-beta3, where two of the icons used did not
+     * exist at all. Now they travel inside the jar: the panel no longer
+     * depends on an external site, and the version is the chosen one, not the one that
+     * the CDN address carries with it.
+     *
+     * The requested path is checked before being used: a string coming from the network
+     * becomes the name of a resource to read, so "../" and strange names must not get through.
+     */
     private void handleStatic(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
         String resource = null;

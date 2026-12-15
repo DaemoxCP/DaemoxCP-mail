@@ -69,50 +69,6 @@ public final class PackageRemoval {
     }
 
     /**
-     * "openssl: no package requires it, it can be removed" was a conclusion too
-     * confident for the way it was calculated. `pkg query %rn` says who DECLARES it in the
-     * pkg registry; it does not say who is really opening it.
-     *
-     * The difference matters because there are TWO OpenSSLs on the disk: the base system one in
-     * /usr/lib, which is not a package, does not appear in pkg and is not touched, and the port in
-     * /usr/local/lib. If the two copies carry the same soname, no reading of the registry
-     * can tell which of the two gets opened, because the two names are identical.
-     *
-     * So three distinct things are measured, and the third is the only one that decides:
-     *   1. who declares the package                        -> pkg query %rn
-     *   2. who requires its sonames                        -> pkg query %B  (ambiguous if the
-     *      sonames of the port and those of base coincide)
-     *   3. which LIVE processes have mapped a library in /usr/local/lib -> procstat -v
-     *
-     * procstat(1) shows "process virtual memory mappings, including [...] mapped object
-     * information": it is what is open now, not what someone declared when
-     * the package was built. However, it requires being the owner of the process
-     * or root; if one is not, the list comes back empty and would look like "nobody uses it".
-     * That is why the number of processes mapping any libssl/libcrypto is also counted: if
-     * that total is zero on a mail server with TLS enabled, the measurement did not work
-     * and that must be said, instead of passing silence off as an answer.
-     */
-    /**
-     * The openssl case came up thanks to the owner's intuition, not because the panel
-     * knew how to look for it: nobody declared the port, but a panel script installs it
-     * and the panel runs its command. Asking intuition to repeat itself at
-     * every removal is exactly the way to get it wrong the time nobody thinks of it.
-     *
-     * Here the question becomes a measurement, and it holds for ANY package: before removing it,
-     * does the panel use it in its own scripts?
-     *
-     * No hand-written list is consulted, which would go stale at the first change:
-     * the jar THAT IS RUNNING is read. The names of the commands the panel invokes are
-     * string constants inside its classes, so the panel's classes are extracted from
-     * the jar and searched for the names of the executables that the package installs.
-     *
-     * Two precautions, because a search can fail in ways that look like an answer:
-     *  - the bytes read from the jar are counted: if they are zero, the read did not
-     *    succeed and that must be said, instead of concluding "it does not use it";
-     *  - very short names (tr, cut, ls) would appear everywhere by chance, so below
-     *    four characters no decision is made and that is declared.
-     */
-    /**
      * Which packages are even CANDIDATES for removal: those installed
      * explicitly (not pulled in as a dependency) and that no other package
      * declares. They are the only ones on which it makes sense to ask the question, and

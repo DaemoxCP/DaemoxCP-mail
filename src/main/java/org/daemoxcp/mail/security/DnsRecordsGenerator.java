@@ -823,9 +823,6 @@ public class DnsRecordsGenerator {
     }
 
     /**
-     * Verify a specific DNS record using dig
-     */
-    /**
      * Check PTR (reverse DNS) + FCrDNS (Forward-Confirmed reverse DNS).
      *
      * What it checks:
@@ -992,6 +989,9 @@ public class DnsRecordsGenerator {
         return mtaStsCheck;
     }
 
+    /**
+     * Verify a specific DNS record using dig
+     */
     private DnsCheck verifyRecord(String name, String type) {
         DnsCheck check = new DnsCheck();
         check.recordType = type;

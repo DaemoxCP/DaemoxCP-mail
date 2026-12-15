@@ -17,14 +17,6 @@ public final class VersionJump {
     private VersionJump() {}
 
 
-    /**
-     * Verification after the release jump, comparing with what had been noted down BEFORE.
-     *
-     * "The system switched on" is not a verification: a service may not have restarted and
-     * nobody notice it until someone tries to send a mail. Here the comparison is with
-     * the inventory taken during the preparation - version, packages, services - because a
-     * comparison needs two terms, and the first must be taken when things were working.
-     */
     // ===================== guided continuation of the release jump =====================
 
     /** Where the panel remembers how far along the jump it is, to find it again after a restart. */

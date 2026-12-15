@@ -52,9 +52,6 @@ public class Chooser {
     }
 
     /**
-     * Confirm action with Cancel as default (safety first)
-     */
-    /**
      * What a reinstall deletes, said beforehand. Before, it only said "the configuration is reset",
      * but the script also recreates empty the mail tables and those of the panel's accounts
      * (administrators, passkeys, sessions): they are deleted, as decided by the owner on 2026-11-07.
@@ -74,6 +71,9 @@ public class Chooser {
         return version.isEmpty() ? name : name + " " + version;
     }
 
+    /**
+     * Confirm action with Cancel as default (safety first)
+     */
     private boolean confirmAction(String title, String message) {
         MessageDialogButton result = new MessageDialogBuilder()
             .setTitle(title)

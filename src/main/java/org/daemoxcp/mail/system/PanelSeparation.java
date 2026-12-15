@@ -441,20 +441,20 @@ public final class PanelSeparation {
         return SILENT;
     }
 
+    /** The root part's working directory (the rc script starts it in the panel's folder): the web part starts there too. */
+    static String workDir() {
+        return Path.of("").toAbsolutePath().toString();
+    }
+
     /**
      * The daemon(8) line. From the root part's JVM only the memory and the panel's properties are passed on
-     * (-Xm*, -Ddaemoxcp_mail.*), not daemoxcp.mail.separation: the web part does nothing with it.
+     * (-Xm*, -Ddaemoxcp.mail.*), not daemoxcp.mail.separation: the web part does nothing with it.
      *
      * <p>daemon(8) itself runs as daemoxcp_mail, started through chroot(8) like {@link #asUser}: with "-u" only its
      * child drops root, and the supervisor stays root for the life of the panel (measured on the production server on
      * 2026-11-23). daemon(8) needs root only to change user (its manual: "-u" requires superuser privileges); a
      * supervisor already running as daemoxcp_mail restarts its child as daemoxcp_mail without it.
      */
-    /** The root part's working directory (the rc script starts it in the panel's folder): the web part starts there too. */
-    static String workDir() {
-        return Path.of("").toAbsolutePath().toString();
-    }
-
     static List<String> command(String javaBin, String jar) {
         // env(1) sets HOME, USER and SHELL as daemon(8) -u did ("Environment variables HOME, USER, and SHELL are set
         // accordingly"), still without a shell. And -C goes back to the root part's folder: chroot(8) changes the

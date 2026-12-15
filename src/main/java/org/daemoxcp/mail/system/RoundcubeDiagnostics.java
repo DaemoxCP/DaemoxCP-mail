@@ -23,14 +23,6 @@ public final class RoundcubeDiagnostics {
     private RoundcubeDiagnostics() {}
 
     /**
-     * Why the webmail does not answer. Read-only.
-     *
-     * A 403 is not guessed: nginx writes the exact reason in its error log, and the two
-     * possible reasons lead to opposite remedies -- "Permission denied" is a problem of
-     * permissions on the file, "directory index of ... is forbidden" means that nginx finds
-     * no index file to serve. Confusing them means fixing the wrong thing.
-     */
-    /**
      * Queries the webmail ON THE ORIGIN, not through whatever stands in front of it.
      *
      * On 2026-08-31 the final test failed a successful upgrade because it asked port
@@ -341,6 +333,14 @@ public final class RoundcubeDiagnostics {
         }
     }
 
+    /**
+     * Why the webmail does not answer. Read-only.
+     *
+     * A 403 is not guessed: nginx writes the exact reason in its error log, and the two
+     * possible reasons lead to opposite remedies -- "Permission denied" is a problem of
+     * permissions on the file, "directory index of ... is forbidden" means that nginx finds
+     * no index file to serve. Confusing them means fixing the wrong thing.
+     */
     public static JSONObject roundcubeDiagnostics() {
         JSONObject r = new JSONObject();
         JSONArray entries = new JSONArray();

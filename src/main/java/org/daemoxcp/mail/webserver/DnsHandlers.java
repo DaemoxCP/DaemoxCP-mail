@@ -846,13 +846,6 @@ final class DnsHandlers {
     // ============== ADMIN MANAGEMENT API ==============
 
     /**
-     * The periodic report belongs to the SETTINGS, not to the updates: recipient,
-     * sender and frequency are choices, not diagnosis. It had ended up in the Updates
-     * page only because the call plumbing already existed there -- convenient for
-     * whoever writes the code, not for whoever uses it -- and on top of that the email
-     * footer already said to look for it here.
-     */
-    /**
      * Automatic creation on Cloudflare of the records that until now were added by hand.
      * The automation already existed, but only inside the DKIM rotation: same tools, not
      * connected to anything else.

@@ -21,18 +21,6 @@ public final class Fail2banJailSetup {
     private static final String FILTER_D = Fail2banManager.FAIL2BAN_DIR + "/filter.d";
 
     /**
-     * Roundcube has 'log_logins = false' by default -- no login is logged,
-     * so /usr/local/www/roundcube/logs/userlogins does not exist and Fail2ban
-     * refuses to load the "roundcube-auth" jail.
-     *
-     * This method:
-     *  1. Adds the missing logging directives to config.inc.php (idempotent)
-     *  2. Creates the empty userlogins file if it does not exist, owned by the webmail user, 640
-     *
-     * Best-effort: if Roundcube is not installed or the config file is not writable,
-     * the method does not block the install of the jail (fail2ban will report the error anyway).
-     */
-    /**
      * The webmail's login log, made if missing and given mode 640 BY the webmail user. The logs folder is that user's
      * (RoundcubeUser): root, which made the file and then ran chown and chmod on its name, followed a link put there in
      * its place and gave the webmail user the file it pointed to (measured on the VM on 2026-12-14 with a test file:
@@ -196,6 +184,18 @@ public final class Fail2banJailSetup {
         return ".log";
     }
 
+    /**
+     * Roundcube has 'log_logins = false' by default -- no login is logged,
+     * so its userlogins log (getRoundcubeUserloginsPath) does not exist and Fail2ban
+     * refuses to load the "roundcube-auth" jail.
+     *
+     * This method:
+     *  1. Adds the missing logging directives to config.inc.php (idempotent)
+     *  2. Creates the empty userlogins file if it does not exist, owned by the webmail user, 640 (makeLoginLog)
+     *
+     * Best-effort: if Roundcube is not installed or the config file is not writable,
+     * the method does not block the install of the jail (fail2ban will report the error anyway).
+     */
     public void ensureRoundcubeLoggingEnabled() {
         try {
             String installPath = detectRoundcubeInstallPath();

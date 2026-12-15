@@ -641,11 +641,6 @@ public final class UpdateManager {
     }
 
     /**
-     * Starts a package job in its own thread, after taking the turn: one at a time
-     * (see PackageQueue). If the turn belongs to someone else, or there is the list of a job that did not
-     * close, the job does not start and the response says why.
-     */
-    /**
      * A job thread that writes in the language of whoever started it: the I18n ThreadLocal does not
      * pass to new threads by itself, and without this the log of a job would always come out in Italian.
      */
@@ -698,6 +693,11 @@ public final class UpdateManager {
         };
     }
 
+    /**
+     * Starts a package job in its own thread, after taking the turn: one at a time
+     * (see PackageQueue). If the turn belongs to someone else, or there is the list of a job that did not
+     * close, the job does not start and the response says why.
+     */
     static JSONObject startOnTurn(String id, Job j, String description, String threadName, Runnable work) {
         String refusal = PackageQueue.take(id, description);
         if (refusal != null) return new JSONObject().put("success", false).put("error", refusal);
@@ -847,39 +847,6 @@ public final class UpdateManager {
     };
 
     /**
-     * Compares the official defaults with what is really installed.
-     * The "installed" column comes from the system, the "default" one from the official source:
-     * the comparison is the point, because it is the divergence that breaks things.
-     */
-    /**
-     * Which package branch this system is served from.
-     *
-     * It changes how long a fix takes to arrive, and it is the answer to the question "why does
-     * the repository not have the version that closes this vulnerability yet". It is not read from
-     * a file picked by eye: pkg merges /etc/pkg/FreeBSD.conf with any files in
-     * /usr/local/etc/pkg/repos/, and only pkg knows which one won. "pkg -vv" prints the
-     * EFFECTIVE configuration, the one really in use.
-     *
-     * Note on the meaning, from the FreeBSD Handbook: quarterly is cut from HEAD in
-     * January, April, July and October, and still receives security fixes - even
-     * as a version update. What it keeps out are new features, not fixes.
-     */
-    /**
-     * A single report, in text, to copy and paste.
-     *
-     * The data is all already there, but scattered across six tabs: when it has to be sent to someone
-     * one ends up copying pieces by hand, and the pieces that get forgotten are always the ones that
-     * were needed. Here they are together, in the order in which one would ask for them.
-     *
-     * Two deliberate choices:
-     *  - the installed versions and the repository ones are read with only TWO queries
-     *    (pkg query and pkg rquery -U on everything) and joined here: querying pkg 41 times for 41
-     *    packages would take minutes for the same information.
-     *  - NOTHING secret goes in: names, versions, states and warnings. No configuration
-     *    file, no password, no key. A report made to be
-     *    pasted must be pasteable without rereading it line by line.
-     */
-    /**
      * End of support of the FreeBSD releases, from the official security page.
      *
      * A dated snapshot like DEFAULTS, for the same reason: the panel does not go on the internet.
@@ -895,6 +862,7 @@ public final class UpdateManager {
     static final String SUPPORT_SOURCE =
         "server.um.mysqlClientDiagnostics.10";
 
+    /** For how many days a file has not been touched. -1 if it does not exist or cannot be read. */
     static long daysSince(String path) {
         try {
             String m = sh("stat -f %m " + path + " 2>/dev/null", 15).trim();
