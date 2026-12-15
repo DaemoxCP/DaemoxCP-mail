@@ -694,3 +694,43 @@ class.
 when the mail server's name is one) and compares it as text; a null MX (RFC 7505, "0 .") is read as an MX pointing
 elsewhere ("they point to ."); the SPF check never looks at IPv6, although the panel sends over IPv6 when the address
 family says so; and nothing in the suite runs `verifyAllRecords`.
+
+### 4g (15/12): `PackagePlan` by the question each part answers
+
+**The split.** Spec `tools/splits/2026-12-15-package-plan.txt`, JavaSplit's mode members (every member is static),
+run on the VM, two groups. `PackagePlan` goes from 1,105 lines to 748. It keeps the first question of its class
+comment, "if I upgrade X, what changes?": pkg's plan read and asked for on a copy of its database, and the inventory
+of the installed packages; what more than one part uses stays with it (`validVersion`, `isValidName`, `sh`).
+`VulnerabilityFixes` (264 lines) answers the second, whether a vulnerability pkg audit reports has a fixed version:
+`VersionComparator`, `pkgComparison`, `Bound`, `bounds`, `inside`, `insideAny`, `readAudit`, `assessFix`, `emptyIf`,
+`fixes`. `UpgradeOutcome` (137 lines) compares what the real upgrade did with the signed plan: `versionsOnly`,
+`divergences`, `divergenceEntry`, `divergenceInLine`, `verifyOutcome`. The first name chosen, `PlanOutcome`, was
+already a record inside `SignedPlans`: the tool's first run did not compile, and nothing of it was kept.
+
+The tool's check: it compiles; 60 of 60 members where the spec says, with the same text and names; nothing else in
+`PackagePlan` and its parts; the 11 files that use a moved member the same apart from the class in front; the other
+559 the same; no moved member looked for by name on `PackagePlan`.
+
+**By hand, after the tool** (a commit of its own): `PackagePlan`'s class comment says where the second question and
+the outcome went; a comment of `PackageOverview`, one of `AuditReportTest`, PRIVILEGE-SEPARATION.md's table and the
+tests README name the new classes; the "is the fix there?" heading (now the whole of `VulnerabilityFixes`) and an
+empty "helpers" heading left in `PackagePlan` are gone; a line the class name made longer is wrapped.
+
+**The tests.**
+- the whole suite on the VM with the split jar, 255 classes: 241 passed, the 14 not are the usual ones (13 guarded,
+  `ServerAddressesTest` section 7 not tried); SNAPSHOT SAME; the two classes given a check afterwards green again;
+- 6 faults planted in the moved code (a "<=" bound read as "<", a fix by upgrade called not enough, the ranges split
+  on the wrong mark, any removal taken as planned, the lock state read as the version, each problem's CVE names
+  dropped): four red in `PackagePlanTest` or `PlanDivergenceTest`; two went unseen (the removal, the CVE names), so
+  the two checks they showed missing were added (a commit of its own: the CVE names and the link reach the verdict
+  the Packages tab shows; a package the plan upgrades, removed instead, is a divergence), and then both were red;
+- the VM's panel read through `/api/updates` (the packages' state, the overview with the vulnerability verdicts, among
+  them `fix-outside-branch` and `no-fix`, the Dovecot 2.4 and MySQL 8.4 preflights) with the jar before and the
+  split jar: the same answers, byte for byte;
+- the live browser tests `packages-row`, `action-values`, `headings`, `page-names`, `separated-panel` and the 15
+  simulated browser tests: green.
+
+**Found on the way, for the next PR:** every class split out so far still names its old class in its error lines
+(`ErrorText.detail("UpdateManager", e)` in `ConfigJobs`, `"DkimManager"` in `DkimRotation`, `"PackagePlan"` in
+`VulnerabilityFixes`, and more): the name is there to find the line's code from the log, and it points to the wrong
+file.
