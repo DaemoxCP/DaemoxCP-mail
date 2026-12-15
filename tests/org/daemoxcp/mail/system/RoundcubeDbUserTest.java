@@ -5,7 +5,6 @@ import org.daemoxcp.mail.scripts.FullMailServerScript;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;

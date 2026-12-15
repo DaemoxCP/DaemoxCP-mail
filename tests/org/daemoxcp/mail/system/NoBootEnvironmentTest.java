@@ -3,7 +3,6 @@ package org.daemoxcp.mail.system;
 import org.json.JSONObject;
 import org.daemoxcp.mail.i18n.I18n;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;

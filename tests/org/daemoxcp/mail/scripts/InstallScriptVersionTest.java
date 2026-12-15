@@ -5,7 +5,6 @@ import org.daemoxcp.mail.util.Shell;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
 
 /**
  * install_mail_server.sh started BY HAND checks that it belongs to the panel version the service

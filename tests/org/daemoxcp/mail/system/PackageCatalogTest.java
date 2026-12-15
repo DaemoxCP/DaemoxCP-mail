@@ -1,6 +1,5 @@
 package org.daemoxcp.mail.system;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.nio.file.Files;
