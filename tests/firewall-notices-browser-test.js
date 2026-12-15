@@ -3,7 +3,7 @@
 // and each change both refused and accepted. Each answer is said once, and as what it is: a refusal a red notice
 // (role="alert") in the server's words, a success a green one (role="status") or nothing where the page shows it.
 // Until 15/12/2026 most changes only reloaded the page, the automatic sync said "saved" whatever the answer, the sync
-// of every country was a neutral notice, and the apply's failure was a green notice with "✗".
+// of every country was a neutral notice (empty when refused), and the apply's failure said "✗" without the error.
 //
 //   1. The automatic sync refused: one red notice, the server's error; no green "saved". Accepted: one green.
 //   2. An address to the whitelist refused: one red notice, the address still in its field. Accepted: no notice, the

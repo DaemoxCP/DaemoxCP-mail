@@ -606,7 +606,8 @@
                 if (Array.isArray(data.results)) {
                     msg += '\n\n' + data.results.map(r => (r.success ? '✓' : '✗') + ' ' + r.country + ': ' + (r.message || '')).join('\n');
                 }
-                panelSay(data.success === true ? 'success' : 'danger', msg);
+                // The mark at its start makes it a success or a refusal (panelSay)
+                panelSay('info', msg);
                 loadFirewall();
             }, true);
         }
@@ -649,7 +650,8 @@
             fwPost({ action: 'apply' }, (data) => {
                 let msg = data.message || data.error || t('common.errorShort');
                 if (data.backup_path) msg += '\n\n' + t('fw.backup', { path: data.backup_path });
-                panelSay(data.success === true ? 'success' : 'danger', (data.success === true ? '✓ ' : '✗ ') + msg);
+                // The mark at its start makes it a success or a refusal (panelSay)
+                panelSay('info', (data.success === true ? '\u2713 ' : '\u2717 ') + msg);
                 loadFirewall();
             }, true);
         }
