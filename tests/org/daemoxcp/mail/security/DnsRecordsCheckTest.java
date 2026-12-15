@@ -3,7 +3,7 @@ package org.daemoxcp.mail.security;
 import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.system.IpFamily;
-import org.daemoxcp.mail.system.MtaStsSetup;
+import org.daemoxcp.mail.system.MtaStsDns;
 import org.daemoxcp.mail.util.Shell;
 import org.json.JSONObject;
 
@@ -149,7 +149,7 @@ public class DnsRecordsCheckTest {
                 return new Shell.Result(0, a == null ? "" : a + "\n", false, List.of("dig"));
             };
             DnsRecordsCheck.familyInUse = () -> family;
-            DnsRecordsCheck.stsRecord = d -> MtaStsSetup.parseTxt(0, ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n");
+            DnsRecordsCheck.stsRecord = d -> MtaStsDns.parseTxt(0, ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n");
             DnsRecordsCheck.stsPolicy = d -> new JSONObject().put("ok", false);
             // The IPv6 reverse DNS (ReverseDns): the server's IPv6 gives the mail name, and the name gives it back
             ReverseDns.lookup = (type, name) -> "PTR".equals(type) ? mail + "."

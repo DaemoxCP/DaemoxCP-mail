@@ -247,7 +247,7 @@ final class UpdateHandlers {
                                 "/usr/local/etc/ssl/mail/privkey.pem"))
                         .put("filter", org.daemoxcp.mail.system.WebProtection.filter())
                         .put("jail", org.daemoxcp.mail.system.WebProtection.jail());
-                case "mtasts_plan" -> response = org.daemoxcp.mail.system.MtaStsSetup.plan();
+                case "mtasts_plan" -> response = org.daemoxcp.mail.system.MtaStsPlan.plan();
                 case "mtasts_enable" -> {
                     if (!"ENABLE".equals(req.optString("confirm", ""))) {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));

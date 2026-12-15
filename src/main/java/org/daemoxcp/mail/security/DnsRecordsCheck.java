@@ -26,8 +26,8 @@ public final class DnsRecordsCheck {
     static java.util.function.Supplier<org.daemoxcp.mail.system.IpFamily.Family> familyInUse =
             org.daemoxcp.mail.system.IpFamily::effective;
     /** The MTA-STS record's reading and the policy's test, both asked of the network. The tests give stand-ins. */
-    static java.util.function.Function<String, org.daemoxcp.mail.system.MtaStsSetup.TxtReading> stsRecord =
-            org.daemoxcp.mail.system.MtaStsSetup::readTxt;
+    static java.util.function.Function<String, org.daemoxcp.mail.system.MtaStsDns.TxtReading> stsRecord =
+            org.daemoxcp.mail.system.MtaStsDns::readTxt;
     static java.util.function.Function<String, org.json.JSONObject> stsPolicy = org.daemoxcp.mail.system.MtaSts::publicTest;
 
     // ============== DNS Verification ==============
@@ -531,13 +531,13 @@ public final class DnsRecordsCheck {
      * "Not active". It stands on its own so that the tests can check it without DNS and without the
      * real policy.
      */
-    static DnsRecordsGenerator.DnsCheck mtaStsCheck(String domain, org.daemoxcp.mail.system.MtaStsSetup.TxtReading txtSts,
+    static DnsRecordsGenerator.DnsCheck mtaStsCheck(String domain, org.daemoxcp.mail.system.MtaStsDns.TxtReading txtSts,
                                     java.util.function.Function<String, org.json.JSONObject> publicTest) {
         DnsRecordsGenerator.DnsCheck mtaStsCheck = new DnsRecordsGenerator.DnsCheck();
         mtaStsCheck.recordName = "_mta-sts." + domain;
         mtaStsCheck.recordType = "MTA-STS";
         if (!txtSts.values.isEmpty()) mtaStsCheck.currentValue = String.join("  ||  ", txtSts.values);
-        if (txtSts.outcome == org.daemoxcp.mail.system.MtaStsSetup.TxtOutcome.PRESENT) {
+        if (txtSts.outcome == org.daemoxcp.mail.system.MtaStsDns.TxtOutcome.PRESENT) {
             // The record is there: now we go and ASK for the policy. Looking only at the TXT said
             // "done" on domains that publicly declare a protection and then do not
             // serve it. It is a broken promise, and the panel showed it as a positive
@@ -550,10 +550,10 @@ public final class DnsRecordsCheck {
                 mtaStsCheck.passed = false;
                 mtaStsCheck.message = I18n.tr("server.dnsg.stsNotServed", java.util.Map.of("d", String.valueOf(domain), "e", String.valueOf(test.optString("error", I18n.tr("server.dnsg.unreachable")))));
             }
-        } else if (txtSts.outcome == org.daemoxcp.mail.system.MtaStsSetup.TxtOutcome.TOO_MANY) {
+        } else if (txtSts.outcome == org.daemoxcp.mail.system.MtaStsDns.TxtOutcome.TOO_MANY) {
             mtaStsCheck.passed = false;
             mtaStsCheck.message = I18n.tr("server.dnsg.stsMany", java.util.Map.of("n", String.valueOf(txtSts.values.size()), "d", String.valueOf(domain)));
-        } else if (txtSts.outcome == org.daemoxcp.mail.system.MtaStsSetup.TxtOutcome.NOT_ASKED) {
+        } else if (txtSts.outcome == org.daemoxcp.mail.system.MtaStsDns.TxtOutcome.NOT_ASKED) {
             // "not active" is NOT written for a question left without an answer: they are two different
             // faults and send you looking in opposite places (as for autoconfig, in verifyAllRecords).
             mtaStsCheck.passed = false;

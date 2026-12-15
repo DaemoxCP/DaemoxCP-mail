@@ -1,0 +1,15 @@
+# CLASS-SPLIT.md stage 4h: MtaStsSetup by what each part does, with tools/JavaSplit.java in mode members.
+# MtaStsSetup keeps the sequence that turns MTA-STS on (run, its steps' outcomes, the wait for a new record to be
+# seen) and what both the sequence and the page's plan read (the domains, the names to cover, the certificate).
+# Run: java tools/JavaSplit.java split <jar without org/daemoxcp> <this file>
+class   org.daemoxcp.mail.system.MtaStsSetup
+mode    members
+stage   4h
+
+group   org.daemoxcp.mail.system.MtaStsDns NameState NameReview reviewCname resolves TxtOutcome TxtReading found unknown readTxt fromDig parseTxt
+doc     What the public DNS says about a domain's MTA-STS names: the mta-sts CNAME of each domain reviewed (right, to
+doc     fix, absent, not readable) and the _mta-sts TXT record read and counted.
+
+group   org.daemoxcp.mail.system.MtaStsPlan Step step plan TxtReview testAndTxtSteps
+doc     Where the setup stands, as the page shows it before the button is pressed: each step done, to do or uncertain,
+doc     and what is missing.
