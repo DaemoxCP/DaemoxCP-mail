@@ -26,7 +26,6 @@ final class Fail2banHealthHandlers {
         this.server = server;
     }
 
-
     /**
      * The fail2ban package is named by ORIGIN, not by name.
      *
