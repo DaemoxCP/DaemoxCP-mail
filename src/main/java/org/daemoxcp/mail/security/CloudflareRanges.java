@@ -437,7 +437,8 @@ public final class CloudflareRanges {
                     if (due(readState(), Instant.now(), EVERY)) check(URL_V4, URL_V6, Instant.now());
                     // The panel's name may have started or stopped going through Cloudflare's proxy.
                     PfPolicy.follow();
-                } catch (RuntimeException e) {
+                } catch (Throwable e) {
+                    // What leaves a periodic task stops all its later runs, without a word (ScheduledExecutorService): an Error too
                     LOGGER.warning("[CloudflareRanges] check failed: " + e.getClass().getSimpleName());
                 }
             }, 600, 3600, TimeUnit.SECONDS);

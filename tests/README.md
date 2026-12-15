@@ -742,6 +742,13 @@ aside, and a person takes them (`acceptPending`), never a broken answer; the web
 read the state, and again when the copy changes; the "name through Cloudflare" decision, with "not known" when the
 name cannot be resolved. Usage: `java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.CloudflareRangesTest`.
 
+**PeriodicTasksTest** — Every periodic task of the panel (`scheduleAtFixedRate`, `scheduleWithFixedDelay`) catches
+`Throwable` around its work: what leaves such a task stops all its later runs, without a word. Until 15/12/2026 five
+caught only `Exception` or `RuntimeException` (Cloudflare's address lists, the ACME renewals, the sending limits' save,
+the release check, the firewall's country lists), so an `Error` stopped them until the next restart. The tasks are found
+in the sources (a lambda's body, or the method a method reference names, comments and strings left out), so a new one
+is checked too. On main it named exactly those five. Runs anywhere.
+
 **PfPolicyTest**, part 7 — the panel's port only from Cloudflare: the table from the file the panel keeps up to date,
 declared before the rule; the port out of the list open to everyone and in a rule of its own from the table, with the
 services' family (IPv6 only, then IPv4 only); back to everyone, the file of before; someone else's table leaves the

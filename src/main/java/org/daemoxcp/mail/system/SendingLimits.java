@@ -450,8 +450,13 @@ public final class SendingLimits {
     }
 
     static void save() {
-        save(COUNTER, STATE);
-        save(REFUSED, REFUSALS);
+        try {
+            save(COUNTER, STATE);
+            save(REFUSED, REFUSALS);
+        } catch (Throwable e) {
+            // What leaves a periodic task stops all its later runs, without a word (ScheduledExecutorService): an Error too
+            LOGGER.warning("[SendingLimits] cannot save: " + e);
+        }
     }
 
     private static void save(Counter counter, Path file) {
