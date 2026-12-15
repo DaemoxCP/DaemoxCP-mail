@@ -409,56 +409,43 @@ public class DkimManager {
             }
             r.expectedPublicKey = d.dkimPublicKey;
 
-            // Query public DNS servers
-            String[] resolvers = { "@1.1.1.1", "@8.8.8.8" };
-            String lastRaw = "";
-            String foundPublicKey = null;
-            String resolverUsed = null;
-            for (String resolver : resolvers) {
-                // TODO: migrate to Shell.run when touched
-                ProcessBuilder pb = new ProcessBuilder("dig", resolver, "+short", "+time=5", "+tries=2", "TXT", r.dnsRecordName);
-                org.daemoxcp.mail.util.Shell.applyPath(pb);
-                Process proc = pb.start();
-                StringBuilder out = new StringBuilder();
-                try (BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
-                    String line;
-                    while ((line = br.readLine()) != null) out.append(line).append('\n');
+            // The public resolvers, one after the other: the key is published if one of them answers it (the other
+            // may still hold an old answer in its cache). Until 15/12/2026 the first p= in the first answer decided,
+            // also when the name held two records (the old key first: "does not match"), and a resolver that could
+            // not be asked read as "no record".
+            String expected = d.dkimPublicKey.replaceAll("\\s", "");
+            boolean asked = false;
+            String other = null, resolverUsed = null, lastRaw = "";
+            for (String resolver : PUBLIC_RESOLVERS) {
+                java.util.List<String> values = publicTxt(resolver, r.dnsRecordName);
+                if (values == null) continue;
+                asked = true;
+                if (!values.isEmpty()) lastRaw = String.join("\n", values);
+                for (String v : values) {
+                    String k = dkimKey(v);
+                    if (k == null) continue;
+                    if (k.equals(expected)) resolverUsed = resolver;
+                    else if (other == null) other = k;
                 }
-                proc.waitFor();
-                String raw = out.toString().trim();
-                if (!raw.isEmpty()) lastRaw = raw;
-                String normalized = raw.replace("\"", "").replace(" ", "").replace("\n", "");
-                // Extract p=... up to the end of the string or ;
-                int idx = normalized.indexOf("p=");
-                if (idx >= 0) {
-                    String pVal = normalized.substring(idx + 2);
-                    int semi = pVal.indexOf(';');
-                    if (semi >= 0) pVal = pVal.substring(0, semi);
-                    foundPublicKey = pVal;
-                    resolverUsed = resolver;
-                    break;
-                }
+                if (resolverUsed != null) break;
             }
-
             r.rawDigOutput = lastRaw;
-            r.actualPublicKey = foundPublicKey;
 
-            if (foundPublicKey == null) {
-                r.success = true;
-                r.match = false;
-                r.message = I18n.tr("server.dkimm.txtNotFound", java.util.Map.of("n", String.valueOf(r.dnsRecordName)));
-                logEvent(d, "key_verified", d.dkimSelector, null, false, r.message);
+            if (!asked) {
+                // Not knowing is not "missing": nothing goes in the history, the summary counts it as uncertain
+                r.success = false;
+                r.message = I18n.tr("server.dkimm.dnsUnreachable");
                 return r;
             }
-
-            // Comparison
-            String expected = r.expectedPublicKey.replaceAll("\\s+", "");
-            String actual = foundPublicKey.replaceAll("\\s+", "");
-            r.match = expected.equals(actual);
             r.success = true;
+            r.match = resolverUsed != null;
             if (r.match) {
-                r.message = I18n.tr("server.dkimm.keyMatches", java.util.Map.of("r", String.valueOf(resolverUsed)));
+                r.actualPublicKey = expected;
+                r.message = I18n.tr("server.dkimm.keyMatches", java.util.Map.of("r", resolverUsed));
+            } else if (other == null) {
+                r.message = I18n.tr("server.dkimm.txtNotFound", java.util.Map.of("n", String.valueOf(r.dnsRecordName)));
             } else {
+                r.actualPublicKey = other;
                 r.message = I18n.tr("server.dkimm.keyMismatch");
             }
             logEvent(d, "key_verified", d.dkimSelector, null, r.match, r.message);
@@ -936,36 +923,27 @@ public class DkimManager {
 
             String recordName = d.dkimPendingSelector + "._domainkey." + d.domain;
 
-            // Query 1.1.1.1 first (Cloudflare authoritative via public resolver) and then 8.8.8.8 as fallback.
-            // This reduces false negatives during propagation: if at least one of the two answers
-            // with the expected key, we consider the record propagated.
-            String[] resolvers = { "@1.1.1.1", "@8.8.8.8" };
+            // 1.1.1.1 first, then 8.8.8.8: if one of them answers the pending key, the record has propagated.
+            // Until 15/12/2026 the key had only to be CONTAINED in the answer (a longer key passed too), and dig ran
+            // with no time limit; a resolver that could not be asked read as "not found yet".
+            String expected = d.dkimPendingPublicKey.replaceAll("\\s", "");
             String lastRaw = "";
-            boolean found = false;
-            for (String resolver : resolvers) {
-                // TODO: migrate to Shell.run when touched
-                ProcessBuilder pb = new ProcessBuilder("dig", resolver, "+short", "+time=5", "+tries=2", "TXT", recordName);
-                org.daemoxcp.mail.util.Shell.applyPath(pb);
-                pb.redirectErrorStream(false);
-                Process proc = pb.start();
-                StringBuilder out = new StringBuilder();
-                try (BufferedReader r = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
-                    String line;
-                    while ((line = r.readLine()) != null) {
-                        out.append(line).append('\n');
-                    }
+            boolean found = false, asked = false, anyKey = false;
+            for (String resolver : PUBLIC_RESOLVERS) {
+                java.util.List<String> values = publicTxt(resolver, recordName);
+                if (values == null) continue;
+                asked = true;
+                if (!values.isEmpty()) lastRaw = String.join("\n", values);
+                for (String v : values) {
+                    String k = dkimKey(v);
+                    if (k == null) continue;
+                    anyKey = true;
+                    if (k.equals(expected)) found = true;
                 }
-                proc.waitFor();
-                String raw = out.toString().trim();
-                if (!raw.isEmpty()) lastRaw = raw;
-
-                // Strip quotes and concatenations (dig returns TXT strings in separate "...")
-                String normalized = raw.replace("\"", "").replace(" ", "").replace("\n", "");
-                String expectedTail = "p=" + d.dkimPendingPublicKey.replace(" ", "");
-                if (normalized.contains("v=DKIM1") && normalized.contains(expectedTail)) {
-                    found = true;
-                    break;
-                }
+                if (found) break;
+            }
+            if (!asked) {
+                return new PropagationCheckResult(false, false, I18n.tr("server.dkimm.dnsUnreachable"), null);
             }
 
             if (found) {
@@ -979,10 +957,7 @@ public class DkimManager {
                     I18n.tr("server.dkimm.propagated"), lastRaw);
             } else {
                 return new PropagationCheckResult(true, false,
-                    lastRaw.isEmpty()
-                        ? I18n.tr("server.dkimm.notYetFound")
-                        : I18n.tr("server.dkimm.foundMismatch"),
-                    lastRaw);
+                    anyKey ? I18n.tr("server.dkimm.foundMismatch") : I18n.tr("server.dkimm.notYetFound"), lastRaw);
             }
         } catch (Exception e) {
             return new PropagationCheckResult(false, false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", e))), null);
@@ -1272,12 +1247,28 @@ public class DkimManager {
         String name = selector + "._domainkey." + domain;
         org.daemoxcp.mail.util.Shell.Result r = dig.apply(new String[] {"dig", "+short", "+time=5", "+tries=2", "TXT", name});
         if (r == null || !r.success()) return null;
-        String key = "p=" + publicKey.replaceAll("\\s", "");
-        for (String value : DnsRules.recordTxt(r.output())) {
-            for (String tag : value.replaceAll("\\s", "").split(";"))
-                if (tag.equals(key)) return true;
-        }
+        String key = publicKey.replaceAll("\\s", "");
+        for (String value : DnsRules.recordTxt(r.output()))
+            if (key.equals(dkimKey(value))) return true;
         return false;
+    }
+
+    /** The public resolvers the rotation asks, in this order: away from the server's own cache. */
+    static final String[] PUBLIC_RESOLVERS = { "@1.1.1.1", "@8.8.8.8" };
+
+    /** The TXT values on a name as a public resolver answers them, or null if it could not be asked. */
+    private java.util.List<String> publicTxt(String resolver, String name) {
+        org.daemoxcp.mail.util.Shell.Result r = dig.apply(new String[] {"dig", resolver, "+short", "+time=5", "+tries=2", "TXT", name});
+        if (r == null || !r.success()) return null;
+        return DnsRules.recordTxt(r.output());
+    }
+
+    /** The key (the p= tag, without spaces) of a DKIM record's value, or null if it has none. */
+    static String dkimKey(String value) {
+        if (value == null) return null;
+        for (String tag : value.replaceAll("\\s", "").split(";"))
+            if (tag.startsWith("p=")) return tag.substring(2);
+        return null;
     }
 
     // ============== Result Classes ==============

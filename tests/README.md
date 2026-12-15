@@ -1324,6 +1324,19 @@ failed or ran out of time or there is no key; dig runs with `+time`, `+tries` an
 false in time. The card's part needs `-Dmysql.port`. Planted (any DKIM record taken, a long time limit, a failure read
 as false, dig without `+time`, the previous key not carried, a blank key asked, the `verify` action back): each red.
 
+**DkimPublicDnsTest** — The two rotation checks that ask the public resolvers (1.1.1.1, then 8.8.8.8): the active
+key in DNS (`DkimManager.verifyActiveKeyInDns`, also behind the all-domains summary) and the pending key propagated
+(`checkPropagation`, also run by the schedule), with a fake dig per resolver and the test MySQL. Until 15/12/2026 they
+ran dig themselves with no time limit; the active check took the first `p=` of the first answer (two records on the
+name, the old key first: "does not match"; a resolver with an old cached answer decided even when the other answered
+right); the propagation check wanted the key only contained in the answer (a longer key passed); and a resolver that
+could not be asked read as "no record", and went in the history. Now one dig (`DkimManager.dig`, with a limit, `+time`
+and `+tries`), the key compared exactly, any resolver that answers it is enough, and when neither can be asked the
+check says it is not known: nothing in the history, the summary counts the domain as uncertain. Needs `-Dmysql.port`.
+On main 14 failed (it ran its own dig, to the real resolvers); planted (the first resolver deciding, the first key
+deciding, a prefix taken for the key, not known read as missing in either check, a failed dig read, dig without
+`+time`, the mismatch unsaid, not known in the history): each red.
+
 **DkimFallbackTest** — Rspamd signs only the domains that have their own DKIM key (`DkimFallback`): `try_fallback = false`
 in `local.d/dkim_signing.conf`. On the real server root's nightly reports (the machine's own name, not a mail domain)
 made Rspamd log «cannot load dkim key /var/db/rspamd/dkim/…» every night; on the VM installed from the README the file

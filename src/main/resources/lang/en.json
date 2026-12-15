@@ -2731,6 +2731,7 @@
   "server.dkimm.domainsUnreadable": "I cannot read the list of domains: {m}",
   "server.dkimm.error": "Error: {m}",
   "server.dkimm.errorLower": "error: {m}",
+  "server.dkimm.dnsUnreachable": "The public DNS resolvers (1.1.1.1, 8.8.8.8) could not be asked from this server: nothing is known about the record yet. Try again in a few minutes.",
   "server.dkimm.foundMismatch": "Record found but it does not match the pending key — check the TXT value",
   "server.dkimm.genCfError": "Key generated, but Cloudflare error ('{a}'): {e}. Publish the TXT record by hand.",
   "server.dkimm.genCfException": "Key generated, but Cloudflare error: {e}. Publish the TXT record by hand.",
