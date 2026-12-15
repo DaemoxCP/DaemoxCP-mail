@@ -297,6 +297,14 @@ public class PackagePlanTest {
         v = VulnerabilityFixes.assessFix("8.15.0", "", curl, CMP);
         real("curl: catalog without the package, fix from 8.17.0",
             "fix-outside-branch".equals(v.getString("verdict")) && "8.17.0".equals(v.getString("firstFixed")));
+        // The Packages tab shows each problem's CVE names as the text of its link: nothing checked that they got there
+        // until 15/12/2026, when a fault planted in readAudit (the CVEs dropped) went unseen.
+        real("audit: each problem keeps its CVE names and its link",
+            curl.getJSONObject(1).getJSONArray("cve").toList().equals(List.of("CVE-2026-2"))
+            && "u2".equals(curl.getJSONObject(1).getString("url")));
+        real("  and the verdict carries them to the page",
+            v.getJSONArray("issues").getJSONObject(1).getJSONArray("cve").toList().equals(List.of("CVE-2026-2"))
+            && "u2".equals(v.getJSONArray("issues").getJSONObject(1).getString("url")));
 
         v = VulnerabilityFixes.assessFix("2.1", "2.1", issues(">= 0"), CMP);
         real("without an upper bound: no fix", "no-fix".equals(v.getString("verdict")));

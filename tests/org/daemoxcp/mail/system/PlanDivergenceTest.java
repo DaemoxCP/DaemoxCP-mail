@@ -88,6 +88,16 @@ public class PlanDivergenceTest {
                  UpgradeOutcome.versionsOnly(PackagePlan.installed("")),
                  plan(change("remove", "lmdb", "1.0.2,1", ""))).isEmpty());
 
+        // ===== 5b. A package the plan upgrades, removed instead =====
+        // The plan names it, so this is not "outside the plan": the kind of change decides. Nothing checked it until
+        // 15/12/2026, when a fault planted there (any removal taken as planned) went unseen.
+        JSONArray gone = UpgradeOutcome.divergences(
+                UpgradeOutcome.versionsOnly(PackagePlan.installed("nginx\t1.30.5_1,3\t1\n")),
+                UpgradeOutcome.versionsOnly(PackagePlan.installed("")),
+                plan(change("upgrade", "nginx", "1.30.5_1,3", "1.30.6,3")));
+        check("a package the plan upgrades, removed instead, is seen",
+             gone.length() == 1 && "removed".equals(field(gone, "happened")) && "nginx".equals(field(gone, "name")));
+
         // ===== 6. A reinstallation leaves no trace in the inventory =====
         // Same version before and after: it cannot be seen from here, and it MUST not be. That the
         // reinstallation happened is checked by verifyOutcome, which compares the plan's versions.
