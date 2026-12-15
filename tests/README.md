@@ -584,6 +584,14 @@ restart and start, each failed and done: a failure one red notice (role="alert")
 command's output, a success one green notice (role="status"). On the page before it fails (6 checks): every answer was a
 green notice, with "❌" in front of a failure, a mark panelSay does not read.
 
+`refused-answers-browser-test.js` (Playwright, simulated server): a refused answer said as one on the pages that draw
+what comes back (`panelRefused`, panel-reboot.js): the DNS check of a domain; "fix everything" of Fail2ban, Unbound and
+ClamAV; the mail hostname, the webmail's name and the webmail's certificate, each in its window. A refusal is one red
+notice (role="alert") with the server's words, inside the window where there is one, and nothing empty drawn: the
+results and reports stay hidden, a window goes back to its form with what was written; an answer with steps draws them
+and says nothing more. On the pages before it fails (15 checks): each showed an empty result and said nothing, and the
+DNS check stopped on a script error.
+
 `fail2ban-browser-test.js` (Playwright, VM): the Security page's Fail2ban, its API called from the signed-in page (the
 page's fetch, with its CSRF token and its recent confirmation, given with a console code), each answer compared with
 `fail2ban-client` and pf on the machine. Every active jail's live state; a jail's settings changed and put back, the
