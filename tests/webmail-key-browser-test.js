@@ -10,7 +10,7 @@
 //   3. "Save" with the certificate as it is and the key field empty: the panel keeps the key in place. nginx's key for
 //      the webmail is then a copy of it (the same hash), the webmail answers with the same certificate, and the key in
 //      place is never written by the page.
-//   4. A key with no certificate is refused by the page, as before.
+//   4. A key with no certificate is refused by the page, as before; the warning inside the window (since 15/12/2026).
 //   5. Home's DNS table has the line for the webmail's name (built from the same answer; it never came until
 //      14/12/2026, and the Settings card's steps did not show either: both used a function no page of theirs defines).
 //   At the end the webmail goes back exactly as it was, whatever it had: nginx's files copied before the test put back
@@ -126,8 +126,11 @@ function served(port, name) {
         await page.fill('#rcSslCertInput', '');
         await page.fill('#rcSslKeyInput', '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----');
         await page.click('[data-on-click="executeRcSslChange()"]');
-        const refused = await page.waitForSelector('#panelNotices .alert-warning', { timeout: 10000 }).then(() => true, () => false);
-        check('refused by the page, nothing sent', refused && JSON.parse(await state()).nginx_ssl_key === OWN + '/privkey.pem');
+        // The window stays open: its warning is inside it (panelNoticeBox), not at the top of the page under its backdrop
+        const refused = await page.waitForSelector('#changeRcDomainModal .panel-dialog-notices .alert-warning', { timeout: 10000 })
+            .then(() => true, () => false);
+        check('refused by the page, the warning inside the window, nothing sent',
+            refused && JSON.parse(await state()).nginx_ssl_key === OWN + '/privkey.pem');
 
         console.log('\n== 5. Home\'s line for the webmail\'s name ==');
         // Home asks the same answer to add the webmail's name to its DNS table. Until 14/12/2026 the line was built with
