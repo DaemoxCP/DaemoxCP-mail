@@ -10,16 +10,16 @@ import java.util.List;
  */
 public class MtaStsOldLogicTest {
     public static void main(String[] a) {
-        List<MtaStsSetup.NameReview> cases = List.of(
-            new MtaStsSetup.NameReview("domain-d.test", MtaStsSetup.NameState.ABSENT,
+        List<MtaStsDns.NameReview> cases = List.of(
+            new MtaStsDns.NameReview("domain-d.test", MtaStsDns.NameState.ABSENT,
                 "there is no record with this name in the zone", true),
-            new MtaStsSetup.NameReview("x.it", MtaStsSetup.NameState.TO_FIX,
+            new MtaStsDns.NameReview("x.it", MtaStsDns.NameState.TO_FIX,
                 "points to \"other.host\" instead of \"mail.domain-b.test\"; goes through Cloudflare", true));
 
         List<String> absent = new ArrayList<>(), crooked = new ArrayList<>(),
                      proxied = new ArrayList<>(), blind = new ArrayList<>(),
                      propagating = new ArrayList<>();
-        for (MtaStsSetup.NameReview e : cases) {
+        for (MtaStsDns.NameReview e : cases) {
             switch (e.state) {
                 case ABSENT -> absent.add(e.domain + " (" + e.reason + ")");
                 case BLIND -> blind.add(e.domain + " (" + e.reason + ")");

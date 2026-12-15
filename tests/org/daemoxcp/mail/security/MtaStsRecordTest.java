@@ -215,25 +215,25 @@ public class MtaStsRecordTest {
         java.util.function.Function<String, JSONObject> silent =
                 d -> new JSONObject().put("ok", false).put("error", "526 (fake).");
         DnsRecordsGenerator.DnsCheck c = DnsRecordsCheck.mtaStsCheck("domain-d.test",
-                org.daemoxcp.mail.system.MtaStsSetup.parseTxt(0, head + rightLine), answers);
+                org.daemoxcp.mail.system.MtaStsDns.parseTxt(0, head + rightLine), answers);
         require("one record and the policy answering: green (" + c.message + ")", c.passed);
         c = DnsRecordsCheck.mtaStsCheck("domain-d.test",
-                org.daemoxcp.mail.system.MtaStsSetup.parseTxt(0, head + rightLine + oldLine), answers);
+                org.daemoxcp.mail.system.MtaStsDns.parseTxt(0, head + rightLine + oldLine), answers);
         require("two records, even with the policy answering: NOT green", !c.passed);
         require("the message says why: " + c.message, c.message.contains("RFC 8461") && c.message.contains("2 v=STSv1 records"));
         require("and it shows both records: " + c.currentValue,
                 c.currentValue.contains(RIGHT) && c.currentValue.contains(OLD));
         require("it is not grey (informational): it is a fault", !c.informational);
         c = DnsRecordsCheck.mtaStsCheck("domain-d.test",
-                org.daemoxcp.mail.system.MtaStsSetup.parseTxt(0, head + rightLine), silent);
+                org.daemoxcp.mail.system.MtaStsDns.parseTxt(0, head + rightLine), silent);
         require("one record and the policy not answering: red (" + c.message.substring(0, 40) + "...)", !c.passed);
         c = DnsRecordsCheck.mtaStsCheck("domain-d.test",
-                org.daemoxcp.mail.system.MtaStsSetup.parseTxt(0,
+                org.daemoxcp.mail.system.MtaStsDns.parseTxt(0,
                         ";; ->>HEADER<<- opcode: QUERY, status: SERVFAIL, id: 37005\n"), answers);
         require("a SERVFAIL: not \"Not active\", but the real reason (" + c.message + ")",
                 !c.passed && !c.informational && c.message.contains("SERVFAIL"));
         c = DnsRecordsCheck.mtaStsCheck("domain-d.test",
-                org.daemoxcp.mail.system.MtaStsSetup.parseTxt(0,
+                org.daemoxcp.mail.system.MtaStsDns.parseTxt(0,
                         ";; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 2902\n"), answers);
         require("no record: grey, \"Not active\"", !c.passed && c.informational && c.message.startsWith("Not active"));
 

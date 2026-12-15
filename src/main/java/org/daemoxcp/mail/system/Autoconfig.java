@@ -202,7 +202,7 @@ public class Autoconfig {
                 JSONObject j = new JSONObject().put("domain", d.domain).put("name", name);
                 // The same readings as MTA-STS's: until 15/12/2026 this class had its own two, without a time limit, and
                 // its "resolves" read a DNS that did not answer as a name that resolves
-                j.put("dns", MtaStsSetup.resolves(name));
+                j.put("dns", MtaStsDns.resolves(name));
                 j.put("certificate", MtaStsSetup.certificateCovers(name));
                 // The test that counts: we ASK for the file the way Thunderbird would ask for it.
                 // Reading the nginx configuration says what should happen; this test
