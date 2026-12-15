@@ -107,7 +107,7 @@ public final class Fail2banJailSetup {
                         + (rs.success() ? "" : " " + I18n.tr("server.f2bm.cmdReported", java.util.Map.of("o", String.valueOf(rs.output().trim()))));
                 }
             } catch (Exception e) {
-                restartOutcome = " " + I18n.tr("server.f2bm.cannotVerifyPf", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
+                restartOutcome = " " + I18n.tr("server.f2bm.cannotVerifyPf", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banJailSetup", e)));
             }
 
             result.success = true;
@@ -116,7 +116,7 @@ public final class Fail2banJailSetup {
 
         } catch (Exception e) {
             result.success = false;
-            result.error = I18n.tr("server.f2bm.installFailed", java.util.Map.of("e", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
+            result.error = I18n.tr("server.f2bm.installFailed", java.util.Map.of("e", org.daemoxcp.mail.util.ErrorText.detail("Fail2banJailSetup", e)));
         }
 
         return result;

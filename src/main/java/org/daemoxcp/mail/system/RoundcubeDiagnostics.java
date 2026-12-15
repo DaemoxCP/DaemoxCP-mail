@@ -103,7 +103,7 @@ public final class RoundcubeDiagnostics {
             String out = UpdateManager.sh("curl -sk -m 20 " + res + "'" + u + "' 2>&1 | head -c 1200", 60);
             return new JSONObject().put("ok", true).put("url", u).put("output", out.trim());
         } catch (Exception e) {
-            return new JSONObject().put("ok", false).put("error", org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e));
+            return new JSONObject().put("ok", false).put("error", org.daemoxcp.mail.util.ErrorText.detail("RoundcubeDiagnostics", e));
         } finally {
             // The probe disappears in any case: no PHP file must remain in the web root.
             UpdateManager.ok("rm -f " + file, 20);

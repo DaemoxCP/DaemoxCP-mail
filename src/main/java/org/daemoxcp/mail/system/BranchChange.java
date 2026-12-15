@@ -69,7 +69,7 @@ public final class BranchChange {
                     j.status = "error";
                 }
             } catch (RuntimeException e) {
-                j.errorMessage = I18n.tr("server.um.startBranchChange.3", java.util.Map.of("message", org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e)));
+                j.errorMessage = I18n.tr("server.um.startBranchChange.3", java.util.Map.of("message", org.daemoxcp.mail.util.ErrorText.detail("BranchChange", e)));
                 j.status = "error";
             } finally {
                 j.finish();

@@ -44,7 +44,7 @@ public final class ConfigJobs {
                     j.errorMessage = outcome.optString("error", I18n.tr("server.um.x.seqInterrupted"));
             } catch (Exception e) {
                 j.status = "error";
-                j.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+                j.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("ConfigJobs", e);
                 j.write(I18n.tr("server.um.startMtaStsActivation.1", java.util.Map.of("message", String.valueOf(e.getMessage()))));
             } finally {
                 j.finish();
@@ -87,7 +87,7 @@ public final class ConfigJobs {
                             "tot", String.valueOf(outcome.optInt("total", 0))));
             } catch (Exception e) {
                 j.status = "error";
-                j.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+                j.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("ConfigJobs", e);
                 j.write(I18n.tr("server.um.startMtaStsActivation.1", java.util.Map.of("message", String.valueOf(e.getMessage()))));
             } finally {
                 j.finish();
@@ -215,7 +215,7 @@ public final class ConfigJobs {
             }
         } catch (Exception e) {
             job.status = "error";
-            job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+            job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("ConfigJobs", e);
             job.write(I18n.tr("server.um.startMtaStsActivation.1", java.util.Map.of("message", String.valueOf(e.getMessage()))));
         } finally {
             if (script != null) try { java.nio.file.Files.deleteIfExists(script); } catch (Exception ignored) {}

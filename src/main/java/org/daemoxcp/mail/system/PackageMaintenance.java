@@ -547,7 +547,7 @@ public final class PackageMaintenance {
             job.status = problems.isEmpty() ? "completed" : "error";
             job.errorMessage = String.join(" ", problems);
         } catch (Exception e) {
-            job.status = "error"; job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+            job.status = "error"; job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("PackageMaintenance", e);
             job.write(I18n.tr("server.um.startMtaStsActivation.1", java.util.Map.of("message", String.valueOf(e.getMessage()))));
         }
     }
@@ -792,7 +792,7 @@ public final class PackageMaintenance {
             PkgMessages.writeActionMessages(job, captured.toString());
 
         } catch (Exception e) {
-            job.status = "error"; job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+            job.status = "error"; job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("PackageMaintenance", e);
             job.write(I18n.tr("server.um.startMtaStsActivation.1", java.util.Map.of("message", String.valueOf(e.getMessage()))));
         } finally {
             // The re-lock ALWAYS happens, whatever went wrong above.

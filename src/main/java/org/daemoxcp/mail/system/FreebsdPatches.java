@@ -99,7 +99,7 @@ public final class FreebsdPatches {
                 j.write(I18n.tr("server.um.startSystemUpdateSearch.11", java.util.Map.of("p", String.valueOf(((System.currentTimeMillis() - start) / 1000)))));
                 j.status = "completed";
             } catch (Exception e) {
-                j.status = "error"; j.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+                j.status = "error"; j.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("FreebsdPatches", e);
                 j.write(I18n.tr("server.um.startMtaStsActivation.1", java.util.Map.of("message", String.valueOf(e.getMessage()))));
             } finally { j.finish(); }
         }, "os-fetch");
@@ -228,7 +228,7 @@ public final class FreebsdPatches {
             j.status = "completed";
         } catch (Exception e) {
             j.status = "error";
-            j.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+            j.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("FreebsdPatches", e);
             j.write(I18n.tr("server.um.startMtaStsActivation.1", Map.of("message", String.valueOf(e.getMessage()))));
         }
     }
@@ -286,7 +286,7 @@ public final class FreebsdPatches {
             j.status = "completed";
         } catch (Exception e) {
             j.status = "error";
-            j.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+            j.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("FreebsdPatches", e);
             j.write(I18n.tr("server.um.startMtaStsActivation.1", Map.of("message", String.valueOf(e.getMessage()))));
         } finally {
             j.finish();

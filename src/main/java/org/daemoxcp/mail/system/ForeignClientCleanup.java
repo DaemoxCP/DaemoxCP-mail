@@ -113,7 +113,7 @@ public final class ForeignClientCleanup {
                 }
             } catch (Exception e) {
                 j.status = "error";
-                j.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+                j.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("ForeignClientCleanup", e);
                 j.write(I18n.tr("server.um.startMtaStsActivation.1", java.util.Map.of("message", String.valueOf(e.getMessage()))));
             } finally {
                 if (unlocked) {

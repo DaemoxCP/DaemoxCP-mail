@@ -94,7 +94,7 @@ public final class Fail2banLogChecks {
                 : I18n.tr("server.f2bm.filterNoMatch", java.util.Map.of("n", String.valueOf(c.logLines2)));
             return c;
         } catch (Exception e) {
-            c.message = I18n.tr("server.f2bm.checkError", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
+            c.message = I18n.tr("server.f2bm.checkError", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banLogChecks", e)));
             return c;
         }
     }

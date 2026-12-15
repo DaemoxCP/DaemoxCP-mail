@@ -195,7 +195,7 @@ public final class Fail2banPfCheck {
                 j.banCommands.add(cmd.replace("\n", " "));
             }
         } catch (Exception e) {
-            j.actionsOutput = I18n.tr("server.f2bm.actionsError", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
+            j.actionsOutput = I18n.tr("server.f2bm.actionsError", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banPfCheck", e)));
         }
     }
 
@@ -229,7 +229,7 @@ public final class Fail2banPfCheck {
             }
             t.read = true;
         } catch (Exception e) {
-            t.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e);
+            t.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banPfCheck", e);
         }
         return t;
     }

@@ -72,7 +72,7 @@ public final class Fail2banLiveState {
             parseStatusFields(s);
             s.success = true;
         } catch (Exception e) {
-            s.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e);
+            s.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banLiveState", e);
         }
         return s;
     }
@@ -86,7 +86,7 @@ public final class Fail2banLiveState {
             // Example: get <jail> ignoreip can return "127.0.0.1/8\n::1"
             return trimmed;
         } catch (Exception e) {
-            return "(" + I18n.tr("server.f2bm.errorLower", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e))) + ")";
+            return "(" + I18n.tr("server.f2bm.errorLower", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banLiveState", e))) + ")";
         }
     }
 

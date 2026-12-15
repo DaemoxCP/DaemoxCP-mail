@@ -180,7 +180,7 @@ public final class ReportSender {
                             + ": " + (its.hasDkim ? I18n.tr("server.rp.realSender") : I18n.tr("server.rp.realSenderUnsigned") + unsigned));
         } catch (Exception e) {
             return new JSONObject().put("success", false)
-                    .put("error", I18n.tr("server.rp.readFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e))));
+                    .put("error", I18n.tr("server.rp.readFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("ReportSender", e))));
         }
     }
 
@@ -234,7 +234,7 @@ public final class ReportSender {
             return r.put("success", true).put("alreadyExisted", false).put("id", id)
                     .put("note", I18n.tr("server.rp.created"));
         } catch (Exception e) {
-            return r.put("success", false).put("error", I18n.tr("server.rp.createError", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e))));
+            return r.put("success", false).put("error", I18n.tr("server.rp.createError", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("ReportSender", e))));
         }
     }
 }

@@ -62,7 +62,7 @@ final class ReportWarnings {
         } catch (Exception e) {
             outside.add(new JSONObject().put("urgency", 3)
                     .put("title", I18n.tr("mail.report.title.watchIncomplete"))
-                    .put("what", I18n.tr("server.rp.survFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e))))
+                    .put("what", I18n.tr("server.rp.survFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("ReportWarnings", e))))
                     .put("where", I18n.tr("server.rp.whereSurveillance")));
         }
         outside.addAll(opensslWarnings());
@@ -109,7 +109,7 @@ final class ReportWarnings {
                     .put("expiresOn", i.expiresAt == null ? "?"
                             : PanelMail.longDate(lang, i.expiresAt.atZone(java.time.ZoneId.systemDefault())));
         } catch (Exception e) {
-            return r.put("problem", I18n.tr("server.rp.c.certReadFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e))));
+            return r.put("problem", I18n.tr("server.rp.c.certReadFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("ReportWarnings", e))));
         }
     }
 
@@ -213,7 +213,7 @@ final class ReportWarnings {
             // A check that failed is said, not silent: a silent report reads as "all is well".
             return new JSONObject().put("urgency", 3)
                     .put("title", I18n.tr("mail.report.title.certUnchecked"))
-                    .put("what", I18n.tr("server.rp.c.certReadFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e))))
+                    .put("what", I18n.tr("server.rp.c.certReadFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("ReportWarnings", e))))
                     .put("where", I18n.tr("mail.report.where.ssl"));
         }
         return null;

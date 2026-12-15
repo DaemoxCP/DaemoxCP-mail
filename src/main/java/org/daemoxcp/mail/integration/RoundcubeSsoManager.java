@@ -217,7 +217,7 @@ public class RoundcubeSsoManager {
         } catch (Exception e) {
             SsoToken result = new SsoToken();
             result.success = false;
-            result.error = org.daemoxcp.mail.i18n.I18n.tr("server.sso.tokenFailed", java.util.Map.of("e", org.daemoxcp.mail.util.ErrorText.detail("RoundcubeSsoManager.token", e)));
+            result.error = org.daemoxcp.mail.i18n.I18n.tr("server.sso.tokenFailed", java.util.Map.of("e", org.daemoxcp.mail.util.ErrorText.detail("RoundcubeSsoManager.generateToken", e)));
             return result;
         }
     }

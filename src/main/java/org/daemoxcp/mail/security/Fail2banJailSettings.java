@@ -82,7 +82,7 @@ public final class Fail2banJailSettings {
             }
 
         } catch (Exception e) {
-            config.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e);
+            config.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banJailSettings", e);
         }
 
         return config;
@@ -119,7 +119,7 @@ public final class Fail2banJailSettings {
 
         } catch (Exception e) {
             action.success = false;
-            action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
+            action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banJailSettings", e)));
         }
 
         return action;
@@ -296,7 +296,7 @@ public final class Fail2banJailSettings {
             r.message = I18n.tr("server.f2bm.sectionNotFound", java.util.Map.of("j", String.valueOf(jailName)));
         } catch (Exception e) {
             r.success = false;
-            r.message = I18n.tr("server.f2bm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
+            r.message = I18n.tr("server.f2bm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banJailSettings", e)));
         }
         return r;
     }
@@ -353,7 +353,7 @@ public final class Fail2banJailSettings {
             r.message = I18n.tr("server.f2bm.ignoreAdded", java.util.Map.of("ip", String.valueOf(ip), "j", String.valueOf(jailName)));
         } catch (Exception e) {
             r.success = false;
-            r.message = I18n.tr("server.f2bm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
+            r.message = I18n.tr("server.f2bm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banJailSettings", e)));
         }
         return r;
     }
@@ -383,7 +383,7 @@ public final class Fail2banJailSettings {
             r.message = I18n.tr("server.f2bm.ignoreRemoved", java.util.Map.of("ip", String.valueOf(ip), "j", String.valueOf(jailName)));
         } catch (Exception e) {
             r.success = false;
-            r.message = I18n.tr("server.f2bm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
+            r.message = I18n.tr("server.f2bm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banJailSettings", e)));
         }
         return r;
     }

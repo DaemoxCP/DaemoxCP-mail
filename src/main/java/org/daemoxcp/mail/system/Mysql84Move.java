@@ -656,7 +656,7 @@ public final class Mysql84Move {
             }
         } catch (Exception e) {
             job.status = "error";
-            job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+            job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("Mysql84Move", e);
             for (String p : sideEffects.problems()) job.errorMessage += " " + p;
             if (outcome != null && !outcome.outsidePlan().isEmpty()) job.errorMessage += " " + SignedPlans.divergenceMessage(outcome.outsidePlan());
             job.write("");

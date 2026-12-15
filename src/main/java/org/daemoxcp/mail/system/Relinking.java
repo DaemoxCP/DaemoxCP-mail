@@ -122,7 +122,7 @@ public final class Relinking {
             }
         } catch (Exception e) {
             job.status = "error";
-            job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+            job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("Relinking", e);
             job.write(I18n.tr("server.um.startMtaStsActivation.1", java.util.Map.of("message", String.valueOf(e.getMessage()))));
         } finally {
             if (!unlockedPackages.isEmpty()) {

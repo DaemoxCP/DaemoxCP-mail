@@ -141,7 +141,7 @@ public final class EverythingUpdate {
             job.write("=== " + job.outcome + " ===");
         } catch (Exception e) {
             job.status = "error";
-            job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+            job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("EverythingUpdate", e);
         } finally {
             SignedPlans.APPROVED_CHANGES.remove();
             job.finish();

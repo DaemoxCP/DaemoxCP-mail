@@ -624,7 +624,7 @@ public final class GuidedUpdate {
             }
         } catch (Exception e) {
             job.status = "error";
-            job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+            job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("GuidedUpdate", e);
             // pkg stopped halfway after a script has already written: both are reported.
             for (String p : sideEffects.problems()) job.errorMessage += " " + p;
             job.write(I18n.tr("server.um.startMtaStsActivation.1", java.util.Map.of("message", String.valueOf(e.getMessage()))));

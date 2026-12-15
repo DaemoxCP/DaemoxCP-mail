@@ -91,7 +91,7 @@ public final class DkimDnsCheck {
 
         } catch (Exception e) {
             r.success = false;
-            r.message = I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", e)));
+            r.message = I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimDnsCheck", e)));
             return r;
         }
     }
@@ -167,13 +167,13 @@ public final class DkimDnsCheck {
                     }
                 } catch (Exception e) {
                     unverifiable++;
-                    j.put("state", "uncertain").put("messageText", I18n.tr("server.dkimm.errorLower", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", e))));
+                    j.put("state", "uncertain").put("messageText", I18n.tr("server.dkimm.errorLower", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimDnsCheck", e))));
                 }
                 lines.put(j);
             }
         } catch (Exception e) {
             return new org.json.JSONObject().put("success", false)
-                    .put("error", I18n.tr("server.dkimm.domainsUnreadable", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", e))));
+                    .put("error", I18n.tr("server.dkimm.domainsUnreadable", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimDnsCheck", e))));
         }
         r.put("domains", lines);
         r.put("withoutKey", withoutKey).put("unverifiable", unverifiable)
