@@ -10,7 +10,7 @@ import java.util.function.BiFunction;
  *
  * Gmail requires it from senders (support.google.com/a/answer/81126: "550 5.7.1 This message does not meet IPv6 sending
  * guidelines regarding PTR records and authentication"), Microsoft 365 too (450 4.7.25 without a PTR for IPv6). The
- * previous check (DnsRecordsGenerator.checkPtrAndFcrdns) always looked for an A record: for an IPv6 address it could
+ * previous check (DnsRecordsCheck.checkPtrAndFcrdns) always looked for an A record: for an IPv6 address it could
  * never match. This one works for both families.
  *
  * The queries go to the servers that publish the records (FreshDns), not to the cache of the server's resolver: the reverse

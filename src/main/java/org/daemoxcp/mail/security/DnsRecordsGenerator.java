@@ -18,7 +18,7 @@ import java.util.*;
  * - PTR Record: Reverse DNS (info only, requires ISP)
  * - Autoconfig and SRV: how clients find servers and ports on their own
  *
- * Also verifies existing DNS configuration.
+ * What the public DNS answers for them is checked by {@link DnsRecordsCheck}, made with this and held in verification.
  */
 public class DnsRecordsGenerator {
     // The groups split out of this class (CLASS-SPLIT.md, stage 4f), each made with it
