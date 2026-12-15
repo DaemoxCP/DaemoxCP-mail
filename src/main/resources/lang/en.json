@@ -3624,6 +3624,7 @@
   "server.sts.answersAll": "it answers for all (real HTTPS request: it tests DNS, certificate and what is served; but it starts from this server, so it does not prove reachability from other networks)",
   "server.sts.answersFromOutside": "yet the name answers and there is not even a wildcard *.{d} in the zone: the answer comes from outside this zone",
   "server.sts.answersNoCf": "the name answers, but the domain is not on Cloudflare: I cannot check that the record points to this server. The policy test below confirms it, if anything.",
+  "server.sts.blindCfError": "Cloudflare did not say whether the zone is there: {e}",
   "server.sts.blindDns": "On these domains the panel cannot reach the DNS: whether the policy answers will be told by the test below, which is a real check. But \"I could not check\" is not \"all is fine\", so I do not mark it as done.",
   "server.sts.blindEmpty": "Cloudflare returned no record for the zone: an empty list does not mean all is fine",
   "server.sts.blindNoAccount": "it is not linked to a Cloudflare account: I can neither see nor create the record",

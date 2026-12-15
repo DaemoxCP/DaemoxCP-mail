@@ -3,6 +3,8 @@ package org.daemoxcp.mail.system;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.daemoxcp.mail.Main;
@@ -65,7 +67,6 @@ public final class MtaStsDns {
     }
 
     public static List<NameReview> reviewCname() {
-        List<NameReview> out = new ArrayList<>();
         CloudflareManager cf;
         List<MailDatabase.Domain> domains;
         try {
@@ -73,11 +74,24 @@ public final class MtaStsDns {
             domains = Main.mailDatabase.domainStore.getDomains();
         } catch (Exception e) {
             // No domain examined: the caller sees an empty list, not a false "in place".
-            return out;
+            return new ArrayList<>();
         }
+        return reviewCname(cf, domains, d -> Main.mailDatabase.getSetting("mail_hostname", "mail." + d),
+                MtaStsDns::resolves);
+    }
+
+    /**
+     * The review of these domains' mta-sts names: the zone read through cf, the name each record must point to from
+     * hostname (given the domain), the public DNS asked through answers. It stands alone so that the tests can give
+     * a zone in memory and a DNS of their own; until 15/12/2026 no test reached this logic, because it built its own
+     * CloudflareManager and read the database.
+     */
+    static List<NameReview> reviewCname(CloudflareManager cf, List<MailDatabase.Domain> domains,
+                                        UnaryOperator<String> hostname, Predicate<String> answers) {
+        List<NameReview> out = new ArrayList<>();
         for (MailDatabase.Domain d : domains) {
             String full = "mta-sts." + d.domain;
-            boolean resolves = resolves(full);
+            boolean resolves = answers.test(full);
             try {
                 MailDatabase.CloudflareAccount a = cf.getAccountForDomain(d.id);
                 if (a == null) {
@@ -87,8 +101,12 @@ public final class MtaStsDns {
                 }
                 CloudflareManager.ZoneLookup zl = cf.findZone(a.apiToken, d.domain);
                 if (!zl.found) {
-                    out.add(new NameReview(d.domain, NameState.BLIND,
-                            I18n.tr("server.sts.blindZone"), resolves));
+                    // "Not visible with this token" only when Cloudflare said so. When it refused or did not answer
+                    // (a token it rejects, a network error), the zone may well be there: its error says why.
+                    String why = zl.failed
+                            ? I18n.tr("server.sts.blindCfError", java.util.Map.of("e", CloudflareManager.shown(zl.error)))
+                            : I18n.tr("server.sts.blindZone");
+                    out.add(new NameReview(d.domain, NameState.BLIND, why, resolves));
                     continue;
                 }
                 List<CloudflareManager.DnsRecordInfo> allItems;
@@ -136,7 +154,7 @@ public final class MtaStsDns {
                             wildcard != null && wildcard.proxied, false));
                     continue;
                 }
-                String target = Main.mailDatabase.getSetting("mail_hostname", "mail." + d.domain);
+                String target = hostname.apply(d.domain);
                 List<String> badOnes = new ArrayList<>();
                 boolean crooked = false;
                 if (!"CNAME".equalsIgnoreCase(found.type)) {
