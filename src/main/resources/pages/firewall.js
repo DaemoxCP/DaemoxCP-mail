@@ -105,7 +105,7 @@
         }
 
         function fwSetMode(mode) {
-            fwPost({ action: 'set_mode', mode: mode }, (data) => loadFirewall());
+            fwPost({ action: 'set_mode', mode: mode }, () => loadFirewall());
         }
 
         function fwSetPort25Geo(value) {
@@ -356,7 +356,7 @@
             const enabled = document.getElementById('fwAutoSyncEnabled').checked;
             const interval = parseInt(document.getElementById('fwAutoSyncInterval').value, 10) || 7;
             fwPost({ action: 'set_auto_sync', enabled: enabled, interval_days: interval }, (data) => {
-                panelSay('success', data.message || t('fw.saved'));
+                if (data.success === true) panelSay('success', '\u2713 ' + (data.message || t('fw.saved')));
                 loadFirewall();
             });
         }
@@ -601,13 +601,14 @@
             }
             if (!await panelConfirm(tn('fw.confirmSync', selectedCount, { seconds: Math.max(2, selectedCount * 2) }))) return;
             fwPost({ action: 'sync_geo_all' }, (data) => {
-                let msg = data.message || '';
+                let msg = (data.success === true ? '\u2713 ' : '\u2717 ')
+                    + (data.message || data.error || t('common.errorShort'));
                 if (Array.isArray(data.results)) {
                     msg += '\n\n' + data.results.map(r => (r.success ? '✓' : '✗') + ' ' + r.country + ': ' + (r.message || '')).join('\n');
                 }
-                panelSay('info', msg);
+                panelSay(data.success === true ? 'success' : 'danger', msg);
                 loadFirewall();
-            });
+            }, true);
         }
 
         // ===== CIDR (whitelist/blacklist) =====
@@ -632,8 +633,7 @@
             const cidr = (input.value || '').trim();
             if (!cidr) { panelSay('warning', t('jc.needIp')); return; }
             fwPost({ action: kind === 'wl' ? 'add_cidr_wl' : 'add_cidr_bl', cidr: cidr }, (data) => {
-                if (data.success) input.value = '';
-                else panelSay('danger', data.message || t('common.errorShort'));
+                if (data.success === true) input.value = '';
                 loadFirewall();
             });
         }
@@ -647,22 +647,28 @@
         async function fwApply() {
             if (!await panelConfirm(t('fw.confirmApply'))) return;
             fwPost({ action: 'apply' }, (data) => {
-                let msg = data.message || '';
+                let msg = data.message || data.error || t('common.errorShort');
                 if (data.backup_path) msg += '\n\n' + t('fw.backup', { path: data.backup_path });
-                panelSay('success', (data.success ? '✓ ' : '✗ ') + msg);
+                panelSay(data.success === true ? 'success' : 'danger', (data.success === true ? '✓ ' : '✗ ') + msg);
                 loadFirewall();
-            });
+            }, true);
         }
 
         // ===== HTTP helper =====
-        function fwPost(body, onSuccess) {
+        // Every answer of /api/firewall: a refusal is said here, as a refusal, in the server's words (its error or its
+        // message); then onAnswer gets the answer, whatever it is, and says what a success adds. A caller that says
+        // both outcomes itself (the sync, the apply) passes saysItself. Until 15/12/2026 most callers only reloaded
+        // the page: a mode, a country, an address or a group the server refused changed nothing, without a word.
+        function fwPost(body, onAnswer, saysItself) {
             const payload = Object.assign({ csrf_token: __fwCsrf }, body);
             fetch('/api/firewall', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             }).then(r => r.json()).then(data => {
-                if (onSuccess) onSuccess(data);
+                if (data.success !== true && !saysItself)
+                    panelSay('danger', '\u2717 ' + (data.error || data.message || t('common.errorShort')));
+                if (onAnswer) onAnswer(data);
             }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
         }
 
