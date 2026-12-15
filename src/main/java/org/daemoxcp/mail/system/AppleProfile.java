@@ -365,11 +365,15 @@ public class AppleProfile {
                 catch (java.io.IOException ignored) { }
             });
             writer.start();
-            byte[] out;
-            try (java.io.InputStream is = p.getInputStream()) { out = is.readNBytes(1 << 20); }
+            // The output is read by a thread of its own: read here, it waited for openssl to end, so the limit of 30
+            // seconds below never fired and an openssl that hung held the page for good
+            java.util.concurrent.FutureTask<byte[]> out = new java.util.concurrent.FutureTask<>(() -> {
+                try (java.io.InputStream is = proc.getInputStream()) { return is.readNBytes(1 << 20); }
+            });
+            Thread.ofVirtual().start(out);
             if (!p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS) || p.exitValue() != 0) return null;
             writer.join(5000);
-            return out;
+            return out.get(5, java.util.concurrent.TimeUnit.SECONDS);
         } catch (Exception e) {
             return null;
         } finally {

@@ -48,7 +48,6 @@ public class CommandTimeLimitTest {
      * test until it gets a limit or a line here.
      */
     static final String[][] ALLOWED = {
-        {"ServerInstallation.java", "\"chmod\", \"600\"", "chmod of the panel's key at installation"},
         {"Main.java", "int exitCode = process.waitFor()", "an installation script: pkg can take long, a limit would cut it"},
         {"UpdateManager.java", "int code = p.waitFor()", "a guard thread stops the process at its limit"},
         {"PkgBranch.java", "int code = p.waitFor()", "a guard thread stops the process at its limit"},
@@ -56,13 +55,68 @@ public class CommandTimeLimitTest {
         {"SSLMailServer.java", "int exitCode = process.waitFor()", "the mail configuration script: a limit would leave"
                 + " the files half written"},
         {"ReinstallJob.java", "pb.start().waitFor()", "daemon(8), which ends as soon as the child is detached"},
-        {"SystemHandlers.java", "p.waitFor();", "date"},
     };
 
     /** Output read inline before a timed wait, each with its reason: file, a piece of the process's line, why. */
     static final String[][] READ_ALLOWED = {
         {"MailLogStats.java", "\"/usr/bin/bzcat\"", "bzcat of a local file, read up to a size: closing the stream stops it"},
     };
+
+    /**
+     * Every process still built by hand, outside Shell, each with its reason: file, a piece of its first two lines,
+     * why. A new one fails the test until it goes through Shell or gets a line here.
+     */
+    static final String[][] HAND_BUILT = {
+        {"Main.java", "new ProcessBuilder(command)", "an installation script: minutes of output shown as it comes, no limit"
+                + " on purpose, secrets in its environment"},
+        {"MysqlRoot.java", "new ProcessBuilder(cmd)", "mysql reads the SQL from a private file and the password from a"
+                + " defaults file"},
+        {"AcmeSh.java", "new ProcessBuilder(new ArrayList<>(cmd))", "acme.sh with RunAs's environment only, its output"
+                + " capped, its whole process tree stopped"},
+        {"UpdateManager.java", "new ProcessBuilder(\"sh\", \"-c\", command)", "a package job: its lines logged as they"
+                + " come, a guard thread stops it"},
+        {"PkgBranch.java", "new ProcessBuilder(argv)", "a pkg job: its lines logged as they come, a guard thread stops it"},
+        {"MailLogStats.java", "\"/usr/bin/bzcat\"", "bzcat of a rotated log, skipping the bytes already read"},
+        {"DovecotPrivilegedGroup.java", "DOVEADM, \"exec\", \"imap\"", "a real imap session, looked at while it runs"},
+        {"ReportDelivery.java", "sendmail, \"-t\"", "the message goes to sendmail's standard input"},
+        {"RoundcubeUpdate.java", "mysqldump", "mysqldump with the password in its environment, not on the command line"},
+        {"ReinstallJob.java", "new ProcessBuilder(cmd).directory(", "daemon(8) detaches the reinstallation, which"
+                + " outlives the panel"},
+        {"AppleProfile.java", "new ProcessBuilder(cmd).redirectError(", "openssl cms, bytes in and out: a signed profile"
+                + " is binary"},
+        {"SSLMailServer.java", "\"keytool\", \"-genkeypair\"", "keytool at the first start, with the terminal's input"
+                + " and output"},
+        {"SSLMailServer.java", "\"/bin/sh\", scriptPath", "the mail configuration script: no limit on purpose, cut in"
+                + " the middle it would leave the files half written"},
+        {"PostfixMaps.java", "tool, \"-s\", table", "postmap -s of a whole map, read as a stream and hashed"},
+        {"PostfixMaps.java", "tool, \"-i\", table", "postmap -i with the map's content on standard input"},
+        {"SieveCompiler.java", "new ProcessBuilder(cmd)", "sievec with an emptied environment and its output capped"},
+        {"LogManager.java", "\"tail\", \"-f\"", "tail -f: a stream that runs until stopLogStream"},
+    };
+
+    /**
+     * Is the output of the process started at line i read inline (not by a thread or a future) before a timed wait
+     * made outside a thread? A block opened on a line with "->", a Thread or a future runs in another thread.
+     */
+    static boolean readsBeforeWait(String[] lines, int i) {
+        java.util.ArrayDeque<Boolean> blocks = new java.util.ArrayDeque<>(); // true: the block runs in another thread
+        boolean read = false;
+        for (int j = i; j < Math.min(lines.length, i + 40); j++) {
+            String l = lines[j].replaceAll("\"(\\\\.|[^\"\\\\])*\"", "\"\"").replaceAll("'(\\\\.|[^'\\\\])'", "' '")
+                    .replaceAll("//.*", "");
+            boolean async = l.contains("->") || l.contains("new Thread(") || l.contains("Thread.ofVirtual")
+                    || l.contains("supplyAsync") || l.contains("FutureTask");
+            boolean inThread = async || blocks.contains(Boolean.TRUE);
+            if (!inThread && (l.contains("readAllBytes()") || l.contains("readLine()") || l.contains("readNBytes(")
+                    || l.contains("transferTo(") || l.contains(".lines()"))) read = true;
+            if (!inThread && l.matches(".*\\.waitFor\\(\\s*[^)\\s].*")) return read;
+            for (char c : l.toCharArray()) {
+                if (c == '{') blocks.push(async);
+                else if (c == '}' && !blocks.isEmpty()) blocks.pop();
+            }
+        }
+        return false;
+    }
 
     public static void main(String[] args) throws Exception {
         System.out.println("== 1. dig's answer, read ==");
@@ -278,15 +332,7 @@ public class CommandTimeLimitTest {
                 for (int i = 0; i < lines.length; i++) {
                     String start = lines[i].replaceAll("//.*", "");
                     if (!start.contains("new ProcessBuilder(") && !start.contains("getRuntime().exec(")) continue;
-                    boolean read = false, parallel = false, flagged = false;
-                    for (int j = i; j < Math.min(lines.length, i + 40); j++) {
-                        String l = lines[j].replaceAll("//.*", "");
-                        if (l.contains("CompletableFuture") || l.contains("FutureTask") || l.contains("Thread.ofVirtual")
-                                || l.contains("new Thread(")) parallel = true;
-                        if (l.contains("readAllBytes()") || l.contains("readLine()")) read = true;
-                        if (l.matches(".*\\.waitFor\\(\\s*[^)\\s].*")) { flagged = read && !parallel; break; }
-                    }
-                    if (!flagged) continue;
+                    if (!readsBeforeWait(lines, i)) continue;
                     String at = p.getFileName() + ":" + (i + 1);
                     String why = null;
                     for (String[] a : READ_ALLOWED)
@@ -332,6 +378,104 @@ public class CommandTimeLimitTest {
         check("the antivirus page says when rspamd did not reload, not 'reloaded'",
                 clamav.contains("reload.success() ? I18n.tr(\"server.clamav.confWritten\")")
                         && clamav.contains("\"server.clamav.confWrittenNoReload\""));
+
+        System.out.println("\n== 8. Every process built by hand has its reason ==");
+        String[][] samples = {
+            // AppleProfile until 15/12/2026: a writer thread, then the output read here, then the wait
+            {"yes", """
+                    p = new ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+                    Thread writer = new Thread(() -> {
+                        try (java.io.OutputStream os = proc.getOutputStream()) { os.write(in); }
+                        catch (java.io.IOException ignored) { }
+                    });
+                    writer.start();
+                    try (java.io.InputStream is = p.getInputStream()) { out = is.readNBytes(1 << 20); }
+                    if (!p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS) || p.exitValue() != 0) return null;"""},
+            // the permanent bans until 15/12/2026
+            {"yes", """
+                    ProcessBuilder pb = new ProcessBuilder("/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "show");
+                    Process p = pb.start();
+                    String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                    p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);"""},
+            // MysqlRoot: the output read by a future
+            {"no", """
+                    ProcessBuilder pb = new ProcessBuilder(cmd);
+                    Process p = pb.start();
+                    CompletableFuture<String> out = CompletableFuture.supplyAsync(() -> {
+                        try { return new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8); }
+                        catch (IOException e) { return ""; }
+                    });
+                    if (!p.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {"""},
+            // PkgBranch: the timed wait is in a guard thread, the read here ends when the guard stops the process
+            {"no", """
+                    ProcessBuilder pb = new ProcessBuilder(argv);
+                    Process p = pb.start();
+                    Thread guard = Thread.ofVirtual().start(() -> {
+                        try {
+                            if (!p.waitFor(seconds, TimeUnit.SECONDS)) p.destroyForcibly();
+                        } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+                    });
+                    try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+                        while ((l = br.readLine()) != null) out.append(l);
+                    }
+                    int code = p.waitFor();"""},
+            // PostfixMaps: a future on one line, the input written here
+            {"no", """
+                    ProcessBuilder pb = new ProcessBuilder(tool, "-i", table);
+                    java.util.concurrent.FutureTask<String> out = new java.util.concurrent.FutureTask<>(
+                            () -> new String(proc.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
+                    Thread.ofVirtual().start(out);
+                    try (java.io.OutputStream in = p.getOutputStream()) { in.write(content); }
+                    if (!p.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) {"""},
+        };
+        boolean scanRight = true;
+        for (String[] sample : samples) scanRight &= readsBeforeWait(sample[1].split("\n"), 0) == sample[0].equals("yes");
+        check("the scan of part 7 tells a read made here from one made by a thread or a future", scanRight);
+
+        List<String> noReason = new ArrayList<>(), todo = new ArrayList<>();
+        Map<String, Integer> handUsed = new LinkedHashMap<>();
+        for (String[] a : HAND_BUILT) handUsed.put(a[0] + " " + a[1], 0);
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            for (Path p : files.filter(x -> x.toString().endsWith(".java")).sorted().toList()) {
+                String name = p.getFileName().toString();
+                String[] lines = Files.readString(p).split("\n", -1);
+                for (int i = 0; i < lines.length; i++) {
+                    if (lines[i].contains("TODO: migrate to Shell.run")) todo.add(name + ":" + (i + 1));
+                    if (name.equals("Shell.java")) continue;
+                    String start = lines[i].replaceAll("//.*", "");
+                    if (start.trim().startsWith("*") || !start.contains("new ProcessBuilder(") && !start.contains("getRuntime().exec(")) continue;
+                    String two = start + (i + 1 < lines.length ? lines[i + 1] : "");
+                    String why = null;
+                    for (String[] a : HAND_BUILT)
+                        if (a[0].equals(name) && two.contains(a[1])) {
+                            why = a[2];
+                            handUsed.merge(a[0] + " " + a[1], 1, Integer::sum);
+                        }
+                    System.out.println("    " + (why == null ? "NO REASON  " : "") + name + ":" + (i + 1) + "  "
+                            + (why == null ? start.trim() : why));
+                    if (why == null) noReason.add(name + ":" + (i + 1));
+                }
+            }
+        }
+        check("no \"TODO: migrate to Shell.run\" is left " + todo, todo.isEmpty());
+        check("every process built by hand has its reason " + noReason, noReason.isEmpty());
+        List<String> handStale = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : handUsed.entrySet()) if (e.getValue() != 1) handStale.add(e.getKey() + " x" + e.getValue());
+        check("every reason here matches exactly one process " + handStale, handStale.isEmpty());
+
+        Method withPrefix = Class.forName("org.daemoxcp.mail.webserver.SystemHandlers")
+                .getDeclaredMethod("packageWithPrefix", String.class, String.class);
+        withPrefix.setAccessible(true);
+        String pkgInfo = "py311-roundcube-tools-1.0       Not the webmail\nroundcube-php84-1.6.9,1          Webmail\n";
+        check("roundcube is found by the prefix of its name, as text, in pkg info's first column",
+                (Boolean) withPrefix.invoke(null, pkgInfo, "roundcube-php")
+                        && !(Boolean) withPrefix.invoke(null, "py311-roundcube-php-1.0  x\n", "roundcube-php")
+                        && !(Boolean) withPrefix.invoke(null, "roundcube.php84-1.0  x\n", "roundcube-php")
+                        && !(Boolean) withPrefix.invoke(null, "", "roundcube-php"));
+        String install = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/ServerInstallation.java"));
+        check("the installation writes the panel's key 600 from the start, not in place and then chmod",
+                !install.contains("writeString(java.nio.file.Paths.get(panelKeyPath)") && !install.contains("\"chmod\", \"600\"")
+                        && install.contains("createTempFile(keyFile.getParent()"));
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);

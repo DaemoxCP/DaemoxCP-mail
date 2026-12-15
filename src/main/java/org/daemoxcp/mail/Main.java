@@ -280,7 +280,8 @@ public class Main {
             command[1] = scriptPath;
             System.arraycopy(args, 0, command, 2, args.length);
 
-            // TODO: migrate to Shell.run when touched
+            // Built here, not with Shell.run: an installation script runs for minutes with its lines shown as they come,
+            // and it has no time limit on purpose (a slow mirror is not a fault)
             ProcessBuilder processBuilder = new ProcessBuilder(command);
             org.daemoxcp.mail.util.Shell.applyPath(processBuilder);
             processBuilder.environment().putAll(secrets);

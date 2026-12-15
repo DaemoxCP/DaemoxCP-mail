@@ -513,18 +513,12 @@ public final class Fail2banAutoSetup {
                 LOGGER.info("[Fail2banAutoSetup] " + FAIL2BAN_CLIENT + " not executable — skipping reload");
                 return;
             }
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder(FAIL2BAN_CLIENT, "reload");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            boolean done = p.waitFor(15, java.util.concurrent.TimeUnit.SECONDS);
-            if (!done) {
-                p.destroyForcibly();
+            org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(15), FAIL2BAN_CLIENT, "reload");
+            if (r.timedOut()) {
                 LOGGER.warning("[Fail2banAutoSetup] Reload Fail2ban timeout");
                 return;
             }
-            int exit = p.exitValue();
+            int exit = r.exitCode();
             if (exit == 0) {
                 LOGGER.info("[Fail2banAutoSetup] Fail2ban reloaded");
             } else {

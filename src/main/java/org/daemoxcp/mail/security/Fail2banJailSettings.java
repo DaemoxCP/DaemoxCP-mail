@@ -225,14 +225,7 @@ public final class Fail2banJailSettings {
 
     /** Reload fail2ban ignoring errors (best-effort after a file change). */
     private void reloadFail2banQuiet() {
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder(Fail2banManager.FAIL2BAN_CLIENT, "reload");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            p.waitFor(15, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (Exception ignored) {}
+        org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(15), Fail2banManager.FAIL2BAN_CLIENT, "reload");
     }
 
     /**
