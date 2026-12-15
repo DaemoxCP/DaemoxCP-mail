@@ -88,9 +88,10 @@ public class SpamLearningTest {
         check("markasjunk in the panel's block", block.contains("!in_array('markasjunk', $config['plugins'], true)) { $config['plugins'][] = 'markasjunk'; }"));
         String again = org.daemoxcp.mail.integration.WebmailPasswordConfig.apply(block, 2096, key);
         check("  once, also when the block is written again", again.split(Pattern.quote("$config['plugins'][] = 'markasjunk';"), -1).length == 2);
-        String server = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SSLMailServer.java"));
-        int folders = server.indexOf("SpecialFolders.ensureAtBoot();"), learning = server.indexOf("SpamLearning.ensureAtBoot();"),
-                controller = server.indexOf("RspamdController.ensureAtBoot();"), learner = server.indexOf("SpamLearner.start();");
+        // The boot sequence, in BootSequence since SSLMailServer's split (CLASS-SPLIT.md stage 4i)
+        String boot = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"));
+        int folders = boot.indexOf("SpecialFolders.ensureAtBoot();"), learning = boot.indexOf("SpamLearning.ensureAtBoot();"),
+                controller = boot.indexOf("RspamdController.ensureAtBoot();"), learner = boot.indexOf("SpamLearner.start();");
         check("SpamLearning after SpecialFolders (the Junk)", folders > 0 && learning > folders);
         check("the learner after RspamdController (the password)", controller > 0 && learner > controller);
 

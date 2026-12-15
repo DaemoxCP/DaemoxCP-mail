@@ -99,9 +99,10 @@ public class SpecialFoldersTest {
                 && fragment.indexOf(f23.stripTrailing() + "\nDOVECOT_SPECIAL_FOLDERS\n", else23) > else23
                 && fragment.indexOf(script.stripTrailing() + "\nDOVECOT_SPAM_TO_JUNK\n", else23) > else23
                 && fragment.indexOf("mkdir -p \"$DOVECOT_ETC/sieve\"", else23) > else23);
-        String server = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SSLMailServer.java"));
-        int binaries = server.indexOf("org.daemoxcp.mail.system.SieveBinaries.ensureAtBoot();");
-        int repair = server.indexOf("org.daemoxcp.mail.system.SpecialFolders.ensureAtBoot();");
+        // The boot sequence, in BootSequence since SSLMailServer's split (CLASS-SPLIT.md stage 4i)
+        String boot = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"));
+        int binaries = boot.indexOf("org.daemoxcp.mail.system.SieveBinaries.ensureAtBoot();");
+        int repair = boot.indexOf("org.daemoxcp.mail.system.SpecialFolders.ensureAtBoot();");
         check("the panel's start runs the repair, after the panel's Sieve rules", binaries > 0 && repair > binaries);
 
         if (!"yes".equals(System.getProperty("e2e.vm"))) {

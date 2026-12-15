@@ -49,7 +49,7 @@ public class PostfixSubmissionAuthTest {
         check("master.cf turns it on for submission and smtps",
                 sub > 0 && installer.indexOf("-o smtpd_sasl_auth_enable=yes", sub) > sub
                 && smtps > 0 && installer.indexOf("-o smtpd_sasl_auth_enable=yes", smtps) > smtps);
-        check("the panel's start runs the repair", Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SSLMailServer.java"))
+        check("the panel's start runs the repair", Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"))
                 .contains("org.daemoxcp.mail.system.PostfixSubmissionAuth.ensureAtBoot();"));
 
         if (!"yes".equals(System.getProperty("e2e.vm"))) {

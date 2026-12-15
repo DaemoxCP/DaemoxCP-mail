@@ -3,8 +3,9 @@
 13 December 2026. **Status: chosen by the owner on 13/12 ("Mail classes first", before DaemoxCP Web's first release);
 stage 1 done (section 4): `UpdateManager` by what each part does; stage 2 done (section 5): `SSLMailServer`'s handlers
 by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 under way (section 7): 4a `Main` by part, 4b
-`Fail2banManager` by what each part does, 4c `PeriodicReport` by what each part does.** Internal work: nothing changes
-in what the panel does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11 (its
+`Fail2banManager`, 4c `PeriodicReport`, 4d `MailDatabase`, 4e `DkimManager`, 4f `DnsRecordsGenerator`, 4g `PackagePlan`,
+4h `MtaStsSetup`, each by what each part does; 4i `SSLMailServer`'s boot sequence.** Internal work: nothing changes in
+what the panel does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11 (its
 CLASS-SPLIT.md); its tools come with it.
 
 ## In short
@@ -787,3 +788,46 @@ the Cloudflare zone (a wildcard behind the proxy, a record that is not a CNAME, 
 one): it builds its own `CloudflareManager` and reads the database. And when Cloudflare refuses or does not answer
 about the zone, the reason it shows is "the zone is not visible with this Cloudflare token", which is not what
 happened.
+Both done on 15/12, after 4h: `MtaStsCnameReviewTest` reviews the records against a zone in memory, and the reason
+says what Cloudflare answered.
+
+### 4i (15/12): `SSLMailServer`'s boot sequence
+
+**The split.** Spec `tools/splits/2026-12-15-boot-sequence.txt`, JavaSplit's mode owner, run on the VM, one group.
+`SSLMailServer` goes from 2,954 lines to 2,594. `BootSequence` (394 lines) is what the panel does once it serves, in the
+root part or alone: `initializeManagers` (the managers made, then more than fifty repairs of servers installed earlier
+and the panel's timers, each after what it needs), and the three methods only it calls: `ensureSchemaUpgrades`,
+`autoInstallSsoPlugin`, `repairPlaintextMailboxPasswords`. The server makes it with itself and holds it in
+`bootSequence`; `start()` calls `bootSequence.initializeManagers()` where it called `initializeManagers()`. The managers
+stay the server's fields, its state: the three that were private (`dkimRotationScheduler`, `sieveGenerator`,
+`periodicReport`) are package-private now, as `BootSequence` sets them. Its log lines still go to the server's logger.
+
+Why this seam: the order of the boot steps is the point, every step has a comment that says why it comes where it is,
+and ten tests check that a step is there or comes after what it needs (`HeaderFromCheck` after `RspamdController`,
+`SpamLearning` after `SpecialFolders`, `SenderLoginMap` after `MailDbUsers` and `MailboxAddressMap`...). They now read
+one file of 394 lines that holds only that, not the server's 2,954.
+
+The tool's check: it compiles; 180 of 180 members where the spec says, with the same text and names; nothing else in
+the server and its group; the other 567 files the same. It named `MailboxPasswordTest`, which looked for
+`repairPlaintextMailboxPasswords` by name on `SSLMailServer`.
+
+**By hand, after the tool** (a commit of its own): the ten tests that read the boot order in `SSLMailServer.java` read
+`BootSequence.java`; `CloudflareTokensTest` looks for `void initializeManagers()`, no longer private; `EnglishLogsTest`
+reads `autoInstallSsoPlugin` there; `PanelLogRotationTest` checks that neither the server nor its boot sequence starts
+the rotation (`RootPartStart` does); `MailboxPasswordTest` calls the repair on the server's `bootSequence`.
+
+**The tests.**
+- the whole suite on the VM with the split jar, 256 classes: 242 passed, the 14 not are the usual ones (13 guarded,
+  `ServerAddressesTest` section 7 not tried); SNAPSHOT SAME;
+- 6 faults planted in `BootSequence` (`HeaderFromCheck` before `RspamdController`, `ConfigBackups` left out, the
+  Cloudflare tokens' migration moved out of `initializeManagers`, the log rotation started from it, the SSO plugin's
+  log no longer in English, the clear-text passwords' repair doing nothing): all six red, in `HeaderFromCheckTest`,
+  `ConfigBackupsTest`, `CloudflareTokensTest`, `PanelLogRotationTest`, `EnglishLogsTest` and `MailboxPasswordTest`;
+- the VM's panel started with the split jar: its log shows the same boot as with main's jar, line for line, but for the
+  class that writes the two Roundcube SSO lines (`BootSequence`); the DNS page's records and the MTA-STS plan answer the
+  same as before; the live browser tests `ssl-orders`, `page-names`, `headings`, `action-values` and `separated-panel`:
+  green.
+
+**Found on the way, for the next PR:** 29 imports of `SSLMailServer` were used by none of its code since stage 2 (the
+update classes, `SqlCatalog`, `JSONArray`): its handlers took the code and left the imports. 65 in all in the sources,
+tests and tools.

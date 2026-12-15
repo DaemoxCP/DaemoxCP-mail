@@ -110,11 +110,12 @@ public class CloudflareTokensTest {
         check("the legacy token: sealed", db.contains("ins.setString(2, org.daemoxcp.mail.security.CloudflareTokens.seal(legacyToken));"));
         check("read: opened", db.contains("a.apiToken = org.daemoxcp.mail.security.CloudflareTokens.open(a.id, rs.getString(\"api_token\"));"));
         check("no other read of the column into an account", db.split("rs.getString\\(\"api_token\"\\)", -1).length - 1 == 2);
-        String server = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SSLMailServer.java"));
-        int managers = server.indexOf("private void initializeManagers()");
-        int call = server.indexOf("CloudflareTokens.ensureAtBoot(Main.mailDatabase)");
+        // The boot sequence, in BootSequence since SSLMailServer's split (CLASS-SPLIT.md stage 4i)
+        String boot = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"));
+        int managers = boot.indexOf("void initializeManagers()");
+        int call = boot.indexOf("CloudflareTokens.ensureAtBoot(Main.mailDatabase)");
         check("the boot migration is called where the root part starts its managers", managers > 0 && call > managers
-                && call < server.indexOf("private ", managers + 30));
+                && call < boot.indexOf("private ", managers + 30));
 
         try (var w = Files.walk(secrets)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
         System.out.println("\n" + (failed == 0 ? "ALL OK" : failed + " CHECKS FAILED"));

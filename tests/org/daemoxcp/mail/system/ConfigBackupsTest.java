@@ -183,8 +183,9 @@ public class ConfigBackupsTest {
         int at = f2b.indexOf("Path backupCopy(Path original)");
         check("Fail2banManager.backupCopy prunes the folder before the new copy",
                 at > 0 && f2b.indexOf("ConfigBackups.prune(", at) > at && f2b.indexOf("ConfigBackups.prune(", at) < f2b.indexOf("return dir.resolve(", at));
-        String server = Files.readString(src.resolve("org/daemoxcp/mail/webserver/SSLMailServer.java"));
-        check("the first start calls ConfigBackups.ensureAtBoot()", server.contains("org.daemoxcp.mail.system.ConfigBackups.ensureAtBoot();"));
+        // The boot sequence, in BootSequence since SSLMailServer's split (CLASS-SPLIT.md stage 4i)
+        String boot = Files.readString(src.resolve("org/daemoxcp/mail/webserver/BootSequence.java"));
+        check("the first start calls ConfigBackups.ensureAtBoot()", boot.contains("org.daemoxcp.mail.system.ConfigBackups.ensureAtBoot();"));
         Path cbFile = src.resolve("org/daemoxcp/mail/system/ConfigBackups.java");
         String cb = Files.exists(cbFile) ? Files.readString(cbFile) : "";
         boolean listed = true;

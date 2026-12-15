@@ -207,9 +207,9 @@ public class MailboxPasswordTest {
         setColumn("password", bob, "Plain-Text-Again-26");
         SSLMailServer srv = new SSLMailServer(0, Files.readString(dir.resolve("c.pem")), Files.readString(dir.resolve("k.pem")));
         // What start() runs after the managers (initializeManagers needs the real services)
-        java.lang.reflect.Method repair = SSLMailServer.class.getDeclaredMethod("repairPlaintextMailboxPasswords");
+        java.lang.reflect.Method repair = BootSequence.class.getDeclaredMethod("repairPlaintextMailboxPasswords");
         repair.setAccessible(true);
-        repair.invoke(srv);
+        repair.invoke(srv.bootSequence);
         check("the startup repair fixes a clear-text row", column("password", bob).startsWith("$2a$")
                 && "Plain-Text-Again-26".equals(copyOf(bob)));
         Field f = SSLMailServer.class.getDeclaredField("server");
