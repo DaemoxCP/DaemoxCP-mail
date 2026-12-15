@@ -1337,6 +1337,16 @@ On main 14 failed (it ran its own dig, to the real resolvers); planted (the firs
 deciding, a prefix taken for the key, not known read as missing in either check, a failed dig read, dig without
 `+time`, the mismatch unsaid, not known in the history): each red.
 
+**DkimRspamdConfigTest** — rspamd's DKIM signing configuration (`DkimManager.updateRspamdConfig`), in a folder of
+the test, with a fake reload and the test MySQL. Until 15/12/2026 the file was written in place (rspamd could read half
+of it, and a link in its place was followed) and given 0644 afterwards; the reload had no time limit and its outcome
+was not looked at, so a rotation said "Key activated" while rspamd went on signing with the old key. Now the file is
+written beside it and renamed over it (a link in its place, or a temporary left behind, is replaced, never followed),
+with the text `rspamdConfigText()` gives; a reload that fails or runs out of time makes it say false, and the
+activation says rspamd still signs with the old key. The 0644 is checked by DkimFallbackTest (this JVM's umask is not
+the root part's). Needs `-Dmysql.port`. Planted (written in place, a stale temporary kept, no chmod, the reload's
+outcome ignored, the activation unsaid): each red.
+
 **DkimFallbackTest** — Rspamd signs only the domains that have their own DKIM key (`DkimFallback`): `try_fallback = false`
 in `local.d/dkim_signing.conf`. On the real server root's nightly reports (the machine's own name, not a mail domain)
 made Rspamd log «cannot load dkim key /var/db/rspamd/dkim/…» every night; on the VM installed from the README the file

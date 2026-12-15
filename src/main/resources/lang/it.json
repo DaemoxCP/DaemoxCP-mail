@@ -2716,6 +2716,7 @@
   "server.dkim.scheduleEvery": "Rotazione programmata ogni {days} giorni.",
   "server.dkim.scheduleOff": "Rotazione programmata disattivata.",
   "server.dkimm.activated": "Chiave attivata. Le nuove email saranno firmate con il selector {newer}. La vecchia chiave ({old}) resta in DNS durante il grace period (consigliato: 7 giorni) per validare le mail già spedite.",
+  "server.dkimm.activatedNoReload": "Chiave {newer} attivata nel pannello, ma non è stato possibile ricaricare Rspamd: continua a firmare con {old} finché non si ricarica (service rspamd reload). La vecchia chiave resta in DNS per il periodo di tolleranza, quindi nel frattempo non fallisce nulla.",
   "server.dkimm.alreadyActivated": "La rotazione è già stata attivata. Per finalizzarla usa 'Completa rotazionè.",
   "server.dkimm.blockedActive": "Operazione bloccata: il record con selector '{s}' è una chiave {state} — non rimovibile.",
   "server.dkimm.blockedGrace": "Operazione bloccata: il selector '{s}' è stato disattivato meno di {g} giorni fa e il suo record DNS è ancora in grace period. Rimuoverlo ora causerebbe DKIM-fail su email in transito. Riprova tra circa {n} giorni.",
