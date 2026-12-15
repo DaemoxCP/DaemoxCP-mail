@@ -667,34 +667,38 @@ final class SettingsHandlers {
                     boolean aOk = true, aaaaOk = true;
                     String serverIp = "";
                     if (family.v4()) {
-                        String aResult = server.digRecord(hostname, "A");
+                        java.util.List<String> aResult = SSLMailServer.dig(hostname, "A");
                         serverIp = server.dnsGenerator != null ? server.dnsGenerator.detectServerIp() : "";
-                        aOk = !serverIp.isEmpty() && DnsRecordsGenerator.containsAddress(aResult, serverIp);
+                        aOk = aResult != null && !serverIp.isEmpty()
+                                && DnsRecordsGenerator.containsAddress(String.join(" ", aResult), serverIp);
                         checks.put(new JSONObject()
                                 .put("type", "A").put("name", hostname)
                                 .put("passed", aOk)
-                                .put("current", aResult.isEmpty() ? I18n.tr("server.dns.notFound") : aResult)
+                                .put("current", SSLMailServer.shown(aResult))
                                 .put("expected", serverIp.isEmpty() ? I18n.tr("server.dns.serverIp") : serverIp));
                     }
                     String serverIp6 = family.v6() && server.dnsGenerator != null ? server.dnsGenerator.detectServerIpv6() : "";
                     if (family == org.daemoxcp.mail.system.IpFamily.Family.IPV6 || !serverIp6.isEmpty()) {
-                        String aaaaResult = server.digRecord(hostname, "AAAA");
-                        aaaaOk = !serverIp6.isEmpty() && DnsRecordsGenerator.containsAddress(aaaaResult, serverIp6);
+                        java.util.List<String> aaaaResult = SSLMailServer.dig(hostname, "AAAA");
+                        aaaaOk = aaaaResult != null && !serverIp6.isEmpty()
+                                && DnsRecordsGenerator.containsAddress(String.join(" ", aaaaResult), serverIp6);
                         checks.put(new JSONObject()
                                 .put("type", "AAAA").put("name", hostname)
                                 .put("passed", aaaaOk)
-                                .put("current", aaaaResult.isEmpty() ? I18n.tr("server.dns.notFound") : aaaaResult)
+                                .put("current", SSLMailServer.shown(aaaaResult))
                                 .put("expected", serverIp6.isEmpty() ? I18n.tr("server.dns.serverIp") : serverIp6));
                     }
 
                     // Check MX record
                     String domain = hostname.contains(".") ? hostname.substring(hostname.indexOf('.') + 1) : hostname;
-                    String mxResult = server.digRecord(domain, "MX");
-                    boolean mxOk = !mxResult.isEmpty() && mxResult.toLowerCase().contains(hostname.toLowerCase());
+                    // The MX's target is the name, not a text that contains it: "xmail.esempio.it" contains
+                    // "mail.esempio.it", and passed until 15/12/2026
+                    java.util.List<String> mxResult = SSLMailServer.dig(domain, "MX");
+                    boolean mxOk = SSLMailServer.answersName(mxResult, hostname);
                     checks.put(new JSONObject()
                             .put("type", "MX").put("name", domain)
                             .put("passed", mxOk)
-                            .put("current", mxResult.isEmpty() ? I18n.tr("server.dns.notFound") : mxResult)
+                            .put("current", SSLMailServer.shown(mxResult))
                             .put("expected", "10 " + hostname + "."));
 
                     // The reverse DNS of every address the server uses: IPv4 and/or IPv6, as above.
@@ -703,13 +707,13 @@ final class SettingsHandlers {
                     if (family.v4()) ptrIps.add(serverIp);
                     if (family == org.daemoxcp.mail.system.IpFamily.Family.IPV6 || !serverIp6.isEmpty()) ptrIps.add(serverIp6);
                     for (String ip : ptrIps) {
-                        String ptrResult = ip.isEmpty() ? "" : digPtrRecord(ip);
-                        boolean ok = !ptrResult.isEmpty() && ptrResult.toLowerCase().contains(hostname.toLowerCase());
+                        java.util.List<String> ptrResult = ip.isEmpty() ? java.util.List.of() : SSLMailServer.dig("-x", ip);
+                        boolean ok = SSLMailServer.answersName(ptrResult, hostname);
                         ptrOk &= ok;
                         checks.put(new JSONObject()
                                 .put("type", "PTR").put("name", ip.isEmpty() ? I18n.tr("server.dns.serverIp") : ip)
                                 .put("passed", ok)
-                                .put("current", ptrResult.isEmpty() ? I18n.tr("server.dns.notFound") : ptrResult)
+                                .put("current", SSLMailServer.shown(ptrResult))
                                 .put("expected", hostname + "."));
                     }
 
@@ -802,28 +806,4 @@ final class SettingsHandlers {
         }
     }
 
-    /**
-     * Run dig -x to resolve a PTR record
-     */
-    private String digPtrRecord(String ip) {
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("dig", "+short", "-x", ip);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            StringBuilder output = new StringBuilder();
-            try (java.io.BufferedReader reader = new java.io.BufferedReader(
-                    new java.io.InputStreamReader(p.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    output.append(line).append(" ");
-                }
-            }
-            p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-            return output.toString().trim();
-        } catch (Exception e) {
-            return "";
-        }
-    }
 }

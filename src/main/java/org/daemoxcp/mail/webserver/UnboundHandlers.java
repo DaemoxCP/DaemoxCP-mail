@@ -397,6 +397,17 @@ final class UnboundHandlers {
      * If it is 127.255.255.254 -> Spamhaus is blocking us (forwarder/public resolver).
      * If it is empty -> the query failed.
      */
+    /**
+     * One of the answers is an IPv4 address. Not a text that contains one: until 15/12/2026 the check after switching
+     * resolv.conf to unbound read dig's own line (";; communications error to 127.0.0.1#53: connection refused", exit 9,
+     * measured) as an address, and kept a resolver that did not answer, with no rollback: the server stayed without DNS.
+     */
+    static boolean answersIpv4(java.util.List<String> answers) {
+        if (answers == null) return false;
+        for (String a : answers) if (a.matches("\\d{1,3}(\\.\\d{1,3}){3}")) return true;
+        return false;
+    }
+
     private boolean testDnsblQuery() {
         try {
             // TODO: migrate to Shell.run when touched
@@ -551,14 +562,8 @@ final class UnboundHandlers {
 
             // 4. Post-flight test (resolve with the system, no longer @127.0.0.1)
             try {
-                // TODO: migrate to Shell.run when touched
-                ProcessBuilder pb = new ProcessBuilder("dig", "+short", "+time=3", "+tries=2", "A", "freebsd.org");
-                org.daemoxcp.mail.util.Shell.applyPath(pb);
-                pb.redirectErrorStream(true);
-                Process p = pb.start();
-                String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
-                p.waitFor(8, java.util.concurrent.TimeUnit.SECONDS);
-                boolean ok = out.matches("(?s).*\\b\\d+\\.\\d+\\.\\d+\\.\\d+\\b.*");
+                boolean ok = answersIpv4(org.daemoxcp.mail.util.Shell.digAnswers(
+                        org.daemoxcp.mail.util.Shell.digShort("A", "freebsd.org")));
                 if (!ok) {
                     // Rollback
                     if (bak != null) java.nio.file.Files.copy(bak, resolvPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);

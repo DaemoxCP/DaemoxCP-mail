@@ -2762,28 +2762,29 @@ public class SSLMailServer {
     }
 
     /**
-     * Run dig to resolve a DNS record
+     * The answer of dig +short for a page: its lines, an empty list for none, null when the DNS could not be asked
+     * (Shell.digShort, Shell.digAnswers). Until 15/12/2026 dig's own lines (";; communications error to ...: timed out",
+     * ";; no servers could be reached") came back as the answer: the webmail page read a DNS that did not answer as a
+     * name that resolves through a proxy.
      */
-    String digRecord(String name, String type) {
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("dig", "+short", name, type);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            StringBuilder output = new StringBuilder();
-            try (java.io.BufferedReader reader = new java.io.BufferedReader(
-                    new java.io.InputStreamReader(p.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    output.append(line).append(" ");
-                }
-            }
-            p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-            return output.toString().trim();
-        } catch (Exception e) {
-            return "";
+    static java.util.List<String> dig(String... query) {
+        return org.daemoxcp.mail.util.Shell.digAnswers(org.daemoxcp.mail.util.Shell.digShort(query));
+    }
+
+    /** dig's answer as a page shows it: the values, "Not found", or that the DNS did not answer. */
+    static String shown(java.util.List<String> answers) {
+        if (answers == null) return I18n.tr("server.dns.notAsked");
+        return answers.isEmpty() ? I18n.tr("server.dns.notFound") : String.join(" ", answers);
+    }
+
+    /** One of the answers is the name (case and the final dot aside): an MX's target, a PTR. Not a piece of it. */
+    static boolean answersName(java.util.List<String> answers, String name) {
+        if (answers == null) return false;
+        for (String a : answers) {
+            String[] f = a.trim().split("\\s+");
+            if (org.daemoxcp.mail.security.DnsRules.sameName(f[f.length - 1], name)) return true;
         }
+        return false;
     }
 
     // ============== HELPER FOR QUERY PARAMS ==============

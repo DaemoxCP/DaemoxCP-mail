@@ -2764,6 +2764,7 @@
   "server.dkimm.stateActive": "ACTIVE",
   "server.dkimm.txtNotFound": "TXT record not found in public DNS for {n}",
   "server.dkimm.zoneNotFound": "DNS zone not found: {e}",
+  "server.dns.notAsked": "The DNS did not answer: unknown, which does not mean missing",
   "server.dns.notFound": "Not found",
   "server.dns.serverIp": "Server IP",
   "server.dnsg.autoconfigOff": "Not configured. It is only needed by Thunderbird, and it requires a site reachable on https://autoconfig.{d} (port 443). Apple Mail does not use it: for that there is the configuration profile on the Mailboxes page.",

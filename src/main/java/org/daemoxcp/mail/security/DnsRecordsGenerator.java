@@ -1031,13 +1031,7 @@ public class DnsRecordsGenerator {
      * read "Record found", then "the MX points to communications" or "wrong IP".
      */
     private static java.util.List<String> dig(DnsCheck check, String... query) {
-        String[] cmd = new String[query.length + 4];
-        cmd[0] = "dig";
-        cmd[1] = "+short";
-        cmd[2] = "+time=5";
-        cmd[3] = "+tries=2";
-        System.arraycopy(query, 0, cmd, 4, query.length);
-        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(org.daemoxcp.mail.util.Shell.DIG_LIMIT, cmd);
+        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.digShort(query);
         java.util.List<String> answers = org.daemoxcp.mail.util.Shell.digAnswers(r);
         if (answers != null) return answers;
         check.passed = false;

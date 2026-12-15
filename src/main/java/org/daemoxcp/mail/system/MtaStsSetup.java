@@ -911,7 +911,7 @@ public class MtaStsSetup {
 
     /** The name answers in DNS; false also when the DNS could not be asked (see Shell.digAnswers). */
     static boolean resolves(String name) {
-        java.util.List<String> answers = Shell.digAnswers(Shell.run(Shell.DIG_LIMIT, "dig", "+short", "+time=5", "+tries=2", name));
+        java.util.List<String> answers = Shell.digAnswers(Shell.digShort(name));
         return answers != null && !answers.isEmpty();
     }
 
