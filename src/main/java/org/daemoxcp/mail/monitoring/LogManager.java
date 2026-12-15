@@ -220,7 +220,8 @@ public class LogManager {
             // Stop any existing stream for this log
             stopLogStream(logId);
 
-            // TODO: migrate to Shell.run when touched
+            // Built here, not with Shell.run: tail -f is a stream that runs until stopLogStream, and Shell.run waits
+            // for the end
             ProcessBuilder pb = new ProcessBuilder(asReader(logFile.path, List.of("tail", "-f", "-n", "0", "--", logFile.path)));
             org.daemoxcp.mail.util.Shell.applyPath(pb);
             Process process = pb.start();

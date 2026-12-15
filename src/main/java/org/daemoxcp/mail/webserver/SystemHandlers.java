@@ -253,48 +253,23 @@ final class SystemHandlers {
      * Check if a package is installed on FreeBSD using pkg info
      */
     private boolean checkPackageInstalled(String packageName) {
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("pkg", "info", "-e", packageName);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            boolean finished = p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            if (!finished) {
-                p.destroyForcibly();
-                return false;
-            }
-            return p.exitValue() == 0;
-        } catch (Exception e) {
-            return false;
-        }
+        // 5 seconds: pkg itself gives up on a locked database after about as long
+        return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5), "pkg", "info", "-e", packageName).success();
     }
 
     /**
-     * Check if any package matching a pattern is installed (for flavored packages like roundcube-php*)
+     * Is a package whose name starts with this prefix installed (flavored packages like roundcube-php84)? Until
+     * 15/12/2026 it ran "pkg info | grep -q '^prefix'" through a shell, where the prefix was a regular expression: no
+     * shell now, and the prefix is compared as text.
      */
-    private boolean checkPackageInstalledByPattern(String pattern) {
-        try {
-            // SECURITY: pattern comes from internal calls with constants, but defense-in-depth:
-            // accepts only letters, digits, dash, underscore, dot, asterisk and percent
-            // (characters typical of pkg package names). Blocks quotes, ;, |, &, $, backtick.
-            if (pattern == null || !pattern.matches("^[a-zA-Z0-9._%*-]+$")) {
-                return false;
-            }
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("sh", "-c", "pkg info | grep -q '^" + pattern + "'");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            boolean finished = p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            if (!finished) {
-                p.destroyForcibly();
-                return false;
-            }
-            return p.exitValue() == 0;
-        } catch (Exception e) {
-            return false;
-        }
+    static boolean packageWithPrefix(String pkgInfo, String prefix) {
+        for (String line : pkgInfo.split("\n")) if (line.startsWith(prefix)) return true;
+        return false;
+    }
+
+    private boolean checkPackageInstalledByPrefix(String prefix) {
+        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5), "pkg", "info");
+        return r.success() && packageWithPrefix(r.output(), prefix);
     }
 
     /**
@@ -373,7 +348,7 @@ final class SystemHandlers {
         }
 
         // Roundcube is a flavored package (roundcube-php81, roundcube-php82, roundcube-php83, etc.)
-        boolean roundcubeInstalled = checkPackageInstalledByPattern("roundcube-php");
+        boolean roundcubeInstalled = checkPackageInstalledByPrefix("roundcube-php");
         boolean roundcubeMarked = Main.mailDatabase.isComponentInstalled("roundcube");
         if (roundcubeInstalled && !roundcubeMarked) {
             Main.mailDatabase.markComponentInstalled("roundcube", "auto-detected");
@@ -425,20 +400,13 @@ final class SystemHandlers {
 
         // 2) OS clock via the "date" command (FreeBSD/Linux): more reliable when the JVM
         //    is set to a different tz than the OS
-        try {
-            // TODO: migrate to Shell.run when touched
-            Process p = new ProcessBuilder("date", "+%s|%z|%Z").redirectErrorStream(true).start();
-            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
-                String line = r.readLine();
-                if (line != null) {
-                    String[] parts = line.trim().split("\\|");
-                    if (parts.length >= 1) response.put("os_now_ms", Long.parseLong(parts[0]) * 1000L);
-                    if (parts.length >= 2) response.put("os_offset", parts[1]);
-                    if (parts.length >= 3) response.put("os_tz", parts[2]);
-                }
-            }
-            p.waitFor();
-        } catch (Exception ignore) {}
+        String[] parts = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5), "/bin/date", "+%s|%z|%Z")
+                .outputTrim().split("\\|");
+        if (parts.length == 3 && parts[0].matches("\\d{1,12}")) {
+            response.put("os_now_ms", Long.parseLong(parts[0]) * 1000L);
+            response.put("os_offset", parts[1]);
+            response.put("os_tz", parts[2]);
+        }
 
         // 3) MySQL: @@global.time_zone, @@session.time_zone, NOW(), UTC_TIMESTAMP()
         try (java.sql.Statement stmt = Main.mailDatabase.getConnection().createStatement();

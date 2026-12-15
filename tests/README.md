@@ -2018,7 +2018,9 @@ said "Record found", MTA-STS and autoconfig "the name resolves". It reads dig's 
 left without a limit in the sources with its reason. It also finds every command whose output is read to its end before
 its timed wait (a command that hangs keeps the output open, so the limit never fires; about thirty places did it until
 15/12/2026), stops a hanging command at its limit through each page's helper, and checks the timeout message and the
-antivirus page's "Rspamd did not reload". Runs on the VM (part 3 needs dig).
+antivirus page's "Rspamd did not reload". Every process still built by hand, outside Shell, has its reason in a
+list, and a new one fails until it goes through Shell or gets one; the scan tells a read made inline from one made by a
+thread or a future, on samples of both. Runs on the VM (part 3 needs dig).
 
 **ConfigBackupsTest** — the backup copies the panel makes of a configuration file before changing it: the latest ten
 of each file are kept. Found walking every function of the 0.9.0 panel (18/11/2026): no copy was ever removed, and the

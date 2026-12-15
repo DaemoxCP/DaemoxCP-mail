@@ -355,10 +355,18 @@ public final class ServerInstallation {
                             String panelChainPath = panelSslDir + "/chain.pem";
 
                             java.nio.file.Files.writeString(java.nio.file.Paths.get(panelCertPath), panelCert);
-                            java.nio.file.Files.writeString(java.nio.file.Paths.get(panelKeyPath), panelKey);
-
-                            // Set secure permissions on key
-                            Runtime.getRuntime().exec(new String[]{"chmod", "600", panelKeyPath}).waitFor();
+                            // The key goes to a temporary file, which Java creates 600 whatever the umask, renamed over
+                            // the target. Written in place and then chmod-ed, a new key was 644 (readable by every
+                            // user) until the chmod, and stayed so if the chmod failed, since its exit was not read
+                            java.nio.file.Path keyFile = java.nio.file.Paths.get(panelKeyPath);
+                            java.nio.file.Path keyTmp = java.nio.file.Files.createTempFile(keyFile.getParent(), ".privkey.", ".new");
+                            try {
+                                java.nio.file.Files.writeString(keyTmp, panelKey);
+                                java.nio.file.Files.move(keyTmp, keyFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                            } finally {
+                                java.nio.file.Files.deleteIfExists(keyTmp);
+                            }
 
                             // Use panel's certificate paths for Roundcube
                             roundcubeSslCert = panelCertPath;

@@ -1438,7 +1438,8 @@ public class SSLMailServer {
 
     private void generateSelfSignedCertificate(String keystorePath, String password) {
         try {
-            // TODO: migrate to Shell.run when touched
+            // Built here, not with Shell.run: keytool runs once, at the first start from the terminal, with the
+            // terminal's input and output (inheritIO)
             ProcessBuilder pb = new ProcessBuilder(
                 "keytool", "-genkeypair",
                 "-alias", org.daemoxcp.mail.system.Product.SLUG,
@@ -1450,7 +1451,6 @@ public class SSLMailServer {
                 "-keypass", password,
                 "-dname", "CN=DaemoxCP Mail, OU=Mail, O=FreeBSD, L=Unknown, ST=Unknown, C=US"
             );
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
             org.daemoxcp.mail.util.Shell.applyPath(pb);
             pb.inheritIO();
             Process p = pb.start();
@@ -2372,20 +2372,16 @@ public class SSLMailServer {
     }
 
     private String executeScript(String scriptContent, String scriptName) throws Exception {
-        return executeScript(scriptContent, scriptName, Map.of());
-    }
-
-    private String executeScript(String scriptContent, String scriptName, Map<String, String> env) throws Exception {
         String jarDir = getJarDirectory();
         Path scriptPath = Paths.get(jarDir, "install_scripts", "install_" + scriptName + ".sh");
         Files.createDirectories(scriptPath.getParent());
         Files.writeString(scriptPath, scriptContent);
         scriptPath.toFile().setExecutable(true);
 
-        // TODO: migrate to Shell.run when touched
+        // Built here, not with Shell.run: the configuration script has no time limit on purpose, because cut in the
+        // middle it would leave the mail configuration half written
         ProcessBuilder pb = new ProcessBuilder("/bin/sh", scriptPath.toString());
         org.daemoxcp.mail.util.Shell.applyPath(pb);
-        pb.environment().putAll(env);
         pb.redirectErrorStream(true);
         Process process = pb.start();
 

@@ -978,15 +978,8 @@ public class Fail2banManager {
         writePermabanFile(current);
 
         // Sync runtime with pfctl (if pf is active)
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "add", ip);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-            // Even if pfctl fails (e.g. table not created yet), the file is already written
-        } catch (Exception ignored) {}
+        // Even if pfctl fails (e.g. table not created yet), the file is already written
+        org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "add", ip);
 
         return true;
     }
@@ -1003,14 +996,7 @@ public class Fail2banManager {
         current.remove(ip);
         writePermabanFile(current);
 
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "delete", ip);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (Exception ignored) {}
+        org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "delete", ip);
 
         return true;
     }
@@ -1043,13 +1029,9 @@ public class Fail2banManager {
     public boolean reloadPermanentBanFromFile() {
         try {
             ensurePermanentBanFile();
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "replace", "-f", PERMABAN_FILE);
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-            return p.exitValue() == 0;
+            // Shell.run: exitValue() after a wait of 10 seconds that ran out threw, and the pfctl kept running
+            return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10),
+                    "/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "replace", "-f", PERMABAN_FILE).success();
         } catch (Exception e) {
             return false;
         }
