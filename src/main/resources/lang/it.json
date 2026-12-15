@@ -2731,6 +2731,7 @@
   "server.dkimm.domainsUnreadable": "non riesco a leggere l'elenco dei domini: {m}",
   "server.dkimm.error": "Errore: {m}",
   "server.dkimm.errorLower": "errore: {m}",
+  "server.dkimm.dnsUnreachable": "Da questo server non è stato possibile interrogare i resolver DNS pubblici (1.1.1.1, 8.8.8.8): del record non si sa ancora nulla. Riprova fra qualche minuto.",
   "server.dkimm.foundMismatch": "Record trovato ma non corrisponde alla chiave pending — verifica il valore TXT",
   "server.dkimm.genCfError": "Chiave generata, ma errore Cloudflare ('{a}'): {e}. Pubblica il record TXT manualmente.",
   "server.dkimm.genCfException": "Chiave generata, ma errore Cloudflare: {e}. Pubblica il record TXT manualmente.",
