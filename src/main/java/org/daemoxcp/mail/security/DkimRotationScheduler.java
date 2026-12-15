@@ -32,6 +32,8 @@ import java.util.concurrent.TimeUnit;
  */
 public class DkimRotationScheduler {
 
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(DkimRotationScheduler.class.getName());
+
     /** Grace period (days) before completing the rotation. */
     public static final int GRACE_PERIOD_DAYS = 7;
 
@@ -55,7 +57,7 @@ public class DkimRotationScheduler {
     /** Starts the scheduler. Call it only once, at server startup. */
     public void start() {
         scheduler.scheduleAtFixedRate(this::tick, 60, 3600, TimeUnit.SECONDS);
-        System.out.println("[DKIM-Rotation] Scheduler started (hourly tick: propagation, auto-activate, auto-complete, scheduled rotation)");
+        LOGGER.info("[DKIM-Rotation] Scheduler started (hourly tick: propagation, auto-activate, auto-complete, scheduled rotation)");
     }
 
     public void stop() {
@@ -67,9 +69,12 @@ public class DkimRotationScheduler {
         }
     }
 
-    private void tick() {
+    void tick() {
         // Mark all events logged during the tick as "scheduler"
         DkimManager.CURRENT_TRIGGER.set("scheduler");
+        // What the tick gets back goes only to the service's log, which is English. Outside a request the process
+        // language is Italian: until 15/12/2026 the results' texts reached the log in Italian.
+        org.daemoxcp.mail.i18n.I18n.setCurrent("en");
         try {
             // 1) + 2) + 3): handling of domains with a rotation in progress
             try {
@@ -77,7 +82,7 @@ public class DkimRotationScheduler {
                     handleDomainInRotation(d);
                 }
             } catch (Exception e) {
-                System.err.println("[DKIM-Rotation] Tick error (in-rotation): " + e.getMessage());
+                LOGGER.warning("[DKIM-Rotation] Tick error (in-rotation): " + e);
             }
 
             // 4): scheduled rotation
@@ -86,9 +91,13 @@ public class DkimRotationScheduler {
                     handleScheduledRotation(d);
                 }
             } catch (Exception e) {
-                System.err.println("[DKIM-Rotation] Tick error (schedule): " + e.getMessage());
+                LOGGER.warning("[DKIM-Rotation] Tick error (schedule): " + e);
             }
+        } catch (Throwable t) {
+            // What leaves the task stops every later tick, without a word (ScheduledExecutorService)
+            LOGGER.log(java.util.logging.Level.SEVERE, "[DKIM-Rotation] Tick error", t);
         } finally {
+            org.daemoxcp.mail.i18n.I18n.clearCurrent();
             DkimManager.CURRENT_TRIGGER.remove();
         }
     }
@@ -101,7 +110,7 @@ public class DkimRotationScheduler {
             if ("pending_dns".equals(state)) {
                 DkimManager.PropagationCheckResult res = dkim.checkPropagation(d.id);
                 if (res.success && res.propagated) {
-                    System.out.println("[DKIM-Rotation] " + d.domain + ": pending key '" + d.dkimPendingSelector + "' propagated in DNS");
+                    LOGGER.info("[DKIM-Rotation] " + d.domain + ": pending key '" + d.dkimPendingSelector + "' propagated in DNS");
                 }
                 return;
             }
@@ -114,7 +123,7 @@ public class DkimRotationScheduler {
                 long thresholdMs = AUTO_ACTIVATE_AFTER_HOURS * 60L * 60L * 1000L;
                 if (elapsedMs >= thresholdMs) {
                     DkimManager.RotationActionResult r = dkim.activatePending(d.id, false);
-                    System.out.println("[DKIM-Rotation] " + d.domain + ": auto-activate -> " + r.message);
+                    LOGGER.info("[DKIM-Rotation] " + d.domain + ": auto-activate -> " + r.message);
                 }
                 return;
             }
@@ -126,10 +135,10 @@ public class DkimRotationScheduler {
                 // Complete only if the user has automatic rotation (CF assigned)
                 if (d.cloudflareAccountId <= 0) return;
                 DkimManager.RotationActionResult r = dkim.completeRotation(d.id);
-                System.out.println("[DKIM-Rotation] " + d.domain + ": auto-complete -> " + r.message);
+                LOGGER.info("[DKIM-Rotation] " + d.domain + ": auto-complete -> " + r.message);
             }
         } catch (Exception e) {
-            System.err.println("[DKIM-Rotation] Error on " + d.domain + ": " + e.getMessage());
+            LOGGER.warning("[DKIM-Rotation] Error on " + d.domain + ": " + e);
         }
     }
 
@@ -156,16 +165,16 @@ public class DkimRotationScheduler {
             }
             if (!due) return;
 
-            System.out.println("[DKIM-Rotation] " + d.domain + ": scheduled rotation due (interval="
+            LOGGER.info("[DKIM-Rotation] " + d.domain + ": scheduled rotation due (interval="
                 + d.dkimRotationIntervalDays + "d, last=" + d.dkimLastRotationAt + ") — starting automatically");
             DkimManager.RotationStartResult res = dkim.startRotation(d.id, true);
             if (!res.success) {
-                System.err.println("[DKIM-Rotation] " + d.domain + ": scheduled rotation failed: " + res.error);
+                LOGGER.warning("[DKIM-Rotation] " + d.domain + ": scheduled rotation failed: " + res.error);
             } else {
-                System.out.println("[DKIM-Rotation] " + d.domain + ": new pending key '" + res.pendingSelector + "' created by the schedule");
+                LOGGER.info("[DKIM-Rotation] " + d.domain + ": new pending key '" + res.pendingSelector + "' created by the schedule");
             }
         } catch (Exception e) {
-            System.err.println("[DKIM-Rotation] Schedule error on " + d.domain + ": " + e.getMessage());
+            LOGGER.warning("[DKIM-Rotation] Schedule error on " + d.domain + ": " + e);
         }
     }
 

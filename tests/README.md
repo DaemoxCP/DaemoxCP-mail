@@ -1340,6 +1340,16 @@ On main 14 failed (it ran its own dig, to the real resolvers); planted (the firs
 deciding, a prefix taken for the key, not known read as missing in either check, a failed dig read, dig without
 `+time`, the mismatch unsaid, not known in the history): each red.
 
+**DkimSchedulerTest** — The DKIM rotation scheduler's hourly tick (`DkimRotationScheduler.tick`) on the test MySQL,
+as the service runs it: outside a request, where the process language is Italian. Until 15/12/2026 it printed with
+`System.out` the texts the rotation steps gave back, so an automatic activation wrote Italian into the service's log; an
+error out of a step stopped every later tick without a word (a `ScheduledExecutorService` drops a task that throws); and
+a `key_verified` history entry kept the page's text, in the language of whoever clicked. Now the tick speaks English and
+writes with the logger, the thread's language is the process's again after it, an error is logged and the next hour
+runs, and the history's texts are English, as every other event's. The log is checked against every piece of the
+Italian DKIM texts that the English one does not hold. Needs `-Dmysql.port`. Planted (the tick in the process language,
+the language left English, System.out again, the error let out, the page's text in the history): each red.
+
 **DkimRspamdConfigTest** — rspamd's DKIM signing configuration (`DkimManager.updateRspamdConfig`), in a folder of
 the test, with a fake reload and the test MySQL. Until 15/12/2026 the file was written in place (rspamd could read half
 of it, and a link in its place was followed) and given 0644 afterwards; the reload had no time limit and its outcome
