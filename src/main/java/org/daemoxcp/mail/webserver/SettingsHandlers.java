@@ -112,7 +112,7 @@ final class SettingsHandlers {
                     server.logAudit("IP_FAMILY_CHANGED", server.getClientIp(exchange), f.key);
                 }
                 else if (!o.confirm()) {
-                    SSLMailServer.LOGGER.warning("[IpFamily] the administrator's choice was not applied: " + o.error());
+                    SSLMailServer.LOGGER.warning("[IpFamily] the administrator's choice was not applied: " + o.errorForLog());
                     server.logAudit("IP_FAMILY_CHANGE_FAILED", server.getClientIp(exchange), f.key);
                 }
                 response.put("success", o.done()).put("confirm", o.confirm()).put("warnings", new JSONArray(o.warnings()))

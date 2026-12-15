@@ -1193,6 +1193,9 @@ public class SSLMailServer {
     private void autoInstallSsoPlugin() {
         if (ssoManager == null) return;
 
+        // Only the log reads what comes back, and the log is English: at startup the process language is Italian, and
+        // until 15/12/2026 a failure reached the log in Italian
+        org.daemoxcp.mail.i18n.I18n.setCurrent("en");
         try {
             RoundcubeSsoManager.SsoStatus status = ssoManager.getStatus();
 
@@ -1211,6 +1214,8 @@ public class SSLMailServer {
             }
         } catch (Exception e) {
             LOGGER.warning("Error during SSO plugin auto-install: " + e.getMessage());
+        } finally {
+            org.daemoxcp.mail.i18n.I18n.clearCurrent();
         }
     }
 
