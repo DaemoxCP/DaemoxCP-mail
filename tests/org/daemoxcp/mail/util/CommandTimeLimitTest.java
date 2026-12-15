@@ -195,6 +195,70 @@ public class CommandTimeLimitTest {
                 !autoconfig.contains("boolean resolves(") && !autoconfig.contains("boolean certificateCovers(")
                         && autoconfig.contains("MtaStsSetup.resolves(") && autoconfig.contains("MtaStsSetup.certificateCovers("));
 
+        System.out.println("\n== 6. The other pages' readings of dig ==");
+        check("one dig command: dig +short +time=5 +tries=2, then the query",
+                List.of("dig", "+short", "+time=5", "+tries=2", "-v").equals(Shell.digShort("-v").command()));
+        Class<?> server = Class.forName("org.daemoxcp.mail.webserver.SSLMailServer");
+        Method shown = server.getDeclaredMethod("shown", List.class);
+        shown.setAccessible(true);
+        Method answersName = server.getDeclaredMethod("answersName", List.class, String.class);
+        answersName.setAccessible(true);
+        check("shown: the values, 'not found', or that the DNS did not answer",
+                "192.0.2.10 192.0.2.11".equals(shown.invoke(null, List.of("192.0.2.10", "192.0.2.11")))
+                        && I18n.tr("server.dns.notFound").equals(shown.invoke(null, List.of()))
+                        && I18n.tr("server.dns.notAsked").equals(shown.invoke(null, (Object) null)));
+        check("the MX's target is the name: '10 mail.example.test.' yes, case and final dot aside",
+                (Boolean) answersName.invoke(null, List.of("20 other.example.net.", "10 MAIL.example.test."), "mail.example.test"));
+        check("'10 xmail.example.test.' is not mail.example.test (the old check took the piece of text)",
+                !(Boolean) answersName.invoke(null, List.of("10 xmail.example.test."), "mail.example.test")
+                        && "10 xmail.example.test.".contains("mail.example.test"));
+        check("a PTR: the name alone", (Boolean) answersName.invoke(null, List.of("mail.example.test."), "mail.example.test"));
+        check("no answer, or the DNS not asked: not the name",
+                !(Boolean) answersName.invoke(null, List.of(), "mail.example.test")
+                        && !(Boolean) answersName.invoke(null, null, "mail.example.test"));
+
+        Class<?> unbound = Class.forName("org.daemoxcp.mail.webserver.UnboundHandlers");
+        Method ipv4 = unbound.getDeclaredMethod("answersIpv4", List.class);
+        ipv4.setAccessible(true);
+        String refused = ";; communications error to 127.0.0.1#5399: connection refused\n"
+                + ";; communications error to 127.0.0.1#5399: connection refused\n;; no servers could be reached\n";
+        check("after the switch to unbound: dig's error line was an address for the old check",
+                refused.trim().matches("(?s).*\\b\\d+\\.\\d+\\.\\d+\\.\\d+\\b.*"));
+        check("and is no answer now", !(Boolean) ipv4.invoke(null, Shell.digAnswers(result(9, refused, false))));
+        check("an address is an answer; a name alone (a CNAME without its address) is not",
+                (Boolean) ipv4.invoke(null, List.of("www.freebsd.org.", "96.47.72.84"))
+                        && !(Boolean) ipv4.invoke(null, List.of("www.freebsd.org.")));
+        if (probe.exitCode() != -2) {
+            Shell.Result r = Shell.digShort("@127.0.0.1", "-p", "5399", "A", "freebsd.org");
+            System.out.println("    dig to a closed port: exit " + r.exitCode() + ": " + r.output().trim().replace("\n", " | "));
+            check("for real, a resolver that refuses: exit 9, not asked, no address",
+                    r.exitCode() == 9 && Shell.digAnswers(r) == null && !(Boolean) ipv4.invoke(null, Shell.digAnswers(r)));
+            Method pageDig = server.getDeclaredMethod("dig", String[].class);
+            pageDig.setAccessible(true);
+            check("the pages' dig, to the same resolver: not asked (null), not dig's lines",
+                    pageDig.invoke(null, (Object) new String[] {"@127.0.0.1", "-p", "5399", "A", "freebsd.org"}) == null);
+        }
+        String unboundSrc = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/UnboundHandlers.java"));
+        int from = unboundSrc.indexOf("4. Post-flight test"), to = unboundSrc.indexOf("Rollback", from);
+        String postFlight = from < 0 || to < 0 ? "" : unboundSrc.substring(from, to);
+        check("the check after the switch to unbound reads dig through the shared reading",
+                postFlight.contains("answersIpv4(") && postFlight.contains("Shell.digAnswers(")
+                        && !postFlight.contains("ProcessBuilder"));
+        List<String> own = new ArrayList<>();
+        for (String c : new String[] {"webserver/SSLMailServer", "webserver/SettingsHandlers", "webserver/WebmailHandlers"}) {
+            String src = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/" + c + ".java"));
+            if (src.contains("new ProcessBuilder(\"dig\"") || src.contains("digRecord(") || src.contains("digPtrRecord("))
+                own.add(c);
+        }
+        check("the hostname and webmail pages read dig through the shared reading " + own, own.isEmpty());
+        String settings = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SettingsHandlers.java"));
+        String webmail = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/WebmailHandlers.java"));
+        check("the hostname check compares the MX and the PTR as names, the webmail one the address as an address",
+                settings.contains("answersName(mxResult, hostname)") && settings.contains("answersName(ptrResult, hostname)")
+                        && !settings.contains(".contains(hostname.toLowerCase())")
+                        && webmail.contains("containsAddress(String.join(\" \", dnsResult), serverIp)")
+                        && webmail.contains("containsAddress(String.join(\" \", aResult), serverIp)"));
+
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }

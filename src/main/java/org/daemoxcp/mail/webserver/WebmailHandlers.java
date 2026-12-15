@@ -97,11 +97,11 @@ final class WebmailHandlers {
                 // For webmail, Cloudflare proxy (orange cloud) is perfectly fine
                 boolean dnsOk = false;
                 boolean dnsProxied = false;
-                String dnsResult = "";
+                java.util.List<String> dnsResult = java.util.List.of();
                 if (!rcDomain.isEmpty()) {
-                    dnsResult = server.digRecord(rcDomain, "A");
-                    if (!dnsResult.isEmpty()) {
-                        if (!serverIp.isEmpty() && dnsResult.contains(serverIp)) {
+                    dnsResult = SSLMailServer.dig(rcDomain, "A");
+                    if (dnsResult != null && !dnsResult.isEmpty()) {
+                        if (org.daemoxcp.mail.security.DnsRecordsGenerator.containsAddress(String.join(" ", dnsResult), serverIp)) {
                             dnsOk = true;  // Direct IP match
                         } else {
                             // Check if it resolves to known CDN/proxy IPs (Cloudflare etc.)
@@ -139,7 +139,7 @@ final class WebmailHandlers {
                 response.put("domain", rcDomain);
                 response.put("port", rcPort);
                 response.put("server_ip", serverIp);
-                response.put("dns_result", dnsResult.isEmpty() ? I18n.tr("server.dns.notFound") : dnsResult);
+                response.put("dns_result", SSLMailServer.shown(dnsResult));
                 response.put("dns_ok", dnsOk);
                 response.put("dns_proxied", dnsProxied);
                 response.put("nginx_ssl_cert", certPath);
@@ -435,11 +435,11 @@ final class WebmailHandlers {
                     }
 
                     String serverIp = server.dnsGenerator != null ? server.dnsGenerator.detectServerIp() : "";
-                    String aResult = server.digRecord(domain, "A");
+                    java.util.List<String> aResult = SSLMailServer.dig(domain, "A");
                     boolean aOk = false;
                     boolean aProxied = false;
-                    if (!aResult.isEmpty()) {
-                        if (!serverIp.isEmpty() && aResult.contains(serverIp)) {
+                    if (aResult != null && !aResult.isEmpty()) {
+                        if (org.daemoxcp.mail.security.DnsRecordsGenerator.containsAddress(String.join(" ", aResult), serverIp)) {
                             aOk = true;
                         } else {
                             // Resolves to different IP = likely CDN/proxy, fine for web traffic
@@ -451,7 +451,7 @@ final class WebmailHandlers {
                     response.put("success", true);
                     response.put("domain", domain);
                     response.put("server_ip", serverIp);
-                    response.put("a_record", aResult.isEmpty() ? I18n.tr("server.dns.notFound") : aResult);
+                    response.put("a_record", SSLMailServer.shown(aResult));
                     response.put("a_ok", aOk);
                     response.put("a_proxied", aProxied);
 

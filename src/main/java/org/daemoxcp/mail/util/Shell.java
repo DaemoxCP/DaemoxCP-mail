@@ -127,6 +127,20 @@ public final class Shell {
     public static final Duration DIG_LIMIT = Duration.ofSeconds(15);
 
     /**
+     * dig +short QUERY with +time=5 +tries=2 and DIG_LIMIT: the one way the panel asks DNS for a page. Read its answer
+     * with digAnswers.
+     */
+    public static Result digShort(String... query) {
+        String[] cmd = new String[query.length + 4];
+        cmd[0] = "dig";
+        cmd[1] = "+short";
+        cmd[2] = "+time=5";
+        cmd[3] = "+tries=2";
+        System.arraycopy(query, 0, cmd, 4, query.length);
+        return run(DIG_LIMIT, cmd);
+    }
+
+    /**
      * The values a dig +short run answered: its lines, without the ones dig writes about itself (";; connection timed
      * out; no servers could be reached"). Null when dig could not ask: it ended with an error, or ran out of time. Until
      * 15/12/2026 "the name resolves" read any output that was not empty, and a DNS that did not answer, with that
