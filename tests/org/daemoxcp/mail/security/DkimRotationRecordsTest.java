@@ -164,34 +164,34 @@ public class DkimRotationRecordsTest {
             dkim.rspamdReload = () -> new org.daemoxcp.mail.util.Shell.Result(0, "", false, java.util.List.of("service"));
 
             System.out.println("== 1. A rotation cancelled today, its record left in the zone ==");
-            DkimManager.RotationStartResult first = dkim.startRotation(id, true);
+            DkimManager.RotationStartResult first = dkim.rotation.startRotation(id, true);
             check("started: " + first.pendingSelector + ", its record published", first.success && today.equals(first.pendingSelector)
                     && first.error == null && perName().getOrDefault(name(today), 0) == 1);
             Path key1 = dir.resolve("keys").resolve(DOMAIN + "." + today + ".key");
             check("  its key in the key folder, rspamd's, 600", Files.exists(key1) && "rspamd".equals(Files.getOwner(key1).getName())
                     && "rw-------".equals(java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(key1))));
             deleteFails = true;
-            DkimManager.RotationActionResult cancelled = dkim.cancelRotation(id);
+            DkimManager.RotationActionResult cancelled = dkim.rotation.cancelRotation(id);
             deleteFails = false;
             check("cancelled; Cloudflare did not delete the record, so it is still there (" + cancelled.message + ")",
                     cancelled.success && perName().getOrDefault(name(today), 0) == 1);
             check("  the key file gone", !Files.exists(dkim.keyFile(DOMAIN, today)));
 
             System.out.println("\n== 2. Started again the same day ==");
-            DkimManager.RotationStartResult second = dkim.startRotation(id, true);
+            DkimManager.RotationStartResult second = dkim.rotation.startRotation(id, true);
             check("another selector: " + second.pendingSelector + " (" + today + " is the cancelled one's)",
                     second.success && (today + "-2").equals(second.pendingSelector));
             check("  no name with two records: " + perName(), perName().values().stream().allMatch(n -> n == 1));
-            DkimManager.RotationActionResult c2 = dkim.cancelRotation(id);
+            DkimManager.RotationActionResult c2 = dkim.rotation.cancelRotation(id);
             check("cancelled, its record deleted (the id the panel made)", c2.success && !perName().containsKey(name(today + "-2")));
 
             System.out.println("\n== 3. A name that already holds a record ==");
             put(name(today + "-3"), "\"v=DKIM1; k=rsa; p=SOMEONEELSE\"");
-            DkimManager.RotationStartResult third = dkim.startRotation(id, true);
+            DkimManager.RotationStartResult third = dkim.rotation.startRotation(id, true);
             check("the selector " + third.pendingSelector + ": its name holds someone else's record, so none is added ("
                     + third.error + ")", third.success && (today + "-3").equals(third.pendingSelector)
                     && perName().get(name(today + "-3")) == 1 && third.error != null && third.error.contains(name(today + "-3")));
-            DkimManager.RotationActionResult c3 = dkim.cancelRotation(id);
+            DkimManager.RotationActionResult c3 = dkim.rotation.cancelRotation(id);
             check("cancelled: that record is not the panel's, it stays", c3.success && holds(name(today + "-3"), "p=SOMEONEELSE"));
 
             System.out.println("\n== 4. A record published by hand ==");
@@ -203,12 +203,12 @@ public class DkimRotationRecordsTest {
             }
             put(name("stale"), "\"v=DKIM1; k=rsa; p=STALE\"");
             synchronized (DkimRotationRecordsTest.class) { records.get(records.size() - 1).put("id", "rec-stale"); }
-            DkimManager.RotationStartResult fourth = dkim.startRotation(id, false);
+            DkimManager.RotationStartResult fourth = dkim.rotation.startRotation(id, false);
             check("a rotation by hand: " + fourth.pendingSelector + ", nothing published by the panel",
                     fourth.success && (today + "-4").equals(fourth.pendingSelector) && !perName().containsKey(name(today + "-4")));
             put(name(today + "-4"), "\"" + fourth.dnsRecordValue + "\"");
             put(name(today + "-4"), "\"v=DKIM1; k=rsa; p=ANOTHERKEY\"");
-            DkimManager.RotationActionResult c4 = dkim.cancelRotation(id);
+            DkimManager.RotationActionResult c4 = dkim.rotation.cancelRotation(id);
             check("cancelled: the record with its key deleted, found by name and key; the other one on the name stays",
                     c4.success && perName().get(name(today + "-4")) == 1 && holds(name(today + "-4"), "p=ANOTHERKEY"));
             check("  the active key's record never touched, nor the one of the id left behind",
@@ -224,7 +224,7 @@ public class DkimRotationRecordsTest {
                 ps.executeUpdate();
             }
             int before = records.size();
-            DkimManager.RotationStartResult fifth = dkim.startRotation(id, true);
+            DkimManager.RotationStartResult fifth = dkim.rotation.startRotation(id, true);
             MailDatabase.Domain after5 = db.domainStore.getDomain(id);
             check("refused (" + fifth.error + ")", !fifth.success && fifth.error != null && fifth.error.contains("already in progress"));
             check("  the pending key that was there kept", after5 != null && "ghost".equals(after5.dkimPendingSelector)
@@ -242,7 +242,7 @@ public class DkimRotationRecordsTest {
                 ps.executeUpdate();
             }
             db.dkimStore.setDkim(bad, "cur", "-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----\n", "BADKEY");
-            DkimManager.RotationStartResult sixth = dkim.startRotation(bad, false);
+            DkimManager.RotationStartResult sixth = dkim.rotation.startRotation(bad, false);
             MailDatabase.Domain after6 = db.domainStore.getDomain(bad);
             check("the rotation refused (" + sixth.error + ")", !sixth.success);
             check("  and given back: no rotation left in progress", after6 != null && after6.dkimPendingSelector == null

@@ -13,7 +13,7 @@ import java.util.Map;
 
 /**
  * The two checks of a rotation that ask the public resolvers (1.1.1.1, then 8.8.8.8): that the active key is the one in
- * DNS (DkimManager.verifyActiveKeyInDns, also behind the all-domains summary) and that the pending key has propagated
+ * DNS (DkimDnsCheck.verifyActiveKeyInDns, also behind the all-domains summary) and that the pending key has propagated
  * (checkPropagation, also run by the schedule). A fake dig answers for each resolver; the test MySQL holds the domain.
  *
  * Until 15/12/2026 they ran dig themselves, with no time limit, and:
@@ -95,36 +95,36 @@ public class DkimPublicDnsTest {
 
             System.out.println("== The active key ==");
             answers(rec(ACTIVE), rec(ACTIVE));
-            DkimManager.ActiveKeyVerifyResult v = dkim.verifyActiveKeyInDns(id);
+            DkimManager.ActiveKeyVerifyResult v = dkim.dnsCheck.verifyActiveKeyInDns(id);
             check("both answer the key: it matches, via 1.1.1.1 (" + v.message + ")", v.success && v.match && v.message.contains("1.1.1.1"));
             check("  asked once: dig @1.1.1.1 +short +time=5 +tries=2 TXT cur._domainkey." + DOMAIN,
                     asked.equals(List.of("dig @1.1.1.1 +short +time=5 +tries=2 TXT cur._domainkey." + DOMAIN)));
             answers(rec(OLD), rec(ACTIVE));
-            v = dkim.verifyActiveKeyInDns(id);
+            v = dkim.dnsCheck.verifyActiveKeyInDns(id);
             check("1.1.1.1 still answers the old key, 8.8.8.8 the new one: it matches, via 8.8.8.8",
                     v.success && v.match && v.message.contains("8.8.8.8"));
             answers(rec(OLD) + rec(ACTIVE), null);
-            v = dkim.verifyActiveKeyInDns(id);
+            v = dkim.dnsCheck.verifyActiveKeyInDns(id);
             check("two records on the name, the old key first: it matches", v.success && v.match);
             answers(null, rec(ACTIVE));
-            v = dkim.verifyActiveKeyInDns(id);
+            v = dkim.dnsCheck.verifyActiveKeyInDns(id);
             check("1.1.1.1 cannot be asked, 8.8.8.8 answers the key: it matches", v.success && v.match);
             answers(rec(OLD), rec(OLD));
-            v = dkim.verifyActiveKeyInDns(id);
+            v = dkim.dnsCheck.verifyActiveKeyInDns(id);
             check("only another key: it does not match, and that key is shown", v.success && !v.match && OLD.equals(v.actualPublicKey));
             answers(rec(ACTIVE + "X"), rec(ACTIVE + "X"));
-            v = dkim.verifyActiveKeyInDns(id);
+            v = dkim.dnsCheck.verifyActiveKeyInDns(id);
             check("a key that only starts like it: it does not match", v.success && !v.match);
             answers("\"v=spf1 -all\"\n", "");
-            v = dkim.verifyActiveKeyInDns(id);
+            v = dkim.dnsCheck.verifyActiveKeyInDns(id);
             check("no DKIM record: not found (" + v.message + ")", v.success && !v.match && v.message.contains("not found"));
             int rowsBefore = historyRows(id);
             answers(null, null);
-            v = dkim.verifyActiveKeyInDns(id);
+            v = dkim.dnsCheck.verifyActiveKeyInDns(id);
             check("neither can be asked: not known, not \"not found\" (" + v.message + ")", !v.success && !v.match
                     && v.message.contains("could not be asked"));
             check("  nothing in the history for it", historyRows(id) == rowsBefore);
-            org.json.JSONObject summary = dkim.allDomainsSummary();
+            org.json.JSONObject summary = dkim.dnsCheck.allDomainsSummary();
             String state = null;
             for (Object o : summary.optJSONArray("domains") == null ? new org.json.JSONArray() : summary.getJSONArray("domains"))
                 if (DOMAIN.equals(((org.json.JSONObject) o).optString("domain"))) state = ((org.json.JSONObject) o).optString("state");
@@ -133,21 +133,21 @@ public class DkimPublicDnsTest {
             System.out.println("\n== The pending key ==");
             db.dkimStore.setDkimPending(id, "r20261215", "-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----\n", PENDING, "pending_dns", "manual");
             answers(rec(PENDING + "X"), rec(PENDING + "X"));
-            DkimManager.PropagationCheckResult p = dkim.checkPropagation(id);
+            DkimManager.PropagationCheckResult p = dkim.rotation.checkPropagation(id);
             check("a key that only starts like it: not propagated (" + p.message + ")", p.success && !p.propagated);
             check("  the state still pending_dns", "pending_dns".equals(db.domainStore.getDomain(id).dkimRotationState));
             answers(null, null);
-            p = dkim.checkPropagation(id);
+            p = dkim.rotation.checkPropagation(id);
             check("neither can be asked: not known (" + p.message + ")", !p.success && !p.propagated && p.message.contains("could not be asked"));
             answers(rec(OLD), rec(OLD));
-            p = dkim.checkPropagation(id);
+            p = dkim.rotation.checkPropagation(id);
             check("another key on the name: not propagated, and it says the record does not match", p.success && !p.propagated
                     && p.message.contains("does not match"));
             answers("", "");
-            p = dkim.checkPropagation(id);
+            p = dkim.rotation.checkPropagation(id);
             check("nothing on the name: not found yet", p.success && !p.propagated && p.message.contains("not found yet"));
             answers(rec(OLD) + rec(PENDING), null);
-            p = dkim.checkPropagation(id);
+            p = dkim.rotation.checkPropagation(id);
             check("two records on the name, the pending key second, 8.8.8.8 down: propagated", p.success && p.propagated);
             check("  the state moved to propagated", "propagated".equals(db.domainStore.getDomain(id).dkimRotationState));
             check("  asked: dig @1.1.1.1 +short +time=5 +tries=2 TXT r20261215._domainkey." + DOMAIN,

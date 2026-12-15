@@ -1300,7 +1300,7 @@ rule removed 7 checks fail, the 554 through Postfix among them.
     java [-De2e.vm=yes] -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.HeaderFromCheckTest
 
 **DkimOrphanDeleteTest** — "Delete" on an orphan DKIM record of the DKIM page (`orphans_delete`,
-`DkimManager.deleteDkimRecordById`), against a fake Cloudflare API and the test MySQL. Until 14/12/2026 the id was
+`DkimRecordCleanup.deleteDkimRecordById`), against a fake Cloudflare API and the test MySQL. Until 14/12/2026 the id was
 looked for among the DKIM records just read only to refuse the keys in use and the orphans in their grace period: an
 id it did not find was deleted all the same (the zone's MX, its SPF, a subdomain's key, any record), and so was any
 id when the zone could not be read, the active key's too. Now only a record the scan read as one of this domain's DKIM
@@ -1310,28 +1310,27 @@ unreadable zone deletes nothing and says so; the old orphan is deleted, and only
 failed; planted (the scan's failure ignored, an unknown id let through, the active key or the grace period not
 protected): each red.
 
-**DkimRotationRecordsTest** — The DNS records and the key of a DKIM rotation (`DkimManager.startRotation`,
-`cancelRotation`, `generateDkimKeys`), against a fake Cloudflare API and the test MySQL, with the keys and rspamd's
-configuration in a folder of the test's own (as root on the VM, `-De2e.vm=yes`): until 15/12/2026 it wrote its keys into
-the VM's real `/usr/local/etc/mail/dkim` and left the folder there, and it checks now that the real folder is neither
-made nor removed. Until 15/12/2026 a rotation started again on the day one was cancelled took the same selector,
+**DkimRotationRecordsTest** — The DNS records and the key of a DKIM rotation (`DkimRotation.startRotation` and
+`cancelRotation`, `DkimManager.generateDkimKeys`), against a fake Cloudflare API and the test MySQL, with the keys and
+rspamd's configuration in a folder of the test's own (as root on the VM, `-De2e.vm=yes`): until 15/12/2026 it wrote its
+keys into the VM's real `/usr/local/etc/mail/dkim` and left the folder there, and it checks now that the real folder is
+neither made nor removed. Until 15/12/2026 a rotation started again on the day one was cancelled took the same selector,
 `rYYYYMMDD`: if the cancelled one's record had stayed in DNS (Cloudflare refused the deletion, or it was published by
 hand), the automatic rotation added a second record with the new key under the same name, and the signature fails once
 two DKIM records answer one selector. A name that already held a record got a second one all the same, and cancelling
 without the id of the record the panel made deleted the first TXT record on the name, whatever it held; a cancelled
 rotation also left that id behind, for the next rotation to delete. The check that no rotation was in progress was a
-read before the UPDATE (the schedule and a click together both passed it); the database was written before the key
-file, so a file that could not be written left a rotation or a first key in the database without its file, and the
-exception's text reached the page; and the page took 63-character selectors for 50-character columns (MySQL's "Data too
-long" on the page). Now a selector the domain's history names is never taken again (`rYYYYMMDD-2`, `-3`...), a name
-that holds a record is left alone (the rotation stays to be published by hand), only the record that holds the dropped
-key is deleted, the next start forgets that id, the UPDATE takes the rotation only if none is in progress, a key that
-cannot be written leaves nothing in the database (and one the database refuses leaves no file), the page reads the
-panel's text, and the selector rule stops at 50. On main 15 failed; planted (the history ignored, the taken name
-ignored, any record on the name deleted, the id kept at the start, the UPDATE unconditional, its refusal ignored, no
-rollback of a failed write, the first key's database row before its file, its file kept, the exception's text on the
-page twice, 63 characters again; the real keys' folder in place of the test's, for the path or for the folder made):
-each red.
+read before the UPDATE (the schedule and a click together both passed it); the database was written before the key file,
+so a file that could not be written left a rotation or a first key in the database without its file, and the exception's
+text reached the page; and the page took 63-character selectors for 50-character columns (MySQL's "Data too long" on the
+page). Now a selector the domain's history names is never taken again (`rYYYYMMDD-2`, `-3`...), a name that holds a
+record is left alone (the rotation stays to be published by hand), only the record that holds the dropped key is
+deleted, the next start forgets that id, the UPDATE takes the rotation only if none is in progress, a key that cannot be
+written leaves nothing in the database (and one the database refuses leaves no file), the page reads the panel's text,
+and the selector rule stops at 50. On main 15 failed; planted (the history ignored, the taken name ignored, any record
+on the name deleted, the id kept at the start, the UPDATE unconditional, its refusal ignored, no rollback of a failed
+write, the first key's database row before its file, its file kept, the exception's text on the page twice, 63
+characters again; the real keys' folder in place of the test's, for the path or for the folder made): each red.
 
 **DkimDnsCheckTest** — The check that a DKIM key is in DNS (`DkimManager.keyInDns`), which the rotation card uses to
 say whether the previous key's record is still there. Until 15/12/2026 (`verifyDkimDns`) any record with `v=DKIM1`,
@@ -1344,18 +1343,18 @@ failed or ran out of time or there is no key; dig runs with `+time`, `+tries` an
 false in time. The card's part needs `-Dmysql.port`. Planted (any DKIM record taken, a long time limit, a failure read
 as false, dig without `+time`, the previous key not carried, a blank key asked, the `verify` action back): each red.
 
-**DkimPublicDnsTest** — The two rotation checks that ask the public resolvers (1.1.1.1, then 8.8.8.8): the active
-key in DNS (`DkimManager.verifyActiveKeyInDns`, also behind the all-domains summary) and the pending key propagated
-(`checkPropagation`, also run by the schedule), with a fake dig per resolver and the test MySQL. Until 15/12/2026 they
-ran dig themselves with no time limit; the active check took the first `p=` of the first answer (two records on the
-name, the old key first: "does not match"; a resolver with an old cached answer decided even when the other answered
-right); the propagation check wanted the key only contained in the answer (a longer key passed); and a resolver that
-could not be asked read as "no record", and went in the history. Now one dig (`DkimManager.dig`, with a limit, `+time`
-and `+tries`), the key compared exactly, any resolver that answers it is enough, and when neither can be asked the
-check says it is not known: nothing in the history, the summary counts the domain as uncertain. Needs `-Dmysql.port`.
-On main 14 failed (it ran its own dig, to the real resolvers); planted (the first resolver deciding, the first key
-deciding, a prefix taken for the key, not known read as missing in either check, a failed dig read, dig without
-`+time`, the mismatch unsaid, not known in the history): each red.
+**DkimPublicDnsTest** — The two rotation checks that ask the public resolvers (1.1.1.1, then 8.8.8.8): the active key in
+DNS (`DkimDnsCheck.verifyActiveKeyInDns`, also behind the all-domains summary) and the pending key propagated
+(`DkimRotation.checkPropagation`, also run by the schedule), with a fake dig per resolver and the test MySQL. Until
+15/12/2026 they ran dig themselves with no time limit; the active check took the first `p=` of the first answer (two
+records on the name, the old key first: "does not match"; a resolver with an old cached answer decided even when the
+other answered right); the propagation check wanted the key only contained in the answer (a longer key passed); and a
+resolver that could not be asked read as "no record", and went in the history. Now one dig (`DkimManager.dig`, with a
+limit, `+time` and `+tries`), the key compared exactly, any resolver that answers it is enough, and when neither can be
+asked the check says it is not known: nothing in the history, the summary counts the domain as uncertain. Needs
+`-Dmysql.port`. On main 14 failed (it ran its own dig, to the real resolvers); planted (the first resolver deciding, the
+first key deciding, a prefix taken for the key, not known read as missing in either check, a failed dig read, dig
+without `+time`, the mismatch unsaid, not known in the history): each red.
 
 **DkimSchedulerTest** — The DKIM rotation scheduler's hourly tick (`DkimRotationScheduler.tick`) on the test MySQL,
 as the service runs it: outside a request, where the process language is Italian. Until 15/12/2026 it printed with

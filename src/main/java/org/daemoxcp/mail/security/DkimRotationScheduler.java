@@ -108,7 +108,7 @@ public class DkimRotationScheduler {
             if (state == null) return;
 
             if ("pending_dns".equals(state)) {
-                DkimManager.PropagationCheckResult res = dkim.checkPropagation(d.id);
+                DkimManager.PropagationCheckResult res = dkim.rotation.checkPropagation(d.id);
                 if (res.success && res.propagated) {
                     LOGGER.info("[DKIM-Rotation] " + d.domain + ": pending key '" + d.dkimPendingSelector + "' propagated in DNS");
                 }
@@ -122,7 +122,7 @@ public class DkimRotationScheduler {
                 long elapsedMs = System.currentTimeMillis() - d.dkimRotationStartedAt.getTime();
                 long thresholdMs = AUTO_ACTIVATE_AFTER_HOURS * 60L * 60L * 1000L;
                 if (elapsedMs >= thresholdMs) {
-                    DkimManager.RotationActionResult r = dkim.activatePending(d.id, false);
+                    DkimManager.RotationActionResult r = dkim.rotation.activatePending(d.id, false);
                     LOGGER.info("[DKIM-Rotation] " + d.domain + ": auto-activate -> " + r.message);
                 }
                 return;
@@ -134,7 +134,7 @@ public class DkimRotationScheduler {
                 if (!isGracePeriodOver(d.dkimRotationActivatedAt)) return;
                 // Complete only if the user has automatic rotation (CF assigned)
                 if (d.cloudflareAccountId <= 0) return;
-                DkimManager.RotationActionResult r = dkim.completeRotation(d.id);
+                DkimManager.RotationActionResult r = dkim.rotation.completeRotation(d.id);
                 LOGGER.info("[DKIM-Rotation] " + d.domain + ": auto-complete -> " + r.message);
             }
         } catch (Exception e) {
@@ -167,7 +167,7 @@ public class DkimRotationScheduler {
 
             LOGGER.info("[DKIM-Rotation] " + d.domain + ": scheduled rotation due (interval="
                 + d.dkimRotationIntervalDays + "d, last=" + d.dkimLastRotationAt + ") — starting automatically");
-            DkimManager.RotationStartResult res = dkim.startRotation(d.id, true);
+            DkimManager.RotationStartResult res = dkim.rotation.startRotation(d.id, true);
             if (!res.success) {
                 LOGGER.warning("[DKIM-Rotation] " + d.domain + ": scheduled rotation failed: " + res.error);
             } else {

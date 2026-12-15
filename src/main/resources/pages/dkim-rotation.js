@@ -154,7 +154,7 @@
                     } else {
                         // BEFORE the grace period: the "Complete" button is ALWAYS disabled.
                         // No way to force it: the server side would refuse the call anyway
-                        // (see DkimManager.completeRotation), so we do not even offer the button.
+                        // (see DkimRotation.completeRotation), so we do not even offer the button.
                         if (data.cloudflare_configured) {
                             html += '<div class="alert alert-info"><i class="fas fa-robot me-1" aria-hidden="true"></i><strong>' + escHtml(t('dns.autoCompleteAt')) + '</strong> ' + escHtml(expectedCompletionStr || tn('dns.daysAfterActivation', graceDays)) + '.<br>' + escHtml(t('dns.autoCompleteHow')) + '</div>';
                         } else {

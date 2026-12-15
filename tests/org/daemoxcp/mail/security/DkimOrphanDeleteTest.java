@@ -14,8 +14,8 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * "Delete" on an orphan DKIM record (the DKIM page, orphans_delete): DkimManager.deleteDkimRecordById, against a fake
- * Cloudflare API on this machine (nothing real is touched) and the test MySQL. Until 14/12/2026 it looked for the id
+ * "Delete" on an orphan DKIM record (the DKIM page, orphans_delete): DkimRecordCleanup.deleteDkimRecordById, against a
+ * fake Cloudflare API on this machine (nothing real is touched) and the test MySQL. Until 14/12/2026 it looked for the id
  * among the DKIM records it had just read only to refuse the keys in use and the orphans in their grace period: an id
  * it did not find was deleted all the same (the zone's MX, its SPF, a subdomain's key, anything), and so was any id when
  * the zone could not be read, the active key's too, which makes the domain's mail fail DKIM.
@@ -123,7 +123,7 @@ public class DkimOrphanDeleteTest {
             dkim.setCloudflareManager(new TestCloudflare("http://127.0.0.1:" + server.getAddress().getPort()));
 
             System.out.println("== 1. What the scan lists ==");
-            DkimManager.OrphanScanResult scan = dkim.scanDkimRecords(id);
+            DkimManager.OrphanScanResult scan = dkim.recordCleanup.scanDkimRecords(id);
             StringBuilder seen = new StringBuilder();
             for (DkimManager.DkimRecordEntry e : scan.records)
                 seen.append(e.recordId).append(e.isCurrent ? "(active)" : e.inGracePeriod ? "(grace)" : e.isOrphan ? "(orphan)" : "").append(' ');
@@ -138,31 +138,31 @@ public class DkimOrphanDeleteTest {
                     {"no-such-record", "an id the zone does not have"},
                     {"../../zones/other/dns_records/x", "a path in place of an id"}}) {
                 deletes.clear();
-                DkimManager.RotationActionResult r = dkim.deleteDkimRecordById(id, c[0]);
+                DkimManager.RotationActionResult r = dkim.recordCleanup.deleteDkimRecordById(id, c[0]);
                 check(c[1] + ": refused, nothing deleted (" + r.message + ")",
                         !r.success && deletes.isEmpty() && r.message.equals(org.daemoxcp.mail.i18n.I18n.tr("server.dkimm.notDkimRecord")));
             }
             deletes.clear();
-            DkimManager.RotationActionResult active = dkim.deleteDkimRecordById(id, "rec-cur");
+            DkimManager.RotationActionResult active = dkim.recordCleanup.deleteDkimRecordById(id, "rec-cur");
             check("the active key: refused, nothing deleted", !active.success && deletes.isEmpty() && active.message.contains("'cur'"));
-            DkimManager.RotationActionResult grace = dkim.deleteDkimRecordById(id, "rec-recent");
+            DkimManager.RotationActionResult grace = dkim.recordCleanup.deleteDkimRecordById(id, "rec-recent");
             check("an orphan in its grace period: refused, nothing deleted", !grace.success && deletes.isEmpty() && grace.message.contains("'recent'"));
 
             System.out.println("\n== 3. A zone that cannot be read deletes nothing ==");
             mode = "refuse";
             deletes.clear();
-            DkimManager.RotationActionResult blind = dkim.deleteDkimRecordById(id, "rec-cur");
+            DkimManager.RotationActionResult blind = dkim.recordCleanup.deleteDkimRecordById(id, "rec-cur");
             check("the active key's id with the zone unreadable: refused, nothing deleted (" + blind.message + ")",
                     !blind.success && deletes.isEmpty());
             check("  saying the zone could not be read, not that the record is not a DKIM one",
                     !blind.message.equals(org.daemoxcp.mail.i18n.I18n.tr("server.dkimm.notDkimRecord")));
-            blind = dkim.deleteDkimRecordById(id, "rec-old");
+            blind = dkim.recordCleanup.deleteDkimRecordById(id, "rec-old");
             check("  and so an orphan's", !blind.success && deletes.isEmpty());
             mode = "ok";
 
             System.out.println("\n== 4. The orphan ==");
             deletes.clear();
-            DkimManager.RotationActionResult old = dkim.deleteDkimRecordById(id, "rec-old");
+            DkimManager.RotationActionResult old = dkim.recordCleanup.deleteDkimRecordById(id, "rec-old");
             check("the old orphan: deleted, and only it " + deletes, old.success && deletes.equals(List.of("rec-old")));
         } catch (Exception e) {
             e.printStackTrace();

@@ -133,7 +133,7 @@ public class DkimSchedulerTest {
             }
             check("the activation's entry, by the scheduler, in English (" + notes + ")", notes.contains("Key promoted: cur → r20261215"));
             I18n.setCurrent("it");
-            DkimManager.ActiveKeyVerifyResult v = dkim.verifyActiveKeyInDns(id);
+            DkimManager.ActiveKeyVerifyResult v = dkim.dnsCheck.verifyActiveKeyInDns(id);
             I18n.clearCurrent();
             String verified;
             try (PreparedStatement ps = org.daemoxcp.mail.TestSql.mysql().prepareStatement(
@@ -157,11 +157,15 @@ public class DkimSchedulerTest {
                 ps.setInt(1, id);
                 ps.executeUpdate();
             }
+            // The step breaks inside the activation, in rspamd's configuration (a method of DkimManager the rotation
+            // calls, so the case holds wherever the rotation's code lives)
             DkimManager breaking = new DkimManager(db) {
-                @Override public RotationActionResult activatePending(int domainId, boolean force) {
+                @Override public boolean updateRspamdConfig() {
                     throw new AssertionError("a step that breaks");
                 }
             };
+            breaking.keysDir = dir.resolve("keys");
+            breaking.rspamdConfig = dir.resolve("local.d").resolve("dkim_signing.conf");
             logged.clear();
             Throwable out = null;
             try {

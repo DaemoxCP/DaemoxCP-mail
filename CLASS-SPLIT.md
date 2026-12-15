@@ -611,3 +611,48 @@ made (`MailSchema`, `ResetDatabaseTest` and `LoginSecurityTest`: the table does 
   `login-browser-test.js` green with the secret files the same by hash before and after;
 - the 35 live browser tests on the VM's panel with the 4d jar: 34 green; `everything-browser-test.js` stops where it
   does on main, waiting for the "update everything" button of a bench that has no updates.
+
+### 4e (15/12): `DkimManager` by what each part does
+
+**First, the test that stood in the way** (a commit of its own): `DkimSchedulerTest`'s case "an error out of a step"
+made a `DkimManager` that overrode `activatePending`, which moves; the tool stopped on it (the override no longer
+compiled). It now breaks the step inside the activation, in rspamd's configuration (`updateRspamdConfig`, which stays
+and which `activatePending` calls), so the case holds wherever the rotation's code lives; its keys and rspamd's file go
+to the test's folder.
+
+**The split.** Spec `tools/splits/2026-12-15-dkim.txt`, JavaSplit's mode owner, run on the VM. `DkimManager` goes from
+1,389 lines to 612 and keeps the database and the Cloudflare manager it is given, the keys (made, published, written
+for rspamd), rspamd's configuration, the events' log, `getDkimInfo`, the public resolvers' reads shared by two parts
+and the answers' classes. Out of it, in `org.daemoxcp.mail.security`, each made with it, holding it in `dkim` and held
+in a public final field of it:
+- `DkimRotation` (`rotation`, 506): a domain's key rotation, started, its record's propagation checked, the new key
+  made active, the old one retired or the rotation cancelled, and the rotation's schedule;
+- `DkimRecordCleanup` (`recordCleanup`, 154): the DKIM records in Cloudflare no key uses any more, found and removed
+  one by one, never a key in use nor an orphan within its grace period;
+- `DkimDnsCheck` (`dnsCheck`, 183): whether the public DNS has each domain's active key, and the summary of every
+  domain's keys.
+Everything else reaches them through the field (`server.dkimManager.rotation.startRotation(...)`).
+
+The tool's check: it compiles; 71 of 71 members where the spec says, with the same text and names; nothing else in
+`DkimManager` and its parts; the 8 files that use a moved member the same apart from the field in front; the other
+557 the same; no moved member looked for by its name.
+
+**By hand, after the tool** (a commit of its own): a comment of `DkimStore`, the note in the rotation page's script
+and two tests' comments name the class that now holds the method, and so do three entries of the tests' README.
+
+**The tests.**
+- `DkimSchedulerTest` changed, alone on the VM before the split: ALL OK, the error coming out of `activatePending`
+  and caught by the tick;
+- the whole suite on the VM with the split jar, 254 classes: 240 passed, the 14 not are the usual ones (13 guarded,
+  `ServerAddressesTest` section 7 not tried); SNAPSHOT SAME, the real DKIM files unchanged;
+- 6 faults planted in the split (the history's selectors ignored in `DkimRotation`, an unknown record id let through
+  in `DkimRecordCleanup`, only the first DNS answer read in `DkimDnsCheck`, the `rotation` field null, the scheduler
+  catching only `Exception`, `DkimDnsCheck` made without its `DkimManager`): each red in the Dkim tests, and with
+  none of them all 7 green;
+- the tool's check run again on the split with one changed line in `startRotation`: red on that member, with the
+  line;
+- the VM's panel read through the DKIM API (`domains_summary`, `rotate_status`, `schedule_get`, `orphans_scan`,
+  `verify_active_dns`, `rotate_history`, an unknown domain) with the jar before and the split jar: the same answers,
+  apart from the server's clock;
+- the live browser tests that open the DNS page, on the VM's panel with the split jar (`action-values`, `headings`,
+  `page-names`, `separated-panel`): green; the 15 simulated browser tests on the split jar's pages: green.

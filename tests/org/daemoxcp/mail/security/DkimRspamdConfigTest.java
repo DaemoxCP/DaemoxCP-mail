@@ -100,7 +100,7 @@ public class DkimRspamdConfigTest {
             System.out.println("\n== Activating a key ==");
             db.dkimStore.setDkimPending(id, "r20261215", "-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----\n", "NEWKEY", "propagated", "manual");
             reload[0] = new Shell.Result(1, "", false, List.of("service"));
-            DkimManager.RotationActionResult a = dkim.activatePending(id, false);
+            DkimManager.RotationActionResult a = dkim.rotation.activatePending(id, false);
             MailDatabase.Domain d = db.domainStore.getDomain(id);
             check("activated, and it says rspamd still signs with the old key (" + a.message + ")", a.success
                     && a.message.contains("could not be reloaded") && a.message.contains("cur"));
@@ -109,7 +109,7 @@ public class DkimRspamdConfigTest {
             db.dkimStore.clearDkimPrevious(id);
             db.dkimStore.setDkimPending(id, "r20261215-2", "-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----\n", "NEWERKEY", "propagated", "manual");
             reload[0] = new Shell.Result(0, "", false, List.of("service"));
-            a = dkim.activatePending(id, false);
+            a = dkim.rotation.activatePending(id, false);
             check("with rspamd reloaded: the usual text (" + a.message + ")", a.success && a.message.startsWith("Key activated.")
                     && !a.message.contains("could not be reloaded"));
         } catch (Exception e) {

@@ -117,7 +117,7 @@ public class DkimDnsCheckTest {
                     ps.executeUpdate();
                 }
                 DkimManager withDb = new DkimManager(db);
-                DkimManager.RotationInfo info = withDb.getRotationInfo(id);
+                DkimManager.RotationInfo info = withDb.rotation.getRotationInfo(id);
                 check("the rotation's information carries the previous key, for the check",
                         info != null && "old".equals(info.previousSelector) && KEY.equals(info.previousPublicKey));
             } finally {
