@@ -9,7 +9,7 @@ package org.daemoxcp.mail.scripts;
  */
 public class FullMailServerScript {
 
-    public boolean writed = false;
+    public boolean written = false;
     private static final String SCRIPT_PATH = "./install_scripts/install_mail_server.sh";
 
     private final String data = "#!/bin/sh\n# test: planted in place of install_mail_server.sh (shadow class)\n"
@@ -18,7 +18,7 @@ public class FullMailServerScript {
             + "touch ./script-done\nexit 0\n";
 
     public void write_file() {
-        this.writed = InstallScripts.write(SCRIPT_PATH, data);
+        this.written = InstallScripts.write(SCRIPT_PATH, data);
     }
 
     public String getScriptContent() {
