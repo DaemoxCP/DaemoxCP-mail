@@ -2716,6 +2716,7 @@
   "server.dkim.scheduleEvery": "Rotation scheduled every {days} days.",
   "server.dkim.scheduleOff": "Scheduled rotation turned off.",
   "server.dkimm.activated": "Key activated. New emails will be signed with the selector {newer}. The old key ({old}) stays in DNS during the grace period (recommended: 7 days) to validate the mail already sent.",
+  "server.dkimm.activatedNoReload": "Key {newer} activated in the panel, but Rspamd could not be reloaded: it goes on signing with {old} until it reloads (service rspamd reload). The old key stays in DNS during the grace period, so nothing fails meanwhile.",
   "server.dkimm.alreadyActivated": "The rotation has already been activated. To finalize it use 'Complete rotation'.",
   "server.dkimm.blockedActive": "Operation blocked: the record with selector '{s}' is an {state} key — it cannot be removed.",
   "server.dkimm.blockedGrace": "Operation blocked: the selector '{s}' was deactivated less than {g} days ago and its DNS record is still in its grace period. Removing it now would cause DKIM failures on mail in transit. Try again in about {n} days.",

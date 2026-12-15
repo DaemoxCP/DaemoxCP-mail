@@ -320,26 +320,38 @@ public class DkimManager {
      * The "pending" key is not used for signing yet: it is only published in DNS.
      * The "previous" key no longer signs (mail in transit is validated by the recipients
      * with the TXT record we leave in DNS during the grace period).
+     *
+     * True if rspamd took it. Until 15/12/2026 the file was written in place and given 0644 afterwards, and the reload
+     * had no time limit and an outcome nobody looked at: a key was "activated" while rspamd went on signing with the
+     * old one.
      */
-    public void updateRspamdConfig() throws Exception {
+    public boolean updateRspamdConfig() throws Exception {
         String config = rspamdConfigText();
 
-        // Write configuration (0644: rspamd reads it with its own user, and the root part has a strict umask)
-        Path configPath = Paths.get(RSPAMD_DKIM_CONFIG);
-        Files.createDirectories(configPath.getParent());
-        Files.writeString(configPath, config);
-        Files.setPosixFilePermissions(configPath, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
+        // Written beside it and renamed over it: rspamd never reads half a file, nor one with the root part's 0600
+        // (0644: rspamd reads it with its own user). A temporary left by a stop halfway (or a link in its place) goes.
+        Files.createDirectories(rspamdConfig.getParent());
+        Path tmp = rspamdConfig.resolveSibling("." + rspamdConfig.getFileName() + ".tmp");
+        Files.deleteIfExists(tmp);
+        Files.writeString(tmp, config, java.nio.charset.StandardCharsets.UTF_8);
+        Files.setPosixFilePermissions(tmp, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
+        Files.move(tmp, rspamdConfig, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 
-        // Reload Rspamd to apply changes
-        try {
-            // TODO: migrate to Shell.run when touched
-            ProcessBuilder pb = new ProcessBuilder("service", "rspamd", "reload");
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.start().waitFor();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        org.daemoxcp.mail.util.Shell.Result r = rspamdReload.get();
+        if (r == null || !r.success()) {
+            LOGGER.warning("[DKIM] rspamd reload failed" + (r == null ? "" : r.timedOut() ? " (timed out)" : " (exit " + r.exitCode() + ")")
+                + ": the signing configuration is written, rspamd applies it at its next reload");
+            return false;
         }
+        return true;
     }
+
+    /** Where the signing configuration goes: the tests put their own folder in place. */
+    Path rspamdConfig = Paths.get(RSPAMD_DKIM_CONFIG);
+
+    /** How rspamd is reloaded, with a time limit: the tests put a fake in place. */
+    java.util.function.Supplier<org.daemoxcp.mail.util.Shell.Result> rspamdReload =
+        () -> org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(120), "service", "rspamd", "reload");
 
     /** The line that makes Rspamd sign only the domains with their own key (system.DkimFallback). */
     public static final String NO_FALLBACK = "try_fallback = false;";
@@ -993,14 +1005,17 @@ public class DkimManager {
             // 2) Update the timestamp of the last rotation (for the scheduler)
             database.dkimStore.markDkimRotationActivated(domainId);
 
-            // 3) Regenerate Rspamd config (it will now sign with the new selector)
-            updateRspamdConfig();
+            // 3) Regenerate Rspamd config (it will now sign with the new selector). A reload that fails is said: until
+            //    rspamd reloads it signs with the old key, which stays in DNS for the grace period anyway.
+            boolean reloaded = updateRspamdConfig();
 
             logEventWithPrevious(d, "key_activated", newSelector, oldSelector, force ? "forced" : null, true,
-                "Key promoted: " + oldSelector + " → " + newSelector + ". Rspamd reloaded. Old key kept for the grace period.");
+                "Key promoted: " + oldSelector + " → " + newSelector + (reloaded ? ". Rspamd reloaded."
+                    : ". Rspamd could not be reloaded: it signs with the new key once it reloads.") + " Old key kept for the grace period.");
 
+            java.util.Map<String, String> names = java.util.Map.of("newer", String.valueOf(newSelector), "old", String.valueOf(oldSelector));
             return new RotationActionResult(true,
-                I18n.tr("server.dkimm.activated", java.util.Map.of("newer", String.valueOf(newSelector), "old", String.valueOf(oldSelector))));
+                I18n.tr(reloaded ? "server.dkimm.activated" : "server.dkimm.activatedNoReload", names));
         } catch (Exception e) {
             return new RotationActionResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", e))));
         }
