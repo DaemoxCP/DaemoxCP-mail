@@ -20,11 +20,12 @@
 //   8. The repairs the health page offers (CLASS-SPLIT.md stage 4j moved them to Fail2banRepairs; no test reached them
 //      before): fix_all on a machine where all is in place does nothing; with fail2ban and pf off at boot it turns
 //      both on; each repair alone (on at boot, started, restarted, reloaded; the anchor, the minimal pf.conf and the
-//      module already there) does what it says and nothing more. Not start_pf, which runs "service pf start" and
-//      flushes pf's states, nor install_fail2ban, which would ask pkg for a newer fail2ban.
+//      module already there) does what it says and nothing more; a reload with fail2ban stopped refused, naming the
+//      command. Not start_pf, which runs "service pf start" and flushes pf's states, nor install_fail2ban, which would
+//      ask pkg for a newer fail2ban.
 //   9. The answers in Italian, from a second browser that speaks it: a ban, an unban, an unban from every jail, a
-//      ban in a jail that does not exist, a jail's settings saved, a reload, each the text of it.json (they were fixed
-//      English sentences until 14/12/2026).
+//      ban in a jail that does not exist, a jail's settings saved, a reload, the health page's reload, each the text of
+//      it.json (they were fixed English sentences until 14/12/2026, the health page's reload until 15/12/2026).
 //   At the end the jails' settings, their never-banned lists and their files, pf.conf, loader.conf and the rc.conf
 //   values of fail2ban and pf are the same as at the start, and neither the machine this test runs from nor the test's
 //   addresses are banned anywhere.
@@ -269,6 +270,10 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
             && r.message === tr('en', 'server.pf.bootEnabled') && atBoot()[1] === 'YES');
         remote('service fail2ban stop >/dev/null 2>&1 || true');
         check('fail2ban stopped for the test', (await get('?action=status')).running === false);
+        // Until 15/12/2026 "Reload exit=N" (and "TIMEOUT: Reload"), not the command nor the panel's language
+        r = await repair('reload_fail2ban');
+        check('reload_fail2ban with fail2ban stopped: refused, "' + r.message + '"', r.success === false
+            && /^fail2ban-client reload exit=\d+$/.test(r.message));
         r = await repair('start_service');
         check('start_service: "' + r.message + '"', r.success === true
             && r.message === tr('en', 'server.f2bfix.serviceStarted'));
@@ -284,7 +289,7 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         check('  a new fail2ban-server (pid ' + pidStarted + ' -> ' + pidRestarted + ')', /^\d+$/.test(pidStarted)
             && /^\d+$/.test(pidRestarted) && pidRestarted !== pidStarted);
         r = await repair('reload_fail2ban');
-        check('reload_fail2ban: "' + r.message + '"', r.success === true);
+        check('reload_fail2ban: "' + r.message + '"', r.success === true && r.message === tr('en', 'server.f2bm.reloaded'));
         await sameJailsAgain('  reloaded');
         const pidReloaded = pid();
         check('  the same fail2ban-server (pid ' + pidReloaded + ')',
@@ -331,6 +336,8 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         said('a jail\'s settings saved', r, tr('it', 'server.f2bm.configSaved', { j: jail }));
         r = await post('/api/fail2ban', { action: 'reload' });
         said('a reload', r, tr('it', 'server.f2bm.reloaded'));
+        r = await post('/api/fail2ban_health', { action: 'reload_fail2ban' });
+        said('the health page\'s reload', r, tr('it', 'server.f2bm.reloaded'));
         check('the Italian and English texts differ', tr('it', 'server.f2bm.banned', { ip: 'a', j: 'b' }) !== tr('en', 'server.f2bm.banned', { ip: 'a', j: 'b' }));
         for (let i = 0; i < 30 && !same(back = (f2b('status').split('\n').find(l => /Jail list:/.test(l)) || '').replace(/.*Jail list:/, '').split(',').map(x => x.trim()).filter(Boolean), jails); i++)
             await new Promise(res => setTimeout(res, 1000));
