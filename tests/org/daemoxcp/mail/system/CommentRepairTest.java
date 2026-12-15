@@ -1,7 +1,6 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.scripts.FullMailServerScript;
-import org.daemoxcp.mail.scripts.RoundcubeScript;
 import org.daemoxcp.mail.security.Fail2banManager;
 
 import java.nio.file.Files;
@@ -28,6 +27,48 @@ import java.util.Map;
  */
 public class CommentRepairTest {
 
+    /**
+     * Roundcube's nginx file as the retired component script (install_roundcube.sh) wrote it in its last version: no
+     * code writes it any more, but a server installed with that script still has it, and CommentRepair repairs it.
+     */
+    static final String RETIRED_ROUNDCUBE_CONF = """
+        server {
+            listen 443 ssl;
+            server_name webmail.* mail.*;
+
+            ssl_certificate /usr/local/etc/ssl/mail/fullchain.pem;
+            ssl_certificate_key /usr/local/etc/ssl/mail/privkey.pem;
+
+            root /usr/local/www/roundcube;
+            index index.php;
+
+            location / {
+                try_files $uri $uri/ /index.php?$args;
+            }
+
+            # Roundcube 1.7 serves its assets as /static.php/path/to/file.css: a PHP script
+            # with a path attached. A location that wants .php at the end of the URI does not catch it,
+            # and the style sheet comes back as an HTML page: the webmail opens without its look.
+            # Configuration from Roundcube's official wiki (Installation page).
+            location ~ \\.php {
+                include fastcgi_params;
+                fastcgi_index index.php;
+                fastcgi_split_path_info ^(.+\\.php)(/.+)$;
+                fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+                fastcgi_param PATH_INFO $fastcgi_path_info;
+                fastcgi_pass unix:/var/run/php-fpm/roundcube.sock;
+            }
+
+            location ~ /\\. {
+                deny all;
+            }
+
+            location ~ ^/(config|temp|logs)/ {
+                deny all;
+            }
+        }
+        """;
+
     static int failed = 0;
 
     static void check(String what, boolean ok) {
@@ -41,12 +82,7 @@ public class CommentRepairTest {
         if (start < 0) start = script.indexOf("<< " + end + "\n");
         start = script.indexOf('\n', start) + 1;
         int stop = script.indexOf("\n" + end + "\n", start);
-        if (stop < 0) {
-            // indented here-document (RoundcubeScript): the closing line has spaces in front
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\n[ \t]*" + end + "\n").matcher(script);
-            if (!m.find(start)) throw new IllegalStateException("here-document " + end + " not found");
-            stop = m.start();
-        }
+        if (stop < 0) throw new IllegalStateException("here-document " + end + " not found");
         return script.substring(start, stop + 1);
     }
 
@@ -60,13 +96,12 @@ public class CommentRepairTest {
     public static void main(String[] args) throws Exception {
         Map<String, String> pairs = CommentRepair.pairs();
         String full = new FullMailServerScript().getScriptContent();
-        String roundcube = new RoundcubeScript().getScriptContent();
 
         System.out.println("\n== The data file ==");
         check("damagedComments: " + pairs.size() + " lines, all damaged comment -> different comment",
                 pairs.size() == LegacyNames.pairs(CommentRepair.SECTION).size() && pairs.size() > 20
                         && pairs.entrySet().stream().allMatch(e -> !e.getKey().equals(e.getValue())));
-        String today = full + roundcube + Fail2banManager.PERMABAN_HEADER;
+        String today = full + RETIRED_ROUNDCUBE_CONF + Fail2banManager.PERMABAN_HEADER;
         List<String> missing = new ArrayList<>(), stillThere = new ArrayList<>();
         pairs.forEach((bad, good) -> {
             if (!today.lines().map(String::strip).toList().contains(EnglishComments.english(good))) missing.add(good);
@@ -82,10 +117,9 @@ public class CommentRepairTest {
         files.put("php.ini", heredoc(full, "PHPINIEOF"));
         files.put("php-errors.conf", heredoc(full, "PHPLOGEOF"));
         files.put("nginx.conf", heredoc(full, "NGINX_CONF"));
-        files.put("roundcube.conf", heredoc(roundcube, "NGINXCONF"));
+        files.put("roundcube.conf", RETIRED_ROUNDCUBE_CONF);
         files.put("permaban.list", Fail2banManager.PERMABAN_HEADER + "203.0.113.7\n");
         files.put("install_mail_server.sh", full);
-        files.put("install_roundcube.sh", roundcube);
 
         System.out.println("\n== A server installed before ==");
         Path dir = Files.createTempDirectory("comment-repair");

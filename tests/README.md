@@ -101,7 +101,6 @@ is always zero. A test that does not start at all, read that way, looks passed.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.DovecotMasterUserTest   (VM, as root, real doveadm)
 
-    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.scripts.FullMailStackCleanupTest   (VM, as root, pw -R on a copy)
     cd /home/panel && java -De2e.vm=yes -cp "<tests>:<jar>" org.daemoxcp.mail.system.Dovecot24MoveE2ETest   (VM, Dovecot 2.3, changes it)
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.RunningJobTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.RestartServicesTest
@@ -266,7 +265,7 @@ fits.
 `MailboxAddressMapTest` and `CatchAllTest` (anywhere) are the catch-all's decisions without Postfix: when the start
 adds Postfix's mailbox map after the aliases, rewrites a map that says something else, or leaves a hand-written
 `virtual_alias_maps` alone; the map's text made from the aliases' map (only the mailboxes that receive); when a
-catch-all can be created; that both installers write the map; what a catch-all source is, and a destination that
+catch-all can be created; that the installer writes the map; what a catch-all source is, and a destination that
 would come back to the catch-all itself.
 
 `catch-all-browser-test.js` (Playwright, VM) is the catch-all with real mail, on a domain of its own that it removes
@@ -376,7 +375,7 @@ touch the real database; it is turned on with `-De2e.vm=yes`, as root, on FreeBS
 
     java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InstallPackagesTest
 
-`PostfixLevelTest` (finding 251), as root on the VM (part 3 needs Postfix): the three scripts that write main.cf write
+`PostfixLevelTest` (finding 251), as root on the VM (part 3 needs Postfix): the script that writes main.cf writes
 the 3.6 floor and decide every parameter a reviewed level above it changes (smtp_tls_security_level; TLS-RPT is off,
 so its change does not apply); the level piece runs once, after main.cf and before Postfix starts; every default that
 the real `postconf -d` shows as depending on the level is listed in PostfixLevels at that level, and the level this
@@ -938,8 +937,8 @@ by file, the refused 2.4 one kept in the copy (0700); Dovecot runs and listens w
 all pass; no list of unlocked packages left.
 
 **FreshInstallDovecotTest** — an installation from scratch puts in Dovecot 2.4 where the catalog offers it (finding
-215): the three installers use the one choice (`DovecotConfig.packagesShell`) and install `$DOVECOT_PACKAGES`, never the
-2.3 names written out, and still parse with `sh -n`; the choice with a fake pkg: 2.4 offered -> 2.4, not offered ->
+215): the installer uses the one choice (`DovecotConfig.packagesShell`) and installs `$DOVECOT_PACKAGES`, never the
+2.3 names written out, and still parses with `sh -n`; the choice with a fake pkg: 2.4 offered -> 2.4, not offered ->
 2.3, 2.4 already installed -> stays 2.4, always the MySQL flavor and its Pigeonhole. On the VM.
 
 **SieveStorageTest** — users' Sieve scripts in their mail folder, the panel's rules before them (finding 214): what
@@ -997,19 +996,13 @@ neither the script nor the binary nor add a file beside them; `lastcomm` says ev
 times, as [root]".
 
 **SieveFolderOwnerTest** — the folder of the panel's Sieve rules, `/var/mail/sieve`, stays root's (finding 220). Until
-10/11/2026 the Dovecot component's script (DovecotScript) gave it to vmail with `chown -R vmail:vmail`: vmail could then
-rename a domain's folder of root's and make its own in its place, with rules of its own. Without a system: every command
-of the script that touches `/var/mail/sieve` gives it to root and no write to group or others (and the checks can
-fail). With `-De2e.vm=yes`, as root: the script's own commands run for real on a bench folder under a parent made like
-`/var/mail` (root:mail 0775), never on the real one; on no folder they make it and `global` root:mail 0755 and vmail
-creates nothing; on a folder the old script gave to vmail (first vmail renames a domain's folder: the probe works) they
-leave everything root:mail with no write for group or others, follow no link vmail made, and vmail can rename, rewrite
-or add nothing while it still reads the rules. Then the real `/var/mail/sieve` with `sieve-owner.test` (created and
+10/11/2026 the Dovecot component's script (`install_dovecot.sh`) gave it to vmail with `chown -R vmail:vmail`: vmail
+could then rename a domain's folder of root's and make its own in its place, with rules of its own. That script is
+retired (InstallScripts.RETIRED) and its class removed; a folder it left to vmail goes back to root at start
+(SieveRulesOwnerTest). With `-De2e.vm=yes`, as root, the real `/var/mail/sieve` with `sieve-owner.test` (created and
 removed): a rule saved by the panel moves a message, vmail can rename neither the domain's folder nor the mailbox's nor
 the rule or its binary, nor rewrite them or add a folder, and the next delivery still follows the rule. Measured on
-10/11/2026 on Dovecot 2.3.21: all pass; with DovecotScript put back as it was 12 fail (parts 1 and 2; part 3 measures
-the real folder, which the panel makes root's, and passes on both). The script itself runs on no path today: the route
-`/api/install` is gone since the first commit and `install_dovecot.sh` is retired (InstallScripts.RETIRED).
+10/11/2026 on Dovecot 2.3.21: all pass.
 
 **SieveGroupMailTest** — the panel's Sieve rules out of reach of the group `mail` (finding 221). `/var/mail` is
 root:mail 0775: a process with the group `mail` (postfix, clamav, dma which is setgid mail, Dovecot's mail processes
@@ -1071,7 +1064,7 @@ real deliveries: no Sieve error in the maillog after the move, and the binaries 
 FullMailServerScript asked `doveadm pw` for the hash before dovecot.conf existed: doveadm exited with 75 and
 master-users stayed "admin:" without a hash, so the single sign-on never got in on a fresh installation;
 FullMailStackScript wrote the hash in a root:wheel file that Dovecot's auth process (user dovecot) cannot read. The
-three scripts now share one piece (`DovecotMasterUser.shell`: `doveadm -O pw` with the password on standard input,
+installer now uses one piece (`DovecotMasterUser.shell`: `doveadm -O pw` with the password on standard input,
 the hash checked with `doveadm pw -t` against the key, the file root:dovecot 640), and `DovecotMasterUser.ensureAtBoot`
 repairs servers installed before: only the two shapes those scripts left, with the key next to them, checked with a
 real `doveadm auth test mailbox*admin` (or `doveadm pw -t` when there is no mailbox), and put back as it was otherwise.
@@ -1086,15 +1079,6 @@ writes the limit, the repair adds it to the line of before and keeps it only if 
 127.0.0.1 and refuses it from 192.0.2.1 (a fake Dovecot that ignores the limit: put back); with `-De2e.vm=yes` the
 VM's real Dovecot, through the same `doveadm auth test -x rip=` as the repair: in from 127.0.0.1 and ::1, refused from
 192.0.2.1, 2001:db8::1 and 198.51.100.7.
-
-**FullMailStackCleanupTest** — the cleanup of the «all» installation (FullMailStackScript, phase 1) removes only the
-users phase 2 creates again (finding 226). It used to run pw userdel on www, a base system user (uid 80), and on the
-users of clamav, redis, mysql and rspamd: with www went its group, the one nginx opens Roundcube's socket with, and its
-crontab, and nothing created them again (nginx locked by the panel, or the later pkg install failing), so nginx said
-getpwnam("www") failed. The test reads the script's text (every user and group removed is created again by phase 2 and
-none is of the base system, with the line recogniser tried first on a known text) and runs the cleanup's pw lines with
-pw -R on a copy of the stock users plus the users of the packages and vmail: www, its group and the users of the packages stay, exactly
-what the lines name goes away, the machine's own files unchanged. As root on the VM.
 
 **SieveRulesOwnerTest** — the panel's Sieve rules folder given back to root at start (finding 225). On the real server
 `/var/mail/sieve` belonged to vmail (the installation of 11/10/2026): since finding 221 root does not write rules where
@@ -1153,7 +1137,7 @@ binaries" on the deliveries after the reset, and no repair at boot.
 postfix's, and no longer through port 24 or the 0666 socket in /var/run/dovecot, from which any process of the machine
 could deliver into any mailbox, bypassing Postfix and rspamd (finding 234; Dovecot's "Postfix and Dovecot LMTP" guide,
 2.3 and 2.4). Against a fake Postfix and a fake Dovecot that listens where its configuration says: what the panel writes
-now (2.3 and 2.4, no TCP listener, last_valid_uid/gid 5000, the installers' transport); the move from the block of
+now (2.3 and 2.4, no TCP listener, last_valid_uid/gid 5000, the installer's transport); the move from the block of
 before in three steps (socket opened beside port 24, Postfix moved, port 24 closed), DONE then nothing; a block that is
 not the panel's or Postfix delivering elsewhere: left alone; a fault in the first two steps: everything back, mail
 flowing on port 24; a fault in the last: the middle state, which works both ways, finished by the next run; killed
@@ -1251,10 +1235,10 @@ undo takes the copies away, finish moves what is left in the root and removes th
 never chooses between two different user scripts, never goes through a link, a second run does nothing. On the VM;
 with the fix taken out it fails.
 
-**ManageSieveLocalTest** — ManageSieve (4190) only on 127.0.0.1, where the webmail uses it (`ManageSieveLocal`): found
-installing from the README on a clean VM, Dovecot listened on `*:4190` even after the panel's first start. The file
-for 2.3 (`address`) and 2.4 (`listen`), the version read from `dovecot --version`, sockstat read and «only local» only
-when every address is 127.0.0.1, and the installer writing the same file (2.4 file list, 2.3 shell fragment).
+**ManageSieveLocalTest** — ManageSieve (4190) only on 127.0.0.1, reachable only from the machine (`ManageSieveLocal`):
+found installing from the README on a clean VM, Dovecot listened on `*:4190` even after the panel's first start. The
+file for 2.3 (`address`) and 2.4 (`listen`), the version read from `dovecot --version`, sockstat read and «only local»
+only when every address is 127.0.0.1, and the installer writing the same file (2.4 file list, 2.3 shell fragment).
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.ManageSieveLocalTest
 
@@ -1394,7 +1378,7 @@ made Rspamd log «cannot load dkim key /var/db/rspamd/dkim/…» every night; on
 did not exist and every local or signed-in message of a domain without a key did the same. The decision (only on the
 panel's milter Rspamd: a missing file is written, the panel's file gets the line, `try_fallback` already set or a file
 written by hand is left alone), the line right after `allow_username_mismatch` with the rest byte for byte, the
-configdump reading, DkimManager and the Rspamd installer writing the line, the order at boot. With `-De2e.vm=yes`, as
+configdump reading, DkimManager writing the line, the order at boot. With `-De2e.vm=yes`, as
 root on the VM after the repair: configdump says `false`; a signed-in scan of a domain without a key is not signed and
 adds no «cannot load dkim key» line to Rspamd's log; a domain given a key for a moment (then the file put back) is still
 signed. Measured 21/11/2026: before the repair 2 checks red (configdump `true`, one more error line), after it all OK.
@@ -1542,10 +1526,10 @@ earlier connection of the same process, a reused one (conn_use) or the fallback 
 failed TLS must not make a report sent in clear say "with TLS".
 
 **LocalMtaTest** — Postfix as the local MTA (LocalMtaScript), on the VM because `postconf` and
-`sysrc` are needed. Until 24/10/2026 none of the three scripts that install Postfix wrote
+`sysrc` are needed. Until 24/10/2026 none of the scripts that installed Postfix wrote
 `/usr/local/etc/mail/mailer.conf`, and the mail of cron, of periodic and of PHP's mail() left from
-dma. The test verifies that all three contain the piece after `pkg install`, has `postconf` read
-their `main.cf` (myorigin = localhost, mydestination without the server's name, local delivery on)
+dma. The test verifies that the full installation contains the piece after `pkg install`, has
+`postconf` read its `main.cf` (myorigin = localhost, mydestination without the server's name, local delivery on)
 and runs the piece in a fake folder, with the system paths replaced and checked: without Postfix it
 writes nothing, repeated it rewrites nothing, a different mailer.conf is set aside, a message left
 in dma's queue is said. It does not touch the system.
@@ -2360,7 +2344,7 @@ previous private key. A vault that decrypts outside root, or a private key not k
     java $P -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.VaultKeysTest
 
 **MailDbUsersTest** — Postfix and Dovecot with their own MySQL users, without MySQL.
-The connection read from the files exactly as both installers and both Dovecot versions write them, rewritten
+The connection read from the files exactly as the installer and both Dovecot versions write them, rewritten
 changing only user and password; files the panel did not write (another host, database or user, a setting twice, a
 continuation line, quotes) not read as the panel's. The switch with fake services in a temporary folder: the new
 user in every file, the mode kept, a second run touching nothing; postmap failing after the change, a Postfix
@@ -2519,8 +2503,8 @@ For every step that can go wrong a planted fault (php-fpm -t, nginx -t, the two 
 pool that stays, the webmail not answering, a file with `chflags schg`), and the migration must put
 EVERY file back as it was, compared with a picture of content, owner, group and permissions. Then
 the refusals, the link put in `logs` (not followed), the second time, the drifts (Roundcube updated
-putting `logs` back to `www`, php84 copying `www.conf.default` again) and the three install
-scripts. It touches real owners and creates the `roundcube` user: **as root, on the VM**.
+putting `logs` back to `www`, php84 copying `www.conf.default` again) and the install
+script. It touches real owners and creates the `roundcube` user: **as root, on the VM**.
 
 **RoundcubeShellValuesTest** (VM: curl, keytool) — what the webmail gives the root part's commands. The stylesheet
 check of the Updates page (`RoundcubeDiagnostics.testCssAsset`) reads the webmail's page, written by Roundcube's PHP,

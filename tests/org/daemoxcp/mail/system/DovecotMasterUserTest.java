@@ -1,9 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.integration.RoundcubeSsoManager;
-import org.daemoxcp.mail.scripts.DovecotScript;
 import org.daemoxcp.mail.scripts.FullMailServerScript;
-import org.daemoxcp.mail.scripts.FullMailStackScript;
 import org.daemoxcp.mail.util.Shell;
 import org.mindrot.jbcrypt.BCrypt;
 
@@ -327,7 +325,7 @@ public class DovecotMasterUserTest {
             b.close();
         }
 
-        OUT.println("== FullMailStackScript's file: the hash is there, but root:wheel");
+        OUT.println("== the old «all» installation's file: the hash is there, but root:wheel");
         {
             Bench b = new Bench();
             // doveadm pw writes $2y$: it must be recognised as the key's
@@ -531,11 +529,9 @@ public class DovecotMasterUserTest {
         check("USER is the SSO's master user", DovecotMasterUser.USER.equals(u.get(null)));
         check("KEY_FILE is the key the SSO reads", DovecotMasterUser.KEY_FILE.equals(k.get(null)));
 
-        OUT.println("== the three scripts");
+        OUT.println("== the installation script");
         Map<String, String> scripts = new LinkedHashMap<>();
         scripts.put("FullMailServerScript", new FullMailServerScript().getScriptContent());
-        scripts.put("FullMailStackScript", new FullMailStackScript().getScriptContent());
-        scripts.put("DovecotScript", new DovecotScript().getScriptContent());
         String fragment = DovecotMasterUser.shell();
         for (Map.Entry<String, String> e : scripts.entrySet()) {
             String s = e.getValue();

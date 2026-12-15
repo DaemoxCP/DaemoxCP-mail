@@ -1,8 +1,6 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.scripts.FullMailServerScript;
-import org.daemoxcp.mail.scripts.FullMailStackScript;
-import org.daemoxcp.mail.scripts.PostfixScript;
 
 import java.util.regex.Pattern;
 
@@ -12,7 +10,7 @@ import java.util.regex.Pattern;
  * (finding 42): in the rehearsal of "Update everything" on the VM the chain stopped at postfix-mysql for this.
  *  - at boot: written with the value in use, only when main.cf does not say it; a value already written stays,
  *    and a value in use that is not one of Postfix's is left alone;
- *  - the three install scripts write it.
+ *  - the install script writes it.
  *
  * Usage (from the project root, after mvn package):
  *   javac -cp target/daemoxcp-mail.jar -d tests tests/org/daemoxcp/mail/system/PostfixInetProtocolsTest.java
@@ -51,8 +49,6 @@ public class PostfixInetProtocolsTest {
         System.out.println("\n== The install scripts ==");
         Pattern line = Pattern.compile("(?m)^inet_protocols = all$");
         check("the full install writes inet_protocols = all (it did not)", line.matcher(new FullMailServerScript().getScriptContent()).find());
-        check("the stack install writes it", line.matcher(new FullMailStackScript().getScriptContent()).find());
-        check("the Postfix script writes it", line.matcher(new PostfixScript().getScriptContent()).find());
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);

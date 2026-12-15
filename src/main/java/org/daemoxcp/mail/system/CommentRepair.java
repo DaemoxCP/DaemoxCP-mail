@@ -46,8 +46,10 @@ public final class CommentRepair {
     /**
      * The files written with those comments: php.ini, the rotation of its log and nginx.conf
      * from the full installation, Roundcube's nginx file from the installation of the
-     * component alone, the permaban list, and the installation scripts that stay in the
-     * panel's folder.
+     * component alone (retired, but its file stays on the servers it installed), the permaban
+     * list, and the installation script in the panel's folder. Not install_roundcube.sh: every
+     * start sets it aside as .retired (InstallScripts.retire, in Main) before the root part
+     * starts the server, which runs this.
      */
     static List<Path> files() {
         return List.of(
@@ -56,8 +58,7 @@ public final class CommentRepair {
                 Path.of("/usr/local/etc/nginx/nginx.conf"),
                 Path.of("/usr/local/etc/nginx/sites-enabled/roundcube.conf"),
                 Path.of(Fail2banManager.PERMABAN_FILE),
-                Path.of("install_scripts", "install_mail_server.sh"),
-                Path.of("install_scripts", "install_roundcube.sh"));
+                Path.of("install_scripts", "install_mail_server.sh"));
     }
 
     public static void ensureAtBoot() {

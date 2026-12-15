@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
  * FullMailServerScript wrote master-users BEFORE dovecot.conf, it asked "doveadm pw" for the hash, and
  * doveadm without a configuration exits with 75 ("Fatal: Error reading configuration") without writing
  * anything. The file stayed "admin:" with an empty hash, Dovecot rejected the master user, and the
- * button did not work anywhere. FullMailStackScript did write the hash, but gave the file to
+ * button did not work anywhere. The «all» installation (since removed) did write the hash, but gave the file to
  * root:wheel: Dovecot reads it with the auth process, which runs as dovecot, and so could not open it
  * ("Permission denied ... euid=143(dovecot)", measured the same day).
  *
@@ -116,7 +116,7 @@ public final class DovecotMasterUser {
 
     // ===================== the snippet of the installation scripts =====================
 
-    /** The shell snippet of FullMailServerScript, FullMailStackScript and DovecotScript, with the real paths. */
+    /** The shell snippet of FullMailServerScript, with the real paths. */
     public static String shell() {
         return shell(KEY_FILE, MASTER_USERS);
     }

@@ -8,18 +8,16 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.scripts.DovecotConfig;
-import org.daemoxcp.mail.scripts.DovecotScript;
 import org.daemoxcp.mail.scripts.FullMailServerScript;
-import org.daemoxcp.mail.scripts.FullMailStackScript;
 
 /**
  * An installation from scratch puts in Dovecot 2.4 where the catalog offers it (finding 215).
  *
  * In the latest branch 2.4 is a separate port (dovecot24-mysql); every installer put in 2.3 all the same, and the
  * server then needed the guided move. Now the choice is one shell snippet (DovecotConfig.packagesShell) used by the
- * three installers, and the configuration that follows is written for the version installed (scriptFragment).
+ * installer, and the configuration that follows is written for the version installed (scriptFragment).
  *
- *  1. Every installer uses the snippet and installs $DOVECOT_PACKAGES, never the 2.3 names written out; the whole
+ *  1. The installer uses the snippet and installs $DOVECOT_PACKAGES, never the 2.3 names written out; the whole
  *     script still parses (sh -n), so the concatenation did not break a heredoc.
  *  2. The snippet with a fake pkg: 2.4 offered -> 2.4; not offered -> 2.3; 2.4 already installed and not offered
  *     (the branch changed back) -> 2.4, which 2.3 could not replace without losing the configuration. Always the MySQL
@@ -36,8 +34,6 @@ public class FreshInstallDovecotTest {
             System.out.println("== 1. The installers ==");
             Map<String, String> scripts = new LinkedHashMap<>();
             scripts.put("FullMailServerScript", new FullMailServerScript().getScriptContent());
-            scripts.put("FullMailStackScript", new FullMailStackScript().getScriptContent());
-            scripts.put("DovecotScript", new DovecotScript().getScriptContent());
             String choice = DovecotConfig.packagesShell().strip();
             for (Map.Entry<String, String> e : scripts.entrySet()) {
                 String s = e.getValue();

@@ -16,14 +16,15 @@ import java.util.regex.Pattern;
  * must go through Postfix and stay on this machine, not leave through dma.
  *
  * The defect, measured on the FreeBSD 15.1 VM on 23/10/2026: none of the three scripts installing
- * Postfix wrote /usr/local/etc/mail/mailer.conf, so mailwrapper(8) used the base system's and passed
- * everything to dma. And fixing ONLY mailer.conf was not enough: with myorigin = $mydomain "root"
- * became root@<server name>, which is not local, and Postfix bounced it to itself. See
+ * Postfix then (today only the full installation is left) wrote /usr/local/etc/mail/mailer.conf, so
+ * mailwrapper(8) used the base system's and passed everything to dma. And fixing ONLY mailer.conf was
+ * not enough: with myorigin = $mydomain "root" became root@<server name>, which is not local, and Postfix
+ * bounced it to itself. See
  * LocalMtaScript and the comment next to myorigin in
  * FullMailServerScript.
  *
  * What is tested here:
- *  - that all three scripts contain the piece, and AFTER the package installation: before it the
+ *  - that the full installation contains the piece, and AFTER the package installation: before it the
  *    Postfix file to copy is not there and the piece, rightly, does nothing;
  *  - that their main.cf, read by postconf and not looked at as text, gives myorigin = localhost and
  *    a mydestination that does not contain the server's name;
@@ -56,11 +57,8 @@ public class LocalMtaTest {
         }
         Path home = Files.createTempDirectory("local-mta");
 
-        Map<String, String> scripts = Map.of(
-                "FullMailServerScript", new FullMailServerScript().getScriptContent(),
-                "PostfixScript", new PostfixScript().getScriptContent(),
-                "FullMailStackScript", new FullMailStackScript().getScriptContent());
-        for (String name : List.of("FullMailServerScript", "PostfixScript", "FullMailStackScript")) {
+        Map<String, String> scripts = Map.of("FullMailServerScript", new FullMailServerScript().getScriptContent());
+        for (String name : List.of("FullMailServerScript")) {
             String script = scripts.get(name);
             OUT.println("\n== " + name + " ==");
             // The package is installed with "pkg install -y" or, in the full installation, with

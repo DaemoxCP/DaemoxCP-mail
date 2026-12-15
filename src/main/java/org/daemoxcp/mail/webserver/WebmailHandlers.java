@@ -474,7 +474,8 @@ final class WebmailHandlers {
 
     /**
      * Read current ssl_certificate and ssl_certificate_key from Nginx config.
-     * Checks sites-enabled/roundcube.conf first (RoundcubeScript), then nginx.conf (FullMailServerScript).
+     * Checks sites-enabled/roundcube.conf first (written by the retired install_roundcube.sh), then nginx.conf
+     * (FullMailServerScript).
      */
     private String[] readNginxRoundcubeSslPaths() {
         String[] result = {"", ""};

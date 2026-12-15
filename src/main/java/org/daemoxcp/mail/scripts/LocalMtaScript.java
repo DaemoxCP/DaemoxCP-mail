@@ -3,8 +3,8 @@ package org.daemoxcp.mail.scripts;
 /**
  * Postfix as LOCAL MTA: the piece of script that makes the mail born on this machine go
  * through Postfix -- cron, periodic, mail(1), PHP's mail(), anyone who calls sendmail(8).
- * All three scripts that install Postfix use it (FullMailServerScript, PostfixScript,
- * FullMailStackScript), and it is here so as not to write it three times.
+ * The full installation (FullMailServerScript) uses it; it is a class of its own so that LocalMtaTest
+ * can run the piece alone, in a fake folder.
  *
  * On FreeBSD /usr/sbin/sendmail is mailwrapper(8): it reads /usr/local/etc/mail/mailer.conf and, if
  * it is missing, the base system's /etc/mail/mailer.conf, which since FreeBSD 14 passes everything to

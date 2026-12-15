@@ -128,7 +128,7 @@ public class RspamdControllerTest {
         }
         Machine bind = new Machine();
         bind.files.put(LOCAL, "bind_socket = \"127.0.0.1:11334\";\n# password = \"q1\";\n");
-        check("local.d with only bind_socket (FullMailStackScript) and a comment: DONE", run(bind).outcome() == RspamdController.Outcome.DONE);
+        check("local.d with only bind_socket (the old «all» installation) and a comment: DONE", run(bind).outcome() == RspamdController.Outcome.DONE);
         Machine down = new Machine();
         down.up = false;
         r = run(down);

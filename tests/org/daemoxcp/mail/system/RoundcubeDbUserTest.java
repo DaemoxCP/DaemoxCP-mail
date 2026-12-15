@@ -2,8 +2,6 @@ package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.database.SqlCatalog;
 import org.daemoxcp.mail.scripts.FullMailServerScript;
-import org.daemoxcp.mail.scripts.FullMailStackScript;
-import org.daemoxcp.mail.scripts.RoundcubeScript;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.PrintStream;
@@ -332,8 +330,6 @@ public class RoundcubeDbUserTest {
         {
             Map<String, String> scripts = new LinkedHashMap<>();
             scripts.put("FullMailServerScript", new FullMailServerScript().getScriptContent());
-            scripts.put("RoundcubeScript", new RoundcubeScript().getScriptContent());
-            scripts.put("FullMailStackScript", new FullMailStackScript().getScriptContent());
             Pattern dsn = Pattern.compile("db_dsnw'\\] = 'mysql://([^:]+):([^@]+)@127\\.0\\.0\\.1/roundcubemail'");
             for (Map.Entry<String, String> e : scripts.entrySet()) {
                 String s = e.getValue(), n = e.getKey();
@@ -354,8 +350,6 @@ public class RoundcubeDbUserTest {
                 Shell.Result r = Shell.run("sh", "-n", f.toString());
                 check(n + ": sh -n accepts it" + (r.success() ? "" : " (" + r.outputTrim() + ")"), r.success());
             }
-            check("RoundcubeScript no longer reads /usr/local/etc/mail/mysql_password",
-                    !scripts.get("RoundcubeScript").contains("$(cat /usr/local/etc/mail/mysql_password)"));
             check("FullMailServerScript: the panel's user is no longer in the webmail's configuration",
                     !scripts.get("FullMailServerScript").contains("mysql://$MYSQL_USER"));
         }

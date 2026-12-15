@@ -5,9 +5,9 @@ import org.daemoxcp.mail.scripts.DovecotConfig;
 import java.util.List;
 
 /**
- * ManageSieve (4190) only on 127.0.0.1, where the webmail uses it (ManageSieveLocal). Found on 20/11/2026 installing
- * from the README on a clean VM: Dovecot listened on *:4190 even after the panel's first start; pf stopped it from
- * outside, but the README says «local only».
+ * ManageSieve (4190) only on 127.0.0.1, reachable only from the machine (ManageSieveLocal). Found on 20/11/2026
+ * installing from the README on a clean VM: Dovecot listened on *:4190 even after the panel's first start; pf stopped
+ * it from outside, but the README says «local only».
  *  1. the file: the listener «sieve» of managesieve-login gets 127.0.0.1, as address in Dovecot 2.3 and as listen in
  *     2.4 (2.4 refuses address), the port stays in the main file, signed by the panel;
  *  2. the version: 2.4 and later from `dovecot --version`, 2.3 otherwise or when it cannot be read;
@@ -65,10 +65,6 @@ public class ManageSieveLocalTest {
                 fragment.contains("cat > \"$DOVECOT_ETC/conf.d/" + ManageSieveLocal.FILE_NAME + "\" <<'DOVECOT_MANAGESIEVE_LOCAL'")
                 && fragment.contains("    address = 127.0.0.1"));
         check("  no placeholder left in the fragment", !fragment.contains("__MANAGESIEVE_LOCAL"));
-        check("the webmail reaches ManageSieve on the same address",
-                new String(java.nio.file.Files.readAllBytes(java.nio.file.Path.of(
-                        "src/main/java/org/daemoxcp/mail/scripts/RoundcubeScript.java"))).contains("$config['managesieve_host'] = '"
-                        + ManageSieveLocal.ADDRESS + "';"));
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);

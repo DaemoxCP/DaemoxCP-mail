@@ -1,15 +1,7 @@
 package org.daemoxcp.mail.system;
 
-import org.daemoxcp.mail.scripts.ClamAVScript;
 import org.daemoxcp.mail.scripts.DovecotConfig;
-import org.daemoxcp.mail.scripts.DovecotScript;
 import org.daemoxcp.mail.scripts.FullMailServerScript;
-import org.daemoxcp.mail.scripts.FullMailStackScript;
-import org.daemoxcp.mail.scripts.MySQLMailScript;
-import org.daemoxcp.mail.scripts.PostfixScript;
-import org.daemoxcp.mail.scripts.RedisScript;
-import org.daemoxcp.mail.scripts.RoundcubeScript;
-import org.daemoxcp.mail.scripts.RspamdScript;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -222,14 +214,6 @@ public class EnglishCommentsTest {
         System.out.println("\n== 5. Today's code writes no comment in Italian");
         Map<String, String> written = new LinkedHashMap<>();
         written.put("install_mail_server.sh", new FullMailServerScript().getScriptContent());
-        written.put("install_full_mail_stack.sh", new FullMailStackScript().getScriptContent());
-        written.put("install_roundcube.sh", new RoundcubeScript().getScriptContent());
-        written.put("install_postfix.sh", new PostfixScript().getScriptContent());
-        written.put("install_dovecot.sh", new DovecotScript().getScriptContent());
-        written.put("install_rspamd.sh", new RspamdScript().getScriptContent());
-        written.put("install_redis.sh", new RedisScript().getScriptContent());
-        written.put("install_clamav.sh", new ClamAVScript().getScriptContent());
-        written.put("install_mysql.sh", new MySQLMailScript().getScriptContent());
         written.put("Dovecot blocks", DovecotConfig.SIEVE23 + DovecotConfig.SIEVE24 + DovecotConfig.QUOTA_FILE
                 + DovecotConfig.QUOTA_USERDB + LmtpSocket.NEW + LmtpSocket.transition(false) + LmtpSocket.transition(true));
         written.put("Dovecot conf.d files", DovecotAuthWorker.fileContent("vmail") + DovecotSockets.fileContent()

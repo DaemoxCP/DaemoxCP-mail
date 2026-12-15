@@ -613,11 +613,9 @@ chmod 710 /var/spool/postfix/private
 sysrc postfix_enable="YES"
 
 """
-            // Postfix as the local MTA: without it, the system mail goes out through dma. The same piece
-            // is in PostfixScript and FullMailStackScript.
+            // Postfix as the local MTA: without it, the system mail goes out through dma.
             + LocalMtaScript.SHELL
-            // The compatibility level the installed Postfix asks for, if examined (finding 251). The same piece
-            // is in PostfixScript and FullMailStackScript, after main.cf.
+            // The compatibility level the installed Postfix asks for, if examined (finding 251), after main.cf.
             + PostfixLevelScript.shell() + """
 
 echo "${GREEN}  Postfix configured${NC}"
@@ -631,8 +629,8 @@ echo "${YELLOW}[PHASE 7/10] Configuring Dovecot...${NC}"
 # The Dovecot configuration is written further on, in a single block.
 
 """
-            // Dovecot's master user for "Open webmail": the same piece is in FullMailStackScript
-            // and DovecotScript. It runs here before dovecot.conf, and that is why it uses "doveadm -O".
+            // Dovecot's master user for "Open webmail". It runs here before dovecot.conf, and that is why
+            // it uses "doveadm -O".
             + org.daemoxcp.mail.system.DovecotMasterUser.shell() + """
 
 # SQL config
@@ -654,7 +652,7 @@ echo "${YELLOW}[PHASE 8/10] Configuring Rspamd, ClamAV, Redis...${NC}"
 
 """
             // The local recursive resolver, before rspamd starts (phase 10): without it, the Spamhaus
-            // lists do not answer. The same piece is in RspamdScript and FullMailStackScript.
+            // lists do not answer.
             + LocalResolverScript.SHELL + """
 
 # Redis only on the Unix socket, 0770 of the redis group, and rspamd in that group: the package's redis.conf

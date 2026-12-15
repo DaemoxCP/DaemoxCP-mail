@@ -2,9 +2,8 @@ package org.daemoxcp.mail.scripts;
 
 /**
  * A local recursive DNS resolver, for rspamd: the piece of script that turns on the base system's local_unbound
- * without forwarding, and points /etc/resolv.conf at it. It is used by the three scripts that
- * install rspamd (FullMailServerScript, RspamdScript, FullMailStackScript), before rspamd
- * starts, because rspamd reads resolv.conf at startup.
+ * without forwarding, and points /etc/resolv.conf at it. It is used by the full installation
+ * (FullMailServerScript), before rspamd starts, because rspamd reads resolv.conf at startup.
  *
  * The reason, measured on the FreeBSD 15.1 VM on 2026-10-29 with rspamc and a message that
  * contains Spamhaus's test domain (dbltest.com):
