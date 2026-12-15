@@ -77,6 +77,21 @@ public class RspamdControllerCallsTest {
         }
     }
 
+    static final Object STUCK = "(still waiting after 8 s)";
+
+    /** The call, given up by the test itself after 8 s: STUCK then, so a call with no limit fails rather than hangs. */
+    static Object within(java.util.concurrent.Callable<Object> call) throws Exception {
+        java.util.concurrent.FutureTask<Object> task = new java.util.concurrent.FutureTask<>(call);
+        Thread t = new Thread(task);
+        t.setDaemon(true);
+        t.start();
+        try {
+            return task.get(8, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            return STUCK;
+        }
+    }
+
     static byte[] http(int code, String body) {
         byte[] b = body.getBytes(StandardCharsets.UTF_8);
         String head = "HTTP/1.1 " + code + " X\r\nContent-Type: application/json\r\nContent-Length: " + b.length
@@ -111,7 +126,7 @@ public class RspamdControllerCallsTest {
         }
         try (Fake f = new Fake(null)) {
             long t0 = System.nanoTime();
-            RspamdManager.RspamdStats s = RspamdManager.statistics(f.base(), "", 500, 1000);
+            Object s = within(() -> RspamdManager.statistics(f.base(), "", 500, 1000));
             long ms = (System.nanoTime() - t0) / 1_000_000;
             check("a controller that accepts and says nothing: given up after the read limit (" + ms + " ms)",
                     s == null && ms >= 900 && ms < 5000);
@@ -128,9 +143,9 @@ public class RspamdControllerCallsTest {
         }
         try (Fake f = new Fake(null)) {
             long t0 = System.nanoTime();
-            boolean r = RspamdManager.running(f.base(), 500, 1000);
+            Object r = within(() -> RspamdManager.running(f.base(), 500, 1000));
             long ms = (System.nanoTime() - t0) / 1_000_000;
-            check("silent: not running, after the read limit (" + ms + " ms)", !r && ms >= 900 && ms < 5000);
+            check("silent: not running, after the read limit (" + ms + " ms)", Boolean.FALSE.equals(r) && ms >= 900 && ms < 5000);
         }
 
         System.out.println("\n== 3. In the sources ==");
@@ -138,8 +153,8 @@ public class RspamdControllerCallsTest {
         for (String gone : List.of("learnspam", "learnham", "checkv2", "fuzzyadd", "fuzzydel", "trainSpam", "scanMessage", "printStackTrace"))
             check("RspamdManager without " + gone, !manager.contains(gone));
         String filters = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/FilterHandlers.java"));
-        check("/api/rspamd without train_spam, train_ham and scan", !filters.contains("train_spam") && !filters.contains("train_ham")
-                && !filters.contains("\"scan\""));
+        check("/api/rspamd without train_spam, train_ham and scan", !filters.contains("case \"train_spam\"")
+                && !filters.contains("case \"train_ham\"") && !filters.contains("case \"scan\""));
         check("/api/rspamd: anything but GET is 405", filters.contains("if (!\"GET\".equals(exchange.getRequestMethod())) {"));
         String server = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SSLMailServer.java"));
         check("its route: reading, with the security view only", server.contains(

@@ -125,6 +125,10 @@ public class SpamLearningTest {
             java.util.Map<String, Integer> taught = new java.util.LinkedHashMap<>();
             SpamLearner.Round r = SpamLearner.round(spool, SpamLearner.counting((kind, msg) -> { seen.add(kind + ":" + new String(msg)); return 204; }, taught), Instant.now());
             check("learned the two spam and the ham (" + r.learned() + ")", r.learned() == 3 && !r.stopped());
+            String learner = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/system/SpamLearner.java"));
+            int counted = learner.indexOf("round(spool, counting(rspamd(password), taught), Instant.now());");
+            check("the panel's round counts what Rspamd took and writes it for the statistics page",
+                    counted > 0 && learner.indexOf("forStatistics(taught);", counted) > counted);
             check("counted by kind for the statistics page, a 204 too (" + taught + ")", taught.equals(java.util.Map.of("spam", 2, "ham", 1)));
             check("oldest first, ham after spam", seen.size() == 3 && seen.get(0).contains("spam one") && seen.get(1).contains("spam two")
                     && seen.get(2).startsWith("ham:"));

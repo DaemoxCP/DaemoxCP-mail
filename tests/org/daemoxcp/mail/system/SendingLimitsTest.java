@@ -242,7 +242,18 @@ public class SendingLimitsTest {
             th.setDaemon(true);
             th.start();
             long t0 = System.nanoTime();
-            String silent = SendingLimits.ask(quiet, Map.of("request", "smtpd_access_policy"), java.time.Duration.ofSeconds(1));
+            // Given up by the test itself after 8 s: a query with no limit makes it fail rather than hang
+            java.util.concurrent.FutureTask<String> call = new java.util.concurrent.FutureTask<>(
+                    () -> SendingLimits.ask(quiet, Map.of("request", "smtpd_access_policy"), java.time.Duration.ofSeconds(1)));
+            Thread caller = new Thread(call);
+            caller.setDaemon(true);
+            caller.start();
+            String silent;
+            try {
+                silent = call.get(8, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (java.util.concurrent.TimeoutException e) {
+                silent = "(still waiting after 8 s)";
+            }
             long ms = (System.nanoTime() - t0) / 1_000_000;
             check("a service that does not answer: given up after the limit (" + silent + ", " + ms + " ms)",
                     silent.startsWith("(no answer within") && ms >= 900 && ms < 4000);
