@@ -189,6 +189,13 @@ public class MtaStsTest {
         MtaStsPlan.Step p = txtStep(List.of(
                 new MtaStsPlan.TxtReview("domain-d.test", true, one)), expected);
         require("a right record and the policy answering: done (" + p.detail + ")", "done".equals(p.state));
+        // One record, but with the id of a policy that is no longer the one served (the old panel's fixed id):
+        // senders would not notice the next change, so the step is not done.
+        MtaStsDns.TxtReading oldId =
+                MtaStsDns.parseTxt(0, published.replace("id=0fec393151a7c577266a", "id=1700000000000"));
+        p = txtStep(List.of(new MtaStsPlan.TxtReview("domain-d.test", true, oldId)), expected);
+        require("one record with an old id: NOT done, its id to update (" + p.detail + ")", "todo".equals(p.state)
+                && p.detail.contains("domain-d.test " + org.daemoxcp.mail.i18n.I18n.tr("server.sts.idToUpdate")));
         p = txtStep(List.of(new MtaStsPlan.TxtReview("domain-d.test", true, l2)), expected);
         require("two records, even with the first right: NOT done -> " + p.state + " (" + p.detail + ")",
                 "todo".equals(p.state));
@@ -221,6 +228,12 @@ public class MtaStsTest {
                     require("a non-existent name is ABSENT, not NOT_ASKED",
                             l.outcome == MtaStsDns.TxtOutcome.ABSENT);
             }
+            // resolves(): the name answers with at least one value. A name that does not exist and a name that
+            // exists with nothing of that type (_mta-sts.gmail.com has only its TXT) both answer with nothing.
+            require("resolves(): a name with an address resolves", MtaStsDns.resolves("gmail.com"));
+            require("resolves(): a name that does not exist does not",
+                    !MtaStsDns.resolves("name-that-does-not-exist-99887.invalid"));
+            require("resolves(): a name without an address does not", !MtaStsDns.resolves("_mta-sts.gmail.com"));
             // dnssec-failed.org has a deliberately broken DNSSEC: a validating resolver answers
             // SERVFAIL. If this one does, the reading must say NOT_ASKED, not ABSENT.
             if (digState("_mta-sts.dnssec-failed.org").equals("SERVFAIL")) {
