@@ -2207,8 +2207,9 @@ hides the rest of the page, so a notice outside it was not read. Mailboxes: thre
 the server fails); the edit window over them, the notices under it and its buttons free; "Reveal", "Go ahead?" with its
 "Yes" free, the server's refusal a red notice inside the edit window before its buttons, on top, reached with Tab;
 Escape, the notice at the top of the page with the others, on top again; a notice said just before the window closes
-ends on the page; on a 375 px screen the window's buttons free. With the pages before it fails (3 checks); the fix is
-in the shared panel-reboot.js (panelNoticeBox) and common-styles.css.
+ends on the page; the database strip inside the window while a request waits; a notice closed from the keyboard inside
+the window leaves the focus there, and Escape still closes it; on a 375 px screen the window's buttons free. With the
+pages before it fails (3 checks); the fix is in the shared panel-reboot.js (panelNoticeBox) and common-styles.css.
 
 **layout-browser-test.js** — the frame in Chromium: the sidebar with four sections (with the Queue,
 Sending limits, Statistics and Administrators pages, which no link reached before), the entry of the
