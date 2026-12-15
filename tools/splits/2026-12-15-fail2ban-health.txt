@@ -1,0 +1,15 @@
+# CLASS-SPLIT.md stage 4j: Fail2banHealthHandlers by what each part does, with tools/JavaSplit.java in mode owner.
+# The handler keeps its route, the report of what works and what does not, and the checks both the report and the
+# repairs read (is pf loaded, running, on at boot; is fail2ban running, on at boot). The repairs the page offers, one by
+# one and all together (fix_all), go to a class the handler makes with itself and holds in "repairs".
+# Run: java tools/JavaSplit.java split <jar without org/daemoxcp> <this file>
+class   org.daemoxcp.mail.webserver.Fail2banHealthHandlers
+mode    owner
+owner   health
+stage   4j
+
+group   org.daemoxcp.mail.webserver.Fail2banRepairs installFail2ban runInstallFail2ban enableFail2banAtBoot startFail2banService restartFail2banService reloadFail2banAction startPfService enablePfAtBoot addPfAnchorF2b createPfConfMinimal loadPfModule runFixAll exitText shellResultToJson
+field   repairs
+doc     The repairs the fail2ban health page offers, one by one and all together (fix_all): fail2ban installed, on at
+doc     boot, started or restarted, its ban action reloaded; pf's module loaded, pf started and on at boot, a minimal
+doc     pf.conf, the fail2ban anchor in it. Each answers a step the page shows.

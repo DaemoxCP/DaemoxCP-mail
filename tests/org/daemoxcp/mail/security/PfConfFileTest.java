@@ -188,7 +188,7 @@ public class PfConfFileTest {
         for (String f : found) System.out.println("    " + f);
         check("no statement writes pf.conf outside PfConfFile", found.isEmpty());
         for (String f : List.of("security/PfFirewallManager.java", "security/PfPolicy.java", "security/Fail2banAutoSetup.java",
-                "webserver/Fail2banHealthHandlers.java")) {
+                "webserver/Fail2banRepairs.java")) {
             String src = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/" + f));
             check(f + " goes through PfConfFile.replace", src.contains("PfConfFile.replace("));
         }

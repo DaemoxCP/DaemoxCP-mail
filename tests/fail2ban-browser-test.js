@@ -17,11 +17,17 @@
 //   6. The checks: the filter tried on each jail's log (verify_filter), the address lookup (ip_info) and a wrong
 //      address refused, the Fail2ban health report (the watched logs, the bans applied in pf).
 //   7. The mail jails installed again (install_mail_jails): fail2ban running, the same jails.
-//   8. The answers in Italian, from a second browser that speaks it: a ban, an unban, an unban from every jail, a ban in
-//      a jail that does not exist, a jail's settings saved, a reload, each the text of it.json (they were fixed English
-//      sentences until 14/12/2026).
-//   At the end the jails' settings, their never-banned lists and their files are the same as at the start, and neither
-//   the machine this test runs from nor the test's addresses are banned anywhere.
+//   8. The repairs the health page offers (CLASS-SPLIT.md stage 4j moved them to Fail2banRepairs; no test reached them
+//      before): fix_all on a machine where all is in place does nothing; with fail2ban and pf off at boot it turns
+//      both on; each repair alone (on at boot, started, restarted, reloaded; the anchor, the minimal pf.conf and the
+//      module already there) does what it says and nothing more. Not start_pf, which runs "service pf start" and
+//      flushes pf's states, nor install_fail2ban, which would ask pkg for a newer fail2ban.
+//   9. The answers in Italian, from a second browser that speaks it: a ban, an unban, an unban from every jail, a
+//      ban in a jail that does not exist, a jail's settings saved, a reload, each the text of it.json (they were fixed
+//      English sentences until 14/12/2026).
+//   At the end the jails' settings, their never-banned lists and their files, pf.conf, loader.conf and the rc.conf
+//   values of fail2ban and pf are the same as at the start, and neither the machine this test runs from nor the test's
+//   addresses are banned anywhere.
 //
 // It changes the test machine's fail2ban for a moment and puts every setting back. ONLY on the test machine. Usage:
 //   HOST=<panel name> CHROMIUM=<chrome binary> REMOTE=root@<test machine> REMOTE_KEY=<ssh key> \
@@ -83,8 +89,22 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
     // The address this test comes from, as the machine sees it (the tunnel's own end is 127.0.0.1): never banned.
     const me = (process.env.SSH_FROM || remote('echo $SSH_CLIENT').split(' ')[0]).trim();
     const filesBefore = remote('sha256 -r ' + FILES);
+    // What the repairs could change: pf.conf, loader.conf, fail2ban's and pf's start at boot.
+    const SYSTEM = 'sha256 -q /etc/pf.conf /boot/loader.conf; sysrc -n fail2ban_enable pf_enable';
+    const systemBefore = remote(SYSTEM);
     [BANNED, BANNED_IT] = unseenAddresses();
-    let page;
+    let page, putBack = '';
+    // Part 8 turns fail2ban and pf off at boot and stops fail2ban: whatever happened, the start at boot is put back as
+    // it was and fail2ban runs again, at the end of part 8 (part 9 needs it) and, if the test stopped there, at the
+    // end.
+    function putBootBack() {
+        if (!putBack) return;
+        try {
+            remote('sysrc -q ' + putBack + ' >/dev/null; service fail2ban status >/dev/null 2>&1'
+                + ' || service fail2ban start >/dev/null 2>&1; true');
+        } catch (e) { check('the start at boot put back, fail2ban running: ' + e.message, false); }
+        putBack = '';
+    }
     const get = q => page.evaluate(u => fetch(u).then(r => r.json()), '/api/fail2ban' + q);
     // The page's fetch: a change without a recent confirmation opens the shared dialog, answered with a console code.
     async function post(path, body) {
@@ -209,7 +229,82 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         }
         check('fail2ban running with the same jails', same(back, jails) && (await get('?action=status')).running === true);
 
-        console.log('\n== 8. The answers in Italian ==');
+        console.log('\n== 8. The repairs the health page offers ==');
+        const repair = action => post('/api/fail2ban_health', { action: action });
+        // Read without failing: a repair that does not work can leave fail2ban stopped, and the test goes on.
+        const jailsNow = () => (remote(F2B + ' status 2>&1 || true').split('\n').find(l => /Jail list:/.test(l)) || '')
+            .replace(/.*Jail list:/, '').split(',').map(x => x.trim()).filter(Boolean);
+        async function sameJailsAgain(what) {
+            let now = [];
+            for (let i = 0; i < 30 && !same(now = jailsNow(), jails); i++)
+                await new Promise(res => setTimeout(res, 1000));
+            check(what + ': fail2ban running with the same jails', same(now, jails));
+        }
+        const atBoot = () => remote('sysrc -n fail2ban_enable pf_enable').trim().split('\n');
+        check('fail2ban and pf start at boot on this machine (' + atBoot().join(', ') + ')',
+            same(atBoot(), ['YES', 'YES']));
+        const bootBefore = atBoot();
+        if (bootBefore.every(v => /^(YES|NO)$/i.test(v)))
+            putBack = 'fail2ban_enable=' + bootBefore[0] + ' pf_enable=' + bootBefore[1];
+        const steps = x => (x.steps || []).map(st => st.id + ':' + st.status + (st.success ? '' : ':failed'));
+        r = await repair('fix_all');
+        check('fix_all where all is in place: ' + steps(r).join(' '), r.success === true
+            && r.message === tr('en', 'server.f2bfix.allDone') && (r.steps || []).length >= 9
+            && r.steps.every(st => st.success === true
+                && (st.status === 'skipped' || st.id === 'setup_panel_jail')));
+        check('  nothing changed', remote(SYSTEM) === systemBefore);
+        remote('sysrc fail2ban_enable=NO pf_enable=NO');
+        r = await repair('fix_all');
+        const did = id => (r.steps || []).some(st => st.id === id && st.status === 'executed' && st.success === true);
+        check('fix_all with fail2ban and pf off at boot: ' + steps(r).join(' '), r.success === true
+            && did('enable_fail2ban_at_boot') && did('enable_pf_at_boot'));
+        check('  both start at boot again', same(atBoot(), ['YES', 'YES']));
+        remote('sysrc fail2ban_enable=NO');
+        r = await repair('enable_at_boot');
+        check('enable_at_boot: "' + r.message + '"', r.success === true && r.message === tr('en', 'server.bootEnabled')
+            && atBoot()[0] === 'YES');
+        remote('sysrc pf_enable=NO');
+        r = await repair('enable_pf_at_boot');
+        check('enable_pf_at_boot: "' + r.message + '"', r.success === true
+            && r.message === tr('en', 'server.pf.bootEnabled') && atBoot()[1] === 'YES');
+        remote('service fail2ban stop >/dev/null 2>&1 || true');
+        check('fail2ban stopped for the test', (await get('?action=status')).running === false);
+        r = await repair('start_service');
+        check('start_service: "' + r.message + '"', r.success === true
+            && r.message === tr('en', 'server.f2bfix.serviceStarted'));
+        await sameJailsAgain('  started');
+        // A restart is a new fail2ban-server, a reload the same one: the pid tells them apart.
+        const pid = () => remote('cat /var/run/fail2ban/fail2ban.pid 2>/dev/null || true').trim();
+        const pidStarted = pid();
+        r = await repair('restart_service');
+        check('restart_service: "' + r.message + '"', r.success === true
+            && r.message === tr('en', 'server.f2bfix.restarted'));
+        await sameJailsAgain('  restarted');
+        const pidRestarted = pid();
+        check('  a new fail2ban-server (pid ' + pidStarted + ' -> ' + pidRestarted + ')', /^\d+$/.test(pidStarted)
+            && /^\d+$/.test(pidRestarted) && pidRestarted !== pidStarted);
+        r = await repair('reload_fail2ban');
+        check('reload_fail2ban: "' + r.message + '"', r.success === true);
+        await sameJailsAgain('  reloaded');
+        const pidReloaded = pid();
+        check('  the same fail2ban-server (pid ' + pidReloaded + ')',
+            /^\d+$/.test(pidReloaded) && pidReloaded === pidRestarted);
+        r = await repair('add_pf_anchor');
+        check('add_pf_anchor with the anchor there: "' + r.message + '"', r.success === true
+            && r.message === tr('en', 'server.f2bfix.anchorAlready'));
+        r = await repair('create_pf_conf_minimal');
+        check('create_pf_conf_minimal with a pf.conf there: refused, "' + r.message + '"', r.success === false
+            && r.message === tr('en', 'server.pf.confExistsUseAnchor'));
+        r = await repair('load_pf_module');
+        check('load_pf_module with the module loaded: "' + r.message + '"', r.success === true
+            && r.message === tr('en', 'server.pf.alreadyLoaded'));
+        r = await repair('no_such_repair');
+        check('an action that does not exist: refused', r.success !== true);
+        check('pf.conf, loader.conf and the start at boot as at the start', remote(SYSTEM) === systemBefore);
+        putBootBack();
+        await sameJailsAgain('after part 8');
+
+        console.log('\n== 9. The answers in Italian ==');
         // The language of an answer is the request's (the language cookie, then the browser's): a second browser in
         // Italian, signed in on its own.
         const itContext = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'it-IT' });
@@ -242,6 +337,8 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         check('after the reload the same jails', same(back, jails));
 
         console.log('\n== The machine as it was ==');
+        check('pf.conf, loader.conf and the start at boot of fail2ban and pf the same as at the start',
+            remote(SYSTEM) === systemBefore);
         const cfgAfter = await post('/api/fail2ban', { action: 'get_jail_config', jail: jail });
         check(jail + '\'s settings the same as at the start', ['max_retry', 'find_time', 'ban_time', 'filter', 'logpath']
             .every(k => cfgAfter[k] === configBefore[jail][k]));
@@ -258,6 +355,7 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
     } catch (e) {
         check('the test ran to its end: ' + e.message, false);
     } finally {
+        putBootBack();
         await browser.close();
         tunnel.kill();
     }

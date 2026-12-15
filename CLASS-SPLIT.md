@@ -4,9 +4,9 @@
 stage 1 done (section 4): `UpdateManager` by what each part does; stage 2 done (section 5): `SSLMailServer`'s handlers
 by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 under way (section 7): 4a `Main` by part, 4b
 `Fail2banManager`, 4c `PeriodicReport`, 4d `MailDatabase`, 4e `DkimManager`, 4f `DnsRecordsGenerator`, 4g `PackagePlan`,
-4h `MtaStsSetup`, each by what each part does; 4i `SSLMailServer`'s boot sequence.** Internal work: nothing changes in
-what the panel does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11 (its
-CLASS-SPLIT.md); its tools come with it.
+4h `MtaStsSetup`, each by what each part does; 4i `SSLMailServer`'s boot sequence; 4j `Fail2banHealthHandlers`'
+repairs.** Internal work: nothing changes in what the panel does, on the pages or on the server. DaemoxCP Web did the
+same between 27/11 and 30/11 (its CLASS-SPLIT.md); its tools come with it.
 
 ## In short
 
@@ -831,3 +831,52 @@ the rotation (`RootPartStart` does); `MailboxPasswordTest` calls the repair on t
 **Found on the way, for the next PR:** 29 imports of `SSLMailServer` were used by none of its code since stage 2 (the
 update classes, `SqlCatalog`, `JSONArray`): its handlers took the code and left the imports. 65 in all in the sources,
 tests and tools.
+
+### 4j (15/12): `Fail2banHealthHandlers`' repairs out
+
+**The split.** Spec `tools/splits/2026-12-15-fail2ban-health.txt`, JavaSplit's mode owner, run on the VM, one group.
+`Fail2banHealthHandlers` goes from 1,266 lines to 779. It keeps the endpoint `/api/fail2ban_health` (GET the report,
+POST a repair by its action), the report of what works and what does not, and the readings both use (on at boot,
+running, pf's module, pf on, inside a jail, `run`). `Fail2banRepairs` (515 lines) is what the health page's buttons
+do: fail2ban installed, on at boot, started, restarted, reloaded; pf's module loaded, a minimal pf.conf, the f2b anchor,
+pf on at boot and started; and `fix_all`, all of them in order, each only where the report says it is needed. It is
+made with the handler, holds it in `health`, and is held in `repairs`; the handler's switch calls
+`repairs.runFixAll()` and the others.
+
+Why this seam: the report reads and the repairs write. The repairs change the machine (pkg, sysrc, service, kldload,
+pf.conf through `PfConfFile`), the report only asks; a reader of either no longer has to step over the other.
+
+The tool's check: it compiles; 29 of 29 members where the spec says, with the same text and names; nothing else in the
+handler and its group; the other 569 files the same. Its reflection check was red, as it should be:
+`CommandTimeLimitTest` looks for `exitText` by name on `Fail2banHealthHandlers`.
+
+**By hand, after the tool** (a commit of its own): `CommandTimeLimitTest` looks for `exitText` on `Fail2banRepairs`;
+`PfConfFileTest`, which checks that every class writing pf.conf goes through `PfConfFile.replace`, names
+`Fail2banRepairs` (the minimal pf.conf and the anchor are written there now); the handler's class comment names the
+class that makes its repairs; a double blank line of the handler, older than the split, removed (the classes compiled
+without debugging information are the same, byte for byte).
+
+**A test that was missing.** No test reached the repairs: not the suite, not a live test. `fail2ban-browser-test.js`
+has a part 8 now, through the page's own fetch on the VM's panel: `fix_all` where all is in place (every step skipped
+but the panel's own jail, which is made again each time, and nothing changed), `fix_all` with fail2ban and pf off at
+boot (both on again), each repair alone with its answer (on at boot twice, started after a stop, restarted with a new
+fail2ban-server, reloaded with the same one, the anchor and the minimal pf.conf and the module already there), and an
+action that does not exist. At the end pf.conf, loader.conf and the start at boot are the same as at the start. Not
+`start_pf`, which runs `service pf start` and flushes pf's states, nor `install_fail2ban`, which would ask pkg for a
+newer fail2ban. Run on the VM with the jar before the split first: green, so the test checks what the panel did before.
+`fail2ban-client status` fails while fail2ban is stopped: the test reads it without failing, and whatever happens in
+part 8 it puts fail2ban's and pf's start at boot back as they were and starts fail2ban again, before part 9.
+
+**The tests.**
+- the whole suite on the VM with the split jar, 257 classes: 242 passed; of the 15 not, 14 are the usual ones (13
+  guarded, `ServerAddressesTest` section 7 not tried) and `InstallScriptVersionTest` was not tried, since the VM's
+  panel ran this very jar; SNAPSHOT SAME;
+- 6 faults planted in `Fail2banRepairs`, five through the live test on the VM's panel (fail2ban turned off at boot
+  instead of on, pf's start at boot turned on only where it already is, a restart that reloads, the answers of start,
+  restart and reload inverted, the module loaded again when it is already there) and one in the suite (the exit text
+  without "out of time"): all six red, in `fail2ban-browser-test.js` or `CommandTimeLimitTest`;
+- the live browser test `fail2ban` with the split jar: green, the same checks as with the jar before.
+
+**Found on the way, for the next PR:** the answers of start, restart and reload on the health page are fixed English
+("Fail2ban reload OK", "TIMEOUT: Reload", "service start exit=1"), not the panel's language: the fourth fault above
+inverted reload's answer too and no check saw it, since there is no text to compare it with.
