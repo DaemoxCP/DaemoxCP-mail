@@ -571,6 +571,14 @@ page (its "Yes" could not be pressed before 15/12/2026). At the end the firewall
 of the panel's own automatic-sync check. Until 15/12/2026 most of the page's changes only reloaded it: on the jar
 before, the five refusals said nothing.
 
+`firewall-notices-browser-test.js` (Playwright, simulated server): the Firewall page's notices for every answer, what
+the live test cannot try on a real firewall. The automatic sync, an address to the whitelist, the sync of every country
+and the apply, each refused and accepted, a mode and a preset group refused: each answer said once, a refusal a red
+notice (role="alert") in the server's words, a success a green one (role="status") or nothing where the page shows it; a
+refused address stays in its field. On the page before it fails (8 checks): the automatic sync said "saved" when
+refused, the sync of every country was a neutral notice (empty when refused), the apply's refusal said "✗" without the
+error, a mode or a group refused said nothing.
+
 `fail2ban-browser-test.js` (Playwright, VM): the Security page's Fail2ban, its API called from the signed-in page (the
 page's fetch, with its CSRF token and its recent confirmation, given with a console code), each answer compared with
 `fail2ban-client` and pf on the machine. Every active jail's live state; a jail's settings changed and put back, the
