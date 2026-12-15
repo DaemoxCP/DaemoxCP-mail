@@ -50,7 +50,7 @@ public final class DkimRotation {
                        : "Scheduled rotation set every " + v + " days");
             return getRotationSchedule(domainId);
         } catch (Exception e) {
-            return new DkimManager.ScheduleResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", e))), 0, null, null);
+            return new DkimManager.ScheduleResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimRotation", e))), 0, null, null);
         }
     }
 
@@ -69,7 +69,7 @@ public final class DkimRotation {
             }
             return r;
         } catch (Exception e) {
-            return new DkimManager.ScheduleResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", e))), 0, null, null);
+            return new DkimManager.ScheduleResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimRotation", e))), 0, null, null);
         }
     }
 
@@ -195,14 +195,14 @@ public final class DkimRotation {
                         "TXT record created in Cloudflare (zone " + zl.zoneName + ", record id " + op.recordId + "). State → propagated.");
                 } catch (Exception cfErr) {
                     return new DkimManager.RotationStartResult(true, newSelector, dnsRecordName, dnsRecordValue,
-                        I18n.tr("server.dkimm.genCfException", java.util.Map.of("e", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", cfErr))));
+                        I18n.tr("server.dkimm.genCfException", java.util.Map.of("e", org.daemoxcp.mail.util.ErrorText.detail("DkimRotation", cfErr))));
                 }
             }
 
             return new DkimManager.RotationStartResult(true, newSelector, dnsRecordName, dnsRecordValue, null);
 
         } catch (Exception e) {
-            return new DkimManager.RotationStartResult(false, null, null, null, org.daemoxcp.mail.util.ErrorText.forPage("DkimManager", e));
+            return new DkimManager.RotationStartResult(false, null, null, null, org.daemoxcp.mail.util.ErrorText.forPage("DkimRotation", e));
         }
     }
 
@@ -262,7 +262,7 @@ public final class DkimRotation {
                     anyKey ? I18n.tr("server.dkimm.foundMismatch") : I18n.tr("server.dkimm.notYetFound"), lastRaw);
             }
         } catch (Exception e) {
-            return new DkimManager.PropagationCheckResult(false, false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", e))), null);
+            return new DkimManager.PropagationCheckResult(false, false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimRotation", e))), null);
         }
     }
 
@@ -307,7 +307,7 @@ public final class DkimRotation {
             return new DkimManager.RotationActionResult(true,
                 I18n.tr(reloaded ? "server.dkimm.activated" : "server.dkimm.activatedNoReload", names));
         } catch (Exception e) {
-            return new DkimManager.RotationActionResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", e))));
+            return new DkimManager.RotationActionResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimRotation", e))));
         }
     }
 
@@ -400,7 +400,7 @@ public final class DkimRotation {
                     ? " " + I18n.tr("server.dkimm.removeOld", java.util.Map.of("n", String.valueOf(prevRecordName)))
                     : cfNote));
         } catch (Exception e) {
-            return new DkimManager.RotationActionResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", e))));
+            return new DkimManager.RotationActionResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimRotation", e))));
         }
     }
 
@@ -471,7 +471,7 @@ public final class DkimRotation {
                     ? " " + I18n.tr("server.dkimm.removePending", java.util.Map.of("n", String.valueOf(pendingRecordName)))
                     : cfNote));
         } catch (Exception e) {
-            return new DkimManager.RotationActionResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", e))));
+            return new DkimManager.RotationActionResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimRotation", e))));
         }
     }
 

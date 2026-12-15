@@ -744,7 +744,7 @@ public final class PythonTransition {
             }
         } catch (Exception e) {
             job.status = "error";
-            job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+            job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("PythonTransition", e);
             // The comparison with the plan and the scripts that wrote are stated here too: pkg stopped
             // halfway is exactly the case in which they matter.
             for (String p : sideEffects.problems()) job.errorMessage += " " + p;

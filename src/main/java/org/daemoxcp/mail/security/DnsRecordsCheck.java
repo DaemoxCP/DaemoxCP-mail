@@ -479,7 +479,7 @@ public final class DnsRecordsCheck {
 
         } catch (Exception e) {
             check.passed = false;
-            check.message = I18n.tr("server.dnsg.ptrError", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DnsRecordsGenerator", e)));
+            check.message = I18n.tr("server.dnsg.ptrError", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DnsRecordsCheck", e)));
             return check;
         }
     }

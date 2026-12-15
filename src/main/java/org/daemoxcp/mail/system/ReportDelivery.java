@@ -96,7 +96,7 @@ final class ReportDelivery {
                         + (said.isEmpty() ? "" : ": " + said));
         } catch (Exception e) {
             return r.put("output", output.toString()).put("success", false)
-                    .put("error", I18n.tr("server.rp.cannotRun", java.util.Map.of("p", String.valueOf(sendmail), "m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e))));
+                    .put("error", I18n.tr("server.rp.cannotRun", java.util.Map.of("p", String.valueOf(sendmail), "m", org.daemoxcp.mail.util.ErrorText.detail("ReportDelivery", e))));
         }
 
         // Exit code 0 only says that the message is in Postfix's incoming queue.
@@ -166,7 +166,7 @@ final class ReportDelivery {
             if (java.nio.file.Files.exists(mw) && java.nio.file.Files.isSameFile(p, mw))
                 return I18n.tr("server.rp.isMailwrapper", java.util.Map.of("p", String.valueOf(path)));
         } catch (java.io.IOException e) {
-            return I18n.tr("server.rp.cannotCheck", java.util.Map.of("p", String.valueOf(path), "m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e)));
+            return I18n.tr("server.rp.cannotCheck", java.util.Map.of("p", String.valueOf(path), "m", org.daemoxcp.mail.util.ErrorText.detail("ReportDelivery", e)));
         }
         return null;
     }

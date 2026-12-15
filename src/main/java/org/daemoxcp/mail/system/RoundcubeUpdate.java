@@ -73,7 +73,7 @@ public final class RoundcubeUpdate {
             return new JSONObject().put("ok", true).put("driver", d.driver()).put("user", d.user())
                     .put("pass", d.password()).put("host", d.host()).put("db", d.db());
         } catch (Exception e) {
-            return r.put("error", org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e));
+            return r.put("error", org.daemoxcp.mail.util.ErrorText.detail("RoundcubeUpdate", e));
         }
     }
 
@@ -516,7 +516,7 @@ public final class RoundcubeUpdate {
             UpdateManager.ok("rm -f " + err, 15);
             return r.put("ok", true);
         } catch (Exception e) {
-            return r.put("error", org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e));
+            return r.put("error", org.daemoxcp.mail.util.ErrorText.detail("RoundcubeUpdate", e));
         }
     }
 
@@ -781,7 +781,7 @@ public final class RoundcubeUpdate {
             }
         } catch (Exception e) {
             job.status = "error";
-            job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("UpdateManager", e);
+            job.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("RoundcubeUpdate", e);
             // pkg stopped halfway after a script has already written: both are stated.
             for (String p : sideEffects.problems()) job.errorMessage += " " + p;
             if (outcome != null && !outcome.outsidePlan().isEmpty()) job.errorMessage += " " + SignedPlans.divergenceMessage(outcome.outsidePlan());

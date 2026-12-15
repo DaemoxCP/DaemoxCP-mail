@@ -68,7 +68,7 @@ public final class Fail2banIpLookup {
             enrichWithGeoIP(info, ip, whoisCountry);
 
         } catch (Exception e) {
-            info.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e);
+            info.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banIpLookup", e);
         }
 
         return info;

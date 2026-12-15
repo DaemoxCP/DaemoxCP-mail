@@ -106,7 +106,7 @@ public final class DkimRecordCleanup {
             return result;
         } catch (Exception e) {
             result.success = false;
-            result.message = I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", e)));
+            result.message = I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimRecordCleanup", e)));
             return result;
         }
     }
@@ -148,7 +148,7 @@ public final class DkimRecordCleanup {
                 "Orphan DKIM record deleted from Cloudflare (id " + entry.recordId + ", account '" + acct.label + "')");
             return new DkimManager.RotationActionResult(true, I18n.tr("server.dkimm.recordDeleted"));
         } catch (Exception e) {
-            return new DkimManager.RotationActionResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimManager", e))));
+            return new DkimManager.RotationActionResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimRecordCleanup", e))));
         }
     }
 }
