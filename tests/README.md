@@ -579,6 +579,11 @@ refused address stays in its field. On the page before it fails (8 checks): the 
 refused, the sync of every country was a neutral notice (empty when refused), the apply's refusal said "✗" without the
 error, a mode or a group refused said nothing.
 
+`fail2ban-notices-browser-test.js` (Playwright, simulated server): the Security page's notices for Fail2ban's reload,
+restart and start, each failed and done: a failure one red notice (role="alert") with the server's message and the
+command's output, a success one green notice (role="status"). On the page before it fails (6 checks): every answer was a
+green notice, with "❌" in front of a failure, a mark panelSay does not read.
+
 `fail2ban-browser-test.js` (Playwright, VM): the Security page's Fail2ban, its API called from the signed-in page (the
 page's fetch, with its CSRF token and its recent confirmation, given with a console code), each answer compared with
 `fail2ban-client` and pf on the machine. Every active jail's live state; a jail's settings changed and put back, the
@@ -587,18 +592,19 @@ an unban, in pf's table and in the comparison with pf, then an unban from every 
 log, the address lookup, a wrong address refused, the health report's watched logs and bans in pf; the mail jails
 installed again; the repairs the health page offers (no test reached them before CLASS-SPLIT.md stage 4j moved them to
 `Fail2banRepairs`): `fix_all` where all is in place, changing nothing, and with fail2ban and pf off at boot, turning
-both on; each repair alone with its answer, a restart making a new fail2ban-server and a reload keeping it; an action
-that does not exist (not `start_pf`, which flushes pf's states, nor `install_fail2ban`, which would ask pkg for a newer
-fail2ban), then fail2ban's and pf's start at boot put back as they were and fail2ban running, whatever happened; then,
-from a second browser in Italian, a ban, an unban, an unban from every jail, a ban in a jail that does not exist, a
-jail's settings saved and a reload, each answering with the text of `it.json` (fixed English sentences until 14/12/2026:
-on the jar before, exactly these were red). At the end the settings, the never-banned lists and the files in
-`jail.local` and `jail.d`, pf.conf, loader.conf and the start at boot are the same as at the start, and neither the
-machine the test runs from nor the test's addresses are banned anywhere (each banned twice at most, and the two banned
-are documentation addresses that fail2ban's own log does not name: `recidive` reads that log and bans an address banned
-three times in a day, which three runs did, and later two runs whose random pick among fifty was the same). No live test
-opened this page before CLASS-SPLIT.md stage 4b moved most of `Fail2banManager` into six parts; each part is reached
-here.
+both on; each repair alone with its answer, a restart making a new fail2ban-server and a reload keeping it, a reload
+with fail2ban stopped refused with the command's name; an action that does not exist (not `start_pf`, which flushes pf's
+states, nor `install_fail2ban`, which would ask pkg for a newer fail2ban), then fail2ban's and pf's start at boot put
+back as they were and fail2ban running, whatever happened; then, from a second browser in Italian, a ban, an unban, an
+unban from every jail, a ban in a jail that does not exist, a jail's settings saved, a reload and the health page's
+reload, each answering with the text of `it.json` (fixed English sentences until 14/12/2026, the health page's reload
+until 15/12/2026: on the jar before, exactly these were red). At the end the settings, the never-banned lists and the
+files in `jail.local` and `jail.d`, pf.conf, loader.conf and the start at boot are the same as at the start, and neither
+the machine the test runs from nor the test's addresses are banned anywhere (each banned twice at most, and the two
+banned are documentation addresses that fail2ban's own log does not name: `recidive` reads that log and bans an address
+banned three times in a day, which three runs did, and later two runs whose random pick among fifty was the same). No
+live test opened this page before CLASS-SPLIT.md stage 4b moved most of `Fail2banManager` into six parts; each part is
+reached here.
 
 `logs-browser-test.js` (Playwright, VM): the Logs page, signed in, every count compared with grep on the machine. Its
 list has the logs the machine has, Fail2ban's among them; each of the thirteen ready filters reads its log (Fail2ban's

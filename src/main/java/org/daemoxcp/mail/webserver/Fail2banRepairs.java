@@ -468,15 +468,14 @@ final class Fail2banRepairs {
     }
 
     /**
-     * Helper: converts a {@link org.daemoxcp.mail.util.Shell.Result} into a JSONObject
-     * with success/message/output fields, reducing boilerplate.
+     * A command's answer for the page: success, the message (okMessage, else the command's exit or that it ran out of
+     * its time, in the panel's language: {@link #exitText}) and its output.
      */
-    private JSONObject shellResultToJson(org.daemoxcp.mail.util.Shell.Result r, String okMessage, String failPrefix) {
+    private static JSONObject shellResultToJson(org.daemoxcp.mail.util.Shell.Result r, String okMessage, String what,
+                                                int seconds) {
         return new JSONObject()
             .put("success", r.success())
-            .put("message", r.success() ? okMessage
-                : (r.timedOut() ? "TIMEOUT: " + failPrefix
-                                : failPrefix + " exit=" + r.exitCode()))
+            .put("message", r.success() ? okMessage : exitText(what, r, seconds))
             .put("output", r.output());
     }
 
@@ -492,13 +491,13 @@ final class Fail2banRepairs {
         try { health.server.fail2banManager.setup.ensureRoundcubeLoggingEnabled(); } catch (Exception ignored) {}
         var r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(15),
             "/usr/local/bin/fail2ban-client", "reload");
-        return shellResultToJson(r, "Fail2ban reload OK", "Reload");
+        return shellResultToJson(r, I18n.tr("server.f2bm.reloaded"), "fail2ban-client reload", 15);
     }
 
     JSONObject startFail2banService() {
         var r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(20),
             "/usr/sbin/service", "fail2ban", "start");
-        return shellResultToJson(r, I18n.tr("server.f2bfix.serviceStarted"), "service start");
+        return shellResultToJson(r, I18n.tr("server.f2bfix.serviceStarted"), "service fail2ban start", 20);
     }
 
     /**
@@ -510,6 +509,6 @@ final class Fail2banRepairs {
     JSONObject restartFail2banService() {
         var r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(30),
             "/usr/sbin/service", "fail2ban", "restart");
-        return shellResultToJson(r, I18n.tr("server.f2bfix.restarted"), "service restart");
+        return shellResultToJson(r, I18n.tr("server.f2bfix.restarted"), "service fail2ban restart", 30);
     }
 }
