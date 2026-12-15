@@ -2701,3 +2701,12 @@ directly, ip6 prefixes compared on half the bits, an mx not covering every addre
 authorized"): each red. Part 1 anywhere; the rest needs `-Dmysql.port`.
 
     java -cp "tests:target/daemoxcp-mail.jar" -Dmysql.port=33062 org.daemoxcp.mail.security.DnsRecordsCheckTest
+
+**ErrorCallerNamesTest** — every name an error line carries (`ErrorText.detail("...", e)`, `ErrorText.forPage`) is
+found in the file that writes it: a class, record, enum or interface declared there, a method declared there, or
+`Type.method`, always as a literal. The name is there to find the line's code from the log; on 15/12/2026 59 of them in
+30 files named the class the class split had moved their code out of (UpdateManager, DkimManager, PeriodicReport,
+Fail2banManager, DnsRecordsGenerator, PackagePlan). The check fails on samples first; on main before the fix it found
+the 59, and one old name put back is red with its file and line. Anywhere (it only reads files).
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.ErrorCallerNamesTest
