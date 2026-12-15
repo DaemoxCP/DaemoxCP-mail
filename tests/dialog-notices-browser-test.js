@@ -14,7 +14,8 @@
 //  4. Escape closes the window: its notice is now at the top of the page, with the three, and on top again.
 //  5. A page that says something and closes the window at once: the notice is on the page, not lost in the window.
 //  6. "Reveal" again while the database restarts (503 with X-Panel-Database, then the refusal): the strip that says so
-//     is inside the window while the request waits, and gone when the answer comes.
+//     is inside the window while the request waits, and gone when the answer comes. The refusal closed from the
+//     keyboard (Tab to its button, Enter): gone, the focus still inside the window, and Escape still closes it.
 //  7. A narrow screen (375 x 812), the notices on the page: the edit window's buttons are not covered.
 //
 // The server is simulated (the mailbox list, the mailbox, the password). Usage (from the project root, with the pages of
@@ -198,8 +199,22 @@ async function serve(route) {
         check('then the refusal, inside the window', await page.waitForFunction(r => [...document.querySelectorAll(
             '#editMailboxModal .panel-dialog-notices .alert')].some(n => n.textContent.includes(r)), REFUSAL, { timeout: 5000 })
             .then(() => true, () => false));
+        let onClose = false;
+        for (let i = 0; i < 40 && !onClose; i++) {
+            await page.keyboard.press('Tab');
+            onClose = await page.evaluate(() => !!document.activeElement && document.activeElement.matches('#editMailboxModal .panel-dialog-notices .btn-close'));
+        }
+        await page.keyboard.press('Enter');
+        const after = await page.evaluate(() => ({ left: document.querySelectorAll('#editMailboxModal .panel-dialog-notices .alert').length,
+            inside: !!document.activeElement && !!document.activeElement.closest('#editMailboxModal') }));
+        check('the refusal closed with Enter on its button: gone, the focus still inside the window (' + JSON.stringify(after) + ')',
+            onClose && after.left === 0 && after.inside);
         await page.keyboard.press('Escape');
-        await hidden('editMailboxModal');
+        check('and Escape still closes the window', await hidden('editMailboxModal').then(() => true, () => false));
+        if (await page.locator('#editMailboxModal.show').count()) {
+            await page.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('editMailboxModal')).hide());
+            await hidden('editMailboxModal');
+        }
 
         console.log('\n== 7. A narrow screen ==');
         await page.setViewportSize({ width: 375, height: 812 });

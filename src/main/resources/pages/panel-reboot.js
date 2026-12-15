@@ -272,13 +272,22 @@ function panelSay(kind, text) {
     close.type = 'button';
     close.className = 'btn-close';
     close.setAttribute('aria-label', t('common.close'));
-    close.addEventListener('click', function () { n.remove(); });
+    close.addEventListener('click', function () { panelNoticeDrop(n); });
     n.append(close);
     box.append(n);
     // In a window taller than the screen, the notice in sight, next to the buttons that asked for it.
     if (box.id !== 'panelNotices' && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' });
-    if (k === 'success' || k === 'info') setTimeout(function () { n.remove(); }, 10000);
+    if (k === 'success' || k === 'info') setTimeout(function () { panelNoticeDrop(n); }, 10000);
     return n;
+}
+
+// A notice taken away. Inside a window, if it had the focus (its own close button), the focus goes to the window:
+// left on the body, Escape no longer closed the window (sieve-rules-browser-test.js, 15/12/2026).
+function panelNoticeDrop(n) {
+    var m = n.closest('.modal');
+    var had = n.contains(document.activeElement);
+    n.remove();
+    if (m && had && m.classList.contains('show')) m.focus();
 }
 
 // Where a notice goes. With a window open, inside the one on top, just above its buttons. Above the page, the notices
