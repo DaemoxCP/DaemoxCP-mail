@@ -16,8 +16,11 @@ import org.json.JSONObject;
  * this in fail2banHealthHandlers.
  */
 final class Fail2banHealthHandlers {
+    // The groups split out of this class (CLASS-SPLIT.md, stage 4j), each made with it
+    final Fail2banRepairs repairs = new Fail2banRepairs(this);
 
-    private final SSLMailServer server;
+
+    final SSLMailServer server;
 
     Fail2banHealthHandlers(SSLMailServer server) {
         this.server = server;
@@ -34,7 +37,7 @@ final class Fail2banHealthHandlers {
      * {@code py312-fail2ban}. That is, the "install fail2ban" button of the Firewall page could
      * not work. The origin, instead, never changes.
      */
-    private static final String FAIL2BAN_ORIGIN = "security/py-fail2ban";
+    static final String FAIL2BAN_ORIGIN = "security/py-fail2ban";
 
     /** To ASK for the installed version: pkg query wants a name, and here it goes by pattern. */
     private static final String FAIL2BAN_PACKAGE_GLOB = "py*-fail2ban";
@@ -59,19 +62,19 @@ final class Fail2banHealthHandlers {
                 String clientIp = server.getClientIp(exchange);
                 switch (action) {
                     case "install_fail2ban" -> {
-                        JSONObject r = installFail2ban();
+                        JSONObject r = repairs.installFail2ban();
                         response = r;
                         server.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_INSTALLED" : "FAIL2BAN_INSTALL_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "enable_at_boot" -> {
-                        JSONObject r = enableFail2banAtBoot();
+                        JSONObject r = repairs.enableFail2banAtBoot();
                         response = r;
                         server.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_ENABLED_AT_BOOT" : "FAIL2BAN_ENABLE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "start_service" -> {
-                        JSONObject r = startFail2banService();
+                        JSONObject r = repairs.startFail2banService();
                         response = r;
                         server.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_STARTED" : "FAIL2BAN_START_FAILED",
                             clientIp, r.optString("message", ""));
@@ -98,49 +101,49 @@ final class Fail2banHealthHandlers {
                             clientIp, rr.optString("message", ""));
                     }
                     case "start_pf" -> {
-                        JSONObject r = startPfService();
+                        JSONObject r = repairs.startPfService();
                         response = r;
                         server.logAudit(r.optBoolean("success", false) ? "PF_STARTED" : "PF_START_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "enable_pf_at_boot" -> {
-                        JSONObject r = enablePfAtBoot();
+                        JSONObject r = repairs.enablePfAtBoot();
                         response = r;
                         server.logAudit(r.optBoolean("success", false) ? "PF_ENABLED_AT_BOOT" : "PF_ENABLE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "add_pf_anchor" -> {
-                        JSONObject r = addPfAnchorF2b();
+                        JSONObject r = repairs.addPfAnchorF2b();
                         response = r;
                         server.logAudit(r.optBoolean("success", false) ? "PF_ANCHOR_ADDED" : "PF_ANCHOR_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "create_pf_conf_minimal" -> {
-                        JSONObject r = createPfConfMinimal();
+                        JSONObject r = repairs.createPfConfMinimal();
                         response = r;
                         server.logAudit(r.optBoolean("success", false) ? "PF_CONF_CREATED" : "PF_CONF_CREATE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "load_pf_module" -> {
-                        JSONObject r = loadPfModule();
+                        JSONObject r = repairs.loadPfModule();
                         response = r;
                         server.logAudit(r.optBoolean("success", false) ? "PF_MODULE_LOADED" : "PF_MODULE_LOAD_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "reload_fail2ban" -> {
-                        JSONObject r = reloadFail2banAction();
+                        JSONObject r = repairs.reloadFail2banAction();
                         response = r;
                         server.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_RELOADED" : "FAIL2BAN_RELOAD_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "restart_service" -> {
-                        JSONObject r = restartFail2banService();
+                        JSONObject r = repairs.restartFail2banService();
                         response = r;
                         server.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_RESTARTED" : "FAIL2BAN_RESTART_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "fix_all" -> {
-                        JSONObject r = runFixAll();
+                        JSONObject r = repairs.runFixAll();
                         response = r;
                         server.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_FIX_ALL_OK" : "FAIL2BAN_FIX_ALL_PARTIAL",
                             clientIp, r.optString("message", ""));
@@ -689,7 +692,7 @@ final class Fail2banHealthHandlers {
         return b.length() == 0 ? I18n.tr("server.f2b.versionUnknown") : b.toString();
     }
 
-    private boolean isFail2banEnabledAtBoot() {
+    boolean isFail2banEnabledAtBoot() {
         return run(5, "/usr/sbin/sysrc", "-n", "fail2ban_enable").output().trim().equalsIgnoreCase("YES");
     }
 
@@ -698,475 +701,31 @@ final class Fail2banHealthHandlers {
      * end and only then waited with a limit: a command that hung held the page's request for good, and the limit never
      * fired. Out of time the command is stopped, and the exit is -1.
      */
-    private static org.daemoxcp.mail.util.Shell.Result run(int seconds, String... cmd) {
+    static org.daemoxcp.mail.util.Shell.Result run(int seconds, String... cmd) {
         return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(seconds), cmd);
     }
 
-    /** "exit=N" for a page, or that the command ran out of its time. */
-    private static String exitText(String what, org.daemoxcp.mail.util.Shell.Result r, int seconds) {
-        return r.timedOut() ? I18n.tr("server.cmd.timedOut", Map.of("what", what, "s", String.valueOf(seconds)))
-                : what + " exit=" + r.exitCode();
-    }
-
-    private boolean isFail2banRunning() {
+    boolean isFail2banRunning() {
         return org.daemoxcp.mail.system.ServiceState.running("fail2ban");
     }
 
-    private JSONObject installFail2ban() {
-        return SSLMailServer.onPackageTurn(I18n.tr("server.install.jobName", Map.of("component", "fail2ban")), this::runInstallFail2ban);
-    }
-
-    private JSONObject runInstallFail2ban() {
-        JSONObject r = new JSONObject();
-        try {
-            org.daemoxcp.mail.util.Shell.Result run = run(180, "/usr/sbin/pkg", "install", "-y", FAIL2BAN_ORIGIN);
-            String out = run.output();
-            if (run.timedOut()) { r.put("success", false); r.put("message", I18n.tr("server.install.timeout")); return r; }
-            int exit = run.exitCode();
-            r.put("success", exit == 0);
-            r.put("message", exit == 0 ? I18n.tr("server.f2b.installed") : "pkg install exit=" + exit);
-            r.put("output", out.length() > 4000 ? out.substring(out.length() - 4000) : out);
-            return r;
-        } catch (Exception e) {
-            r.put("success", false);
-            r.put("message", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("runInstallFail2ban", e))));
-            return r;
-        }
-    }
-
-    private JSONObject enableFail2banAtBoot() {
-        JSONObject r = new JSONObject();
-        try {
-            org.daemoxcp.mail.util.Shell.Result run = run(10, "/usr/sbin/sysrc", "fail2ban_enable=YES");
-            r.put("success", run.success());
-            r.put("message", run.success() ? I18n.tr("server.bootEnabled") : exitText("sysrc", run, 10));
-            r.put("output", run.output());
-            return r;
-        } catch (Exception e) {
-            r.put("success", false);
-            r.put("message", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("enableFail2banAtBoot", e))));
-            return r;
-        }
-    }
-
     /** The pf module in the kernel (kldstat). Same implementation as Fail2banAutoSetup. */
-    private boolean isPfModuleLoaded() {
+    boolean isPfModuleLoaded() {
         return org.daemoxcp.mail.security.Fail2banAutoSetup.pfModuleLoaded();
     }
 
     /** Inside a FreeBSD jail (security.jail.jailed) modules cannot be loaded. Same implementation. */
-    private boolean isRunningInsideFreebsdJail() {
+    boolean isRunningInsideFreebsdJail() {
         return org.daemoxcp.mail.security.Fail2banAutoSetup.insideFreebsdJail();
     }
 
-    /** Loads the pf kernel module with kldload. */
-    private JSONObject loadPfModule() {
-        JSONObject r = new JSONObject();
-        try {
-            if (isRunningInsideFreebsdJail()) {
-                r.put("success", false);
-                r.put("message", I18n.tr("server.pf.loadInJail"));
-                return r;
-            }
-            if (isPfModuleLoaded()) {
-                r.put("success", true);
-                r.put("message", I18n.tr("server.pf.alreadyLoaded"));
-                return r;
-            }
-            org.daemoxcp.mail.util.Shell.Result run = run(10, "/sbin/kldload", "pf");
-            boolean ok = run.success() && isPfModuleLoaded();
-            r.put("success", ok);
-            r.put("message", ok ? I18n.tr("server.pf.loaded") : I18n.tr("server.pf.loadFailed", Map.of("exit", run.exitCode())));
-            r.put("output", run.timedOut() ? exitText("kldload", run, 10) : run.output());
-
-            // Persistence: add pf_load=YES to /boot/loader.conf if missing
-            if (ok) {
-                try {
-                    java.nio.file.Path loaderConf = java.nio.file.Paths.get("/boot/loader.conf");
-                    String content = java.nio.file.Files.exists(loaderConf)
-                        ? java.nio.file.Files.readString(loaderConf) : "";
-                    if (!content.contains("pf_load=")) {
-                        java.nio.file.Files.writeString(loaderConf,
-                            content + (content.endsWith("\n") || content.isEmpty() ? "" : "\n") + "pf_load=\"YES\"\n",
-                            java.nio.file.StandardOpenOption.CREATE,
-                            java.nio.file.StandardOpenOption.WRITE);
-                    }
-                } catch (Exception ignored) {}
-            }
-            return r;
-        } catch (Exception e) {
-            r.put("success", false);
-            r.put("message", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("loadPfModule", e))));
-            return r;
-        }
-    }
-
-    private boolean isPfEnabledAtBoot() {
+    boolean isPfEnabledAtBoot() {
         return run(5, "/usr/sbin/sysrc", "-n", "pf_enable").output().trim().equalsIgnoreCase("YES");
     }
 
     /** pf on. The implementation lives in Fail2banAutoSetup, a single one for the whole panel. */
-    private boolean isPfRunning() {
+    boolean isPfRunning() {
         return org.daemoxcp.mail.security.Fail2banAutoSetup.pfEnabled();
-    }
-
-    private JSONObject startPfService() {
-        JSONObject r = new JSONObject();
-        try {
-            // PRE-FLIGHT 1: check that pf.conf exists
-            java.nio.file.Path pfConfPath = java.nio.file.Paths.get("/etc/pf.conf");
-            if (!java.nio.file.Files.exists(pfConfPath)) {
-                r.put("success", false);
-                r.put("message", I18n.tr("server.pf.startNoConf"));
-                return r;
-            }
-
-            // PRE-FLIGHT 2: pfctl -nf checks the syntax without loading the rules.
-            // If the syntax is invalid, we do not start the service.
-            org.daemoxcp.mail.util.Shell.Result test = run(10, "/sbin/pfctl", "-nf", "/etc/pf.conf");
-            String testOut = test.timedOut() ? exitText("pfctl -nf", test, 10) : test.output();
-            if (!test.success()) {
-                r.put("success", false);
-                r.put("message", I18n.tr("server.pf.startBadSyntax", Map.of("errors", testOut.trim())));
-                r.put("output", testOut);
-                return r;
-            }
-
-            // OK -- start
-            org.daemoxcp.mail.util.Shell.Result start = run(15, "/usr/sbin/service", "pf", "start");
-            String out = start.timedOut() ? exitText("service pf start", start, 15) : start.output();
-            boolean ok = start.success();
-            // Check that it is now really in the "Enabled" state
-            if (ok && !isPfRunning()) {
-                ok = false;
-                out += "\n\n" + I18n.tr("server.pf.stillDisabled");
-            }
-            r.put("success", ok);
-            r.put("message", ok ? I18n.tr("server.pf.started") : I18n.tr("server.pf.startFailed", Map.of("exit", start.exitCode())));
-            r.put("output", out);
-            return r;
-        } catch (Exception e) {
-            r.put("success", false);
-            r.put("message", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("startPfService", e))));
-            return r;
-        }
-    }
-
-    private JSONObject enablePfAtBoot() {
-        JSONObject r = new JSONObject();
-        try {
-            org.daemoxcp.mail.util.Shell.Result run = run(10, "/usr/sbin/sysrc", "pf_enable=YES");
-            r.put("success", run.success());
-            r.put("message", run.success() ? I18n.tr("server.pf.bootEnabled") : exitText("sysrc", run, 10));
-            r.put("output", run.output());
-            return r;
-        } catch (Exception e) {
-            r.put("success", false);
-            r.put("message", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("enablePfAtBoot", e))));
-            return r;
-        }
-    }
-
-    /**
-     * Creates /etc/pf.conf, the pf.conf of PfPolicy: SSH (the ports sshd listens on, and 22), mail, web, webmail and
-     * the panel get in; the rest is dropped. The fail2ban blocks come first. Written through PfConfFile: only if pfctl
-     * accepts it, in one step, 0644.
-     *
-     * Refused if pf.conf already exists (so as not to overwrite custom configs).
-     */
-    private JSONObject createPfConfMinimal() {
-        JSONObject r = new JSONObject();
-        try {
-            if (java.nio.file.Files.exists(org.daemoxcp.mail.security.PfConfFile.path(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-                r.put("success", false);
-                r.put("message", I18n.tr("server.pf.confExistsUseAnchor"));
-                return r;
-            }
-            // The same pf.conf the panel keeps at every start (PfPolicy): only what is needed gets in,
-            // SSH included on the ports sshd listens on.
-            String content = org.daemoxcp.mail.security.PfPolicy.renderNow();
-            org.daemoxcp.mail.security.PfConfFile.Replaced replaced = org.daemoxcp.mail.security.PfConfFile.replace(content);
-            if (!replaced.done()) {
-                r.put("success", false);
-                r.put("message", I18n.tr("server.pf.badSyntax", Map.of("output", replaced.refused())));
-                return r;
-            }
-            r.put("success", true);
-            r.put("message", I18n.tr("server.pf.confCreated"));
-            return r;
-        } catch (Exception e) {
-            r.put("success", false);
-            r.put("message", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("createPfConfMinimal", e))));
-            return r;
-        }
-    }
-
-    /**
-     * Runs all the necessary fixes in the correct order.
-     * Returns a step-by-step report of what was done and what went wrong.
-     *
-     * Order:
-     *  1. Install Fail2ban
-     *  2. Enable Fail2ban at boot
-     *  3. Setup daemoxcp-mail-auth jail
-     *  4. Install mail jails (Postfix/Dovecot/Roundcube/Rspamd)
-     *  5. Create a minimal /etc/pf.conf if missing
-     *  6. Add anchor "f2b/*" to pf.conf if missing
-     *  7. Enable pf at boot
-     *  8. Start pf service
-     *  9. Start Fail2ban service
-     */
-    private JSONObject runFixAll() {
-        JSONObject r = new JSONObject();
-        org.json.JSONArray steps = new org.json.JSONArray();
-        boolean anyFailed = false;
-
-        // Step 1: install Fail2ban
-        boolean f2bInstalled = java.nio.file.Files.exists(java.nio.file.Paths.get("/usr/local/bin/fail2ban-client"));
-        if (!f2bInstalled) {
-            JSONObject res = installFail2ban();
-            steps.put(server.buildStep("install_fail2ban", I18n.tr("server.f2bfix.installPkg"), res));
-            if (!res.optBoolean("success")) anyFailed = true;
-            f2bInstalled = res.optBoolean("success");
-        } else {
-            steps.put(server.buildSkipStep("install_fail2ban", I18n.tr("server.f2bfix.installed")));
-        }
-
-        // Step 2: enable at boot
-        if (f2bInstalled && !isFail2banEnabledAtBoot()) {
-            JSONObject res = enableFail2banAtBoot();
-            steps.put(server.buildStep("enable_fail2ban_at_boot", I18n.tr("server.step.enableBoot", Map.of("service", "Fail2ban")), res));
-            if (!res.optBoolean("success")) anyFailed = true;
-        } else if (f2bInstalled) {
-            steps.put(server.buildSkipStep("enable_fail2ban_at_boot", I18n.tr("server.f2bfix.bootAlready")));
-        }
-
-        // Step 3: setup daemoxcp-mail-auth jail (filter, log, jail entry)
-        org.daemoxcp.mail.security.Fail2banAutoSetup.run();
-        steps.put(server.buildStep("setup_panel_jail", I18n.tr("server.f2bfix.panelJail"),
-            new JSONObject().put("success", true).put("message", I18n.tr("server.f2bfix.doneIdempotent"))));
-
-        // Step 4: install mail jails (check file + runtime)
-        try {
-            java.nio.file.Path mailLocal = java.nio.file.Paths.get("/usr/local/etc/fail2ban/jail.d/mail.local");
-            boolean mailFileOk = false;
-            if (java.nio.file.Files.exists(mailLocal)) {
-                String c = java.nio.file.Files.readString(mailLocal);
-                mailFileOk = c.contains("[dovecot]") && c.contains("[postfix-auth]");
-            }
-            // Runtime check: all 4 jails active?
-            java.util.Set<String> activeJailsNow = new java.util.HashSet<>();
-            if (isFail2banRunning()) {
-                String out = run(5, "/usr/local/bin/fail2ban-client", "status").output();
-                java.util.regex.Matcher m = java.util.regex.Pattern.compile("Jail list:\\s*(.*)").matcher(out);
-                if (m.find()) for (String n : m.group(1).split(",")) activeJailsNow.add(n.trim());
-            }
-            boolean allActive = activeJailsNow.contains("dovecot") && activeJailsNow.contains("postfix-auth");
-
-            // "The file names the jails" and "the jails are on" do not say that they are watching
-            // anything. With roundcube-auth both were true while the jail was watching an
-            // empty file next to the one being written: here the step was skipped with the reason
-            // "already configured and active", and the wrong path would have stayed forever.
-            boolean wrongLogs = false;
-            try {
-                wrongLogs = !server.fail2banManager.logChecks.reviewWatchedLogs(activeJailsNow).issues.isEmpty();
-            } catch (Exception ignored) { }
-
-            // And not even "the jails are there and watch the right file" is enough: recidive had the
-            // pf table and no rule reading it, so it banned into thin air, and this step
-            // was skipped because the file named it and it was active. Every time the
-            // gate looked at something easier than what matters, the fault got through.
-            boolean withoutRule = false;
-            try {
-                withoutRule = server.fail2banManager.pfCheck.compareBansWithPf().totalWithoutRule() > 0;
-            } catch (Exception ignored) { }
-
-            if (f2bInstalled && (!mailFileOk || !allActive || wrongLogs || withoutRule)) {
-                // Missing file OR runtime not aligned -> install (regenerates everything: correct
-                // paths from the auto-detect, missing log files, updated filters, reload).
-                // install_mail_jails is idempotent: safe to call even if almost everything is OK.
-                Fail2banManager.InstallResult res = server.fail2banManager.setup.installMailJails();
-                JSONObject jres = new JSONObject().put("success", res.success)
-                    .put("message", res.success ? res.message : (res.error != null ? res.error : I18n.tr("server.operationFailed")));
-                steps.put(server.buildStep("install_mail_jails",
-                    I18n.tr("server.f2bfix.mailJails"), jres));
-                if (!res.success) anyFailed = true;
-            } else if (mailFileOk) {
-                steps.put(server.buildSkipStep("install_mail_jails",
-                    I18n.tr("server.f2bfix.mailJailsOk")));
-            }
-        } catch (Exception e) {
-            steps.put(server.buildErrorStep("install_mail_jails", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("runFixAll", e)))));
-            anyFailed = true;
-        }
-
-        // Step 4b: do the jails ban with a command that exists on this system?
-        // Installing them is not enough: two of them inherited an action based on iptables, which
-        // does not exist on FreeBSD, and banned into thin air, counting the bans as successful.
-        try {
-            JSONObject diag = org.daemoxcp.mail.security.BanActionRepair.diagnosis();
-            JSONArray broken = diag.optJSONArray("broken");
-            JSONArray notJudged = diag.optJSONArray("not_judged");
-            boolean toRepair = (broken != null && broken.length() > 0)
-                              || (notJudged != null && notJudged.length() > 0);
-            if (toRepair) {
-                JSONObject rr = org.daemoxcp.mail.security.BanActionRepair.repair();
-                steps.put(server.buildStep("repair_ban_action",
-                    I18n.tr("server.f2bfix.banAction"), rr));
-                if (!rr.optBoolean("success", false)) anyFailed = true;
-            } else {
-                steps.put(server.buildSkipStep("repair_ban_action",
-                    I18n.tr("server.f2bfix.banActionOk")));
-            }
-        } catch (Exception e) {
-            steps.put(server.buildErrorStep("repair_ban_action", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("runFixAll", e)))));
-            anyFailed = true;
-        }
-
-        // Step 5a: PRE-step -- check that we are NOT in a jail, and load the pf module
-        boolean inJail = isRunningInsideFreebsdJail();
-        if (inJail) {
-            steps.put(server.buildErrorStep("load_pf_module",
-                I18n.tr("server.f2bfix.inJail")));
-            // skip all the pf steps
-            r.put("success", false);
-            r.put("steps", steps);
-            r.put("message", I18n.tr("server.f2bfix.inJailDone"));
-            return r;
-        }
-        boolean pfModuleLoaded = isPfModuleLoaded();
-        if (!pfModuleLoaded) {
-            JSONObject res = loadPfModule();
-            steps.put(server.buildStep("load_pf_module", I18n.tr("server.f2bfix.loadModule"), res));
-            if (!res.optBoolean("success")) {
-                anyFailed = true;
-                // Without the pf module, all the following steps would fail: stop here
-                r.put("success", false);
-                r.put("steps", steps);
-                r.put("message", I18n.tr("server.f2bfix.moduleFailed"));
-                return r;
-            }
-            pfModuleLoaded = true;
-        } else {
-            steps.put(server.buildSkipStep("load_pf_module", I18n.tr("server.pf.alreadyLoaded")));
-        }
-
-        // Step 5b: create /etc/pf.conf if missing
-        boolean pfConfExists = java.nio.file.Files.exists(java.nio.file.Paths.get("/etc/pf.conf"));
-        if (!pfConfExists) {
-            JSONObject res = createPfConfMinimal();
-            steps.put(server.buildStep("create_pf_conf", I18n.tr("server.f2bfix.createConf"), res));
-            if (!res.optBoolean("success")) anyFailed = true;
-            pfConfExists = res.optBoolean("success");
-        } else {
-            steps.put(server.buildSkipStep("create_pf_conf", I18n.tr("server.f2bfix.confExists")));
-        }
-
-        // Step 6: add anchor f2b if missing
-        if (pfConfExists) {
-            boolean anchorPresent = false;
-            try {
-                String c = java.nio.file.Files.readString(java.nio.file.Paths.get("/etc/pf.conf"));
-                anchorPresent = org.daemoxcp.mail.security.Fail2banAutoSetup.hasF2bAnchor(c);
-            } catch (Exception ignored) {}
-            if (!anchorPresent) {
-                JSONObject res = addPfAnchorF2b();
-                steps.put(server.buildStep("add_pf_anchor", I18n.tr("server.f2bfix.addAnchor"), res));
-                if (!res.optBoolean("success")) anyFailed = true;
-            } else {
-                steps.put(server.buildSkipStep("add_pf_anchor", I18n.tr("server.f2bfix.anchorPresent")));
-            }
-        }
-
-        // Step 7: enable pf at boot
-        if (pfConfExists && !isPfEnabledAtBoot()) {
-            JSONObject res = enablePfAtBoot();
-            steps.put(server.buildStep("enable_pf_at_boot", I18n.tr("server.step.enableBoot", Map.of("service", "pf")), res));
-            if (!res.optBoolean("success")) anyFailed = true;
-        } else if (pfConfExists) {
-            steps.put(server.buildSkipStep("enable_pf_at_boot", I18n.tr("server.unbound.step.bootAlready", Map.of("service", "pf"))));
-        }
-
-        // Step 8: start pf
-        if (pfConfExists && !isPfRunning()) {
-            JSONObject res = startPfService();
-            steps.put(server.buildStep("start_pf", I18n.tr("server.f2bfix.startPf"), res));
-            if (!res.optBoolean("success")) anyFailed = true;
-        } else if (pfConfExists) {
-            steps.put(server.buildSkipStep("start_pf", I18n.tr("server.unbound.step.running", Map.of("service", "pf"))));
-        }
-
-        // Step 9: start Fail2ban
-        if (f2bInstalled && !isFail2banRunning()) {
-            JSONObject res = startFail2banService();
-            steps.put(server.buildStep("start_fail2ban", I18n.tr("server.unbound.step.start", Map.of("service", "Fail2ban")), res));
-            if (!res.optBoolean("success")) anyFailed = true;
-        } else if (f2bInstalled) {
-            steps.put(server.buildSkipStep("start_fail2ban", I18n.tr("server.unbound.step.running", Map.of("service", "Fail2ban"))));
-        }
-
-        r.put("success", !anyFailed);
-        r.put("steps", steps);
-        r.put("message", I18n.tr(anyFailed ? "server.unbound.someFailed" : "server.f2bfix.allDone"));
-        return r;
-    }
-
-    /**
-     * Adds the f2b anchor to /etc/pf.conf if missing. Safe operation:
-     *  - does not remove existing rules
-     *  - adds a single line "anchor \"f2b/*\""
-     *  - only a text pfctl accepts replaces pf.conf, in one step, with a copy of the one before (PfConfFile)
-     *  - if pf is running it loads it, and if pf refuses it the pf.conf of before goes back
-     */
-    private JSONObject addPfAnchorF2b() {
-        JSONObject r = new JSONObject();
-        try {
-            java.nio.file.Path pfConfPath = org.daemoxcp.mail.security.PfConfFile.path();
-            if (!java.nio.file.Files.exists(pfConfPath)) {
-                r.put("success", false);
-                r.put("message", I18n.tr("server.f2bfix.anchorNoConf"));
-                return r;
-            }
-            String content = java.nio.file.Files.readString(pfConfPath);
-            if (org.daemoxcp.mail.security.Fail2banAutoSetup.hasF2bAnchor(content)) {
-                r.put("success", true);
-                r.put("message", I18n.tr("server.f2bfix.anchorAlready"));
-                return r;
-            }
-            // The anchor should go BEFORE the pass/block rules. The recommended position
-            // is right after the tables, before the filter rules. Safe approach:
-            // we append it at the end with a comment -- pf evaluates the anchors in order,
-            // and for fail2ban (which blocks) at the end is fine anyway.
-            String append = "\n# Fail2ban anchor (added by the panel)\nanchor \"f2b/*\"\n";
-            org.daemoxcp.mail.security.PfConfFile.Replaced replaced = org.daemoxcp.mail.security.PfConfFile.replace(content + append);
-            if (!replaced.done()) {
-                r.put("success", false);
-                r.put("message", I18n.tr("server.f2bfix.anchorBadSyntax", Map.of("output", replaced.refused())));
-                return r;
-            }
-            // Live reload (only if pf is running, otherwise the anchor will be
-            // loaded at the next start)
-            String loadOut = "";
-            if (isPfRunning()) {
-                String refused = org.daemoxcp.mail.security.PfConfFile.loadOrPutBack(content);
-                if (refused != null) {
-                    r.put("success", false);
-                    r.put("message", I18n.tr("server.f2bfix.anchorReloadFailed", Map.of("output", refused)));
-                    return r;
-                }
-            } else {
-                loadOut = I18n.tr("server.f2bfix.anchorPfStopped");
-            }
-
-            r.put("success", true);
-            r.put("message", I18n.tr("server.f2bfix.anchorAdded", Map.of("backup", String.valueOf(replaced.backup()))));
-            r.put("output", loadOut);
-            return r;
-        } catch (Exception e) {
-            r.put("success", false);
-            r.put("message", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("addPfAnchorF2b", e))));
-            return r;
-        }
     }
 
     /**
@@ -1216,51 +775,5 @@ final class Fail2banHealthHandlers {
         // but for some reason the calling check did not detect it. It is not an error
         // of the jail: we return a string that makes clear it is a false alarm.
         return I18n.tr("server.f2bfix.diag.activeAfterAll");
-    }
-
-    /**
-     * Helper: converts a {@link org.daemoxcp.mail.util.Shell.Result} into a JSONObject
-     * with success/message/output fields, reducing boilerplate.
-     */
-    private JSONObject shellResultToJson(org.daemoxcp.mail.util.Shell.Result r, String okMessage, String failPrefix) {
-        return new JSONObject()
-            .put("success", r.success())
-            .put("message", r.success() ? okMessage
-                : (r.timedOut() ? "TIMEOUT: " + failPrefix
-                                : failPrefix + " exit=" + r.exitCode()))
-            .put("output", r.output());
-    }
-
-    /**
-     * Reloads Fail2ban with fail2ban-client reload.
-     * Before the reload it ensures the prerequisites that could make the loading of
-     * some jails fail (e.g. Roundcube's userlogins file).
-     * If a single jail fails, fail2ban rejects the WHOLE reload -- so
-     * it is always better to be proactive.
-     */
-    private JSONObject reloadFail2banAction() {
-        // Prereq: Roundcube log file (if missing, the roundcube-auth jail makes the whole reload fail)
-        try { server.fail2banManager.setup.ensureRoundcubeLoggingEnabled(); } catch (Exception ignored) {}
-        var r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(15),
-            "/usr/local/bin/fail2ban-client", "reload");
-        return shellResultToJson(r, "Fail2ban reload OK", "Reload");
-    }
-
-    private JSONObject startFail2banService() {
-        var r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(20),
-            "/usr/sbin/service", "fail2ban", "start");
-        return shellResultToJson(r, I18n.tr("server.f2bfix.serviceStarted"), "service start");
-    }
-
-    /**
-     * Clean restart of the fail2ban service (equivalent of `service fail2ban restart`).
-     * Unlike "reload", this kills the daemon and restarts it from scratch -- useful to
-     * get out of confused states (e.g. after many consecutive reloads).
-     * NB: it also resets the "Currently failed" and "Total failed" counters of all the jails.
-     */
-    private JSONObject restartFail2banService() {
-        var r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(30),
-            "/usr/sbin/service", "fail2ban", "restart");
-        return shellResultToJson(r, I18n.tr("server.f2bfix.restarted"), "service restart");
     }
 }
