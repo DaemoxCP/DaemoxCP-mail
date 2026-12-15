@@ -1,0 +1,15 @@
+# CLASS-SPLIT.md stage 4i: SSLMailServer's boot sequence out, with tools/JavaSplit.java in mode owner.
+# What the panel does once it serves, in the root part or alone: the managers made, the repairs of servers installed
+# earlier in their order, the panel's timers started. The server keeps its fields (the managers are its state), the
+# routes and their filters, the forwarding between the parts, TLS, the start and the stop.
+# Run: java tools/JavaSplit.java split <jar without org/daemoxcp> <this file>
+class   org.daemoxcp.mail.webserver.SSLMailServer
+mode    owner
+owner   server
+stage   4i
+
+group   org.daemoxcp.mail.webserver.BootSequence initializeManagers ensureSchemaUpgrades autoInstallSsoPlugin repairPlaintextMailboxPasswords
+field   bootSequence
+doc     What the panel does once it serves, in the root part or alone (SSLMailServer.start): the managers made, the
+doc     repairs of servers installed earlier, each after what it needs, and the panel's timers started. The order is the
+doc     point: every comment below says why a step comes where it is, and the tests that check an order read this file.
