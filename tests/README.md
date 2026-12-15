@@ -2686,3 +2686,17 @@ comment followed, past blank lines and line comments, by another doc comment, th
 the file; text blocks are not read. The check fails on samples first. Anywhere (it only reads files).
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.DocCommentsAttachedTest
+
+**DnsRecordsCheckTest** — the DNS page's verification (DnsRecordsCheck.verifyAllRecords) against a stand-in dig that
+answers from a table, with the server's addresses, the address family and the MTA-STS reading chosen by the test: until
+15/12/2026 nothing ran it. The rules alone (the SPF mechanisms that pass, in order and up to the first "all"; ip6
+prefixes; the addresses in a dig output, never looked up), then the rows: A and AAAA past a CNAME or as a second
+address, another address named without the CNAME's target, the server's address unknown; a null MX alone and next to
+the server's; the SPF by family, an ip4-only record red when mail leaves over IPv6 too, a refused ip4 and an mx after
+-all red; IPv6 only with the IPv4 reverse DNS shown but the page green and the AAAA in the score in place of the A.
+Planted (the first line compared as text, the null MX not recognised, the IPv6 left out of the SPF, the qualifiers or
+the "all" ignored, the IPv4 reverse DNS counted with IPv6 only, the A in the score, short IPv4 forms, dig asked
+directly, ip6 prefixes compared on half the bits, an mx not covering every address, no address read as "not
+authorized"): each red. Part 1 anywhere; the rest needs `-Dmysql.port`.
+
+    java -cp "tests:target/daemoxcp-mail.jar" -Dmysql.port=33062 org.daemoxcp.mail.security.DnsRecordsCheckTest
