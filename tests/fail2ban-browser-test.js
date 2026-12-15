@@ -93,7 +93,18 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
     const SYSTEM = 'sha256 -q /etc/pf.conf /boot/loader.conf; sysrc -n fail2ban_enable pf_enable';
     const systemBefore = remote(SYSTEM);
     [BANNED, BANNED_IT] = unseenAddresses();
-    let page;
+    let page, putBack = '';
+    // Part 8 turns fail2ban and pf off at boot and stops fail2ban: whatever happened, the start at boot is put back as
+    // it was and fail2ban runs again, at the end of part 8 (part 9 needs it) and, if the test stopped there, at the
+    // end.
+    function putBootBack() {
+        if (!putBack) return;
+        try {
+            remote('sysrc -q ' + putBack + ' >/dev/null; service fail2ban status >/dev/null 2>&1'
+                + ' || service fail2ban start >/dev/null 2>&1; true');
+        } catch (e) { check('the start at boot put back, fail2ban running: ' + e.message, false); }
+        putBack = '';
+    }
     const get = q => page.evaluate(u => fetch(u).then(r => r.json()), '/api/fail2ban' + q);
     // The page's fetch: a change without a recent confirmation opens the shared dialog, answered with a console code.
     async function post(path, body) {
@@ -220,7 +231,8 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
 
         console.log('\n== 8. The repairs the health page offers ==');
         const repair = action => post('/api/fail2ban_health', { action: action });
-        const jailsNow = () => (f2b('status').split('\n').find(l => /Jail list:/.test(l)) || '')
+        // Read without failing: a repair that does not work can leave fail2ban stopped, and the test goes on.
+        const jailsNow = () => (remote(F2B + ' status 2>&1 || true').split('\n').find(l => /Jail list:/.test(l)) || '')
             .replace(/.*Jail list:/, '').split(',').map(x => x.trim()).filter(Boolean);
         async function sameJailsAgain(what) {
             let now = [];
@@ -231,6 +243,9 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         const atBoot = () => remote('sysrc -n fail2ban_enable pf_enable').trim().split('\n');
         check('fail2ban and pf start at boot on this machine (' + atBoot().join(', ') + ')',
             same(atBoot(), ['YES', 'YES']));
+        const bootBefore = atBoot();
+        if (bootBefore.every(v => /^(YES|NO)$/i.test(v)))
+            putBack = 'fail2ban_enable=' + bootBefore[0] + ' pf_enable=' + bootBefore[1];
         const steps = x => (x.steps || []).map(st => st.id + ':' + st.status + (st.success ? '' : ':failed'));
         r = await repair('fix_all');
         check('fix_all where all is in place: ' + steps(r).join(' '), r.success === true
@@ -271,7 +286,9 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         r = await repair('reload_fail2ban');
         check('reload_fail2ban: "' + r.message + '"', r.success === true);
         await sameJailsAgain('  reloaded');
-        check('  the same fail2ban-server (pid ' + pid() + ')', pid() === pidRestarted);
+        const pidReloaded = pid();
+        check('  the same fail2ban-server (pid ' + pidReloaded + ')',
+            /^\d+$/.test(pidReloaded) && pidReloaded === pidRestarted);
         r = await repair('add_pf_anchor');
         check('add_pf_anchor with the anchor there: "' + r.message + '"', r.success === true
             && r.message === tr('en', 'server.f2bfix.anchorAlready'));
@@ -284,6 +301,8 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         r = await repair('no_such_repair');
         check('an action that does not exist: refused', r.success !== true);
         check('pf.conf, loader.conf and the start at boot as at the start', remote(SYSTEM) === systemBefore);
+        putBootBack();
+        await sameJailsAgain('after part 8');
 
         console.log('\n== 9. The answers in Italian ==');
         // The language of an answer is the request's (the language cookie, then the browser's): a second browser in
@@ -336,6 +355,7 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
     } catch (e) {
         check('the test ran to its end: ' + e.message, false);
     } finally {
+        putBootBack();
         await browser.close();
         tunnel.kill();
     }
