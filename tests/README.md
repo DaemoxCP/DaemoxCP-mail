@@ -566,8 +566,10 @@ provider firewall fine and outgoing port 25 closed (the VM's network closes it),
 functions. Refused changes (a mode that does not exist, a country code that is not one, a country not selected taken
 away, an address not in the whitelist taken away, a preset that does not exist): each a new red notice with
 `role="alert"` and the text of `en.json` for that refusal; the automatic sync saved as it is: a green notice with
-`role="status"`. At the end the firewall's state file is the same, but the times of the panel's own automatic-sync
-check. Until 15/12/2026 most of the page's changes only reloaded it: on the jar before, the five refusals said nothing.
+`role="status"`. The shared dialog that asks before an address is taken away is not covered by the red notices on the
+page (its "Yes" could not be pressed before 15/12/2026). At the end the firewall's state file is the same, but the times
+of the panel's own automatic-sync check. Until 15/12/2026 most of the page's changes only reloaded it: on the jar
+before, the five refusals said nothing.
 
 `fail2ban-browser-test.js` (Playwright, VM): the Security page's Fail2ban, its API called from the signed-in page (the
 page's fetch, with its CSRF token and its recent confirmation, given with a console code), each answer compared with
