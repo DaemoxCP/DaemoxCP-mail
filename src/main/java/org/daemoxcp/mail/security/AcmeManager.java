@@ -74,8 +74,9 @@ public class AcmeManager {
     public static final String SETTING_CHALLENGE = "acme_challenge";
     static final String SETTING_EMAIL = "acme_email";
     /** The manual DNS order waiting for the administrator's records: its host, its records, when. */
-    static final String SETTING_MANUAL_HOST = "dns_challenge_hostname", SETTING_MANUAL_RECORDS = "dns_challenge_records",
-            SETTING_MANUAL_TIME = "dns_challenge_time";
+    static final String SETTING_MANUAL_HOST = "dns_challenge_hostname";
+    static final String SETTING_MANUAL_RECORDS = "dns_challenge_records";
+    static final String SETTING_MANUAL_TIME = "dns_challenge_time";
 
     /** The panel's ACME log: acme.sh's whole output of each order, root's alone, the last {@link #KEPT_LOGS} kept. */
     static Path logs = Path.of("/var/db/" + org.daemoxcp.mail.system.Product.SLUG + "/acme-logs");

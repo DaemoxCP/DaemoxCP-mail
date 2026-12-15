@@ -1,0 +1,30 @@
+# CLASS-SPLIT.md stage 4k: AcmeManager by what each part does, with tools/JavaSplit.java in mode owner.
+# AcmeManager keeps the orders (by port 80, by Cloudflare, the certificate put in by hand, the renewal of what was
+# ordered), what they share (the settings, the lock, acme.sh's account and errors, the panel's ACME log) and the timers.
+# What the page reads about the certificate in place, the automatic renewal's check, the Cloudflare accounts an order
+# uses, and the order whose records the administrator writes by hand go to classes the manager makes with itself.
+# Run: java tools/JavaSplit.java split <jar without org/daemoxcp> <this file>
+class   org.daemoxcp.mail.security.AcmeManager
+mode    owner
+owner   acme
+stage   4k
+
+group   org.daemoxcp.mail.security.AcmeInstalled getCertificateInfo rdn isSelfSigned saveCertificateInfo installedCertificateNames nameCharacter allowedName namesFromSubjectAltName reloadAndVerify reloadChecked lastLine serialOf servedSerial
+field   inPlace
+doc     The certificate in place: what it says (names, dates, issuer, self-signed or not), what the panel saved about it,
+doc     and the services that present it, checked, reloaded and looked at live (the serial each one serves).
+
+group   org.daemoxcp.mail.security.AcmeRenewal isAutoRenewalEnabled getRenewalThresholdDays setAutoRenewalEnabled setRenewalThresholdDays getLastCheckTime getLastCheckResult getLastRenewalTime checkAndRenewCertificates checked nextAutomaticTry renewalHost renewalSummary daily
+field   renewal
+doc     The automatic renewal: its settings and its last check, the check at start and every day (due within the
+doc     threshold, not while a restart is scheduled, not again too soon after a failure) and what it says.
+
+group   org.daemoxcp.mail.security.AcmeCloudflare accountOf certificateAccount cloudflareAccountForHostname accountsInOrder tokens getMailCertCloudflareAccountId setMailCertCloudflareAccountId removeLeftovers
+field   cloudflare
+doc     The Cloudflare accounts an order by DNS uses: the one of a domain, the one chosen for the mail server's name,
+doc     all of them in order, and the records an order stopped half-way left in their zones.
+
+group   org.daemoxcp.mail.security.AcmeManualOrder generateDnsChallenge verifyDnsAndIssue manualPending clearManual
+field   manual
+doc     The order whose TXT records the administrator writes by hand: the records asked for and kept, then, when the
+doc     administrator says they are there, every name server asked before Let's Encrypt is, and the certificate.
