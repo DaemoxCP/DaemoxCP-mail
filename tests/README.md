@@ -2660,3 +2660,12 @@ statistics page's "Marked as spam" and "Marked as ham" count what SpamLearner te
 SpamLearningTest counts them by kind, ResetDatabaseTest checks the start's migration that lets `trained_by` be empty.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.integration.RspamdControllerCallsTest
+
+**PanelLogRotationTest** — the panel's two logs, `panel.log` and `panel-web.log`, set aside past 10 MB while it runs
+(PanelLogRotation), not only at the next start: on its own files, a link and a FIFO refused without being opened, the
+copy whole, root's and 0600, in place of the earlier one, the log emptied, no temporary file left; a real daemon(8)
+printing 400,000 numbered lines while the log is set aside about 20 times: every line whole and in order, no zero byte,
+none missing inside a copy, a median of at most 30 lines lost at a truncation; started by RootPartStart, not by the
+SSLMailServer the tests build. As root on the VM (part 3 needs daemon(8)).
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PanelLogRotationTest

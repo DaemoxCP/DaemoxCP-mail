@@ -181,6 +181,10 @@ final class RootPartStart {
                 // The watchdog of package jobs that died halfway while the service is running
                 // (UpdateManager.startInterruptionWatch): before, only the startup took care of it.
                 org.daemoxcp.mail.system.LockRecovery.startInterruptionWatch();
+                // The panel's logs set aside while it runs, past 10 MB, and not only at the next start
+                // (PanelLogRotation): here, by the panel that the service starts, and not by every SSLMailServer that a
+                // test builds.
+                org.daemoxcp.mail.system.PanelLogRotation.start();
 
                 // The lock rule: the mail stack packages stay locked,
                 // except those unlocked on purpose by an administrator.
