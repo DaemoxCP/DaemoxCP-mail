@@ -151,23 +151,31 @@ public class DkimRotationRecordsTest {
         int badNew = db.domainStore.addDomain("badnew-" + DOMAIN, "DkimRotationRecordsTest");
         // The selector of a rotation started today, as DkimManager makes it (the JVM's day)
         String today = "r" + new java.text.SimpleDateFormat("yyyyMMdd").format(new java.util.Date());
+        boolean realKeys = Files.exists(Path.of("/usr/local/etc/mail/dkim"), java.nio.file.LinkOption.NOFOLLOW_LINKS);
         try {
             db.dkimStore.setDkim(id, "cur", "-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----\n", "CURKEY");
             put(name("cur"), "\"v=DKIM1; k=rsa; p=CURKEY\"");
             DkimManager dkim = new DkimManager(db);
             dkim.setCloudflareManager(new TestCloudflare("http://127.0.0.1:" + server.getAddress().getPort()));
+            // The keys and rspamd's configuration in the test's folder: until 15/12/2026 the keys went to the VM's
+            // real /usr/local/etc/mail/dkim, and the folder stayed behind
+            dkim.keysDir = dir.resolve("keys");
+            dkim.rspamdConfig = dir.resolve("local.d").resolve("dkim_signing.conf");
+            dkim.rspamdReload = () -> new org.daemoxcp.mail.util.Shell.Result(0, "", false, java.util.List.of("service"));
 
             System.out.println("== 1. A rotation cancelled today, its record left in the zone ==");
             DkimManager.RotationStartResult first = dkim.startRotation(id, true);
             check("started: " + first.pendingSelector + ", its record published", first.success && today.equals(first.pendingSelector)
                     && first.error == null && perName().getOrDefault(name(today), 0) == 1);
-            check("  its key in the key folder", Files.exists(DkimManager.keyFile(DOMAIN, today)));
+            Path key1 = dir.resolve("keys").resolve(DOMAIN + "." + today + ".key");
+            check("  its key in the key folder, rspamd's, 600", Files.exists(key1) && "rspamd".equals(Files.getOwner(key1).getName())
+                    && "rw-------".equals(java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(key1))));
             deleteFails = true;
             DkimManager.RotationActionResult cancelled = dkim.cancelRotation(id);
             deleteFails = false;
             check("cancelled; Cloudflare did not delete the record, so it is still there (" + cancelled.message + ")",
                     cancelled.success && perName().getOrDefault(name(today), 0) == 1);
-            check("  the key file gone", !Files.exists(DkimManager.keyFile(DOMAIN, today)));
+            check("  the key file gone", !Files.exists(dkim.keyFile(DOMAIN, today)));
 
             System.out.println("\n== 2. Started again the same day ==");
             DkimManager.RotationStartResult second = dkim.startRotation(id, true);
@@ -205,8 +213,8 @@ public class DkimRotationRecordsTest {
                     c4.success && perName().get(name(today + "-4")) == 1 && holds(name(today + "-4"), "p=ANOTHERKEY"));
             check("  the active key's record never touched, nor the one of the id left behind",
                     holds(name("cur"), "p=CURKEY") && holds(name("stale"), "p=STALE"));
-            check("  no key file of the test domain left in the key folder", !Files.exists(DkimManager.keyFile(DOMAIN, today + "-2"))
-                    && !Files.exists(DkimManager.keyFile(DOMAIN, today + "-3")) && !Files.exists(DkimManager.keyFile(DOMAIN, today + "-4")));
+            check("  no key file of the test domain left in the key folder", !Files.exists(dkim.keyFile(DOMAIN, today + "-2"))
+                    && !Files.exists(dkim.keyFile(DOMAIN, today + "-3")) && !Files.exists(dkim.keyFile(DOMAIN, today + "-4")));
 
             System.out.println("\n== 5. A rotation already taken when the key is ready ==");
             // As when the schedule and a click pass the check together: the state reads empty, the pending key is there
@@ -221,7 +229,7 @@ public class DkimRotationRecordsTest {
             check("refused (" + fifth.error + ")", !fifth.success && fifth.error != null && fifth.error.contains("already in progress"));
             check("  the pending key that was there kept", after5 != null && "ghost".equals(after5.dkimPendingSelector)
                     && "GHOSTKEY".equals(after5.dkimPendingPublicKey));
-            check("  no key file written, nothing published", !Files.exists(DkimManager.keyFile(DOMAIN, today + "-5"))
+            check("  no key file written, nothing published", !Files.exists(dkim.keyFile(DOMAIN, today + "-5"))
                     && records.size() == before);
             db.dkimStore.clearDkimPending(id);
 
@@ -259,20 +267,19 @@ public class DkimRotationRecordsTest {
                 MailDatabase.Domain long7 = db.domainStore.getDomain(longId);
                 check("a first key with a 55-character selector refused by the database (" + first7.error + ")",
                         !first7.success && long7 != null && !long7.hasDkim);
-                check("  its key file taken away again", !Files.exists(DkimManager.keyFile("long-" + DOMAIN, longer)));
+                check("  its key file taken away again", !Files.exists(dkim.keyFile("long-" + DOMAIN, longer)));
                 check("  the page reads the panel's text, not MySQL's", first7.error != null
                         && first7.error.contains("panel log") && !first7.error.contains("Data too long"));
             } finally {
-                try { Files.deleteIfExists(DkimManager.keyFile("long-" + DOMAIN, longer)); } catch (Exception ignore) { }
                 db.domainStore.deleteDomain(longId);
             }
+            check("the VM's real keys' folder neither made nor removed", realKeys
+                    == Files.exists(Path.of("/usr/local/etc/mail/dkim"), java.nio.file.LinkOption.NOFOLLOW_LINKS));
         } catch (Exception e) {
             e.printStackTrace();
             check("no exception: " + e, false);
         } finally {
             server.stop(0);
-            for (String s : new String[]{"cur", today, today + "-2", today + "-3", today + "-4", today + "-5"})
-                try { Files.deleteIfExists(DkimManager.keyFile(DOMAIN, s)); } catch (Exception ignore) { }
             try (PreparedStatement ps = org.daemoxcp.mail.TestSql.mysql().prepareStatement(
                     "DELETE FROM dkim_rotation_history WHERE domain_id IN (?, ?, ?)")) {
                 ps.setInt(1, id);

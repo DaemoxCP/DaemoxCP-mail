@@ -1294,8 +1294,10 @@ failed; planted (the scan's failure ignored, an unknown id let through, the acti
 protected): each red.
 
 **DkimRotationRecordsTest** — The DNS records and the key of a DKIM rotation (`DkimManager.startRotation`,
-`cancelRotation`, `generateDkimKeys`), against a fake Cloudflare API, the test MySQL and the real key folder (as root on
-the VM, `-De2e.vm=yes`). Until 15/12/2026 a rotation started again on the day one was cancelled took the same selector,
+`cancelRotation`, `generateDkimKeys`), against a fake Cloudflare API and the test MySQL, with the keys and rspamd's
+configuration in a folder of the test's own (as root on the VM, `-De2e.vm=yes`): until 15/12/2026 it wrote its keys into
+the VM's real `/usr/local/etc/mail/dkim` and left the folder there, and it checks now that the real folder is neither
+made nor removed. Until 15/12/2026 a rotation started again on the day one was cancelled took the same selector,
 `rYYYYMMDD`: if the cancelled one's record had stayed in DNS (Cloudflare refused the deletion, or it was published by
 hand), the automatic rotation added a second record with the new key under the same name, and the signature fails once
 two DKIM records answer one selector. A name that already held a record got a second one all the same, and cancelling
@@ -1311,7 +1313,8 @@ cannot be written leaves nothing in the database (and one the database refuses l
 panel's text, and the selector rule stops at 50. On main 15 failed; planted (the history ignored, the taken name
 ignored, any record on the name deleted, the id kept at the start, the UPDATE unconditional, its refusal ignored, no
 rollback of a failed write, the first key's database row before its file, its file kept, the exception's text on the
-page twice, 63 characters again): each red.
+page twice, 63 characters again; the real keys' folder in place of the test's, for the path or for the folder made):
+each red.
 
 **DkimDnsCheckTest** — The check that a DKIM key is in DNS (`DkimManager.keyInDns`), which the rotation card uses to
 say whether the previous key's record is still there. Until 15/12/2026 (`verifyDkimDns`) any record with `v=DKIM1`,

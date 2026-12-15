@@ -60,10 +60,10 @@ public class RootDistrustsDataTest {
 
         System.out.println("\n== 2. DKIM key files ==");
         check("a good domain and selector: a file in the key folder",
-                DkimManager.keyFile("example.com", "mail").toString().equals("/usr/local/etc/mail/dkim/example.com.mail.key"));
-        check("domain ../etc refused", refused(() -> DkimManager.keyFile("../etc", "mail")));
-        check("selector ../../x refused", refused(() -> DkimManager.keyFile("example.com", "../../x")));
-        check("selector with a quote refused (it goes in rspamd's configuration)", refused(() -> DkimManager.keyFile("example.com", "a\"b")));
+                new DkimManager(null).keyFile("example.com", "mail").toString().equals("/usr/local/etc/mail/dkim/example.com.mail.key"));
+        check("domain ../etc refused", refused(() -> new DkimManager(null).keyFile("../etc", "mail")));
+        check("selector ../../x refused", refused(() -> new DkimManager(null).keyFile("example.com", "../../x")));
+        check("selector with a quote refused (it goes in rspamd's configuration)", refused(() -> new DkimManager(null).keyFile("example.com", "a\"b")));
 
         boolean e2e = "yes".equals(System.getProperty("e2e.vm")) && "root".equals(System.getProperty("user.name"));
         if (e2e) {

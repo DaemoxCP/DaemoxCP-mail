@@ -60,6 +60,7 @@ public class DkimRspamdConfigTest {
             Path conf = dir.resolve("local.d").resolve("dkim_signing.conf");
             Path tmp = conf.resolveSibling(".dkim_signing.conf.tmp");
             dkim.rspamdConfig = conf;
+            dkim.keysDir = dir.resolve("keys");
             int[] reloads = {0};
             Shell.Result[] reload = {new Shell.Result(0, "", false, List.of("service", "rspamd", "reload"))};
             dkim.rspamdReload = () -> { reloads[0]++; return reload[0]; };
