@@ -238,7 +238,7 @@ public final class SqlCatalog {
             + "    id INT AUTO_INCREMENT PRIMARY KEY,\n"
             + "    message_id VARCHAR(255) NOT NULL,\n"
             + "    trained_as ENUM('spam', 'ham') NOT NULL,\n"
-            + "    trained_by INT NOT NULL,\n"
+            + "    trained_by INT NULL,\n"
             + "    trained_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,\n"
             + "    FOREIGN KEY (trained_by) REFERENCES panel_admin(id)\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
@@ -307,6 +307,12 @@ public final class SqlCatalog {
 
     /** MailSchema.columnType */
     public static final String MAIL_COLUMN_TYPE = "SELECT DATA_TYPE FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?";
+
+    /** MailSchema.ensureTrainingFromMoves */
+    public static final String MAIL_TRAINING_BY_NULLABLE = "SELECT IS_NULLABLE FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'rspamd_training' AND column_name = 'trained_by'";
+
+    /** MailSchema.ensureTrainingFromMoves */
+    public static final String MAIL_ALLOW_TRAINING_FROM_MOVES = "ALTER TABLE rspamd_training MODIFY trained_by INT NULL";
 
     /** MailDatabase.hasAdminUser */
     public static final String MAIL_HAS_ADMIN_USER = "SELECT 1 FROM panel_admin WHERE active = TRUE LIMIT 1";
@@ -743,8 +749,8 @@ public final class SqlCatalog {
             + "ORDER BY es.stat_date DESC, es.domain_id, es.mailbox_id\n";
 
 
-    /** TrafficStore.logRspamdTraining */
-    public static final String MAIL_LOG_RSPAMD_TRAINING = "INSERT INTO rspamd_training (message_id, trained_as, trained_by) VALUES (?, ?, ?)";
+    /** TrafficStore.logLearnedFromMoves: trained_by NULL, the users themselves */
+    public static final String MAIL_LOG_RSPAMD_LEARNED = "INSERT INTO rspamd_training (message_id, trained_as, trained_by) VALUES (?, ?, NULL)";
 
     /** TrafficStore.getTrainingCount */
     public static final String MAIL_GET_TRAINING_COUNT = "SELECT COUNT(*) FROM rspamd_training WHERE trained_as = ? AND trained_at >= DATE_SUB(NOW(), INTERVAL ? DAY)";

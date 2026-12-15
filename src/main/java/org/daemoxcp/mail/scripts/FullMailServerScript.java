@@ -1357,7 +1357,7 @@ CREATE TABLE rspamd_training (
     id INT AUTO_INCREMENT PRIMARY KEY,
     message_id VARCHAR(255) NOT NULL,
     trained_as ENUM('spam', 'ham') NOT NULL,
-    trained_by INT NOT NULL,
+    trained_by INT NULL,
     trained_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (trained_by) REFERENCES panel_admin(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

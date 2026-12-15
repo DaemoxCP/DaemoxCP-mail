@@ -174,6 +174,26 @@ public final class MailSchema {
         // Migrates the legacy Cloudflare token if present
         ensureCloudflareAccountsSchema();
         ensureDkimRotationHistoryTable();
+        // The messages Rspamd learns from the users' moves are counted with no administrator
+        ensureTrainingFromMoves();
+    }
+
+    /**
+     * rspamd_training.trained_by NULL: a message learned from a user's own move to or from Junk (SpamLearner) has no
+     * administrator. Until 15/12/2026 the column was NOT NULL and only the API's manual training wrote it, which always
+     * failed, so the statistics page's "Marked as spam" and "Marked as ham" stayed at 0.
+     */
+    public void ensureTrainingFromMoves() {
+        try (Statement stmt = db.getConnection().createStatement(); ResultSet rs = stmt.executeQuery(SqlCatalog.MAIL_TRAINING_BY_NULLABLE)) {
+            if (rs.next() && "NO".equalsIgnoreCase(rs.getString(1))) {
+                try (Statement alter = db.getConnection().createStatement()) {
+                    alter.executeUpdate(SqlCatalog.MAIL_ALLOW_TRAINING_FROM_MOVES);
+                }
+                MailDatabase.LOGGER.info("rspamd_training.trained_by may now be empty: the users' own moves are counted");
+            }
+        } catch (SQLException e) {
+            MailDatabase.LOGGER.log(Level.WARNING, "Cannot let rspamd_training.trained_by be empty", e);
+        }
     }
 
     public void ensureLanguageColumn() {

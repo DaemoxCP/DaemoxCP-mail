@@ -130,6 +130,25 @@ public final class SpamLearner {
 
     private static volatile Instant lastWarning = Instant.EPOCH;
 
+    /** The teacher, counting by kind ("spam", "ham") the messages Rspamd took (2xx). */
+    static Teacher counting(Teacher teacher, java.util.Map<String, Integer> taught) {
+        return (kind, message) -> {
+            int status = teacher.learn(kind, message);
+            if (status >= 200 && status < 300) taught.merge(kind, 1, Integer::sum);
+            return status;
+        };
+    }
+
+    /**
+     * Into rspamd_training, for the statistics page's "Marked as spam" and "Marked as ham". Until 15/12/2026 nothing
+     * wrote there but the API's manual training, which always failed: the page said 0 while Rspamd learned. A database
+     * that does not answer does not stop the learning: TrafficStore logs it.
+     */
+    static void forStatistics(java.util.Map<String, Integer> taught) {
+        if (taught.isEmpty() || org.daemoxcp.mail.Main.mailDatabase == null) return;
+        taught.forEach((kind, n) -> org.daemoxcp.mail.Main.mailDatabase.trafficStore.logLearnedFromMoves(kind, n));
+    }
+
     static void tick() {
         try {
             Path spool = Path.of(SpamLearning.SPOOL);
@@ -140,7 +159,9 @@ public final class SpamLearner {
                 warn("the Rspamd controller password is not in the root secrets: the users' moves wait");
                 return;
             }
-            Round r = round(spool, rspamd(password), Instant.now());
+            java.util.Map<String, Integer> taught = new java.util.LinkedHashMap<>();
+            Round r = round(spool, counting(rspamd(password), taught), Instant.now());
+            forStatistics(taught);
             if (r.learned() > 0 || r.dropped() > 0)
                 LOGGER.info("[SpamLearning] Rspamd learned " + r.learned() + " message(s) from the users' moves"
                         + (r.dropped() > 0 ? "; " + r.dropped() + " dropped (empty, too big, too old or refused)" : ""));

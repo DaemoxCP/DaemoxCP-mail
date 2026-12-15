@@ -73,6 +73,25 @@ public class ResetDatabaseTest {
         real("createSchema and the migrations create " + n + " tables, all in the list"
                 + (outside.isEmpty() ? "" : " (missing: " + outside + ")"), outside.isEmpty() && n >= 17);
 
+        System.out.println("\n== rspamd_training: the users' own moves, counted with no administrator ==");
+        real("a new installation: trained_by may be empty (" + trainedByNullable(c) + ")", "YES".equals(trainedByNullable(c)));
+        try (Statement st = c.createStatement()) {
+            st.execute("ALTER TABLE rspamd_training MODIFY trained_by INT NOT NULL");
+        }
+        real("the shape before 15/12/2026, redone: NOT NULL", "NO".equals(trainedByNullable(c)));
+        db.schema.ensureColumnUpgrades();
+        real("the start's migration: it may be empty now", "YES".equals(trainedByNullable(c)));
+        db.schema.ensureTrainingFromMoves();
+        real("run again: nothing changes, no error", "YES".equals(trainedByNullable(c)));
+        real("a round of moves written: 2 spam, then 1 ham",
+                db.trafficStore.logLearnedFromMoves("spam", 2) && db.trafficStore.logLearnedFromMoves("ham", 1));
+        real("nothing written for 0", db.trafficStore.logLearnedFromMoves("spam", 0) && lines(c, "rspamd_training") == 3);
+        int spam = db.trafficStore.getTrainingCount("spam", 30), ham = db.trafficStore.getTrainingCount("ham", 30);
+        real("the statistics page's count: " + spam + " spam, " + ham + " ham", spam == 2 && ham == 1);
+        try (Statement st = c.createStatement()) {
+            st.execute("DELETE FROM rspamd_training");
+        }
+
         System.out.println("\n== The old reset, redone: what it left ==");
         populate(c);
         List<String> warnings = oldReset(c);
@@ -167,6 +186,16 @@ public class ResetDatabaseTest {
         db.schema.ensureDkimRotationColumns();
         db.schema.ensureCloudflareAccountsSchema();
         db.schema.ensureDkimRotationHistoryTable();
+        // Not ensureTrainingFromMoves: the check "a new installation" is on what createSchema makes
+    }
+
+    static String trainedByNullable(Connection c) {
+        try (Statement st = c.createStatement(); ResultSet r = st.executeQuery("SELECT IS_NULLABLE FROM information_schema.columns "
+                + "WHERE table_schema = DATABASE() AND table_name = 'rspamd_training' AND column_name = 'trained_by'")) {
+            return r.next() ? r.getString(1) : "(no column)";
+        } catch (SQLException e) {
+            return "(" + e.getMessage() + ")";
+        }
     }
 
     /** A row in every panel table, linked as in real use. Returns the domain's id. */

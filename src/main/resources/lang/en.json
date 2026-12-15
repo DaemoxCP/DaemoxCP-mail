@@ -3577,7 +3577,6 @@
   "server.rp.rfcUnread.one": "I could not check 1 specification at the RFC Editor: it does not mean nothing changed, it means I do not know.",
   "server.rp.rfcUnread.other": "I could not check {n} specifications at the RFC Editor: it does not mean nothing changed, it means I do not know.",
   "server.runs": "Runs: {command}",
-  "server.scanFailed": "The scan failed.",
   "server.service.cmdOk": "Service {svc} {cmd} OK",
   "server.service.commandFailed": "Command failed: {command}",
   "server.service.invalid": "Invalid service: {service}",
