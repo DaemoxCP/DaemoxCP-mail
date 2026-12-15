@@ -408,17 +408,12 @@ public final class PfPolicy {
     }
 
     private static void apply(Path conf, String current, String next, Ports ports, int cloudflareOnly) throws Exception {
-        Path backup = org.daemoxcp.mail.system.ConfigBackups.copy(conf, StandardCopyOption.COPY_ATTRIBUTES);
-        Path tmp = Path.of(PF_CONF + ".panel-new");
-        Files.writeString(tmp, next, StandardCharsets.UTF_8);
-        Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
-        Shell.Result check = Shell.run(Duration.ofSeconds(30), PFCTL, "-nf", tmp.toString());
-        if (!check.success()) {
-            Files.deleteIfExists(tmp);
-            LOGGER.warning("[PfPolicy] the new pf.conf was refused by pfctl, nothing changed: " + check.outputTrim());
+        PfConfFile.Replaced replaced = PfConfFile.replace(next);
+        if (!replaced.done()) {
+            LOGGER.warning("[PfPolicy] the new pf.conf was refused by pfctl, nothing changed: " + replaced.refused());
             return;
         }
-        Files.move(tmp, conf, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        Path backup = replaced.backup();
         Shell.Result load = Shell.run(Duration.ofSeconds(30), PFCTL, "-f", PF_CONF);
         String rules = Shell.run(Duration.ofSeconds(15), PFCTL, "-sr").output();
         boolean sshOpen = load.success() && ports.ssh().stream().allMatch(p -> letsIn(rules, p));
@@ -426,7 +421,7 @@ public final class PfPolicy {
         int inTable = cloudflareOnly > 0 ? tableSize() : -1;
         boolean table = cloudflareOnly <= 0 || inTable >= CloudflareRanges.MIN_CREDIBLE;
         if (!sshOpen || !rules.contains("block drop in all") || !table) {
-            Files.writeString(conf, current, StandardCharsets.UTF_8);
+            PfConfFile.putBack(current);
             Shell.run(Duration.ofSeconds(30), PFCTL, "-f", PF_CONF);
             LOGGER.warning("[PfPolicy] after loading, " + (table ? "SSH or the policy did not show in pf's rules"
                     : "pf's table of Cloudflare's addresses had " + inTable + " ranges") + ": back to the previous pf.conf ("

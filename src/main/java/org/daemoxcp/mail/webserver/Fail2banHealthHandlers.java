@@ -869,21 +869,16 @@ final class Fail2banHealthHandlers {
     }
 
     /**
-     * Creates /etc/pf.conf from scratch with MINIMAL and SAFE rules:
-     *   - skip on lo (loopback is not filtered)
-     *   - anchor "f2b/*" (Fail2ban can insert its block-quick rules here)
-     *   - pass (permissive default: nothing is blocked apart from the banned IPs)
-     *
-     * The pf.conf of PfPolicy: SSH (the ports sshd listens on, and 22), mail, web, webmail
-     * and the panel get in; the rest is dropped. The fail2ban blocks come first.
+     * Creates /etc/pf.conf, the pf.conf of PfPolicy: SSH (the ports sshd listens on, and 22), mail, web, webmail and
+     * the panel get in; the rest is dropped. The fail2ban blocks come first. Written through PfConfFile: only if pfctl
+     * accepts it, in one step, 0644.
      *
      * Refused if pf.conf already exists (so as not to overwrite custom configs).
      */
     private JSONObject createPfConfMinimal() {
         JSONObject r = new JSONObject();
         try {
-            java.nio.file.Path pfConfPath = java.nio.file.Paths.get("/etc/pf.conf");
-            if (java.nio.file.Files.exists(pfConfPath)) {
+            if (java.nio.file.Files.exists(org.daemoxcp.mail.security.PfConfFile.path(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                 r.put("success", false);
                 r.put("message", I18n.tr("server.pf.confExistsUseAnchor"));
                 return r;
@@ -891,23 +886,12 @@ final class Fail2banHealthHandlers {
             // The same pf.conf the panel keeps at every start (PfPolicy): only what is needed gets in,
             // SSH included on the ports sshd listens on.
             String content = org.daemoxcp.mail.security.PfPolicy.renderNow();
-
-            // Syntax test before writing to /etc/pf.conf:
-            // we first write to a temp file, validate, then copy.
-            java.nio.file.Path tmp = java.nio.file.Files.createTempFile("pf-conf-", ".tmp");
-            java.nio.file.Files.writeString(tmp, content, java.nio.charset.StandardCharsets.UTF_8);
-            org.daemoxcp.mail.util.Shell.Result test = run(10, "/sbin/pfctl", "-nf", tmp.toString());
-            String testOut = test.timedOut() ? exitText("pfctl -nf", test, 10) : test.output();
-            if (!test.success()) {
-                java.nio.file.Files.deleteIfExists(tmp);
+            org.daemoxcp.mail.security.PfConfFile.Replaced replaced = org.daemoxcp.mail.security.PfConfFile.replace(content);
+            if (!replaced.done()) {
                 r.put("success", false);
-                r.put("message", I18n.tr("server.pf.badSyntax", Map.of("output", testOut)));
+                r.put("message", I18n.tr("server.pf.badSyntax", Map.of("output", replaced.refused())));
                 return r;
             }
-            // All OK, write
-            java.nio.file.Files.move(tmp, pfConfPath);
-            try { java.nio.file.Files.setPosixFilePermissions(pfConfPath,
-                java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--")); } catch (Exception ignored) {}
             r.put("success", true);
             r.put("message", I18n.tr("server.pf.confCreated"));
             return r;
@@ -1132,13 +1116,13 @@ final class Fail2banHealthHandlers {
      * Adds the f2b anchor to /etc/pf.conf if missing. Safe operation:
      *  - does not remove existing rules
      *  - adds a single line "anchor \"f2b/*\""
-     *  - backs up the file with a timestamp
-     *  - if added, reloads pf with pfctl -f /etc/pf.conf
+     *  - only a text pfctl accepts replaces pf.conf, in one step, with a copy of the one before (PfConfFile)
+     *  - if pf is running it loads it, and if pf refuses it the pf.conf of before goes back
      */
     private JSONObject addPfAnchorF2b() {
         JSONObject r = new JSONObject();
         try {
-            java.nio.file.Path pfConfPath = java.nio.file.Paths.get("/etc/pf.conf");
+            java.nio.file.Path pfConfPath = org.daemoxcp.mail.security.PfConfFile.path();
             if (!java.nio.file.Files.exists(pfConfPath)) {
                 r.put("success", false);
                 r.put("message", I18n.tr("server.f2bfix.anchorNoConf"));
@@ -1150,42 +1134,25 @@ final class Fail2banHealthHandlers {
                 r.put("message", I18n.tr("server.f2bfix.anchorAlready"));
                 return r;
             }
-            // Backup
-            String bakPath = org.daemoxcp.mail.system.ConfigBackups.copy(pfConfPath).toString();
             // The anchor should go BEFORE the pass/block rules. The recommended position
             // is right after the tables, before the filter rules. Safe approach:
             // we append it at the end with a comment -- pf evaluates the anchors in order,
             // and for fail2ban (which blocks) at the end is fine anyway.
             String append = "\n# Fail2ban anchor (added by the panel)\nanchor \"f2b/*\"\n";
-            java.nio.file.Files.writeString(pfConfPath,
-                content + append,
-                java.nio.charset.StandardCharsets.UTF_8);
-
-            // Syntax test before reloading
-            org.daemoxcp.mail.util.Shell.Result test = run(10, "/sbin/pfctl", "-nf", "/etc/pf.conf");
-            String testOut = test.timedOut() ? exitText("pfctl -nf", test, 10) : test.output();
-            if (!test.success()) {
-                // Rollback
-                java.nio.file.Files.copy(java.nio.file.Paths.get(bakPath), pfConfPath,
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            org.daemoxcp.mail.security.PfConfFile.Replaced replaced = org.daemoxcp.mail.security.PfConfFile.replace(content + append);
+            if (!replaced.done()) {
                 r.put("success", false);
-                r.put("message", I18n.tr("server.f2bfix.anchorBadSyntax", Map.of("output", testOut)));
+                r.put("message", I18n.tr("server.f2bfix.anchorBadSyntax", Map.of("output", replaced.refused())));
                 return r;
             }
             // Live reload (only if pf is running, otherwise the anchor will be
             // loaded at the next start)
             String loadOut = "";
             if (isPfRunning()) {
-                org.daemoxcp.mail.util.Shell.Result load = run(10, "/sbin/pfctl", "-f", "/etc/pf.conf");
-                loadOut = load.timedOut() ? exitText("pfctl -f", load, 10) : load.output();
-                if (!load.success()) {
-                    // Rollback if the load fails at runtime (the config was valid but the reload is refused?)
-                    java.nio.file.Files.copy(java.nio.file.Paths.get(bakPath), pfConfPath,
-                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                    // Re-load the backup version
-                    run(10, "/sbin/pfctl", "-f", "/etc/pf.conf");
+                String refused = org.daemoxcp.mail.security.PfConfFile.loadOrPutBack(content);
+                if (refused != null) {
                     r.put("success", false);
-                    r.put("message", I18n.tr("server.f2bfix.anchorReloadFailed", Map.of("output", loadOut)));
+                    r.put("message", I18n.tr("server.f2bfix.anchorReloadFailed", Map.of("output", refused)));
                     return r;
                 }
             } else {
@@ -1193,7 +1160,7 @@ final class Fail2banHealthHandlers {
             }
 
             r.put("success", true);
-            r.put("message", I18n.tr("server.f2bfix.anchorAdded", Map.of("backup", bakPath)));
+            r.put("message", I18n.tr("server.f2bfix.anchorAdded", Map.of("backup", String.valueOf(replaced.backup()))));
             r.put("output", loadOut);
             return r;
         } catch (Exception e) {
