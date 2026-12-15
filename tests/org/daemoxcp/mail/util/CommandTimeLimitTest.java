@@ -362,7 +362,8 @@ public class CommandTimeLimitTest {
             check(c + ": a command that hangs is stopped at its limit (" + took + " ms), its output kept",
                     r.timedOut() && took < 6000 && r.output().contains("started"));
         }
-        Method exitText = Class.forName("org.daemoxcp.mail.webserver.Fail2banHealthHandlers")
+        // The repairs' exit text, in Fail2banRepairs since Fail2banHealthHandlers' split (CLASS-SPLIT.md stage 4j)
+        Method exitText = Class.forName("org.daemoxcp.mail.webserver.Fail2banRepairs")
                 .getDeclaredMethod("exitText", String.class, Shell.Result.class, int.class);
         exitText.setAccessible(true);
         check("out of time, the page says so, not 'exit=-1'",

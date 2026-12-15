@@ -10,7 +10,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * fail2ban's health: the report of what works and what does not, with pf, and the repairs it offers.
+ * fail2ban's health: the report of what works and what does not, with pf, and the repairs it offers, which
+ * {@link Fail2banRepairs} makes.
  *
  * <p>Split out of {@link SSLMailServer} (CLASS-SPLIT.md, stage 2). Made with it, which it holds in server; it holds
  * this in fail2banHealthHandlers.
@@ -18,7 +19,6 @@ import org.json.JSONObject;
 final class Fail2banHealthHandlers {
     // The groups split out of this class (CLASS-SPLIT.md, stage 4j), each made with it
     final Fail2banRepairs repairs = new Fail2banRepairs(this);
-
 
     final SSLMailServer server;
 
