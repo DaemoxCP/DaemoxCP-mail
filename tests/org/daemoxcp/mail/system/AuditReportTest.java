@@ -105,7 +105,7 @@ public class AuditReportTest {
         if (!hasPkg()) {
             skip("the comparison with real pkg: pkg is not on this machine");
         } else {
-            JSONObject fixes = PackagePlan.fixes();
+            JSONObject fixes = VulnerabilityFixes.fixes();
             if (!fixes.optBoolean("success")) {
                 skip("the comparison with real pkg: " + fixes.optString("error")
                     + " (it needs the vulnerability database: pkg audit -F)");

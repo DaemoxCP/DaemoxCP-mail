@@ -297,7 +297,7 @@ public final class Dovecot24Move {
         Set<String> locked = UpdateManager.lockedNames();
         StringBuilder deps = new StringBuilder();
         for (String n : install) deps.append(UpdateManager.sh("pkg rquery -U '%dn %dv' " + n + " 2>/dev/null", 30)).append('\n');
-        java.util.List<String> asTheyAre = dependenciesAsTheyAre(deps.toString(), locked, PackagePlan.versionsOnly(PackagePlan.installed()));
+        java.util.List<String> asTheyAre = dependenciesAsTheyAre(deps.toString(), locked, UpgradeOutcome.versionsOnly(PackagePlan.installed()));
         return SignedPlans.judged(PackagePlan.planRemoveThenInstall(remove, install, asTheyAre, locked, GuidedUpdate::reasonNotToUnlock));
     }
 

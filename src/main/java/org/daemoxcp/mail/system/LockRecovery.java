@@ -107,7 +107,7 @@ public final class LockRecovery {
     static final class RecoveryMachine implements InterruptedJobRecovery.Machine {
         @Override public long now() { return java.time.Instant.now().getEpochSecond(); }
         @Override public boolean pkgRunning() { return !PackageRecovery.pkgRunning().isEmpty(); }
-        @Override public Map<String, String> inventory() { return PackagePlan.versionsOnly(PackagePlan.installed()); }
+        @Override public Map<String, String> inventory() { return UpgradeOutcome.versionsOnly(PackagePlan.installed()); }
         @Override public Map<String, Long> installTimes(java.util.Collection<String> names) {
             Map<String, Long> out = new LinkedHashMap<>();
             for (String n : names) {

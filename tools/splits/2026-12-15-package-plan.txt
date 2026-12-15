@@ -1,0 +1,16 @@
+# CLASS-SPLIT.md stage 4g: PackagePlan by the question each part answers, with tools/JavaSplit.java in mode members.
+# PackagePlan keeps the first question, "if I upgrade X, what changes?": pkg's plan read and asked for on a copy of its
+# database, and the inventory of the installed packages. What more than one part uses stays here (validVersion,
+# isValidName, sh).
+# Run: java tools/JavaSplit.java split <jar without org/daemoxcp> <this file>
+class   org.daemoxcp.mail.system.PackagePlan
+mode    members
+stage   4g
+
+group   org.daemoxcp.mail.system.VulnerabilityFixes VersionComparator pkgComparison Bound bounds inside insideAny readAudit assessFix emptyIf fixes
+doc     Whether a vulnerability pkg audit reports really has a fixed version: VuXML's ranges of vulnerable versions
+doc     placed next to the version the catalogue offers, compared by pkg itself.
+
+group   org.daemoxcp.mail.system.UpgradeOutcome versionsOnly divergences divergenceEntry divergenceInLine verifyOutcome
+doc     After the real upgrade, what happened against the signed plan: every package of the plan where the plan said,
+doc     and every change in the inventory that the plan does not explain.

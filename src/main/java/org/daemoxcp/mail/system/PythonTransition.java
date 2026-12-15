@@ -666,12 +666,12 @@ public final class PythonTransition {
                     job.write(I18n.tr("server.um.runPythonTransition.10"));
                 } else {
                     job.write("    " + I18n.tr("server.um.x.toRemove", java.util.Map.of("list", String.valueOf(String.join(", ", UpdateManager.jsonArrayToList(an.optJSONArray("removed")))))));
-                    Map<String, String> beforeAutoremove = PackagePlan.versionsOnly(PackagePlan.installed());
+                    Map<String, String> beforeAutoremove = UpgradeOutcome.versionsOnly(PackagePlan.installed());
                     UpdateManager.runLogged(job, "pkg autoremove -y 2>&1", 900);
                     JSONArray outsideAutoremove = SignedPlans.compareWithInventory(job, beforeAutoremove, autoremovePlan,
                             "Python transition autoremove");
                     boolean autoremoveFollowed = true;
-                    for (Object v : PackagePlan.verifyOutcome(autoremovePlan))
+                    for (Object v : UpgradeOutcome.verifyOutcome(autoremovePlan))
                         if (!((JSONObject) v).getBoolean("ok")) autoremoveFollowed = false;
                     if (!outsideAutoremove.isEmpty() || !autoremoveFollowed)
                         outcome = new SignedPlans.PlanOutcome(merge(outcome.outsidePlan(), outsideAutoremove),

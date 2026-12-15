@@ -418,7 +418,7 @@ public final class GuidedUpdate {
             StringBuilder captured = new StringBuilder();
             // The inventory BEFORE: it is the only way to notice a package that changes
             // without being in the plan. The line-by-line comparison of the plan cannot see it.
-            Map<String, String> inventoryBefore = PackagePlan.versionsOnly(PackagePlan.installed());
+            Map<String, String> inventoryBefore = UpgradeOutcome.versionsOnly(PackagePlan.installed());
             // And the configuration with the listening addresses, at the same moment: the plan
             // says which packages change, not what their scripts rewrite.
             sideEffects.takeBefore();
@@ -462,7 +462,7 @@ public final class GuidedUpdate {
             // Every line of the plan, checked: not "pkg exited with 0", but "every package is
             // at the version the plan said".
             job.write(I18n.tr("server.um.runGuidedUpdate.12"));
-            JSONArray verification = PackagePlan.verifyOutcome(plan);
+            JSONArray verification = UpgradeOutcome.verifyOutcome(plan);
             for (int i = 0; i < verification.length(); i++) {
                 JSONObject v = verification.getJSONObject(i);
                 job.write("    " + (v.getBoolean("ok") ? "ok  " : "NO  ") + I18n.tr("server.um.x.expectedFound", java.util.Map.of("name", String.valueOf(v.getString("name")), "expected", String.valueOf(v.getString("expected")), "found", String.valueOf(v.getString("found")))));

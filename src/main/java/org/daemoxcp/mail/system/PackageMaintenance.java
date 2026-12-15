@@ -489,7 +489,7 @@ public final class PackageMaintenance {
             if (grown.stop() != null) throw org.daemoxcp.mail.util.ShownException.translated(grown.stop());
             plan = grown.plan();
 
-            Map<String, String> inventoryBefore = PackagePlan.versionsOnly(PackagePlan.installed());
+            Map<String, String> inventoryBefore = UpgradeOutcome.versionsOnly(PackagePlan.installed());
             sideEffects.takeBefore();
 
             job.advance(3, TOTAL_STEPS);
@@ -512,7 +512,7 @@ public final class PackageMaintenance {
             job.write("");
             job.write(I18n.tr("server.um.runMaintenanceJob.13"));
             boolean planNotFollowed = false;
-            JSONArray verification = PackagePlan.verifyOutcome(plan);
+            JSONArray verification = UpgradeOutcome.verifyOutcome(plan);
             for (int i = 0; i < verification.length(); i++) {
                 JSONObject v2 = verification.getJSONObject(i);
                 job.write("    " + (v2.getBoolean("ok") ? "ok  " : "NO  ") + I18n.tr("server.um.x.expectedFound", java.util.Map.of("name", String.valueOf(v2.getString("name")), "expected", String.valueOf(v2.getString("expected")), "found", String.valueOf(v2.getString("found")))));
@@ -718,7 +718,7 @@ public final class PackageMaintenance {
             // The inventory BEFORE, to notice what changes without being in the plan.
             // It is taken after the download, right before the update: the download
             // installs nothing, but the inventory must capture the exact moment.
-            Map<String, String> inventoryBefore = PackagePlan.versionsOnly(PackagePlan.installed());
+            Map<String, String> inventoryBefore = UpgradeOutcome.versionsOnly(PackagePlan.installed());
             sideEffects.takeBefore();
             // The output is kept here too, to fish out the scripts' messages at the end.
             StringBuilder captured = new StringBuilder();
@@ -739,7 +739,7 @@ public final class PackageMaintenance {
 
             job.write("");
             job.write(I18n.tr("server.um.runMaintenanceJob.13"));
-            JSONArray verification = PackagePlan.verifyOutcome(plan);
+            JSONArray verification = UpgradeOutcome.verifyOutcome(plan);
             for (int i = 0; i < verification.length(); i++) {
                 JSONObject v = verification.getJSONObject(i);
                 job.write("    " + (v.getBoolean("ok") ? "ok  " : "NO  ") + I18n.tr("server.um.x.expectedFound", java.util.Map.of("name", String.valueOf(v.getString("name")), "expected", String.valueOf(v.getString("expected")), "found", String.valueOf(v.getString("found")))));

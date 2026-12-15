@@ -29,7 +29,7 @@ public class PackagePlanTest {
     private static int failed = 0;
 
     /** Simplified comparison for the tests: epoch after the comma, revision after "_", then the numbers. */
-    static final PackagePlan.VersionComparator CMP = (a, b) -> {
+    static final VulnerabilityFixes.VersionComparator CMP = (a, b) -> {
         String[] ea = a.split(","), eb = b.split(",");
         int epochA = ea.length > 1 ? Integer.parseInt(ea[1]) : 0, epochB = eb.length > 1 ? Integer.parseInt(eb[1]) : 0;
         if (epochA != epochB) return Integer.compare(epochA, epochB);
@@ -273,53 +273,53 @@ public class PackagePlanTest {
                     }
                 }
             }""";
-        JSONObject va = PackagePlan.readAudit(audit);
+        JSONObject va = VulnerabilityFixes.readAudit(audit);
         real("audit: two packages read", va.length() == 2);
         JSONArray nginxProblems = va.getJSONObject("nginx").getJSONArray("issues");
         real("audit: nginx's range", ">= 1.25.0 : < 1.30.5,3".equals(nginxProblems.getJSONObject(0).getJSONArray("ranges").getString(0)));
-        real("audit: no vulnerable package", PackagePlan.readAudit("{\n    \"pkg_count\": 0\n}").length() == 0);
+        real("audit: no vulnerable package", VulnerabilityFixes.readAudit("{\n    \"pkg_count\": 0\n}").length() == 0);
 
         // THE REAL CASE: 1.30.4,3 installed, catalog stuck at the same, VuXML "< 1.30.5,3".
-        JSONObject v = PackagePlan.assessFix("1.30.4,3", "1.30.4,3", nginxProblems, CMP);
+        JSONObject v = VulnerabilityFixes.assessFix("1.30.4,3", "1.30.4,3", nginxProblems, CMP);
         real("nginx: the fix exists but not in the branch", "fix-outside-branch".equals(v.getString("verdict")));
         real("nginx: from 1.30.5,3", "1.30.5,3".equals(v.getString("firstFixed")));
         real("nginx: the text says the lock has nothing to do with it", v.getString("explanation").contains("the lock has nothing to do with it"));
 
-        v = PackagePlan.assessFix("1.30.4,3", "1.30.5,3", nginxProblems, CMP);
+        v = VulnerabilityFixes.assessFix("1.30.4,3", "1.30.5,3", nginxProblems, CMP);
         real("nginx with 1.30.5,3 in the catalog: upgrading solves it", "fixed-by-upgrade".equals(v.getString("verdict")));
 
         JSONArray curl = va.getJSONObject("curl").getJSONArray("issues");
-        v = PackagePlan.assessFix("8.15.0", "8.16.0", curl, CMP);
+        v = VulnerabilityFixes.assessFix("8.15.0", "8.16.0", curl, CMP);
         real("curl: 8.16.0 closes only one of the two", "upgrade-not-enough".equals(v.getString("verdict"))
             && "8.17.0".equals(v.getString("firstFixed")) && v.getString("explanation").contains("curl -- two"));
-        v = PackagePlan.assessFix("8.15.0", "8.17.0", curl, CMP);
+        v = VulnerabilityFixes.assessFix("8.15.0", "8.17.0", curl, CMP);
         real("curl: 8.17.0 closes both", "fixed-by-upgrade".equals(v.getString("verdict")));
-        v = PackagePlan.assessFix("8.15.0", "", curl, CMP);
+        v = VulnerabilityFixes.assessFix("8.15.0", "", curl, CMP);
         real("curl: catalog without the package, fix from 8.17.0",
             "fix-outside-branch".equals(v.getString("verdict")) && "8.17.0".equals(v.getString("firstFixed")));
 
-        v = PackagePlan.assessFix("2.1", "2.1", issues(">= 0"), CMP);
+        v = VulnerabilityFixes.assessFix("2.1", "2.1", issues(">= 0"), CMP);
         real("without an upper bound: no fix", "no-fix".equals(v.getString("verdict")));
-        v = PackagePlan.assessFix("2.1", "2.1", issues("<= 2.1"), CMP);
+        v = VulnerabilityFixes.assessFix("2.1", "2.1", issues("<= 2.1"), CMP);
         real("'<=': fix not stated", "fix-not-stated".equals(v.getString("verdict")));
-        v = PackagePlan.assessFix("2.1", "2.1", issues("= 2.1"), CMP);
+        v = VulnerabilityFixes.assessFix("2.1", "2.1", issues("= 2.1"), CMP);
         real("'=': only that version, but the catalog has no other", "fix-outside-branch".equals(v.getString("verdict")));
         // More ranges: the one the installed version falls in counts, not the first.
-        v = PackagePlan.assessFix("1.27.5", "1.27.5", issues("< 1.26.3", ">= 1.27.0 : < 1.28.1"), CMP);
+        v = VulnerabilityFixes.assessFix("1.27.5", "1.27.5", issues("< 1.26.3", ">= 1.27.0 : < 1.28.1"), CMP);
         real("two version branches: the right branch's fix", "1.28.1".equals(v.getString("firstFixed")));
-        v = PackagePlan.assessFix("1.27.5", "1.28.0", issues("< 1.26.3", ">= 1.27.0 : < 1.28.1"), CMP);
+        v = VulnerabilityFixes.assessFix("1.27.5", "1.28.0", issues("< 1.26.3", ">= 1.27.0 : < 1.28.1"), CMP);
         real("two version branches: 1.28.0 is not enough", "upgrade-not-enough".equals(v.getString("verdict")));
-        v = PackagePlan.assessFix("3.0", "3.0", issues("< 2.0"), CMP);
+        v = VulnerabilityFixes.assessFix("3.0", "3.0", issues("< 2.0"), CMP);
         real("version outside every range: I don't know, I don't make it up", "unknown".equals(v.getString("verdict")));
-        PackagePlan.VersionComparator broken = (x, y) -> { throw new IllegalStateException("pkg does not answer"); };
-        v = PackagePlan.assessFix("1.30.4,3", "1.30.4,3", nginxProblems, broken);
+        VulnerabilityFixes.VersionComparator broken = (x, y) -> { throw new IllegalStateException("pkg does not answer"); };
+        v = VulnerabilityFixes.assessFix("1.30.4,3", "1.30.4,3", nginxProblems, broken);
         // The page reads a translated text; the raw reason (an exception's, in English) goes to the panel log (ErrorText).
         real("broken comparison: I don't know, and the reason is in the panel log, not on the page", "unknown".equals(v.getString("verdict"))
                 && v.getString("explanation").contains(org.daemoxcp.mail.i18n.I18n.tr("server.detailsInLog"))
                 && !v.getString("explanation").contains("pkg does not answer"));
 
-        real("bounds: one", PackagePlan.bounds("< 1.30.5,3").size() == 1);
-        real("bounds: two", PackagePlan.bounds(">= 1.25.0 : < 1.30.5,3").size() == 2);
+        real("bounds: one", VulnerabilityFixes.bounds("< 1.30.5,3").size() == 1);
+        real("bounds: two", VulnerabilityFixes.bounds(">= 1.25.0 : < 1.30.5,3").size() == 2);
 
 
         // ---------------- the packages overview ----------------
