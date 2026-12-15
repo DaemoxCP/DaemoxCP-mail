@@ -14,8 +14,8 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * "Delete" on an orphan DKIM record (the DKIM page, orphans_delete): DkimManager.deleteDkimRecordById, against a fake
- * Cloudflare API on this machine (nothing real is touched) and the test MySQL. Until 14/12/2026 it looked for the id
+ * "Delete" on an orphan DKIM record (the DKIM page, orphans_delete): DkimRecordCleanup.deleteDkimRecordById, against a
+ * fake Cloudflare API on this machine (nothing real is touched) and the test MySQL. Until 14/12/2026 it looked for the id
  * among the DKIM records it had just read only to refuse the keys in use and the orphans in their grace period: an id
  * it did not find was deleted all the same (the zone's MX, its SPF, a subdomain's key, anything), and so was any id when
  * the zone could not be read, the active key's too, which makes the domain's mail fail DKIM.

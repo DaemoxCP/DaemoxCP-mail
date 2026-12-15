@@ -140,7 +140,7 @@ public final class DkimStore {
      * The initial state is usually "pending_dns" (the user must add the TXT in DNS).
      *
      * Only on a domain with no rotation in progress, checked inside the UPDATE (r16): false if one is already there,
-     * and nothing is written. Until 15/12/2026 the check was a read before (DkimManager.startRotation): the schedule
+     * and nothing is written. Until 15/12/2026 the check was a read before (DkimRotation.startRotation): the schedule
      * and a click at the same moment both passed it, and the second key took the first one's place.
      */
     public boolean setDkimPending(int domainId, String pendingSelector, String pendingPrivateKey,

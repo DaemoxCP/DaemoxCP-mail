@@ -13,7 +13,7 @@ import java.util.Map;
 
 /**
  * The two checks of a rotation that ask the public resolvers (1.1.1.1, then 8.8.8.8): that the active key is the one in
- * DNS (DkimManager.verifyActiveKeyInDns, also behind the all-domains summary) and that the pending key has propagated
+ * DNS (DkimDnsCheck.verifyActiveKeyInDns, also behind the all-domains summary) and that the pending key has propagated
  * (checkPropagation, also run by the schedule). A fake dig answers for each resolver; the test MySQL holds the domain.
  *
  * Until 15/12/2026 they ran dig themselves, with no time limit, and:
