@@ -82,6 +82,8 @@
             }).then(r => r.json()).then(data => {
                 btn.disabled = false;
                 btn.innerHTML = original;
+                // A report only where there are steps: a refusal has none
+                if (!(data.steps && data.steps.length) && panelRefused(data)) return;
                 const report = document.getElementById('ubFixAllReport');
                 const stepsEl = document.getElementById('ubFixAllSteps');
                 let html = '';
@@ -216,6 +218,8 @@
             }).then(r => r.json()).then(data => {
                 btn.disabled = false;
                 btn.innerHTML = original;
+                // A report only where there are steps: a refusal has none
+                if (!(data.steps && data.steps.length) && panelRefused(data)) return;
                 const report = document.getElementById('cavFixAllReport');
                 const stepsEl = document.getElementById('cavFixAllSteps');
                 let html = '';

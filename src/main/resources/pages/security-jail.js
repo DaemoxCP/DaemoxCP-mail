@@ -342,6 +342,8 @@
             }).then(r => r.json()).then(data => {
                 btn.disabled = false;
                 btn.innerHTML = original;
+                // A report only where there are steps: a refusal has none
+                if (!(data.steps && data.steps.length) && panelRefused(data)) return;
 
                 // Render the step-by-step report
                 const report = document.getElementById('fhcFixAllReport');

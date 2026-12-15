@@ -215,6 +215,12 @@
             })
             .then(r => r.json())
             .then(data => {
+                // Refused (a name not valid, a confirmation not given): back to the form, the reason said
+                if (!(data.steps && data.steps.length) && panelRefused(data)) {
+                    document.getElementById('hostnameStep2').style.display = 'none';
+                    document.getElementById('hostnameStep1').style.display = 'block';
+                    return;
+                }
                 hostnameChangeData = data;
 
                 // Show results
@@ -402,6 +408,12 @@
             })
             .then(r => r.json())
             .then(data => {
+                // Refused (a name not valid, a confirmation not given): back to the form, the reason said
+                if (!(data.steps && data.steps.length) && panelRefused(data)) {
+                    document.getElementById('rcDomainStep2').style.display = 'none';
+                    document.getElementById('rcDomainStep1').style.display = 'block';
+                    return;
+                }
                 rcDomainChangeData = data;
 
                 document.getElementById('rcDomainStep2').style.display = 'none';
@@ -526,6 +538,12 @@
             })
             .then(r => r.json())
             .then(data => {
+                // Refused (a name not valid, a confirmation not given): back to the form, the reason said
+                if (!(data.steps && data.steps.length) && panelRefused(data)) {
+                    document.getElementById('rcDomainStep2').style.display = 'none';
+                    document.getElementById('rcDomainStep1').style.display = 'block';
+                    return;
+                }
                 document.getElementById('rcDomainStep2').style.display = 'none';
                 document.getElementById('rcDomainStep3').style.display = 'block';
 
