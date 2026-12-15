@@ -133,7 +133,7 @@ public class DkimSchedulerTest {
             }
             check("the activation's entry, by the scheduler, in English (" + notes + ")", notes.contains("Key promoted: cur → r20261215"));
             I18n.setCurrent("it");
-            DkimManager.ActiveKeyVerifyResult v = dkim.verifyActiveKeyInDns(id);
+            DkimManager.ActiveKeyVerifyResult v = dkim.dnsCheck.verifyActiveKeyInDns(id);
             I18n.clearCurrent();
             String verified;
             try (PreparedStatement ps = org.daemoxcp.mail.TestSql.mysql().prepareStatement(

@@ -1,0 +1,22 @@
+# CLASS-SPLIT.md stage 4e: DkimManager by what each part does, with tools/JavaSplit.java in mode owner.
+# DkimManager keeps the database and the Cloudflare manager it is given, the keys (made, published, written for
+# rspamd), rspamd's configuration, the events' log and the answers' classes; each part is made with it and holds it
+# in "dkim".
+class   org.daemoxcp.mail.security.DkimManager
+mode    owner
+owner   dkim
+stage   4e
+
+group   org.daemoxcp.mail.security.DkimRotation startRotation checkPropagation activatePending completeRotation cancelRotation getRotationInfo setRotationSchedule getRotationSchedule
+field   rotation
+doc     A domain's key rotation: the new key started with its DNS record, the record's propagation checked, the new key
+doc     made active, the old one retired, or the rotation cancelled; and the rotation's schedule.
+
+group   org.daemoxcp.mail.security.DkimRecordCleanup scanDkimRecords deleteDkimRecordById
+field   recordCleanup
+doc     The DKIM records a domain has in Cloudflare that no key uses any more: found, and removed one by one, never the
+doc     active, pending or previous key's, nor an orphan within its grace period.
+
+group   org.daemoxcp.mail.security.DkimDnsCheck verifyActiveKeyInDns allDomainsSummary
+field   dnsCheck
+doc     Whether the public DNS has each domain's active key, and the summary of every domain's keys.

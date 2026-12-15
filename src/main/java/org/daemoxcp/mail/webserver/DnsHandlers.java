@@ -134,7 +134,7 @@ final class DnsHandlers {
                     // If "auto"=true and Cloudflare is configured, the record is created through the API.
                     int domainId = req.optInt("domain_id", 0);
                     boolean auto = req.optBoolean("auto", false);
-                    DkimManager.RotationStartResult r = server.dkimManager.startRotation(domainId, auto);
+                    DkimManager.RotationStartResult r = server.dkimManager.rotation.startRotation(domainId, auto);
                     response.put("success", r.success);
                     if (r.success) {
                         response.put("pending_selector", r.pendingSelector);
@@ -156,7 +156,7 @@ final class DnsHandlers {
                 } else if ("rotate_check".equals(action)) {
                     // PHASE 2: check the DNS propagation of the pending key
                     int domainId = req.optInt("domain_id", 0);
-                    DkimManager.PropagationCheckResult r = server.dkimManager.checkPropagation(domainId);
+                    DkimManager.PropagationCheckResult r = server.dkimManager.rotation.checkPropagation(domainId);
                     response.put("success", r.success);
                     response.put("propagated", r.propagated);
                     response.put("message", r.message);
@@ -168,28 +168,28 @@ final class DnsHandlers {
                     // PHASE 3: pending -> active, active -> previous, reload Rspamd
                     int domainId = req.optInt("domain_id", 0);
                     boolean force = req.optBoolean("force", false);
-                    DkimManager.RotationActionResult r = server.dkimManager.activatePending(domainId, force);
+                    DkimManager.RotationActionResult r = server.dkimManager.rotation.activatePending(domainId, force);
                     response.put("success", r.success);
                     response.put("message", r.message);
 
                 } else if ("rotate_complete".equals(action)) {
                     // PHASE 4: removes the previous key (end of the grace period)
                     int domainId = req.optInt("domain_id", 0);
-                    DkimManager.RotationActionResult r = server.dkimManager.completeRotation(domainId);
+                    DkimManager.RotationActionResult r = server.dkimManager.rotation.completeRotation(domainId);
                     response.put("success", r.success);
                     response.put("message", r.message);
 
                 } else if ("rotate_cancel".equals(action)) {
                     // Cancel a rotation before activation
                     int domainId = req.optInt("domain_id", 0);
-                    DkimManager.RotationActionResult r = server.dkimManager.cancelRotation(domainId);
+                    DkimManager.RotationActionResult r = server.dkimManager.rotation.cancelRotation(domainId);
                     response.put("success", r.success);
                     response.put("message", r.message);
 
                 } else if ("rotate_status".equals(action)) {
                     // Current state of the rotation (for the UI)
                     int domainId = req.optInt("domain_id", 0);
-                    DkimManager.RotationInfo info = server.dkimManager.getRotationInfo(domainId);
+                    DkimManager.RotationInfo info = server.dkimManager.rotation.getRotationInfo(domainId);
                     if (info == null) {
                         response.put("success", false);
                         response.put("error", I18n.tr("server.domainNotFound"));
@@ -198,7 +198,7 @@ final class DnsHandlers {
                         response.put("domain", info.domain);
                         response.put("has_dkim", info.hasDkim);
                         // Current schedule (for the "next rotation" banner)
-                        DkimManager.ScheduleResult sched = server.dkimManager.getRotationSchedule(domainId);
+                        DkimManager.ScheduleResult sched = server.dkimManager.rotation.getRotationSchedule(domainId);
                         if (sched != null && sched.success) {
                             response.put("schedule_interval_days", sched.intervalDays);
                             putTs(response, "schedule_last_rotation_at", sched.lastRotationAt);
@@ -268,7 +268,7 @@ final class DnsHandlers {
                     // Scans Cloudflare to find ALL the _domainkey records of the domain,
                     // telling current/pending/previous (active) apart from orphan (to be cleaned up).
                     int domainId = req.optInt("domain_id", 0);
-                    DkimManager.OrphanScanResult r = server.dkimManager.scanDkimRecords(domainId);
+                    DkimManager.OrphanScanResult r = server.dkimManager.recordCleanup.scanDkimRecords(domainId);
                     response.put("success", r.success);
                     if (!r.success) {
                         response.put("error", r.message);
@@ -307,7 +307,7 @@ final class DnsHandlers {
                         response.put("success", false);
                         response.put("error", I18n.tr("server.dkim.idsRequired"));
                     } else {
-                        DkimManager.RotationActionResult r = server.dkimManager.deleteDkimRecordById(domainId, recordId);
+                        DkimManager.RotationActionResult r = server.dkimManager.recordCleanup.deleteDkimRecordById(domainId, recordId);
                         response.put("success", r.success);
                         response.put("message", r.message);
                     }
@@ -339,7 +339,7 @@ final class DnsHandlers {
 
                 } else if ("schedule_get".equals(action)) {
                     int domainId = req.optInt("domain_id", 0);
-                    DkimManager.ScheduleResult s = server.dkimManager.getRotationSchedule(domainId);
+                    DkimManager.ScheduleResult s = server.dkimManager.rotation.getRotationSchedule(domainId);
                     response.put("success", s.success);
                     if (!s.success) {
                         response.put("error", s.message);
@@ -355,7 +355,7 @@ final class DnsHandlers {
                         // and published. A promise about the future on something that had
                         // already happened.
                         try {
-                            DkimManager.RotationInfo ri = server.dkimManager.getRotationInfo(domainId);
+                            DkimManager.RotationInfo ri = server.dkimManager.rotation.getRotationInfo(domainId);
                             if (ri != null && ri.rotationState != null && !ri.rotationState.isBlank()) {
                                 response.put("rotation_state", ri.rotationState);
                                 if (ri.pendingSelector != null)
@@ -378,7 +378,7 @@ final class DnsHandlers {
                             PanelBootStart.autoStart().optBoolean("active", false));
                         try {
                             response.put("cloudflare_configured",
-                                server.dkimManager.getRotationInfo(domainId) != null
+                                server.dkimManager.rotation.getRotationInfo(domainId) != null
                                 && Main.mailDatabase.domainStore.getDomain(domainId) != null
                                 && Main.mailDatabase.domainStore.getDomain(domainId).cloudflareAccountId > 0);
                         } catch (Exception ignore) { }
@@ -395,7 +395,7 @@ final class DnsHandlers {
                 } else if ("schedule_set".equals(action)) {
                     int domainId = req.optInt("domain_id", 0);
                     int days = req.optInt("interval_days", 0);
-                    DkimManager.ScheduleResult s = server.dkimManager.setRotationSchedule(domainId, days);
+                    DkimManager.ScheduleResult s = server.dkimManager.rotation.setRotationSchedule(domainId, days);
                     response.put("success", s.success);
                     response.put("message", s.success
                         ? (days == 0 ? I18n.tr("server.dkim.scheduleOff")
@@ -436,11 +436,11 @@ final class DnsHandlers {
                     // Queries the DNS once per domain: it is as slow as a single check
                     // multiplied by the number of domains, and that is the price of a
                     // true answer instead of a database read.
-                    response = server.dkimManager.allDomainsSummary();
+                    response = server.dkimManager.dnsCheck.allDomainsSummary();
 
                 } else if ("verify_active_dns".equals(action)) {
                     int domainId = req.optInt("domain_id", 0);
-                    DkimManager.ActiveKeyVerifyResult vr = server.dkimManager.verifyActiveKeyInDns(domainId);
+                    DkimManager.ActiveKeyVerifyResult vr = server.dkimManager.dnsCheck.verifyActiveKeyInDns(domainId);
                     response.put("success", vr.success);
                     response.put("match", vr.match);
                     if (vr.domain != null) response.put("domain", vr.domain);
