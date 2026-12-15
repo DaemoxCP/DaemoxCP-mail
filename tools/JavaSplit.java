@@ -2395,6 +2395,9 @@ public class JavaSplit {
         // the compiler does not tie the string to the member, so the check of the names cannot see it, and after the
         // split the member is not there. DaemoxCP Mail's stage 1, 13/12/2026: InstallPackagesTest looked for
         // directServices in UpdateManager, which had gone to PackageFamilies with familyOf; only the suite saw it.
+        // The class is reached as Handler.class, as Class.forName("<the handler>"), or through a variable that holds
+        // either: stage 4h, 15/12/2026, CommandTimeLimitTest kept Class.forName("...MtaStsSetup") in a variable and
+        // looked for fromDig, gone to MtaStsDns, and this check, which knew only Handler.class, said OK.
         Set<String> movedNames = new TreeSet<>(), stayingNames = new TreeSet<>();
         for (Member m : p.members.values()) (m.to != null ? movedNames : stayingNames).add(m.name);
         movedNames.removeAll(stayingNames);
@@ -2402,11 +2405,28 @@ public class JavaSplit {
         List<String> reflective = new ArrayList<>();
         for (CompilationUnitTree cu : after.units)
             new TreePathScanner<Void, Void>() {
+                final Set<Element> holders = new HashSet<>();
+                /** Whether an expression is the handler's class: Handler.class, Class.forName("..."), a variable holding it. */
+                boolean handlerClass(ExpressionTree e, TreePath parent) {
+                    TreePath at = new TreePath(parent, e);
+                    if (e instanceof MemberSelectTree c && c.getIdentifier().contentEquals("class"))
+                        return after.trees.getElement(new TreePath(at, c.getExpression())) instanceof TypeElement t
+                                && t.getQualifiedName().contentEquals(p.spec.cls);
+                    if (e instanceof MethodInvocationTree mi && mi.getMethodSelect() instanceof MemberSelectTree f
+                            && f.getIdentifier().contentEquals("forName") && !mi.getArguments().isEmpty()
+                            && mi.getArguments().get(0) instanceof LiteralTree lit)
+                        return p.spec.cls.equals(lit.getValue());
+                    if (e instanceof IdentifierTree) return holders.contains(after.trees.getElement(at));
+                    return false;
+                }
+                @Override public Void visitVariable(VariableTree node, Void v) {
+                    if (node.getInitializer() != null && handlerClass(node.getInitializer(), getCurrentPath()))
+                        holders.add(after.trees.getElement(getCurrentPath()));
+                    return super.visitVariable(node, v);
+                }
                 @Override public Void visitMethodInvocation(MethodInvocationTree node, Void v) {
                     if (node.getMethodSelect() instanceof MemberSelectTree ms && lookups.contains(ms.getIdentifier().toString())
-                            && ms.getExpression() instanceof MemberSelectTree c && c.getIdentifier().contentEquals("class")
-                            && after.trees.getElement(new TreePath(new TreePath(new TreePath(getCurrentPath(), ms), c), c.getExpression()))
-                                    instanceof TypeElement t && t.getQualifiedName().contentEquals(p.spec.cls)
+                            && handlerClass(ms.getExpression(), new TreePath(getCurrentPath(), ms))
                             && !node.getArguments().isEmpty() && node.getArguments().get(0) instanceof LiteralTree lit
                             && lit.getValue() instanceof String name && movedNames.contains(name))
                         reflective.add(after.file(cu) + ": " + name);
