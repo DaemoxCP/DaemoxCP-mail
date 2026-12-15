@@ -155,10 +155,19 @@ public class RspamdControllerCallsTest {
         String filters = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/FilterHandlers.java"));
         check("/api/rspamd without train_spam, train_ham and scan", !filters.contains("case \"train_spam\"")
                 && !filters.contains("case \"train_ham\"") && !filters.contains("case \"scan\""));
-        check("/api/rspamd: anything but GET is 405", filters.contains("if (!\"GET\".equals(exchange.getRequestMethod())) {"));
+        int from = filters.indexOf("void handleApiRspamd(");
+        int to = from < 0 ? -1 : filters.indexOf("\n    }\n", from);
+        String handler = to < 0 ? "" : filters.substring(from, to);
+        // In the handler itself: in the LEGACY mode (one process) there is no root part's list in front of it
+        check("/api/rspamd: anything but GET is 405, in the handler itself", handler.contains(
+                "if (!\"GET\".equals(exchange.getRequestMethod())) {\n            server.sendJsonError(exchange, 405,"));
         String server = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SSLMailServer.java"));
         check("its route: reading, with the security view only", server.contains(
                 "context(\"/api/rspamd\", Access.api(SECURITY_VIEW), filterHandlers::handleApiRspamd);"));
+        String script = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/scripts/FullMailServerScript.java"));
+        check("the installation script's rspamd_training: trained_by may be empty, as in the panel's schema",
+                script.contains("CREATE TABLE rspamd_training (") && script.contains("    trained_by INT NULL,\n")
+                        && !script.contains("trained_by INT NOT NULL"));
         String gate = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/RootGate.java"));
         check("the root part's list: GET only", gate.contains("Map.entry(\"/api/rspamd\", GET)"));
 

@@ -186,7 +186,7 @@ public class ResetDatabaseTest {
         db.schema.ensureDkimRotationColumns();
         db.schema.ensureCloudflareAccountsSchema();
         db.schema.ensureDkimRotationHistoryTable();
-        db.schema.ensureTrainingFromMoves();
+        // Not ensureTrainingFromMoves: the check "a new installation" is on what createSchema makes
     }
 
     static String trainedByNullable(Connection c) {
