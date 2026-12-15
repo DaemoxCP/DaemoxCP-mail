@@ -14,7 +14,7 @@
 //  3. The filter opened again and deleted ("Delete filter", confirmed). Gone from the list and from the rules file.
 //  4. "Forwarding" of alice: the seeded forward deleted. Gone from the list and from the rules file. No notice.
 // PHASE=refused, with /var/mail at FreeBSD's 0775, so root refuses to write any rule (finding 221): a filter created
-// and a forward deleted each show server.sieve.notWritten on top of the dialog (finding 223), and the list shows the
+// and a forward deleted each show server.sieve.notWritten inside the dialog (finding 223), and the list shows the
 // panel as it is (the filter there, the forward gone).
 // Always: the texts of the language files (it.json, or en.json when the page is in English), no page error, no policy
 // violation. Each phase on a freshly started server (it seeds the forward and clears the filters).
@@ -71,11 +71,11 @@ async function photo(page, name) {
 
 // The notices of panelSay: their texts, and whether the last one is on top of everything at its middle.
 async function notices(page) {
-    return page.evaluate(() => [...document.querySelectorAll('#panelNotices .alert')].map(n => {
+    return page.evaluate(() => [...document.querySelectorAll('#panelNotices .alert, .panel-dialog-notices .alert')].map(n => {
         const r = n.getBoundingClientRect();
         const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return { kind: n.className, role: n.getAttribute('role'), text: [...n.querySelectorAll('p')].map(p => p.textContent).join('\n'),
-                 onTop: !!top && n.contains(top) };
+                 onTop: !!top && n.contains(top), where: n.closest('.modal') ? n.closest('.modal').id : 'page' };
     }));
 }
 
@@ -85,7 +85,7 @@ function soon(promise) {
 }
 
 async function closeNotices(page) {
-    for (const b of await page.locator('#panelNotices .btn-close').all()) await b.click();
+    for (const b of await page.locator('#panelNotices .btn-close, .panel-dialog-notices .btn-close').all()) await b.click();
 }
 
 async function menuOf(page, address, item) {
@@ -262,11 +262,11 @@ function unlisted(page, selector, text) {
         await menuOf(page, alice, T['mbx.filters']);
         await shown(page, 'sieveModal');
         await newFilter(page, 'Rejected', 'rejected-224', 'INBOX.Rejected');
-        await soon(page.waitForSelector('#panelNotices .alert-danger', { timeout: 5000 }));
+        await soon(page.waitForSelector('#panelNotices .alert-danger, .panel-dialog-notices .alert-danger', { timeout: 5000 }));
         let n = await notices(page);
         check('the notice says it, in Italian: ' + JSON.stringify(n.map(x => x.text)),
             n.length === 1 && n[0].text === T['server.sieve.notWritten'] && n[0].kind.includes('alert-danger') && n[0].role === 'alert');
-        check('it is on top of the dialog, not behind it', n.length === 1 && n[0].onTop);
+        check('it is inside the dialog, on top (' + (n[0] || {}).where + ')', n.length === 1 && n[0].onTop && n[0].where === 'sieveModal');
         check('the filter is in the list: it is saved in the panel', await soon(listed(page, 'Rejected')));
         if (E.RULES) check('the rules file did not change', rules() === before);
         await photo(page, 'created');
@@ -277,7 +277,7 @@ function unlisted(page, selector, text) {
         await soon(page.waitForSelector('#svDelete', { state: 'visible', timeout: 5000 }));
         await page.click('#svDelete');
         await confirmDanger(page);
-        await soon(page.waitForSelector('#panelNotices .alert-danger', { timeout: 5000 }));
+        await soon(page.waitForSelector('#panelNotices .alert-danger, .panel-dialog-notices .alert-danger', { timeout: 5000 }));
         n = await notices(page);
         check('the same notice: ' + JSON.stringify(n.map(x => x.text)), n.length === 1 && n[0].text === T['server.sieve.notWritten']);
         check('gone from the list: deleted in the panel', await soon(unlisted(page, '#sieveFiltersList', 'Rejected')));
@@ -291,10 +291,10 @@ function unlisted(page, selector, text) {
         await page.waitForFunction(f => document.getElementById('forwardingRules').textContent.includes(f), FORWARD);
         await page.click('#forwardingRules button.btn-outline-danger');
         await confirmDanger(page);
-        await soon(page.waitForSelector('#panelNotices .alert-danger', { timeout: 5000 }));
+        await soon(page.waitForSelector('#panelNotices .alert-danger, .panel-dialog-notices .alert-danger', { timeout: 5000 }));
         n = await notices(page);
         check('the same notice: ' + JSON.stringify(n.map(x => x.text)), n.length === 1 && n[0].text === T['server.sieve.notWritten']);
-        check('on top of the dialog', n.length === 1 && n[0].onTop);
+        check('inside the dialog, on top', n.length === 1 && n[0].onTop && n[0].where === 'forwardingModal');
         check('gone from the list: deleted in the panel', await soon(unlisted(page, '#forwardingRules', FORWARD)));
         await photo(page, 'forward-deleted');
     }

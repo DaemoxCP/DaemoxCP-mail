@@ -2140,12 +2140,13 @@ real server: **SieveRulesE2EServer** on the VM (as root, the test MySQL, the REA
 `install_scripts` next to the jar, so the alias conversion cannot run the mail configuration script). The port through
 an SSH tunnel (`ssh -N -L PORT:127.0.0.1:PORT`), `REMOTE=https://panel.localhost:PORT MAP=127.0.0.1 SESSION=...`.
 `PHASE=refused`, with `/var/mail` at FreeBSD's 0775: a forward of alice and her auto-reply, each with the red notice of
-it.json on top of the dialog, still there after 10 s; the forward in the list and the field empty; the auto-reply
-dialog open; bob turned into a mailbox, the dialog closed and the alias page saying in red that his old filters still
-apply. `PHASE=written`, with `/var/mail` at 1775: a second forward with no notice, and alice's rules file then holds both
-forwards and the auto-reply saved while refused. At the end `rm -r /var/mail/sieve/sieve-rules-shown.test` and
-`/var/mail` back as it was. Measured on 10/11/2026: all OK; with SSLMailServer as before 8 fail, with the page as before
-5 (the forward missing from the list, the dialog of bob still open).
+it.json inside the dialog and on top, still there after 10 s; the forward in the list and the field empty; the
+auto-reply dialog open; bob turned into a mailbox, the dialog closed and the alias page saying in red that his old
+filters still apply. `PHASE=written`, with `/var/mail` at 1775: a second forward with no notice, and alice's rules file
+then holds both forwards and the auto-reply saved while refused. At the end `rm -r
+/var/mail/sieve/sieve-rules-shown.test` and `/var/mail` back as it was. Measured on 10/11/2026: all OK; with
+SSLMailServer as before 8 fail, with the page as before 5 (the forward missing from the list, the dialog of bob still
+open).
 
 **sieve-dialogs-browser-test.js** — the Filters and Forwarding dialogs of the Mailboxes page work from the browser
 (finding 224), only against the real server: **SieveDialogsE2EServer** on the VM (as root, the test MySQL, the REAL
@@ -2153,19 +2154,19 @@ SieveGenerator; it seeds `sieve-dialog-fields.test` with alice, no filters and o
 `seeded@elsewhere.example`). Each phase on a freshly started server. The port through an SSH tunnel,
 `REMOTE=https://panel.localhost:PORT MAP=127.0.0.1 SESSION=...`, and `RULES` the command that prints alice's rules file
 (`ssh ... root@192.168.1.20 cat /var/mail/sieve/sieve-dialog-fields.test/alice/.dovecot.sieve`). `PHASE=written` (the
-default), with `/var/mail` at 1775: a filter created in the dialog (no notice, in the list as a button, in the rules file
-with the seeded forward); opened again from the keyboard (Tab, Enter) with its name, condition and action back in the
-dialog, changed, and the rules file follows; deleted with «Elimina filtro», confirmed, gone from list and file; the seeded
-forward deleted, gone from list and file. Each part starts from the page loaded again, and a step that times out is a
-failed check, not the end of the test. `PHASE=refused`, with `/var/mail` at 0775: a filter created, the filter deleted and
-the forward deleted each show `server.sieve.notWritten` on top of the dialog, the list shows the panel as it is, the
-rules file does not change. At the end `rm -r /var/mail/sieve/sieve-dialog-fields.test` and `/var/mail` back as it was.
-Measured on 10/11/2026: both phases all OK; with the page as before 10 fail (the filter refused as text, the forward "not
-found"), with the server as before 8 (the filter does not open, the forward's deletion rewrites no mailbox and says so).
-It also runs on the REAL panel of the VM (separated, with RootGate between its parts), signing in with a console code:
-`REMOTE=https://127.0.0.1:2096 VM_LOGIN="ssh ... root@192.168.1.20" DOMAIN=rehearsal.test FORWARD=bob@rehearsal.test`
-and `RULES` on alice's file there; alice must have no filters and that one forward. All OK on 10/11/2026, after the
-upgrade of the whole Sieve chain (findings 212-224) with `tools/upgrade/upgrade-panel.sh`.
+default), with `/var/mail` at 1775: a filter created in the dialog (no notice, in the list as a button, in the rules
+file with the seeded forward); opened again from the keyboard (Tab, Enter) with its name, condition and action back in
+the dialog, changed, and the rules file follows; deleted with «Elimina filtro», confirmed, gone from list and file; the
+seeded forward deleted, gone from list and file. Each part starts from the page loaded again, and a step that times out
+is a failed check, not the end of the test. `PHASE=refused`, with `/var/mail` at 0775: a filter created, the filter
+deleted and the forward deleted each show `server.sieve.notWritten` inside the dialog, the list shows the panel as it
+is, the rules file does not change. At the end `rm -r /var/mail/sieve/sieve-dialog-fields.test` and `/var/mail` back as
+it was. Measured on 10/11/2026: both phases all OK; with the page as before 10 fail (the filter refused as text, the
+forward "not found"), with the server as before 8 (the filter does not open, the forward's deletion rewrites no mailbox
+and says so). It also runs on the REAL panel of the VM (separated, with RootGate between its parts), signing in with a
+console code: `REMOTE=https://127.0.0.1:2096 VM_LOGIN="ssh ... root@192.168.1.20" DOMAIN=rehearsal.test
+FORWARD=bob@rehearsal.test` and `RULES` on alice's file there; alice must have no filters and that one forward. All OK
+on 10/11/2026, after the upgrade of the whole Sieve chain (findings 212-224) with `tools/upgrade/upgrade-panel.sh`.
 
 SieveDialogsE2EServer, SieveRulesE2EServer and HomePanelE2EServer keep the panel's secrets and the vault's old key in
 their working folder unless `-Ddaemoxcp.mail.secrets.dir` / `-Ddaemoxcp.mail.vault.key` say otherwise. Before 10/11/2026 they
@@ -2198,6 +2199,16 @@ focus fell on the body: the window below no longer heard Escape. The client conf
 inside, Escape, back on the button that opened it; "Reveal", "Go ahead?" with the focus, cancelled, the focus back
 on "Reveal", Tab kept inside, Escape; "Yes, go ahead", the password, the focus still inside, Escape. With the
 pages of 0.9.0 it fails (3 checks); the fix is in the shared panel-reboot.js.
+
+**dialog-notices-browser-test.js** — the panel's notices and its windows, on the generated pages with a simulated
+server. Until 15/12/2026 every notice went to the top of the page, above any window: three refusals on the Firewall
+page, and the "Yes" of the question after them could not be pressed; for a screen reader, an open window (aria-modal)
+hides the rest of the page, so a notice outside it was not read. Mailboxes: three red notices on the page ("Edit" while
+the server fails); the edit window over them, the notices under it and its buttons free; "Reveal", "Go ahead?" with its
+"Yes" free, the server's refusal a red notice inside the edit window before its buttons, on top, reached with Tab;
+Escape, the notice at the top of the page with the others, on top again; a notice said just before the window closes
+ends on the page; on a 375 px screen the window's buttons free. With the pages before it fails (3 checks); the fix is
+in the shared panel-reboot.js (panelNoticeBox) and common-styles.css.
 
 **layout-browser-test.js** — the frame in Chromium: the sidebar with four sections (with the Queue,
 Sending limits, Statistics and Administrators pages, which no link reached before), the entry of the
