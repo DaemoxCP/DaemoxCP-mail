@@ -19,8 +19,8 @@ import java.util.Map;
  * recursive local_unbound, the right answer.
  *
  * What is tested here:
- *  - that the three scripts installing rspamd contain the piece BEFORE starting it (rspamd reads
- *    resolv.conf at start), and that the full installations put in dig (bind-tools);
+ *  - that the full installation contains the piece BEFORE starting rspamd (rspamd reads
+ *    resolv.conf at start), and that it puts in dig (bind-tools);
  *  - the piece run in a fake folder, with sysrc, service and drill replaced by fakes that record
  *    the calls: the first time it does the setup, repeated it does not do it again, a forwarding
  *    local_unbound is made recursive again, Spamhaus refusing is a warning, and a resolver that
@@ -50,15 +50,13 @@ public class LocalResolverTest {
         OUT.println("\n== The scripts that install rspamd ==");
         Map<String, String> scripts = new LinkedHashMap<>();
         scripts.put("FullMailServerScript", new FullMailServerScript().getScriptContent());
-        scripts.put("RspamdScript", new RspamdScript().getScriptContent());
-        scripts.put("FullMailStackScript", new FullMailStackScript().getScriptContent());
         for (Map.Entry<String, String> e : scripts.entrySet()) {
             int piece = e.getValue().indexOf(LocalResolverScript.SHELL);
             int start = e.getValue().lastIndexOf("service rspamd start");
             check(e.getKey() + ": contains the piece, whole, before starting rspamd",
                     piece >= 0 && start > piece);
         }
-        for (String name : List.of("FullMailServerScript", "FullMailStackScript"))
+        for (String name : List.of("FullMailServerScript"))
             check(name + ": installs dig (dns/bind-tools)", scripts.get(name).contains("pkg install -y dns/bind-tools")
                     || scripts.get(name).contains("install_packages dns/bind-tools"));
         check("the full installation checks the resolver at the end",

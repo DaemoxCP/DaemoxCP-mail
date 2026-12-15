@@ -62,19 +62,14 @@ public class RenameDamageTest {
         same.forEach(x -> System.out.println("  same name: " + x));
         check("legacy-names.json: " + pairs + " pairs, each from an old name to a new one", pairs > 0 && same.isEmpty());
 
-        // 3. Roundcube's php.ini loads the extensions with their real name.
-        String rc = Files.readString(root.resolve("src/main/java/org/daemoxcp/mail/scripts/RoundcubeScript.java"));
-        check("Roundcube: extension=pdo_mysql.so and intl.so in php.ini",
-                rc.contains("extension=pdo_mysql.so") && rc.contains("extension=intl.so"));
-
-        // 4. the Apple profile keeps the identifier the devices know (since 30/10/2026: changing it
+        // 3. the Apple profile keeps the identifier the devices know (since 30/10/2026: changing it
         //    again would make a second profile be installed next to the first).
         String ap = Files.readString(root.resolve("src/main/java/org/daemoxcp/mail/system/AppleProfile.java"));
         check("Apple profile: PayloadIdentifier ...mail and seeds \"mail:\" and \"profile:\" unchanged",
                 ap.contains("<string>%s.mail</string>") && ap.contains("deterministic(\"mail:\"")
                         && ap.contains("deterministic(\"profile:\""));
 
-        // 5. The Italian comments of the generated texts (text blocks and literals of the Java, the
+        // 4. The Italian comments of the generated texts (text blocks and literals of the Java, the
         //    pages): an Italian word replaced by the English name a rename gave it. The pairs come
         //    from the maps in tools/renames, those whose old name is made only of lowercase letters
         //    (a word, not an identifier). Only what cannot stand in Italian is reported: a camelCase
@@ -118,7 +113,7 @@ public class RenameDamageTest {
                 + " comment lines in the generated texts: no renamed Italian word",
                 renamed.size() > 100 && examined > 2000 && damaged.isEmpty());
 
-        // 6. The same signals in the comments of the code: the comments of the Java (panel, tests,
+        // 5. The same signals in the comments of the code: the comments of the Java (panel, tests,
         //    tools), those of the .js and .py of the tests and tools, the two READMEs. Not this
         //    class: its comments quote the damaged forms on purpose.
         List<Path> code = new ArrayList<>(java);

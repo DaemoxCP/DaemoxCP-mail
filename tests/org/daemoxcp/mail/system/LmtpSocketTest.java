@@ -139,9 +139,8 @@ public class LmtpSocketTest {
                 && LmtpSocket.NEW.contains("unix_listener lmtp {\n    mode = 0600\n  }"));
         check("  last_valid_uid/gid = 5000 in both", c24.toString().contains("last_valid_uid = 5000\nlast_valid_gid = 5000")
                 && fragment.contains("last_valid_uid = 5000\nlast_valid_gid = 5000"));
-        check("the installers set Postfix's transport to the socket",
+        check("the installer sets Postfix's transport to the socket",
                 new org.daemoxcp.mail.scripts.FullMailServerScript().getScriptContent().contains("virtual_transport = lmtp:unix:private/dovecot-lmtp")
-                        && new org.daemoxcp.mail.scripts.FullMailStackScript().getScriptContent().contains("virtual_transport = lmtp:unix:private/dovecot-lmtp")
                         && !new org.daemoxcp.mail.scripts.FullMailServerScript().getScriptContent().contains("lmtp:inet:127.0.0.1:24"));
         check("withUidRange: added after the panel's two lines", LmtpSocket.withUidRange(MAIN23).contains(
                 "first_valid_uid = 5000\nfirst_valid_gid = 5000\nlast_valid_uid = 5000\nlast_valid_gid = 5000\nsendmail_path"));

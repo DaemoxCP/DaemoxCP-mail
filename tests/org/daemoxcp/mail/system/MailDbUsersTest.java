@@ -2,7 +2,6 @@ package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.scripts.DovecotConfig;
 import org.daemoxcp.mail.scripts.FullMailServerScript;
-import org.daemoxcp.mail.scripts.FullMailStackScript;
 import org.daemoxcp.mail.util.Shell;
 
 import java.nio.charset.StandardCharsets;
@@ -17,7 +16,7 @@ import java.util.regex.Pattern;
 /**
  * Postfix and Dovecot with their own MySQL users (MailDbUsers), the part without MySQL:
  *
- *  1. the connection read from the files exactly as the installers write them (both installers' Postfix maps,
+ *  1. the connection read from the files exactly as the installer writes them (its Postfix maps,
  *     Dovecot 2.3's dovecot-sql.conf and 2.4's auth-sql.conf.ext), and rewritten changing only user and password;
  *     files the panel did not write (another host, another database, another user, quotes, twice the same
  *     setting, a continuation line) are not read as the panel's;
@@ -165,12 +164,6 @@ public class MailDbUsersTest {
             MailDbUsers.Login again = MailDbUsers.postfixLogin(after);
             check(n + ": read again, the new user and password", again != null
                     && MailDbUsers.POSTFIX_USER.equals(again.user()) && POSTFIX_PW.equals(again.password()));
-        }
-        String stack = new FullMailStackScript().getScriptContent();
-        for (String n : MailDbUsers.POSTFIX_MAPS) {
-            String body = heredoc(stack, "/usr/local/etc/postfix/" + n);
-            MailDbUsers.Login l = body == null ? null : MailDbUsers.postfixLogin(body.replace("${MAILSERVER_PASS}", PANEL_PW));
-            check(n + " (stack installer, database daemoxcp_mail): read", l != null && "daemoxcp_mail".equals(l.user()) && "daemoxcp_mail".equals(l.db()));
         }
         MailDbUsers.Login d23 = MailDbUsers.dovecot23Login(dovecot23);
         check("dovecot-sql.conf (2.3): user, password, host and database read from connect", d23 != null

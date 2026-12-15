@@ -1,9 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.scripts.FullMailServerScript;
-import org.daemoxcp.mail.scripts.FullMailStackScript;
 import org.daemoxcp.mail.scripts.PostfixLevelScript;
-import org.daemoxcp.mail.scripts.PostfixScript;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,10 +17,9 @@ import java.util.regex.Pattern;
 /**
  * Postfix's compatibility level at installation (finding 251): a server just installed by the panel must not start
  * with "Postfix: the level is behind" in Diagnostics, and raising the level must not change how mail behaves.
- *  1. each of the three scripts that write main.cf (FullMailServerScript, FullMailStackScript, PostfixScript) writes
- *     the 3.6 floor, and decides in main.cf every parameter that a reviewed level above it changes (or the change does
- *     not apply: TLS-RPT off);
- *  2. each runs the level piece after main.cf and before Postfix starts;
+ *  1. the script that writes main.cf (FullMailServerScript) writes the 3.6 floor, and decides in main.cf every
+ *     parameter that a reviewed level above it changes (or the change does not apply: TLS-RPT off);
+ *  2. it runs the level piece after main.cf and before Postfix starts;
  *  3. with the real Postfix (on the VM): every default that `postconf -d` shows as depending on the level is listed in
  *     PostfixLevels at that level, and the gate of TLS-RPT is off by default;
  *  4. the piece itself, with a fake postfix and postconf: it raises to the level Postfix asks for only if reviewed and
@@ -75,10 +72,8 @@ public class PostfixLevelTest {
     public static void main(String[] args) throws Exception {
         Map<String, String> scripts = new LinkedHashMap<>();
         scripts.put("FullMailServerScript", new FullMailServerScript().getScriptContent());
-        scripts.put("FullMailStackScript", new FullMailStackScript().getScriptContent());
-        scripts.put("PostfixScript", new PostfixScript().getScriptContent());
 
-        System.out.println("== 1. What each script decides in main.cf");
+        System.out.println("== 1. What the script decides in main.cf");
         for (Map.Entry<String, String> sc : scripts.entrySet()) {
             Map<String, String> d = decided(sc.getValue());
             String base = d.getOrDefault("compatibility_level", "");

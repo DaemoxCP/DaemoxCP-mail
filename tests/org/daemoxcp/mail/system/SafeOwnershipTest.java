@@ -1,8 +1,6 @@
 package org.daemoxcp.mail.system;
 
-import org.daemoxcp.mail.scripts.DovecotScript;
 import org.daemoxcp.mail.scripts.FullMailServerScript;
-import org.daemoxcp.mail.scripts.FullMailStackScript;
 import org.daemoxcp.mail.security.SafeOwnership;
 import org.daemoxcp.mail.util.Shell;
 
@@ -85,11 +83,9 @@ public class SafeOwnershipTest {
             }
             check("names that are not a panel folder or a user name are refused", refused);
 
-            System.out.println("\n== 3. The scripts");
+            System.out.println("\n== 3. The installation script");
             String vmail = SafeOwnership.shell("/var/vmail", "vmail", "vmail");
-            for (var e : List.of(List.of("FullMailServerScript", new FullMailServerScript().getScriptContent()),
-                    List.of("FullMailStackScript", new FullMailStackScript().getScriptContent()),
-                    List.of("DovecotScript", new DovecotScript().getScriptContent()))) {
+            for (var e : List.of(List.of("FullMailServerScript", new FullMailServerScript().getScriptContent()))) {
                 String text = e.get(1);
                 check(e.get(0) + ": no \"chown -R vmail\", and /var/vmail given with SafeOwnership", !text.contains("chown -R vmail")
                         && text.contains(vmail));

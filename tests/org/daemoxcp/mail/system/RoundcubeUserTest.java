@@ -1,8 +1,6 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.scripts.FullMailServerScript;
-import org.daemoxcp.mail.scripts.FullMailStackScript;
-import org.daemoxcp.mail.scripts.RoundcubeScript;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.PrintStream;
@@ -322,8 +320,6 @@ public class RoundcubeUserTest {
         OUT.println("\n== The installation scripts are born with the roundcube pool");
         Map<String, String> scripts = new LinkedHashMap<>();
         scripts.put("FullMailServerScript", new FullMailServerScript().getScriptContent());
-        scripts.put("RoundcubeScript", new RoundcubeScript().getScriptContent());
-        scripts.put("FullMailStackScript", new FullMailStackScript().getScriptContent());
         for (Map.Entry<String, String> e : scripts.entrySet()) {
             String s = e.getValue();
             check(e.getKey() + ": it writes the roundcube pool and the placeholder", s.contains(RoundcubeUser.poolConf(null)) && s.contains(RoundcubeUser.wwwPlaceholder()));

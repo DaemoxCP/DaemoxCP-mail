@@ -1,7 +1,6 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.scripts.FullMailServerScript;
-import org.daemoxcp.mail.scripts.FullMailStackScript;
 import org.daemoxcp.mail.scripts.PostfixMaps;
 
 import java.util.List;
@@ -9,7 +8,7 @@ import java.util.List;
 /**
  * The Postfix map that makes a catch-all safe (MailboxAddressMap): every mailbox maps to itself, after the aliases.
  * Here the decisions, without Postfix: when the start adds the map, when it leaves Postfix alone, the map's text made
- * from the aliases' map, when a catch-all can be created, and that both installers write the map in the right place.
+ * from the aliases' map, when a catch-all can be created, and that the installer writes the map in the right place.
  * The real deliveries are in catch-all-browser-test.js, on the test machine.
  *
  * It runs anywhere:
@@ -73,8 +72,7 @@ public class MailboxAddressMapTest {
         check("the tables of a list", MailboxAddressMap.tables(" a, b  c,,d ").equals(List.of("a", "b", "c", "d")));
 
         System.out.println("\n== The installers ==");
-        for (Object[] s : new Object[][]{{"full installation", new FullMailServerScript().getScriptContent()},
-                {"mail stack", new FullMailStackScript().getScriptContent()}}) {
+        for (Object[] s : new Object[][]{{"full installation", new FullMailServerScript().getScriptContent()}}) {
             String script = (String) s[1];
             check(s[0] + ": virtual_alias_maps has the aliases, then the mailboxes",
                     script.contains("\nvirtual_alias_maps = " + ALIASES + ", " + OWN + "\nvirtual_transport = "));

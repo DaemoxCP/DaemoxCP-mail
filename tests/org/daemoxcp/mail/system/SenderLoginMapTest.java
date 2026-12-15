@@ -20,7 +20,7 @@ import org.daemoxcp.mail.util.Shell;
  *     lookups use the key; the restrictions: main.cf the installer's without the check, the submission ports the same
  *     with reject_authenticated_sender_login_mismatch first;
  *  3. the map file takes the aliases map's connection and only changes the query;
- *  4. both installers write the map, main.cf without the check and master.cf with it on 587 and 465, MailDbUsers keeps
+ *  4. the installer writes the map, main.cf without the check and master.cf with it on 587 and 465, MailDbUsers keeps
  *     the file with Postfix's MySQL user and runs its query, and the panel's start runs the repair after MailDbUsers
  *     and MailboxAddressMap;
  *  5. with -De2e.vm=yes, as root on the VM: Postfix has the settings above, postmap answers a mailbox with itself, and
@@ -104,11 +104,6 @@ public class SenderLoginMapTest {
         check("master.cf: the check on 587 and on 465", sub > 0 && smtps > sub && pickup > smtps
                 && installer.indexOf(line, sub) > sub && installer.indexOf(line, sub) < smtps
                 && installer.indexOf(line, smtps) > smtps && installer.indexOf(line, smtps) < pickup);
-        String stack = new org.daemoxcp.mail.scripts.FullMailStackScript().getScriptContent();
-        // In that installer the line comes out as «name =value»: a text block drops the space before the closing quotes.
-        check("the other installer: the same in main.cf and on 587 and 465", java.util.regex.Pattern.compile(
-                        "\nsmtpd_sender_restrictions = ?" + java.util.regex.Pattern.quote(panel) + "\n").matcher(stack).find()
-                && stack.split(java.util.regex.Pattern.quote(line), -1).length == 3);
         int file = installer.indexOf("cat > /usr/local/etc/postfix/" + SenderLoginMap.FILE + " << MYSQL_SENDER_LOGIN\n");
         check("the map, with the same connection lines as the others", file > 0
                 && installer.startsWith("user = $MYSQL_USER\npassword = $MYSQL_PASSWORD\nhosts = 127.0.0.1\ndbname = $MYSQL_DATABASE\nquery = " + q + "\nMYSQL_SENDER_LOGIN\n",
