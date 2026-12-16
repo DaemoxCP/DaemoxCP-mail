@@ -68,6 +68,7 @@ public class Fail2banClientTest {
             Fail2banClient.command = new String[] {Fail2banClient.PATH};
             Fail2banClient.retries = 6;
             Fail2banClient.firstWaitMillis = 50;
+            Fail2banClient.sleeper = Thread::sleep;
             Shell.run(LIMIT, "rm", "-rf", base.toString());
         }
         everyJailAtOnce();
@@ -140,12 +141,30 @@ public class Fail2banClientTest {
         Fail2banClient.command = new String[] {Fail2banClient.PATH, "-s", stale.toString()};
         Fail2banClient.retries = 3;
         Fail2banClient.firstWaitMillis = 100;
-        long t0 = System.nanoTime();
-        Shell.Result r = Fail2banClient.run(LIMIT, "ping");
-        long ms = (System.nanoTime() - t0) / 1_000_000;
+        // The waits asked, recorded instead of made: the time of fail2ban-client's own start would hide them
+        List<Long> waits = new ArrayList<>();
+        Fail2banClient.sleeper = waits::add;
+        Shell.Result r;
+        try {
+            r = Fail2banClient.run(LIMIT, "ping");
+        } finally {
+            Fail2banClient.sleeper = Thread::sleep;
+        }
         check("refused: exit 255, \"Connection refused\" (" + r.exitCode() + ")",
                 r.exitCode() == 255 && Fail2banClient.refused(r.output()));
-        check("tried again 3 times, after 100, 200 and 400 ms at least (" + ms + " ms)", ms >= 700);
+        check("tried again 3 times: 3 waits " + waits, waits.size() == 3);
+        boolean doubling = waits.size() == 3;
+        for (int i = 0; doubling && i < 3; i++) {
+            long b = 100L << i;
+            doubling = waits.get(i) >= b && waits.get(i) <= 2 * b;
+        }
+        check("  each twice the one before (100, 200, 400 ms), with a random part up to as much again", doubling);
+        check("  the random part there: not every wait exactly its base",
+                waits.size() == 3 && !(waits.get(0) == 100 && waits.get(1) == 200 && waits.get(2) == 400));
+        long t0 = System.nanoTime();
+        Fail2banClient.run(LIMIT, "ping");
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        check("  the waits made for real: 700 ms at least (" + ms + " ms)", ms >= 700);
         String message = "";
         try {
             Fail2banClient.answer(LIMIT, "ping");

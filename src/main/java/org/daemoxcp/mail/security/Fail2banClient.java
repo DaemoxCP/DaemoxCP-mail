@@ -32,6 +32,12 @@ public final class Fail2banClient {
     static int retries = 6;
     static long firstWaitMillis = 50;
 
+    /** How a wait is made: tests record the waits asked instead of making them. */
+    interface Sleeper {
+        void sleep(long millis) throws InterruptedException;
+    }
+    static Sleeper sleeper = Thread::sleep;
+
     /** fail2ban-client's own error line when the connection is refused: "[Errno 61] Connection refused". */
     private static final Pattern REFUSED = Pattern.compile("\\[Errno \\d+\\] Connection refused");
 
@@ -60,7 +66,7 @@ public final class Fail2banClient {
             Shell.Result r = Shell.run(limit, argv);
             if (r.success() || r.timedOut() || !refused(r.output()) || attempt >= retries) return r;
             try {
-                Thread.sleep(wait + ThreadLocalRandom.current().nextLong(wait + 1));
+                sleeper.sleep(wait + ThreadLocalRandom.current().nextLong(wait + 1));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return r;
