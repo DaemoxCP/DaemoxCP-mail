@@ -11,6 +11,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.Shell;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -47,12 +48,23 @@ public final class PackageMaintenance {
 
     // ===================== guided maintenance plan =====================
 
-    /** The grep options for the dovecot.conf signature, the current one and the previous ones: " -e 'signature' ...". */
-    static String dovecotSignatureOptions() {
-        StringBuilder b = new StringBuilder();
-        for (String f : PanelMarker.forms("dovecotSignature", org.daemoxcp.mail.scripts.DovecotConfig.SIGNATURE))
-            b.append(" -e '").append(f).append('\'');
-        return b.toString();
+    /**
+     * The grep arguments for the dovecot.conf signature, the current one and the previous ones: "-e", signature, ...
+     * They reach grep as arguments of their own, after the script's "$@" (SHELL-VALUES.md).
+     */
+    static java.util.List<String> dovecotSignatureArgs() {
+        java.util.List<String> a = new ArrayList<>();
+        for (String f : PanelMarker.forms("dovecotSignature", org.daemoxcp.mail.scripts.DovecotConfig.SIGNATURE)) {
+            a.add("-e");
+            a.add(f);
+        }
+        return a;
+    }
+
+    /** The dovecot.conf at {@code file} has the panel's signature, today's or an earlier one: the panel wrote it. */
+    static boolean dovecotConfByPanel(String file) {
+        return UpdateManager.ok("f=$1; shift; grep -qF \"$@\" \"$f\" 2>/dev/null", 15,
+                Shell.values(file, dovecotSignatureArgs()));
     }
 
     /**
@@ -253,8 +265,7 @@ public final class PackageMaintenance {
         // --- Final step: Dovecot configuration from the single source ---
         // The state is derived from the live file: the header is written only by the new generator.
         // The previous one too: a server that has not yet changed signature is already regenerated.
-        boolean regenerated = UpdateManager.ok("grep -qF" + dovecotSignatureOptions() + " "
-                + UpdateManager.DOVECOT_DIR + "/dovecot.conf 2>/dev/null", 15);
+        boolean regenerated = dovecotConfByPanel(UpdateManager.DOVECOT_DIR + "/dovecot.conf");
         boolean sieveActive = UpdateManager.ok("grep -qE '^protocols.*sieve' " + UpdateManager.DOVECOT_DIR + "/dovecot.conf 2>/dev/null", 15);
         steps.put(repeatable(step("phase-dovecot", "phase", I18n.tr("server.um.maintenancePlan.30"),
                 regenerated ? "done" : "todo",

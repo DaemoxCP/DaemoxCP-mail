@@ -86,7 +86,7 @@ public final class Dovecot24Move {
     /** The certificate file Dovecot presents (ssl_server_cert_file in 2.4, ssl_cert in 2.3), or null. */
     private static Path dovecotCertificatePath() {
         for (String key : new String[]{"ssl_server_cert_file", "ssl_cert"}) {
-            String v = UpdateManager.sh("doveconf -h " + key + " 2>/dev/null", 20).trim();
+            String v = UpdateManager.sh("doveconf -h \"$1\" 2>/dev/null", 20, key).trim();
             if (v.startsWith("<")) v = v.substring(1).trim();
             if (v.matches("/[A-Za-z0-9._/-]{1,255}") && Files.isRegularFile(Paths.get(v))) return Paths.get(v);
         }
@@ -132,7 +132,7 @@ public final class Dovecot24Move {
         Path auth = postfixAuthSocket();
         if (auth != null) res.put(I18n.tr("server.um.dv24move.tAuth"), MailProbes.authSocket(auth, 10_000));
         if (mailbox != null) {
-            String du = UpdateManager.sh("doveadm user '" + mailbox + "' 2>&1 | head -5", 60);
+            String du = UpdateManager.sh("doveadm user \"$1\" 2>&1 | head -5", 60, mailbox);
             res.put("doveadm user " + mailbox, du.contains("uid") && du.contains("home") ? null : firstLineOf(du));
             String transport = UpdateManager.sh("postconf -h virtual_transport 2>/dev/null", 20);
             String[] lmtp = UpdateManager.lmtpTarget(transport);
@@ -224,7 +224,7 @@ public final class Dovecot24Move {
         // 2.4 in the catalog: the quarterly branch does not have it yet.
         java.util.List<String> offered = new ArrayList<>(), missing = new ArrayList<>();
         for (String n : install) {
-            String v = UpdateManager.sh("pkg rquery -U %v " + n + " 2>/dev/null", 30).trim();
+            String v = UpdateManager.sh("pkg rquery -U %v \"$1\" 2>/dev/null", 30, n).trim();
             if (v.isEmpty()) missing.add(n); else offered.add(n + " " + v);
         }
         if (!missing.isEmpty()) {
@@ -235,7 +235,7 @@ public final class Dovecot24Move {
                 I18n.tr("server.um.dv24move.offered", Map.of("list", String.join(", ", offered))));
 
         // The configuration is rewritten from scratch: one written by hand would be lost.
-        boolean ours = UpdateManager.ok("grep -qF" + PackageMaintenance.dovecotSignatureOptions() + " " + UpdateManager.DOVECOT_DIR + "/dovecot.conf", 15);
+        boolean ours = PackageMaintenance.dovecotConfByPanel(UpdateManager.DOVECOT_DIR + "/dovecot.conf");
         if (!ours) block = true;
         UpdateManager.addCheck(checks, "config", I18n.tr("server.um.dv24move.cConfig"), ours ? "ok" : "block",
                 I18n.tr(ours ? "server.um.dv24move.configOurs" : "server.um.dv24move.configNotOurs"));
@@ -243,7 +243,7 @@ public final class Dovecot24Move {
         // Who else uses the 2.3 packages: the move removes them with -f, and they would be left without them.
         java.util.List<String> users = new ArrayList<>();
         for (String n : remove)
-            for (String d : UpdateManager.sh("pkg query %rn " + n + " 2>/dev/null", 20).split("\n"))
+            for (String d : UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 20, n).split("\n"))
                 if (!d.isBlank() && !remove.contains(d.trim()) && !users.contains(d.trim())) users.add(d.trim());
         if (!users.isEmpty()) block = true;
         UpdateManager.addCheck(checks, "dependents", I18n.tr("server.um.dv24move.cDependents"), users.isEmpty() ? "ok" : "block",
@@ -296,7 +296,7 @@ public final class Dovecot24Move {
     private static JSONObject dovecot24Plan(java.util.List<String> remove, java.util.List<String> install) {
         Set<String> locked = UpdateManager.lockedNames();
         StringBuilder deps = new StringBuilder();
-        for (String n : install) deps.append(UpdateManager.sh("pkg rquery -U '%dn %dv' " + n + " 2>/dev/null", 30)).append('\n');
+        for (String n : install) deps.append(UpdateManager.sh("pkg rquery -U '%dn %dv' \"$1\" 2>/dev/null", 30, n)).append('\n');
         java.util.List<String> asTheyAre = dependenciesAsTheyAre(deps.toString(), locked, UpgradeOutcome.versionsOnly(PackagePlan.installed()));
         return SignedPlans.judged(PackagePlan.planRemoveThenInstall(remove, install, asTheyAre, locked, GuidedUpdate::reasonNotToUnlock));
     }
@@ -431,16 +431,15 @@ public final class Dovecot24Move {
             String ts = UpdateManager.sh("date '+%Y%m%d-%H%M%S'", 15);
             if (!ts.matches("[0-9]{8}-[0-9]{6}")) throw new IllegalStateException("invalid date for the copy");
             backupDir = DOVECOT24_BACKUP + "/" + ts;
-            if (!UpdateManager.ok("mkdir -p -m 700 " + DOVECOT24_BACKUP + " && chmod 700 " + DOVECOT24_BACKUP + " && mkdir -m 700 " + backupDir
-                    + " && mkdir -m 700 " + backupDir + "/pkg", 30))
+            if (!UpdateManager.ok("mkdir -p -m 700 \"$1\" && chmod 700 \"$1\" && mkdir -m 700 \"$2\" && mkdir -m 700 \"$2\"/pkg", 30, DOVECOT24_BACKUP, backupDir))
                 throw new IllegalStateException("cannot create " + backupDir);
-            if (!UpdateManager.ok("cp -Rp " + UpdateManager.DOVECOT_DIR + " " + backupDir + "/etc", 120) || !UpdateManager.ok("test -f " + backupDir + "/etc/dovecot.conf", 15))
+            if (!UpdateManager.ok("cp -Rp \"$1\" \"$2\"/etc", 120, UpdateManager.DOVECOT_DIR, backupDir) || !UpdateManager.ok("test -f \"$1\"/etc/dovecot.conf", 15, backupDir))
                 throw new IllegalStateException("the copy of " + UpdateManager.DOVECOT_DIR + " did not succeed");
             for (String n : remove) {
-                String nv = UpdateManager.sh("pkg query %n-%v " + n + " 2>/dev/null", 20).trim();
+                String nv = UpdateManager.sh("pkg query %n-%v \"$1\" 2>/dev/null", 20, n).trim();
                 String file = backupDir + "/pkg/" + nv + ".pkg";
                 if (!nv.matches("[A-Za-z0-9._+-]{1,120}") || UpdateManager.runLogged(job, "pkg create -o " + backupDir + "/pkg " + n + " 2>&1", 300) != 0
-                        || !UpdateManager.ok("test -s " + file, 15))
+                        || !UpdateManager.ok("test -s \"$1\"", 15, file))
                     throw new IllegalStateException("pkg create " + n + " did not produce " + file);
                 pkgFiles.add(file);
             }
@@ -473,7 +472,7 @@ public final class Dovecot24Move {
             outcome = SignedPlans.checkPlanOutcome(job, watch, plan, "Dovecot 2.4 move", true);
             if (delCode != 0) throw new IllegalStateException("pkg delete exited with code " + delCode);
             for (String n : install)
-                if (insCode != 0 || !UpdateManager.ok("pkg info -e " + n, 20)) throw org.daemoxcp.mail.util.ShownException.of("server.um.dv24move.notInstalled", Map.of("n", n));
+                if (insCode != 0 || !UpdateManager.ok("pkg info -e \"$1\"", 20, n)) throw org.daemoxcp.mail.util.ShownException.of("server.um.dv24move.notInstalled", Map.of("n", n));
             if (outcome.mapsProblem() != null) throw org.daemoxcp.mail.util.ShownException.translated(outcome.mapsProblem());
 
             job.advance(5, TOT);
@@ -527,7 +526,7 @@ public final class Dovecot24Move {
             if (forTest != null) problems.addAll(forTest.get());
             if (!problems.isEmpty()) throw new IllegalStateException(String.join(" ", problems));
             // The database password in a file nobody reads any more: the copy of the move is enough to go back.
-            UpdateManager.ok("rm -f " + UpdateManager.DOVECOT_DIR + "/dovecot-sql.conf.pre-2.4", 15);
+            UpdateManager.ok("rm -f \"$1\"/dovecot-sql.conf.pre-2.4", 15, UpdateManager.DOVECOT_DIR);
             UpdateManager.ok("postqueue -f", 60);
             job.write("    " + I18n.tr("server.um.dv24move.queueFlushed"));
 
@@ -535,7 +534,7 @@ public final class Dovecot24Move {
             job.write("");
             job.write("[8/" + TOT + "] " + I18n.tr("server.um.dv24move.s8"));
             boolean fallen = UpdateManager.fallenServices(job, servicesBefore);
-            String version = UpdateManager.sh("pkg query %v " + install.get(0) + " 2>/dev/null", 20).trim();
+            String version = UpdateManager.sh("pkg query %v \"$1\" 2>/dev/null", 20, install.get(0)).trim();
             if (fallen) {
                 job.status = "error";
                 job.errorMessage = I18n.tr("server.um.dv24move.fallen", Map.of("dir", backupDir));
@@ -605,7 +604,7 @@ public final class Dovecot24Move {
         try {
             UpdateManager.ok("service dovecot stop", 60);
             java.util.List<String> present = new ArrayList<>();
-            for (String n : install) if (UpdateManager.ok("pkg info -e " + n, 15)) present.add(n);
+            for (String n : install) if (UpdateManager.ok("pkg info -e \"$1\"", 15, n)) present.add(n);
             if (!present.isEmpty() && UpdateManager.runLogged(job, "pkg delete -f -y " + String.join(" ", present) + " 2>&1", 300) != 0)
                 return false;
             // The dependencies the plan installed for 2.4 and that nobody uses any more.
@@ -613,13 +612,12 @@ public final class Dovecot24Move {
             for (int i = 0; changes != null && i < changes.length(); i++) {
                 JSONObject c = changes.getJSONObject(i);
                 String n = c.optString("name");
-                if (!"install".equals(c.optString("type")) || install.contains(n) || !UpdateManager.isValidName(n) || !UpdateManager.ok("pkg info -e " + n, 15)) continue;
-                if (UpdateManager.sh("pkg query %rn " + n + " 2>/dev/null", 20).isBlank()) UpdateManager.runLogged(job, "pkg delete -y " + n + " 2>&1", 300);
+                if (!"install".equals(c.optString("type")) || install.contains(n) || !UpdateManager.isValidName(n) || !UpdateManager.ok("pkg info -e \"$1\"", 15, n)) continue;
+                if (UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 20, n).isBlank()) UpdateManager.runLogged(job, "pkg delete -y " + n + " 2>&1", 300);
             }
             for (String f : pkgFiles)
                 if (UpdateManager.runLogged(job, "pkg add " + f + " 2>&1", 300) != 0) return false;
-            if (!UpdateManager.ok("rm -rf " + backupDir + "/etc-2.4-refused && mv " + UpdateManager.DOVECOT_DIR + " " + backupDir + "/etc-2.4-refused && cp -Rp "
-                    + backupDir + "/etc " + UpdateManager.DOVECOT_DIR, 120)) return false;
+            if (!UpdateManager.ok("rm -rf \"$1\"/etc-2.4-refused && mv \"$2\" \"$1\"/etc-2.4-refused && cp -Rp \"$1\"/etc \"$2\"", 120, backupDir, UpdateManager.DOVECOT_DIR)) return false;
             job.write("    " + I18n.tr("server.um.dv24move.configBack"));
             if (!startDovecot(job)) return false;
             // The panel's rules compiled again by 2.3, if 2.4 had already recompiled them (finding 241).
