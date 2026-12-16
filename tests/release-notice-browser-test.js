@@ -355,12 +355,17 @@ const NEWER = { version: '1.1.0', tag: 'v1.1.0', url: 'https://github.com/Daemox
             const fresh = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-GB' });
             const p = await fresh.newPage();
             // An administrator with a passkey is sent to /home by the server (AuthHandlers): the answer of the real
-            // sign-in, with that redirect, when this machine's administrator has none.
-            if (homeFirst) await p.route('**/api/login', async route => {
-                const real = await route.fetch();
-                const body = await real.json().catch(() => ({}));
-                if (body.redirect) body.redirect = '/home';
-                await route.fulfill({ response: real, body: JSON.stringify(body) });
+            // sign-in, with that redirect, when this machine's administrator has none (changed in the page only).
+            if (homeFirst) await p.addInitScript(() => {
+                const send = window.fetch;
+                window.fetch = async function (input, init) {
+                    const res = await send.call(this, input, init);
+                    if (!String(input).endsWith('/api/login')) return res;
+                    const body = await res.clone().json().catch(() => null);
+                    if (!body || !body.redirect) return res;
+                    body.redirect = '/home';
+                    return new Response(JSON.stringify(body), { status: res.status, headers: res.headers });
+                };
             });
             await p.goto(BASE + '/index' + (then ? '?then=' + then : ''));
             await p.click('#linkConsole');
