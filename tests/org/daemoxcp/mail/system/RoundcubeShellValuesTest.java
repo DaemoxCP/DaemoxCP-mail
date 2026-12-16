@@ -28,8 +28,9 @@ import org.json.JSONObject;
  * addresses (not asked for: root does not fetch whatever address the page names), then links that hold a command. Only testCssAsset is used, so the test runs the same on the sources before: there the link's
  * command runs.
  *
- * <p>The webmail's database user, database and host go into mysqldump's command text. The real copy (rcDump) checked them,
- * the test copy of the Roundcube update's preflight (testCopy) did not: both ask RoundcubeUpdate.dsnRefusal now.
+ * <p>The webmail's database user, database and host went into mysqldump's command text. The real copy (rcDump) checked
+ * them, the test copy of the Roundcube update's preflight (testCopy) did not: both ask RoundcubeUpdate.dsnRefusal now,
+ * and since 16/12/2026 the names reach mysqldump as arguments of their own (RoundcubeCopyTest).
  *
  * <p>On the VM (curl, keytool):
  *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.RoundcubeShellValuesTest

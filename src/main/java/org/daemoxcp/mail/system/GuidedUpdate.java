@@ -2,7 +2,6 @@ package org.daemoxcp.mail.system;
 
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -516,9 +515,8 @@ public final class GuidedUpdate {
                 // The service is asked whether it accepts its own configuration BEFORE
                 // restarting it: if it does not, restarting it would just shut it down. Better
                 // to leave it up with the old one and say so.
-                String test = ServiceChecks.testConfigOf(s);
-                if (test != null) {
-                    Shell.Result pr = Shell.runShell(Duration.ofSeconds(60), test + " 2>&1");
+                Shell.Result pr = ServiceChecks.configTest(s);
+                if (pr != null) {
                     if (!pr.success()) {
                         job.write(I18n.tr("server.um.runGuidedUpdate.22", java.util.Map.of("s", String.valueOf(s))));
                         for (String l : pr.outputTrim().split("\n")) if (!l.trim().isEmpty()) job.write("      " + l);
@@ -544,11 +542,11 @@ public final class GuidedUpdate {
                 if (!active) servicesProblem = true;
 
                 // Did it find its data again, or did it start back up empty?
-                String[] after = ServiceChecks.testAfterOf(s);
-                if (after != null && active) {
-                    String out = UpdateManager.sh(after[1], 30).trim();
+                String dataLabel = ServiceChecks.dataLabel(s);
+                if (dataLabel != null && active) {
+                    String out = ServiceChecks.dataCount(s);
                     long n = UpdateManager.number(out);
-                    job.write("      " + I18n.tr(after[2]) + ": " + (out.isEmpty() ? I18n.tr("server.um.runGuidedUpdate.27") : String.valueOf(n)));
+                    job.write("      " + I18n.tr(dataLabel) + ": " + (out.isEmpty() ? I18n.tr("server.um.runGuidedUpdate.27") : String.valueOf(n)));
                     if (n == 0) {
                         job.write(I18n.tr("server.um.runGuidedUpdate.28"));
                         job.write(I18n.tr("server.um.runGuidedUpdate.29"));

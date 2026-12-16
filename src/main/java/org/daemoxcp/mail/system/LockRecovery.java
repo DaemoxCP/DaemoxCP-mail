@@ -133,18 +133,17 @@ public final class LockRecovery {
             return e.matches("[0-9]+") ? now() - Long.parseLong(e) : -1;
         }
         @Override public Shell.Result configTest(String service) {
-            String test = ServiceChecks.testConfigOf(service);
-            return test == null ? null : Shell.runShell(Duration.ofSeconds(60), test + " 2>&1");
+            return ServiceChecks.configTest(service);
         }
         @Override public boolean restart(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service " + service + " restart", 120); }
         @Override public boolean start(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service " + service + " start", 120); }
         @Override public boolean running(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service " + service + " status", 20); }
         @Override public String dataCheck(String service) {
-            String[] after = ServiceChecks.testAfterOf(service);
-            if (after == null) return null;
-            String out = UpdateManager.sh(after[1], 30).trim();
+            String label = ServiceChecks.dataLabel(service);
+            if (label == null) return null;
+            String out = ServiceChecks.dataCount(service);
             return UpdateManager.number(out) > 0 ? "" : I18n.tr("server.recovery.complete.dataEmpty", java.util.Map.of("s", service,
-                    "what", I18n.tr(after[2])));
+                    "what", I18n.tr(label)));
         }
         @Override public java.util.List<String> checksumFailures(java.util.Collection<String> pkgs) {
             java.util.List<String> names = new ArrayList<>();

@@ -80,7 +80,8 @@ public class CommandTimeLimitTest {
         {"MailLogStats.java", "\"/usr/bin/bzcat\"", "bzcat of a rotated log, skipping the bytes already read"},
         {"DovecotPrivilegedGroup.java", "DOVEADM, \"exec\", \"imap\"", "a real imap session, looked at while it runs"},
         {"ReportDelivery.java", "sendmail, \"-t\"", "the message goes to sendmail's standard input"},
-        {"RoundcubeUpdate.java", "mysqldump", "mysqldump with the password in its environment, not on the command line"},
+        {"RoundcubeUpdate.java", "new ProcessBuilder(cmd)", "mysqldump with the password in its environment, not on the"
+                + " command line, and its files, options and connection as arguments of their own"},
         {"ReinstallJob.java", "new ProcessBuilder(cmd).directory(", "daemon(8) detaches the reinstallation, which"
                 + " outlives the panel"},
         {"AppleProfile.java", "new ProcessBuilder(cmd).redirectError(", "openssl cms, bytes in and out: a signed profile"
