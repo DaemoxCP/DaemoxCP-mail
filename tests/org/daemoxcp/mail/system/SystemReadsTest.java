@@ -12,8 +12,9 @@ import org.json.JSONObject;
  * scheduled restart.
  *
  *  1. Defaults consistency: what is installed of each component is what pkg says, read here on its own.
- *  2. A boot environment by its exact name: the active one is there, its name with one more letter or a dot in place
- *     of a letter is not (the old search was a pattern, and a dot matched any letter).
+ *  2. A boot environment by its exact name: the active one is there, its name with one more letter, with a dot in
+ *     place of a letter, or with a new line and another name is not (the old searches were patterns: a dot matched
+ *     any letter, and grep reads a new line as a second pattern).
  *  3. The panel starts at boot (rc.d script and rcvar), and the Java it runs on is an installed package.
  *  4. The restart: the preview finds shutdown and daemon and lists the running services; then a restart is really
  *     scheduled 60 minutes ahead, with its message whole as one argument, and cancelled at once. If the cancel fails,
@@ -80,7 +81,9 @@ public class SystemReadsTest {
         check("  with one more letter it is not", !BootEnvironments.exists(active + "x"));
         check("  with a dot in place of its last letter it is not",
                 active.length() > 1 && !BootEnvironments.exists(active.substring(0, active.length() - 1) + "."));
-        check("  nor two names on one line", !BootEnvironments.exists(active + "\n" + active));
+        check("  nor two names in one value (grep read a new line as two patterns)",
+                !BootEnvironments.exists(active + "\n" + active) && !BootEnvironments.exists("x\n" + active));
+        check("  nor an empty name", !BootEnvironments.exists("") && !BootEnvironments.exists(null));
 
         System.out.println("\n== 3. The panel at boot, and its Java ==");
         JSONObject boot = PanelBootStart.autoStart();
