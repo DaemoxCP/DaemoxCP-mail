@@ -18,6 +18,7 @@ import java.util.logging.Logger;
  *   3. Adds the jail [daemoxcp-mail-auth] to /usr/local/etc/fail2ban/jail.local
  *      (only if it does not exist already -- it does not overwrite customizations)
  *   4. Adds log rotation in /usr/local/etc/newsyslog.conf.d/
+ *   4b. Brings the panel's Postfix filter of an older set-up up to date (port 465, every mechanism)
  *   5. Puts every jail on the polling backend (BACKEND_FILE; the jail above loses the "auto" the panel gave it
  *      until 16/12/2026, and takes polling from there)
  *   6. Reload Fail2ban
@@ -63,13 +64,16 @@ public final class Fail2banAutoSetup {
             boolean installed = Files.isDirectory(Paths.get(FILTER_DIR)); // without fail2ban nothing to set
             boolean backendChanged = installed && writeBackendFile(Paths.get(BACKEND_FILE));
             boolean authJailChanged = installed && dropOldAutoBackend(Paths.get(JAIL_LOCAL));
+            // 4b'. The Postfix filter of an older set-up: port 465 and every mechanism counted (Fail2banJailSetup)
+            boolean postfixChanged = installed && Fail2banJailSetup.refreshPostfixFilter(
+                    Paths.get(FILTER_DIR, Fail2banJailSetup.POSTFIX_FILTER_NAME));
             // 4c. A banned address's open connections closed too, to its jail's ports (Fail2banOpenConnections)
             boolean banChanged = Fail2banOpenConnections.ensureQuietly();
             // 5. Permaban setup (file + pf anchor)
             ensurePermanentBanSetup();
             // 6. Reload Fail2ban if we changed something. A reload is enough for a new backend: fail2ban stops
             //    each jail whose backend changed and starts it again with the new one (measured on 16/12/2026).
-            if (filterChanged || jailChanged || backendChanged || authJailChanged || banChanged) {
+            if (filterChanged || jailChanged || backendChanged || authJailChanged || postfixChanged || banChanged) {
                 reloadFail2ban();
             }
             // 7. The jails of the mail services, if missing

@@ -120,7 +120,7 @@ chmod 640 /var/log/php_errors.log
 mkdir -p /usr/local/etc/newsyslog.conf.d
 cat > /usr/local/etc/newsyslog.conf.d/php-errors.conf << 'PHPLOGEOF'
 # PHP's error log (written by the DaemoxCP Mail installation)
-/var/log/php_errors.log    roundcube:roundcube    640    7    1024    *    JC
+/var/log/php_errors.log    roundcube:roundcube    640    7    1024    *    BCJN
 PHPLOGEOF
 
 echo "${GREEN}  php.ini written${NC}"

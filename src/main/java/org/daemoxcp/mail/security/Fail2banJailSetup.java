@@ -352,15 +352,35 @@ public final class Fail2banJailSetup {
             """);
     }
 
-    /**
-     * Create custom filter files for mail services
-     */
-    private void createCustomFilters() throws Exception {
-        Files.createDirectories(Paths.get(FILTER_D));
+    /** The Postfix filter's file name, in fail2ban's filter.d. */
+    static final String POSTFIX_FILTER_NAME = "postfix-sasl.conf";
 
-        // Postfix SASL filter (postfix-sasl.conf)
-        String postfixFilter = """
+    /**
+     * The Postfix filter: one line for every smtpd of Postfix, whatever its syslog name, and every mechanism.
+     *
+     * <p>Until 16/12/2026 it named postfix/smtpd and postfix/submission/smtpd only, so a password guessed again and
+     * again on port 465 (postfix/smtps/smtpd, master.cf's syslog_name) was never counted; and it took the mechanism
+     * as {@code \w+}, so CRAM-MD5 and DIGEST-MD5, with their hyphen, were never counted either. Worse, its {@code .*}
+     * before the address took the LAST address in brackets on the line, and Postfix logs the user name as it was
+     * typed: a name like "x [198.51.100.7]: SASL LOGIN authentication failed" had the failure counted against
+     * 198.51.100.7, so anyone could get any address banned. Now the address is the first one in brackets after
+     * "warning:", Postfix's client (a host name cannot hold a bracket). All measured on the VM with fail2ban-regex. A
+     * mechanism the server does not offer (NTLM, "Invalid authentication mechanism") counts as the others: a client
+     * asking for it cannot sign in anyway.
+     */
+    static final String POSTFIX_FILTER = """
             # DaemoxCP Mail - Postfix SASL filter
+            # Every smtpd of Postfix (postfix/smtpd on 25, postfix/submission on 587, postfix/smtps on 465), and every
+            # mechanism, with a hyphen too (CRAM-MD5) or one the server does not offer (NTLM). The address is the first
+            # one in brackets: the user name comes later on the line, as it was typed, and may hold one too.
+            [Definition]
+            failregex = ^.*postfix(?:/[\\w.-]+)?/smtpd\\[\\d+\\]: warning: [^\\[\\]]*\\[<HOST>\\]: SASL \\S+ authentication failed.*$
+
+            ignoreregex =
+            """;
+
+    /** What every earlier version of the filter held after its first line: the header changed with the name, not this. */
+    static final String POSTFIX_FILTER_BEFORE = """
             [Definition]
             failregex = ^.*postfix/smtpd\\[\\d+\\]: warning: .*\\[<HOST>\\]: SASL \\w+ authentication failed.*$
                         ^.*postfix/smtpd\\[\\d+\\]: warning: unknown\\[<HOST>\\]: SASL \\w+ authentication failed.*$
@@ -368,7 +388,41 @@ public final class Fail2banJailSetup {
 
             ignoreregex =
             """;
-        Files.writeString(Paths.get(FILTER_D, "postfix-sasl.conf"), postfixFilter);
+
+    /**
+     * At startup: the Postfix filter of a server set up before 16/12/2026 rewritten as {@link #POSTFIX_FILTER}, with
+     * its rights. Only a filter that is still the panel's (its first line aside, what every earlier version wrote): one
+     * an administrator changed is left as it is. Returns whether the file changed (fail2ban must reload it).
+     */
+    static boolean refreshPostfixFilter(Path file) {
+        try {
+            if (!Files.isRegularFile(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return false;
+            String now = Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
+            if (now.equals(POSTFIX_FILTER)) return false;
+            int end = now.indexOf('\n');
+            String body = now.startsWith("#") && end >= 0 ? now.substring(end + 1) : now;
+            if (!body.equals(POSTFIX_FILTER_BEFORE)) {
+                LOGGER.info("[Fail2banJailSetup] " + file + " is not the panel's filter as it wrote it: left as it is");
+                return false;
+            }
+            org.daemoxcp.mail.system.PanelMarker.replaceKeeping(file, POSTFIX_FILTER);
+            LOGGER.info("[Fail2banJailSetup] DONE: " + file + " counts every smtpd of Postfix now, port 465 too, and"
+                    + " every mechanism (CRAM-MD5 too)");
+            return true;
+        } catch (java.io.IOException e) {
+            LOGGER.warning("[Fail2banJailSetup] Cannot bring " + file + " up to date: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Create custom filter files for mail services
+     */
+    private void createCustomFilters() throws Exception {
+        Files.createDirectories(Paths.get(FILTER_D));
+
+        // Postfix SASL filter (postfix-sasl.conf)
+        Files.writeString(Paths.get(FILTER_D, POSTFIX_FILTER_NAME), POSTFIX_FILTER);
 
         // Rspamd filter
         String rspamdFilter = """
@@ -401,7 +455,7 @@ public final class Fail2banJailSetup {
 
         // Readable by all, as the package's filters: the three written here (until 16/12/2026 "chmod 644 *.conf" through a
         // shell, every filter of the folder)
-        for (String name : new String[] {"postfix-sasl.conf", "rspamd.conf", "roundcube-auth.conf"})
+        for (String name : new String[] {POSTFIX_FILTER_NAME, "rspamd.conf", "roundcube-auth.conf"})
             Files.setPosixFilePermissions(Paths.get(FILTER_D, name),
                     java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
     }

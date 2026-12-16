@@ -358,6 +358,9 @@ public class RoundcubeUserTest {
             check("roundcube's PHP error log", owner(b.phpErrors).equals("roundcube:roundcube rw-r-----"));
             check("the SSO key only root's", owner(b.ssoKey).equals("root:wheel rw-------"));
             check("PHP errors rotation: roundcube:roundcube", Files.readString(b.newsyslog.resolve("php-errors.conf")).contains(" roundcube:roundcube "));
+            check("  and the flags BCJN: no SIGHUP to syslogd, no line of newsyslog's in PHP's log",
+                    Files.readString(b.newsyslog.resolve("php-errors.conf"))
+                            .contains(" roundcube:roundcube    640    7    1024    *    BCJN\n"));
             check("Roundcube's rotation rewritten with the right owner", Files.readString(b.newsyslog.resolve("roundcube.conf"))
                     .contains(b.rc + "/logs/errors.log    roundcube:roundcube"));
             check("the old copies in the backup folder", Files.isDirectory(b.backup));
@@ -427,6 +430,38 @@ public class RoundcubeUserTest {
             Shell.run("chflags", "noschg", s.phpErrors.toString());
             check("every file as it was", before.equals(photo(s.root)));
         } finally { s.clean(); }
+
+        OUT.println("\n== The PHP log's rotation of a server migrated before 16/12/2026");
+        {
+            Bench rb = new Bench();
+            try {
+                Path conf = rb.newsyslog.resolve("php-errors.conf");
+                String head = "# PHP's error log (written by the DaemoxCP Mail installation)\n";
+                String line = rb.phpErrors + "    roundcube:roundcube    640    7    1024    *    ";
+                Files.writeString(conf, head + line + "JC\n");
+                for (RoundcubeUser.FileEdit e : RoundcubeUser.rotationEdits(rb.at)) e.apply();
+                check("the panel's line with JC: BCJN now, the rest as it was",
+                        Files.readString(conf).equals(head + line + "BCJN\n"));
+                check("  the second time nothing to change", RoundcubeUser.rotationEdits(rb.at).stream()
+                        .noneMatch(e -> e.path().equals(conf)));
+                String mine = rb.phpErrors + "    roundcube:roundcube    640    14    1024    *    JC\n";
+                Files.writeString(conf, head + mine);
+                check("a line the administrator changed (14 copies) stays as it is",
+                        RoundcubeUser.rotationEdits(rb.at).stream().noneMatch(e -> e.path().equals(conf)));
+                Files.writeString(conf, head + rb.phpErrors + "    www:www    640    7    1024    *    JC\n");
+                for (RoundcubeUser.FileEdit e : RoundcubeUser.rotationEdits(rb.at)) e.apply();
+                check("the oldest line (www:www, JC): the owner and the flags, both",
+                        Files.readString(conf).equals(head + line + "BCJN\n"));
+            } finally { rb.clean(); }
+        }
+
+        OUT.println("\n== This server: the PHP log's rotation brought up to date by the panel's start");
+        {
+            Path real = Path.of(RoundcubeUser.NEWSYSLOG_DIR, "php-errors.conf");
+            if (!Files.isRegularFile(real)) OUT.println("  (no PHP log rotation on this server: nothing to check)");
+            else check("no line of the panel's older form (JC) left", Files.readAllLines(real).stream().noneMatch(l -> l.matches(
+                    java.util.regex.Pattern.quote(RoundcubeUser.PHP_ERRORS_LOG) + "\\s+\\S+:\\S+\\s+640\\s+7\\s+1024\\s+\\*\\s+JC")));
+        }
 
         OUT.println("\n== The refusals: nothing changes");
         refusal("www.conf with two pools", RoundcubeUser.Outcome.NOT_OURS,
