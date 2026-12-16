@@ -118,6 +118,35 @@ public class PanelUpdateScriptTest {
                 out("sh", "-c", "ls -1d " + parent + "/panel-upgrade-* 2>/dev/null; true"));
     }
 
+    /**
+     * The running panel installed its own program at its start (PanelUpdate.ensureAtBoot): the file in
+     * /usr/local/sbin is the one its jar carries, root:wheel 0755. A running jar without it is an older panel.
+     */
+    static void installedByThePanel() throws Exception {
+        String jar = out("sysrc", "-n", "daemoxcp_mail_jar");
+        if (jar.isEmpty() || jar.contains("unknown variable")) jar = "/home/panel/daemoxcp-mail.jar";
+        byte[] carried;
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar)) {
+            java.util.zip.ZipEntry e = z.getEntry(PanelUpdate.RESOURCE.substring(1));
+            if (e == null) {
+                System.out.println("  (the running jar, " + jar + ", is older than the update program: nothing to compare)");
+                return;
+            }
+            try (java.io.InputStream in = z.getInputStream(e)) { carried = in.readAllBytes(); }
+        }
+        Path installed = Path.of("/usr/local/sbin/daemoxcp-mail-update");
+        boolean same = Files.isRegularFile(installed, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                && java.util.Arrays.equals(Files.readAllBytes(installed), carried);
+        check("the running panel installed its program: " + installed + " is the one its jar carries", same);
+        if (same) {
+            var a = Files.readAttributes(installed, java.nio.file.attribute.PosixFileAttributes.class, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+            check("root:wheel, rwxr-xr-x (" + a.owner().getName() + ":" + a.group().getName() + " "
+                    + java.nio.file.attribute.PosixFilePermissions.toString(a.permissions()) + ")",
+                    "root".equals(a.owner().getName()) && "wheel".equals(a.group().getName())
+                    && "rwxr-xr-x".equals(java.nio.file.attribute.PosixFilePermissions.toString(a.permissions())));
+        }
+    }
+
     static boolean same(Panel a, Panel b) {
         // The boot environments' sizes change by themselves: their names and flags are compared.
         java.util.function.Function<String, String> names = s -> s.lines().map(l -> l.split("\\s+")[0] + " " + l.split("\\s+")[1])
@@ -150,6 +179,7 @@ public class PanelUpdateScriptTest {
         Panel before = panel();
         String running = PanelInfo.build().version();
         System.out.println("The running panel: " + before.status().replace('\n', ' ') + " (this jar says " + running + ")");
+        installedByThePanel();
         try {
             refusals(before);
             withoutPanel();
