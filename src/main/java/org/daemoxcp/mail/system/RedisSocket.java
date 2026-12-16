@@ -213,7 +213,6 @@ public final class RedisSocket {
         return n;
     }
 
-    /** The command to ask redis something: through the socket if it exists, otherwise through the usual port. */
     /** What redis-cli answers to that one command (PING, DBSIZE), through the socket when it is there. */
     static String cliSays(String command) {
         String socket = Files.exists(Path.of(SOCKET), LinkOption.NOFOLLOW_LINKS) ? SOCKET : "";

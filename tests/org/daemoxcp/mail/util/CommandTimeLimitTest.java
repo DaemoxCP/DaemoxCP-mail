@@ -74,8 +74,8 @@ public class CommandTimeLimitTest {
                 + " defaults file"},
         {"AcmeSh.java", "new ProcessBuilder(new ArrayList<>(cmd))", "acme.sh with RunAs's environment only, its output"
                 + " capped, its whole process tree stopped"},
-        {"UpdateManager.java", "new ProcessBuilder(\"sh\", \"-c\", command)", "a package job: its lines logged as they"
-                + " come, a guard thread stops it"},
+        {"UpdateManager.java", "new ProcessBuilder(new ArrayList<>(words))", "a package job, a script with its values"
+                + " as \"$1\", \"$2\": its lines logged as they come, a guard thread stops it"},
         {"PkgBranch.java", "new ProcessBuilder(argv)", "a pkg job: its lines logged as they come, a guard thread stops it"},
         {"MailLogStats.java", "\"/usr/bin/bzcat\"", "bzcat of a rotated log, skipping the bytes already read"},
         {"DovecotPrivilegedGroup.java", "DOVEADM, \"exec\", \"imap\"", "a real imap session, looked at while it runs"},
