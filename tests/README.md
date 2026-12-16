@@ -2827,6 +2827,19 @@ asked, never the older compressed copies. Anywhere with grep; on the VM with the
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banRecentBansTest
 
+**Fail2banClientTest** — fail2ban-client's refused connections tried again (`Fail2banClient`), and no answer never
+shown as a value. fail2ban listens with a queue of one connection: the fail2ban page asks six things of every jail at
+once, and 22 answers of 480 were fail2ban-client's "Connection refused", shown where a number goes. The source: no
+fail2ban-client run outside `Fail2banClient`. The texts measured on the VM told apart: the refused connection, the
+other socket errors, fail2ban's own errors (a jail that does not exist is an answer). A socket of the test's own that
+refuses every connection: tried again with growing waits, then an exception with the page's text (from the manager's
+client too); no socket: the exception at once; a link that refuses and then points at fail2ban's socket: "pong";
+while fail2ban does not answer the pf check calls it a pause of fail2ban's, the status shows the fault, a jail's live
+state is not a success and names it in the request's language. Then every jail's live state at once, 30 rounds: no
+value is an error.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banClientTest   (VM, as root)
+
 **Fail2banLogTest** — fail2ban's own log rotated (`Fail2banLog`): on FreeBSD nothing rotated `/var/log/fail2ban.log`
 (15.7 MB and 125,000 lines on the production server, never rotated since May). In a folder of the test's own: with
 fail2ban installed the panel's newsyslog file is written, root's 644, newsyslog reads it (7 kept, bzip2, no error)

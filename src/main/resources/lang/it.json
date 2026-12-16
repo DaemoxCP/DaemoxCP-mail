@@ -3038,6 +3038,7 @@
   "server.f2bm.noLog": "questa jail non sorveglia un file di log",
   "server.f2bm.noPfTable": "il suo comando di ban non nomina una tabella pf, quindi non posso confrontarlo con il firewall. Esegue: {cmd}",
   "server.f2bm.notInConfig": "(non trovato nei file di config)",
+  "server.f2bm.noAnswer": "fail2ban non ha risposto: {m}",
   "server.f2bm.notInstalled": "Fail2ban non installato",
   "server.f2bm.notRunning": "Fail2ban non in esecuzione",
   "server.f2bm.readError": "errore di lettura",

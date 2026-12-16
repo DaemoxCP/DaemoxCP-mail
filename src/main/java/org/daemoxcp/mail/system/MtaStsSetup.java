@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.security.Fail2banClient;
 import org.json.JSONArray;
 import org.daemoxcp.mail.i18n.I18n;
 import org.json.JSONObject;
@@ -579,6 +580,6 @@ public class MtaStsSetup {
     }
 
     static boolean jailActive() {
-        return Shell.run(Shell.SERVICE_LIMIT, "fail2ban-client", "status", WebProtection.NAME).success();
+        return Fail2banClient.run(Shell.SERVICE_LIMIT, "status", WebProtection.NAME).success();
     }
 }

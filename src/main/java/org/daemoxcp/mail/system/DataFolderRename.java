@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.security.Fail2banClient;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
@@ -331,7 +332,7 @@ public final class DataFolderRename {
                 case PHP -> Shell.resolve("php-fpm") == null ? null : Shell.run(SHORT, "php-fpm", "-t");
                 case NGINX -> Shell.resolve("nginx") == null ? null : Shell.run(SHORT, "nginx", "-t");
                 case PF -> Shell.run(SHORT, "pfctl", "-nf", "/etc/pf.conf");
-                case FAIL2BAN -> Shell.resolve("fail2ban-client") == null ? null : Shell.run(LONG, "fail2ban-client", "-t");
+                case FAIL2BAN -> Shell.resolve("fail2ban-client") == null ? null : Fail2banClient.run(LONG, "-t");
                 case DOVECOT -> Shell.resolve("doveconf") == null ? null : Shell.run(SHORT, "doveconf", "-n");
                 case POSTFIX -> Shell.resolve("postfix") == null ? null : Shell.run(LONG, "postfix", "check");
                 case RSPAMD -> Shell.resolve("rspamadm") == null ? null : Shell.run(LONG, "rspamadm", "configtest");
@@ -344,8 +345,8 @@ public final class DataFolderRename {
             Shell.Result r = switch (kind) {
                 case PHP -> running("php_fpm") ? Shell.run(LONG, "service", "php_fpm", "onereload") : null;
                 case NGINX -> running("nginx") ? Shell.run(LONG, "service", "nginx", "onereload") : null;
-                case FAIL2BAN -> Shell.resolve("fail2ban-client") != null && Shell.run(SHORT, "fail2ban-client", "ping").success()
-                        ? Shell.run(LONG, "fail2ban-client", "reload") : null;
+                case FAIL2BAN -> Shell.resolve("fail2ban-client") != null && Fail2banClient.run(SHORT, "ping").success()
+                        ? Fail2banClient.run(LONG, "reload") : null;
                 case DOVECOT -> running("dovecot") ? Shell.run(LONG, "doveadm", "reload") : null;
                 case POSTFIX -> running("postfix") ? Shell.run(LONG, "postfix", "reload") : null;
                 case RSPAMD -> running("rspamd") ? Shell.run(LONG, "service", "rspamd", "onereload") : null;

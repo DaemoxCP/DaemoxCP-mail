@@ -227,7 +227,7 @@ public final class Fail2banJailSettings {
 
     /** Reload fail2ban ignoring errors (best-effort after a file change). */
     private void reloadFail2banQuiet() {
-        org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(15), Fail2banManager.FAIL2BAN_CLIENT, "reload");
+        Fail2banClient.run(java.time.Duration.ofSeconds(15), "reload");
     }
 
     /**

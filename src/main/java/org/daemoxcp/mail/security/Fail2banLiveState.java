@@ -52,10 +52,11 @@ public final class Fail2banLiveState {
             // versions of fail2ban-client. We read from config (file I/O, fast).
             var filterF   = java.util.concurrent.CompletableFuture.supplyAsync(I18n.withCurrentSupplier(() -> readFilterNameFromConfig(jailName)), executor);
             // Status: multiline text, we keep it whole for parsing
-            var statusF   = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            // In the request's language too, as the others: its error is the one the page shows
+            var statusF   = java.util.concurrent.CompletableFuture.supplyAsync(I18n.withCurrentSupplier(() -> {
                 try { return manager.client("status", jailName); }
-                catch (Exception e) { throw new RuntimeException(e); }
-            }, executor);
+                catch (Exception e) { throw new java.util.concurrent.CompletionException(e); }
+            }), executor);
 
             // Wait for all -- join() rethrows any exceptions
             java.util.concurrent.CompletableFuture.allOf(
@@ -72,7 +73,11 @@ public final class Fail2banLiveState {
             parseStatusFields(s);
             s.success = true;
         } catch (Exception e) {
-            s.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banLiveState", e);
+            // join() gives the command's exception inside a CompletionException: its own text (fail2ban did not
+            // answer) is the one for the page
+            Throwable cause = e instanceof java.util.concurrent.CompletionException && e.getCause() != null
+                    ? e.getCause() : e;
+            s.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banLiveState", cause);
         }
         return s;
     }

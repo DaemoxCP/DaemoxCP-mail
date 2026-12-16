@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.security.Fail2banClient;
 import org.daemoxcp.mail.security.Fail2banAutoSetup;
 import org.daemoxcp.mail.util.Shell;
 
@@ -216,18 +217,18 @@ public final class AuthJailRename {
         private static final Duration LONG = Duration.ofSeconds(120);
 
         @Override public boolean running() {
-            return Shell.resolve("fail2ban-client") != null && Shell.run(SHORT, "fail2ban-client", "ping").success();
+            return Shell.resolve("fail2ban-client") != null && Fail2banClient.run(SHORT, "ping").success();
         }
         @Override public String test() {
-            Shell.Result r = Shell.run(LONG, "fail2ban-client", "-t");
+            Shell.Result r = Fail2banClient.run(LONG, "-t");
             return r.success() ? null : r.outputTrim();
         }
         @Override public String reload() {
-            Shell.Result r = Shell.run(LONG, "fail2ban-client", "reload");
+            Shell.Result r = Fail2banClient.run(LONG, "reload");
             return r.success() ? null : r.outputTrim();
         }
         @Override public boolean jailExists(String jail) {
-            Shell.Result r = Shell.run(SHORT, "fail2ban-client", "status", jail);
+            Shell.Result r = Fail2banClient.run(SHORT, "status", jail);
             return r.success() && !r.output().contains("does not exist");
         }
         @Override public boolean moveState(String from, String to, String fromLog, String toLog) {

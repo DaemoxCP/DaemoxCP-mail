@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.security.Fail2banClient;
 import org.json.JSONObject;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.Shell;
@@ -521,16 +522,16 @@ public class WebProtection {
             Files.writeString(Path.of(FILTER), filter());
             Files.writeString(Path.of(JAIL), jail());
 
-            RunResult rel = run("fail2ban-client", "reload");
+            RunResult rel = client("reload");
             if (rel.code != 0) {
                 Files.deleteIfExists(Path.of(JAIL));
-                run("fail2ban-client", "reload");
+                client("reload");
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.pubweb.f2bRejected", java.util.Map.of("out", String.valueOf(rel.output.trim()))));
             }
 
             // It is not enough that the reload went through: we ask fail2ban whether it sees it.
-            RunResult st = run("fail2ban-client", "status", NAME);
+            RunResult st = client("status", NAME);
             if (st.code != 0)
                 return r.put("success", false)
                         .put("error", I18n.tr("server.pubweb.jailNotActive", java.util.Map.of("out", String.valueOf(st.output.trim()))));
@@ -565,6 +566,12 @@ public class WebProtection {
      */
     private static RunResult run(String... cmd) {
         Shell.Result r = Shell.run(Shell.SERVICE_LIMIT, cmd);
+        return new RunResult(r.exitCode(), r.output());
+    }
+
+    /** fail2ban-client with these arguments and the same limit, a refused connection tried again (Fail2banClient). */
+    private static RunResult client(String... args) {
+        Shell.Result r = Fail2banClient.run(Shell.SERVICE_LIMIT, args);
         return new RunResult(r.exitCode(), r.output());
     }
 }

@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.security.Fail2banClient;
 import org.daemoxcp.mail.database.SqlCatalog;
 
 import org.daemoxcp.mail.util.Shell;
@@ -371,11 +372,11 @@ public final class PublicSurfaceRename {
         @Override public Shell.Result nginxTest() { return Shell.run(SHORT, "nginx", "-t"); }
         @Override public Shell.Result nginxReload() { return Shell.run(SHORT, "service", "nginx", "onereload"); }
         @Override public boolean fail2banRunning() {
-            return Shell.resolve("fail2ban-client") != null && Shell.run(SHORT, "fail2ban-client", "ping").success();
+            return Shell.resolve("fail2ban-client") != null && Fail2banClient.run(SHORT, "ping").success();
         }
-        @Override public Shell.Result fail2banReload() { return Shell.run(LONG, "fail2ban-client", "reload"); }
+        @Override public Shell.Result fail2banReload() { return Fail2banClient.run(LONG, "reload"); }
         @Override public List<String> banned(String jail) {
-            Shell.Result r = Shell.run(SHORT, "fail2ban-client", "status", jail);
+            Shell.Result r = Fail2banClient.run(SHORT, "status", jail);
             // As in BanActionRepair: "does not exist" is read in the text too, not only in the exit code.
             return r.success() && !r.output().contains("does not exist") ? bannedFrom(r.output()) : null;
         }
@@ -390,7 +391,7 @@ public final class PublicSurfaceRename {
      * AuthJailRename.
      */
     static boolean moveFail2banJailState(String from, String to, String fromLog, String toLog, String who) {
-        String db = fail2banDatabase(Shell.run(Duration.ofSeconds(20), "fail2ban-client", "get", "dbfile").output());
+        String db = fail2banDatabase(Fail2banClient.run(Duration.ofSeconds(20), "get", "dbfile").output());
         if (db == null) {
             LOGGER.warning("[" + who + "] fail2ban has no database file: bans not carried over");
             return false;

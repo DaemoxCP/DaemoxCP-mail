@@ -100,8 +100,8 @@ public final class Fail2banJailSetup {
             try {
                 int withoutRule = manager.pfCheck.compareBansWithPf().totalWithoutRule();
                 if (withoutRule > 0) {
-                    org.daemoxcp.mail.util.Shell.Result rs = org.daemoxcp.mail.util.Shell.run(
-                        java.time.Duration.ofSeconds(60), Fail2banManager.FAIL2BAN_CLIENT, "reload", "--restart");
+                    org.daemoxcp.mail.util.Shell.Result rs = Fail2banClient.run(
+                        java.time.Duration.ofSeconds(60), "reload", "--restart");
                     int after = manager.pfCheck.compareBansWithPf().totalWithoutRule();
                     restartOutcome = " " + I18n.tr("server.f2bm.reloadRecreated", java.util.Map.of("n", String.valueOf(withoutRule))) + " "
                         + (after == 0 ? I18n.tr("server.f2bm.eachHasRule")

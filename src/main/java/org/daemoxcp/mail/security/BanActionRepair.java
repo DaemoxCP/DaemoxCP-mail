@@ -43,7 +43,6 @@ public final class BanActionRepair {
     private static final String JAIL_LOCAL = "/usr/local/etc/fail2ban/jail.local";
     private static final String PUBLIC_JAIL = org.daemoxcp.mail.system.WebProtection.JAIL;
     private static final String PUBLIC_NAME = org.daemoxcp.mail.system.WebProtection.NAME;
-    private static final String CLIENT = "/usr/local/bin/fail2ban-client";
 
     private BanActionRepair() { }
 
@@ -172,10 +171,10 @@ public final class BanActionRepair {
                         .put("message", I18n.tr("server.banfix.untouched"));
 
             // 3. Reload.
-            Shell.Result rel = Shell.run(Duration.ofSeconds(30), CLIENT, "reload");
+            Shell.Result rel = Fail2banClient.run(Duration.ofSeconds(30), "reload");
             if (!rel.success()) {
                 restore(copies);
-                Shell.run(Duration.ofSeconds(30), CLIENT, "reload");
+                Fail2banClient.run(Duration.ofSeconds(30), "reload");
                 steps.put(step("reload", false,
                     I18n.tr("server.banfix.rejected", java.util.Map.of("out", String.valueOf(rel.output().trim())))));
                 return r.put("success", false).put("steps", steps)
@@ -195,7 +194,7 @@ public final class BanActionRepair {
                 if (c == null || c.isEmpty()) stillMute.add(jail);
             }
             if (!stillMute.isEmpty()) {
-                Shell.Result rs = Shell.run(Duration.ofSeconds(60), CLIENT, "reload", "--restart");
+                Shell.Result rs = Fail2banClient.run(Duration.ofSeconds(60), "reload", "--restart");
                 steps.put(step("reload --restart", rs.success(),
                     I18n.tr("server.banfix.restarted", java.util.Map.of("list", String.valueOf(String.join(", ", stillMute)), "out", String.valueOf(rs.output() == null || rs.output().isBlank() ? I18n.tr("server.banfix.none") : rs.output().trim())))));
             }
@@ -210,7 +209,7 @@ public final class BanActionRepair {
                     // Telling "it is not there" from "it is there and does not talk": the first is not
                     // a fault, the second is, and confusing them would acquit exactly the case we are
                     // chasing. It is decided by asking whether the jail exists, not by assuming it.
-                    Shell.Result st = Shell.run(Duration.ofSeconds(10), CLIENT, "status", jail);
+                    Shell.Result st = Fail2banClient.run(Duration.ofSeconds(10), "status", jail);
                     boolean jailExists = st.success() && !st.output().contains("does not exist");
                     if (!jailExists) {
                         verification.put(new JSONObject().put("jail", jail).put("ok", true)
@@ -238,7 +237,7 @@ public final class BanActionRepair {
                         ? I18n.tr("server.banfix.verified")
                         : I18n.tr("server.banfix.notConfirmed"));
         } catch (Exception e) {
-            try { restore(copies); Shell.run(Duration.ofSeconds(30), CLIENT, "reload"); } catch (Exception ignore) { }
+            try { restore(copies); Fail2banClient.run(Duration.ofSeconds(30), "reload"); } catch (Exception ignore) { }
             return r.put("success", false).put("steps", steps)
                     .put("message", I18n.tr("server.banfix.errorRestored", java.util.Map.of("err", org.daemoxcp.mail.util.ErrorText.detail("BanActionRepair", e))));
         }
@@ -375,7 +374,7 @@ public final class BanActionRepair {
 
     private static List<String> activeJails() {
         List<String> out = new ArrayList<>();
-        Shell.Result r = Shell.run(Duration.ofSeconds(10), CLIENT, "status");
+        Shell.Result r = Fail2banClient.run(Duration.ofSeconds(10), "status");
         if (!r.success()) return out;
         java.util.regex.Matcher m =
             java.util.regex.Pattern.compile("Jail list:\\s*(.+)").matcher(r.output());
@@ -507,9 +506,9 @@ public final class BanActionRepair {
      * It only reads.
      */
     static String readConfiguration(String jail) {
-        Shell.Result r = Shell.run(Duration.ofSeconds(20), CLIENT, "--dp");
+        Shell.Result r = Fail2banClient.run(Duration.ofSeconds(20), "--dp");
         if (!r.success() || r.output() == null || r.output().isBlank())
-            r = Shell.run(Duration.ofSeconds(20), CLIENT, "-d");
+            r = Fail2banClient.run(Duration.ofSeconds(20), "-d");
         if (!r.success() || r.output() == null || r.output().isBlank())
             return I18n.tr("server.banfix.noDump");
         java.util.List<String> theirs = new ArrayList<>();
@@ -522,20 +521,20 @@ public final class BanActionRepair {
 
     /** What fail2ban answers when asked for the actions of a jail, verbatim. */
     private static String actionsOutput(String jail) {
-        Shell.Result a = Shell.run(Duration.ofSeconds(10), CLIENT, "get", jail, "actions");
+        Shell.Result a = Fail2banClient.run(Duration.ofSeconds(10), "get", jail, "actions");
         String u = a.output() == null ? "" : a.output().trim();
         return u.isEmpty() ? I18n.tr("server.banfix.noAnswer") : u;
     }
 
     private static String banCommand(String jail) {
-        Shell.Result a = Shell.run(Duration.ofSeconds(10), CLIENT, "get", jail, "actions");
+        Shell.Result a = Fail2banClient.run(Duration.ofSeconds(10), "get", jail, "actions");
         if (!a.success()) return null;
         String queue = a.output().contains(":")
             ? a.output().substring(a.output().lastIndexOf(':') + 1) : a.output();
         for (String az : queue.split(",")) {
             String name = az.trim();
             if (name.isEmpty() || !name.matches("[A-Za-z0-9._-]+")) continue;
-            Shell.Result c = Shell.run(Duration.ofSeconds(10), CLIENT, "get", jail, "action", name, "actionban");
+            Shell.Result c = Fail2banClient.run(Duration.ofSeconds(10), "get", jail, "action", name, "actionban");
             if (c.success() && !c.output().trim().isEmpty()) return c.output().trim();
         }
         return null;
