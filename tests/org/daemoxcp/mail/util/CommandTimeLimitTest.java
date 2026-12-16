@@ -193,13 +193,32 @@ public class CommandTimeLimitTest {
             check("within its limit (" + Shell.DIG_LIMIT.toSeconds() + " s)", ms < Shell.DIG_LIMIT.toMillis());
         }
 
-        System.out.println("\n== 4. fail2ban's commands have a limit ==");
+        System.out.println("\n== 4. fail2ban's commands have a limit, and no shell ==");
         Class<?> f2b = Class.forName("org.daemoxcp.mail.security.Fail2banManager");
         Object manager = f2b.getDeclaredConstructor().newInstance();
-        Method execute = f2b.getDeclaredMethod("executeCommand", String.class);
+        Method execute = f2b.getDeclaredMethod("command", String[].class);
         execute.setAccessible(true);
-        check("the output, standard error too, trimmed",
-                "one\ntwo".equals(execute.invoke(manager, "echo one; echo two >&2")));
+        Method client = f2b.getDeclaredMethod("client", String[].class);
+        client.setAccessible(true);
+        check("the output, standard error too, trimmed", "one\ntwo".equals(execute.invoke(manager,
+                (Object) new String[] {"/bin/sh", "-c", "echo one; echo two >&2"})));
+        // Until 16/12/2026 one line of text given to sh -c: a ";" in a value ran what follows it, as root
+        Path touched = Path.of("/var/tmp", "f2b-no-shell-" + ProcessHandle.current().pid());
+        Object echoed = execute.invoke(manager, (Object) new String[] {"/bin/echo", "a; touch " + touched});
+        check("a value is one word, never shell: \"a; touch ...\" echoed, nothing touched",
+                ("a; touch " + touched).equals(echoed) && !Files.exists(touched));
+        try {
+            client.invoke(manager, (Object) new String[] {"status", "x; touch " + touched});
+        } catch (java.lang.reflect.InvocationTargetException ignored) { }
+        check("  fail2ban-client too: a jail named \"x; touch ...\" touches nothing", !Files.exists(touched));
+        Files.deleteIfExists(touched);
+        List<String> shells = new ArrayList<>();
+        try (Stream<Path> files = Files.list(Path.of("src/main/java/org/daemoxcp/mail/security"))) {
+            for (Path f : files.filter(x -> x.getFileName().toString().startsWith("Fail2ban")).sorted().toList())
+                if (java.util.regex.Pattern.compile("executeCommand\\s*\\(|runShell\\s*\\(|\"sh\",\\s*\"-c\"").matcher(Files.readString(f)).find())
+                    shells.add(f.getFileName().toString());
+        }
+        check("no command through a shell in the Fail2ban classes " + shells, shells.isEmpty());
         Field limit = f2b.getDeclaredField("commandLimit");
         limit.setAccessible(true);
         check("the limit is the one of a service's reload", Shell.SERVICE_LIMIT.equals(limit.get(manager)));
@@ -207,7 +226,7 @@ public class CommandTimeLimitTest {
         long t0 = System.nanoTime();
         String error = null;
         try {
-            Object out = execute.invoke(manager, "echo started; sleep 20");
+            Object out = execute.invoke(manager, (Object) new String[] {"/bin/sh", "-c", "echo started; sleep 20"});
             error = "no error, it returned: " + out;
         } catch (java.lang.reflect.InvocationTargetException e) {
             error = String.valueOf(e.getCause());

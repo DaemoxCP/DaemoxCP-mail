@@ -95,7 +95,7 @@ public class Fail2banManager {
 
         try {
             // Get overall status
-            String output = executeCommand(FAIL2BAN_CLIENT + " status");
+            String output = client("status");
 
             // Parse number of jails
             Pattern jailListPattern = Pattern.compile("Jail list:\\s*(.+)");
@@ -141,7 +141,7 @@ public class Fail2banManager {
                 jail.exists = false;
                 return jail;
             }
-            String output = executeCommand(FAIL2BAN_CLIENT + " status " + jailName);
+            String output = client("status", jailName);
 
             if (output.contains("does not exist") || output.contains("not found")) {
                 jail.exists = false;
@@ -161,7 +161,7 @@ public class Fail2banManager {
             // "protects nothing", while with the default action the ban applies to
             // the address and not to a single port. It says that it is not declared.
             try {
-                String actions = executeCommand(FAIL2BAN_CLIENT + " get " + jailName + " actions");
+                String actions = client("get", jailName, "actions");
                 String queue = actions.contains(":") ? actions.substring(actions.lastIndexOf(':') + 1) : actions;
 
                 // The port is read from the configuration, it is not asked of fail2ban.
@@ -183,8 +183,7 @@ public class Fail2banManager {
                 for (String az : queue.split(",")) {
                     String a = az.trim();
                     if (a.isEmpty() || !isValidJailName(a)) continue;
-                    String cmd = executeCommand(FAIL2BAN_CLIENT + " get " + jailName
-                            + " action " + a + " actionban").trim();
+                    String cmd = client("get", jailName, "action", a, "actionban").trim();
                     if (cmd.isEmpty() || cmd.toLowerCase().contains("error")) continue;
                     if (jail.banCommand.isEmpty()) jail.banCommand = cmd;
                     if (cmd.contains("<port>") || cmd.contains("$port") || cmd.contains("port=")) {
@@ -344,7 +343,7 @@ public class Fail2banManager {
             }
 
             // Execute ban
-            String output = executeCommand(FAIL2BAN_CLIENT + " set " + jail + " banip " + ip);
+            String output = client("set", jail, "banip", ip);
 
             action.success = !output.toLowerCase().contains("error") &&
                             !output.toLowerCase().contains("already");
@@ -388,7 +387,7 @@ public class Fail2banManager {
                 action.message = I18n.tr("server.f2bm.badJail");
                 return action;
             }
-            String output = executeCommand(FAIL2BAN_CLIENT + " set " + jail + " unbanip " + ip);
+            String output = client("set", jail, "unbanip", ip);
 
             action.success = !output.toLowerCase().contains("error") &&
                             !output.toLowerCase().contains("not banned");
@@ -423,7 +422,7 @@ public class Fail2banManager {
                 action.message = I18n.tr("server.badIp");
                 return action;
             }
-            String output = executeCommand(FAIL2BAN_CLIENT + " unban " + ip);
+            String output = client("unban", ip);
 
             action.success = !output.toLowerCase().contains("error");
             action.output = output;
@@ -445,7 +444,7 @@ public class Fail2banManager {
         action.action = "reload";
 
         try {
-            String output = executeCommand(FAIL2BAN_CLIENT + " reload");
+            String output = client("reload");
 
             action.success = output.toLowerCase().contains("ok") ||
                             !output.toLowerCase().contains("error");
@@ -469,7 +468,7 @@ public class Fail2banManager {
         action.action = "start";
 
         try {
-            String output = executeCommand(SERVICE_CMD + " fail2ban start");
+            String output = command(SERVICE_CMD, "fail2ban", "start");
             action.success = true;
             action.output = output;
             action.message = I18n.tr("server.f2bm.started");
@@ -489,7 +488,7 @@ public class Fail2banManager {
         action.action = "stop";
 
         try {
-            String output = executeCommand(SERVICE_CMD + " fail2ban stop");
+            String output = command(SERVICE_CMD, "fail2ban", "stop");
             action.success = true;
             action.output = output;
             action.message = I18n.tr("server.f2bm.stopped");
@@ -622,11 +621,9 @@ public class Fail2banManager {
      */
     java.util.List<String> logPathOf(String jailName) {
         java.util.List<String> out = new ArrayList<>();
-        for (String command : new String[] {
-                FAIL2BAN_CLIENT + " get " + jailName + " logpath",
-                FAIL2BAN_CLIENT + " status " + jailName }) {
+        for (String[] args : new String[][] {{"get", jailName, "logpath"}, {"status", jailName}}) {
             try {
-                for (String v : pathsIn(executeCommand(command)))
+                for (String v : pathsIn(client(args)))
                     if (!out.contains(v)) out.add(v);
                 if (!out.isEmpty()) return out;
             } catch (Exception ignore) { }
@@ -822,16 +819,27 @@ public class Fail2banManager {
     java.time.Duration commandLimit = org.daemoxcp.mail.util.Shell.SERVICE_LIMIT;
 
     /**
-     * A fail2ban command, with a time limit. Until 15/12/2026 the panel waited for it without one: a fail2ban-client
-     * that never got an answer from its server held the page's request for good. Out of time it is an error, not an
-     * empty answer: "no jail" read from nothing would be a wrong answer.
+     * A command of fail2ban's, run directly with its arguments apart (no shell) and a time limit; its output, standard
+     * error too, trimmed. Until 16/12/2026 it was one line of text given to sh -c, with the jail's name and the address
+     * written into it: the checks before kept them to letters, digits and a few signs, but one check missed, or one
+     * caller that skipped it, and a name became a command run as root. Until 15/12/2026 the panel also waited for it
+     * without a limit: a fail2ban-client that never got an answer from its server held the page's request for good. Out
+     * of time it is an error, not an empty answer: "no jail" read from nothing would be a wrong answer.
      */
-    String executeCommand(String command) throws Exception {
-        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.runShell(commandLimit, command);
+    String command(String... argv) throws Exception {
+        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(commandLimit, argv);
         if (r.timedOut())
-            throw new java.io.IOException("no answer within " + commandLimit.toSeconds() + " s: " + command);
+            throw new java.io.IOException("no answer within " + commandLimit.toSeconds() + " s: " + String.join(" ", argv));
         if (r.exitCode() == -2) throw new java.io.IOException(r.output());
         return r.output().trim();
+    }
+
+    /** fail2ban-client with these arguments, each one a word of its own ({@link #command}). */
+    String client(String... args) throws Exception {
+        String[] argv = new String[args.length + 1];
+        argv[0] = FAIL2BAN_CLIENT;
+        System.arraycopy(args, 0, argv, 1, args.length);
+        return command(argv);
     }
 
     // Data classes

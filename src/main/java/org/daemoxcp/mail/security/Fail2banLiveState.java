@@ -53,7 +53,7 @@ public final class Fail2banLiveState {
             var filterF   = java.util.concurrent.CompletableFuture.supplyAsync(I18n.withCurrentSupplier(() -> readFilterNameFromConfig(jailName)), executor);
             // Status: multiline text, we keep it whole for parsing
             var statusF   = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
-                try { return manager.executeCommand(Fail2banManager.FAIL2BAN_CLIENT + " status " + jailName); }
+                try { return manager.client("status", jailName); }
                 catch (Exception e) { throw new RuntimeException(e); }
             }, executor);
 
@@ -79,7 +79,7 @@ public final class Fail2banLiveState {
 
     private String runGetCommand(String jailName, String key) {
         try {
-            String out = manager.executeCommand(Fail2banManager.FAIL2BAN_CLIENT + " get " + jailName + " " + key);
+            String out = manager.client("get", jailName, key);
             if (out == null) return "";
             String trimmed = out.trim();
             // fail2ban-client get sometimes returns prefixes like "`-" or "|-" for lists -- we clean them

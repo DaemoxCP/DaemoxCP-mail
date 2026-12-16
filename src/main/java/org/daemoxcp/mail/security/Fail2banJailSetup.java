@@ -398,7 +398,10 @@ public final class Fail2banJailSetup {
             """;
         Files.writeString(rcFilter, roundcubeFilter);
 
-        // Set permissions
-        manager.executeCommand("chmod 644 " + FILTER_D + "/*.conf");
+        // Readable by all, as the package's filters: the three written here (until 16/12/2026 "chmod 644 *.conf" through a
+        // shell, every filter of the folder)
+        for (String name : new String[] {"postfix-sasl.conf", "rspamd.conf", "roundcube-auth.conf"})
+            Files.setPosixFilePermissions(Paths.get(FILTER_D, name),
+                    java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
     }
 }
