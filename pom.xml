@@ -92,6 +92,11 @@
                 <version>3.13.0</version>
                 <configuration>
                     <release>25</release>
+                    <compilerArgs>
+                        <!-- A doc comment's link to a member that is not there is an error: a member moved to
+                             another class leaves no stale {@link} behind (tools/JavaSplit.java checks the same) -->
+                        <arg>-Xdoclint:reference/private</arg>
+                    </compilerArgs>
                 </configuration>
             </plugin>
             <plugin>

@@ -1,0 +1,14 @@
+# CLASS-SPLIT.md stage 4n: MailboxHandlers' aliases out, with tools/JavaSplit.java in mode owner. The group is made
+# with the mailbox handlers and holds them in "mailboxes"; the handlers hold it in "aliasHandlers" ("aliases" is a
+# variable of handleApiAliases). The mailbox handlers keep the domains, the mailboxes (a mailbox made an alias
+# included: the mailboxes' page asks it), their quotas and passwords, and the mail configuration.
+# Run: java tools/JavaSplit.java split <jar without org/daemoxcp> <this file>
+class   org.daemoxcp.mail.webserver.MailboxHandlers
+mode    owner
+owner   mailboxes
+stage   4n
+
+group   org.daemoxcp.mail.webserver.AliasHandlers handleApiAliases editAlias aliasToMailbox aliasOnItself afterAliases catchAllRefused validAliasAddress handleApiPostfixAliases fillAliasesStatus
+field   aliasHandlers
+doc     The aliases: the mail's (the catch-all included, an alias made a mailbox), checked against the mailboxes and
+doc     the other aliases, and Postfix's own aliases, the system users' mail sent on to an address.
