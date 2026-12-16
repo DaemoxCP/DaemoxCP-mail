@@ -336,6 +336,41 @@ public class Fail2banOpenConnectionsTest {
         return out.toString();
     }
 
+    /**
+     * A connection's first line (its greeting), as soon as it is there, or what came within this time. Not a fixed
+     * window: right after the second stack's interface comes up a connection's first SYN can be lost, and TCP sends it
+     * again after 3 s. Until 16/12/2026 the greeting was read for 2 s: once IMAP's came after them, the check failed,
+     * and the greeting left on the connection was read after the ban as "an answer" to the command.
+     */
+    static String firstLine(InputStream in, long millis) throws Exception {
+        return readUntil(in, millis, true);
+    }
+
+    /** What a connection sends back, as soon as anything is there, or nothing within this time. */
+    static String firstBytes(InputStream in, long millis) throws Exception {
+        return readUntil(in, millis, false);
+    }
+
+    static String readUntil(InputStream in, long millis, boolean wholeLine) throws Exception {
+        StringBuilder out = new StringBuilder();
+        long end = System.currentTimeMillis() + millis;
+        byte[] b = new byte[4096];
+        while (System.currentTimeMillis() < end) {
+            int n = in.available();
+            if (n > 0) {
+                out.append(new String(b, 0, in.read(b, 0, Math.min(n, b.length)), StandardCharsets.ISO_8859_1));
+                if (!wholeLine || out.indexOf("\n") >= 0) break;
+            } else Thread.sleep(50);
+        }
+        return out.toString();
+    }
+
+    /** What is already on a connection, read and left out: a command's answer is only what comes after it. */
+    static void drain(InputStream in) throws Exception {
+        byte[] b = new byte[4096];
+        while (in.available() > 0) in.read(b, 0, Math.min(in.available(), b.length));
+    }
+
     static String states(String peer) {
         StringBuilder out = new StringBuilder();
         for (String l : Shell.run(LIMIT, "pfctl", "-s", "state").output().split("\n"))
@@ -388,8 +423,8 @@ public class Fail2banOpenConnectionsTest {
             Process imap = connect(jail, host, 143), ssh = connect(jail, host, 22);
             held.add(imap);
             held.add(ssh);
-            check("IMAP answers the second stack", readFor(imap.getInputStream(), 2000).startsWith("* OK"));
-            check("SSH answers it", readFor(ssh.getInputStream(), 2000).startsWith("SSH-2.0-"));
+            check("IMAP answers the second stack", firstLine(imap.getInputStream(), 15000).startsWith("* OK"));
+            check("SSH answers it", firstLine(ssh.getInputStream(), 15000).startsWith("SSH-2.0-"));
             String s = states(peer);
             check("pf holds both states (" + s.lines().count() + ")",
                     s.contains(host + ":143 <- " + peer + ":") && s.contains(host + ":22 <- " + peer + ":"));
@@ -399,19 +434,22 @@ public class Fail2banOpenConnectionsTest {
             check("  the IMAP connection's state gone", goneWithin(host, 143, peer));
             check("  the address in dovecot's table", Shell.run(LIMIT, "pfctl", "-a", "f2b/dovecot",
                     "-t", "f2b-dovecot", "-T", "show").output().contains(peer));
+            drain(imap.getInputStream());
             send(imap, "a1 NOOP\r\n");
             check("  a command on it gets no answer", readFor(imap.getInputStream(), 3000).isEmpty());
             check("  the SSH connection's state still there", states(peer).contains(host + ":22 <- " + peer + ":"));
             send(ssh, "SSH-2.0-OpenSSH_10.0\r\n");
-            check("  and it answers", !readFor(ssh.getInputStream(), 3000).isEmpty());
+            check("  and it answers", !firstBytes(ssh.getInputStream(), 10000).isEmpty());
 
             Fail2banClient.run(LIMIT, "set", "dovecot", "unbanip", peer);
             Process again = connect(jail, host, 143);
             held.add(again);
-            check("unbanned: a new IMAP connection answers", readFor(again.getInputStream(), 2000).startsWith("* OK"));
+            check("unbanned: a new IMAP connection answers",
+                    firstLine(again.getInputStream(), 15000).startsWith("* OK"));
             ban = Fail2banClient.run(LIMIT, "set", "recidive", "banip", peer);
             check("recidive (every port) bans it (" + ban.outputTrim() + ")", ban.success());
             check("  the IMAP connection's state gone", goneWithin(host, 143, peer));
+            drain(again.getInputStream());
             send(again, "a1 NOOP\r\n");
             check("  a command on it gets no answer", readFor(again.getInputStream(), 3000).isEmpty());
             check("  the SSH connection's state still there", states(peer).contains(host + ":22 <- " + peer + ":"));

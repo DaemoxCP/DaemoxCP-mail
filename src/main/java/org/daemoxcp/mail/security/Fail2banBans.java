@@ -59,14 +59,35 @@ public final class Fail2banBans {
     }
 
     /**
-     * The latest {@code limit} bans and unbans of a log and, when it holds fewer, of its newest copy ({@code .0}):
-     * right after newsyslog rotates the log ({@link Fail2banLog}, which leaves that copy as it is) the log holds next
-     * to nothing, and the page would show no ban at all. The older copies are compressed and not read.
+     * The endings of a copy: newsyslog leaves .0 as it is and compresses the others (bzip2 with the panel's line, gzip,
+     * xz or zstd with someone else's). zgrep reads them all: FreeBSD's zcat, which it runs, decompresses the four and
+     * passes a file as it is through (measured on the VM).
+     */
+    private static final String[] ENDINGS = { "", ".bz2", ".gz", ".xz", ".zst" };
+    /** How many copies are looked at, at most: newsyslog keeps 7 of the panel's ({@link Fail2banLog#KEEP}). */
+    static final int MAX_COPIES = 30;
+
+    /**
+     * The latest {@code limit} bans and unbans of a log and, when it holds fewer, of its copies, newest first: .0,
+     * then .1 and on, each as newsyslog left it (as it is, or compressed), until there are enough or a copy is
+     * missing or a link. Right after newsyslog rotates the log ({@link Fail2banLog}) the log holds next to nothing.
+     * Until 16/12/2026 only .0 was read after it: when the log rotated had fewer bans than the page shows, the ones
+     * before them, in the copy now compressed, were gone from the page (12 of 20 on the VM).
      */
     List<Fail2banManager.BanEvent> recentBans(Path log, int limit) {
-        List<Fail2banManager.BanEvent> events = recentBansIn(log, limit);
-        if (events.size() < limit)
-            events.addAll(recentBansIn(log.resolveSibling(log.getFileName() + ".0"), limit - events.size()));
+        List<Fail2banManager.BanEvent> events = recentBansIn(log, "grep", limit);
+        for (int n = 0; events.size() < limit && n < MAX_COPIES; n++) {
+            Path copy = null;
+            for (String ending : ENDINGS) {
+                Path p = log.resolveSibling(log.getFileName() + "." + n + ending);
+                if (Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)) {
+                    copy = p;
+                    break;
+                }
+            }
+            if (copy == null) break;
+            events.addAll(recentBansIn(copy, "zgrep", limit - events.size()));
+        }
         return events;
     }
 
@@ -77,15 +98,15 @@ public final class Fail2banBans {
      * roundcube-auth, daemoxcp-mail-auth and the public jail never appeared, and on the production server nearly
      * every ban is theirs. And only the last 500 lines of the log were looked at: there, with a line for each
      * failure fail2ban finds, they held 6 of the 1,161 bans and unbans of the current log. The whole current log is
-     * read now, by grep (its lines of bans only), without a shell. "Restore Ban", a ban put back when fail2ban
-     * starts, is not a new event and is left out.
+     * read now, by grep (its lines of bans only; zgrep for a copy, compressed or not), without a shell.
+     * "Restore Ban", a ban put back when fail2ban starts, is not a new event and is left out.
      */
-    List<Fail2banManager.BanEvent> recentBansIn(Path log, int limit) {
+    List<Fail2banManager.BanEvent> recentBansIn(Path log, String grep, int limit) {
         List<Fail2banManager.BanEvent> events = new ArrayList<>();
         if (limit <= 0 || !Files.isRegularFile(log)) return events;
         // 2026-11-18 22:38:11,320 fail2ban.actions        [2823]: NOTICE  [postfix-auth] Ban 203.0.113.5
         org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(manager.commandLimit,
-                "grep", "-E", "NOTICE +\\[[A-Za-z0-9_-]+\\] +(Ban|Unban) ", log.toString());
+                grep, "-E", "NOTICE +\\[[A-Za-z0-9_-]+\\] +(Ban|Unban) ", log.toString());
         if (r.timedOut() || r.exitCode() > 1) {
             LOGGER.warning("The ban events of " + log + " could not be read: exit " + r.exitCode()
                     + (r.timedOut() ? ", timed out" : ""));
