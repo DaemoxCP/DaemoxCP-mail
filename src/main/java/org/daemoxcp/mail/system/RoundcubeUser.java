@@ -195,9 +195,14 @@ public final class RoundcubeUser {
         return b.toString();
     }
 
-    /** The newsyslog line of the PHP error log: it is written by the roundcube processes. */
+    /**
+     * The newsyslog line of the PHP error log: it is written by the roundcube processes. Flags: B, no line of
+     * newsyslog's own in PHP's log; C, made when missing; J, the old copies compressed; N, no process to signal, PHP
+     * opens the log for each message. Until 16/12/2026 only JC: newsyslog sent SIGHUP to syslogd at every rotation, for nothing, and
+     * wrote its own line in PHP's log ({@link #rotationEdits} brings the older line up to date).
+     */
     public static String phpErrorsRotationLine() {
-        return PHP_ERRORS_LOG + "    " + USER + ":" + GROUP + "    640    7    1024    *    JC";
+        return PHP_ERRORS_LOG + "    " + USER + ":" + GROUP + "    640    7    1024    *    BCJN";
     }
 
     /**
@@ -385,7 +390,11 @@ public final class RoundcubeUser {
         if (Files.isRegularFile(php, LinkOption.NOFOLLOW_LINKS)) {
             String before = Files.readString(php, StandardCharsets.UTF_8);
             String after = before.replaceAll("(?m)^(" + Pattern.quote(at.phpErrorsLog().toString()) + "\\s+)www:www(\\s)",
-                    "$1" + USER + ":" + GROUP + "$2");
+                    "$1" + USER + ":" + GROUP + "$2")
+                    // The flags of the line as the panel wrote it until 16/12/2026 (phpErrorsRotationLine says why);
+                    // a line with anything else changed is the administrator's, and stays as it is.
+                    .replaceAll("(?m)^(" + Pattern.quote(at.phpErrorsLog().toString())
+                            + "\\s+\\S+:\\S+\\s+640\\s+7\\s+1024\\s+\\*\\s+)JC$", "$1BCJN");
             if (!after.equals(before)) l.add(new FileEdit(php, before, after));
         }
         Path rc = at.newsyslogDir().resolve("roundcube.conf");

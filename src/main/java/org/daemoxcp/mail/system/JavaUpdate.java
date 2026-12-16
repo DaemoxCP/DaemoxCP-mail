@@ -48,14 +48,16 @@ public final class JavaUpdate {
      * line is just as bare -- and that is how it should be: it restarts as it was.
      */
     public static String startCommand(boolean webOnly) {
-        StringBuilder c = new StringBuilder(System.getProperty("java.home", "") + "/bin/java");
+        // Each word as sh reads it back: run.sh and the restart line are scripts, and a folder or an option with a
+        // space or a quote would have been two words, or a broken script.
+        StringBuilder c = new StringBuilder(word(System.getProperty("java.home", "") + "/bin/java"));
         for (String a : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments()) {
             // The measurement options are not carried over: they belong to whoever was observing.
             if (a.startsWith("-agentlib") || a.startsWith("-javaagent") || a.startsWith("-Xdebug")) continue;
-            c.append(' ').append(a);
+            c.append(' ').append(word(a));
         }
         String jar = jarPath();
-        if (!jar.isEmpty()) c.append(" -jar ").append(jar);
+        if (!jar.isEmpty()) c.append(" -jar ").append(word(jar));
         return webOnly ? c.append(" --web").toString() : c.toString();
     }
 
@@ -85,20 +87,42 @@ public final class JavaUpdate {
             if (jar.isEmpty()) return "";
             Path f = Paths.get(jar).getParent().resolve("run.sh");
             if (Files.exists(f)) return "";
-            Files.writeString(f, "#!/bin/sh\n"
-                + "# Created by the panel: it mirrors how the panel was really started.\n"
-                + "# Without arguments: the on-screen menu (a terminal is needed).\n"
-                + "# With --web: only the web server, without menu and without terminal.\n"
-                // The folder is not the jar's but the one the panel STARTED from:
-                // "./database" and "./install_scripts" are relative to it. In the normal case
-                // they coincide, but if they did not, a run.sh that enters the jar's folder
-                // would create a second empty database next to the first, without saying
-                // anything.
-                + "cd '" + System.getProperty("user.dir", ".") + "' || exit 1\n"
-                + "exec " + startCommand(false) + " \"$@\"\n");
+            Files.writeString(f, runShText(System.getProperty("user.dir", "."), startCommand(false)));
             UpdateManager.ok("chmod 700 \"$1\"", 15, f.toString());
             return I18n.tr("server.um.createRunSh.1", java.util.Map.of("f", String.valueOf(f)));
         } catch (Exception e) { return ""; }
+    }
+
+    /**
+     * run.sh's text: into the folder, then the panel's own start command with the arguments given to run.sh.
+     *
+     * <p>The folder is not the jar's but the one the panel STARTED from: "./database" and "./install_scripts" are
+     * relative to it. In the normal case they coincide, but if they did not, a run.sh that enters the jar's folder
+     * would create a second empty database next to the first, without saying anything. Until 16/12/2026 the folder
+     * went between two single quotes as it was: one with a quote in its name broke the script.
+     */
+    static String runShText(String dir, String command) {
+        return "#!/bin/sh\n"
+                + "# Created by the panel: it mirrors how the panel was really started.\n"
+                + "# Without arguments: the on-screen menu (a terminal is needed).\n"
+                + "# With --web: only the web server, without menu and without terminal.\n"
+                + "cd " + word(dir) + " || exit 1\n"
+                + "exec " + command + " \"$@\"\n";
+    }
+
+    /**
+     * The command that starts the panel again in its folder, under daemon(8): one sh script, the folder and the
+     * command's words each as sh reads them back (until 16/12/2026 the folder went between single quotes inside
+     * double quotes, as it was).
+     */
+    static String daemonLine(String log, String name, String dir, String command) {
+        return "/usr/sbin/daemon -f -o " + word(log) + " -t " + word(name)
+                + " -- /bin/sh -c " + shellQuote("cd " + word(dir) + " && exec " + command);
+    }
+
+    /** A word for a script written to a file: as it is when every character is plain, otherwise quoted for sh. */
+    static String word(String s) {
+        return s.matches("[A-Za-z0-9_./=:+,@%-]+") ? s : shellQuote(s);
     }
 
     /**
@@ -151,8 +175,7 @@ public final class JavaUpdate {
                 // process a recognizable name in ps, so it is found without looking for
                 // "java" among all the javas.
                 .put("log", PANEL_LOG)
-                .put("line", "/usr/sbin/daemon -f -o " + PANEL_LOG + " -t " + UpdateManager.RC_NAME + ""
-                        + " -- /bin/sh -c \"cd '" + dir + "' && exec " + command + "\"")
+                .put("line", daemonLine(PANEL_LOG, UpdateManager.RC_NAME, dir, command))
                 .put("note", jar.isEmpty()
                         ? I18n.tr("server.um.restartStrategy.1")
                         : I18n.tr("server.um.restartStrategy.2", java.util.Map.of("p", String.valueOf(startCommand(false)))))
