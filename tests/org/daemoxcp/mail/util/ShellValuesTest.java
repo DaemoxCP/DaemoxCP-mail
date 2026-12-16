@@ -33,7 +33,9 @@ public class ShellValuesTest {
             "system/CompatibilityChecks.java",
             "system/PythonTransition.java", "system/RoundcubeDiagnostics.java",
             "system/Mysql84Move.java", "system/RoundcubeUpdate.java", "system/ServiceChecks.java",
-            "system/PanelUsage.java", "system/PackageRemoval.java", "system/Dovecot24Move.java");
+            "system/PanelUsage.java", "system/PackageRemoval.java", "system/Dovecot24Move.java",
+            "system/LockRecovery.java", "system/GuidedUpdate.java", "system/JavaUpdate.java",
+            "system/PackageMaintenance.java");
 
     static int failed = 0;
 

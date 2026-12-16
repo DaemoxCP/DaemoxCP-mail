@@ -112,7 +112,7 @@ public final class LockRecovery {
             Map<String, Long> out = new LinkedHashMap<>();
             for (String n : names) {
                 if (!UpdateManager.isValidName(n)) continue;
-                long t = UpdateManager.number(UpdateManager.sh("pkg query %t " + n + " 2>/dev/null", 20).trim());
+                long t = UpdateManager.number(UpdateManager.sh("pkg query %t \"$1\" 2>/dev/null", 20, n).trim());
                 if (t > 0) out.put(n, t);
             }
             return out;
@@ -129,15 +129,15 @@ public final class LockRecovery {
         @Override public String pid(String service) { return ServiceChecks.servicePid(service); }
         @Override public long processStart(String pid) {
             if (pid == null || !pid.matches("[0-9]{1,10}")) return -1;
-            String e = UpdateManager.sh("ps -o etimes= -p " + pid + " 2>/dev/null", 10).trim();
+            String e = UpdateManager.sh("ps -o etimes= -p \"$1\" 2>/dev/null", 10, pid).trim();
             return e.matches("[0-9]+") ? now() - Long.parseLong(e) : -1;
         }
         @Override public Shell.Result configTest(String service) {
             return ServiceChecks.configTest(service);
         }
-        @Override public boolean restart(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service " + service + " restart", 120); }
-        @Override public boolean start(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service " + service + " start", 120); }
-        @Override public boolean running(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service " + service + " status", 20); }
+        @Override public boolean restart(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service \"$1\" restart", 120, service); }
+        @Override public boolean start(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service \"$1\" start", 120, service); }
+        @Override public boolean running(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service \"$1\" status", 20, service); }
         @Override public String dataCheck(String service) {
             String label = ServiceChecks.dataLabel(service);
             if (label == null) return null;
@@ -150,7 +150,7 @@ public final class LockRecovery {
             for (String p : pkgs) if (UpdateManager.isValidName(p)) names.add(p);
             if (names.isEmpty()) return java.util.List.of();
             java.util.LinkedHashSet<String> bad = new java.util.LinkedHashSet<>();
-            String out = UpdateManager.sh("pkg check -s " + String.join(" ", names) + " 2>&1", 600);
+            String out = UpdateManager.sh("pkg check -s \"$@\" 2>&1", 600, names.toArray(String[]::new));
             for (String line : out.split("\n")) {
                 String l = line.trim();
                 if (!l.contains("checksum mismatch") && !l.contains("missing file")) continue;
@@ -167,10 +167,11 @@ public final class LockRecovery {
                 // The rules of every unlock: the list on disk first, then the unlock; and it always locks again.
                 String err = PackageQueue.writeState(toUnlock);
                 if (err != null) return err;
-                for (String p : toUnlock) if (!UpdateManager.ok("pkg unlock -y " + p, 30)) { relockAll(toUnlock); return "cannot unlock " + p; }
+                for (String p : toUnlock) if (!UpdateManager.ok("pkg unlock -y \"$1\"", 30, p)) { relockAll(toUnlock); return "cannot unlock " + p; }
             }
             try {
-                Shell.Result r = Shell.runShell(Duration.ofSeconds(1800), "pkg install -f -y -U " + String.join(" ", pkgs) + " 2>&1");
+                Shell.Result r = Shell.runShellWith(Duration.ofSeconds(1800), "pkg install -f -y -U \"$@\" 2>&1",
+                        pkgs.toArray(String[]::new));
                 if (r.success()) return null;
                 String[] lines = r.outputTrim().split("\n");
                 return "pkg install -f exit " + r.exitCode() + ": " + lines[lines.length - 1];
@@ -180,7 +181,7 @@ public final class LockRecovery {
         }
         private static void relockAll(java.util.List<String> names) {
             int done = 0;
-            for (String p : names) if (UpdateManager.ok("pkg info -e " + p, 15) && UpdateManager.ok("pkg lock -y " + p, 30)) done++;
+            for (String p : names) if (UpdateManager.ok("pkg info -e \"$1\"", 15, p) && UpdateManager.ok("pkg lock -y \"$1\"", 30, p)) done++;
             if (done == names.size()) UpdateManager.clearState();
         }
         @Override public String mailLookups() {
@@ -219,7 +220,7 @@ public final class LockRecovery {
             List<String> names = PackageRecovery.statePackages();
             Set<String> lockedNow = UpdateManager.lockedNames();
             List<String> unlockedNow = new ArrayList<>();
-            for (String n : names) if (!lockedNow.contains(n) && UpdateManager.ok("pkg info -e " + n, 15)) unlockedNow.add(n);
+            for (String n : names) if (!lockedNow.contains(n) && UpdateManager.ok("pkg info -e \"$1\"", 15, n)) unlockedNow.add(n);
             String pkgNow = PackageRecovery.pkgRunning();
             // The JVM update leaves the list on purpose and has itself restarted by its script:
             // if the script has already locked everything again and pkg is no longer working, it
@@ -256,8 +257,8 @@ public final class LockRecovery {
                 if (n.isEmpty()) continue;
                 if (!UpdateManager.isValidName(n)) { log.append("  name ignored: ").append(n).append('\n'); continue; }
                 totals++;
-                if (!UpdateManager.ok("pkg info -e " + n, 15)) { skipped++; log.append("  ").append(n).append(": not installed, skipped\n"); continue; }
-                if (UpdateManager.ok("pkg lock -y " + n, 30)) { done++; log.append("  ").append(n).append(": protected again\n"); }
+                if (!UpdateManager.ok("pkg info -e \"$1\"", 15, n)) { skipped++; log.append("  ").append(n).append(": not installed, skipped\n"); continue; }
+                if (UpdateManager.ok("pkg lock -y \"$1\"", 30, n)) { done++; log.append("  ").append(n).append(": protected again\n"); }
                 else log.append("  ").append(n).append(": PROTECTING AGAIN FAILED\n");
             }
             log.insert(0, done + "/" + totals + " packages protected again.\n");

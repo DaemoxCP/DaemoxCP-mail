@@ -96,7 +96,7 @@ public final class JavaUpdate {
                 // anything.
                 + "cd '" + System.getProperty("user.dir", ".") + "' || exit 1\n"
                 + "exec " + startCommand(false) + " \"$@\"\n");
-            UpdateManager.ok("chmod 700 " + f, 15);
+            UpdateManager.ok("chmod 700 \"$1\"", 15, f.toString());
             return I18n.tr("server.um.createRunSh.1", java.util.Map.of("f", String.valueOf(f)));
         } catch (Exception e) { return ""; }
     }
@@ -191,16 +191,16 @@ public final class JavaUpdate {
         // With that "pkg rquery" finds nothing, and an empty answer looks like "you are fine".
         // The normalization is done by pkg itself: it is the only one that knows where the name
         // ends, given that versions contain + . _ and names contain digits and hyphens.
-        String nv = UpdateManager.sh("pkg which -q " + home + "/bin/java 2>/dev/null").trim();
+        String nv = UpdateManager.sh("pkg which -q \"$1\"/bin/java 2>/dev/null", 60, home).trim();
         if (!nv.matches("[A-Za-z0-9._+-]{1,80}")) return "";
         // I do not take even pkg's answer for granted: I accept it only if the package
         // with that name really exists. That is what distinguishes a name from a string.
-        String name = UpdateManager.sh("pkg query %n " + nv + " 2>/dev/null").trim();
-        if (name.matches("[A-Za-z0-9._+-]{1,64}") && UpdateManager.ok("pkg info -e " + name, 15)) return name;
+        String name = UpdateManager.sh("pkg query %n \"$1\" 2>/dev/null", 60, nv).trim();
+        if (name.matches("[A-Za-z0-9._+-]{1,64}") && UpdateManager.ok("pkg info -e \"$1\"", 15, name)) return name;
         // Fallback: I cut at the last hyphen followed by a digit, where the version begins,
         // and I accept the result only if pkg confirms that that package really exists.
         Matcher m = Pattern.compile("^(.+)-[0-9][^-]*$").matcher(nv);
-        return m.find() && UpdateManager.ok("pkg info -e " + m.group(1), 15) ? m.group(1) : "";
+        return m.find() && UpdateManager.ok("pkg info -e \"$1\"", 15, m.group(1)) ? m.group(1) : "";
     }
 
     /**
@@ -226,8 +226,8 @@ public final class JavaUpdate {
                         .put("blocked", true).put("canProceed", false);
             }
             r.put("pkg", pkg);
-            String vIns = UpdateManager.sh("pkg query %v " + pkg + " 2>/dev/null").trim();
-            String vRepo = UpdateManager.sh("pkg rquery -U %v " + pkg + " 2>/dev/null").trim();
+            String vIns = UpdateManager.sh("pkg query %v \"$1\" 2>/dev/null", 60, pkg).trim();
+            String vRepo = UpdateManager.sh("pkg rquery -U %v \"$1\" 2>/dev/null", 60, pkg).trim();
             r.put("current", vIns).put("available", vRepo).put("home", home);
             UpdateManager.addCheck(checks, "pkg", I18n.tr("server.um.x.jvmInUse"), "ok",
                     I18n.tr("server.um.javaPreflight.2", java.util.Map.of("pkg", String.valueOf(pkg), "vIns", String.valueOf(vIns), "home", String.valueOf(home))));
@@ -268,7 +268,7 @@ public final class JavaUpdate {
             // Way back: a package rebuilt from the INSTALLED files, not downloaded from the
             // repository. If the repository no longer has the old version, it is the only way.
             long free = UpdateManager.number(UpdateManager.sh("df -k /var/db | tail -1 | awk '{print $4}'", 30)) / 1024;
-            long large = UpdateManager.number(UpdateManager.sh("pkg query %sb " + pkg + " 2>/dev/null", 30)) / 1024 / 1024;
+            long large = UpdateManager.number(UpdateManager.sh("pkg query %sb \"$1\" 2>/dev/null", 30, pkg)) / 1024 / 1024;
             r.put("spaceMb", free).put("jdkMb", large);
             if (large > 0 && free < large * 2) {
                 UpdateManager.addCheck(checks, "space", I18n.tr("server.um.javaPreflight.10"), "block",
@@ -366,7 +366,7 @@ public final class JavaUpdate {
                 return new JSONObject().put("success", false).put("error", I18n.tr("server.um.repairNginxPathInfo.10"));
             String bk = JDK_DIR + "/" + ts;
             String log = bk + ".log";
-            if (!UpdateManager.ok("mkdir -p " + bk, 30))
+            if (!UpdateManager.ok("mkdir -p \"$1\"", 30, bk))
                 return new JSONObject().put("success", false).put("error", I18n.tr("server.um.startJavaUpdateNow.2", java.util.Map.of("backup", String.valueOf(bk))));
 
             long pid = ProcessHandle.current().pid();
@@ -387,10 +387,10 @@ public final class JavaUpdate {
                     st.getString("line"), st.getString("dir"), st.optBoolean("service"), port, listenerUser, webSupervisor, PANEL_LOG));
             String path = bk + "/upgrade-jdk.sh";
             Files.writeString(Paths.get(path), script);
-            UpdateManager.ok("chmod 700 " + path, 15);
+            UpdateManager.ok("chmod 700 \"$1\"", 15, path);
 
             // A script that cannot be parsed is not run: better to find out now than with the panel off.
-            String syntaxCheck = UpdateManager.sh("sh -n " + path + " 2>&1", 30);
+            String syntaxCheck = UpdateManager.sh("sh -n \"$1\" 2>&1", 30, path);
             if (!syntaxCheck.trim().isEmpty())
                 return new JSONObject().put("success", false)
                         .put("error", I18n.tr("server.um.startJavaUpdateNow.4", java.util.Map.of("trim", String.valueOf(syntaxCheck.trim()))));
@@ -403,7 +403,7 @@ public final class JavaUpdate {
             if (stateError != null)
                 return new JSONObject().put("success", false)
                         .put("error", I18n.tr("server.um.startJavaUpdateNow.5", java.util.Map.of("stateError", String.valueOf(stateError))));
-            if (!UpdateManager.ok("/usr/sbin/daemon -f -- /bin/sh " + path, 30)) {
+            if (!UpdateManager.ok("/usr/sbin/daemon -f -- /bin/sh \"$1\"", 30, path)) {
                 UpdateManager.clearState();
                 return new JSONObject().put("success", false)
                         .put("error", I18n.tr("server.um.startJavaUpdateNow.6", java.util.Map.of("path", String.valueOf(path))));
@@ -435,10 +435,10 @@ public final class JavaUpdate {
     /** The last report left by the script, to be read again once the panel is back up. */
     public static JSONObject javaUpdateStatus() {
         try {
-            String last = UpdateManager.sh("ls -1t " + JDK_DIR + "/*.log 2>/dev/null | head -1").trim();
+            String last = UpdateManager.sh("ls -1t \"$1\"/*.log 2>/dev/null | head -1", 60, JDK_DIR).trim();
             if (last.isEmpty())
                 return new JSONObject().put("success", true).put("present", false);
-            String text = UpdateManager.sh("cat " + last + " 2>/dev/null", 30);
+            String text = UpdateManager.sh("cat \"$1\" 2>/dev/null", 30, last);
             // The log of a script written before 2026-10-29 has the old markers: they
             // are brought to the current names (data file), then only those are looked at.
             for (String[] m : LegacyNames.pairs("javaScriptOutcomes")) text = text.replace(m[0], m[1]);
