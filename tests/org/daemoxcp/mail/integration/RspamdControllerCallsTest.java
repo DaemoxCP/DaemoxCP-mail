@@ -164,7 +164,7 @@ public class RspamdControllerCallsTest {
         String server = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SSLMailServer.java"));
         check("its route: reading, with the security view only", server.contains(
                 "context(\"/api/rspamd\", Access.api(SECURITY_VIEW), filterHandlers::handleApiRspamd);"));
-        String script = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/scripts/FullMailServerScript.java"));
+        String script = new org.daemoxcp.mail.scripts.FullMailServerScript().getScriptContent();
         check("the installation script's rspamd_training: trained_by may be empty, as in the panel's schema",
                 script.contains("CREATE TABLE rspamd_training (") && script.contains("    trained_by INT NULL,\n")
                         && !script.contains("trained_by INT NOT NULL"));

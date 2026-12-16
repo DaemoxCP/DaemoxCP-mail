@@ -3,7 +3,8 @@
  *
  * <ul>
  *   <li>FullMailServerScript: the whole installation (MySQL, Redis, Postfix, Dovecot, Rspamd, ClamAV, Roundcube),
- *       written as ./install_scripts/install_mail_server.sh.</li>
+ *       written as ./install_scripts/install_mail_server.sh; its text is in one class per phase, MailInstallOpening
+ *       to MailInstallServices.</li>
  *   <li>SetTimeOnSystem and SetTimeOnSystemScript: time zone, NTP and the first DNS resolver, written as
  *       ./install_scripts/setup_timezone_and_dns.sh.</li>
  *   <li>InstallScripts: writes both at every start of the jar, and sets aside as name.sh.retired the scripts of
