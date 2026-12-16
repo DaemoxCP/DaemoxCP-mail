@@ -154,10 +154,10 @@ public final class AddressTransform {
         MailDatabase.Mailbox m = db.mailboxStore.getMailboxByEmail(address);
         Losses losses = null;
         if (m != null) {
-            MailDatabase.AutoResponder ar = db.getAutoResponder(m.id);
+            MailDatabase.AutoResponder ar = db.mailRuleStore.getAutoResponder(m.id);
             List<String> forwards = new ArrayList<>();
-            for (MailDatabase.ForwardingRule f : db.getForwardingRules(m.id)) if (f.enabled) forwards.add(f.destination);
-            losses = new Losses(ar != null && ar.enabled, forwards, db.getSieveFilters(m.id).size());
+            for (MailDatabase.ForwardingRule f : db.mailRuleStore.getForwardingRules(m.id)) if (f.enabled) forwards.add(f.destination);
+            losses = new Losses(ar != null && ar.enabled, forwards, db.mailRuleStore.getSieveFilters(m.id).size());
         }
         return new AddressState(address, ofPanel, m, db.aliasStore.getAliasesBySource(address), db.aliasStore.getAliasesByDestination(address),
                 mail(address), losses);

@@ -1,6 +1,9 @@
 package org.daemoxcp.mail.integration;
 
-import org.daemoxcp.mail.database.MailDatabase;
+import org.daemoxcp.mail.database.MailDatabase.AutoResponder;
+import org.daemoxcp.mail.database.MailDatabase.ForwardingRule;
+import org.daemoxcp.mail.database.MailDatabase.SieveFilter;
+import org.daemoxcp.mail.database.MailRules;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,7 +29,7 @@ public class SieveGeneratorTest {
     private static int failures = 0;
 
     /** The three things the generator reads from the database, given by hand. */
-    public static final class Rules extends MailDatabase {
+    public static final class Rules implements MailRules {
         AutoResponder autoResponder;
         final List<ForwardingRule> forwards = new ArrayList<>();
         final List<SieveFilter> filters = new ArrayList<>();

@@ -71,9 +71,9 @@ public class SieveDialogsE2EServer {
         int domainId = dom != null ? dom.id : db.domainStore.addDomain(DOMAIN, "finding 224");
         MailDatabase.Mailbox alice = db.mailboxStore.getMailboxByEmail("alice@" + DOMAIN);
         int aliceId = alice != null ? alice.id : db.mailboxStore.addMailbox(domainId, "alice@" + DOMAIN, "A-long-test-password-42", "Alice", 100);
-        for (MailDatabase.SieveFilter f : db.getSieveFilters(aliceId)) db.deleteSieveFilter(f.id);
-        for (MailDatabase.ForwardingRule r : db.getForwardingRules(aliceId)) db.deleteForwardingRule(r.id);
-        db.createForwardingRule(aliceId, "seeded@elsewhere.example", true);
+        for (MailDatabase.SieveFilter f : db.mailRuleStore.getSieveFilters(aliceId)) db.mailRuleStore.deleteSieveFilter(f.id);
+        for (MailDatabase.ForwardingRule r : db.mailRuleStore.getForwardingRules(aliceId)) db.mailRuleStore.deleteForwardingRule(r.id);
+        db.mailRuleStore.createForwardingRule(aliceId, "seeded@elsewhere.example", true);
 
         PanelContent.generateAllContent();
         Process cert = new ProcessBuilder("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=panel.localhost",
