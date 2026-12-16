@@ -59,9 +59,9 @@ public final class Fail2banBans {
     }
 
     /**
-     * The latest {@code limit} bans and unbans of a log and, when it holds fewer, of its newest copy ({@code .0}): right
-     * after newsyslog rotates the log ({@link Fail2banLog}, which leaves that copy as it is) the log holds next to
-     * nothing, and the page would show no ban at all. The older copies are compressed and not read.
+     * The latest {@code limit} bans and unbans of a log and, when it holds fewer, of its newest copy ({@code .0}):
+     * right after newsyslog rotates the log ({@link Fail2banLog}, which leaves that copy as it is) the log holds next
+     * to nothing, and the page would show no ban at all. The older copies are compressed and not read.
      */
     List<Fail2banManager.BanEvent> recentBans(Path log, int limit) {
         List<Fail2banManager.BanEvent> events = recentBansIn(log, limit);
