@@ -2081,7 +2081,7 @@ public class SSLMailServer {
                     : resource.endsWith(".svg") ? "image/svg+xml"
                     : "application/octet-stream";
         byte[] data;
-        try (java.io.InputStream in = getClass().getResourceAsStream(resource)) {
+        try (java.io.InputStream in = SSLMailServer.class.getResourceAsStream(resource)) {
             if (in == null) {
                 exchange.sendResponseHeaders(404, -1);
                 exchange.close();
