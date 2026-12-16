@@ -124,7 +124,7 @@ public final class Fail2banPermanentBans {
 
     /**
      * The permanent ban's file with each line that is not an address made a comment, its text kept after
-     * {@link Fail2banManager#NOT_AN_ADDRESS}; says how many lines it changed, and which, in the panel's log.
+     * {@link #NOT_AN_ADDRESS}; says how many lines it changed, and which, in the panel's log.
      *
      * <p>pf reads this file itself: pf.conf loads it into its table ("table &lt;permaban&gt; persist file"), at the
      * machine's start and at every load of the rules. Measured on 16/12/2026: with one line pfctl cannot read
@@ -132,7 +132,7 @@ public final class Fail2banPermanentBans {
      * rule of the panel is loaded; {@code pfctl -T replace -f} loads nothing; and a word on a line pfctl looks up in
      * DNS, and would block whatever the name points to. A comment it skips. The panel's own check let "abc:def"
      * into the list until 16/12/2026; a hand can write anything. Written beside and renamed, with the file's
-     * permissions, under the file's lock ({@link Fail2banManager#PERMANENT_BAN_LOCK}).
+     * permissions, under the file's lock ({@link #PERMANENT_BAN_LOCK}).
      */
     static int permanentBanFileRepair(Path list) throws java.io.IOException {
         synchronized (PERMANENT_BAN_LOCK) {
