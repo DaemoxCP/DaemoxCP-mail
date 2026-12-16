@@ -455,7 +455,8 @@ public class AcmeManagerPebbleTest {
         r = m.renewal.checkAndRenewCertificates(false);
         check("the next automatic one within 20 hours: nothing run, said with when (" + r.message + ")", !r.success
                 && r.message.startsWith(I18n.tr("server.acme.retryLater", Map.of("at", "")).substring(0, 30)) && logCount() == logs);
-        java.time.Instant keep = java.time.Instant.parse(failure);
+        // no failure time kept (the check above is red then): the waits below are measured from now, and stay red
+        java.time.Instant keep = failure.isEmpty() ? java.time.Instant.now() : java.time.Instant.parse(failure);
         m.clock = () -> keep.plus(Duration.ofHours(19));
         check("  after 19 hours still waiting", m.renewal.nextAutomaticTry() != null);
         m.clock = () -> keep.plus(Duration.ofHours(21));
