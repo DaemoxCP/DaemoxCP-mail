@@ -35,6 +35,8 @@ import java.util.regex.*;
  */
 public class Fail2banManager {
 
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(Fail2banManager.class.getName());
+
     // Paths
     static final String FAIL2BAN_DIR = "/usr/local/etc/fail2ban";
     static final String JAIL_LOCAL = FAIL2BAN_DIR + "/jail.local";
@@ -262,51 +264,50 @@ public class Fail2banManager {
             }
 
         } catch (Exception e) {
-            System.err.println("Failed to get banned IPs: " + e.getMessage());
+            LOGGER.warning("The banned addresses could not be read: " + e.getMessage());
         }
 
         return banned;
     }
 
     /**
-     * Get recent ban/unban events from log
+     * The latest bans and unbans of fail2ban's log, newest first: {@link #recentBansIn}.
      */
     public List<BanEvent> getRecentBans(int limit) {
+        return recentBansIn(Paths.get(FAIL2BAN_LOG), limit);
+    }
+
+    /**
+     * The latest {@code limit} bans and unbans of a fail2ban log, newest first, every jail of them.
+     *
+     * <p>Until 16/12/2026 the jail's name was read with {@code \[(\w+)\]}, which has no hyphen: postfix-auth,
+     * roundcube-auth, daemoxcp-mail-auth and the public jail never appeared, and on the production server nearly
+     * every ban is theirs. And only the last 500 lines of the log were looked at: there, with a line for each
+     * failure fail2ban finds, they held 6 of the 1,161 bans and unbans of the current log. The whole current log is
+     * read now, by grep (its lines of bans only), without a shell. "Restore Ban", a ban put back when fail2ban
+     * starts, is not a new event and is left out.
+     */
+    List<BanEvent> recentBansIn(Path log, int limit) {
         List<BanEvent> events = new ArrayList<>();
-
-        try {
-            if (!Files.exists(Paths.get(FAIL2BAN_LOG))) {
-                return events;
-            }
-
-            // Read last N lines of log
-            String output = executeCommand("tail -500 " + FAIL2BAN_LOG + " | grep -E 'Ban|Unban' | tail -" + limit);
-
-            // Parse log lines
-            // Format: 2024-01-15 10:30:45,123 fail2ban.actions [12345]: NOTICE [dovecot] Ban 192.168.1.100
-            Pattern pattern = Pattern.compile(
-                "(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}).*?\\[(\\w+)\\]\\s+(Ban|Unban)\\s+([\\d.]+|[a-f0-9:]+)"
-            );
-
-            for (String line : output.split("\n")) {
-                java.util.regex.Matcher matcher = pattern.matcher(line);
-                if (matcher.find()) {
-                    events.add(new BanEvent(
-                        parseDateTime(matcher.group(1)),
-                        matcher.group(3).toLowerCase(),
-                        matcher.group(2),
-                        matcher.group(4)
-                    ));
-                }
-            }
-
-            // Reverse to show newest first
-            Collections.reverse(events);
-
-        } catch (Exception e) {
-            System.err.println("Failed to read ban events: " + e.getMessage());
+        if (limit <= 0 || !Files.isRegularFile(log)) return events;
+        // 2026-11-18 22:38:11,320 fail2ban.actions        [2823]: NOTICE  [postfix-auth] Ban 203.0.113.5
+        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(commandLimit,
+                "grep", "-E", "NOTICE +\\[[A-Za-z0-9_-]+\\] +(Ban|Unban) ", log.toString());
+        if (r.timedOut() || r.exitCode() > 1) {
+            LOGGER.warning("The ban events of " + log + " could not be read: exit " + r.exitCode()
+                    + (r.timedOut() ? ", timed out" : ""));
+            return events;
         }
-
+        Pattern pattern = Pattern.compile(
+                "^(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})\\S*\\s.*?NOTICE +\\[([A-Za-z0-9_-]{1,64})\\] +(Ban|Unban) +([0-9.]+|[0-9A-Fa-f:]+)\\s*$");
+        String[] lines = r.output().split("\n");
+        for (int i = lines.length - 1; i >= 0 && events.size() < limit; i--) {
+            Matcher matcher = pattern.matcher(lines[i]);
+            if (matcher.find()) {
+                events.add(new BanEvent(parseDateTime(matcher.group(1)), matcher.group(3).toLowerCase(),
+                        matcher.group(2), matcher.group(4).toLowerCase()));
+            }
+        }
         return events;
     }
 
