@@ -1,0 +1,86 @@
+package org.daemoxcp.mail.security;
+
+import java.net.InetAddress;
+
+/**
+ * The panel's one check of an address written as numbers (InputValidator.isValidIp, isIpv4, isIpv6), and the places
+ * that used checks of their own.
+ *
+ * <p>Until 16/12/2026 an IPv6 was any string of hex digits and colons: ":::::", "abc:def", and words like "cafe" or
+ * "deadbeef" passed, and a word without a colon, turned into an address with InetAddress.getByName, became a DNS
+ * query (the root part does it with the client address the web part sends). Fail2banManager had a check looser
+ * still (999.999.999.999), whose addresses reached the permanent ban's file. Now:
+ * <ul>
+ * <li>IPv4: four numbers 0-255 without leading zeros; IPv6: the text forms of RFC 4291 2.2, "::" once, the last 32
+ *     bits as IPv4; nothing else (no name, zone, brackets, prefix);</li>
+ * <li>every address it accepts is one for the JDK too (InetAddress.ofLiteral, which never queries DNS), with the
+ *     family it says (an IPv4-mapped IPv6 the JDK makes IPv4);</li>
+ * <li>Fail2banManager, the public IPv6 test of the DNS records and the subnet of the sign-in codes' limits answer the
+ *     same.</li>
+ * </ul>
+ * Anywhere (nothing is resolved, nothing written); on the VM with the others:
+ *   java -cp "tests:&lt;dir&gt;/daemoxcp-mail.jar" org.daemoxcp.mail.security.AddressCheckTest
+ */
+public class AddressCheckTest {
+
+    static int failed = 0;
+
+    static void check(String what, boolean ok) {
+        System.out.println((ok ? "  OK   " : "  FAILED ") + what);
+        if (!ok) failed++;
+    }
+
+    static final String[] V4 = {"0.0.0.0", "192.0.2.1", "203.0.113.255", "255.255.255.255", "10.0.0.10", "1.2.3.4"};
+    static final String[] V6 = {"::", "::1", "1::", "2001:db8::1", "2001:DB8:0:0:0:0:0:1", "1:2:3:4:5:6:7:8",
+            "1:2:3:4:5:6:7::", "::2:3:4:5:6:7:8", "fe80::0001", "::ffff:192.0.2.1", "64:ff9b::203.0.113.5",
+            "1:2:3:4:5:6:192.0.2.1", "2a06:98c0:3600::103"};
+    static final String[] NOT = {null, "", " ", "1", "1.2.3", "1.2.3.4.5", "256.1.1.1", "999.999.999.999", "01.2.3.4",
+            "1.2.3.04", "1.2.3.4 ", " 1.2.3.4", "1.2.3.4/32", "1.2.3.-1", "+1.2.3.4", "a.b.c.d", "0x1.2.3.4",
+            ":", ":::", ":::::", "1:", ":1", "1::2::3", "abc:def", "cafe", "deadbeef", "1:2:3:4:5:6:7:8:9",
+            "1:2:3:4:5:6:7:8::", "12345::1", "g::1", "fe80::1%em0", "[::1]", "::1/128", "::ffff:01.2.3.4",
+            "1.2.3.4::", "::1.2.3.4:5", "1:2:3:4:5:6:7:192.0.2.1", "localhost", "example.org", "1.2.3.4;id"};
+
+    public static void main(String[] args) {
+        System.out.println("\n== 1. Addresses");
+        for (String a : V4) {
+            check("IPv4 " + a, InputValidator.isValidIp(a) && InputValidator.isIpv4(a) && !InputValidator.isIpv6(a)
+                    && jdk(a) == 4);
+        }
+        for (String a : V6) {
+            // The JDK makes an IPv4-mapped address (::ffff:a.b.c.d) an Inet4Address: 4 bytes there, 16 for the others
+            check("IPv6 " + a, InputValidator.isValidIp(a) && InputValidator.isIpv6(a) && !InputValidator.isIpv4(a)
+                    && jdk(a) == (a.startsWith("::ffff:") ? 4 : 16));
+        }
+        System.out.println("\n== 2. Not addresses");
+        for (String a : NOT) {
+            check("not one: " + (a == null ? "null" : "\"" + a + "\""), !InputValidator.isValidIp(a)
+                    && !InputValidator.isIpv4(a) && !InputValidator.isIpv6(a));
+        }
+
+        System.out.println("\n== 3. The places with a check of their own until now");
+        Fail2banManager f2b = new Fail2banManager();
+        boolean same = true;
+        for (String[] list : new String[][]{V4, V6, NOT})
+            for (String a : list) same &= f2b.isValidIp(a) == InputValidator.isValidIp(a);
+        check("Fail2banManager (bans, unbans, the permanent ban's file): the same answers", same);
+        check("the DNS records' public IPv6: a global address yes, documentation and words no",
+                DnsRecordsGenerator.isPublicIpv6("2a06:98c0:3600::103") && !DnsRecordsGenerator.isPublicIpv6("2001:db8::1")
+                        && !DnsRecordsGenerator.isPublicIpv6("deadbeef") && !DnsRecordsGenerator.isPublicIpv6("2a06::98c0::1"));
+        check("the sign-in codes' subnet: /24 of an IPv4, /64 of an IPv6",
+                LoginCodes.subnet("203.0.113.77").equals("v4:203.0.113.")
+                        && LoginCodes.subnet("2001:db8:1:2:3:4:5:6").equals("v6:32.1.13.184.0.1.0.2."));
+        check("  a word is not an address, and is never looked up: \"?:deadbeef\"", LoginCodes.subnet("deadbeef").equals("?:deadbeef"));
+
+        System.out.println("\n" + (failed == 0 ? "ALL OK" : failed + " CHECKS FAILED"));
+        System.exit(failed == 0 ? 0 : 1);
+    }
+
+    /** The address's length in bytes for the JDK (ofLiteral never queries DNS), or 0 if it is none. */
+    static int jdk(String a) {
+        try {
+            return InetAddress.ofLiteral(a).getAddress().length;
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+}

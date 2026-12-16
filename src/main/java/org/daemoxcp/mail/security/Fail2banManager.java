@@ -516,17 +516,12 @@ public class Fail2banManager {
 
     // Utility methods
 
+    /**
+     * An address for fail2ban and pf: the panel's one check (InputValidator.isValidIp). Until 16/12/2026 a check of
+     * its own, looser still: 999.999.999.999 and ":::::" passed, and reached the permanent ban's file.
+     */
     boolean isValidIp(String ip) {
-        if (ip == null || ip.isEmpty()) return false;
-        // IPv4
-        if (ip.matches("^\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}$")) {
-            return true;
-        }
-        // IPv6 (simplified check)
-        if (ip.contains(":") && ip.matches("^[a-fA-F0-9:]+$")) {
-            return true;
-        }
-        return false;
+        return InputValidator.isValidIp(ip);
     }
 
     // Defensive validation of the jail name to prevent command injection.

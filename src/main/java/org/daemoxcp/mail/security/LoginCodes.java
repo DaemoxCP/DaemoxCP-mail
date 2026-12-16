@@ -123,7 +123,7 @@ public final class LoginCodes {
     static String subnet(String ip) {
         try {
             if (!InputValidator.isValidIp(ip)) return "?:" + ip;
-            byte[] a = InetAddress.getByName(ip).getAddress();
+            byte[] a = InetAddress.ofLiteral(ip).getAddress(); // a literal, never a DNS query
             int keep = a.length == 4 ? 3 : 8;
             StringBuilder b = new StringBuilder(a.length == 4 ? "v4:" : "v6:");
             for (int i = 0; i < keep; i++) b.append(a[i] & 0xff).append('.');
