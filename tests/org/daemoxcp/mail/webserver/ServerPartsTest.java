@@ -34,7 +34,8 @@ import java.util.concurrent.TimeUnit;
  * <li>the files of /fa and /vendor (PageServing.handleStatic): only the names of their closed list, never a folder
  *     of the jar nor a path with "..";</li>
  * <li>the panel's TLS from PEM (PanelTls): every certificate of the chain given is presented, the intermediate
- *     too, without which a client that does not have it refuses the panel.</li>
+ *     too, without which a client that does not have it refuses the panel; and it speaks through the panel's log
+ *     only, one line, never on the terminal (before: a block of debug lines at every start, a stack trace).</li>
  * </ol>
  * The handlers are called with the root channel's exchange (ForwardedExchange), as the root part calls them, and the
  * answer read back as the web part reads it. No database, no port of the panel; openssl makes the certificates.
@@ -138,6 +139,39 @@ public class ServerPartsTest {
                     && ((X509Certificate) seen[0]).getSubjectX500Principal().getName().contains("CN=panel.test")
                     && ((X509Certificate) seen[1]).getSubjectX500Principal().getName().contains("CN=Server Parts Test CA"));
         }
+        // What it says: the panel's log only. The log's console handler was made before (the server's own start), with
+        // the terminal of then: what is printed while System.out and System.err are swapped is printed by the code.
+        java.util.List<java.util.logging.LogRecord> said = new java.util.ArrayList<>();
+        java.util.logging.Handler keep = new java.util.logging.Handler() {
+            public void publish(java.util.logging.LogRecord r) { said.add(r); }
+            public void flush() { }
+            public void close() { }
+        };
+        java.io.ByteArrayOutputStream printed = new java.io.ByteArrayOutputStream();
+        java.io.PrintStream out = System.out, err = System.err;
+        boolean refused = false;
+        SSLMailServer.LOGGER.addHandler(keep);
+        try {
+            System.setOut(new java.io.PrintStream(printed, true));
+            System.setErr(new java.io.PrintStream(printed, true));
+            new PanelTls(null).createSSLContextFromPEM(pem.chain, pem.key);
+            try {
+                new PanelTls(null).createSSLContextFromPEM("-----BEGIN CERTIFICATE-----\nbm90IGEgY2VydGlmaWNhdGU=\n-----END CERTIFICATE-----\n", pem.key);
+            } catch (Exception e) {
+                refused = true;
+            }
+        } finally {
+            System.setOut(out);
+            System.setErr(err);
+            SSLMailServer.LOGGER.removeHandler(keep);
+        }
+        check("nothing on the terminal, for a chain that reads and one that does not (" + printed.size() + " bytes)", printed.size() == 0);
+        check("  the chain: one line of the panel's log, with what it holds", said.size() >= 1
+                && said.get(0).getLevel() == java.util.logging.Level.INFO
+                && "SSL context created from PEM content: 2 certificate(s), key RSA".equals(said.get(0).getMessage()));
+        check("  the one that does not read: refused, said once as a warning", refused && said.size() == 2
+                && said.get(1).getLevel() == java.util.logging.Level.WARNING
+                && said.get(1).getMessage().startsWith("The panel's certificate (PEM) is not readable: "));
     }
 
     record Pem(String chain, String key) {}
