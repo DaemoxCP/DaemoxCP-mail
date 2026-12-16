@@ -360,14 +360,19 @@ public final class Fail2banJailSetup {
      *
      * <p>Until 16/12/2026 it named postfix/smtpd and postfix/submission/smtpd only, so a password guessed again and
      * again on port 465 (postfix/smtps/smtpd, master.cf's syslog_name) was never counted; and it took the mechanism
-     * as {@code \w+}, so CRAM-MD5 and DIGEST-MD5, with their hyphen, were never counted either. Measured on the VM with
-     * fail2ban-regex. A mechanism the server does not offer (NTLM, "Invalid authentication mechanism") counts as the
-     * others: a client asking for it cannot sign in anyway.
+     * as {@code \w+}, so CRAM-MD5 and DIGEST-MD5, with their hyphen, were never counted either. Worse, its {@code .*}
+     * before the address took the LAST address in brackets on the line, and Postfix logs the user name as it was
+     * typed: a name like "x [198.51.100.7]: SASL LOGIN authentication failed" had the failure counted against
+     * 198.51.100.7, so anyone could get any address banned. Now the address is the first one in brackets after
+     * "warning:", Postfix's client (a host name cannot hold a bracket). All measured on the VM with fail2ban-regex. A
+     * mechanism the server does not offer (NTLM, "Invalid authentication mechanism") counts as the others: a client
+     * asking for it cannot sign in anyway.
      */
     static final String POSTFIX_FILTER = """
             # DaemoxCP Mail - Postfix SASL filter
             # Every smtpd of Postfix (postfix/smtpd on 25, postfix/submission on 587, postfix/smtps on 465), and every
-            # mechanism, with a hyphen too (CRAM-MD5) or one the server does not offer (NTLM).
+            # mechanism, with a hyphen too (CRAM-MD5) or one the server does not offer (NTLM). The address is the first
+            # one in brackets: the user name comes later on the line, as it was typed, and may hold one too.
             [Definition]
             failregex = ^.*postfix(?:/[\\w.-]+)?/smtpd\\[\\d+\\]: warning: [^\\[\\]]*\\[<HOST>\\]: SASL \\S+ authentication failed.*$
 

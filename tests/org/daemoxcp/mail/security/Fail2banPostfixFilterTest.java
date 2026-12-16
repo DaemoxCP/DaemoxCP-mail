@@ -15,12 +15,16 @@ import org.daemoxcp.mail.util.Shell;
  *
  * Until 16/12/2026 it named postfix/smtpd and postfix/submission/smtpd only, and took the mechanism as \w+: a password
  * guessed again and again on port 465 (postfix/smtps/smtpd) was never counted, nor one with CRAM-MD5 or DIGEST-MD5.
+ * And it took the address as the LAST one in brackets on the line: Postfix logs the user name as it was typed
+ * (measured on the VM), so a name like "x [198.51.100.7]: SASL LOGIN authentication failed" had the failure counted
+ * against 198.51.100.7. Anyone could get any address banned.
  *
  *  1. Postfix's own failure lines, one at a time: ports 25, 587 and 465, the mechanisms LOGIN, PLAIN, CRAM-MD5,
- *     DIGEST-MD5 and NTLM (one the server does not offer), a client with a name, IPv6. Each one counted, with its
- *     address. Lines that are no failed password (a lost connection, a name that does not resolve, Dovecot's own
- *     failure): none counted.
- *  2. The old filter on the same lines: port 465 and the mechanisms with a hyphen missed. That is the defect.
+ *     DIGEST-MD5 and NTLM (one the server does not offer), a client with a name, IPv6, a user name that names another
+ *     address. Each one counted, with the address fail2ban itself takes (fail2ban-regex -o ip): the client's. Lines
+ *     that are no failed password (a lost connection, a name that does not resolve, Dovecot's own failure): none.
+ *  2. The old filter on the same lines: port 465 and the mechanisms with a hyphen missed, and the address named in
+ *     the user name taken. That is the defect.
  *  3. At startup (refreshPostfixFilter): the panel's earlier filter, with either of its headers, rewritten with its
  *     rights; the second time nothing; a filter the administrator changed, and a missing one, left as they are.
  *  4. This server, with the panel started with this jar: its Postfix filter is not the earlier one any more, and
@@ -41,17 +45,19 @@ public class Fail2banPostfixFilterTest {
     static final String REGEX = "/usr/local/bin/fail2ban-regex";
     static final Pattern LINES = Pattern.compile("Lines: (\\d+) lines, (\\d+) ignored, (\\d+) matched, (\\d+) missed");
 
-    /** The address fail2ban takes from one line with that filter, or "" if it takes none. */
+    /** The address fail2ban itself takes from one line with that filter (-o ip), or "" if it takes none. */
     static String taken(Path dir, String filterText, String line) throws Exception {
         Path log = dir.resolve("one.log"), filter = dir.resolve("filter.conf");
         Files.writeString(log, line + "\n", StandardCharsets.UTF_8);
         Files.writeString(filter, filterText, StandardCharsets.UTF_8);
-        Shell.Result r = Shell.run(Duration.ofSeconds(60), REGEX, "--print-all-matched", log.toString(), filter.toString());
-        Matcher m = LINES.matcher(r.output());
-        if (!m.find()) throw new IllegalStateException("fail2ban-regex printed no summary: " + r.outputTrim());
-        if (Integer.parseInt(m.group(3)) != 1) return "";
-        Matcher host = Pattern.compile("\\[([0-9a-fA-F.:]+)\\]: SASL").matcher(line);
-        return host.find() ? host.group(1) : "?";
+        // The summary first, to tell "nothing taken" from "fail2ban-regex did not run"
+        Shell.Result sum = Shell.run(Duration.ofSeconds(60), REGEX, log.toString(), filter.toString());
+        Matcher m = LINES.matcher(sum.output());
+        if (!m.find()) throw new IllegalStateException("fail2ban-regex printed no summary: " + sum.outputTrim());
+        if (Integer.parseInt(m.group(3)) == 0) return "";
+        Shell.Result ip = Shell.run(Duration.ofSeconds(60), REGEX, "-o", "ip", log.toString(), filter.toString());
+        if (!ip.success()) throw new IllegalStateException("fail2ban-regex -o ip failed: " + ip.outputTrim());
+        return ip.outputTrim();
     }
 
     public static void main(String[] a) throws Exception {
@@ -62,15 +68,28 @@ public class Fail2banPostfixFilterTest {
         Path dir = Files.createTempDirectory("postfix-filter-");
         try {
             String day = "Dec 16 21:40:01 mail ";
+            // {what, the line after the date and the host name, the address fail2ban must take}
             String[][] failures = {
-                {"port 25, LOGIN", "postfix/smtpd[101]: warning: unknown[192.0.2.10]: SASL LOGIN authentication failed: UGFzc3dvcmQ6"},
-                {"port 587, PLAIN", "postfix/submission/smtpd[102]: warning: unknown[192.0.2.11]: SASL PLAIN authentication failed: , sasl_username=a@example.test"},
-                {"port 465, LOGIN", "postfix/smtps/smtpd[103]: warning: unknown[192.0.2.12]: SASL LOGIN authentication failed: UGFzc3dvcmQ6, sasl_username=a@example.test"},
-                {"CRAM-MD5", "postfix/submission/smtpd[104]: warning: unknown[192.0.2.13]: SASL CRAM-MD5 authentication failed: authentication failure"},
-                {"DIGEST-MD5 on 465", "postfix/smtps/smtpd[105]: warning: unknown[192.0.2.14]: SASL DIGEST-MD5 authentication failed: authentication failure"},
-                {"NTLM, not offered", "postfix/submission/smtpd[106]: warning: unknown[192.0.2.15]: SASL NTLM authentication failed: Invalid authentication mechanism: 'NTLM', sasl_username=x"},
-                {"a client with a name", "postfix/smtpd[107]: warning: mx-1.example.test[192.0.2.16]: SASL LOGIN authentication failed: UGFzc3dvcmQ6"},
-                {"IPv6", "postfix/submission/smtpd[108]: warning: unknown[2001:db8::17]: SASL LOGIN authentication failed: UGFzc3dvcmQ6"},
+                {"port 25, LOGIN", "postfix/smtpd[101]: warning: unknown[192.0.2.10]: SASL LOGIN authentication"
+                        + " failed: UGFzc3dvcmQ6", "192.0.2.10"},
+                {"port 587, PLAIN", "postfix/submission/smtpd[102]: warning: unknown[192.0.2.11]: SASL PLAIN authentication"
+                        + " failed: , sasl_username=a@example.test", "192.0.2.11"},
+                {"port 465, LOGIN", "postfix/smtps/smtpd[103]: warning: unknown[192.0.2.12]: SASL LOGIN authentication"
+                        + " failed: UGFzc3dvcmQ6, sasl_username=a@example.test", "192.0.2.12"},
+                {"CRAM-MD5", "postfix/submission/smtpd[104]: warning: unknown[192.0.2.13]: SASL CRAM-MD5 authentication"
+                        + " failed: authentication failure", "192.0.2.13"},
+                {"DIGEST-MD5 on 465", "postfix/smtps/smtpd[105]: warning: unknown[192.0.2.14]: SASL DIGEST-MD5"
+                        + " authentication failed: authentication failure", "192.0.2.14"},
+                {"NTLM, not offered", "postfix/submission/smtpd[106]: warning: unknown[192.0.2.15]: SASL NTLM authentication"
+                        + " failed: Invalid authentication mechanism: 'NTLM', sasl_username=x", "192.0.2.15"},
+                {"a client with a name", "postfix/smtpd[107]: warning: mx-1.example.test[192.0.2.16]: SASL LOGIN"
+                        + " authentication failed: UGFzc3dvcmQ6", "192.0.2.16"},
+                {"IPv6", "postfix/submission/smtpd[108]: warning: unknown[2001:db8::17]: SASL LOGIN authentication"
+                        + " failed: UGFzc3dvcmQ6", "2001:db8::17"},
+                // As Postfix logged it on the VM for a name sent as "x [198.51.100.7]: SASL LOGIN authentication failed"
+                {"a user name that names another address", "postfix/submission/smtpd[113]: warning: localhost[192.0.2.18]:"
+                        + " SASL PLAIN authentication failed: (reason unavailable), sasl_username=x [198.51.100.7]: SASL"
+                        + " LOGIN authentication failed", "192.0.2.18"},
             };
             String[][] others = {
                 {"a lost connection after AUTH", "postfix/submission/smtpd[109]: lost connection after AUTH from unknown[192.0.2.20]"},
@@ -82,8 +101,8 @@ public class Fail2banPostfixFilterTest {
             System.out.println("== 1. The filter, line by line ==");
             for (String[] f : failures) {
                 String got = taken(dir, Fail2banJailSetup.POSTFIX_FILTER, day + f[1]);
-                String want = f[1].replaceAll(".*\\[([0-9a-fA-F.:]+)\\]: SASL.*", "$1");
-                check(f[0] + ": counted, " + want, got.equals(want));
+                check(f[0] + ": counted against " + f[2] + (got.equals(f[2]) ? "" : " (fail2ban took [" + got + "])"),
+                        got.equals(f[2]));
             }
             for (String[] o : others) check(o[0] + ": not counted", taken(dir, Fail2banJailSetup.POSTFIX_FILTER, day + o[1]).isEmpty());
 
@@ -91,7 +110,9 @@ public class Fail2banPostfixFilterTest {
             String old = "# DaemoxCP Mail - Postfix SASL filter\n" + Fail2banJailSetup.POSTFIX_FILTER_BEFORE;
             check("port 465: missed (the defect)", taken(dir, old, day + failures[2][1]).isEmpty());
             check("CRAM-MD5: missed (the defect)", taken(dir, old, day + failures[3][1]).isEmpty());
-            check("port 25 counted, as it always was", !taken(dir, old, day + failures[0][1]).isEmpty());
+            check("port 25 counted, as it always was", taken(dir, old, day + failures[0][1]).equals("192.0.2.10"));
+            check("the user name's address taken, not the client's (the defect)",
+                    taken(dir, old, day + failures[8][1]).equals("198.51.100.7"));
 
             System.out.println("\n== 3. At startup ==");
             Path file = dir.resolve("postfix-sasl.conf");
