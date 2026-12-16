@@ -6,7 +6,8 @@ by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 unde
 `Fail2banManager`, 4c `PeriodicReport`, 4d `MailDatabase`, 4e `DkimManager`, 4f `DnsRecordsGenerator`, 4g `PackagePlan`,
 4h `MtaStsSetup`, each by what each part does; 4i `SSLMailServer`'s boot sequence; 4j `Fail2banHealthHandlers`' repairs;
 4k `AcmeManager` by what each part does; 4l `SSLMailServer`'s TLS, forwarding, pages and audit file; 4m
-`Fail2banManager`'s bans and permanent ban; 4n `MailboxHandlers`' aliases.** Internal work:
+`Fail2banManager`'s bans and permanent ban; 4n `MailboxHandlers`' aliases; 4o `SystemHandlers`' mail traffic.**
+Internal work:
 nothing changes in what the panel does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11
 (its CLASS-SPLIT.md); its tools come with it.
 
@@ -1097,3 +1098,25 @@ with itself beside `mailboxHandlers` and routes to `aliasHandlers::...`, and it 
 
 What is left above 1,000 lines: `SqlCatalog` (a catalog, it stays), `SSLMailServer` 1,547, `FullMailServerScript`
 1,393, `SystemHandlers` 1,054, `MailDatabase` 1,053.
+
+### 4o (16/12): `SystemHandlers`' mail traffic out
+
+**The split.** Spec `tools/splits/2026-12-16-mail-traffic.txt`, JavaSplit's mode owner, run on the VM, one group, at
+the first try. `SystemHandlers` goes from 1,054 lines to 736. It keeps the services' state and their commands, the
+versions, the logs, the paths, the panel's own details and the time zone's diagnostics. `MailTrafficHandlers` (350
+lines) takes the mail queue (its messages, their details, sent again, held, released, deleted), the statistics per
+day and per domain, and the counts the logs page shows: `/api/queue`, `/api/statistics` and `/api/stats`, with the
+latter's cache.
+
+The tool's check: it compiles; 30 of 30 members where the spec says, with the same text and names; nothing else in
+the handlers and the group; 1 of 1 files that use a moved member (`SSLMailServer`'s routes) the same apart from the
+class's name; the other 593 files the same; no moved member looked for by its name on `SystemHandlers`.
+
+**By hand, after the tool**, as in 4n: the moved code used only the handlers' server (41 calls through
+`system.server`). So `MailTrafficHandlers` is a handler group of the server like the others: `SSLMailServer` makes it
+with itself beside `systemHandlers` and routes to `mailTrafficHandlers::...`, and it holds the server in `server`.
+`SystemHandlers`' server is private again, its class comment names its new neighbour, and the three imports only the
+moved code used went with it.
+
+What is left above 1,000 lines: `SqlCatalog` (a catalog, it stays), `SSLMailServer` 1,548, `FullMailServerScript`
+1,393, `MailDatabase` 1,053.

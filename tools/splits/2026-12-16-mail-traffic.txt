@@ -1,0 +1,14 @@
+# CLASS-SPLIT.md stage 4o: SystemHandlers' mail traffic out, with tools/JavaSplit.java in mode owner. The group is made
+# with the system handlers and holds them in "system"; the handlers hold it in "mailTrafficHandlers". The system
+# handlers keep the services' state and commands, the versions, the logs, the paths, the panel's own details and the
+# time zone's diagnostics.
+# Run: java tools/JavaSplit.java split <jar without org/daemoxcp> <this file>
+class   org.daemoxcp.mail.webserver.SystemHandlers
+mode    owner
+owner   system
+stage   4o
+
+group   org.daemoxcp.mail.webserver.MailTrafficHandlers handleApiStats handleApiQueue queueMessageJson topFive handleApiStatistics statJson
+field   mailTrafficHandlers
+doc     The mail's traffic: the queue (its messages, their details, sent again, held, released, deleted), the
+doc     statistics per day and per domain, and the counts the logs page shows (spam found, mailboxes).
