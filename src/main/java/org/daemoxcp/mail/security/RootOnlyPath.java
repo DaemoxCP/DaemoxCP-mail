@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.file.DirectoryStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -11,16 +12,21 @@ import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.GroupPrincipal;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.UserPrincipal;
 import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 /**
  * Where root writes only if nobody else can change the path (finding 221).
@@ -52,6 +58,12 @@ public final class RootOnlyPath {
 
     private static final int TYPE = 0170000, FOLDER = 0040000, LINK = 0120000, STICKY = 01000, OTHERS_WRITE = 022;
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Logger LOGGER = Logger.getLogger(RootOnlyPath.class.getName());
+    /**
+     * A new file of {@link #replace} older than this never got its rename: the process was stopped between the two
+     * (a kill, a power cut). A write in progress is far younger.
+     */
+    static final Duration LEFTOVER_AGE = Duration.ofMinutes(10);
     private static final Set<PosixFilePermission> FOLDER_MODE = PosixFilePermissions.fromString("rwxr-xr-x");
 
     /** The user of the process: root for the root part. A folder of its own cannot be changed by anyone else. */
@@ -146,7 +158,8 @@ public final class RootOnlyPath {
     /**
      * Puts the content into dir/name, in one go and without following links: a new file next to it with a random
      * name, owner, group and permissions set (null: those of the process, the folder's group, rw-------), then
-     * rename onto the name. dir must pass {@link #problem(Path)}.
+     * rename onto the name. dir must pass {@link #problem(Path)}. Whatever stops it before the rename, the new file
+     * goes; the ones an earlier write left behind are removed first ({@link #removeLeftovers}).
      *
      * @throws IOException with the reason; dir/name stays as it was
      */
@@ -155,7 +168,9 @@ public final class RootOnlyPath {
         String why = problem(dir);
         if (why != null) throw new IOException(why);
         Path target = dir.resolve(name(name));
+        removeLeftovers(dir, name, Instant.now());
         Path tmp = dir.resolve(name + ".panel-" + Long.toHexString(RANDOM.nextLong() & Long.MAX_VALUE));
+        boolean moved = false;
         try {
             try (FileChannel c = FileChannel.open(tmp, Set.<OpenOption>of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE,
                     LinkOption.NOFOLLOW_LINKS), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))) {
@@ -168,10 +183,36 @@ public final class RootOnlyPath {
             if (group != null) v.setGroup(group);
             if (mode != null) v.setPermissions(mode);
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException e) {
-            try { Files.deleteIfExists(tmp); } catch (IOException ignored) { /* stays, with its random name */ }
-            throw e;
+            moved = true;
+        } finally {
+            // Not only an IOException: a RuntimeException (an owner of another provider, say) too.
+            if (!moved) try { Files.deleteIfExists(tmp); } catch (IOException ignored) { /* the next write removes it */ }
         }
+    }
+
+    /**
+     * The new files that earlier writes of dir/name left without their rename (name.panel-HEX, a real file, older
+     * than {@link #LEFTOVER_AGE}) are removed: they are copies of the file as it was meant to be, with its owner and
+     * permissions, so a secret's old value would stay there. Links, folders, other names and younger files stay.
+     * Returns how many went; a folder that cannot be read is no reason to stop the write.
+     */
+    static int removeLeftovers(Path dir, String name, Instant now) {
+        Pattern leftover = Pattern.compile(Pattern.quote(name) + "\\.panel-[0-9a-f]{1,16}");
+        int removed = 0;
+        try (DirectoryStream<Path> entries = Files.newDirectoryStream(dir)) {
+            for (Path f : entries) {
+                if (!leftover.matcher(f.getFileName().toString()).matches()) continue;
+                BasicFileAttributes a = Files.readAttributes(f, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                if (!a.isRegularFile() || a.lastModifiedTime().toInstant().plus(LEFTOVER_AGE).isAfter(now)) continue;
+                if (Files.deleteIfExists(f)) removed++;
+            }
+        } catch (IOException e) {
+            LOGGER.warning("[RootOnlyPath] Cannot look for unfinished copies of " + dir.resolve(name) + ": " + e.getMessage());
+        }
+        if (removed > 0)
+            LOGGER.info("[RootOnlyPath] REPAIRED: " + removed + (removed == 1 ? " unfinished copy of " : " unfinished copies of ")
+                    + dir.resolve(name) + " removed (a write stopped before its rename)");
+        return removed;
     }
 
     /**
