@@ -99,18 +99,20 @@ public class AddressCheckTest {
             java.nio.file.Path list = dir.resolve("permaban.list");
             String head = Fail2banManager.PERMABAN_HEADER + "# a note\n\n";
             String before = head + "192.0.2.1\nabc:def\n2001:db8::5\n999.999.999.999\n  cafe  \nbad\tline\u00e9\n203.0.113.9\n";
-            java.nio.file.Files.writeString(list, before, java.nio.charset.StandardCharsets.ISO_8859_1);
+            // UTF-8, as the panel writes it (its header has a dash outside ASCII): the change keeps every byte it does
+            // not touch, and a byte outside ASCII in a changed line becomes "?" (the two of an "e" with an accent too)
+            java.nio.file.Files.writeString(list, before, java.nio.charset.StandardCharsets.UTF_8);
             java.nio.file.Files.setPosixFilePermissions(list, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r-----"));
             boolean pfBefore = pfLoads(dir, list);
             int changed = Fail2banManager.permanentBanFileRepair(list);
-            String after = java.nio.file.Files.readString(list, java.nio.charset.StandardCharsets.ISO_8859_1);
+            String after = java.nio.file.Files.readString(list, java.nio.charset.StandardCharsets.UTF_8);
             String n = Fail2banManager.NOT_AN_ADDRESS;
             check("the four lines that are not addresses made comments (" + changed + ")", changed == 4 && after.equals(head
-                    + "192.0.2.1\n" + n + "abc:def\n2001:db8::5\n" + n + "999.999.999.999\n" + n + "cafe\n" + n + "bad?line?\n203.0.113.9\n"));
+                    + "192.0.2.1\n" + n + "abc:def\n2001:db8::5\n" + n + "999.999.999.999\n" + n + "cafe\n" + n + "bad?line??\n203.0.113.9\n"));
             check("  its permissions kept, no file left beside", java.nio.file.attribute.PosixFilePermissions.toString(
                     java.nio.file.Files.getPosixFilePermissions(list)).equals("rw-r-----") && dir.toFile().list().length == 1);
             check("  once: nothing more to change the second time", Fail2banManager.permanentBanFileRepair(list) == 0
-                    && java.nio.file.Files.readString(list, java.nio.charset.StandardCharsets.ISO_8859_1).equals(after));
+                    && java.nio.file.Files.readString(list, java.nio.charset.StandardCharsets.UTF_8).equals(after));
             check("  no file: nothing", Fail2banManager.permanentBanFileRepair(dir.resolve("none")) == 0);
             if (!"root".equals(System.getProperty("user.name")) || !System.getProperty("os.name").contains("FreeBSD")) {
                 System.out.println("  (pfctl -n: as root on FreeBSD)");
@@ -119,7 +121,7 @@ public class AddressCheckTest {
             check("pf refused the file before, and a ruleset that loads it", !pfBefore);
             check("  and takes both now", pfLoads(dir, list));
             // The page's reload: the same change, then the list into a table (one of its own, removed after)
-            java.nio.file.Files.writeString(list, before, java.nio.charset.StandardCharsets.ISO_8859_1);
+            java.nio.file.Files.writeString(list, before, java.nio.charset.StandardCharsets.UTF_8);
             String table = "probe_permaban_" + ProcessHandle.current().pid();
             try {
                 boolean loaded = new Fail2banManager().permanentBanReload(list, table);
