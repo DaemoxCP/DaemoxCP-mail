@@ -18,6 +18,8 @@ import org.daemoxcp.mail.util.Shell;
  *  3. The restart line: daemon(8)'s options in front, then one sh script that enters the folder and runs the command.
  *     Run by sh without daemon(8): it enters the folder, and the command runs there.
  *  4. The start command of this very process: sh -n reads the run.sh made with it.
+ *  5. The start command of a Java started with an option that has a space, a quote and a backquote: sh reads it back
+ *     word by word, the option whole, and nothing runs.
  *
  * On the VM (sh is FreeBSD's):
  *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.JavaStartLineTest
@@ -39,6 +41,11 @@ public class JavaStartLineTest {
     }
 
     public static void main(String[] a) throws Exception {
+        // Part 5's child: its own start command, and nothing else.
+        if (a.length == 1 && a[0].equals("--start-command")) {
+            System.out.print(JavaUpdate.startCommand(false));
+            return;
+        }
         Path base = Files.createTempDirectory("start-line-");
         Path dir = Files.createDirectory(base.resolve("panel's folder $HOME `x`; y"));
         Path marker = base.resolve("ran");
@@ -76,10 +83,19 @@ public class JavaStartLineTest {
             Files.deleteIfExists(marker);
 
             System.out.println("\n== 4. This process's start command ==");
+            // Not printed: the bench starts the tests with its own test values as options.
             String command = JavaUpdate.startCommand(false);
-            System.out.println("    " + command);
             Files.writeString(run, JavaUpdate.runShText(dir.toString(), command));
             check("sh -n reads the run.sh made with it", Shell.run(Duration.ofSeconds(30), "/bin/sh", "-n", run.toString()).success());
+
+            System.out.println("\n== 5. A Java started with an option that has a space, a quote and a backquote ==");
+            String option = "-Dprobe.word=it's a $HOME `touch " + marker + "`";
+            Shell.Result child = Shell.run(Duration.ofSeconds(60), System.getProperty("java.home") + "/bin/java", option,
+                    "-cp", System.getProperty("java.class.path"), JavaStartLineTest.class.getName(), "--start-command");
+            check("its start command printed", child.success() && child.output().contains("probe.word"));
+            r = sh("eval \"set -- $1\"; for w; do printf '%s\\n' \"$w\"; done", child.output());
+            check("sh reads the option back whole", r.success() && r.output().lines().anyMatch(option::equals));
+            check("  and nothing ran", !Files.exists(marker));
         } finally {
             try (var s = Files.walk(base)) {
                 for (Path p : s.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);

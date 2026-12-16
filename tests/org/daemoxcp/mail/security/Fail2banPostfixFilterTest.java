@@ -23,8 +23,10 @@ import org.daemoxcp.mail.util.Shell;
  *  2. The old filter on the same lines: port 465 and the mechanisms with a hyphen missed. That is the defect.
  *  3. At startup (refreshPostfixFilter): the panel's earlier filter, with either of its headers, rewritten with its
  *     rights; the second time nothing; a filter the administrator changed, and a missing one, left as they are.
+ *  4. This server, with the panel started with this jar: its Postfix filter is not the earlier one any more, and
+ *     the running postfix-auth jail has the new line (the start reloaded fail2ban).
  *
- * On the VM (fail2ban-regex is needed):
+ * On the VM (fail2ban-regex is needed), with the panel started with this jar:
  *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banPostfixFilterTest
  */
 public class Fail2banPostfixFilterTest {
@@ -109,6 +111,24 @@ public class Fail2banPostfixFilterTest {
             Files.delete(file);
             check("no filter: none made here (the jails' set-up makes it)",
                     !Fail2banJailSetup.refreshPostfixFilter(file) && !Files.exists(file));
+
+            System.out.println("\n== 4. This server ==");
+            Path real = Path.of("/usr/local/etc/fail2ban/filter.d", Fail2banJailSetup.POSTFIX_FILTER_NAME);
+            if (!Files.isRegularFile(real)) {
+                System.out.println("  (no Postfix filter on this server: nothing to check)");
+            } else {
+                String now = Files.readString(real, StandardCharsets.UTF_8);
+                int end = now.indexOf('\n');
+                String body = now.startsWith("#") && end >= 0 ? now.substring(end + 1) : now;
+                check("its filter is not the panel's earlier one (the panel's start brings it up to date)",
+                        !body.equals(Fail2banJailSetup.POSTFIX_FILTER_BEFORE));
+                if (now.equals(Fail2banJailSetup.POSTFIX_FILTER)) {
+                    Shell.Result jail = Shell.run(Duration.ofSeconds(30), "/usr/local/bin/fail2ban-client", "get",
+                            "postfix-auth", "failregex");
+                    check("the running postfix-auth jail has the new line (fail2ban reloaded)",
+                            jail.success() && jail.output().contains("postfix(?:/"));
+                }
+            }
         } finally {
             try (var s = Files.list(dir)) { for (Path p : s.toList()) Files.deleteIfExists(p); }
             Files.deleteIfExists(dir);
