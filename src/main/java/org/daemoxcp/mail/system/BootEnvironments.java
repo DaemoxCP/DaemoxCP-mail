@@ -14,6 +14,11 @@ public final class BootEnvironments {
 
     private BootEnvironments() {}
 
+    /** A boot environment of exactly that name is in bectl's list: the name is a fixed string, never a pattern. */
+    static boolean exists(String name) {
+        return UpdateManager.ok("bectl list -H 2>/dev/null | cut -f1 | grep -qxF -e \"$1\"", 30, name);
+    }
+
 
     /**
      * External tools the panel depends on, with the folder in which the port puts them.

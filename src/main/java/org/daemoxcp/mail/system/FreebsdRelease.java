@@ -312,7 +312,7 @@ public final class FreebsdRelease {
                 job.write(I18n.tr("server.um.runSystemPreparation.5"));
                 job.write(I18n.tr("server.um.runSystemPreparation.6"));
             } else if (UpdateManager.ok("bectl create \"$1\"", 300, beName)) {
-                boolean c1 = UpdateManager.ok("bectl list -H 2>/dev/null | awk -v b=\"$1\" '$1 == b {f = 1} END {exit !f}'", 30, beName);
+                boolean c1 = BootEnvironments.exists(beName);
                 job.write("    " + (c1 ? I18n.tr("server.um.x.beCreatedOk", java.util.Map.of("be", String.valueOf(beName))) : I18n.tr("server.um.x.beCreatedMissing", java.util.Map.of("be", String.valueOf(beName)))));
                 if (!c1) throw new IllegalStateException("the boot environment does not appear to have been created: I stop");
                 job.write(I18n.tr("server.um.runSystemPreparation.8", java.util.Map.of("beName", String.valueOf(beName))));
