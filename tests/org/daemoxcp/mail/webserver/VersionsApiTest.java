@@ -24,6 +24,9 @@ import java.util.concurrent.Executors;
  * the login's and the test MySQL. Nothing else of the panel starts: only the HTTP server with its
  * routes is switched on, without the handlers (ACME, DKIM, report) that would touch the system.
  *
+ * /api/stats too (16/12/2026): the logs page's two counts and nothing else, the mailboxes as the database counts
+ * them, POST refused.
+ *
  * It checks: without a session 401; with the session the versions, with MySQL read from the real
  * server; the read kept thirty seconds and "fresh" that does not read again before three; wrong
  * parameters and methods refused; /api/service without a CSRF token or with a wrong token 403,
@@ -166,6 +169,27 @@ public class VersionsApiTest {
             // The CSRF token is looked at first of all (every route's filter): without it, 403; with it, the handler's 405
             real("POST without the CSRF token: 403", askSeparately("POST", "/api/versions", "{}", true).statusCode() == 403);
             real("POST with the token: 405", askSeparately("POST", "/api/versions", "{\"csrf_token\":\"" + csrf + "\"}", true).statusCode() == 405);
+
+            System.out.println("\n== /api/stats: the logs page's two counts (MailTrafficStatsTest) ==");
+            HttpResponse<String> stats = ask("GET", "/api/stats", null, true);
+            JSONObject counts = new JSONObject(stats.body());
+            System.out.println("  " + counts);
+            real("with the session: 200, the two counts and nothing else", stats.statusCode() == 200
+                    && counts.optBoolean("success")
+                    && counts.keySet().equals(java.util.Set.of("success", "spam_found", "active_mailboxes")));
+            Integer counted = db.getMailboxCount();
+            real("  the active mailboxes as the database counts them (" + counted + ")", counted != null
+                    && counts.opt("active_mailboxes") instanceof Number n && n.intValue() == counted);
+            real("  the spam found a number or null, never anything else",
+                    counts.isNull("spam_found") || counts.opt("spam_found") instanceof Number);
+            JSONObject status = new JSONObject(ask("GET", "/api/status", null, true).body());
+            real("/api/status: domains, mailboxes, aliases as the database counts them (" + status.opt("domains") + ", "
+                    + status.opt("mailboxes") + ", " + status.opt("aliases") + ")",
+                    db.getDomainCount() != null && status.optInt("domains", -1) == db.getDomainCount()
+                    && status.optInt("mailboxes", -1) == counted
+                    && db.getAliasCount() != null && status.optInt("aliases", -1) == db.getAliasCount());
+            real("POST with the token: 405, it only reads", askSeparately("POST", "/api/stats",
+                    "{\"csrf_token\":\"" + csrf + "\"}", true).statusCode() == 405);
 
             System.out.println("\n== /api/service: the CSRF token ==");
             HttpResponse<String> without = ask("POST", "/api/service", "{\"service\":\"redis\",\"action\":\"stop\"}", true);

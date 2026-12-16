@@ -73,6 +73,7 @@ final class SystemHandlers {
             status.put("installed_redis", Main.mailDatabase.isComponentInstalled("redis"));
 
             // Stats
+            // A count not read is null: put leaves it out, and the page shows "-" (never 0 in its place)
             status.put("domains", Main.mailDatabase.getDomainCount());
             status.put("mailboxes", Main.mailDatabase.getMailboxCount());
             status.put("aliases", Main.mailDatabase.getAliasCount());

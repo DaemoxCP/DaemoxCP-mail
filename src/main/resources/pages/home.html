@@ -141,9 +141,9 @@
                 });
 
                 // Stats
-                document.getElementById('domainCount').textContent = t('home.total') + ' ' + (data.domains || 0);
-                document.getElementById('mailboxCount').textContent = t('home.total') + ' ' + (data.mailboxes || 0);
-                document.getElementById('aliasCount').textContent = t('home.total') + ' ' + (data.aliases || 0);
+                document.getElementById('domainCount').textContent = t('home.total') + ' ' + shownCount(data.domains);
+                document.getElementById('mailboxCount').textContent = t('home.total') + ' ' + shownCount(data.mailboxes);
+                document.getElementById('aliasCount').textContent = t('home.total') + ' ' + shownCount(data.aliases);
 
                 // DNS Warning on home page - populate mail server hostname and IP
                 const mailHostname = data.mail_hostname || '';

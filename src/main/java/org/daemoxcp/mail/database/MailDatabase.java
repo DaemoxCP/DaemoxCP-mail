@@ -622,28 +622,37 @@ public class MailDatabase {
 
     // ========== STATISTICS ==========
 
-    public int getDomainCount() {
+    /** The active domains, or null when the database did not answer ({@link #getCount}). */
+    public Integer getDomainCount() {
         return getCount(SqlCatalog.MAIL_COUNT_ACTIVE_DOMAINS);
     }
 
-    public int getMailboxCount() {
+    /** The active mailboxes, or null when the database did not answer ({@link #getCount}). */
+    public Integer getMailboxCount() {
         return getCount(SqlCatalog.MAIL_COUNT_ACTIVE_MAILBOXES);
     }
 
-    public int getAliasCount() {
+    /** The active aliases, or null when the database did not answer ({@link #getCount}). */
+    public Integer getAliasCount() {
         return getCount(SqlCatalog.MAIL_COUNT_ACTIVE_ALIASES);
     }
 
-    private int getCount(String sql) {
-        try (Statement stmt = getConnection().createStatement();
+    /**
+     * A count, or null when the database did not answer: the pages show "-", never a 0 in its place. Until 16/12/2026
+     * an error gave 0, and the home page said "0 mailboxes" while MySQL was down; with no connection at all
+     * (getConnection() null, MySQL refusing it) it was a NullPointerException.
+     */
+    private Integer getCount(String sql) {
+        Connection c = getConnection();
+        if (c == null) return null;
+        try (Statement stmt = c.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
-            if (rs.next()) {
-                return rs.getInt(1);
-            }
+            if (rs.next()) return rs.getInt(1);
         } catch (SQLException e) {
-            // ignore
+            LOGGER.warning("a count was not read: " + e.getClass().getSimpleName()
+                    + " (SQL state " + e.getSQLState() + ")");
         }
-        return 0;
+        return null;
     }
 
     /** The version of the MySQL server the panel is connected to now (SELECT VERSION()), or null. */

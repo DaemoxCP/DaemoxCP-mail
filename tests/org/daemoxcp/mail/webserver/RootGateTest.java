@@ -56,6 +56,9 @@ public class RootGateTest {
                 && !passes("/api/sso", "POST", null, "{\"action\":\"uninstall\"}"));
         check("a method the handler does not use is refused", !passes("/api/logs", "DELETE", null, null)
                 && !passes("/api/service", "GET", null, null) && !passes("/api/versions", "POST", null, "{}"));
+        // /api/stats only reads since 16/12/2026: it was in the list with POST, which its handler never refused
+        check("/api/stats: GET passes, POST refused", passes("/api/stats", "GET", null, null)
+                && !passes("/api/stats", "POST", null, "{}"));
 
         System.out.println("\n== 2. The shape of every value ==");
         check("text, numbers, booleans and nulls pass", passes("/api/report", "POST", null,
