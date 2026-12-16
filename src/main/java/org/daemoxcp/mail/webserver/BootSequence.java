@@ -288,8 +288,11 @@ final class BootSequence {
             server.periodicReport.start();
 
             // A new version of the panel among the GitHub releases, once a day (ReleaseCheck): the dashboard, the
-            // Updates page and the periodic report say so. Nothing is downloaded and nothing is installed.
+            // Updates page and the periodic report say so. The check downloads nothing: the Install button does.
             org.daemoxcp.mail.system.ReleaseCheck.start();
+            // The program that installs a new release (PanelUpdate): this jar's own, in /usr/local/sbin, for the
+            // Updates page's button and for the terminal. Rewritten with a rename: an upgrade running reads its copy.
+            org.daemoxcp.mail.system.PanelUpdate.ensureAtBoot();
 
             // Cloudflare's addresses kept up to date, once a day (CloudflareRanges): the trust in CF-Connecting-IP
             // and pf's table of the panel's port follow the official lists, when they pass the checks.

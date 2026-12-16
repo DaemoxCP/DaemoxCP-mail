@@ -119,8 +119,22 @@ final class UpdateHandlers {
                             ? " (started, job " + response.optString("jobId") + ")" : " (not started: " + response.optString("error") + ")"));
                 }
                 // The panel version and the GitHub releases (ReleaseCheck): reading, checking now, the
-                // daily check on or off.
-                case "panel_release" -> response = org.daemoxcp.mail.system.ReleaseCheck.status();
+                // daily check on or off; and the update with one click (PanelUpdate): where it is, and the start.
+                case "panel_release" -> response = org.daemoxcp.mail.system.ReleaseCheck.status()
+                        .put("update", org.daemoxcp.mail.system.PanelUpdate.status());
+                case "panel_update_status" -> response = org.daemoxcp.mail.system.PanelUpdate.status();
+                case "panel_update_start" -> {
+                    if (!"INSTALL".equals(req.optString("confirm", ""))) {
+                        response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
+                        break;
+                    }
+                    String version = req.optString("version", "");
+                    response = org.daemoxcp.mail.system.PanelUpdate.start(version);
+                    server.audit.logAudit("PANEL_UPDATE", ip, response.optBoolean("success")
+                            ? "to " + version + " started, log " + response.optString("log")
+                            : "to " + (org.daemoxcp.mail.system.PanelUpdate.VERSION.matcher(version).matches() ? version : "?")
+                              + " NOT started: " + response.optString("error", "?"));
+                }
                 case "panel_release_check" -> response = org.daemoxcp.mail.system.ReleaseCheck.checkNow();
                 case "panel_release_auto" -> {
                     boolean on = req.optBoolean("enabled", true);

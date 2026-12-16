@@ -1,6 +1,6 @@
             <!-- The panel version and the GitHub releases (ReleaseCheck): the last outcome, "Check now", and the
-                 daily check on or off. Nothing is downloaded: the link leads to the release page, and the
-                 update remains upgrade-panel.sh on the server. -->
+                 daily check on or off. The check downloads nothing; "Install" (PanelUpdate) starts the update
+                 program, which downloads the signed release, installs it and restarts the panel. -->
             <section class="card mb-4" id="panelRelease" aria-labelledby="relTitle">
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h2 class="h5 mb-0" id="relTitle"><i class="fas fa-tag me-2" aria-hidden="true"></i>{{t:rel.title}}</h2>
@@ -13,6 +13,7 @@
                     <div id="relOutcome" role="status" aria-live="polite">
                         <p class="small text-muted mb-2">{{t:rel.reading}}</p>
                     </div>
+                    <div id="relUpdate" class="mb-3"></div>
                     <p class="small text-muted">{{t:rel.how}}</p>
                     <div class="form-check form-switch mb-0">
                         <input class="form-check-input" type="checkbox" role="switch" id="relAuto" aria-describedby="relAutoHint relAutoState"
