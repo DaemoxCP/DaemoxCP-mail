@@ -7,7 +7,7 @@ by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 unde
 4h `MtaStsSetup`, each by what each part does; 4i `SSLMailServer`'s boot sequence; 4j `Fail2banHealthHandlers`' repairs;
 4k `AcmeManager` by what each part does; 4l `SSLMailServer`'s TLS, forwarding, pages and audit file; 4m
 `Fail2banManager`'s bans and permanent ban; 4n `MailboxHandlers`' aliases; 4o `SystemHandlers`' mail traffic; 4p
-`MailDatabase`'s mailbox rules.**
+`MailDatabase`'s mailbox rules; 4q the installation script by phase.**
 Internal work:
 nothing changes in what the panel does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11
 (its CLASS-SPLIT.md); its tools come with it.
@@ -1145,3 +1145,27 @@ every mailbox's rules pass `mailRuleStore`, and the two tests' fakes implement `
 
 What is left above 1,000 lines: `SqlCatalog` (a catalog, it stays), `SSLMailServer` 1,548, `FullMailServerScript`
 1,393.
+
+### 4q (16/12): the installation script, one class per phase
+
+**By hand, not with the tool.** `FullMailServerScript` was 1,393 lines, nearly all of them the text of one shell
+script: the tool moves members, and there was one member, the script. So a short script of its own
+(`tools/splits/2026-12-16-install-script.py`) cut it by line ranges of the original, at the script's own phases.
+Every part's text is the original's lines, untouched; only the joints are new, an opening `return """` and a closing
+`""";` at column 0, so that no text block's incidental indentation changes. The script checked, before writing
+anything, that every cut was where the plan expected it.
+
+`FullMailServerScript` goes from 1,393 lines to 53: its class comment, and the script as the parts in the order they
+run. The parts, in the same package: `MailInstallOpening` (the arguments, the colours, root, the package turn, the
+parameters' checks, the locked packages), `MailInstallPackages` (phases 1 and 2), `MailInstallFirewall` (pf),
+`MailInstallDatabase` (phase 3), `MailInstallFolders` (phases 4 and 5), `MailInstallPostfix` (6),
+`MailInstallDovecot` (7), `MailInstallSpamFilter` (8), `MailInstallWebmail` (9) and `MailInstallServices` (10). The
+largest is `MailInstallDatabase`, 313 lines. The middle of the script was a method of its own (`middle()`) only
+because one expression for the whole script reached the 64 KB of an invokedynamic "recipe" (20/11); every part is now
+an expression of its own.
+
+**The check.** The jar of `main` and this one print `getScriptContent()` on the VM: 107,864 bytes both, the same
+SHA-256, and `cmp` finds no difference. To be sure the comparison can fail, a jar with two parts swapped: the same
+length, and `cmp` finds the difference.
+
+What is left above 1,000 lines: `SqlCatalog` (a catalog, it stays) and `SSLMailServer` 1,548.
