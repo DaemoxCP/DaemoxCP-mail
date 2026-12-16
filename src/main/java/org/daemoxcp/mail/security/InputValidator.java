@@ -83,7 +83,6 @@ public final class InputValidator {
     public static boolean isIpv6(String s) {
         if (s == null || s.length() < 2 || s.length() > 45 || s.indexOf(':') < 0) return false;
         int gap = s.indexOf("::");
-        if (gap >= 0 && s.indexOf("::", gap + 1) >= 0) return false; // "::" once (":::" is twice)
         java.util.List<String> parts = new java.util.ArrayList<>();
         if (gap < 0) {
             parts.addAll(java.util.Arrays.asList(s.split(":", -1)));
@@ -92,6 +91,7 @@ public final class InputValidator {
             if (!head.isEmpty()) parts.addAll(java.util.Arrays.asList(head.split(":", -1)));
             if (!tail.isEmpty()) parts.addAll(java.util.Arrays.asList(tail.split(":", -1)));
         }
+        // A second "::" (or ":::") leaves an empty part, which is not a group: refused below
         int groups = 0;
         for (int i = 0; i < parts.size(); i++) {
             String p = parts.get(i);
