@@ -18,7 +18,9 @@ import java.util.logging.Logger;
  *   3. Adds the jail [daemoxcp-mail-auth] to /usr/local/etc/fail2ban/jail.local
  *      (only if it does not exist already -- it does not overwrite customizations)
  *   4. Adds log rotation in /usr/local/etc/newsyslog.conf.d/
- *   5. Reload Fail2ban
+ *   5. Puts every jail on the polling backend (BACKEND_FILE; the jail above loses the "auto" the panel gave it
+ *      until 16/12/2026, and takes polling from there)
+ *   6. Reload Fail2ban
  *
  * All steps are best-effort: if one fails (permissions, fail2ban not
  * installed, etc.) a warning is logged but the panel keeps going.
@@ -37,6 +39,11 @@ public final class Fail2banAutoSetup {
     private static final String JAIL_LOCAL        = "/usr/local/etc/fail2ban/jail.local";
     private static final String NEWSYSLOG_DIR     = "/usr/local/etc/newsyslog.conf.d";
     public static final String NEWSYSLOG_CONF    = NEWSYSLOG_DIR + "/" + AUTH_JAIL + ".conf";
+    /** fail2ban's backend for every jail, in a file of the panel's own: {@link #backendText()}. */
+    public static final String BACKEND_FILE      = JAIL_D + "/" + org.daemoxcp.mail.system.Product.SLUG + "-backend.local";
+    /** The first line of that file: while it is the first the panel rewrites the file, without it the file is left. */
+    public static final String BACKEND_MARKER    = "# " + org.daemoxcp.mail.system.PanelMarker.WRITTEN
+            + ": fail2ban's backend for every jail.";
     private static final String FAIL2BAN_CLIENT   = "/usr/local/bin/fail2ban-client";
 
     private static final String JAIL_MARKER = "[" + AUTH_JAIL + "]";
@@ -52,10 +59,15 @@ public final class Fail2banAutoSetup {
             boolean jailChanged = appendJailIfMissing();
             // 4. Log rotation
             writeNewsyslogIfMissing();
+            // 4b. Every jail on polling, the panel's own too (backendText says why)
+            boolean installed = Files.isDirectory(Paths.get(FILTER_DIR)); // without fail2ban nothing to set
+            boolean backendChanged = installed && writeBackendFile(Paths.get(BACKEND_FILE));
+            boolean authJailChanged = installed && dropOldAutoBackend(Paths.get(JAIL_LOCAL));
             // 5. Permaban setup (file + pf anchor)
             ensurePermanentBanSetup();
-            // 6. Reload Fail2ban if we changed something
-            if (filterChanged || jailChanged) {
+            // 6. Reload Fail2ban if we changed something. A reload is enough for a new backend: fail2ban stops
+            //    each jail whose backend changed and starts it again with the new one (measured on 16/12/2026).
+            if (filterChanged || jailChanged || backendChanged || authJailChanged) {
                 reloadFail2ban();
             }
             // 7. The jails of the mail services, if missing
@@ -439,6 +451,108 @@ public final class Fail2banAutoSetup {
     }
 
     /**
+     * The panel's backend file ({@link #backendText()}): written if missing, rewritten if it is an older one of the
+     * panel's, left alone when its first line is not the panel's (someone keeps a backend of their own). Says
+     * whether it changed. The file is a parameter for the tests: the panel passes {@link #BACKEND_FILE}.
+     */
+    static boolean writeBackendFile(Path file) {
+        try {
+            String wanted = backendText();
+            if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+                String existing = Files.readString(file, StandardCharsets.UTF_8);
+                if (existing.equals(wanted)) return false;
+                if (!existing.startsWith(BACKEND_MARKER)) {
+                    LOGGER.info("[Fail2banAutoSetup] " + file + " is not the panel's any more — left alone");
+                    return false;
+                }
+                org.daemoxcp.mail.system.PanelMarker.replaceKeeping(file, wanted);
+            } else {
+                Files.createDirectories(file.getParent());
+                // Written alongside and renamed: the name of the temporary file starts with a dot and does not end in
+                // .local or .conf, so fail2ban would not read it if it stayed.
+                Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
+                Files.deleteIfExists(tmp);
+                Files.writeString(tmp, wanted, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+                try { Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--")); } catch (Exception ignored) {}
+                Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE);
+            }
+            LOGGER.info("[Fail2banAutoSetup] Wrote " + file + ": every jail on polling");
+            return true;
+        } catch (IOException e) {
+            LOGGER.warning("[Fail2banAutoSetup] Cannot write " + file + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * fail2ban's backend for every jail: polling, not "auto".
+     *
+     * <p>On FreeBSD 15, which has inotify, "auto" means pyinotify, and pyinotify stops reading a log after a large
+     * write. Measured on 16/12/2026 on the test machine: a burst of 3,000 lines was read up to line 251, and nothing
+     * written after it was read again; fail2ban kept answering, counted nothing more and banned no one. On the
+     * production server the public jail went blind that way on 18/11, after a burst, and missed some 115,000 failed
+     * requests in four weeks. polling (what "auto" chose on FreeBSD before 15) read all 3,000 lines and every line
+     * after, and follows newsyslog's rotation. paths-common.conf gives every {@code <service>_backend} the value
+     * of {@code [DEFAULT] backend}, so one line covers the jails of jail.conf, the panel's and any other that does
+     * not set its own. The panel's jail in jail.local set "auto" itself: {@link #dropOldAutoBackend} takes that line
+     * away, and the jail takes this value too.
+     */
+    static String backendText() {
+        return BACKEND_MARKER + " Rewritten at every start while this line is\n"
+            + "# the first: to keep a backend of your own, remove it.\n"
+            + "#\n"
+            + "# polling, not \"auto\": on FreeBSD 15, which has inotify, \"auto\" means pyinotify, and pyinotify stops\n"
+            + "# reading a log after a large write (measured: a burst of 3,000 lines read up to line 251, and nothing\n"
+            + "# after it read again; no more bans). polling reads every line and follows newsyslog's rotation.\n"
+            + "# paths-common.conf gives every <service>_backend this value.\n"
+            + "[DEFAULT]\n"
+            + "backend = polling\n";
+    }
+
+    /**
+     * The panel's jail in jail.local on polling: the "backend = auto" the panel wrote there until 16/12/2026 goes, and
+     * the jail takes polling from {@link #BACKEND_FILE} like the others ({@link #backendText()} says why). Any other
+     * value is someone's choice and stays. Says whether it changed. The file is a parameter for the tests: the panel
+     * passes jail.local.
+     */
+    static boolean dropOldAutoBackend(Path jailPath) {
+        try {
+            if (!Files.exists(jailPath, LinkOption.NOFOLLOW_LINKS)) return false;
+            String before = Files.readString(jailPath, StandardCharsets.UTF_8);
+            String after = withoutOldAutoBackend(before);
+            if (after.equals(before)) return false;
+            org.daemoxcp.mail.system.PanelMarker.replaceKeeping(jailPath, after);
+            LOGGER.info("[Fail2banAutoSetup] " + JAIL_MARKER + " in " + jailPath + ": the panel's old \"backend = auto\""
+                    + " removed, the jail takes polling from " + BACKEND_FILE);
+            return true;
+        } catch (IOException e) {
+            LOGGER.warning("[Fail2banAutoSetup] Cannot change the backend in " + jailPath + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * The text of jail.local without the line "backend = auto" in the panel's section, and only there; the same text
+     * when there is nothing to change.
+     */
+    static String withoutOldAutoBackend(String jailLocal) {
+        StringBuilder out = new StringBuilder(jailLocal.length());
+        boolean inside = false;
+        boolean changed = false;
+        for (String line : jailLocal.split("(?<=\n)")) {
+            String t = line.trim();
+            if (t.startsWith("[")) {
+                inside = t.equals(JAIL_MARKER);
+            } else if (inside && t.matches("backend\\s*=\\s*auto")) {
+                changed = true;
+                continue;
+            }
+            out.append(line);
+        }
+        return changed ? out.toString() : jailLocal;
+    }
+
+    /**
      * Writes the log rotation conf if missing.
      *
      * <p>The folder is <strong>created</strong>, not skipped: on a freshly installed FreeBSD
@@ -582,6 +696,5 @@ public final class Fail2banAutoSetup {
         + "maxretry = 5\n"
         + "findtime = 600\n"
         + "bantime  = 3600\n"
-        + "backend  = auto\n"
         + "action   = pf[name=" + AUTH_JAIL + ", port=\"0:65535\"]\n";
 }

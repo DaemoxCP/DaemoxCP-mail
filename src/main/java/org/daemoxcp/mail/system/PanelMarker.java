@@ -304,7 +304,7 @@ public final class PanelMarker {
     }
 
     /** Writes alongside and replaces with a rename, with the earlier permissions, owner and group. */
-    static void replaceKeeping(Path p, String content) throws IOException {
+    public static void replaceKeeping(Path p, String content) throws IOException {
         // The temporary file starts with a dot and does not end in .conf: neither nginx nor fail2ban
         // would read it, if it stayed there.
         Path tmp = p.resolveSibling("." + p.getFileName() + ".daemoxcp-mail.tmp");
