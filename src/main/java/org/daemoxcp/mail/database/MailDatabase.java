@@ -144,7 +144,7 @@ public class MailDatabase {
             if (again) LOGGER.info("Connected to MySQL again.");
             return true;
         } catch (SQLException e) {
-            System.err.println(unavailableMessage(java.nio.file.Files.isExecutable(java.nio.file.Path.of(MYSQLD)), e.getMessage()));
+            LOGGER.warning(unavailableMessage(java.nio.file.Files.isExecutable(java.nio.file.Path.of(MYSQLD)), e.getMessage()));
             connected = false;
             return false;
         }
@@ -209,7 +209,7 @@ public class MailDatabase {
             connected = true;
             return true;
         } catch (SQLException e) {
-            System.err.println("Cannot connect as root: " + e.getMessage());
+            LOGGER.warning("Cannot connect as root: " + e.getMessage());
             connected = false;
             return false;
         }

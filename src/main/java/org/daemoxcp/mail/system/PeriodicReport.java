@@ -41,6 +41,8 @@ import java.util.concurrent.TimeUnit;
  *     nothing.
  */
 public final class PeriodicReport {
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(PeriodicReport.class.getName());
+
 
     private static final DateTimeFormatter ISO = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
@@ -57,7 +59,7 @@ public final class PeriodicReport {
     /** Every quarter of an hour it checks whether it is time. The real work happens rarely. */
     public void start() {
         scheduler.scheduleAtFixedRate(this::tick, 120, 900, TimeUnit.SECONDS);
-        System.out.println("[Report] Scheduler started (checks every 15 minutes whether it is time to send)");
+        LOGGER.info("[Report] Scheduler started (checks every 15 minutes whether it is time to send)");
     }
 
     public void stop() {
@@ -313,12 +315,12 @@ public final class PeriodicReport {
             try { outcome = sendNow(a, true); }
             finally { I18n.clearCurrent(); }
             // The log in English: the outcome's own words, in the report's language, stay in the page.
-            System.out.println("[Report] automatic send: " + (outcome.optBoolean("success") ? "succeeded"
+            LOGGER.info("[Report] automatic send: " + (outcome.optBoolean("success") ? "succeeded"
                     : outcome.optBoolean("busy") ? "skipped, another send is running"
                     : "FAILED" + (outcome.optBoolean("permanent") ? " (refused for good, next try at the next scheduled time)" : "")));
         } catch (Throwable e) {
             // Throwable: an Error escaping here would stop the scheduler for good, silently.
-            System.out.println("[Report] error in the periodic check: " + e.getClass().getSimpleName());
+            LOGGER.warning("[Report] error in the periodic check: " + e.getClass().getSimpleName());
         }
     }
 
@@ -429,7 +431,7 @@ public final class PeriodicReport {
                     I18n.clearCurrent();
                 }
                 manual = new JSONObject().put("running", false).put("recipient", recipient).put("result", r);
-                System.out.println("[Report] send from the page: " + (r.optBoolean("success") ? "succeeded" : "NOT sent"));
+                LOGGER.info("[Report] send from the page: " + (r.optBoolean("success") ? "succeeded" : "NOT sent"));
             }, "report-manual-send");
             t.setDaemon(true);
             t.start();

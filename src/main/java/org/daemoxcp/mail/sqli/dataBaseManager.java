@@ -27,6 +27,8 @@ import java.util.HashMap;
  * @see org.daemoxcp.mail.Main for overall system architecture
  */
 public class dataBaseManager {
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(dataBaseManager.class.getName());
+
     HashMap<Integer, database> database_;
 
     public dataBaseManager() {
@@ -93,14 +95,14 @@ public class dataBaseManager {
             try {
                 org.daemoxcp.mail.security.PanelSecrets.setText(col.secret(), value);
             } catch (RuntimeException e) {
-                System.err.println("Secrets file not writable, " + col.column() + " stays in SQLite for now: " + e.getMessage());
+                LOGGER.warning("Secrets file not writable, " + col.column() + " stays in SQLite for now: " + e.getMessage());
                 continue;
             }
             try (PreparedStatement ps = c.prepareStatement(col.clear())) {
                 ps.executeUpdate();
                 moved++;
             } catch (SQLException e) {
-                System.err.println("Could not clear " + col.column() + " in SQLite: " + e.getMessage());
+                LOGGER.warning("Could not clear " + col.column() + " in SQLite: " + e.getMessage());
             }
         }
         return moved;
@@ -131,7 +133,7 @@ public class dataBaseManager {
             ps.setString(1, inSqlite);
             ps.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("Could not write " + SECRET_COLUMNS[0].column() + " in SQLite: " + e.getMessage());
+            LOGGER.warning("Could not write " + SECRET_COLUMNS[0].column() + " in SQLite: " + e.getMessage());
         }
     }
 
@@ -152,7 +154,7 @@ public class dataBaseManager {
         try {
             return org.daemoxcp.mail.security.PanelSecrets.text(SECRET_COLUMNS[i].secret());
         } catch (RuntimeException e) {
-            System.err.println("Secrets file unreadable: " + e.getMessage());
+            LOGGER.warning("Secrets file unreadable: " + e.getMessage());
             return "";
         }
     }
@@ -163,7 +165,7 @@ public class dataBaseManager {
             org.daemoxcp.mail.security.PanelSecrets.setText(SECRET_COLUMNS[i].secret(), value);
             return "";
         } catch (RuntimeException e) {
-            System.err.println("Secrets file not writable, " + SECRET_COLUMNS[i].column() + " saved in SQLite: " + e.getMessage());
+            LOGGER.warning("Secrets file not writable, " + SECRET_COLUMNS[i].column() + " saved in SQLite: " + e.getMessage());
             return value == null ? "" : value;
         }
     }
@@ -221,7 +223,7 @@ public class dataBaseManager {
             int res = preparedStatement.executeUpdate();
             return res > 0;
         } catch (SQLException e) {
-            System.out.println("Error updating panel config: " + e.getMessage());
+            LOGGER.warning("Error updating panel config: " + e.getMessage());
             return false;
         }
     }
@@ -233,7 +235,7 @@ public class dataBaseManager {
             ps.setString(2, mysqlDatabase);
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
-            System.out.println("Error renaming the MySQL config: " + e.getMessage());
+            LOGGER.warning("Error renaming the MySQL config: " + e.getMessage());
             return false;
         }
     }
@@ -254,7 +256,7 @@ public class dataBaseManager {
             int res = preparedStatement.executeUpdate();
             return res > 0;
         } catch (SQLException e) {
-            System.out.println("Error updating MySQL config: " + e.getMessage());
+            LOGGER.warning("Error updating MySQL config: " + e.getMessage());
             return false;
         }
     }
@@ -286,7 +288,7 @@ public class dataBaseManager {
             Integer result_count = prepare.executeUpdate();
             return result_count > 0;
         } catch (SQLException e) {
-            System.out.println("Error inserting default data: " + e.getMessage());
+            LOGGER.warning("Error inserting default data: " + e.getMessage());
             return false;
         }
     }
@@ -317,7 +319,7 @@ public class dataBaseManager {
             prepare.setInt(1, installed ? 1 : 0);
             return prepare.executeUpdate() > 0;
         } catch (SQLException e) {
-            System.out.println("Error updating service status: " + e.getMessage());
+            LOGGER.warning("Error updating service status: " + e.getMessage());
             return false;
         }
     }
@@ -331,7 +333,7 @@ public class dataBaseManager {
                 return rs.getInt(1) == 1;
             }
         } catch (SQLException e) {
-            System.out.println("Error checking service status: " + e.getMessage());
+            LOGGER.warning("Error checking service status: " + e.getMessage());
         }
         return false;
     }
@@ -353,7 +355,7 @@ public class dataBaseManager {
             preparedStatement.setString(1, storeSecret(0, newPassword));
             return preparedStatement.executeUpdate() > 0;
         } catch (SQLException e) {
-            System.out.println("Error updating MySQL password: " + e.getMessage());
+            LOGGER.warning("Error updating MySQL password: " + e.getMessage());
             return false;
         }
     }
@@ -362,7 +364,7 @@ public class dataBaseManager {
         try (PreparedStatement prepare = this.database_.get(1).connection.prepareStatement(SqlCatalog.CONFIG_RESET_ALL_SERVICES)) {
             return prepare.executeUpdate() > 0;
         } catch (SQLException e) {
-            System.out.println("Error resetting services: " + e.getMessage());
+            LOGGER.warning("Error resetting services: " + e.getMessage());
             return false;
         }
     }
@@ -415,7 +417,7 @@ public class dataBaseManager {
                 return rs.getString("mail_hostname");
             }
         } catch (SQLException e) {
-            System.out.println("Error getting mail hostname: " + e.getMessage());
+            LOGGER.warning("Error getting mail hostname: " + e.getMessage());
         }
         return "";
     }
@@ -425,7 +427,7 @@ public class dataBaseManager {
             prepare.setString(1, hostname);
             return prepare.executeUpdate() > 0;
         } catch (SQLException e) {
-            System.out.println("Error setting mail hostname: " + e.getMessage());
+            LOGGER.warning("Error setting mail hostname: " + e.getMessage());
             return false;
         }
     }
@@ -442,7 +444,7 @@ public class dataBaseManager {
                 return rs.getString("roundcube_domain");
             }
         } catch (SQLException e) {
-            System.out.println("Error getting Roundcube domain: " + e.getMessage());
+            LOGGER.warning("Error getting Roundcube domain: " + e.getMessage());
         }
         return "";
     }
@@ -455,7 +457,7 @@ public class dataBaseManager {
                 return (port != null && !port.isEmpty()) ? port : "8443";
             }
         } catch (SQLException e) {
-            System.out.println("Error getting Roundcube port: " + e.getMessage());
+            LOGGER.warning("Error getting Roundcube port: " + e.getMessage());
         }
         return "8443";
     }
@@ -467,7 +469,7 @@ public class dataBaseManager {
                 return rs.getString("roundcube_ssl_cert");
             }
         } catch (SQLException e) {
-            System.out.println("Error getting Roundcube SSL cert: " + e.getMessage());
+            LOGGER.warning("Error getting Roundcube SSL cert: " + e.getMessage());
         }
         return "";
     }
@@ -479,7 +481,7 @@ public class dataBaseManager {
                 return rs.getString("roundcube_ssl_key");
             }
         } catch (SQLException e) {
-            System.out.println("Error getting Roundcube SSL key: " + e.getMessage());
+            LOGGER.warning("Error getting Roundcube SSL key: " + e.getMessage());
         }
         return "";
     }
@@ -493,7 +495,7 @@ public class dataBaseManager {
             prepare.setString(5, sslChain);
             return prepare.executeUpdate() > 0;
         } catch (SQLException e) {
-            System.out.println("Error updating Roundcube config: " + e.getMessage());
+            LOGGER.warning("Error updating Roundcube config: " + e.getMessage());
             return false;
         }
     }
@@ -506,7 +508,7 @@ public class dataBaseManager {
                 return (chain != null) ? chain : "";
             }
         } catch (SQLException e) {
-            System.out.println("Error getting Roundcube SSL chain: " + e.getMessage());
+            LOGGER.warning("Error getting Roundcube SSL chain: " + e.getMessage());
         }
         return "";
     }

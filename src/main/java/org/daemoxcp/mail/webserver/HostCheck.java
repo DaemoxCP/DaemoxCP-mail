@@ -43,6 +43,8 @@ import java.util.Set;
  * this machine</em>. Not a name, because any name is the rebinding described above.
  */
 public final class HostCheck {
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(HostCheck.class.getName());
+
 
     private HostCheck() {}
 
@@ -72,7 +74,7 @@ public final class HostCheck {
                 for (InetAddress a : Collections.list(ni.getInetAddresses()))
                     found.add(a.getHostAddress().replaceAll("%.*$", "").toLowerCase());
         } catch (Exception e) {
-            System.out.println("WARNING: cannot read this machine's addresses: " + e.getMessage());
+            LOGGER.warning("cannot read this machine's addresses: " + e.getMessage());
         }
         localAddresses = found;
         localAddressesRead = now;
