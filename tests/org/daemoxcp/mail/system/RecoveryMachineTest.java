@@ -11,8 +11,9 @@ import java.util.Map;
  *  2. When a process started: this process, a moment ago; a pid that is not a number, unknown.
  *  3. The services: postfix runs and passes its configuration test; a name that is no service does not run.
  *  4. Redis found its data again after its last start.
- *  5. pkg check -s on the packages given: a healthy one has no failures, and every name is checked on its own.
- *  6. A real reinstallation of a small package nobody depends on: same version after it, and its lock as before.
+ *  5. pkg check -s on the packages given: healthy ones have no failures, and a name that is not valid is not asked.
+ *  6. A small package nobody depends on, with one of its files changed by a byte: pkg check -s names it (and only
+ *     it); then really reinstalled: the same version, whole again, and its lock as before.
  *
  * On the VM, as root, with the mail server installed (exit 2 elsewhere):
  *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.RecoveryMachineTest
@@ -33,11 +34,14 @@ public class RecoveryMachineTest {
             System.exit(2);
         }
         LockRecovery.RecoveryMachine m = new LockRecovery.RecoveryMachine();
+        // Postfix's package by the file it installs: postfix, postfix-mysql... (on the VM, postfix-mysql).
+        String postfix = UpdateManager.sh("pkg query %n \"$1\"", 20,
+                UpdateManager.sh("pkg which -q /usr/local/sbin/postfix", 20).trim()).trim();
 
         System.out.println("== 1. When packages were installed ==");
-        Map<String, Long> t = m.installTimes(List.of("curl", "postfix", "daemoxcp-not-a-package"));
-        check("curl and postfix have their time: " + t, t.getOrDefault("curl", 0L) > 1_000_000_000L
-                && t.getOrDefault("postfix", 0L) > 1_000_000_000L);
+        Map<String, Long> t = m.installTimes(List.of("curl", postfix, "daemoxcp-not-a-package"));
+        check("curl and " + postfix + " have their time: " + t, t.getOrDefault("curl", 0L) > 1_000_000_000L
+                && t.getOrDefault(postfix, 0L) > 1_000_000_000L);
         check("  a name that is no package has none", !t.containsKey("daemoxcp-not-a-package"));
 
         System.out.println("\n== 2. When a process started ==");
@@ -55,7 +59,7 @@ public class RecoveryMachineTest {
         check("redis found its data again", "".equals(m.dataCheck("redis")));
 
         System.out.println("\n== 5. pkg check -s ==");
-        check("curl and postfix: no failures", m.checksumFailures(List.of("curl", "postfix")).isEmpty());
+        check("curl and " + postfix + ": no failures", m.checksumFailures(List.of("curl", postfix)).isEmpty());
         check("  a name that is not valid is not asked", m.checksumFailures(List.of("curl; true")).isEmpty());
 
         System.out.println("\n== 6. A real reinstallation ==");
@@ -67,10 +71,24 @@ public class RecoveryMachineTest {
         } else {
             String before = UpdateManager.sh("pkg query %v \"$1\"", 20, pkg);
             boolean lockedBefore = UpdateManager.lockedNames().contains(pkg);
+            // One of its files changed by a byte, a data file if it has one: pkg check -s must name the package.
+            List<String> files = List.of(UpdateManager.sh("pkg query %Fp \"$1\"", 20, pkg).split("\n"));
+            String file = files.stream()
+                    .filter(f -> f.startsWith("/usr/local/share/") || f.startsWith("/usr/local/man/"))
+                    .findFirst().orElse(files.get(0)).trim();
+            try {
+                java.nio.file.Files.write(java.nio.file.Path.of(file), new byte[]{'\n'},
+                        java.nio.file.StandardOpenOption.APPEND);
+            } catch (java.io.IOException e) {
+                check("a byte added to " + file + ": " + e.getMessage(), false);
+            }
+            check("a byte added to " + file + ": pkg check -s names " + pkg,
+                    m.checksumFailures(List.of("curl", pkg)).equals(List.of(pkg)));
             String r = m.reinstall(List.of(pkg));
             check(pkg + " reinstalled: " + (r == null ? "yes" : r), r == null);
             check("  the same version after it: " + before,
                     before.equals(UpdateManager.sh("pkg query %v \"$1\"", 20, pkg)));
+            check("  and whole again", m.checksumFailures(List.of(pkg)).isEmpty());
             check("  its lock as before (" + lockedBefore + ")",
                     lockedBefore == UpdateManager.lockedNames().contains(pkg));
         }
