@@ -2840,6 +2840,21 @@ value is an error.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banClientTest   (VM, as root)
 
+**Fail2banOpenConnectionsTest** — a banned address's open connections closed, to its jail's ports
+(`Fail2banOpenConnections`). pf reads a rule when a connection starts: a ban stopped only the new ones, and an IMAP or
+SMTP session already open went on trying passwords. The two files, in a folder of the test's own: the program (root's,
+755) and `action.d/pf.local` (644) written, not again when the same; someone else's left. fail2ban reads that pf.local
+on a copy of the VM's configuration: every pf jail bans with fail2ban's own command, then the program with the
+address, its ports and protocol in quotes. The program with a pfctl and a sockstat of the test's own: only the
+address's connections that came in, to the jail's ports, with the ban's protocol; never one to port 22, to a port of
+sshd's configuration or to one sshd listens on; an address that is not one, nothing run; always exit 0. On the server
+after the panel's start: both files there, every running pf ban runs the program, the jail's status and the pf check
+read the ban as before. For real: a second network stack (a vnet jail with an epair, an address of 198.51.100.0/24)
+holds an IMAP and an SSH connection open; dovecot's jail, then recidive, ban it: the IMAP connection is gone and gets
+no answer, the SSH one is still there and answers. All undone after.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banOpenConnectionsTest   (VM, as root)
+
 **Fail2banLogTest** — fail2ban's own log rotated (`Fail2banLog`): on FreeBSD nothing rotated `/var/log/fail2ban.log`
 (15.7 MB and 125,000 lines on the production server, never rotated since May). In a folder of the test's own: with
 fail2ban installed the panel's newsyslog file is written, root's 644, newsyslog reads it (7 kept, bzip2, no error)
