@@ -181,7 +181,7 @@ final class SystemHandlers {
                 success = server.executeServiceCommand(service, action);
             }
             SSLMailServer.LOGGER.info("[SERVICE] Result: " + (success ? "OK" : "FAILED"));
-            server.logAudit("SERVICE_" + action.toUpperCase(Locale.ROOT), server.getClientIp(exchange),
+            server.audit.logAudit("SERVICE_" + action.toUpperCase(Locale.ROOT), server.getClientIp(exchange),
                     "service=" + service + (success ? "" : " (failed)"));
             // After a restart "needs restart" must disappear immediately, not in thirty seconds. Without
             // taking the reads lock: a read in progress must not hold back this response.
@@ -701,24 +701,24 @@ final class SystemHandlers {
                     case "remove" -> {
                         String id = json.optString("id", "");
                         result = server.queueManager.removeMessage(id);
-                        if (result.success) server.logAudit("QUEUE_REMOVE", ip, "Deleted queued message " + id);
+                        if (result.success) server.audit.logAudit("QUEUE_REMOVE", ip, "Deleted queued message " + id);
                     }
                     case "schedule" -> {
                         String id = json.optString("id", "");
                         result = server.queueManager.scheduleMessage(id);
-                        if (result.success) server.logAudit("QUEUE_REQUEUE", ip, "Requeued message " + id);
+                        if (result.success) server.audit.logAudit("QUEUE_REQUEUE", ip, "Requeued message " + id);
                     }
                     case "flush" -> {
                         result = server.queueManager.flushQueue();
-                        if (result.success) server.logAudit("QUEUE_FLUSH", ip, "Asked Postfix to retry the whole queue");
+                        if (result.success) server.audit.logAudit("QUEUE_FLUSH", ip, "Asked Postfix to retry the whole queue");
                     }
                     case "hold" -> {
                         result = server.queueManager.holdAll();
-                        if (result.success) server.logAudit("QUEUE_HOLD", ip, "Put every queued message on hold");
+                        if (result.success) server.audit.logAudit("QUEUE_HOLD", ip, "Put every queued message on hold");
                     }
                     case "release" -> {
                         result = server.queueManager.releaseAll();
-                        if (result.success) server.logAudit("QUEUE_RELEASE", ip, "Released every held message");
+                        if (result.success) server.audit.logAudit("QUEUE_RELEASE", ip, "Released every held message");
                     }
                     case "purge_permfails" -> {
                         // First show WHAT would be deleted, then delete. Deleting mail is
@@ -743,7 +743,7 @@ final class SystemHandlers {
                             break;
                         }
                         result = server.queueManager.purgePermanentFailures(confirmed);
-                        server.logAudit("QUEUE_PURGE_PERMFAILS", ip, result.count + " of " + confirmed.size()
+                        server.audit.logAudit("QUEUE_PURGE_PERMFAILS", ip, result.count + " of " + confirmed.size()
                                 + " confirmed messages deleted" + (result.success ? "" : ", some failed"));
                     }
                     default -> response.put("success", false).put("error", I18n.tr("server.queue.unknownAction"));

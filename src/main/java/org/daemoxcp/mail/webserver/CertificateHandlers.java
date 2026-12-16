@@ -139,7 +139,7 @@ final class CertificateHandlers {
                     break;
                 }
                 response = org.daemoxcp.mail.system.Autoconfig.install();
-                server.logAudit("AUTOCONFIG_INSTALL", ip, response.optBoolean("success")
+                server.audit.logAudit("AUTOCONFIG_INSTALL", ip, response.optBoolean("success")
                         ? "nginx configured" : "NOT configured: " + response.optString("error", "?"));
             }
             default -> response = new JSONObject().put("success", false).put("error", I18n.tr("server.unknownAction"));
@@ -188,7 +188,7 @@ final class CertificateHandlers {
             exchange.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"" + name + "\"");
             exchange.sendResponseHeaders(200, data.length);
             try (java.io.OutputStream os = exchange.getResponseBody()) { os.write(data); }
-            server.logAudit("APPLE_PROFILE", server.getClientIp(exchange), "downloaded for " + mailbox.email() + (signed ? ", signed" : ", unsigned"));
+            server.audit.logAudit("APPLE_PROFILE", server.getClientIp(exchange), "downloaded for " + mailbox.email() + (signed ? ", signed" : ", unsigned"));
         } catch (Exception e) {
             try { exchange.sendResponseHeaders(500, -1); } catch (Exception ignore) {}
         } finally {
@@ -313,7 +313,7 @@ final class CertificateHandlers {
                             if (result.output != null) {
                                 response.put("output", result.output);
                             }
-                            server.logAudit(result.success ? "SSL_CERT_RENEWED" : "SSL_CERT_RENEW_FAILED",
+                            server.audit.logAudit(result.success ? "SSL_CERT_RENEWED" : "SSL_CERT_RENEW_FAILED",
                                 server.getClientIp(exchange), "hostname=" + mailHostname + " msg=" + result.message);
                         }
                     }
@@ -380,7 +380,7 @@ final class CertificateHandlers {
                             server.acmeManager.renewal.setRenewalThresholdDays(thresholdDays);
                             response.put("success", true);
                             response.put("message", I18n.tr("server.settingsSaved"));
-                            server.logAudit("SSL_AUTO_RENEWAL_SETTINGS_CHANGED", server.getClientIp(exchange),
+                            server.audit.logAudit("SSL_AUTO_RENEWAL_SETTINGS_CHANGED", server.getClientIp(exchange),
                                 "enabled=" + enabled + " threshold=" + thresholdDays);
                         } catch (Exception e) {
                             response.put("success", false);
@@ -393,7 +393,7 @@ final class CertificateHandlers {
                             AcmeManager.CertificateResult res = server.acmeManager.renewal.checkAndRenewCertificates(true);
                             response.put("success", res.success);
                             response.put("message", res.message);
-                            server.logAudit("SSL_MANUAL_CHECK_TRIGGERED", server.getClientIp(exchange),
+                            server.audit.logAudit("SSL_MANUAL_CHECK_TRIGGERED", server.getClientIp(exchange),
                                 "success=" + res.success + " msg=" + res.message);
                         } catch (Exception e) {
                             response.put("success", false);
@@ -416,7 +416,7 @@ final class CertificateHandlers {
                             if (result.output != null) {
                                 response.put("output", result.output);
                             }
-                            server.logAudit(result.success ? "SSL_CERT_ISSUED_HTTP01" : "SSL_CERT_ISSUE_FAILED",
+                            server.audit.logAudit(result.success ? "SSL_CERT_ISSUED_HTTP01" : "SSL_CERT_ISSUE_FAILED",
                                 server.getClientIp(exchange), "hostname=" + hostname + " msg=" + result.message);
                         }
                     }
@@ -451,7 +451,7 @@ final class CertificateHandlers {
                             if (result.output != null) {
                                 response.put("output", result.output);
                             }
-                            server.logAudit(result.success ? "SSL_CERT_DEPLOYED" : "SSL_CERT_DEPLOY_FAILED",
+                            server.audit.logAudit(result.success ? "SSL_CERT_DEPLOYED" : "SSL_CERT_DEPLOY_FAILED",
                                 server.getClientIp(exchange), "hostname=" + hostname + " msg=" + result.message);
                         }
                     }
@@ -469,7 +469,7 @@ final class CertificateHandlers {
                             if (result.output != null) {
                                 response.put("output", result.output);
                             }
-                            server.logAudit(result.success ? "SSL_CERT_ISSUED_DNS01" : "SSL_CERT_ISSUE_FAILED",
+                            server.audit.logAudit(result.success ? "SSL_CERT_ISSUED_DNS01" : "SSL_CERT_ISSUE_FAILED",
                                 server.getClientIp(exchange), "hostname=" + hostname + " msg=" + result.message);
                         }
                     }
@@ -490,7 +490,7 @@ final class CertificateHandlers {
                             if (result.output != null) {
                                 response.put("output", result.output);
                             }
-                            server.logAudit(result.success ? "SSL_CERT_INSTALLED_MANUAL" : "SSL_CERT_MANUAL_FAILED",
+                            server.audit.logAudit(result.success ? "SSL_CERT_INSTALLED_MANUAL" : "SSL_CERT_MANUAL_FAILED",
                                 server.getClientIp(exchange), "hostname=" + hostname + " msg=" + result.message);
                         }
                     }

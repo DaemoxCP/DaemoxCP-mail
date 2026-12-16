@@ -52,7 +52,7 @@ public class CommandTimeLimitTest {
         {"Main.java", "int exitCode = process.waitFor()", "an installation script: pkg can take long, a limit would cut it"},
         {"UpdateManager.java", "int code = p.waitFor()", "a guard thread stops the process at its limit"},
         {"PkgBranch.java", "int code = p.waitFor()", "a guard thread stops the process at its limit"},
-        {"SSLMailServer.java", "p.waitFor();", "keytool, at the first start, before the panel serves"},
+        {"PanelTls.java", "p.waitFor();", "keytool, at the first start, before the panel serves"},
         {"SSLMailServer.java", "int exitCode = process.waitFor()", "the mail configuration script: a limit would leave"
                 + " the files half written"},
         {"ReinstallJob.java", "pb.start().waitFor()", "daemon(8), which ends as soon as the child is detached"},
@@ -85,7 +85,7 @@ public class CommandTimeLimitTest {
                 + " outlives the panel"},
         {"AppleProfile.java", "new ProcessBuilder(cmd).redirectError(", "openssl cms, bytes in and out: a signed profile"
                 + " is binary"},
-        {"SSLMailServer.java", "\"keytool\", \"-genkeypair\"", "keytool at the first start, with the terminal's input"
+        {"PanelTls.java", "\"keytool\", \"-genkeypair\"", "keytool at the first start, with the terminal's input"
                 + " and output"},
         {"SSLMailServer.java", "\"/bin/sh\", scriptPath", "the mail configuration script: no limit on purpose, cut in"
                 + " the middle it would leave the files half written"},

@@ -63,88 +63,88 @@ final class Fail2banHealthHandlers {
                     case "install_fail2ban" -> {
                         JSONObject r = repairs.installFail2ban();
                         response = r;
-                        server.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_INSTALLED" : "FAIL2BAN_INSTALL_FAILED",
+                        server.audit.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_INSTALLED" : "FAIL2BAN_INSTALL_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "enable_at_boot" -> {
                         JSONObject r = repairs.enableFail2banAtBoot();
                         response = r;
-                        server.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_ENABLED_AT_BOOT" : "FAIL2BAN_ENABLE_FAILED",
+                        server.audit.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_ENABLED_AT_BOOT" : "FAIL2BAN_ENABLE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "start_service" -> {
                         JSONObject r = repairs.startFail2banService();
                         response = r;
-                        server.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_STARTED" : "FAIL2BAN_START_FAILED",
+                        server.audit.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_STARTED" : "FAIL2BAN_START_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "setup_mail_jail" -> {
                         org.daemoxcp.mail.security.Fail2banAutoSetup.run();
                         response.put("success", true);
                         response.put("message", I18n.tr("server.f2b.setupDone"));
-                        server.logAudit("FAIL2BAN_AUTOSETUP_TRIGGERED", clientIp, "manual trigger from health page");
+                        server.audit.logAudit("FAIL2BAN_AUTOSETUP_TRIGGERED", clientIp, "manual trigger from health page");
                     }
                     case "install_mail_jails" -> {
                         Fail2banManager.InstallResult res = server.fail2banManager.setup.installMailJails();
                         response.put("success", res.success);
                         response.put("message", res.success ? res.message : (res.error != null ? res.error : I18n.tr("server.install.failed")));
                         if (res.configPath != null) response.put("config_path", res.configPath);
-                        server.logAudit(res.success ? "FAIL2BAN_MAIL_JAILS_INSTALLED" : "FAIL2BAN_MAIL_JAILS_FAILED",
+                        server.audit.logAudit(res.success ? "FAIL2BAN_MAIL_JAILS_INSTALLED" : "FAIL2BAN_MAIL_JAILS_FAILED",
                             clientIp, res.success ? res.configPath : (res.error != null ? res.error : ""));
                     }
                     case "repair_ban_action" -> {
                         JSONObject rr = org.daemoxcp.mail.security.BanActionRepair.repair();
                         response = rr;
-                        server.logAudit(rr.optBoolean("success", false) ? "FAIL2BAN_BANACTION_REPAIRED"
+                        server.audit.logAudit(rr.optBoolean("success", false) ? "FAIL2BAN_BANACTION_REPAIRED"
                                                                  : "FAIL2BAN_BANACTION_REPAIR_FAILED",
                             clientIp, rr.optString("message", ""));
                     }
                     case "start_pf" -> {
                         JSONObject r = repairs.startPfService();
                         response = r;
-                        server.logAudit(r.optBoolean("success", false) ? "PF_STARTED" : "PF_START_FAILED",
+                        server.audit.logAudit(r.optBoolean("success", false) ? "PF_STARTED" : "PF_START_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "enable_pf_at_boot" -> {
                         JSONObject r = repairs.enablePfAtBoot();
                         response = r;
-                        server.logAudit(r.optBoolean("success", false) ? "PF_ENABLED_AT_BOOT" : "PF_ENABLE_FAILED",
+                        server.audit.logAudit(r.optBoolean("success", false) ? "PF_ENABLED_AT_BOOT" : "PF_ENABLE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "add_pf_anchor" -> {
                         JSONObject r = repairs.addPfAnchorF2b();
                         response = r;
-                        server.logAudit(r.optBoolean("success", false) ? "PF_ANCHOR_ADDED" : "PF_ANCHOR_FAILED",
+                        server.audit.logAudit(r.optBoolean("success", false) ? "PF_ANCHOR_ADDED" : "PF_ANCHOR_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "create_pf_conf_minimal" -> {
                         JSONObject r = repairs.createPfConfMinimal();
                         response = r;
-                        server.logAudit(r.optBoolean("success", false) ? "PF_CONF_CREATED" : "PF_CONF_CREATE_FAILED",
+                        server.audit.logAudit(r.optBoolean("success", false) ? "PF_CONF_CREATED" : "PF_CONF_CREATE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "load_pf_module" -> {
                         JSONObject r = repairs.loadPfModule();
                         response = r;
-                        server.logAudit(r.optBoolean("success", false) ? "PF_MODULE_LOADED" : "PF_MODULE_LOAD_FAILED",
+                        server.audit.logAudit(r.optBoolean("success", false) ? "PF_MODULE_LOADED" : "PF_MODULE_LOAD_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "reload_fail2ban" -> {
                         JSONObject r = repairs.reloadFail2banAction();
                         response = r;
-                        server.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_RELOADED" : "FAIL2BAN_RELOAD_FAILED",
+                        server.audit.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_RELOADED" : "FAIL2BAN_RELOAD_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "restart_service" -> {
                         JSONObject r = repairs.restartFail2banService();
                         response = r;
-                        server.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_RESTARTED" : "FAIL2BAN_RESTART_FAILED",
+                        server.audit.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_RESTARTED" : "FAIL2BAN_RESTART_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "fix_all" -> {
                         JSONObject r = repairs.runFixAll();
                         response = r;
-                        server.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_FIX_ALL_OK" : "FAIL2BAN_FIX_ALL_PARTIAL",
+                        server.audit.logAudit(r.optBoolean("success", false) ? "FAIL2BAN_FIX_ALL_OK" : "FAIL2BAN_FIX_ALL_PARTIAL",
                             clientIp, r.optString("message", ""));
                     }
                     default -> {

@@ -77,7 +77,7 @@ final class FilterHandlers {
                             server.firewallManager.setMode(m);
                             response.put("success", true);
                             response.put("message", I18n.tr("server.fw.modeSet", Map.of("mode", String.valueOf(m))));
-                            server.logAudit("FW_MODE_CHANGED", clientIp, "mode=" + m);
+                            server.audit.logAudit("FW_MODE_CHANGED", clientIp, "mode=" + m);
                         } catch (IllegalArgumentException e) {
                             response.put("success", false);
                             response.put("error", I18n.tr("server.fw.badMode", Map.of("mode", modeStr)));
@@ -88,7 +88,7 @@ final class FilterHandlers {
                         server.firewallManager.setApplyGeoToPort25(v);
                         response.put("success", true);
                         response.put("message", I18n.tr(v ? "server.fw.geo25On" : "server.fw.geo25Off"));
-                        server.logAudit("FW_PORT25_GEO_TOGGLED", clientIp, "value=" + v);
+                        server.audit.logAudit("FW_PORT25_GEO_TOGGLED", clientIp, "value=" + v);
                     }
                     case "add_cidr_wl" -> {
                         String cidr = req.optString("cidr", "").trim();
@@ -96,14 +96,14 @@ final class FilterHandlers {
                         response.put("success", ok);
                         response.put("message", ok ? I18n.tr("server.fw.whitelistAdded", Map.of("cidr", cidr))
                                                    : I18n.tr("server.fw.cidrInvalidOrPresent"));
-                        if (ok) server.logAudit("FW_CIDR_WL_ADD", clientIp, "cidr=" + cidr);
+                        if (ok) server.audit.logAudit("FW_CIDR_WL_ADD", clientIp, "cidr=" + cidr);
                     }
                     case "remove_cidr_wl" -> {
                         String cidr = req.optString("cidr", "").trim();
                         boolean ok = server.firewallManager.removeCidrWhitelist(cidr);
                         response.put("success", ok);
                         response.put("message", ok ? I18n.tr("server.fw.whitelistRemoved", Map.of("cidr", cidr)) : I18n.tr("server.fw.notPresent"));
-                        if (ok) server.logAudit("FW_CIDR_WL_REMOVE", clientIp, "cidr=" + cidr);
+                        if (ok) server.audit.logAudit("FW_CIDR_WL_REMOVE", clientIp, "cidr=" + cidr);
                     }
                     case "add_cidr_bl" -> {
                         String cidr = req.optString("cidr", "").trim();
@@ -111,28 +111,28 @@ final class FilterHandlers {
                         response.put("success", ok);
                         response.put("message", ok ? I18n.tr("server.fw.blacklistAdded", Map.of("cidr", cidr))
                                                    : I18n.tr("server.fw.cidrInvalidOrPresent"));
-                        if (ok) server.logAudit("FW_CIDR_BL_ADD", clientIp, "cidr=" + cidr);
+                        if (ok) server.audit.logAudit("FW_CIDR_BL_ADD", clientIp, "cidr=" + cidr);
                     }
                     case "remove_cidr_bl" -> {
                         String cidr = req.optString("cidr", "").trim();
                         boolean ok = server.firewallManager.removeCidrBlacklist(cidr);
                         response.put("success", ok);
                         response.put("message", ok ? I18n.tr("server.fw.blacklistRemoved", Map.of("cidr", cidr)) : I18n.tr("server.fw.notPresent"));
-                        if (ok) server.logAudit("FW_CIDR_BL_REMOVE", clientIp, "cidr=" + cidr);
+                        if (ok) server.audit.logAudit("FW_CIDR_BL_REMOVE", clientIp, "cidr=" + cidr);
                     }
                     case "add_country" -> {
                         String cc = req.optString("country", "").trim().toLowerCase();
                         boolean ok = server.firewallManager.addGeoCountry(cc);
                         response.put("success", ok);
                         response.put("message", ok ? I18n.tr("server.fw.countryAdded", Map.of("cc", cc)) : I18n.tr("server.fw.codeInvalidOrPresent"));
-                        if (ok) server.logAudit("FW_COUNTRY_ADD", clientIp, "cc=" + cc);
+                        if (ok) server.audit.logAudit("FW_COUNTRY_ADD", clientIp, "cc=" + cc);
                     }
                     case "remove_country" -> {
                         String cc = req.optString("country", "").trim().toLowerCase();
                         boolean ok = server.firewallManager.removeGeoCountry(cc);
                         response.put("success", ok);
                         response.put("message", ok ? I18n.tr("server.fw.countryRemoved", Map.of("cc", cc)) : I18n.tr("server.fw.notPresent"));
-                        if (ok) server.logAudit("FW_COUNTRY_REMOVE", clientIp, "cc=" + cc);
+                        if (ok) server.audit.logAudit("FW_COUNTRY_REMOVE", clientIp, "cc=" + cc);
                     }
                     case "bulk_add_countries" -> {
                         JSONArray arr = req.optJSONArray("countries");
@@ -143,7 +143,7 @@ final class FilterHandlers {
                         response.put("added", added);
                         response.put("total_requested", codes.size());
                         response.put("message", I18n.tr("server.fw.countriesAdded", Map.of("n", added, "requested", codes.size())));
-                        server.logAudit("FW_BULK_COUNTRY_ADD", clientIp, "added=" + added + " requested=" + codes.size());
+                        server.audit.logAudit("FW_BULK_COUNTRY_ADD", clientIp, "added=" + added + " requested=" + codes.size());
                     }
                     case "bulk_remove_countries" -> {
                         JSONArray arr = req.optJSONArray("countries");
@@ -153,14 +153,14 @@ final class FilterHandlers {
                         response.put("success", true);
                         response.put("removed", removed);
                         response.put("message", I18n.tr("server.fw.countriesRemoved", Map.of("n", removed)));
-                        server.logAudit("FW_BULK_COUNTRY_REMOVE", clientIp, "removed=" + removed);
+                        server.audit.logAudit("FW_BULK_COUNTRY_REMOVE", clientIp, "removed=" + removed);
                     }
                     case "clear_countries" -> {
                         int n = server.firewallManager.clearCountries();
                         response.put("success", true);
                         response.put("removed", n);
                         response.put("message", I18n.tr("server.fw.countriesCleared", Map.of("n", n)));
-                        server.logAudit("FW_CLEAR_COUNTRIES", clientIp, "removed=" + n);
+                        server.audit.logAudit("FW_CLEAR_COUNTRIES", clientIp, "removed=" + n);
                     }
                     case "set_auto_sync" -> {
                         boolean enabled = req.optBoolean("enabled", false);
@@ -168,7 +168,7 @@ final class FilterHandlers {
                         server.firewallManager.setAutoSync(enabled, interval);
                         response.put("success", true);
                         response.put("message", I18n.tr(enabled ? "server.fw.autosyncOn" : "server.fw.autosyncOff", Map.of("days", interval)));
-                        server.logAudit("FW_AUTOSYNC_SET", clientIp, "enabled=" + enabled + " interval=" + interval);
+                        server.audit.logAudit("FW_AUTOSYNC_SET", clientIp, "enabled=" + enabled + " interval=" + interval);
                     }
                     case "apply_preset_group" -> {
                         String groupId = req.optString("group_id", "");
@@ -187,7 +187,7 @@ final class FilterHandlers {
                             response.put("group", groupId);
                             response.put("added", added);
                             response.put("message", I18n.tr("server.fw.presetApplied", Map.of("group", groupId, "n", added)));
-                            server.logAudit("FW_PRESET_APPLIED", clientIp, "group=" + groupId + " added=" + added);
+                            server.audit.logAudit("FW_PRESET_APPLIED", clientIp, "group=" + groupId + " added=" + added);
                         }
                     }
                     case "sync_geo" -> {
@@ -197,7 +197,7 @@ final class FilterHandlers {
                         response.put("message", sr.success ? sr.message : I18n.tr("server.errorWith", Map.of("error", String.valueOf(sr.error))));
                         response.put("country", sr.country);
                         response.put("cidr_count", sr.cidrCount);
-                        server.logAudit(sr.success ? "FW_GEO_SYNC_OK" : "FW_GEO_SYNC_FAIL", clientIp,
+                        server.audit.logAudit(sr.success ? "FW_GEO_SYNC_OK" : "FW_GEO_SYNC_FAIL", clientIp,
                             "cc=" + cc + " count=" + sr.cidrCount);
                     }
                     case "sync_geo_all" -> {
@@ -216,7 +216,7 @@ final class FilterHandlers {
                         response.put("success", ok == results.size());
                         response.put("results", arr);
                         response.put("message", I18n.tr("server.fw.synced", Map.of("ok", ok, "total", results.size())));
-                        server.logAudit("FW_GEO_SYNC_ALL", clientIp, "ok=" + ok + "/" + results.size());
+                        server.audit.logAudit("FW_GEO_SYNC_ALL", clientIp, "ok=" + ok + "/" + results.size());
                     }
                     case "apply" -> {
                         org.daemoxcp.mail.security.PfFirewallManager.ApplyResult ar =
@@ -225,7 +225,7 @@ final class FilterHandlers {
                         response.put("message", ar.message);
                         if (ar.backupPath != null) response.put("backup_path", ar.backupPath);
                         if (ar.anchorContent != null) response.put("anchor_content", ar.anchorContent);
-                        server.logAudit(ar.success ? "FW_APPLY_OK" : "FW_APPLY_FAIL", clientIp, ar.message);
+                        server.audit.logAudit(ar.success ? "FW_APPLY_OK" : "FW_APPLY_FAIL", clientIp, ar.message);
                     }
                     default -> {
                         response.put("success", false);

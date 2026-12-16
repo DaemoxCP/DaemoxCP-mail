@@ -533,7 +533,7 @@ final class MailRuleHandlers {
                             response.put("success", ok);
                             if (ok) {
                                 response.put("message", I18n.tr("server.rl.mailboxSaved"));
-                                server.logAudit("RATELIMIT_MAILBOX", server.getClientIp(exchange), "Mailbox " + mailboxId
+                                server.audit.logAudit("RATELIMIT_MAILBOX", server.getClientIp(exchange), "Mailbox " + mailboxId
                                         + ": " + hourly + " per hour, " + daily + " per day");
                             } else {
                                 response.put("error", I18n.tr("server.rl.saveFailed"));
@@ -591,7 +591,7 @@ final class MailRuleHandlers {
                                 }
                             }
                             response.put("message", note);
-                            server.logAudit("RATELIMIT_GLOBAL", server.getClientIp(exchange), "Global limits: " + hourly
+                            server.audit.logAudit("RATELIMIT_GLOBAL", server.getClientIp(exchange), "Global limits: " + hourly
                                     + " per hour, " + daily + " per day" + (maxSize > 0 ? ", max size " + maxSize + " MB" : ""));
                         }
                         case "delete" -> {
@@ -599,7 +599,7 @@ final class MailRuleHandlers {
                             boolean ok = limitId > 0 && Main.mailDatabase.trafficStore.deleteRateLimit(limitId);
                             org.daemoxcp.mail.system.SendingLimits.invalidate();
                             response.put("success", ok);
-                            if (ok) server.logAudit("RATELIMIT_DELETE", server.getClientIp(exchange), "Deleted rate limit " + limitId);
+                            if (ok) server.audit.logAudit("RATELIMIT_DELETE", server.getClientIp(exchange), "Deleted rate limit " + limitId);
                             else response.put("error", I18n.tr("server.rl.deleteFailed"));
                         }
                         default -> response.put("success", false).put("error", I18n.tr("server.queue.unknownAction"));

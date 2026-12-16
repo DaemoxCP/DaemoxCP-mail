@@ -54,55 +54,55 @@ final class ClamavHandlers {
                     case "install_clamav" -> {
                         JSONObject r = installClamav();
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "CLAMAV_INSTALLED" : "CLAMAV_INSTALL_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "CLAMAV_INSTALLED" : "CLAMAV_INSTALL_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "enable_freshclam_at_boot" -> {
                         JSONObject r = server.sysrcSet("clamav_freshclam_enable", "YES");
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "CLAMAV_FRESHCLAM_ENABLED" : "CLAMAV_FRESHCLAM_ENABLE_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "CLAMAV_FRESHCLAM_ENABLED" : "CLAMAV_FRESHCLAM_ENABLE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "enable_clamd_at_boot" -> {
                         JSONObject r = server.sysrcSet("clamav_clamd_enable", "YES");
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "CLAMAV_CLAMD_ENABLED" : "CLAMAV_CLAMD_ENABLE_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "CLAMAV_CLAMD_ENABLED" : "CLAMAV_CLAMD_ENABLE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "update_db" -> {
                         JSONObject r = runFreshclam();
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "CLAMAV_DB_UPDATED" : "CLAMAV_DB_UPDATE_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "CLAMAV_DB_UPDATED" : "CLAMAV_DB_UPDATE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "start_clamd" -> {
                         JSONObject r = server.serviceCommand("clamav_clamd", "start", 60);
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "CLAMAV_CLAMD_STARTED" : "CLAMAV_CLAMD_START_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "CLAMAV_CLAMD_STARTED" : "CLAMAV_CLAMD_START_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "start_freshclam" -> {
                         JSONObject r = server.serviceCommand("clamav_freshclam", "start", 30);
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "CLAMAV_FRESHCLAM_STARTED" : "CLAMAV_FRESHCLAM_START_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "CLAMAV_FRESHCLAM_STARTED" : "CLAMAV_FRESHCLAM_START_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "ensure_rspamd_antivirus" -> {
                         JSONObject r = ensureRspamdAntivirusConfig();
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "RSPAMD_ANTIVIRUS_CONFIGURED" : "RSPAMD_ANTIVIRUS_CONFIG_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "RSPAMD_ANTIVIRUS_CONFIGURED" : "RSPAMD_ANTIVIRUS_CONFIG_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "fix_all" -> {
                         JSONObject r = runClamavFixAll();
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "CLAMAV_FIX_ALL_OK" : "CLAMAV_FIX_ALL_PARTIAL",
+                        server.audit.logAudit(r.optBoolean("success") ? "CLAMAV_FIX_ALL_OK" : "CLAMAV_FIX_ALL_PARTIAL",
                             clientIp, r.optString("message", ""));
                     }
                     case "test_eicar" -> {
                         JSONObject r = runEicarTest();
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "CLAMAV_EICAR_TEST_OK" : "CLAMAV_EICAR_TEST_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "CLAMAV_EICAR_TEST_OK" : "CLAMAV_EICAR_TEST_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     default -> {

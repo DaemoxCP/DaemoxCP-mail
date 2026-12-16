@@ -54,7 +54,7 @@ final class AdminHandlers {
                         req.optBoolean("active", false));
                 // The recipient and the sender of the report (and of the codes): every change in the audit log (r22).
                 if (response.optBoolean("success"))
-                    server.logAudit("REPORT_SETTINGS", ip, "sender " + response.optString("sender") + ", recipient " + response.optString("recipient")
+                    server.audit.logAudit("REPORT_SETTINGS", ip, "sender " + response.optString("sender") + ", recipient " + response.optString("recipient")
                             + ", " + response.optString("frequency") + " at " + response.optString("now") + ", "
                             + (response.optBoolean("active") ? "on" : "off"));
             }
@@ -65,7 +65,7 @@ final class AdminHandlers {
                     break;
                 }
                 response = org.daemoxcp.mail.system.ReportSender.createIdentity(req.optString("address", ""));
-                server.logAudit("REPORT_IDENTITY", ip, req.optString("address", "")
+                server.audit.logAudit("REPORT_IDENTITY", ip, req.optString("address", "")
                         + (response.optBoolean("success") ? " - created" : " - NOT created"));
             }
             case "send" -> {
@@ -75,7 +75,7 @@ final class AdminHandlers {
                 }
                 // In the background: the page follows it with send_status (behind Cloudflare a request ends at 100 s).
                 response = org.daemoxcp.mail.system.PeriodicReport.startManualSend(req.optString("recipient", ""));
-                server.logAudit("REPORT_SEND", ip, req.optString("recipient", "")
+                server.audit.logAudit("REPORT_SEND", ip, req.optString("recipient", "")
                         + (response.optBoolean("success") ? " - started" : " - NOT started"));
             }
             default -> response = new JSONObject().put("success", false).put("error", I18n.tr("server.unknownAction"));
@@ -166,7 +166,7 @@ final class AdminHandlers {
                         AuthStore.Created created = AuthStore.createAdmin(username, email, role);
                         switch (created.result()) {
                             case CREATED -> {
-                                server.logAudit("ADMIN_CREATED", ip, "by=" + me.username() + " admin_id=" + created.id() + " role=" + role);
+                                server.audit.logAudit("ADMIN_CREATED", ip, "by=" + me.username() + " admin_id=" + created.id() + " role=" + role);
                                 response.put("success", true).put("id", created.id());
                             }
                             case NAME_TAKEN -> response.put("success", false).put("error", I18n.tr("server.account.usernameTaken"));
@@ -200,7 +200,7 @@ final class AdminHandlers {
                         } else if (emailResult != AuthStore.CreateResult.CREATED || !AuthStore.setRole(id, role)) {
                             response.put("success", false).put("error", I18n.tr("server.requestFailed"));
                         } else {
-                            server.logAudit("ADMIN_UPDATED", ip, "by=" + me.username() + " admin_id=" + id + " role=" + role);
+                            server.audit.logAudit("ADMIN_UPDATED", ip, "by=" + me.username() + " admin_id=" + id + " role=" + role);
                             response.put("success", true);
                         }
                     }
@@ -216,7 +216,7 @@ final class AdminHandlers {
                         response.put("success", false).put("error", I18n.tr("server.admins.lastSuperadmin"));
                     } else if (AuthStore.deleteAdmin(id)) {
                         // Along with them go, via ON DELETE CASCADE, their passkeys, sessions and codes.
-                        server.logAudit("ADMIN_DELETED", ip, "by=" + me.username() + " admin_id=" + id);
+                        server.audit.logAudit("ADMIN_DELETED", ip, "by=" + me.username() + " admin_id=" + id);
                         response.put("success", true);
                     } else {
                         response.put("success", false).put("error", I18n.tr("server.requestFailed"));
@@ -242,7 +242,7 @@ final class AdminHandlers {
                     .put("key_base64", vault.exportPrivateKeyBase64())
                     .put("key_file_path", org.daemoxcp.mail.security.PasswordVault.privateKeyLocation())
                     .put("message", I18n.tr("server.vault.exported"));
-            server.logAudit("VAULT_KEY_EXPORTED", ip, "admin_id=" + me.id());
+            server.audit.logAudit("VAULT_KEY_EXPORTED", ip, "admin_id=" + me.id());
         } catch (Exception e) {
             SSLMailServer.LOGGER.log(Level.WARNING, "Vault key export failed", e);
             response.put("success", false).put("error", I18n.tr("server.vault.exportFailed"));
@@ -265,7 +265,7 @@ final class AdminHandlers {
                     .put("summary", new JSONObject().put("total", r.total()).put("reencrypted", r.reencrypted()).put("failed", r.failed()))
                     .put("message", I18n.tr("server.vault.rotated", java.util.Map.of(
                             "path", org.daemoxcp.mail.security.PasswordVault.privateKeyLocation())));
-            server.logAudit("VAULT_KEY_ROTATED", ip, "admin_id=" + me.id() + " total=" + r.total()
+            server.audit.logAudit("VAULT_KEY_ROTATED", ip, "admin_id=" + me.id() + " total=" + r.total()
                     + " reencrypted=" + r.reencrypted() + " failed=" + r.failed());
         } catch (Exception e) {
             SSLMailServer.LOGGER.log(Level.WARNING, "Vault key rotation failed", e);

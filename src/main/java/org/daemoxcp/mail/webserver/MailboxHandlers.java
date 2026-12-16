@@ -79,7 +79,7 @@ final class MailboxHandlers {
                         if (id > 0) {
                             response.put("success", true);
                             response.put("id", id);
-                            server.logAudit("DOMAIN_CREATED", server.getClientIp(exchange), "Domain: " + domain);
+                            server.audit.logAudit("DOMAIN_CREATED", server.getClientIp(exchange), "Domain: " + domain);
                             // Regenerate configs
                             server.regenerateMailConfigs();
                         } else {
@@ -108,7 +108,7 @@ final class MailboxHandlers {
                         boolean updated = Main.mailDatabase.domainStore.updateDomainDescription(id, description);
                         response.put("success", updated);
                         if (updated) {
-                            server.logAudit("DOMAIN_UPDATED", server.getClientIp(exchange), "Domain ID: " + id);
+                            server.audit.logAudit("DOMAIN_UPDATED", server.getClientIp(exchange), "Domain ID: " + id);
                         }
                     } else {
                         response.put("success", false);
@@ -122,7 +122,7 @@ final class MailboxHandlers {
                         boolean deleted = Main.mailDatabase.domainStore.deleteDomain(id);
                         response.put("success", deleted);
                         if (deleted) {
-                            server.logAudit("DOMAIN_DELETED", server.getClientIp(exchange), "Domain ID: " + id);
+                            server.audit.logAudit("DOMAIN_DELETED", server.getClientIp(exchange), "Domain ID: " + id);
                             server.regenerateMailConfigs();
                         }
                     } else {
@@ -305,7 +305,7 @@ final class MailboxHandlers {
                                     r.put("success", true);
                                     r.put("password", pw);
                                     succeeded++;
-                                    server.logAudit("MAILBOX_PASSWORD_BULK_ROTATED", server.getClientIp(exchange),
+                                    server.audit.logAudit("MAILBOX_PASSWORD_BULK_ROTATED", server.getClientIp(exchange),
                                         "mailbox_id=" + mid + " email=" + mb.email);
                                 } else {
                                     r.put("success", false);
@@ -452,7 +452,7 @@ final class MailboxHandlers {
                             response.put("message", I18n.tr("server.mailbox.updated"));
                             // Automatic emptying in the audit log, with the before and after (r22)
                             if (current != null && (current.junkExpungeDays != junkDays || current.trashExpungeDays != trashDays))
-                                server.logAudit("MAILBOX_CLEANUP_CHANGED", server.getClientIp(exchange), "mailbox_id=" + id + " email=" + current.email
+                                server.audit.logAudit("MAILBOX_CLEANUP_CHANGED", server.getClientIp(exchange), "mailbox_id=" + id + " email=" + current.email
                                         + " junk_days=" + current.junkExpungeDays + "->" + junkDays + " trash_days=" + current.trashExpungeDays + "->" + trashDays);
                             server.regenerateMailConfigs();
                         } else {
@@ -479,7 +479,7 @@ final class MailboxHandlers {
                         boolean deleted = Main.mailDatabase.mailboxStore.deleteMailbox(id);
                         response.put("success", deleted);
                         if (deleted) {
-                            server.logAudit("MAILBOX_DELETED", server.getClientIp(exchange), via != null ? via.email : "Mailbox ID: " + id);
+                            server.audit.logAudit("MAILBOX_DELETED", server.getClientIp(exchange), via != null ? via.email : "Mailbox ID: " + id);
                             server.regenerateMailConfigs();
                         }
                     } else {
@@ -687,7 +687,7 @@ final class MailboxHandlers {
             } catch (java.sql.SQLIntegrityConstraintViolationException dup) {
                 return r.put("success", false).put("error", I18n.tr("server.alias.exists", Map.of("source", alias.source, "target", destination)));
             }
-            server.logAudit("ALIAS_UPDATED", ip, alias.source + ": " + alias.destination + " -> " + destination);
+            server.audit.logAudit("ALIAS_UPDATED", ip, alias.source + ": " + alias.destination + " -> " + destination);
         }
 
         boolean active = state == null ? alias.active : (Boolean) state;
@@ -695,7 +695,7 @@ final class MailboxHandlers {
         if (newState) {
             if (!Main.mailDatabase.aliasStore.updateAliasStatus(id, active))
                 return r.put("success", false).put("error", I18n.tr("server.aliasNotFound"));
-            server.logAudit(active ? "ALIAS_ENABLED" : "ALIAS_DISABLED", ip, alias.source + " -> " + destination);
+            server.audit.logAudit(active ? "ALIAS_ENABLED" : "ALIAS_DISABLED", ip, alias.source + " -> " + destination);
         }
         if (!newDestination && !newState) return r.put("success", true);
 
@@ -799,7 +799,7 @@ final class MailboxHandlers {
                             if (id > 0) {
                                 response.put("success", true);
                                 response.put("id", id);
-                                server.logAudit("ALIAS_CREATED", server.getClientIp(exchange), source + " -> " + destination);
+                                server.audit.logAudit("ALIAS_CREATED", server.getClientIp(exchange), source + " -> " + destination);
                                 server.regenerateMailConfigs();
                                 // If the source is also a mailbox, from now on its mail goes only to the destinations.
                                 String note = afterAliases(source, domain.id);
@@ -847,7 +847,7 @@ final class MailboxHandlers {
                         boolean deleted = Main.mailDatabase.aliasStore.deleteAlias(id);
                         response.put("success", deleted);
                         if (deleted) {
-                            server.logAudit("ALIAS_DELETED", server.getClientIp(exchange),
+                            server.audit.logAudit("ALIAS_DELETED", server.getClientIp(exchange),
                                     via != null ? via.source + " -> " + via.destination + " (ID " + id + ")" : "Alias ID: " + id);
                             server.regenerateMailConfigs();
                             String note = via != null ? afterAliases(via.source, via.domainId) : null;
@@ -923,7 +923,7 @@ final class MailboxHandlers {
             SSLMailServer.LOGGER.log(Level.WARNING, "Alias -> mailbox failed for " + address, e);
             return r.put("success", false).put("error", I18n.tr("server.convert.failed", Map.of("error", ErrorText.detail("aliasToMailbox", e))));
         }
-        server.logAudit("ALIAS_TO_MAILBOX", ip, address + (keep ? " (forwards kept, copy in the mailbox)" : " (aliases removed)")
+        server.audit.logAudit("ALIAS_TO_MAILBOX", ip, address + (keep ? " (forwards kept, copy in the mailbox)" : " (aliases removed)")
                 + (archive ? ", old mail set aside" : s.mail().present() ? ", old mail found again" : ""));
         server.regenerateMailConfigs();
         // The compiled filters of an earlier mailbox must not apply to this one: they are rewritten, empty.
@@ -971,7 +971,7 @@ final class MailboxHandlers {
             SSLMailServer.LOGGER.log(Level.WARNING, "Mailbox -> alias failed for " + address, e);
             return r.put("success", false).put("error", I18n.tr("server.convert.failed", Map.of("error", ErrorText.detail("mailboxToAlias", e))));
         }
-        server.logAudit("MAILBOX_TO_ALIAS", ip, address + " -> " + String.join(", ", destinations));
+        server.audit.logAudit("MAILBOX_TO_ALIAS", ip, address + " -> " + String.join(", ", destinations));
         server.regenerateMailConfigs();
         String msg = I18n.tr("server.convert.nowAlias", Map.of("address", address, "targets", String.join(", ", destinations)));
         if (s.mail().present())
@@ -1019,7 +1019,7 @@ final class MailboxHandlers {
                 response.put("log", r.log.toString());
                 if (r.aliasFile != null)   response.put("alias_file",    r.aliasFile);
                 if (r.aliasDbFile != null) response.put("alias_db_file", r.aliasDbFile);
-                server.logAudit(r.success ? "POSTFIX_ALIASES_FIXED" : "POSTFIX_ALIASES_FIX_FAILED",
+                server.audit.logAudit(r.success ? "POSTFIX_ALIASES_FIXED" : "POSTFIX_ALIASES_FIX_FAILED",
                     server.getClientIp(exchange), "msg=" + r.message);
                 // Also include the updated status
                 fillAliasesStatus(response, mgr.diagnose());
@@ -1033,7 +1033,7 @@ final class MailboxHandlers {
                 response.put("success", r.success);
                 response.put("message", r.message);
                 response.put("log", r.log.toString());
-                server.logAudit(r.success ? "POSTFIX_ROOT_FORWARD_SET" : "POSTFIX_ROOT_FORWARD_FAILED",
+                server.audit.logAudit(r.success ? "POSTFIX_ROOT_FORWARD_SET" : "POSTFIX_ROOT_FORWARD_FAILED",
                     server.getClientIp(exchange), "forward_to=" + forwardTo + " msg=" + r.message);
                 fillAliasesStatus(response, mgr.diagnose());
                 server.sendJsonResponse(exchange, response);
@@ -1113,21 +1113,21 @@ final class MailboxHandlers {
                 String plain = null;
                 if (encrypted == null || encrypted.isEmpty()) {
                     response.put("success", false).put("error", I18n.tr("server.mailbox.noCopy"));
-                    server.logAudit("MAILBOX_PASSWORD_REVEAL_NOT_AVAILABLE", ip, "mailbox_id=" + mid + " email=" + mbox.email);
+                    server.audit.logAudit("MAILBOX_PASSWORD_REVEAL_NOT_AVAILABLE", ip, "mailbox_id=" + mid + " email=" + mbox.email);
                 } else {
                     try {
                         plain = org.daemoxcp.mail.security.PasswordVault.getInstance().decrypt(encrypted);
                     } catch (RuntimeException e) {
                         response.put("success", false).put("error", I18n.tr("server.mailbox.unreadableCopy"));
-                        server.logAudit("MAILBOX_PASSWORD_REVEAL_FAILED", ip, "mailbox_id=" + mid + " email=" + mbox.email + " reason=decrypt");
+                        server.audit.logAudit("MAILBOX_PASSWORD_REVEAL_FAILED", ip, "mailbox_id=" + mid + " email=" + mbox.email + " reason=decrypt");
                     }
                 }
                 if (plain != null && !Main.mailDatabase.mailboxStore.mailboxPasswordMatches(mid, plain)) {
                     response.put("success", false).put("error", I18n.tr("server.mailbox.staleCopy"));
-                    server.logAudit("MAILBOX_PASSWORD_REVEAL_FAILED", ip, "mailbox_id=" + mid + " email=" + mbox.email + " reason=stale");
+                    server.audit.logAudit("MAILBOX_PASSWORD_REVEAL_FAILED", ip, "mailbox_id=" + mid + " email=" + mbox.email + " reason=stale");
                 } else if (plain != null) {
                     response.put("success", true).put("password", plain);
-                    server.logAudit("MAILBOX_PASSWORD_REVEALED", ip, "mailbox_id=" + mid + " email=" + mbox.email);
+                    server.audit.logAudit("MAILBOX_PASSWORD_REVEALED", ip, "mailbox_id=" + mid + " email=" + mbox.email);
                 }
             }
         } catch (org.json.JSONException e) {

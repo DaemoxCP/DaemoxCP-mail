@@ -1,6 +1,6 @@
 package org.daemoxcp.mail.security;
 
-import org.daemoxcp.mail.webserver.SSLMailServer;
+import org.daemoxcp.mail.webserver.AuditFile;
 
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -50,7 +50,7 @@ public class Fail2banFilterTest {
         Path home = Files.createTempDirectory("fail2ban-filter");
 
         OUT.println("\n== The line the panel writes ==");
-        String line = SSLMailServer.auditLine("LOGIN_FAILURE", "203.0.113.9", "admin", "passkey refused");
+        String line = AuditFile.auditLine("LOGIN_FAILURE", "203.0.113.9", "admin", "passkey refused");
         OUT.println("  " + line.trim());
         check("it ends with the Z of UTC, not with the local time",
                 line.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z \\[.*\n"));
@@ -76,11 +76,11 @@ public class Fail2banFilterTest {
         // the forms that used to get lost.
         StringBuilder log = new StringBuilder();
         for (int i = 0; i < 10; i++)
-            log.append(SSLMailServer.auditLine("LOGIN_FAILURE", "203.0.113." + (10 + i), "admin", "code refused"));
+            log.append(AuditFile.auditLine("LOGIN_FAILURE", "203.0.113." + (10 + i), "admin", "code refused"));
         for (int i = 0; i < 5; i++)
-            log.append(SSLMailServer.auditLine("LOGIN_SUCCESS", "203.0.113." + (10 + i), "admin", "ok"));
-        log.append(SSLMailServer.auditLine("CSRF_FAILURE", "198.51.100.7", "", "bad token"));
-        log.append(SSLMailServer.auditLine("PASSKEY_REGISTER_FAILED", "198.51.100.8", "admin", "refused"));
+            log.append(AuditFile.auditLine("LOGIN_SUCCESS", "203.0.113." + (10 + i), "admin", "ok"));
+        log.append(AuditFile.auditLine("CSRF_FAILURE", "198.51.100.7", "", "bad token"));
+        log.append(AuditFile.auditLine("PASSKEY_REGISTER_FAILED", "198.51.100.8", "admin", "refused"));
         Path logFile = home.resolve("daemoxcp-mail-auth.log");
         Files.writeString(logFile, log, StandardCharsets.UTF_8);
         int lines = log.toString().split("\n").length;

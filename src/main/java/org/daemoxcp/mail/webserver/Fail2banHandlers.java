@@ -327,7 +327,7 @@ final class Fail2banHandlers {
                         Fail2banManager.BanAction result = server.fail2banManager.banIp(ip, jail);
                         response.put("success", result.success);
                         response.put("message", result.message);
-                        server.logAudit(result.success ? "FAIL2BAN_IP_BANNED" : "FAIL2BAN_BAN_FAILED",
+                        server.audit.logAudit(result.success ? "FAIL2BAN_IP_BANNED" : "FAIL2BAN_BAN_FAILED",
                             server.getClientIp(exchange), "target_ip=" + ip + " jail=" + jail);
                     }
                     case "unban" -> {
@@ -351,7 +351,7 @@ final class Fail2banHandlers {
                         }
                         response.put("success", result.success);
                         response.put("message", result.message);
-                        server.logAudit(result.success ? "FAIL2BAN_IP_UNBANNED" : "FAIL2BAN_UNBAN_FAILED",
+                        server.audit.logAudit(result.success ? "FAIL2BAN_IP_UNBANNED" : "FAIL2BAN_UNBAN_FAILED",
                             server.getClientIp(exchange), "target_ip=" + ip + " jail=" + (jail != null ? jail : "ALL"));
                     }
                     case "reload" -> {
@@ -402,7 +402,7 @@ final class Fail2banHandlers {
                         Fail2banManager.BanAction result = server.fail2banManager.settings.updateJailConfig(jailName, maxRetry, findTime, banTime);
                         response.put("success", result.success);
                         response.put("message", result.message);
-                        server.logAudit(result.success ? "FAIL2BAN_JAIL_UPDATED" : "FAIL2BAN_JAIL_UPDATE_FAILED",
+                        server.audit.logAudit(result.success ? "FAIL2BAN_JAIL_UPDATED" : "FAIL2BAN_JAIL_UPDATE_FAILED",
                             server.getClientIp(exchange),
                             "jail=" + jailName + " maxRetry=" + maxRetry + " findTime=" + findTime + " banTime=" + banTime);
                     }
@@ -436,7 +436,7 @@ final class Fail2banHandlers {
                             ? bulk.error
                             : (I18n.tr("server.f2b.appliedTo", Map.of("n", bulk.successCount))
                                + (bulk.failCount > 0 ? " " + I18n.tr("server.f2b.errors", Map.of("n", bulk.failCount)) : "")));
-                        server.logAudit(bulk.success ? "FAIL2BAN_ALL_JAILS_UPDATED" : "FAIL2BAN_ALL_JAILS_UPDATE_PARTIAL",
+                        server.audit.logAudit(bulk.success ? "FAIL2BAN_ALL_JAILS_UPDATED" : "FAIL2BAN_ALL_JAILS_UPDATE_PARTIAL",
                             server.getClientIp(exchange),
                             "maxRetry=" + maxRetry + " findTime=" + findTime + " banTime=" + banTime
                             + " ok=" + bulk.successCount + " fail=" + bulk.failCount);
@@ -453,7 +453,7 @@ final class Fail2banHandlers {
                             response.put("success", true);
                             response.put("added", added);
                             response.put("message", I18n.tr(added ? "server.f2b.permabanAdded" : "server.f2b.permabanPresent"));
-                            server.logAudit(added ? "PERMABAN_ADDED" : "PERMABAN_ALREADY_PRESENT",
+                            server.audit.logAudit(added ? "PERMABAN_ADDED" : "PERMABAN_ALREADY_PRESENT",
                                 server.getClientIp(exchange), "target_ip=" + ip);
                             // Also unban from all the Fail2ban jails (the user might already be temporarily banned)
                             try { server.fail2banManager.unbanIpFromAll(ip); } catch (Exception ignored) {}
@@ -474,7 +474,7 @@ final class Fail2banHandlers {
                             response.put("success", true);
                             response.put("removed", removed);
                             response.put("message", I18n.tr(removed ? "server.f2b.permabanRemoved" : "server.f2b.permabanAbsent"));
-                            server.logAudit(removed ? "PERMABAN_REMOVED" : "PERMABAN_NOT_FOUND",
+                            server.audit.logAudit(removed ? "PERMABAN_REMOVED" : "PERMABAN_NOT_FOUND",
                                 server.getClientIp(exchange), "target_ip=" + ip);
                         } catch (Exception e) {
                             response.put("success", false);
@@ -501,7 +501,7 @@ final class Fail2banHandlers {
                         response.put("message", ok
                             ? I18n.tr("server.f2b.permabanReloaded")
                             : I18n.tr("server.f2b.permabanReloadFailed"));
-                        server.logAudit(ok ? "PERMABAN_RELOADED" : "PERMABAN_RELOAD_FAILED",
+                        server.audit.logAudit(ok ? "PERMABAN_RELOADED" : "PERMABAN_RELOAD_FAILED",
                             server.getClientIp(exchange), "");
                     }
                     case "get_jail_config" -> {
@@ -541,7 +541,7 @@ final class Fail2banHandlers {
                         Fail2banManager.BanAction r = server.fail2banManager.settings.setJailFilter(jailName, filter);
                         response.put("success", r.success);
                         response.put("message", r.message);
-                        server.logAudit(r.success ? "FAIL2BAN_FILTER_CHANGED" : "FAIL2BAN_FILTER_CHANGE_FAILED",
+                        server.audit.logAudit(r.success ? "FAIL2BAN_FILTER_CHANGED" : "FAIL2BAN_FILTER_CHANGE_FAILED",
                             server.getClientIp(exchange),
                             "jail=" + jailName + " filter=" + filter);
                     }
@@ -556,7 +556,7 @@ final class Fail2banHandlers {
                         Fail2banManager.BanAction r = server.fail2banManager.settings.addIgnoreIp(jailName, ip);
                         response.put("success", r.success);
                         response.put("message", r.message);
-                        server.logAudit(r.success ? "FAIL2BAN_IGNOREIP_ADDED" : "FAIL2BAN_IGNOREIP_ADD_FAILED",
+                        server.audit.logAudit(r.success ? "FAIL2BAN_IGNOREIP_ADDED" : "FAIL2BAN_IGNOREIP_ADD_FAILED",
                             server.getClientIp(exchange),
                             "jail=" + jailName + " ip=" + ip);
                     }
@@ -571,7 +571,7 @@ final class Fail2banHandlers {
                         Fail2banManager.BanAction r = server.fail2banManager.settings.removeIgnoreIp(jailName, ip);
                         response.put("success", r.success);
                         response.put("message", r.message);
-                        server.logAudit(r.success ? "FAIL2BAN_IGNOREIP_REMOVED" : "FAIL2BAN_IGNOREIP_REMOVE_FAILED",
+                        server.audit.logAudit(r.success ? "FAIL2BAN_IGNOREIP_REMOVED" : "FAIL2BAN_IGNOREIP_REMOVE_FAILED",
                             server.getClientIp(exchange),
                             "jail=" + jailName + " ip=" + ip);
                     }

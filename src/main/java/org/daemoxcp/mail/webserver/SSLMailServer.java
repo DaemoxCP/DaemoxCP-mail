@@ -5,7 +5,6 @@ import org.daemoxcp.mail.util.ErrorText;
 import com.sun.net.httpserver.*;
 import org.json.JSONObject;
 import org.daemoxcp.mail.Main;
-import org.daemoxcp.mail.content.Layout;
 import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.integration.RoundcubeSsoManager;
@@ -34,10 +33,13 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * HTTPS Server for DaemoxCP Mail
- * With login system, sessions, and CSRF protection
+ * The panel's HTTPS server: its routes, each with its access and its filters (the permission, CSRF, the host, the typed
+ * confirmation, the restart lock), the start and the stop, and the helpers its handlers share.
  *
- * Uses MySQL only (no SQLite)
+ * <p>Made with it and held by it: the handlers of each area (CLASS-SPLIT.md, stage 2), the boot sequence (stage 4i),
+ * and, since stage 4l, the panel's TLS ({@link PanelTls}, in {@code tls}), the forwarding between the two parts
+ * ({@link PartsRelay}, in {@code partsRelay}), the pages and their files ({@link PageServing}, in {@code pages}) and
+ * the audit trail ({@link AuditFile}, in {@code audit}).
  */
 public class SSLMailServer {
 
@@ -64,30 +66,12 @@ public class SSLMailServer {
     static final java.util.Set<String> WEB_LOCAL_API = java.util.Set.of("/api/theme", "/api/domains",
             "/api/mailboxes", "/api/mailconfig", "/api/statistics", "/api/apple-profile",
             "/api/blacklist_check", "/api/session");
-    // /apple-profile (the download) has been gone since 2026-11-23: the profile is signed with the key of the
-    // mail certificate, which only root can read (AppleProfile.sign). The status and the preview
-    // (/api/apple-profile) stay here.
+    // The groups split out of this class (CLASS-SPLIT.md, stage 4l), each made with it
+    final PanelTls tls = new PanelTls(this);
+    public final PartsRelay partsRelay = new PartsRelay(this);
+    final PageServing pages = new PageServing(this);
+    public final AuditFile audit = new AuditFile(this);
 
-    /**
-     * The operations that the web part asks the root part for by name, without parameters, instead of passing
-     * it a request: the name, who can ask for it (one of the permissions), what it does. The root part rereads
-     * the session and the role from the database, as for forwarded requests.
-     */
-    private record RootOperation(java.util.Set<String> anyOf,
-                                 java.util.function.BiConsumer<WebSessions.Current, RootChannel.Request> work) {}
-
-    private Map<String, RootOperation> rootOperations() {
-        return Map.of(
-                // The mail folders of the mailboxes (from the names in MySQL, rechecked by SafeNames) and the reload
-                // of Postfix and Dovecot, after adding or removing a domain or a mailbox.
-                "mail-folders", new RootOperation(java.util.Set.of(DOMAINS, MAILBOXES), (s, r) -> regenerateMailConfigs()),
-                // Logout: the session of whoever asks for it, and no other. Sessions are removed only by the root
-                // part (A).
-                "logout", new RootOperation(java.util.Set.of(ACCOUNT), (s, r) -> {
-                    Main.sessions.revokeById(s.id(), s.admin().id());
-                    logAudit("LOGOUT", r.clientIp(), "user=" + s.admin().username());
-                }));
-    }
     // The groups split out of this class (CLASS-SPLIT.md, stage 4i), each made with it
     final BootSequence bootSequence = new BootSequence(this);
 
@@ -107,14 +91,13 @@ public class SSLMailServer {
     final SettingsHandlers settingsHandlers = new SettingsHandlers(this);
     final AdminHandlers adminHandlers = new AdminHandlers(this);
 
-
     /** The HTTPS server; null in the root part, which has no ports (becomeLegacy creates it if needed). */
     private HttpsServer server;
     private SSLContext tlsContext;
     /** The routes in the order they are declared: becomeLegacy registers them on the server it creates. */
     private final java.util.List<Object[]> declared = new java.util.ArrayList<>();
     final int port;
-    private volatile Mode mode = Mode.LEGACY;
+    volatile Mode mode = Mode.LEGACY;
     static final Logger LOGGER = Logger.getLogger(SSLMailServer.class.getName());
 
     // Managers for advanced features
@@ -132,7 +115,7 @@ public class SSLMailServer {
     Fail2banManager fail2banManager;
     org.daemoxcp.mail.security.PfFirewallManager firewallManager;
     /** Passwordless login: /api/login and /api/account. */
-    private final AuthHandlers auth = new AuthHandlers(this);
+    final AuthHandlers auth = new AuthHandlers(this);
     final WebmailPasswordHandler webmail = new WebmailPasswordHandler(this);
 
     // SSL certificate content (for constructor with PEM)
@@ -144,7 +127,7 @@ public class SSLMailServer {
         this.server = HttpsServer.create(new InetSocketAddress(port), 0);
 
         // Setup SSL
-        SSLContext sslContext = createSSLContext();
+        SSLContext sslContext = tls.createSSLContext();
         server.setHttpsConfigurator(new HttpsConfigurator(sslContext) {
             public void configure(HttpsParameters params) {
                 try {
@@ -181,7 +164,7 @@ public class SSLMailServer {
         this.sslKeyContent = keyContent;
 
         // Setup SSL from provided content
-        this.tlsContext = createSSLContextFromPEM(certContent, keyContent);
+        this.tlsContext = tls.createSSLContextFromPEM(certContent, keyContent);
         if (mode != Mode.ROOT_PART) this.server = newHttpsServer();
 
         // Setup routes
@@ -207,10 +190,10 @@ public class SSLMailServer {
 
     // The permissions, by name: the same strings as AuthStore.
     private static final String HOME = "home.view";
-    private static final String ACCOUNT = "account.self";
+    static final String ACCOUNT = "account.self";
     private static final String MAIL_VIEW = "mail.view";
-    private static final String MAILBOXES = "mailboxes.manage";
-    private static final String DOMAINS = "domains.manage";
+    static final String MAILBOXES = "mailboxes.manage";
+    static final String DOMAINS = "domains.manage";
     private static final String QUEUE_VIEW = "queue.view";
     private static final String QUEUE_MANAGE = "queue.manage";
     private static final String DNS_VIEW = "dns.view";
@@ -259,9 +242,9 @@ public class SSLMailServer {
         "journal_list", "journal_read", "package_turn", "provider_firewall", "smtp_out");
 
     /** The declared routes, with their access: the tests check that they are all there. */
-    private final Map<String, Access> routes = new java.util.LinkedHashMap<>();
+    final Map<String, Access> routes = new java.util.LinkedHashMap<>();
     /** The handler of each route: the root part calls it for the requests that the web part passes to it. */
-    private final Map<String, HttpHandler> handlers = new java.util.HashMap<>();
+    final Map<String, HttpHandler> handlers = new java.util.HashMap<>();
 
     /** Every registered route and who can use it. */
     public Map<String, Access> routes() {
@@ -278,19 +261,19 @@ public class SSLMailServer {
         // contains only the name of our own MX, which is already in the DNS records.
         context("/mta-sts", Access.PUBLIC, certificateHandlers::handlePublicMtaSts);
         // Font Awesome and Bootstrap from the jar: the login page needs them too.
-        context("/fa", Access.PUBLIC, this::handleStatic);
-        context("/vendor", Access.PUBLIC, this::handleStatic);
+        context("/fa", Access.PUBLIC, pages::handleStatic);
+        context("/vendor", Access.PUBLIC, pages::handleStatic);
         // The scripts' dictionary and the language switch: the login and installation pages
         // already have the IT/EN choice. /api/language checks the page token by itself.
-        context("/i18n/", Access.PUBLIC, this::handleI18nScript);
+        context("/i18n/", Access.PUBLIC, pages::handleI18nScript);
         // The pages' scripts and stylesheets as files (PageAssets): those of the protected pages
         // only to logged-in users, the handler checks it.
-        context("/assets/", Access.PUBLIC, this::handleAsset);
+        context("/assets/", Access.PUBLIC, pages::handleAsset);
         context("/api/language", Access.PUBLIC, this::handleApiLanguage);
-        context("/", Access.PUBLIC, this::handleRoot);
-        context("/index", Access.PUBLIC, this::handleIndex);
+        context("/", Access.PUBLIC, pages::handleRoot);
+        context("/index", Access.PUBLIC, pages::handleIndex);
         context("/api/login", Access.PUBLIC, auth::handleLogin);
-        context("/setup", Access.PUBLIC, this::handleSetup);
+        context("/setup", Access.PUBLIC, pages::handleSetup);
         // Closes only the session of the caller.
         context("/api/logout", Access.PUBLIC, this::handleLogout);
         // Only for the webmail on the same server (loopback + key): password change and copy into the vault
@@ -299,26 +282,26 @@ public class SSLMailServer {
         context(org.daemoxcp.mail.integration.WebmailPasswordConfig.CLEANUP_PATH, Access.PUBLIC, webmail::handleCleanup);
 
         // ---------- Home e account ----------
-        context("/home", Access.page(HOME), this::handleProtectedPage);
+        context("/home", Access.page(HOME), pages::handleProtectedPage);
         context("/api/status", Access.api(HOME), systemHandlers::handleApiStatus);
         context("/api/stats", Access.api(HOME), systemHandlers::handleApiStats);
         context("/api/versions", Access.api(HOME), systemHandlers::handleApiVersions);
-        context("/account", Access.page(ACCOUNT), this::handleProtectedPage);
+        context("/account", Access.page(ACCOUNT), pages::handleProtectedPage);
         context("/api/account", Access.api(ACCOUNT), auth::handleAccount);
         context("/api/theme", Access.api(ACCOUNT), adminHandlers::handleApiTheme);
         // "Stay signed in" in the warning before the session ends for inactivity (panel-session.js).
         context("/api/session", Access.api(ACCOUNT), this::handleSessionStay);
 
         // ---------- Posta ----------
-        context("/domains", Access.page(MAIL_VIEW), this::handleProtectedPage);
+        context("/domains", Access.page(MAIL_VIEW), pages::handleProtectedPage);
         context("/api/domains", Access.api(MAIL_VIEW, DOMAINS), mailboxHandlers::handleApiDomains);
-        context("/mailboxes", Access.page(MAIL_VIEW), this::handleProtectedPage);
+        context("/mailboxes", Access.page(MAIL_VIEW), pages::handleProtectedPage);
         context("/api/mailboxes", Access.api(MAIL_VIEW, MAILBOXES), mailboxHandlers::handleApiMailboxes);
         // "Show password": the copy in the vault is read only by the root part, which alone has the
         // private key (0.8, point 3).
         context("/api/mailbox-password", Access.api(MAILBOXES).confirmingAlways(), mailboxHandlers::handleApiMailboxPassword);
         context("/api/mailconfig", Access.api(MAIL_VIEW), mailboxHandlers::handleApiMailConfig);
-        context("/aliases", Access.page(MAIL_VIEW), this::handleProtectedPage);
+        context("/aliases", Access.page(MAIL_VIEW), pages::handleProtectedPage);
         context("/api/aliases", Access.api(MAIL_VIEW, DOMAINS), mailboxHandlers::handleApiAliases);
         // How much of its limit each mailbox uses (DovecotQuota, doveadm quota get): read-only, from the root part.
         context("/api/mailbox-quota", Access.api(MAIL_VIEW), mailboxHandlers::handleApiMailboxQuota);
@@ -327,28 +310,28 @@ public class SSLMailServer {
         context("/api/autoresponder", Access.api(MAIL_VIEW, MAILBOXES), mailRuleHandlers::handleApiAutoResponder);
         context("/api/sieve", Access.api(MAIL_VIEW, MAILBOXES), mailRuleHandlers::handleApiSieve);
         context("/api/forwarding", Access.api(MAIL_VIEW, MAILBOXES), mailRuleHandlers::handleApiForwarding);
-        context("/queue", Access.page(QUEUE_VIEW), this::handleProtectedPage);
+        context("/queue", Access.page(QUEUE_VIEW), pages::handleProtectedPage);
         // The content of a queued message is someone's mail: ?action=message requires queue.manage.
         context("/api/queue", Access.api(QUEUE_VIEW, QUEUE_MANAGE, Access.actions(QUEUE_MANAGE, "message")), systemHandlers::handleApiQueue);
-        context("/ratelimits", Access.page(MAIL_VIEW), this::handleProtectedPage);
+        context("/ratelimits", Access.page(MAIL_VIEW), pages::handleProtectedPage);
         context("/api/ratelimits", Access.api(MAIL_VIEW, DOMAINS), mailRuleHandlers::handleApiRateLimits);
-        context("/statistics", Access.page(MAIL_VIEW), this::handleProtectedPage);
+        context("/statistics", Access.page(MAIL_VIEW), pages::handleProtectedPage);
         context("/api/statistics", Access.api(MAIL_VIEW), systemHandlers::handleApiStatistics);
         context("/api/apple-profile", Access.api(MAIL_VIEW, DNS_MANAGE, Access.actions(MAIL_VIEW, "status", "preview")), certificateHandlers::handleApiAppleProfile);
         context("/apple-profile", Access.api(MAIL_VIEW), certificateHandlers::handleDownloadAppleProfile);
 
         // ---------- DNS and certificates ----------
-        context("/dns", Access.page(DNS_VIEW), this::handleProtectedPage);
+        context("/dns", Access.page(DNS_VIEW), pages::handleProtectedPage);
         context("/api/dns", Access.api(DNS_VIEW, DNS_MANAGE), dnsHandlers::handleApiDns);
         // The actions that only read (checked method by method: no writes): they pass even during a scheduled
         // restart. rotate_check and verify_active_dns write the state or the log of the rotation: they change things.
         context("/api/dkim", Access.api(DNS_VIEW, DNS_MANAGE).reading("domains_summary", "orphans_scan", "rotate_status", "schedule_get"),
                 dnsHandlers::handleApiDkim);
-        context("/ssl", Access.page(DNS_VIEW), this::handleProtectedPage);
+        context("/ssl", Access.page(DNS_VIEW), pages::handleProtectedPage);
         // install_acme installs a package and registers an account: the system's, not the DNS's.
         context("/api/ssl", Access.api(DNS_VIEW, DNS_MANAGE, Access.actions(DNS_VIEW, "get_auto_renewal_settings", "check_self_signed",
                 SYSTEM_MANAGE, "install_acme")), certificateHandlers::handleApiSsl);
-        context("/cloudflare", Access.page(DNS_VIEW), this::handleProtectedPage);
+        context("/cloudflare", Access.page(DNS_VIEW), pages::handleProtectedPage);
         context("/api/cloudflare", Access.api(DNS_VIEW, DNS_MANAGE), dnsHandlers::handleApiCloudflare);
         context("/api/autodns", Access.api(DNS_VIEW, DNS_MANAGE, Access.actions(
                 DNS_VIEW, "status", "mtasts_status", "job_status",
@@ -358,8 +341,8 @@ public class SSLMailServer {
         context("/api/autoconfig", Access.api(DNS_VIEW, DNS_MANAGE, Access.actions(DNS_VIEW, "status", "preview")), certificateHandlers::handleApiAutoconfig);
 
         // ---------- Security ----------
-        context("/security", Access.page(SECURITY_VIEW), this::handleProtectedPage);
-        context("/firewall", Access.page(SECURITY_VIEW), this::handleProtectedPage);
+        context("/security", Access.page(SECURITY_VIEW), pages::handleProtectedPage);
+        context("/firewall", Access.page(SECURITY_VIEW), pages::handleProtectedPage);
         context("/api/fail2ban", Access.api(SECURITY_VIEW, SECURITY_MANAGE, Access.actions(SECURITY_VIEW, "verify_filter", "pf_comparison"))
                 .reading("banned", "get_jail_config", "ip_info", "jail", "live_state", "live_state_all", "permaban_list", "status"), fail2banHandlers::handleApiFail2ban);
         context("/api/fail2ban_health", Access.api(SECURITY_VIEW, SECURITY_MANAGE), fail2banHealthHandlers::handleApiFail2banHealth);
@@ -370,12 +353,12 @@ public class SSLMailServer {
         context("/api/rspamd", Access.api(SECURITY_VIEW), filterHandlers::handleApiRspamd);
 
         // ---------- Sistema ----------
-        context("/updates", Access.page(SYSTEM_VIEW), this::handleProtectedPage);
-        context("/diagnostics", Access.page(SYSTEM_VIEW), this::handleProtectedPage);
+        context("/updates", Access.page(SYSTEM_VIEW), pages::handleProtectedPage);
+        context("/diagnostics", Access.page(SYSTEM_VIEW), pages::handleProtectedPage);
         context("/api/updates", Access.api(SYSTEM_VIEW, SYSTEM_MANAGE, UPDATES_ACTIONS).reading("service_users"), updateHandlers::handleApiUpdates);
-        context("/logs", Access.page(SYSTEM_VIEW), this::handleProtectedPage);
+        context("/logs", Access.page(SYSTEM_VIEW), pages::handleProtectedPage);
         context("/api/logs", Access.api(SYSTEM_VIEW, SYSTEM_MANAGE).reading("search"), systemHandlers::handleApiLogs);
-        context("/paths", Access.page(SYSTEM_VIEW), this::handleProtectedPage);
+        context("/paths", Access.page(SYSTEM_VIEW), pages::handleProtectedPage);
         context("/api/system_paths", Access.api(SYSTEM_VIEW), systemHandlers::handleApiSystemPaths);
         // The panel card at the top of the dashboard (finding 183): since it runs for whoever sees the
         // dashboard, the technical details (version, build, jar fingerprint, process) require system.view.
@@ -383,10 +366,10 @@ public class SSLMailServer {
         context("/api/service", Access.api(SYSTEM_MANAGE), systemHandlers::handleApiService);
         context("/api/timezone-diag", Access.api(SYSTEM_VIEW, SYSTEM_MANAGE), systemHandlers::handleApiTimezoneDiag);
         context("/api/postfix-aliases-health", Access.api(SYSTEM_VIEW, SYSTEM_MANAGE), mailboxHandlers::handleApiPostfixAliases);
-        context("/admins", Access.page(ADMINS), this::handleProtectedPage);
+        context("/admins", Access.page(ADMINS), pages::handleProtectedPage);
         // The vault key: exporting or changing it requires vault.manage (and a recent confirmation).
         context("/api/admins", Access.api(ADMINS, ADMINS, Access.actions(VAULT, "vault_backup_key", "vault_rotate_key")), adminHandlers::handleApiAdmins);
-        context("/settings", Access.page(SETTINGS), this::handleProtectedPage);
+        context("/settings", Access.page(SETTINGS), pages::handleProtectedPage);
         context("/api/report", Access.api(SETTINGS).reading("identity", "preview", "status", "send_status"), adminHandlers::handleApiReport);
         context("/api/hostname", Access.api(SETTINGS).reading("check_dns"), settingsHandlers::handleApiHostname);
         context("/api/roundcube-domain", Access.api(SETTINGS).reading("check_dns"), webmailHandlers::handleApiRoundcubeDomain);
@@ -429,11 +412,11 @@ public class SSLMailServer {
         // so does the login, which the root part decides (A).
         HttpHandler served = handler;
         if (mode == Mode.WEB_PART && access.kind() == Access.Kind.API && !WEB_LOCAL_API.contains(path))
-            served = exchange -> forwardToRoot(exchange, path);
+            served = exchange -> partsRelay.forwardToRoot(exchange, path);
         else if (mode == Mode.WEB_PART && path.equals("/api/login"))
-            served = this::forwardSignIn;
+            served = partsRelay::forwardSignIn;
         else if (mode == Mode.WEB_PART && WEBMAIL_ROUTES.contains(path))
-            served = exchange -> forwardWebmail(exchange, path);
+            served = exchange -> partsRelay.forwardWebmail(exchange, path);
         HttpContext context = server.createContext(path, served);
         // First of all, a HEAD becomes a GET without a body for all those that follow (HeadExchange): every
         // handler writes the response as always, and nobody needs to know about HEADs.
@@ -563,7 +546,7 @@ public class SSLMailServer {
      * the permission, and in the web part also after the CSRF: a request from another site does not get this
      * far.
      */
-    private boolean confirmationMissing(HttpExchange exchange, Access access) throws IOException {
+    boolean confirmationMissing(HttpExchange exchange, Access access) throws IOException {
         Object action = exchange.getAttribute(ACTION_ATTRIBUTE);
         if (!access.needsConfirmation(exchange.getRequestMethod(), action instanceof String a ? a : null)) return false;
         Optional<WebSessions.Current> session = currentSession(exchange);
@@ -584,7 +567,7 @@ public class SSLMailServer {
      * root part will refuse); the root part checks again for those it is passed. If it cannot be known, the
      * request is refused: a change postponed by a minute costs less than one left half-done.
      */
-    private boolean restartLocked(HttpExchange exchange, Access access, String route) throws IOException {
+    boolean restartLocked(HttpExchange exchange, Access access, String route) throws IOException {
         if (access.kind() != Access.Kind.API) return false;
         Object a = exchange.getAttribute(ACTION_ATTRIBUTE);
         String action = a instanceof String x ? x : null;
@@ -593,7 +576,7 @@ public class SSLMailServer {
         org.daemoxcp.mail.system.RestartLock.State st = mode == Mode.WEB_PART ? askRootRestartState()
                 : org.daemoxcp.mail.system.RestartLock.current();
         if (st.known() && !st.scheduled()) return false;
-        logAudit("RESTART_LOCK_REFUSED", getClientIp(exchange), "route=" + route + (action == null ? "" : " action=" + action)
+        audit.logAudit("RESTART_LOCK_REFUSED", getClientIp(exchange), "route=" + route + (action == null ? "" : " action=" + action)
                 + (st.known() ? "" : " (restart state unknown)"));
         JSONObject body = new JSONObject().put("success", false).put("restart_scheduled", st.scheduled())
                 .put("error", I18n.tr(st.known() ? "server.restartLock.refused" : "server.restartLock.unknown"));
@@ -651,7 +634,7 @@ public class SSLMailServer {
      * an API answers 403 with forbidden: true. For action-based APIs the action comes from ?action= or
      * from the JSON body, which is put back in its place for the handler.
      */
-    private boolean accessAllowed(HttpExchange exchange, Access access) throws IOException {
+    boolean accessAllowed(HttpExchange exchange, Access access) throws IOException {
         Optional<WebSessions.Current> session = currentSession(exchange);
         boolean pageGet = access.kind() == Access.Kind.PAGE && "GET".equals(exchange.getRequestMethod());
         if (session.isEmpty() && Main.mysqlAvailable && !Main.setupRequired && WebSessions.lastCheckFailed()) {
@@ -706,13 +689,13 @@ public class SSLMailServer {
         }
         LOGGER.info("Permission " + permission + " denied to " + admin.username() + " (" + admin.role() + ") on "
                 + method + " " + exchange.getRequestURI().getPath());
-        logAudit("PERMISSION_DENIED", getClientIp(exchange), "user=" + admin.username() + " permission=" + permission
+        audit.logAudit("PERMISSION_DENIED", getClientIp(exchange), "user=" + admin.username() + " permission=" + permission
                 + " path=" + exchange.getRequestURI().getPath());
         if (pageGet) {
             addSecurityHeaders(exchange);
             // Built here as before, with the scripts in files (PageAssets): they are the ones that
             // generateAllContent has already written at startup (it also writes forbidden.html).
-            byte[] html = renderPage(exchange, withTheme(exchange, org.daemoxcp.mail.content.PageAssets.externalize(
+            byte[] html = pages.renderPage(exchange, pages.withTheme(exchange, org.daemoxcp.mail.content.PageAssets.externalize(
                     org.daemoxcp.mail.content.PanelContent.getForbiddenHtml(), false)), getCsrfToken(exchange)).getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
             exchange.sendResponseHeaders(403, html.length);
@@ -920,161 +903,10 @@ public class SSLMailServer {
         }).start();
     }
 
-    // ============== SSL SETUP ==============
-
-    private SSLContext createSSLContext() throws Exception {
-        String jarDir = getJarDirectory();
-        Path keystorePath = Paths.get(jarDir, org.daemoxcp.mail.system.Product.SLUG + ".jks");
-        String keystorePassword = org.daemoxcp.mail.system.Product.SLUG;
-
-        if (!Files.exists(keystorePath)) {
-            LOGGER.info("Generating self-signed SSL certificate...");
-            generateSelfSignedCertificate(keystorePath.toString(), keystorePassword);
-        }
-
-        KeyStore keyStore = KeyStore.getInstance("JKS");
-        try (FileInputStream fis = new FileInputStream(keystorePath.toFile())) {
-            keyStore.load(fis, keystorePassword.toCharArray());
-        }
-
-        KeyManagerFactory kmf = KeyManagerFactory.getInstance("SunX509");
-        kmf.init(keyStore, keystorePassword.toCharArray());
-
-        TrustManagerFactory tmf = TrustManagerFactory.getInstance("SunX509");
-        tmf.init(keyStore);
-
-        SSLContext sslContext = SSLContext.getInstance("TLS");
-        sslContext.init(kmf.getKeyManagers(), tmf.getTrustManagers(), new SecureRandom());
-
-        return sslContext;
-    }
-
-    /**
-     * Create SSL context from PEM certificate and key content
-     * The certificate (with its chain) and the private key both come as PEM text.
-     */
-    private SSLContext createSSLContextFromPEM(String certContent, String keyContent) throws Exception {
-        System.out.println("\n========== SSL CONTEXT CREATION DEBUG ==========");
-
-        // Normalize certificate content (fix newlines)
-        certContent = normalizePEM(certContent);
-        keyContent = normalizePEM(keyContent);
-
-        System.out.println("Certificate content length: " + certContent.length());
-        System.out.println("Key content length: " + keyContent.length());
-        System.out.println("Certificate starts with: " + certContent.substring(0, Math.min(50, certContent.length())));
-
-        java.security.cert.CertificateFactory cf = java.security.cert.CertificateFactory.getInstance("X.509");
-
-        // Load all certificates from the cert content (may contain chain)
-        List<java.security.cert.X509Certificate> certChain = new ArrayList<>();
-        try (java.io.InputStream certStream = new java.io.ByteArrayInputStream(certContent.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
-            java.util.Collection<? extends java.security.cert.Certificate> certs = cf.generateCertificates(certStream);
-            for (java.security.cert.Certificate c : certs) {
-                java.security.cert.X509Certificate x509 = (java.security.cert.X509Certificate) c;
-                certChain.add(x509);
-                System.out.println("Loaded certificate: " + x509.getSubjectX500Principal().getName());
-            }
-        } catch (Exception e) {
-            System.err.println("ERROR loading certificate: " + e.getMessage());
-            e.printStackTrace();
-            throw e;
-        }
-
-        if (certChain.isEmpty()) {
-            throw new IllegalArgumentException("No valid certificates found in certificate content");
-        }
-        System.out.println("Loaded " + certChain.size() + " certificate(s)");
-
-        // Load private key
-        System.out.println("Loading private key...");
-        java.security.PrivateKey privateKey = loadPrivateKeyFromString(keyContent);
-        System.out.println("Private key loaded successfully. Algorithm: " + privateKey.getAlgorithm());
-
-        // Build certificate chain array
-        java.security.cert.Certificate[] chainArray = certChain.toArray(new java.security.cert.Certificate[0]);
-
-        // Create key store with full certificate chain
-        KeyStore keystore = KeyStore.getInstance(KeyStore.getDefaultType());
-        keystore.load(null, null);
-
-        // Set the private key with the FULL certificate chain
-        keystore.setKeyEntry("server-key", privateKey, new char[0], chainArray);
-
-        // Also add certificates to trust store
-        for (int i = 0; i < certChain.size(); i++) {
-            keystore.setCertificateEntry("cert-" + i, certChain.get(i));
-        }
-
-        // Create key manager factory
-        KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-        kmf.init(keystore, new char[0]);
-
-        // Create trust manager factory
-        TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-        tmf.init(keystore);
-
-        // Create SSL context - try TLS 1.3 first, fallback to TLS
-        SSLContext sslContext;
-        try {
-            sslContext = SSLContext.getInstance("TLSv1.3");
-            System.out.println("Using TLSv1.3");
-        } catch (Exception e) {
-            sslContext = SSLContext.getInstance("TLS");
-            System.out.println("Fallback to TLS (TLSv1.3 not available)");
-        }
-        sslContext.init(kmf.getKeyManagers(), tmf.getTrustManagers(), new SecureRandom());
-
-        System.out.println("SSL Context created successfully with " + certChain.size() + " certificate(s)");
-        System.out.println("================================================\n");
-
-        LOGGER.info("SSL context created from PEM content");
-        return sslContext;
-    }
-
-    /**
-     * Normalizes PEM content by fixing newlines and removing extra whitespace.
-     */
-    private String normalizePEM(String pem) {
-        return org.daemoxcp.mail.security.PemTls.normalize(pem);
-    }
-
-    /**
-     * Load private key from PEM string
-     */
-    private java.security.PrivateKey loadPrivateKeyFromString(String keyContent) throws Exception {
-        // The same read as the check of menu option 2 (PemTls, finding 243).
-        return org.daemoxcp.mail.security.PemTls.privateKey(keyContent);
-    }
-
-    private void generateSelfSignedCertificate(String keystorePath, String password) {
-        try {
-            // Built here, not with Shell.run: keytool runs once, at the first start from the terminal, with the
-            // terminal's input and output (inheritIO)
-            ProcessBuilder pb = new ProcessBuilder(
-                "keytool", "-genkeypair",
-                "-alias", org.daemoxcp.mail.system.Product.SLUG,
-                "-keyalg", "RSA",
-                "-keysize", "2048",
-                "-validity", "3650",
-                "-keystore", keystorePath,
-                "-storepass", password,
-                "-keypass", password,
-                "-dname", "CN=DaemoxCP Mail, OU=Mail, O=FreeBSD, L=Unknown, ST=Unknown, C=US"
-            );
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.inheritIO();
-            Process p = pb.start();
-            p.waitFor();
-        } catch (Exception e) {
-            LOGGER.log(Level.SEVERE, "Failed to generate certificate", e);
-        }
-    }
-
     // ============== AUTH HELPERS ==============
 
     /** The session of the current request, looked up only once: {exchange, result}. */
-    private static final ThreadLocal<Object[]> CURRENT_SESSION = new ThreadLocal<>();
+    static final ThreadLocal<Object[]> CURRENT_SESSION = new ThreadLocal<>();
 
     /**
      * The valid session of this request (cookie __Host-DaemoxCPMail, in the database). It is looked
@@ -1101,415 +933,6 @@ public class SSLMailServer {
         org.daemoxcp.mail.database.CatalogGuard.forgetSession();
     }
 
-    // ============== THE SEPARATED PANEL: FORWARDING ==============
-
-    /**
-     * The root part: a request that the web part passed to it on the socket (RootChannel). Only an API of
-     * a logged-in user is accepted, and not one of those that stay in the web part. The logged-in user is
-     * reread from the database: the session must still exist and belong to that administrator, and role,
-     * permissions and recent confirmation are those in the database, not those the web part claims. Then
-     * the same permission check as for every request (accessAllowed) and the same handler as today.
-     */
-    public void serveForwarded(RootChannel.Request r, ForwardedExchange exchange) throws IOException {
-        if (r.route().startsWith("/op/")) {
-            serveOperation(r, exchange);
-            return;
-        }
-        if (r.route().equals("/api/login")) {
-            serveSignIn(r, exchange);
-            return;
-        }
-        if (WEBMAIL_ROUTES.contains(r.route())) {
-            serveWebmail(r, exchange);
-            return;
-        }
-        Access access = routes.get(r.route());
-        HttpHandler handler = handlers.get(r.route());
-        I18n.setCurrent(I18n.LANGUAGES.contains(r.lang()) ? r.lang() : I18n.FALLBACK_LANGUAGE);
-        try {
-            if (mode != Mode.ROOT_PART || access == null || handler == null || access.kind() != Access.Kind.API
-                    || WEB_LOCAL_API.contains(r.route()) || !r.route().equals(r.path())) {
-                LOGGER.warning("Root part: forwarded request refused (route " + r.route() + ", path " + r.path() + ")");
-                logAudit("FORWARD_REFUSED", r.clientIp(), "route=" + r.route() + " path=" + r.path());
-                sendJsonError(exchange, 404, I18n.tr("server.access.forbidden"));
-                return;
-            }
-            // The closed list (RootGate): the route's method, the shape of each value, the strict one for
-            // parameters that end up in commands and configurations. The reason goes in the log, never the value.
-            String refused = RootGate.check(r);
-            if (refused != null) {
-                LOGGER.warning("Root part: forwarded request refused: " + refused);
-                logAudit("FORWARD_REFUSED", r.clientIp(), "route=" + r.route() + " " + refused);
-                sendJsonError(exchange, 400, I18n.tr("server.rootPart.refused"));
-                return;
-            }
-            Optional<WebSessions.Current> session = Main.sessions.forwarded(r.sessionId(), r.adminId());
-            if (session.isEmpty() && WebSessions.lastCheckFailed()) {
-                databaseUnavailable(exchange, false);
-                return;
-            }
-            if (session.isEmpty()) {
-                if (!WebSessions.lastCheckFailed()) exchange.getResponseHeaders().set(SESSION_ENDED_HEADER, "ended");
-                sendJsonError(exchange, 401, I18n.tr("server.unauthorized"));
-                return;
-            }
-            // As on the port (HeadExchange): the handler serves a HEAD like a GET, and the body is discarded.
-            // The web part already passes them as GET; a HEAD arrives here only if someone writes it on the
-            // socket.
-            HttpExchange ex = "HEAD".equals(r.method()) ? new HeadExchange(exchange) : exchange;
-            CURRENT_SESSION.set(new Object[]{ex, session});
-            if (!accessAllowed(ex, access)) return;
-            if (restartLocked(ex, access, r.route())) return;
-            if (confirmationMissing(ex, access)) return;
-            handler.handle(ex);
-        } finally {
-            I18n.clearCurrent();
-            forgetCurrentSession();
-        }
-    }
-
-    /**
-     * The root part: the login (POST /api/login), which the web part passes to it without an administrator
-     * (A). The web part has already checked Host and the CSRF token of the login page, which is bound to its
-     * cookie __Host-DaemoxCPMailPre: that cookie does not arrive here. The rest is decided by the root part:
-     * passkeys and codes with the challenges in its memory, the session in the database, the cookie in the
-     * response, which the web part lets through only from here.
-     */
-    private void serveSignIn(RootChannel.Request r, ForwardedExchange exchange) throws IOException {
-        I18n.setCurrent(I18n.LANGUAGES.contains(r.lang()) ? r.lang() : I18n.FALLBACK_LANGUAGE);
-        try {
-            if (mode != Mode.ROOT_PART || !r.route().equals(r.path()) || r.query() != null || r.adminId() != 0 || r.sessionId() != 0) {
-                LOGGER.warning("Root part: sign-in request refused (" + r.method() + " " + r.path() + ")");
-                logAudit("FORWARD_REFUSED", r.clientIp(), "route=" + r.route() + " path=" + r.path());
-                sendJsonError(exchange, 404, I18n.tr("server.access.forbidden"));
-                return;
-            }
-            String refused = RootGate.check(r);
-            if (refused != null) {
-                LOGGER.warning("Root part: sign-in request refused: " + refused);
-                logAudit("FORWARD_REFUSED", r.clientIp(), "route=" + r.route() + " " + refused);
-                sendJsonError(exchange, 400, I18n.tr("server.rootPart.refused"));
-                return;
-            }
-            auth.handleLogin(exchange, false);
-        } finally {
-            I18n.clearCurrent();
-            forgetCurrentSession();
-        }
-    }
-
-    /**
-     * The root part: one of the two webmail routes (password change, copy into the vault), which the web
-     * part passes to it without an administrator after checking that the caller is the webmail on the same
-     * machine. The root part does not see that check and does not need it: it changes or copies a password
-     * only if the current one matches the hash (bcrypt), with its own attempt limit per mailbox. Whoever had
-     * taken over the web part gets no more than someone who already knows the mailbox's password.
-     */
-    private void serveWebmail(RootChannel.Request r, ForwardedExchange exchange) throws IOException {
-        I18n.setCurrent(I18n.LANGUAGES.contains(r.lang()) ? r.lang() : I18n.FALLBACK_LANGUAGE);
-        try {
-            if (mode != Mode.ROOT_PART || !r.route().equals(r.path()) || r.query() != null || r.adminId() != 0
-                    || r.sessionId() != 0 || !"POST".equals(r.method())) {
-                LOGGER.warning("Root part: webmail request refused (" + r.method() + " " + r.path() + ")");
-                logAudit("FORWARD_REFUSED", r.clientIp(), "route=" + r.route() + " path=" + r.path());
-                sendJsonError(exchange, 404, I18n.tr("server.access.forbidden"));
-                return;
-            }
-            String refused = RootGate.check(r);
-            if (refused != null) {
-                LOGGER.warning("Root part: webmail request refused: " + refused);
-                logAudit("FORWARD_REFUSED", r.clientIp(), "route=" + r.route() + " " + refused);
-                sendJsonError(exchange, 400, I18n.tr("server.rootPart.refused"));
-                return;
-            }
-            if (r.route().equals(org.daemoxcp.mail.integration.WebmailPasswordConfig.PATH)) webmail.handlePasswordChange(exchange, false);
-            else if (r.route().equals(org.daemoxcp.mail.integration.WebmailPasswordConfig.CLEANUP_PATH)) webmail.handleCleanup(exchange, false);
-            else webmail.handleVaultCopy(exchange, false);
-        } finally {
-            I18n.clearCurrent();
-            forgetCurrentSession();
-        }
-    }
-
-    /**
-     * The root part: a closed operation (rootOperations) requested by the web part. POST only, no body,
-     * the path equal to the name; the session must still exist, and the role from the database must have
-     * one of the operation's permissions. Without a session there is only session-key: the session key of
-     * this boot, which the web part asks for at startup (only the web part's user gets into the socket,
-     * SO_PEERCRED).
-     */
-    private void serveOperation(RootChannel.Request r, ForwardedExchange exchange) throws IOException {
-        I18n.setCurrent(I18n.LANGUAGES.contains(r.lang()) ? r.lang() : I18n.FALLBACK_LANGUAGE);
-        try {
-            if (r.route().equals("/op/session-key")) {
-                if (mode != Mode.ROOT_PART || !"POST".equals(r.method()) || !r.route().equals(r.path())
-                        || r.body().length > 0 || r.query() != null || r.adminId() != 0 || r.sessionId() != 0) {
-                    sendJsonError(exchange, 404, I18n.tr("server.access.forbidden"));
-                    return;
-                }
-                byte[] key = WebSessions.runKeyForWebPart();
-                sendJsonResponse(exchange, new JSONObject().put("success", true).put("key", Base64.getEncoder().encodeToString(key)));
-                java.util.Arrays.fill(key, (byte) 0);
-                return;
-            }
-            if (r.route().equals("/op/restart-state")) {
-                // The web part cannot see the root's processes (see_other_uids=0): it asks here, for its routes.
-                // A valid session is enough: it is the same fact that the banner shows to whoever can see the
-                // system.
-                if (mode != Mode.ROOT_PART || !"POST".equals(r.method()) || !r.route().equals(r.path())
-                        || r.body().length > 0 || r.query() != null) {
-                    sendJsonError(exchange, 404, I18n.tr("server.access.forbidden"));
-                    return;
-                }
-                if (Main.sessions.forwarded(r.sessionId(), r.adminId()).isEmpty()) {
-                    sendJsonError(exchange, 401, I18n.tr("server.unauthorized"));
-                    return;
-                }
-                org.daemoxcp.mail.system.RestartLock.State st = org.daemoxcp.mail.system.RestartLock.current();
-                sendJsonResponse(exchange, new JSONObject().put("success", st.known())
-                        .put("scheduled", st.scheduled()).put("at", st.at()));
-                return;
-            }
-            RootOperation op = rootOperations().get(r.route().substring("/op/".length()));
-            if (mode != Mode.ROOT_PART || op == null || !"POST".equals(r.method()) || !r.route().equals(r.path())
-                    || r.body().length > 0 || r.query() != null) {
-                LOGGER.warning("Root part: operation refused (" + r.method() + " " + r.route() + ")");
-                logAudit("FORWARD_REFUSED", r.clientIp(), "operation=" + r.route());
-                sendJsonError(exchange, 404, I18n.tr("server.access.forbidden"));
-                return;
-            }
-            Optional<WebSessions.Current> session = Main.sessions.forwarded(r.sessionId(), r.adminId());
-            if (session.isEmpty()) {
-                sendJsonError(exchange, 401, I18n.tr("server.unauthorized"));
-                return;
-            }
-            if (op.anyOf().stream().noneMatch(p -> AuthStore.may(session.get().admin(), p))) {
-                logAudit("PERMISSION_DENIED", r.clientIp(), "user=" + session.get().admin().username() + " operation=" + r.route());
-                sendJsonError(exchange, 403, I18n.tr("server.access.forbidden"));
-                return;
-            }
-            op.work().accept(session.get(), r);
-            sendJsonResponse(exchange, new JSONObject().put("success", true));
-        } finally {
-            I18n.clearCurrent();
-        }
-    }
-
-    /**
-     * The web part asks the root part for a closed operation, on behalf of whoever made the current request
-     * (the thread's session). If the root part does not answer, the log says so: the change in MySQL is
-     * there anyway, and Dovecot creates the folders at the first login.
-     */
-    @SuppressWarnings("unchecked")
-    private void askRoot(String operation) {
-        Object[] cached = CURRENT_SESSION.get();
-        Optional<WebSessions.Current> s = cached == null ? Optional.empty() : (Optional<WebSessions.Current>) cached[1];
-        if (s.isEmpty()) {
-            LOGGER.warning("Web part: root operation " + operation + " asked outside a signed-in request: not sent");
-            return;
-        }
-        HttpExchange ex = (HttpExchange) cached[0];
-        String route = "/op/" + operation;
-        RootChannel.Request req = new RootChannel.Request(route, "POST", route, null, Map.of(), getClientIp(ex), I18n.current(),
-                s.get().admin().id(), s.get().id(), null);
-        try (RootChannel.Exchange answer = RootChannel.send(org.daemoxcp.mail.system.PanelSeparation.socket(), req)) {
-            String body = new String(answer.body().readAllBytes(), StandardCharsets.UTF_8);
-            if (answer.head().status() != 200)
-                LOGGER.warning("Web part: the root part refused " + operation + " (" + answer.head().status() + " " + body + ")");
-        } catch (IOException e) {
-            LOGGER.warning("Web part: the root part did not do " + operation + ": " + e.getMessage());
-        }
-    }
-
-    /**
-     * The web part: an API of a logged-in user, which has already passed Host, language, permission and
-     * CSRF, goes to the root part with who asked for it (administrator and session id), the IP and the
-     * language. Never the cookies nor the token: see RootChannel. The response comes back as it is,
-     * without Set-Cookie.
-     */
-    private void forwardToRoot(HttpExchange exchange, String route) throws IOException {
-        try {
-            Optional<WebSessions.Current> session = currentSession(exchange);
-            if (session.isEmpty()) {
-                sendJsonError(exchange, 401, I18n.tr("server.unauthorized"));
-                return;
-            }
-            byte[] body = RootChannel.readBody(exchange.getRequestBody());
-            if (body == null) {
-                sendJsonError(exchange, 413, I18n.tr("server.requestTooLarge"));
-                return;
-            }
-            relay(exchange, route, session.get().admin().id(), session.get().id(), body, false);
-        } catch (IOException e) {
-            if (exchange.getResponseCode() == -1) {
-                try { sendJsonError(exchange, 502, I18n.tr("server.rootPart.unavailable")); } catch (IOException ignored) { }
-            }
-            LOGGER.log(Level.FINE, "Web part: forwarding " + route + " failed", e);
-        } finally {
-            exchange.close();
-        }
-    }
-
-    /**
-     * The web part: one of the two webmail routes. Here only what the root part cannot see, i.e. that the
-     * caller is the webmail on the same machine (loopback without a proxy, with its key), and a POST;
-     * otherwise 404 or 405 as today, without bothering the root part. Then the request goes to the root
-     * part without an administrator.
-     */
-    private void forwardWebmail(HttpExchange exchange, String route) throws IOException {
-        try {
-            if (WebmailPasswordHandler.callerRefused(exchange)) return;
-            byte[] body = RootChannel.readBody(exchange.getRequestBody());
-            if (body == null || body.length > WebmailPasswordHandler.maxBody()) {
-                sendJsonError(exchange, 413, I18n.tr("server.requestTooLarge"));
-                return;
-            }
-            relay(exchange, route, 0, 0, body, false);
-        } catch (IOException e) {
-            if (exchange.getResponseCode() == -1) {
-                try { sendJsonError(exchange, 502, I18n.tr("server.rootPart.unavailable")); } catch (IOException ignored) { }
-            }
-            LOGGER.log(Level.FINE, "Web part: forwarding " + route + " failed", e);
-        } finally {
-            exchange.close();
-        }
-    }
-
-    /** How large a login request can be (like AuthHandlers). */
-    private static final int SIGN_IN_MAX_BODY = 32 * 1024;
-
-    /**
-     * The web part: the login (POST /api/login) is decided by the root part (A). Here only what the root
-     * part cannot see: the CSRF token of the login page, bound to this browser's __Host-DaemoxCPMailPre
-     * cookie. Then the request goes to the root part without an administrator, and from its response only
-     * one cookie passes, the one of the session that the root part created.
-     */
-    private void forwardSignIn(HttpExchange exchange) throws IOException {
-        try {
-            addSecurityHeaders(exchange);
-            if (!"POST".equals(exchange.getRequestMethod())) {
-                exchange.getResponseHeaders().set("Allow", "POST");
-                sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed"));
-                return;
-            }
-            byte[] body = RootChannel.readBody(exchange.getRequestBody());
-            if (body == null || body.length > SIGN_IN_MAX_BODY) {
-                sendJsonError(exchange, 400, I18n.tr("server.badRequest"));
-                return;
-            }
-            JSONObject req;
-            try {
-                req = new JSONObject(new String(body, StandardCharsets.UTF_8));
-            } catch (org.json.JSONException e) {
-                sendJsonError(exchange, 400, I18n.tr("server.badRequest"));
-                return;
-            }
-            if (!WebSessions.validPreLoginCsrf(cookieValue(exchange, WebSessions.PRE_COOKIE), req.optString("csrf_token", ""))) {
-                logAudit("CSRF_FAILURE", getClientIp(exchange), "login page token");
-                sendJsonError(exchange, 403, I18n.tr("server.csrfInvalid"));
-                return;
-            }
-            relay(exchange, "/api/login", 0, 0, body, true);
-            forgetCurrentSession();
-        } catch (IOException e) {
-            if (exchange.getResponseCode() == -1) {
-                try { sendJsonError(exchange, 502, I18n.tr("server.rootPart.unavailable")); } catch (IOException ignored) { }
-            }
-            LOGGER.log(Level.FINE, "Web part: forwarding the sign-in failed", e);
-        } finally {
-            exchange.close();
-        }
-    }
-
-    /**
-     * The request to the root part and its response to the browser. No Set-Cookie passes from the root
-     * part, except, if sessionCookie, the session's one (the login).
-     */
-    private void relay(HttpExchange exchange, String route, long adminId, long sessionId, byte[] body,
-                       boolean sessionCookie) throws IOException {
-        Map<String, String> headers = new java.util.LinkedHashMap<>();
-        for (String h : RootChannel.HEADERS) {
-            String v = exchange.getRequestHeaders().getFirst(h);
-            if (v == null) continue;
-            if (v.length() > 512) v = v.substring(0, 512);
-            // A value outside printable ASCII would be refused by the root part: it is not sent, and that is it.
-            if (v.matches("[\\x20-\\x7E]*")) headers.put(h, v);
-        }
-        java.net.URI uri = exchange.getRequestURI();
-        RootChannel.Request request = new RootChannel.Request(route, exchange.getRequestMethod(), uri.getRawPath(),
-                uri.getRawQuery(), headers, getClientIp(exchange), I18n.current(), adminId, sessionId, body);
-        RootChannel.Exchange answer;
-        try {
-            answer = RootChannel.send(org.daemoxcp.mail.system.PanelSeparation.socket(), request);
-        } catch (IOException e) {
-            LOGGER.warning("Web part: the root part does not answer on " + org.daemoxcp.mail.system.PanelSeparation.socket()
-                    + ": " + e.getMessage());
-            sendJsonError(exchange, 503, I18n.tr("server.rootPart.unavailable"));
-            return;
-        }
-        try (answer) {
-            // The root part's headers replace those with the same name that the web part may have already set
-            // (the root part sets the security headers too): no duplicates.
-            Headers out = exchange.getResponseHeaders();
-            Set<String> fromRoot = new HashSet<>();
-            for (String[] kv : answer.head().headers()) {
-                String k = kv[0].toLowerCase(java.util.Locale.ROOT);
-                if (ForwardedExchange.HOP_BY_HOP.contains(k)) continue;
-                if (k.equals("set-cookie") && !(sessionCookie && kv[1].startsWith(WebSessions.COOKIE + "="))) {
-                    LOGGER.warning("Web part: a Set-Cookie from the root part on " + route + " was dropped");
-                    continue;
-                }
-                if (fromRoot.add(k)) out.set(kv[0], kv[1]);
-                else out.add(kv[0], kv[1]);
-            }
-            long length = answer.head().length();
-            exchange.sendResponseHeaders(answer.head().status(), length);
-            if (length == -1) return;
-            try (OutputStream os = exchange.getResponseBody()) {
-                if (length > 0) {
-                    long copied = answer.body().transferTo(os);
-                    if (copied != length) LOGGER.warning("Web part: " + route + " answered " + copied + " bytes of " + length);
-                } else {
-                    answer.body().transferTo(os);
-                }
-            }
-        }
-    }
-
-    /**
-     * The web part, at startup: the session key of this boot of the root part (A). It tries for a while,
-     * because the root part opens the socket before starting the web part but may still be busy. Null if it
-     * does not answer: then the web part does not start (daemon restarts it).
-     */
-    public static byte[] sessionKeyFromRoot(long waitMs) {
-        long until = System.currentTimeMillis() + waitMs;
-        String last = "";
-        while (true) {
-            RootChannel.Request req = new RootChannel.Request("/op/session-key", "POST", "/op/session-key", null, Map.of(),
-                    "127.0.0.1", "en", 0, 0, null);
-            try (RootChannel.Exchange answer = RootChannel.send(org.daemoxcp.mail.system.PanelSeparation.socket(), req)) {
-                String body = new String(answer.body().readAllBytes(), StandardCharsets.UTF_8);
-                if (answer.head().status() == 200) {
-                    byte[] key = Base64.getDecoder().decode(new JSONObject(body).getString("key"));
-                    if (key.length == 32) return key;
-                }
-                last = "status " + answer.head().status();
-            } catch (Exception e) {
-                last = e.getMessage();
-            }
-            if (System.currentTimeMillis() > until) {
-                LOGGER.warning("Web part: no session key from the root part (" + last + ")");
-                return null;
-            }
-            try {
-                Thread.sleep(500);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return null;
-            }
-        }
-    }
-
     boolean isAuthenticated(HttpExchange exchange) {
         return currentSession(exchange).isPresent();
     }
@@ -1527,250 +950,8 @@ public class SSLMailServer {
         return null;
     }
 
-    private String getCsrfToken(HttpExchange exchange) {
+    String getCsrfToken(HttpExchange exchange) {
         return currentSession(exchange).map(s -> WebSessions.csrfToken(s.token())).orElse(null);
-    }
-
-    /**
-     * The CSRF token of the pages before login (login, installation): the HMAC of the cookie
-     * __Host-DaemoxCPMailPre, which is created here if missing. Nothing on the server: before, every
-     * visit to the login page opened a session in memory.
-     */
-    private String preLoginToken(HttpExchange exchange) {
-        String current = cookieValue(exchange, WebSessions.PRE_COOKIE);
-        String value = WebSessions.preLoginCookieValue(current);
-        if (!value.equals(current)) exchange.getResponseHeaders().add("Set-Cookie", WebSessions.preCookieHeader(value));
-        return WebSessions.preLoginCsrf(value);
-    }
-
-    // ============== PAGE HANDLERS ==============
-
-    /**
-     * What to show when MySQL does not answer: the panel cannot read domains, mailboxes and
-     * administrators. It says what is happening and how to fix it, in the requester's language.
-     */
-    private void pageUnavailable(HttpExchange exchange) throws IOException {
-        String lang = I18n.current();
-        String html = "<!doctype html><html lang=\"" + lang + "\"><head><meta charset=\"utf-8\">"
-                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-                + "<title>" + I18n.escapeHtml(I18n.tr("server.unavailable.title")) + "</title>"
-                + org.daemoxcp.mail.content.PanelContent.UNAVAILABLE_STYLE
-                + "</head><body><main class=\"c\">"
-                + "<h1>" + I18n.escapeHtml(I18n.tr("server.unavailable.title")) + "</h1>"
-                + "<p>" + I18n.escapeHtml(I18n.tr("server.unavailable.mysql")) + "</p>"
-                + "<p>" + I18n.escapeHtml(I18n.tr("server.unavailable.mysqlFix")) + "</p>"
-                + "</main></body></html>";
-        byte[] data = html.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        addSecurityHeaders(exchange);
-        exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
-        exchange.getResponseHeaders().set("Content-Language", lang);
-        exchange.sendResponseHeaders(503, data.length);
-        try (java.io.OutputStream os = exchange.getResponseBody()) { os.write(data); }
-        exchange.close();
-    }
-
-    /**
-     * Where the front door leads: MySQL down -> the page that says so; no administrator
-     * -> /setup, which explains how to create one from the console. True if the response has already
-     * been sent.
-     */
-    private boolean notReady(HttpExchange exchange) throws IOException {
-        Main.refreshSetupState();
-        if (!Main.mysqlAvailable) {
-            pageUnavailable(exchange);
-            return true;
-        }
-        if (Main.setupRequired) {
-            redirect(exchange, "/setup");
-            return true;
-        }
-        return false;
-    }
-
-    private void handleRoot(HttpExchange exchange) throws IOException {
-        try {
-            if (notReady(exchange)) return;
-            redirect(exchange, isAuthenticated(exchange) ? "/home" : "/index");
-        } catch (Exception e) {
-            LOGGER.log(Level.SEVERE, "Error in handleRoot", e);
-            redirect(exchange, "/index");
-        }
-    }
-
-    private void handleIndex(HttpExchange exchange) throws IOException {
-        try {
-            if (notReady(exchange)) return;
-            if (isAuthenticated(exchange)) {
-                redirect(exchange, "/home");
-                return;
-            }
-            sendHtml(exchange, renderPage(exchange, readHtmlFile("index.html"), preLoginToken(exchange)));
-        } catch (Exception e) {
-            LOGGER.log(Level.SEVERE, "Error in handleIndex", e);
-            sendJsonError(exchange, 500, I18n.tr("server.requestFailed"));
-        }
-    }
-
-    /**
-     * /setup: the panel has no administrator yet. It is not created from here (whoever arrived
-     * first would become administrator): the page shows the command to run on the server,
-     * --create-admin. With an administrator already present it goes to the login.
-     */
-    private void handleSetup(HttpExchange exchange) throws IOException {
-        Main.refreshSetupState();
-        if (!Main.mysqlAvailable) {
-            pageUnavailable(exchange);
-            return;
-        }
-        if (!Main.setupRequired) {
-            redirect(exchange, "/index");
-            return;
-        }
-        // The page token is only needed for the language switch.
-        sendHtml(exchange, renderPage(exchange, readHtmlFile("setup.html"), preLoginToken(exchange)));
-    }
-
-    private void handleProtectedPage(HttpExchange exchange) throws IOException {
-        try {
-            String path = exchange.getRequestURI().getPath();
-            if (!isAuthenticated(exchange)) {
-                redirect(exchange, "/index");
-                return;
-            }
-            // The page is one of the routes declared as pages, never a name taken from the request: the server hands
-            // "/home/../../x" to the route "/home" (the longest prefix), and before the path's own text became the file
-            // name, ".." included, so any .html file the panel could read was shown to a signed-in administrator.
-            Access route = routes.get(path);
-            if (!path.equals("/") && (route == null || route.kind() != Access.Kind.PAGE)) {
-                sendHtml(exchange, 404, pageNotFound());
-                return;
-            }
-            String pageName = path.equals("/") ? "home" : path.substring(1);
-            String csrfToken = getCsrfToken(exchange);
-
-            String html = readHtmlFile(pageName + ".html");
-            // The theme chosen by the admin, inside the page: the <head> applies it before the first
-            // paint, instead of finding it out later with /api/theme (that was the white flash).
-            html = withTheme(exchange, html);
-            // Replace system info placeholders
-            html = html.replace("{{JAVA_VERSION}}", "Java " + System.getProperty("java.version") + " (OpenJDK)");
-            html = html.replace("{{PLATFORM}}", System.getProperty("os.name") + " " + System.getProperty("os.version"));
-            html = html.replace("{{DATABASE}}", Main.mysqlAvailable ? "MySQL" : I18n.tr("server.notConnected"));
-            // The mail server's name (configured at installation) and the webmail's domain,
-            // escaped: they end up in the page's text and inside script strings.
-            String notConfigured = I18n.tr("server.notConfigured");
-            String mailHostname = Main.dbManager != null ? Main.dbManager.getMailHostname() : null;
-            html = html.replace("{{MAIL_HOSTNAME}}", I18n.escapeHtml(mailHostname != null && !mailHostname.isEmpty() ? mailHostname : notConfigured));
-            String rcDomain = Main.dbManager != null ? Main.dbManager.getRoundcubeDomain() : "";
-            html = html.replace("{{ROUNDCUBE_DOMAIN}}", I18n.escapeHtml(rcDomain != null && !rcDomain.isEmpty() ? rcDomain : notConfigured));
-            sendHtml(exchange, renderPage(exchange, html, csrfToken));
-        } catch (Exception e) {
-            LOGGER.log(Level.SEVERE, "Error in handleProtectedPage", e);
-            sendJsonError(exchange, 500, I18n.tr("server.internalError"));
-        }
-    }
-
-    /**
-     * The theme chosen by the admin, inside the page: the <head> applies it before the first paint,
-     * instead of finding it out later with /api/theme (that was the white flash).
-     */
-    private String withTheme(HttpExchange exchange, String html) {
-        String theme = savedTheme(exchange);
-        return html.replace("{{THEME}}", theme).replace("{{COLOR_SCHEME}}", "auto".equals(theme) ? "light dark" : theme);
-    }
-
-    // ============== LANGUAGE ==============
-
-    /**
-     * The step common to every HTML page, on every request: the CSRF token, the frame (sidebar
-     * and top bar) and the texts in the requester's language. The language: the one saved
-     * in the account, then this browser's cookie, then the browser's own; for a browser that
-     * asks for neither Italian nor English, English.
-     */
-    private String renderPage(HttpExchange exchange, String html, String csrfToken) {
-        String saved = savedLanguage(exchange);
-        String lang = I18n.languageOf(exchange, saved);
-        // The choice saved in the account also applies to the scripts' calls, which read the
-        // cookie: if the cookie says otherwise (a new browser), it is aligned.
-        if (saved != null && !saved.equals(I18n.fromCookie(exchange.getRequestHeaders().get("Cookie")))) {
-            exchange.getResponseHeaders().add("Set-Cookie", I18n.cookieHeader(saved));
-        }
-        exchange.getResponseHeaders().set("Content-Language", lang);
-        String page = html.replace("{{CSRF_TOKEN}}", I18n.escapeHtml(csrfToken == null ? "" : csrfToken));
-        page = Layout.expand(page, lang, viewer(exchange));
-        return I18n.render(page, lang);
-    }
-
-    /**
-     * Who is looking at the page: name, role and permissions of the session's administrator; before login,
-     * nobody.
-     */
-    private Layout.Viewer viewer(HttpExchange exchange) {
-        return currentSession(exchange).map(s -> new Layout.Viewer(s.admin().username(), s.admin().role(),
-                AuthStore.permissionsOf(s.admin().role()))).orElse(Layout.Viewer.NOBODY);
-    }
-
-    /** The language saved by this session's administrator, or null (before login, or never chosen). */
-    private String savedLanguage(HttpExchange exchange) {
-        try {
-            if (Main.mailDatabase == null || !isAuthenticated(exchange)) return null;
-            return Main.mailDatabase.getAdminLanguage(getSessionUsername(exchange));
-        } catch (Exception e) {
-            LOGGER.log(Level.FINE, "admin language", e);
-            return null;
-        }
-    }
-
-    /**
-     * GET /assets/...: a script or stylesheet of a page (PageAssets). The name is the
-     * fingerprint of the content, so the file never changes and is cached for a year.
-     * Those of the protected pages only to logged-in users: to the others 404, as if they did not exist.
-     */
-    private void handleAsset(HttpExchange exchange) throws IOException {
-        try (exchange) {
-            Path f = "GET".equals(exchange.getRequestMethod())
-                    ? org.daemoxcp.mail.content.PageAssets.resolve(Paths.get(getJarDirectory(), "admin"),
-                            exchange.getRequestURI().getPath(), isAuthenticated(exchange))
-                    : null;
-            if (f == null) {
-                exchange.sendResponseHeaders(404, -1);
-                return;
-            }
-            byte[] body = Files.readAllBytes(f);
-            boolean open = exchange.getRequestURI().getPath().startsWith("/" + org.daemoxcp.mail.content.PageAssets.DIR + "/"
-                    + org.daemoxcp.mail.content.PageAssets.OPEN + "/");
-            addSecurityHeaders(exchange);
-            exchange.getResponseHeaders().set("Content-Type", org.daemoxcp.mail.content.PageAssets.contentType(f));
-            exchange.getResponseHeaders().set("Cache-Control", (open ? "public" : "private") + ", max-age=31536000, immutable");
-            exchange.sendResponseHeaders(200, body.length);
-            try (OutputStream os = exchange.getResponseBody()) {
-                os.write(body);
-            }
-        }
-    }
-
-    /**
-     * GET /i18n/(language).js: the scripts' dictionary, with t() and tn(). Public (it holds only the
-     * interface texts, and the login page needs it too) and cacheable:
-     * the address changes with the texts (?v=fingerprint).
-     */
-    private void handleI18nScript(HttpExchange exchange) throws IOException {
-        try (exchange) {
-            String path = exchange.getRequestURI().getPath();
-            String lang = path.startsWith("/i18n/") && path.endsWith(".js") ? path.substring(6, path.length() - 3) : "";
-            if (!"GET".equals(exchange.getRequestMethod()) || !I18n.LANGUAGES.contains(lang)) {
-                exchange.sendResponseHeaders(404, -1);
-                return;
-            }
-            byte[] body = I18n.script(lang).getBytes(StandardCharsets.UTF_8);
-            addSecurityHeaders(exchange);
-            exchange.getResponseHeaders().set("Content-Type", "application/javascript; charset=UTF-8");
-            exchange.getResponseHeaders().set("Cache-Control", "public, max-age=31536000, immutable");
-            exchange.sendResponseHeaders(200, body.length);
-            try (OutputStream os = exchange.getResponseBody()) {
-                os.write(body);
-            }
-        }
     }
 
     /**
@@ -1842,11 +1023,11 @@ public class SSLMailServer {
             // With the separated panel the session is removed by the root part, which alone writes sessions (A);
             // the cookie is removed below anyway, even if the root part does not answer.
             if (mode == Mode.WEB_PART) {
-                askRoot("logout");
+                partsRelay.askRoot("logout");
                 return;
             }
             Main.sessions.revoke(s.token());
-            logAudit("LOGOUT", getClientIp(exchange), "user=" + s.admin().username());
+            audit.logAudit("LOGOUT", getClientIp(exchange), "user=" + s.admin().username());
         });
         forgetCurrentSession();
         exchange.getResponseHeaders().add("Set-Cookie", WebSessions.clearCookieHeader());
@@ -1950,7 +1131,7 @@ public class SSLMailServer {
     void regenerateMailConfigs() {
         // In the web part no script: it asks the root part, which builds it from the rechecked MySQL names.
         if (mode == Mode.WEB_PART) {
-            askRoot("mail-folders");
+            partsRelay.askRoot("mail-folders");
             return;
         }
         try {
@@ -2012,98 +1193,13 @@ public class SSLMailServer {
         return output.toString();
     }
 
-    private String readHtmlFile(String filename) {
-        try {
-            String jarDir = getJarDirectory();
-            Path filePath = Paths.get(jarDir, "admin", filename);
-            if (Files.exists(filePath)) {
-                return Files.readString(filePath);
-            }
-        } catch (Exception e) {
-            LOGGER.log(Level.WARNING, "Could not read HTML file: " + filename, e);
-        }
-        return pageNotFound();
-    }
-
     /** A path the panel does not have: 404, JSON under /api/, a page elsewhere. */
     private void sendNotFound(HttpExchange exchange) throws IOException {
         if (exchange.getRequestURI().getPath().startsWith("/api/")) sendJsonError(exchange, 404, I18n.tr("server.routeNotFound"));
-        else sendHtml(exchange, 404, pageNotFound());
+        else sendHtml(exchange, 404, PageServing.pageNotFound());
     }
 
-    /**
-     * The page of a path the panel does not have: in the request's language, with a title and the way back. Until
-     * 14/12/2026 a bare heading, without a language, a title or a link.
-     */
-    private static String pageNotFound() {
-        String title = I18n.escapeHtml(I18n.tr("server.pageNotFound"));
-        return "<!doctype html><html lang=\"" + I18n.current() + "\"><head><meta charset=\"utf-8\">"
-                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-                + "<title>" + title + "</title>" + org.daemoxcp.mail.content.PanelContent.UNAVAILABLE_STYLE
-                + "</head><body><main class=\"c\"><h1>" + title + "</h1>"
-                + "<p><a href=\"/\">" + I18n.escapeHtml(I18n.tr("server.backToPanel")) + "</a></p>"
-                + "</main></body></html>";
-    }
-
-    /**
-     * Serves the static files from the jar's resources: Font Awesome under /fa, Bootstrap and
-     * Chart.js (and the pages' icon) under /vendor.
-     *
-     * Before, they came from a CDN, stuck at 6.0.0-beta3, where two of the icons used did not
-     * exist at all. Now they travel inside the jar: the panel no longer
-     * depends on an external site, and the version is the chosen one, not the one that
-     * the CDN address carries with it.
-     *
-     * The requested path is checked before being used: a string coming from the network
-     * becomes the name of a resource to read, so "../" and strange names must not get through.
-     */
-    private void handleStatic(HttpExchange exchange) throws IOException {
-        String path = exchange.getRequestURI().getPath();
-        String resource = null;
-        if (path.startsWith("/fa/")) {
-            String rel = path.substring(4);                        // css/... or webfonts/...
-            if (rel.matches("(css|webfonts)/[A-Za-z0-9._-]{1,64}")) resource = "/fa/" + rel;
-        } else if (path.startsWith("/vendor/")) {
-            String rel = path.substring(8);                        // one level only, no folders
-            if (rel.matches("[A-Za-z0-9._-]{1,64}")) resource = "/vendor/" + rel;
-        }
-        if (resource == null) {
-            exchange.sendResponseHeaders(404, -1);
-            exchange.close();
-            return;
-        }
-        String type = resource.endsWith(".css") ? "text/css; charset=UTF-8"
-                    : resource.endsWith(".js") ? "application/javascript; charset=UTF-8"
-                    : resource.endsWith(".woff2") ? "font/woff2"
-                    : resource.endsWith(".woff") ? "font/woff"
-                    : resource.endsWith(".ttf") ? "font/ttf"
-                    // The pages' icon (vendor/favicon.svg): a file of our own, without scripts.
-                    : resource.endsWith(".svg") ? "image/svg+xml"
-                    : "application/octet-stream";
-        byte[] data;
-        try (java.io.InputStream in = getClass().getResourceAsStream(resource)) {
-            if (in == null) {
-                exchange.sendResponseHeaders(404, -1);
-                exchange.close();
-                return;
-            }
-            data = in.readAllBytes();
-        }
-        exchange.getResponseHeaders().add("Content-Type", type);
-        exchange.getResponseHeaders().add("X-Content-Type-Options", "nosniff");
-        // The content changes only when the jar changes: it can be cached for a long time.
-        exchange.getResponseHeaders().add("Cache-Control", "public, max-age=604800");
-        exchange.sendResponseHeaders(200, data.length);
-        try (OutputStream os = exchange.getResponseBody()) {
-            os.write(data);
-        }
-    }
-
-    private void sendHtml(HttpExchange exchange, String html) throws IOException {
-        sendHtml(exchange, 200, html);
-    }
-
-    private void sendHtml(HttpExchange exchange, int status, String html) throws IOException {
+    void sendHtml(HttpExchange exchange, int status, String html) throws IOException {
         byte[] bytes = html.getBytes(StandardCharsets.UTF_8);
         addSecurityHeaders(exchange);
         exchange.getResponseHeaders().add("Content-Type", "text/html; charset=UTF-8");
@@ -2139,7 +1235,7 @@ public class SSLMailServer {
      * (DATABASE_HEADER): to the pages' requests a 503 that tells them to repeat; to a page opened at that
      * moment a page that says so and reloads by itself, instead of the login.
      */
-    private void databaseUnavailable(HttpExchange exchange, boolean page) throws IOException {
+    void databaseUnavailable(HttpExchange exchange, boolean page) throws IOException {
         exchange.getResponseHeaders().set(DATABASE_HEADER, "unavailable");
         exchange.getResponseHeaders().set("Retry-After", "3");
         if (!page) {
@@ -2157,7 +1253,7 @@ public class SSLMailServer {
         try (OutputStream os = exchange.getResponseBody()) { os.write(html); }
     }
 
-    private void redirect(HttpExchange exchange, String location) throws IOException {
+    void redirect(HttpExchange exchange, String location) throws IOException {
         exchange.getResponseHeaders().add("Location", location);
         exchange.sendResponseHeaders(302, -1);
     }
@@ -2215,7 +1311,7 @@ public class SSLMailServer {
         }
     }
 
-    private String getJarDirectory() {
+    String getJarDirectory() {
         try {
             String jarPath = SSLMailServer.class.getProtectionDomain().getCodeSource().getLocation().toURI().getPath();
             return new File(jarPath).getParent();
@@ -2326,18 +1422,6 @@ public class SSLMailServer {
         return sieveGenerator.saveSieveScript(mailbox.email, sieveGenerator.generateSieveScript(mailboxId, Main.mailDatabase));
     }
 
-    // ============== THEME API ==============
-
-    /** The theme preference of this session's admin, to write into the page: auto, light or dark, never anything else. */
-    private String savedTheme(HttpExchange exchange) {
-        try {
-            String theme = Main.mailDatabase != null ? Main.mailDatabase.getAdminTheme(getSessionUsername(exchange)) : null;
-            return "light".equals(theme) || "dark".equals(theme) ? theme : "auto";
-        } catch (Exception e) {
-            return "auto";
-        }
-    }
-
     /**
      * The answer of dig +short for a page: its lines, an empty list for none, null when the DNS could not be asked
      * (Shell.digShort, Shell.digAnswers). Until 15/12/2026 dig's own lines (";; communications error to ...: timed out",
@@ -2445,105 +1529,7 @@ public class SSLMailServer {
      */
     void sendCsrfError(HttpExchange exchange) throws IOException {
         sendJsonError(exchange, 403, I18n.tr("server.csrfInvalid"));
-        logAudit("CSRF_FAILURE", getClientIp(exchange), "Invalid CSRF token attempt");
-    }
-
-    // ============== AUDIT LOGGING ==============
-
-    /**
-     * Log an audit event to database AND to a parallel text file
-     * for external tooling (Fail2ban, log shippers, etc.).
-     *
-     * File path (default): /var/log/daemoxcp-mail-auth.log
-     * Configurable via the setting "audit_log_file_path" in the DB.
-     * If the file is not writable, the error does not block the app.
-     *
-     * Line format (parsable by Fail2ban with a simple regex), in UTC:
-     *   2026-10-17T21:20:28Z [ACTION] ip=1.2.3.4 user=admin details="..."
-     */
-    void logAudit(String action, String ipAddress, String details) {
-        String username = getSessionUsername();
-        // 1) DB
-        try {
-            if (Main.mailDatabase != null) {
-                Main.mailDatabase.logAuditEvent(action, ipAddress, details, username);
-            }
-        } catch (Exception e) {
-            LOGGER.warning("Failed to log audit event to DB: " + e.getMessage());
-        }
-        // 2) Parallel text file for Fail2ban / log shippers
-        try {
-            writeAuditToFile(action, ipAddress, username, details);
-        } catch (Exception e) {
-            // Do not propagate -- logging must never break the app
-        }
-    }
-
-    private static volatile String CACHED_AUDIT_LOG_PATH = null;
-
-    private static String getAuditLogPath() {
-        if (CACHED_AUDIT_LOG_PATH != null) return CACHED_AUDIT_LOG_PATH;
-        String path = "/var/log/daemoxcp-mail-auth.log";
-        try {
-            // With the separated panel the root does not take the path from the database (audit_log_file_path,
-            // which the tests use): the database is written by the web part too, and the root would write
-            // wherever the web part tells it to.
-            if (Main.mailDatabase != null && !org.daemoxcp.mail.system.PanelSeparation.rootPart()) {
-                String fromDb = Main.mailDatabase.getSetting("audit_log_file_path", null);
-                if (fromDb != null && !fromDb.isEmpty()) path = fromDb;
-            }
-        } catch (Exception ignored) {}
-        CACHED_AUDIT_LOG_PATH = path;
-        return path;
-    }
-
-    /**
-     * A line of the authentication log, the one fail2ban reads.
-     *
-     * <p>The moment is in UTC with the Z, to the second. Before, it was
-     * {@code LocalDateTime.now()} with {@code ISO_LOCAL_DATE_TIME}: the server's <em>local</em> time,
-     * with nothing saying which time zone it was, against r13 -- and with the nanosecond
-     * decimals attached, because that format prints them when they are there. Those decimals
-     * were holding up fail2ban's filter by chance: they acted as the first field after
-     * fail2ban had removed the date, and the few lines that fell on a whole second were not
-     * recognised.
-     *
-     * <p>This form is half of a contract: the other half is
-     * {@code Fail2banAutoSetup.filterContent()}. Changing only one of them breaks nothing
-     * visibly -- simply nobody gets blocked any more.
-     */
-    public static String auditLine(String action, String ip, String username, String details) {
-        // Sanitize newlines / quotes to avoid CRLF injection in the logs
-        String safeAction = action == null ? "-" : action.replaceAll("[\\r\\n\\t]", " ");
-        String safeIp = ip == null ? "-" : ip.replaceAll("[\\r\\n\\t\\s]", "");
-        String safeUser = username == null || username.isEmpty() ? "-" : username.replaceAll("[\\r\\n\\t\"]", "_");
-        String safeDetails = details == null ? "" : details.replaceAll("[\\r\\n\\t\"]", " ");
-        String ts = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
-        return ts + " [" + safeAction + "] ip=" + safeIp + " user=" + safeUser
-                + " details=\"" + safeDetails + "\"\n";
-    }
-
-    private static void writeAuditToFile(String action, String ip, String username, String details) {
-        String path = getAuditLogPath();
-        String line = auditLine(action, ip, username, details);
-
-        java.nio.file.Path p = java.nio.file.Paths.get(path);
-        try {
-            // Create the directory if it does not exist (best effort)
-            java.nio.file.Path parent = p.getParent();
-            if (parent != null && !java.nio.file.Files.exists(parent)) {
-                java.nio.file.Files.createDirectories(parent);
-            }
-            java.nio.file.Files.writeString(
-                p,
-                line,
-                java.nio.charset.StandardCharsets.UTF_8,
-                java.nio.file.StandardOpenOption.CREATE,
-                java.nio.file.StandardOpenOption.APPEND
-            );
-        } catch (java.io.IOException e) {
-            // Missing permissions, full disk, etc. -- silent, do not block
-        }
+        audit.logAudit("CSRF_FAILURE", getClientIp(exchange), "Invalid CSRF token attempt");
     }
 
     String getClientIp(HttpExchange exchange) {
@@ -2552,11 +1538,6 @@ public class SSLMailServer {
         return org.daemoxcp.mail.security.TrustedProxy.clientAddress(
                 exchange.getRemoteAddress().getAddress().getHostAddress(),
                 exchange.getRequestHeaders().getFirst("CF-Connecting-IP"));
-    }
-
-    private String getSessionUsername() {
-        // This is a simplified version - ideally pass exchange as parameter
-        return "system";
     }
 
     String getSessionUsername(HttpExchange exchange) {

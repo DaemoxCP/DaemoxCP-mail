@@ -1,0 +1,30 @@
+# CLASS-SPLIT.md stage 4l: SSLMailServer's TLS, the forwarding between the two parts, the pages and the audit file
+# out, with tools/JavaSplit.java in mode owner. The server keeps its fields (the managers are its state), the routes
+# and their filters (access, CSRF, host, confirmation, the restart lock), the start and the stop, and the helpers the
+# handlers share (answers, cookies, the request's body).
+# Run: java tools/JavaSplit.java split <jar without org/daemoxcp> <this file>
+class   org.daemoxcp.mail.webserver.SSLMailServer
+mode    owner
+owner   server
+stage   4l
+
+group   org.daemoxcp.mail.webserver.PanelTls createSSLContext createSSLContextFromPEM normalizePEM loadPrivateKeyFromString generateSelfSignedCertificate
+field   tls
+doc     The panel's own TLS: the context made from the certificate and key the panel was given (PEM), or from its
+doc     keystore, and the self-signed certificate made when there is none yet.
+
+group   org.daemoxcp.mail.webserver.PartsRelay rootOperations serveForwarded serveSignIn serveWebmail serveOperation askRoot forwardToRoot forwardWebmail forwardSignIn relay sessionKeyFromRoot
+field   partsRelay
+doc     The forwarding between the panel's two parts: the web part sends a request that needs root (an API call, the
+doc     sign-in, the webmail's password) over the root channel, and the root part serves it as if it had come to it,
+doc     with the session the web part checked; the operations the root part runs by name; the session key it hands out.
+
+group   org.daemoxcp.mail.webserver.PageServing handleRoot handleIndex handleSetup handleProtectedPage withTheme renderPage viewer savedLanguage savedTheme handleAsset handleI18nScript handleStatic readHtmlFile pageNotFound
+field   pages
+doc     The panel's pages and files: the sign-in and first-setup pages, each page behind its permission with the viewer's
+doc     language and theme written in, the assets and translations the pages load, and the page for a path that is none.
+
+group   org.daemoxcp.mail.webserver.AuditFile logAudit getAuditLogPath auditLine writeAuditToFile
+field   audit
+doc     The audit trail: each action written to the database and, in UTC, as one line of the panel's auth log, the file
+doc     Fail2ban and log shippers read.

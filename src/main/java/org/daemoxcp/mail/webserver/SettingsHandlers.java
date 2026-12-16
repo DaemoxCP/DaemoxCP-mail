@@ -54,11 +54,11 @@ final class SettingsHandlers {
                         org.daemoxcp.mail.security.PfFirewallManager.FirewallState fw = server.firewallManager.getState();
                         if (fw.enabled && fw.mode != org.daemoxcp.mail.security.PfFirewallManager.Mode.DISABLED) server.firewallManager.applyConfiguration();
                     }
-                    server.logAudit(on ? "POP3_ENABLED" : "POP3_DISABLED", server.getClientIp(exchange), "");
+                    server.audit.logAudit(on ? "POP3_ENABLED" : "POP3_DISABLED", server.getClientIp(exchange), "");
                     response.put("success", true).put("enabled", on);
                 } else {
                     SSLMailServer.LOGGER.warning("[Pop3] the administrator's choice was not applied: " + problem);
-                    server.logAudit("POP3_CHANGE_FAILED", server.getClientIp(exchange), on ? "on" : "off");
+                    server.audit.logAudit("POP3_CHANGE_FAILED", server.getClientIp(exchange), on ? "on" : "off");
                     response.put("success", false).put("enabled", org.daemoxcp.mail.system.Pop3.wanted())
                             .put("error", I18n.tr("server.pop3.notApplied"));
                 }
@@ -114,11 +114,11 @@ final class SettingsHandlers {
                         org.daemoxcp.mail.security.PfFirewallManager.FirewallState fw = server.firewallManager.getState();
                         if (fw.enabled && fw.mode != org.daemoxcp.mail.security.PfFirewallManager.Mode.DISABLED) server.firewallManager.applyConfiguration();
                     }
-                    server.logAudit("IP_FAMILY_CHANGED", server.getClientIp(exchange), f.key);
+                    server.audit.logAudit("IP_FAMILY_CHANGED", server.getClientIp(exchange), f.key);
                 }
                 else if (!o.confirm()) {
                     SSLMailServer.LOGGER.warning("[IpFamily] the administrator's choice was not applied: " + o.errorForLog());
-                    server.logAudit("IP_FAMILY_CHANGE_FAILED", server.getClientIp(exchange), f.key);
+                    server.audit.logAudit("IP_FAMILY_CHANGE_FAILED", server.getClientIp(exchange), f.key);
                 }
                 response.put("success", o.done()).put("confirm", o.confirm()).put("warnings", new JSONArray(o.warnings()))
                         .put("effective", org.daemoxcp.mail.system.IpFamily.effective().key);
@@ -295,7 +295,7 @@ final class SettingsHandlers {
                 // stays as long as there is IPv6.
                 if (Main.mailDatabase == null) return new JSONObject().put("success", false).put("error", I18n.tr("server.requestFailed"));
                 Main.mailDatabase.setSetting(ADDRESS_V6_FIREWALL, java.time.Instant.now().toString());
-                server.logAudit("SERVER_ADDRESSES_V6_FIREWALL_CONFIRMED", clientIp, "provider firewall lets IPv6 in");
+                server.audit.logAudit("SERVER_ADDRESSES_V6_FIREWALL_CONFIRMED", clientIp, "provider firewall lets IPv6 in");
                 return new JSONObject().put("success", true).put("message", I18n.tr("server.addr.firewallConfirmed"));
             }
             case "clean-ipv4" -> r = org.daemoxcp.mail.system.ServerAddresses.cleanIpv4();
@@ -314,7 +314,7 @@ final class SettingsHandlers {
         }
         // Without IPv6 the firewall confirmation is no longer valid: if it comes back, it is looked at again.
         if (r.ok() && "remove-ipv6".equals(action) && Main.mailDatabase != null) Main.mailDatabase.setSetting(ADDRESS_V6_FIREWALL, "");
-        server.logAudit(r.ok() ? "SERVER_ADDRESSES_" + action.toUpperCase(java.util.Locale.ROOT).replace('-', '_')
+        server.audit.logAudit(r.ok() ? "SERVER_ADDRESSES_" + action.toUpperCase(java.util.Locale.ROOT).replace('-', '_')
                 : "SERVER_ADDRESSES_" + action.toUpperCase(java.util.Locale.ROOT).replace('-', '_') + "_FAILED", clientIp, r.journal());
         return new JSONObject().put("success", r.ok()).put(r.ok() ? "message" : "error", I18n.tr(r.message())).put("journal", r.journal());
     }
@@ -336,7 +336,7 @@ final class SettingsHandlers {
         org.daemoxcp.mail.security.HostRecords.Outcome o = "add".equals(op)
                 ? org.daemoxcp.mail.security.HostRecords.ensure(Main.mailDatabase, server.cloudflareManager, host, type, ip, false)
                 : org.daemoxcp.mail.security.HostRecords.remove(Main.mailDatabase, server.cloudflareManager, host, type, ip);
-        server.logAudit("SERVER_ADDRESSES_DNS_" + type + "_" + op.toUpperCase(java.util.Locale.ROOT) + (o.ok() ? "" : "_FAILED"), clientIp, host + " " + ip);
+        server.audit.logAudit("SERVER_ADDRESSES_DNS_" + type + "_" + op.toUpperCase(java.util.Locale.ROOT) + (o.ok() ? "" : "_FAILED"), clientIp, host + " " + ip);
         return new JSONObject().put("success", o.ok()).put(o.ok() ? "message" : "error", I18n.tr(o.key(), o.args()));
     }
 
@@ -362,12 +362,12 @@ final class SettingsHandlers {
             if (o.ok() && !other.isEmpty())
                 o = org.daemoxcp.mail.security.HostRecords.remove(Main.mailDatabase, server.cloudflareManager, n, otherType, other);
             if (!o.ok()) {
-                server.logAudit("SERVER_ADDRESSES_WEB_" + type + "_FAILED", clientIp, n);
+                server.audit.logAudit("SERVER_ADDRESSES_WEB_" + type + "_FAILED", clientIp, n);
                 return new JSONObject().put("success", false).put("error", I18n.tr(o.key(), o.args()));
             }
             done.append(done.length() == 0 ? "" : ", ").append(n);
         }
-        server.logAudit("SERVER_ADDRESSES_WEB_" + type, clientIp, done.toString());
+        server.audit.logAudit("SERVER_ADDRESSES_WEB_" + type, clientIp, done.toString());
         return new JSONObject().put("success", true)
                 .put("message", I18n.tr(v6 ? "server.hr.webDone" : "server.hr.webDoneV4", Map.of("names", done.toString())));
     }
@@ -421,11 +421,11 @@ final class SettingsHandlers {
                     ? org.daemoxcp.mail.system.RootSshKeys.add(req.optString("key", ""))
                     : org.daemoxcp.mail.system.RootSshKeys.remove(req.optString("fingerprint", ""));
             if (o.success()) {
-                server.logAudit(action.equals("add") ? "SSH_KEY_ADDED" : "SSH_KEY_REMOVED", ip, "user=" + me.username()
+                server.audit.logAudit(action.equals("add") ? "SSH_KEY_ADDED" : "SSH_KEY_REMOVED", ip, "user=" + me.username()
                         + " fingerprint=" + o.key().fingerprint() + " type=" + o.key().type());
                 response.put("success", true).put("fingerprint", o.key().fingerprint());
             } else {
-                server.logAudit("SSH_KEY_REFUSED", ip, "user=" + me.username() + " action=" + action + " reason=" + o.errorKey());
+                server.audit.logAudit("SSH_KEY_REFUSED", ip, "user=" + me.username() + " action=" + action + " reason=" + o.errorKey());
                 response.put("success", false).put("error", I18n.tr(o.errorKey(), o.params()));
             }
         } catch (java.io.IOException | org.json.JSONException e) {
@@ -664,7 +664,7 @@ final class SettingsHandlers {
                     response.put("new_hostname", newHostname);
 
                     // Audit log
-                    server.logAudit("HOSTNAME_CHANGED", server.getClientIp(exchange),
+                    server.audit.logAudit("HOSTNAME_CHANGED", server.getClientIp(exchange),
                             "Hostname changed: " + oldHostname + " -> " + newHostname);
 
                 } else if ("check_dns".equals(action)) {

@@ -170,7 +170,7 @@ public class SeparatedPanelTest {
         RootChannel.Dispatcher recording = (r, ex) -> {
             seen.add(r);
             seenHeaders.addAll(ex.getRequestHeaders().keySet());
-            root.serveForwarded(r, ex);
+            root.partsRelay.serveForwarded(r, ex);
         };
         RootChannel channel = RootChannel.open(sock, null, null, recording);
         try {

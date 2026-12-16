@@ -265,7 +265,7 @@ final class WebmailHandlers {
                     response.put("new_domain", newDomain);
 
                     // Audit log
-                    server.logAudit("ROUNDCUBE_DOMAIN_CHANGED", server.getClientIp(exchange),
+                    server.audit.logAudit("ROUNDCUBE_DOMAIN_CHANGED", server.getClientIp(exchange),
                             "Roundcube domain changed: " + oldDomain + " -> " + newDomain);
 
                 } else if ("update_ssl".equals(action)) {
@@ -419,7 +419,7 @@ final class WebmailHandlers {
                     response.put("success", sqliteOk && nginxOk);
                     response.put("steps", steps);
 
-                    server.logAudit("ROUNDCUBE_SSL_UPDATED", server.getClientIp(exchange),
+                    server.audit.logAudit("ROUNDCUBE_SSL_UPDATED", server.getClientIp(exchange),
                             "Roundcube SSL updated: cert=" + certPath + " key=" + keyPath);
 
                 } else if ("check_dns".equals(action)) {
