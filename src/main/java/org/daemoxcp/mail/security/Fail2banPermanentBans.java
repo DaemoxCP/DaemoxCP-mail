@@ -114,7 +114,7 @@ public final class Fail2banPermanentBans {
     boolean permanentBanReload(Path list, String table) throws java.io.IOException {
         // Under the lock: an address added while pfctl reads the list it had before would be dropped from the table
         synchronized (PERMANENT_BAN_LOCK) {
-            permanentBanFileRepair(list);
+            repairLines(list);
             // Shell.run: exitValue() after a wait of 10 seconds that ran out threw, and the pfctl kept running
             return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10),
                     "/sbin/pfctl", "-t", table, "-T", "replace", "-f", list.toString()).success();
@@ -135,32 +135,37 @@ public final class Fail2banPermanentBans {
      */
     static int permanentBanFileRepair(Path list) throws java.io.IOException {
         synchronized (PERMANENT_BAN_LOCK) {
-            if (!Files.isRegularFile(list, LinkOption.NOFOLLOW_LINKS)) return 0;
-            java.util.List<String> lines = Files.readAllLines(list, java.nio.charset.StandardCharsets.ISO_8859_1);
-            java.util.List<Integer> changed = new java.util.ArrayList<>();
-            for (int i = 0; i < lines.size(); i++) {
-                String t = lines.get(i).trim();
-                if (t.isEmpty() || t.startsWith("#") || InputValidator.isValidIp(t)) continue;
-                // Only printable ASCII is kept of it, and at most 100 characters: the line stays one line of comment
-                String kept = t.replaceAll("[^\\x20-\\x7E]", "?");
-                lines.set(i, NOT_AN_ADDRESS + (kept.length() > 100 ? kept.substring(0, 100) : kept));
-                changed.add(i + 1);
-            }
-            if (changed.isEmpty()) return 0;
-            Path tmp = Files.createTempFile(list.toAbsolutePath().getParent(), ".permaban-", ".tmp");
-            try {
-                Files.writeString(tmp, String.join("\n", lines) + "\n", java.nio.charset.StandardCharsets.ISO_8859_1);
-                try {
-                    Files.setPosixFilePermissions(tmp, Files.getPosixFilePermissions(list, LinkOption.NOFOLLOW_LINKS));
-                } catch (Exception ignored) {}
-                Files.move(tmp, list, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } finally {
-                Files.deleteIfExists(tmp);
-            }
-            LOGGER.warning(list + ": " + changed.size() + " line(s) not an address made comments, so that pf loads the"
-                    + " file and pf.conf: line(s) " + changed);
-            return changed.size();
+            return repairLines(list);
         }
+    }
+
+    /** {@link #permanentBanFileRepair}'s work, for who already holds the lock: the reload takes it once, around both. */
+    private static int repairLines(Path list) throws java.io.IOException {
+        if (!Files.isRegularFile(list, LinkOption.NOFOLLOW_LINKS)) return 0;
+        java.util.List<String> lines = Files.readAllLines(list, java.nio.charset.StandardCharsets.ISO_8859_1);
+        java.util.List<Integer> changed = new java.util.ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            String t = lines.get(i).trim();
+            if (t.isEmpty() || t.startsWith("#") || InputValidator.isValidIp(t)) continue;
+            // Only printable ASCII is kept of it, and at most 100 characters: the line stays one line of comment
+            String kept = t.replaceAll("[^\\x20-\\x7E]", "?");
+            lines.set(i, NOT_AN_ADDRESS + (kept.length() > 100 ? kept.substring(0, 100) : kept));
+            changed.add(i + 1);
+        }
+        if (changed.isEmpty()) return 0;
+        Path tmp = Files.createTempFile(list.toAbsolutePath().getParent(), ".permaban-", ".tmp");
+        try {
+            Files.writeString(tmp, String.join("\n", lines) + "\n", java.nio.charset.StandardCharsets.ISO_8859_1);
+            try {
+                Files.setPosixFilePermissions(tmp, Files.getPosixFilePermissions(list, LinkOption.NOFOLLOW_LINKS));
+            } catch (Exception ignored) {}
+            Files.move(tmp, list, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+        LOGGER.warning(list + ": " + changed.size() + " line(s) not an address made comments, so that pf loads the"
+                + " file and pf.conf: line(s) " + changed);
+        return changed.size();
     }
 
     /** The list's folder and file, made if missing, under the file's lock. */

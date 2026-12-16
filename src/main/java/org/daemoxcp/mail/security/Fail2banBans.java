@@ -141,7 +141,7 @@ public final class Fail2banBans {
 
         } catch (Exception e) {
             action.success = false;
-            action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
+            action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banBans", e)));
         }
 
         return action;
@@ -182,7 +182,7 @@ public final class Fail2banBans {
 
         } catch (Exception e) {
             action.success = false;
-            action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
+            action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banBans", e)));
         }
 
         return action;
@@ -211,7 +211,7 @@ public final class Fail2banBans {
 
         } catch (Exception e) {
             action.success = false;
-            action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
+            action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banBans", e)));
         }
 
         return action;
