@@ -299,13 +299,10 @@ public final class Fail2banAutoSetup {
             }
             String why = whyBansWouldNotBite(pfModuleLoaded(), conf, anchor, pfEnabled());
             if (why.isEmpty()) return;
-            // Yellow and two lines: one says what does not work, the other how to fix it. The
-            // color is not the only carrier (r9): the text says everything on its own.
-            System.out.println("\u001B[33mFail2ban can record bans but NOTHING WILL BE BLOCKED: "
-                    + why + ".\u001B[0m");
-            System.out.println("\u001B[33mFix it from the Firewall page ('fix all'), or run the"
-                    + " mail server installation, which sets pf up.\u001B[0m");
-            LOGGER.warning("[Fail2banAutoSetup] bans would not bite: " + why);
+            // What does not work and how to fix it, in one warning: the log of the service and, at a start from the
+            // menu, the terminal (until 16/12/2026 also two yellow lines on standard output, with escape codes in the log)
+            LOGGER.warning("[Fail2banAutoSetup] Fail2ban can record bans but NOTHING WILL BE BLOCKED: " + why
+                    + ". Fix it from the Firewall page ('fix all'), or run the mail server installation, which sets pf up.");
         } catch (Throwable t) {
             LOGGER.warning("[Fail2banAutoSetup] pf check failed: " + t.getMessage());
         }

@@ -146,11 +146,14 @@ public class Main {
     public static volatile boolean setupRequired = true;
 
     // ANSI color codes
-    static final String ANSI_RESET = "\u001B[0m";
-    static final String ANSI_RED = "\u001B[31m";
-    static final String ANSI_GREEN = "\u001B[32m";
-    static final String ANSI_YELLOW = "\u001B[33m";
-    static final String ANSI_CYAN = "\u001B[36m";
+    // The colors only at a terminal. The service's output goes to panel.log, where an escape code is noise around the
+    // text: until 16/12/2026 every start of the service wrote four colored lines there. The text says everything on its
+    // own (r9), the color is never the only carrier.
+    static final String ANSI_RESET = hasTerminal() ? "\u001B[0m" : "";
+    static final String ANSI_RED = hasTerminal() ? "\u001B[31m" : "";
+    static final String ANSI_GREEN = hasTerminal() ? "\u001B[32m" : "";
+    static final String ANSI_YELLOW = hasTerminal() ? "\u001B[33m" : "";
+    static final String ANSI_CYAN = hasTerminal() ? "\u001B[36m" : "";
 
     public static void createDirectoryIfNotExists(String directoryPath) throws IOException {
         Path path = Paths.get(directoryPath);

@@ -25,6 +25,8 @@ import java.util.stream.*;
  * - Search functionality
  */
 public class LogManager {
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(LogManager.class.getName());
+
 
     // Log file paths
     public static final String MAILLOG = "/var/log/maillog";
@@ -172,7 +174,7 @@ public class LogManager {
                 .collect(Collectors.toList());
 
         } catch (Exception e) {
-            System.err.println("Error reading log " + logId + ": " + e.getMessage());
+            LOGGER.warning("Error reading log " + logId + ": " + e.getMessage());
             return Collections.emptyList();
         }
     }
@@ -201,7 +203,7 @@ public class LogManager {
             return results;
 
         } catch (Exception e) {
-            System.err.println("Error searching log: " + e.getMessage());
+            LOGGER.warning("Error searching log: " + e.getMessage());
             return Collections.emptyList();
         }
     }
@@ -230,7 +232,7 @@ public class LogManager {
             return new BufferedReader(new InputStreamReader(process.getInputStream()));
 
         } catch (Exception e) {
-            System.err.println("Error starting log stream: " + e.getMessage());
+            LOGGER.warning("Error starting log stream: " + e.getMessage());
             return null;
         }
     }
@@ -598,7 +600,7 @@ public class LogManager {
             }
 
         } catch (Exception e) {
-            System.err.println("Error calculating stats: " + e.getMessage());
+            LOGGER.warning("Error calculating stats: " + e.getMessage());
         }
 
         cachedStats = stats;
@@ -630,7 +632,7 @@ public class LogManager {
             }
 
         } catch (Exception e) {
-            System.err.println("Error calculating hourly distribution: " + e.getMessage());
+            LOGGER.warning("Error calculating hourly distribution: " + e.getMessage());
         }
 
         return distribution;

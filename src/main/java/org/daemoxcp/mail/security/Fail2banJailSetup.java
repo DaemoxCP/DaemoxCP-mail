@@ -11,6 +11,8 @@ import org.daemoxcp.mail.i18n.I18n;
  * holds this in setup.
  */
 public final class Fail2banJailSetup {
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(Fail2banJailSetup.class.getName());
+
 
     private final Fail2banManager manager;
 
@@ -32,10 +34,10 @@ public final class Fail2banJailSetup {
                 RunAs.line(user, group, "/bin/sh", "-c", "umask 027; [ -e \"$1\" ] || : > \"$1\"; chmod 640 \"$1\"",
                         "sh", file.toString()));
         if (r.success()) {
-            System.out.println("[Fail2banManager] " + file + " is ready for Fail2ban, made by " + user);
+            LOGGER.info("[Fail2banManager] " + file + " is ready for Fail2ban, made by " + user);
             return true;
         }
-        System.err.println("[Fail2banManager] WARNING: " + file + " not made by " + user + ": " + r.outputTrim());
+        LOGGER.warning("[Fail2banManager] " + file + " not made by " + user + ": " + r.outputTrim());
         return false;
     }
 
@@ -200,12 +202,12 @@ public final class Fail2banJailSetup {
         try {
             String installPath = detectRoundcubeInstallPath();
             if (installPath == null) {
-                System.out.println("[Fail2banManager] Roundcube not found in any of the standard paths");
+                LOGGER.info("[Fail2banManager] Roundcube not found in any of the standard paths");
                 return;
             }
             Path configPath = Paths.get(installPath + "/config/config.inc.php");
             if (!Files.exists(configPath)) {
-                System.out.println("[Fail2banManager] Roundcube config not found in " + configPath);
+                LOGGER.warning("[Fail2banManager] Roundcube config not found in " + configPath);
                 return;
             }
             String config = Files.readString(configPath, java.nio.charset.StandardCharsets.UTF_8);
@@ -233,7 +235,7 @@ public final class Fail2banJailSetup {
                         + "\n// === Login logging enabled by DaemoxCP Mail for Fail2ban ===\n"
                         + additions.toString(),
                     java.nio.charset.StandardCharsets.UTF_8);
-                System.out.println("[Fail2banManager] Roundcube config updated (log_logins/log_driver/log_dir)");
+                LOGGER.info("[Fail2banManager] Roundcube config updated (log_logins/log_driver/log_dir)");
             }
 
             // Roundcube's PHP writes it: roundcube after the migration (RoundcubeUser), www before.
@@ -255,11 +257,10 @@ public final class Fail2banJailSetup {
             makeLoginLog(userlogins, rcUser, rcGroup);
 
             if (!Files.exists(userlogins)) {
-                System.err.println("[Fail2banManager] WARNING: " + userlogins + " still missing after the setup!");
+                LOGGER.warning("[Fail2banManager] " + userlogins + " still missing after the setup!");
             }
         } catch (Exception e) {
-            System.err.println("[Fail2banManager] ensureRoundcubeLoggingEnabled failed: " + e.getMessage());
-            e.printStackTrace();
+            LOGGER.log(java.util.logging.Level.WARNING, "[Fail2banManager] ensureRoundcubeLoggingEnabled failed: " + e.getMessage(), e);
         }
     }
 

@@ -120,7 +120,7 @@ public class DkimManager {
                 eventType, selector, previousSelector, effectiveMode, currentTrigger(),
                 cfId, cfLabel, success, message);
         } catch (Exception e) {
-            System.err.println("[DKIM-Rotation] logEvent failed: " + e.getMessage());
+            LOGGER.warning("[DKIM-Rotation] logEvent failed: " + e.getMessage());
         }
     }
 

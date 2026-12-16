@@ -12,6 +12,8 @@ import org.daemoxcp.mail.i18n.I18n;
  * holds this in settings.
  */
 public final class Fail2banJailSettings {
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(Fail2banJailSettings.class.getName());
+
 
     private final Fail2banManager manager;
 
@@ -218,7 +220,7 @@ public final class Fail2banJailSettings {
             reloadFail2banQuiet();
             return true;
         } catch (Exception e) {
-            System.err.println("[Fail2banManager] persistJailConfig failed: " + e.getMessage());
+            LOGGER.warning("[Fail2banManager] persistJailConfig failed: " + e.getMessage());
             return false;
         }
     }

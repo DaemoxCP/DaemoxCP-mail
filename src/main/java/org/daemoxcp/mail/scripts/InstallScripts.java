@@ -76,7 +76,7 @@ public final class InstallScripts {
             }
             return true;
         } catch (IOException e) {
-            System.out.println("Error writing script " + path + ": " + e.getMessage());
+            LOGGER.warning("Error writing script " + path + ": " + e.getMessage());
             try { Files.deleteIfExists(tmp); } catch (IOException ignored) { }
             return false;
         }

@@ -15,6 +15,8 @@ import java.nio.file.StandardOpenOption;
  * completes them at every request with the frame and the texts in the language of whoever asks (Layout, I18n).
  */
 public class PanelContent {
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(PanelContent.class.getName());
+
 
     /**
      * Reads a piece of interface from the jar's resources.
@@ -30,12 +32,12 @@ public class PanelContent {
     private static String resource(String path) {
         try (java.io.InputStream in = PanelContent.class.getResourceAsStream("/" + path)) {
             if (in == null) {
-                System.err.println("[Content] resource missing from the jar: " + path);
+                LOGGER.warning("[Content] resource missing from the jar: " + path);
                 return "<!-- missing resource: " + path + " -->";
             }
             return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         } catch (Exception e) {
-            System.err.println("[Content] cannot read " + path + ": " + e.getMessage());
+            LOGGER.warning("[Content] cannot read " + path + ": " + e.getMessage());
             return "<!-- unreadable resource: " + path + " -->";
         }
     }

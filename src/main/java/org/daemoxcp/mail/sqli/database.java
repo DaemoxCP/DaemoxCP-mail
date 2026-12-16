@@ -6,6 +6,8 @@ import org.daemoxcp.mail.database.SqlCatalog;
 import java.sql.*;
 
 public class database {
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(database.class.getName());
+
     Connection connection;
 
     /**
@@ -47,7 +49,7 @@ public class database {
             }
             this.connection = conn;
         } catch (SQLException e) {
-            System.out.println(e.getMessage());
+            LOGGER.warning("The panel's SQLite database could not be opened: " + e.getMessage());
         }
     }
 
@@ -59,7 +61,7 @@ public class database {
             }
             return count;
         } catch (Exception ex) {
-            System.out.println(ex.getMessage());
+            LOGGER.warning("The tables of the panel's SQLite database could not be read: " + ex.getMessage());
         }
         return count;
     }
@@ -101,7 +103,7 @@ public class database {
             execute(SqlCatalog.CONFIG_DB_CREATE_TABLE);
             return true;
         } catch (SQLException e) {
-            System.out.println(e.getMessage());
+            LOGGER.warning("The table of the panel's SQLite database could not be made: " + e.getMessage());
             return false;
         }
     }
@@ -125,9 +127,9 @@ public class database {
             if (!columnExists(c[0]) || columnExists(c[1])) continue;
             try {
                 execute(c[2]);
-                System.out.println("[ProductRename] DONE: config." + c[0] + " -> " + c[1]);
+                LOGGER.info("[ProductRename] DONE: config." + c[0] + " -> " + c[1]);
             } catch (SQLException e) {
-                System.out.println("[ProductRename] LEFT: config." + c[0] + " not renamed: " + e.getMessage());
+                LOGGER.warning("[ProductRename] LEFT: config." + c[0] + " not renamed: " + e.getMessage());
             }
         }
     }

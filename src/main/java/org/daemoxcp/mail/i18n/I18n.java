@@ -34,6 +34,8 @@ import java.util.regex.Pattern;
  * (Accept-Language); and for a browser that asks for neither Italian nor English, English.
  */
 public final class I18n {
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(I18n.class.getName());
+
 
     /** The language the panel is written in: the last in the chain for missing texts. */
     public static final String SOURCE_LANGUAGE = "it";
@@ -168,7 +170,7 @@ public final class I18n {
         } catch (Exception e) {
             PROBLEMS.add(path + ": " + e.getMessage());
         }
-        for (String p : PROBLEMS.subList(before, PROBLEMS.size())) System.err.println("[i18n] " + p);
+        for (String p : PROBLEMS.subList(before, PROBLEMS.size())) LOGGER.warning("[i18n] " + p);
         return Collections.unmodifiableMap(bundle);
     }
 

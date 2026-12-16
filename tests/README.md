@@ -2767,6 +2767,19 @@ red with its file and line. Anywhere (it only reads files).
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.UnusedImportsTest
 
+**TerminalPrintsTest** — the panel speaks through its logger, never by printing: `System.out`, `System.err` and
+`printStackTrace()` only in the classes that talk to the person at the terminal (Main, ConsoleCommands,
+ServerInstallation, RootPartStart, WebPartMain and the console's `gui` folder). The service's output goes to panel.log,
+so a print reached the log, but without the time and the level of every other line. On 16/12/2026 there were 60 in 14
+classes of the service: "Error updating MySQL password" with no date, an "[EXEC] Exit code" for every service command,
+two yellow lines with their escape codes, stack traces. The texts stayed the same, so whatever reads them in the log
+still finds them. Two prints stay on purpose, checked still there: MailDatabase tells the person at the console that
+MySQL does not answer (DatabaseLogsTest). The terminal's colors (Main.ANSI_*) are on only at a terminal: started as a
+service, every start wrote four colored lines into panel.log. The check fails on samples first. Anywhere (it only
+reads files).
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.TerminalPrintsTest
+
 **ServerPartsTest** — what the parts split out of SSLMailServer (CLASS-SPLIT.md, stage 4l) guard by themselves,
 behind the routes' filters, which no test of a whole request reaches: the audit line (a line break, a tab or a quote
 in any field never writes a second line, which Fail2ban would read as an event of its own: a forged LOGIN_FAILURE

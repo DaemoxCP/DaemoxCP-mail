@@ -348,9 +348,9 @@ public class SieveGenerator {
     public boolean compileScript(String scriptPath) {
         org.daemoxcp.mail.system.SieveCompiler.Outcome o = org.daemoxcp.mail.system.SieveCompiler.compile(Path.of(scriptPath));
         switch (o.status()) {
-            case COMPILED -> { if (!o.message().isEmpty()) System.err.println("sievec: " + scriptPath + ": " + o.message()); }
-            case REFUSED -> System.err.println("sievec refuses " + scriptPath + ": " + o.message());
-            case NOT_COMPILED -> System.err.println("sievec: " + scriptPath + " not precompiled, Dovecot compiles it at each delivery: "
+            case COMPILED -> { if (!o.message().isEmpty()) LOGGER.info("sievec: " + scriptPath + ": " + o.message()); }
+            case REFUSED -> LOGGER.warning("sievec refuses " + scriptPath + ": " + o.message());
+            case NOT_COMPILED -> LOGGER.warning("sievec: " + scriptPath + " not precompiled, Dovecot compiles it at each delivery: "
                     + o.message());
         }
         return !o.refused();

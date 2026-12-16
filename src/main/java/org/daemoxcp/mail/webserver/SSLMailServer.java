@@ -895,7 +895,7 @@ public class SSLMailServer {
         new Thread(() -> {
             try {
                 Thread.sleep(2000);
-                System.out.println("Forcing exit...");
+                LOGGER.info("Forcing exit...");
                 System.exit(0);
             } catch (InterruptedException e) {
                 // Ignore
@@ -1150,16 +1150,16 @@ public class SSLMailServer {
     }
 
     boolean executeServiceCommand(String service, String action) {
-        System.out.println("[EXEC] Running: service " + service + " " + action);
+        LOGGER.info("[EXEC] Running: service " + service + " " + action);
         // Shell.run: until 15/12/2026 the output was read to its end before the wait of 30 seconds, so a service that
         // hung held the page for good and the limit never fired
         org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(30), "service", service, action);
         if (r.timedOut()) {
-            System.out.println("[EXEC] Timeout after 30 s: stopped");
+            LOGGER.warning("[EXEC] Timeout after 30 s: stopped");
             return false;
         }
-        System.out.println("[EXEC] Exit code: " + r.exitCode());
-        if (!r.output().isBlank()) System.out.println("[EXEC] Output: " + r.output().trim());
+        LOGGER.info("[EXEC] Exit code: " + r.exitCode());
+        if (!r.output().isBlank()) LOGGER.info("[EXEC] Output: " + r.output().trim());
         return r.success();
     }
 
