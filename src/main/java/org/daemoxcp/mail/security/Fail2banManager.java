@@ -967,50 +967,64 @@ public class Fail2banManager {
             + "# and blocked with the rule: block in quick from <permaban>\n\n";
 
     /**
+     * The permanent ban's file is one, and so is its lock: adding, removing, listing, the reload from the page and the
+     * repair of its lines all take it. Until 16/12/2026 add, remove and list were synchronized on the manager, and the
+     * reload and the repair at the start took no lock at all: a repair that rewrote the file while the page added an
+     * address wrote back the list it had read before, without that address.
+     */
+    static final Object PERMANENT_BAN_LOCK = new Object();
+
+    /**
      * Adds an IP to the permaban list.
      * - Adds it to the file (with dedup)
      * - Adds it at runtime to the pf table
      * Returns true if the IP was actually added (false if already present).
      */
-    public synchronized boolean addPermanentBan(String ip) throws Exception {
-        if (!isValidIp(ip)) throw org.daemoxcp.mail.util.ShownException.Argument.of("server.badIp");
+    public boolean addPermanentBan(String ip) throws Exception {
+        synchronized (PERMANENT_BAN_LOCK) {
+            if (!isValidIp(ip)) throw org.daemoxcp.mail.util.ShownException.Argument.of("server.badIp");
 
-        ensurePermanentBanFile();
-        java.util.Set<String> current = readPermanentBanFile();
-        if (current.contains(ip)) return false; // already present, no-op
-        current.add(ip);
-        writePermabanFile(current);
+            ensurePermanentBanFile();
+            java.util.Set<String> current = readPermanentBanFile();
+            if (current.contains(ip)) return false; // already present, no-op
+            current.add(ip);
+            writePermabanFile(current);
 
-        // Sync runtime with pfctl (if pf is active)
-        // Even if pfctl fails (e.g. table not created yet), the file is already written
-        org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "add", ip);
+            // Sync runtime with pfctl (if pf is active)
+            // Even if pfctl fails (e.g. table not created yet), the file is already written
+            org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "add", ip);
 
-        return true;
+            return true;
+        }
     }
 
     /**
      * Removes an IP from the permaban list.
      * Returns true if removed, false if it was not present.
      */
-    public synchronized boolean removePermanentBan(String ip) throws Exception {
-        if (!isValidIp(ip)) throw org.daemoxcp.mail.util.ShownException.Argument.of("server.badIp");
+    public boolean removePermanentBan(String ip) throws Exception {
+        synchronized (PERMANENT_BAN_LOCK) {
+            if (!isValidIp(ip)) throw org.daemoxcp.mail.util.ShownException.Argument.of("server.badIp");
 
-        java.util.Set<String> current = readPermanentBanFile();
-        if (!current.contains(ip)) return false;
-        current.remove(ip);
-        writePermabanFile(current);
+            java.util.Set<String> current = readPermanentBanFile();
+            if (!current.contains(ip)) return false;
+            current.remove(ip);
+            writePermabanFile(current);
 
-        org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "delete", ip);
+            org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "delete", ip);
 
-        return true;
+            return true;
+        }
     }
 
     /** Returns the current list of permabanned IPs. */
-    public synchronized java.util.List<String> listPermanentBans() {
-        try {
-            return new java.util.ArrayList<>(readPermanentBanFile());
-        } catch (Exception e) {
-            return new java.util.ArrayList<>();
+    public java.util.List<String> listPermanentBans() {
+        synchronized (PERMANENT_BAN_LOCK) {
+            try {
+                return new java.util.ArrayList<>(readPermanentBanFile());
+            } catch (Exception e) {
+                return new java.util.ArrayList<>();
+            }
         }
     }
 
@@ -1032,8 +1046,10 @@ public class Fail2banManager {
      */
     public boolean reloadPermanentBanFromFile() {
         try {
-            ensurePermanentBanFile();
-            return permanentBanReload(Paths.get(PERMABAN_FILE), PERMABAN_TABLE);
+            synchronized (PERMANENT_BAN_LOCK) {
+                ensurePermanentBanFile();
+                return permanentBanReload(Paths.get(PERMABAN_FILE), PERMABAN_TABLE);
+            }
         } catch (Exception e) {
             LOGGER.warning("The permanent ban could not be loaded into pf: " + e.getMessage());
             return false;
@@ -1042,10 +1058,13 @@ public class Fail2banManager {
 
     /** The list's bad lines made comments, then the list loaded into the pf table; the two are parameters for the tests. */
     boolean permanentBanReload(Path list, String table) throws java.io.IOException {
-        permanentBanFileRepair(list);
-        // Shell.run: exitValue() after a wait of 10 seconds that ran out threw, and the pfctl kept running
-        return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10),
-                "/sbin/pfctl", "-t", table, "-T", "replace", "-f", list.toString()).success();
+        // Under the lock: an address added while pfctl reads the list it had before would be dropped from the table
+        synchronized (PERMANENT_BAN_LOCK) {
+            permanentBanFileRepair(list);
+            // Shell.run: exitValue() after a wait of 10 seconds that ran out threw, and the pfctl kept running
+            return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10),
+                    "/sbin/pfctl", "-t", table, "-T", "replace", "-f", list.toString()).success();
+        }
     }
 
     /** The start of a line of the permanent ban's file the panel made a comment, before the line's own text. */
@@ -1061,34 +1080,36 @@ public class Fail2banManager {
      * rule of the panel is loaded; {@code pfctl -T replace -f} loads nothing; and a word on a line pfctl looks up in
      * DNS, and would block whatever the name points to. A comment it skips. The panel's own check let "abc:def"
      * into the list until 16/12/2026; a hand can write anything. Written beside and renamed, with the file's
-     * permissions.
+     * permissions, under the file's lock ({@link #PERMANENT_BAN_LOCK}).
      */
     static int permanentBanFileRepair(Path list) throws java.io.IOException {
-        if (!Files.isRegularFile(list, LinkOption.NOFOLLOW_LINKS)) return 0;
-        java.util.List<String> lines = Files.readAllLines(list, java.nio.charset.StandardCharsets.ISO_8859_1);
-        java.util.List<Integer> changed = new java.util.ArrayList<>();
-        for (int i = 0; i < lines.size(); i++) {
-            String t = lines.get(i).trim();
-            if (t.isEmpty() || t.startsWith("#") || InputValidator.isValidIp(t)) continue;
-            // Only printable ASCII is kept of it, and at most 100 characters: the line stays one line of comment
-            String kept = t.replaceAll("[^\\x20-\\x7E]", "?");
-            lines.set(i, NOT_AN_ADDRESS + (kept.length() > 100 ? kept.substring(0, 100) : kept));
-            changed.add(i + 1);
-        }
-        if (changed.isEmpty()) return 0;
-        Path tmp = Files.createTempFile(list.toAbsolutePath().getParent(), ".permaban-", ".tmp");
-        try {
-            Files.writeString(tmp, String.join("\n", lines) + "\n", java.nio.charset.StandardCharsets.ISO_8859_1);
+        synchronized (PERMANENT_BAN_LOCK) {
+            if (!Files.isRegularFile(list, LinkOption.NOFOLLOW_LINKS)) return 0;
+            java.util.List<String> lines = Files.readAllLines(list, java.nio.charset.StandardCharsets.ISO_8859_1);
+            java.util.List<Integer> changed = new java.util.ArrayList<>();
+            for (int i = 0; i < lines.size(); i++) {
+                String t = lines.get(i).trim();
+                if (t.isEmpty() || t.startsWith("#") || InputValidator.isValidIp(t)) continue;
+                // Only printable ASCII is kept of it, and at most 100 characters: the line stays one line of comment
+                String kept = t.replaceAll("[^\\x20-\\x7E]", "?");
+                lines.set(i, NOT_AN_ADDRESS + (kept.length() > 100 ? kept.substring(0, 100) : kept));
+                changed.add(i + 1);
+            }
+            if (changed.isEmpty()) return 0;
+            Path tmp = Files.createTempFile(list.toAbsolutePath().getParent(), ".permaban-", ".tmp");
             try {
-                Files.setPosixFilePermissions(tmp, Files.getPosixFilePermissions(list, LinkOption.NOFOLLOW_LINKS));
-            } catch (Exception ignored) {}
-            Files.move(tmp, list, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } finally {
-            Files.deleteIfExists(tmp);
+                Files.writeString(tmp, String.join("\n", lines) + "\n", java.nio.charset.StandardCharsets.ISO_8859_1);
+                try {
+                    Files.setPosixFilePermissions(tmp, Files.getPosixFilePermissions(list, LinkOption.NOFOLLOW_LINKS));
+                } catch (Exception ignored) {}
+                Files.move(tmp, list, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } finally {
+                Files.deleteIfExists(tmp);
+            }
+            LOGGER.warning(list + ": " + changed.size() + " line(s) not an address made comments, so that pf loads the"
+                    + " file and pf.conf: line(s) " + changed);
+            return changed.size();
         }
-        LOGGER.warning(list + ": " + changed.size() + " line(s) not an address made comments, so that pf loads the"
-                + " file and pf.conf: line(s) " + changed);
-        return changed.size();
     }
 
     private void ensurePermanentBanFile() throws java.io.IOException {

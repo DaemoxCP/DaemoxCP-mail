@@ -2767,6 +2767,16 @@ red with its file and line. Anywhere (it only reads files).
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.UnusedImportsTest
 
+**PermanentBanLockTest** — the permanent ban's file has one lock (Fail2banManager.PERMANENT_BAN_LOCK) and every
+operation on it takes it: add, remove, list, the repair of its lines and the reload into pf. Until 16/12/2026 add,
+remove and list were synchronized on the manager, and the reload and the repair took no lock: a repair that rewrote
+the file while the page added an address wrote back the list without it. Each check holds the lock, starts the
+operation in a thread of its own and sees that it waits, then ends once released. Nothing touches the server's list
+(add and remove get a value that is no address, list only reads; the repair and the reload use a list and a pf table
+of their own). Root on the FreeBSD VM.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.PermanentBanLockTest   (VM, as root)
+
 **TerminalPrintsTest** — the panel speaks through its logger, never by printing: `System.out`, `System.err` and
 `printStackTrace()` only in the classes that talk to the person at the terminal (Main, ConsoleCommands,
 ServerInstallation, RootPartStart, WebPartMain and the console's `gui` folder). The service's output goes to panel.log,
@@ -2814,3 +2824,14 @@ server); newest first, as many as asked; "Restore Ban", "already banned" and an 
 left out. Anywhere with grep; on the VM with the others.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banRecentBansTest
+
+**AddressCheckTest** — the panel's one check of an address written as numbers (`InputValidator.isValidIp`, `isIpv4`,
+`isIpv6`). Until 16/12/2026 an IPv6 was any string of hex digits and colons: `:::::`, `abc:def`, `cafe` passed, and a
+word without a colon, made an address with `InetAddress.getByName`, became a DNS query; Fail2banManager's own check let
+`999.999.999.999` into the permanent ban list. Measured on the VM: one line pfctl cannot read and it refuses the list
+and with it all of pf.conf. Five parts: addresses of both families accepted (each one an address for the JDK too);
+strings that are none refused; the places that had a check of their own answer the same (the FreeBSD patches' CIDRs
+too); the list's bad lines made comments (pfctl -n refused it before, takes it after; the page's reload into a table of
+its own); after the panel's start, the server's own list and pf.conf. Parts 4 and 5 as root on the FreeBSD VM.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AddressCheckTest   (VM, as root)
