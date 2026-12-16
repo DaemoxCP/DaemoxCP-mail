@@ -246,6 +246,8 @@ const NEWER = { version: '1.1.0', tag: 'v1.1.0', url: 'https://github.com/Daemox
         await page.waitForSelector('#panelAskModal.show', { timeout: 10000 });
         const ask = (await page.locator('#panelAskModal').innerText()).replace(/\s+/g, ' ');
         check('it asks first, saying what happens (' + ask.slice(0, 80) + '...)', ask.includes('Install DaemoxCP Mail ' + NEWER.version + '?') && /everyone signs in again/.test(ask));
+        // Esc reaches the dialog once the focus is inside it (Bootstrap moves it there when the dialog is shown).
+        await page.waitForFunction(() => document.getElementById('panelAskModal').contains(document.activeElement), null, { timeout: 10000 });
         await page.keyboard.press('Escape');
         await page.waitForSelector('#panelAskModal', { state: 'hidden', timeout: 10000 });
         check('Esc: nothing sent to the server', started === 0);
