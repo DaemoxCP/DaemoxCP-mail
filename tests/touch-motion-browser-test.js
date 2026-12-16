@@ -46,7 +46,7 @@ function measure(scope) {
         ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.') : '')) + " '" + (el.textContent || el.value || el.getAttribute('aria-label') || '')
         .replace(/\s+/g, ' ').trim().slice(0, 25) + "'";
     const controls = [...root.querySelectorAll('button, .btn, input:not([type=hidden]), select, textarea, .sidebar-link, '
-        + '.nav-link, .dropdown-item, summary, .form-check-label')]
+        + '.nav-link, .dropdown-item, summary, .form-check-label, .footer-links a')]
         .filter(el => (scope || !el.closest('.modal')) && el.checkVisibility() && !el.closest('.visually-hidden, .visually-hidden-focusable'))
         // A btn-check is a hidden radio or check box: the .btn label beside it is the target, measured on its own.
         .filter(el => !el.classList.contains('btn-check'));
