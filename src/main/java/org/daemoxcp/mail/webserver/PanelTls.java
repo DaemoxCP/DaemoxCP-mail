@@ -56,15 +56,9 @@ final class PanelTls {
      * The certificate (with its chain) and the private key both come as PEM text.
      */
     SSLContext createSSLContextFromPEM(String certContent, String keyContent) throws Exception {
-        System.out.println("\n========== SSL CONTEXT CREATION DEBUG ==========");
-
         // Normalize certificate content (fix newlines)
         certContent = normalizePEM(certContent);
         keyContent = normalizePEM(keyContent);
-
-        System.out.println("Certificate content length: " + certContent.length());
-        System.out.println("Key content length: " + keyContent.length());
-        System.out.println("Certificate starts with: " + certContent.substring(0, Math.min(50, certContent.length())));
 
         java.security.cert.CertificateFactory cf = java.security.cert.CertificateFactory.getInstance("X.509");
 
@@ -75,23 +69,19 @@ final class PanelTls {
             for (java.security.cert.Certificate c : certs) {
                 java.security.cert.X509Certificate x509 = (java.security.cert.X509Certificate) c;
                 certChain.add(x509);
-                System.out.println("Loaded certificate: " + x509.getSubjectX500Principal().getName());
             }
         } catch (Exception e) {
-            System.err.println("ERROR loading certificate: " + e.getMessage());
-            e.printStackTrace();
+            // Said once, through the panel's log (before: a stack trace on the terminal); the caller gets the error.
+            SSLMailServer.LOGGER.warning("The panel's certificate (PEM) is not readable: " + e.getMessage());
             throw e;
         }
 
         if (certChain.isEmpty()) {
             throw new IllegalArgumentException("No valid certificates found in certificate content");
         }
-        System.out.println("Loaded " + certChain.size() + " certificate(s)");
 
         // Load private key
-        System.out.println("Loading private key...");
         java.security.PrivateKey privateKey = loadPrivateKeyFromString(keyContent);
-        System.out.println("Private key loaded successfully. Algorithm: " + privateKey.getAlgorithm());
 
         // Build certificate chain array
         java.security.cert.Certificate[] chainArray = certChain.toArray(new java.security.cert.Certificate[0]);
@@ -120,17 +110,15 @@ final class PanelTls {
         SSLContext sslContext;
         try {
             sslContext = SSLContext.getInstance("TLSv1.3");
-            System.out.println("Using TLSv1.3");
         } catch (Exception e) {
             sslContext = SSLContext.getInstance("TLS");
-            System.out.println("Fallback to TLS (TLSv1.3 not available)");
+            SSLMailServer.LOGGER.warning("TLSv1.3 not available: the panel's TLS context is the JDK's default");
         }
         sslContext.init(kmf.getKeyManagers(), tmf.getTrustManagers(), new SecureRandom());
 
-        System.out.println("SSL Context created successfully with " + certChain.size() + " certificate(s)");
-        System.out.println("================================================\n");
-
-        SSLMailServer.LOGGER.info("SSL context created from PEM content");
+        // One line through the panel's log (before: a block of debug lines on the terminal at every start)
+        SSLMailServer.LOGGER.info("SSL context created from PEM content: " + certChain.size() + " certificate(s), key "
+                + privateKey.getAlgorithm());
         return sslContext;
     }
 
