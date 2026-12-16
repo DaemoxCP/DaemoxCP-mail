@@ -104,16 +104,17 @@ public class AddressCheckTest {
             java.nio.file.Files.writeString(list, before, java.nio.charset.StandardCharsets.UTF_8);
             java.nio.file.Files.setPosixFilePermissions(list, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r-----"));
             boolean pfBefore = pfLoads(dir, list);
-            int changed = Fail2banManager.permanentBanFileRepair(list);
+            int changed = Fail2banPermanentBans.permanentBanFileRepair(list);
             String after = java.nio.file.Files.readString(list, java.nio.charset.StandardCharsets.UTF_8);
-            String n = Fail2banManager.NOT_AN_ADDRESS;
+            String n = Fail2banPermanentBans.NOT_AN_ADDRESS;
             check("the four lines that are not addresses made comments (" + changed + ")", changed == 4 && after.equals(head
                     + "192.0.2.1\n" + n + "abc:def\n2001:db8::5\n" + n + "999.999.999.999\n" + n + "cafe\n" + n + "bad?line??\n203.0.113.9\n"));
             check("  its permissions kept, no file left beside", java.nio.file.attribute.PosixFilePermissions.toString(
                     java.nio.file.Files.getPosixFilePermissions(list)).equals("rw-r-----") && dir.toFile().list().length == 1);
-            check("  once: nothing more to change the second time", Fail2banManager.permanentBanFileRepair(list) == 0
+            check("  once: nothing more to change the second time",
+                    Fail2banPermanentBans.permanentBanFileRepair(list) == 0
                     && java.nio.file.Files.readString(list, java.nio.charset.StandardCharsets.UTF_8).equals(after));
-            check("  no file: nothing", Fail2banManager.permanentBanFileRepair(dir.resolve("none")) == 0);
+            check("  no file: nothing", Fail2banPermanentBans.permanentBanFileRepair(dir.resolve("none")) == 0);
             if (!"root".equals(System.getProperty("user.name")) || !System.getProperty("os.name").contains("FreeBSD")) {
                 System.out.println("  (pfctl -n: as root on FreeBSD)");
                 return;
@@ -124,7 +125,7 @@ public class AddressCheckTest {
             java.nio.file.Files.writeString(list, before, java.nio.charset.StandardCharsets.UTF_8);
             String table = "probe_permaban_" + ProcessHandle.current().pid();
             try {
-                boolean loaded = new Fail2banManager().permanentBanReload(list, table);
+                boolean loaded = new Fail2banManager().permanent.permanentBanReload(list, table);
                 String shown = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(30),
                         "/sbin/pfctl", "-t", table, "-T", "show").output().replaceAll("\\s+", " ").trim();
                 check("the page's reload: the list's addresses in pf (" + shown + ")", loaded

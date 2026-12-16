@@ -181,15 +181,15 @@ public class Fail2banBackendTest {
             check("the jail " + name + " added and started", added);
             if (!added) return;
             Thread.sleep(2000);
-            // 3,000 lines, one write each, about one a millisecond: 4 for each of 750 documentation addresses (RFC 5737)
-            int n = 0;
+            // 3,000 lines, one write each, about one a millisecond, taking turns among 30 documentation addresses
+            // (RFC 5737): 203.0.113.201 to .230. Not more of them: fail2ban's log names every address the jail counts,
+            // and the live tests (fail2ban-browser-test.js) ban addresses that log has never named; when this test
+            // used 750, the few left were soon gone.
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(log.toFile(), true)) {
-                for (String net : new String[]{"192.0.2.", "198.51.100.", "203.0.113."})
-                    for (int h = 1; h <= 250 && n < 3000; h++)
-                        for (int k = 0; k < 4 && n < 3000; k++, n++) {
-                            out.write(line(net + h).getBytes(StandardCharsets.US_ASCII));
-                            java.util.concurrent.locks.LockSupport.parkNanos(1_000_000);
-                        }
+                for (int n = 0; n < 3000; n++) {
+                    out.write(line("203.0.113." + (201 + n % 30)).getBytes(StandardCharsets.US_ASCII));
+                    java.util.concurrent.locks.LockSupport.parkNanos(1_000_000);
+                }
             }
             int afterBurst = waitFor(name, 3000, 30);
             check("3,000 lines written one by one in a stream: all counted (" + afterBurst + ")", afterBurst == 3000);

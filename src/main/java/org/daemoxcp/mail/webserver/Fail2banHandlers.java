@@ -197,7 +197,7 @@ final class Fail2banHandlers {
 
                 } else if ("banned".equals(action)) {
                     // Get all banned IPs
-                    java.util.List<Fail2banManager.BannedIp> banned = server.fail2banManager.getAllBannedIps();
+                    java.util.List<Fail2banManager.BannedIp> banned = server.fail2banManager.bans.getAllBannedIps();
                     response.put("success", true);
                     response.put("count", banned.size());
 
@@ -213,8 +213,8 @@ final class Fail2banHandlers {
 
                 } else if ("permaban_list".equals(action)) {
                     // Get permaban list (read-only, GET-friendly)
-                    java.util.List<String> fileList = server.fail2banManager.listPermanentBans();
-                    java.util.Set<String> runtimeSet = server.fail2banManager.listPermanentBanRuntime();
+                    java.util.List<String> fileList = server.fail2banManager.permanent.listPermanentBans();
+                    java.util.Set<String> runtimeSet = server.fail2banManager.permanent.listPermanentBanRuntime();
                     JSONArray arr = new JSONArray();
                     for (String ip : fileList) {
                         arr.put(new JSONObject()
@@ -324,7 +324,7 @@ final class Fail2banHandlers {
                             response.put("message", I18n.tr("server.f2b.badJail"));
                             break;
                         }
-                        Fail2banManager.BanAction result = server.fail2banManager.banIp(ip, jail);
+                        Fail2banManager.BanAction result = server.fail2banManager.bans.banIp(ip, jail);
                         response.put("success", result.success);
                         response.put("message", result.message);
                         server.audit.logAudit(result.success ? "FAIL2BAN_IP_BANNED" : "FAIL2BAN_BAN_FAILED",
@@ -345,9 +345,9 @@ final class Fail2banHandlers {
                         }
                         Fail2banManager.BanAction result;
                         if (jail != null && !jail.isEmpty()) {
-                            result = server.fail2banManager.unbanIp(ip, jail);
+                            result = server.fail2banManager.bans.unbanIp(ip, jail);
                         } else {
-                            result = server.fail2banManager.unbanIpFromAll(ip);
+                            result = server.fail2banManager.bans.unbanIpFromAll(ip);
                         }
                         response.put("success", result.success);
                         response.put("message", result.message);
@@ -449,14 +449,14 @@ final class Fail2banHandlers {
                             break;
                         }
                         try {
-                            boolean added = server.fail2banManager.addPermanentBan(ip);
+                            boolean added = server.fail2banManager.permanent.addPermanentBan(ip);
                             response.put("success", true);
                             response.put("added", added);
                             response.put("message", I18n.tr(added ? "server.f2b.permabanAdded" : "server.f2b.permabanPresent"));
                             server.audit.logAudit(added ? "PERMABAN_ADDED" : "PERMABAN_ALREADY_PRESENT",
                                 server.getClientIp(exchange), "target_ip=" + ip);
                             // Also unban from all the Fail2ban jails (the user might already be temporarily banned)
-                            try { server.fail2banManager.unbanIpFromAll(ip); } catch (Exception ignored) {}
+                            try { server.fail2banManager.bans.unbanIpFromAll(ip); } catch (Exception ignored) {}
                         } catch (Exception e) {
                             response.put("success", false);
                             response.put("message", ErrorText.forPage("handleApiFail2ban", e));
@@ -470,7 +470,7 @@ final class Fail2banHandlers {
                             break;
                         }
                         try {
-                            boolean removed = server.fail2banManager.removePermanentBan(ip);
+                            boolean removed = server.fail2banManager.permanent.removePermanentBan(ip);
                             response.put("success", true);
                             response.put("removed", removed);
                             response.put("message", I18n.tr(removed ? "server.f2b.permabanRemoved" : "server.f2b.permabanAbsent"));
@@ -482,8 +482,8 @@ final class Fail2banHandlers {
                         }
                     }
                     case "permaban_list" -> {
-                        java.util.List<String> fileList = server.fail2banManager.listPermanentBans();
-                        java.util.Set<String> runtimeSet = server.fail2banManager.listPermanentBanRuntime();
+                        java.util.List<String> fileList = server.fail2banManager.permanent.listPermanentBans();
+                        java.util.Set<String> runtimeSet = server.fail2banManager.permanent.listPermanentBanRuntime();
                         JSONArray arr = new JSONArray();
                         for (String ip : fileList) {
                             arr.put(new JSONObject()
@@ -496,7 +496,7 @@ final class Fail2banHandlers {
                         response.put("runtime_count", runtimeSet.size());
                     }
                     case "permaban_reload" -> {
-                        boolean ok = server.fail2banManager.reloadPermanentBanFromFile();
+                        boolean ok = server.fail2banManager.permanent.reloadPermanentBanFromFile();
                         response.put("success", ok);
                         response.put("message", ok
                             ? I18n.tr("server.f2b.permabanReloaded")

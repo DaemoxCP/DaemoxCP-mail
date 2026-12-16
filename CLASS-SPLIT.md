@@ -5,7 +5,8 @@ stage 1 done (section 4): `UpdateManager` by what each part does; stage 2 done (
 by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 under way (section 7): 4a `Main` by part, 4b
 `Fail2banManager`, 4c `PeriodicReport`, 4d `MailDatabase`, 4e `DkimManager`, 4f `DnsRecordsGenerator`, 4g `PackagePlan`,
 4h `MtaStsSetup`, each by what each part does; 4i `SSLMailServer`'s boot sequence; 4j `Fail2banHealthHandlers`' repairs;
-4k `AcmeManager` by what each part does; 4l `SSLMailServer`'s TLS, forwarding, pages and audit file.** Internal work:
+4k `AcmeManager` by what each part does; 4l `SSLMailServer`'s TLS, forwarding, pages and audit file; 4m
+`Fail2banManager`'s bans and permanent ban.** Internal work:
 nothing changes in what the panel does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11
 (its CLASS-SPLIT.md); its tools come with it.
 
@@ -1004,3 +1005,67 @@ checks of the routes (`check_api.py`, `check_response.py`) follow the parts by t
 **Found on the way, for the next PR:** `PanelTls.createSSLContextFromPEM` writes a block of debug lines with
 `System.out` at every start (the lengths of the certificate and the key, the certificate's first 50 characters,
 "Using TLSv1.3") and `printStackTrace` on a bad certificate: nothing secret, but not through the panel's logger.
+
+### 4m (16/12): `Fail2banManager`'s bans and permanent ban out
+
+**The split.** Spec `tools/splits/2026-12-16-fail2ban-bans.txt`, JavaSplit's mode owner, run on the VM, two groups.
+`Fail2banManager` goes from 1,171 lines (1,150 on main, and the lock below) to 788. It keeps the status, start and
+stop, the commands (`command`, `client`), the checks of a value and the result types the pages read. Made with it and
+held by it:
+- `Fail2banBans` (228 lines, in `bans`): the addresses each jail holds now, the latest bans and unbans read from
+  fail2ban's log, an address banned or unbanned by hand in one jail or in all of them;
+- `Fail2banPermanentBans` (212, in `permanent`): the permanent ban's list, which pf.conf loads into its table: changed
+  from the page, written beside and renamed, its lines that are not addresses made comments.
+
+Why these seams: the two are what the security page changes, and each is read alone when it changes; the manager is
+left with what every part shares.
+
+Before the tool: JavaSplit refuses to move a `synchronized` method, which would lock the new class instead of the
+manager, and its mode lock handles static methods only. The three were instance methods, and looking at them showed a
+real fault: the reload from the page and the repair of the file's lines took no lock at all, so a repair that
+rewrote the file while the page added an address wrote back the list without it. One explicit lock,
+`PERMANENT_BAN_LOCK` (static: the file is one, and the repair at the start is static too), is taken by every
+operation on the file; `PermanentBanLockTest` holds it and sees each one wait. That PR-sized fix came first, in its
+own commit; the move after it changes nothing that is locked.
+
+The tool's check: it compiles; 73 of 73 members where the spec says, with the same text and names; nothing else in the
+manager and its groups; 5 of 5 files that use a moved member the same apart from its class's name; the other 580
+files the same; no moved member looked for by its name on `Fail2banManager`.
+
+**By hand, after the tool**: the lock and the prefix of a line made a comment went into `Fail2banPermanentBans`, which
+alone uses them; each new class has its own logger (the manager's was left without a use, and went); making the file
+takes the lock too, so the reload's outer lock went (its two steps lock each, and a reload no longer fails when an add
+made the file in between); the reload takes the lock once, around the repair and pf's load (the repair's work in
+`repairLines`, for who holds it): it repaired through `permanentBanFileRepair`, which locks itself, so a test that
+held the lock saw the reload wait even without the reload's own lock, and that lock went untested (a planted fault
+escaped); the bans' error texts named `Fail2banManager` (`ErrorCallerNamesTest`); the manager's class comment names
+its new parts. No test reads the moved methods as text; `UnusedImportsTest` and the Python checks of the routes are
+green.
+
+**The tests.**
+- 10 faults planted: the lock taken away from each of the six operations on the file, the latest bans read oldest
+  first, each part made without its manager, and the repair skipping every list. Nine red at once
+  (`PermanentBanLockTest`, `Fail2banRecentBansTest`, `AddressCheckTest`); the reload's lock escaped, as said above,
+  and is red since the reload takes the lock once;
+- the whole suite on the VM with the split jar, 264 classes: 252 passed; the 12 not are the usual 11 (9 end-to-end
+  tests that need a machine of their own, `ServerAddressesTest` section 7, `InstallScriptVersionTest`) and
+  `Fail2banBackendTest` section 3b, which reads the running jails' backends from the "uses" lines of fail2ban's log:
+  the test bench's log had just been emptied (below); green again once fail2ban had started and written them. The
+  first run had `ErrorCallerNamesTest` red (the error texts above); SNAPSHOT SAME;
+- the live browser tests with the split jar on the VM's panel: `page-names`, `headings`, `action-values`,
+  `fail2ban`, and the sign-in test (`login-browser-test.js`): green, the secrets' files the same. `fail2ban` was red
+  once on a fault that main's jar has too (below).
+
+**Found on the way.**
+- `Fail2banBackendTest` wrote its stream over 750 of the 762 documentation addresses, and the live `fail2ban` test
+  bans only addresses fail2ban's log never named: nothing was left. It takes turns among 30 now, and is still red on
+  pyinotify (271 of 3,000, measured). The VM's fail2ban log was kept compressed in /root and emptied.
+- fail2ban's log is rotated by nothing on FreeBSD: 15.7 MB and 125,000 lines on the production server since May.
+  The next PR rotates it; `Fail2banBackendTest` section 3b must then find the "uses" lines in the copies too.
+- fail2ban's socket listens with a queue of one (`listen(1)`, fail2ban 1.1.1), and the page asks every jail's live
+  state at once, six `fail2ban-client` calls a jail: on FreeBSD a connection beyond the queue is refused, and the
+  panel showed fail2ban-client's error text as the value ("max retry ... Unable to contact server"). Measured with
+  the panel's own calls, 20 rounds over 6 jails: 6 values of 480 with this jar, 22 with main's. A PR of its own.
+
+What is left above 1,000 lines: `SqlCatalog` (a catalog, it stays), `SSLMailServer` 1,546, `FullMailServerScript`
+1,393, `MailboxHandlers` 1,142, `SystemHandlers` 1,054, `MailDatabase` 1,053.
