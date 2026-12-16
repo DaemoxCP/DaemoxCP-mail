@@ -181,6 +181,7 @@ public class PanelUpdateScriptTest {
         installedByThePanel();
         try {
             refusals(before);
+            signalDuringSnapshot();
             withoutPanel();
         } finally {
             sh(List.of("rm", "-rf", base.toString()), Map.of());
@@ -305,6 +306,43 @@ public class PanelUpdateScriptTest {
     }
 
     // ---------------------------------------------------------------------------------------------------------------
+
+    /**
+     * Ctrl-C or kill while the snapshot is taken: the way out is said where the program's output is read (the terminal,
+     * or the log the panel gives to daemon(8)), not inside the snapshot's file, which was the output of the function
+     * running when the shell handled the signal (found on the VM on 16/12/2026). The panel is not touched yet.
+     */
+    static void signalDuringSnapshot() throws Exception {
+        System.out.println("== A signal during the snapshot ==");
+        release("9.9.9");
+        Files.deleteIfExists(state.resolve("panel-update.status"));
+        ProcessBuilder pb = new ProcessBuilder("/bin/sh", script.toString(), "upgrade", "--source", release.toString(),
+                "--trust-key", testPub.toString()).redirectErrorStream(true);
+        pb.environment().putAll(Map.of("DAEMOXCP_MAIL_UPDATE_STATE", state.toString(), "DAEMOXCP_MAIL_UPDATE_LOCK", lock.toString()));
+        Process p = pb.start();
+        p.getOutputStream().close();
+        var said = new java.io.ByteArrayOutputStream();
+        Thread reader = new Thread(() -> { try { p.getInputStream().transferTo(said); } catch (java.io.IOException e) { /* ended */ } });
+        reader.start();
+        for (int i = 0; i < 1200 && !"snapshot".equals(status("step")) && p.isAlive(); i++) Thread.sleep(50);
+        String pid = status("pid");
+        boolean there = "snapshot".equals(status("step")) && pid.matches("[0-9]{1,10}");
+        check("the round reached the snapshot (step " + status("step") + ")", there);
+        if (there) out("kill", "-TERM", pid);
+        if (!p.waitFor(300, TimeUnit.SECONDS)) p.destroyForcibly();
+        reader.join(5000);
+        String text = said.toString(StandardCharsets.UTF_8);
+        String work = status("work");
+        check("it stops there, and says so where its output is read (exit " + p.exitValue() + ")",
+                p.exitValue() == 1 && text.contains("STOPPED (snapshot): interrupted by a signal"));
+        Path snapshot = work.isEmpty() ? null : Path.of(work, "state-before.txt");
+        check("not inside the snapshot's file", snapshot != null && Files.isRegularFile(snapshot) && !Files.readString(snapshot).contains("STOPPED"));
+        check("the page's state: failed at the snapshot, interrupted by a signal",
+                "failed".equals(status("state")) && "snapshot".equals(status("step")) && status("message").contains("interrupted by a signal"));
+        check("no way back needed: the panel was never stopped", !text.contains("BACK:") && !text.contains("started again"));
+        // Its folder goes, so that the panel ends as it began (no upgrade folder).
+        if (work.matches("/[A-Za-z0-9/_.-]*/panel-upgrade-[0-9-]{17}")) sh(List.of("rm", "-rf", work), Map.of());
+    }
 
     static void withoutPanel() throws Exception {
         System.out.println("== status ==");

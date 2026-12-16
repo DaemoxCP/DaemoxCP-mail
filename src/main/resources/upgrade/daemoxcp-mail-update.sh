@@ -182,7 +182,9 @@ status() {
     [ "$COMMAND" = upgrade ] || [ "$COMMAND" = rollback ] || return 0
     mkdir -p "$STATE_DIR" 2>/dev/null && chmod 700 "$STATE_DIR" 2>/dev/null
     t=$(mktemp "$STATE_DIR/.panel-update.XXXXXX" 2>/dev/null) || return 0
-    {
+    # A subshell, not a group: the redirection is the child's, so a signal that arrives meanwhile is never handled
+    # with this file as the output ($$ is still the script's pid).
+    (
         printf 'state=%s\n' "$1"
         printf 'step=%s\n' "$2"
         printf 'command=%s\n' "$COMMAND"
@@ -193,7 +195,7 @@ status() {
         printf 'pid=%s\n' "$$"
         printf 'updated=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
         printf 'message=%s\n' "$(clean "$3" 600)"
-    } > "$t" && mv -f "$t" "$STATUS_FILE"
+    ) > "$t" && mv -f "$t" "$STATUS_FILE"
 }
 
 # ------------------------------------------------------------------------------------------------
@@ -257,7 +259,7 @@ boot() {
     service "$(service_name)" "$2" >> "$(svc_log)" 2>&1
     i=0
     while [ $i -lt $BOOT_TIMEOUT ]; do
-        segment "$mark" > "$WORK/$1.log"
+        ( segment "$mark" ) > "$WORK/$1.log"
         grep -qE "(DaemoxCP Mail|Mail Panel) (server started on port|root part ready)" "$WORK/$1.log" \
             && grep -q "\[ACME\] Checking certificate status at startup" "$WORK/$1.log" && return 0
         if [ $i -ge 20 ] && ! service "$(service_name)" status >/dev/null 2>&1; then
@@ -696,7 +698,7 @@ pgrep -x pkg-static >/dev/null 2>&1 && fail "a pkg-static is running: wait for i
 # /home as on the server.
 WORK=${PANEL_DIR%/*}/panel-upgrade-$STAMP
 mkdir -m 700 "$WORK" || fail "cannot create $WORK"
-{
+(
     say "panel upgrade $STAMP (UTC)"
     say "jar: $JAR"
     say "before: $OLD_SHA"
@@ -706,7 +708,7 @@ mkdir -m 700 "$WORK" || fail "cannot create $WORK"
     say "boot environment: $BE"
     say "panel folder: $PANEL_DIR"
     say "panel log before: $LOG_BEFORE"
-} > "$WORK/summary.txt"
+) > "$WORK/summary.txt"
 say "Panel upgrade from $FROM to $TARGET: everything I see goes into $WORK"
 
 # ------------------------------------------------------------------------------------------------
@@ -770,8 +772,8 @@ locked() {
 }
 
 compare() {
-    state > "$WORK/state-after-$1.txt" 2>&1
-    locked > "$WORK/locked-after-$1.txt"
+    ( state ) > "$WORK/state-after-$1.txt" 2>&1
+    ( locked ) > "$WORK/locked-after-$1.txt"
     if ! diff -u "$WORK/state-before.txt" "$WORK/state-after-$1.txt" > "$WORK/state-diff-$1.txt"; then
         cat "$WORK/state-diff-$1.txt"
         fail "the state changed from the snapshot: $(grep -E '^[-+][^-+]' "$WORK/state-diff-$1.txt" | head -3 | tr '\n' ' ')"
@@ -816,8 +818,11 @@ mailbox_state() {
 
 STEP=snapshot
 status running snapshot "the state before"
-state > "$WORK/state-before.txt" 2>&1
-locked > "$WORK/locked-before.txt"
+# In subshells, like every function whose output goes to a file: the shell handles a signal (Ctrl-C, kill) once
+# the command it waits for ends, and inside a function called with "> file" its own output would still be the
+# file, so the way out ("STOPPED ...") would be written into the snapshot instead of where it is read.
+( state ) > "$WORK/state-before.txt" 2>&1
+( locked ) > "$WORK/locked-before.txt"
 grep -E ': (DOWN|ERROR|NOT ANSWERING|REFUSED)$|: NOT ARRIVED within' "$WORK/state-before.txt" > "$WORK/already-wrong.txt"
 if [ -s "$WORK/already-wrong.txt" ]; then
     cat "$WORK/already-wrong.txt"
@@ -872,10 +877,10 @@ status running first_start "the new panel's first start, with its migrations"
 boot first-start start; r=$?
 [ $r -eq 1 ] && fail "the new panel stopped during its start: $WORK/first-start.log"
 [ $r -eq 2 ] && fail "the new panel's start did not finish within $BOOT_TIMEOUT s: $WORK/first-start.log"
-migration_lines "$WORK/first-start.log" > "$WORK/first-start-migrations.txt"
+( migration_lines "$WORK/first-start.log" ) > "$WORK/first-start-migrations.txt"
 say "First start finished. The migrations:"
 sed 's/^/  /' "$WORK/first-start-migrations.txt"
-bad_lines "$WORK/first-start.log" > "$WORK/first-start-bad.txt"
+( bad_lines "$WORK/first-start.log" ) > "$WORK/first-start-bad.txt"
 if [ -s "$WORK/first-start-bad.txt" ]; then
     cat "$WORK/first-start-bad.txt"
     fail "the first start wrote warnings: $(head -2 "$WORK/first-start-bad.txt" | cut -c1-200 | tr '\n' ' ')"
@@ -899,8 +904,8 @@ status running second_start "a second start, which must find nothing to do"
 boot second-start restart; r=$?
 [ $r -eq 1 ] && fail "the new panel stopped during its second start: $WORK/second-start.log"
 [ $r -eq 2 ] && fail "the new panel's second start did not finish within $BOOT_TIMEOUT s: $WORK/second-start.log"
-migration_lines "$WORK/second-start.log" > "$WORK/second-start-migrations.txt"
-bad_lines "$WORK/second-start.log" > "$WORK/second-start-bad.txt"
+( migration_lines "$WORK/second-start.log" ) > "$WORK/second-start-migrations.txt"
+( bad_lines "$WORK/second-start.log" ) > "$WORK/second-start-bad.txt"
 if [ -s "$WORK/second-start-migrations.txt" ] || [ -s "$WORK/second-start-bad.txt" ]; then
     cat "$WORK/second-start-migrations.txt" "$WORK/second-start-bad.txt"
     fail "the second start had to be silent: $(cat "$WORK/second-start-migrations.txt" "$WORK/second-start-bad.txt" | head -2 | cut -c1-200 | tr '\n' ' ')"
@@ -927,10 +932,10 @@ for old in $(bectl list -H | awk '$1 ~ /^before-panel-upgrade-/ && $2 !~ /[NR]/ 
 done
 [ -n "$pruned" ] && say "Older copies removed (the newest $KEEP kept):$pruned"
 
-{
+(
     say "DONE: first start with the migrations below, silent second start, state same as the snapshot."
     cat "$WORK/first-start-migrations.txt"
-} >> "$WORK/summary.txt"
+) >> "$WORK/summary.txt"
 STEP=done
 status done done "$TARGET runs; the boot environment $BE and $WORK stay for the way back"
 say ""
