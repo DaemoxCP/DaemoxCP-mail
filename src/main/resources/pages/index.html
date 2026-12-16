@@ -259,9 +259,13 @@
             try { await job(); } catch (err) { showError(t('login.connectionError')); }
             btn.disabled = false;
         }
+        // Back to the page that sent the administrator to sign in again (the panel's update, panel-release.js), in
+        // place of the home page: only the pages named here, never an address taken from the query (r15).
+        const THEN = { updates: '/updates' }[new URLSearchParams(location.search).get('then')];
         function enter(d) {
             showInfo(t('login.success'));
-            window.location.href = d.redirect || '/home';
+            const to = d.redirect || '/home';
+            window.location.href = to === '/home' && THEN ? THEN : to;
         }
 
         // Passkey: no name to type, the device knows which account the passkey is for

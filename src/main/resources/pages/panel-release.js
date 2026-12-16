@@ -240,13 +240,17 @@
             relPoll();
         }
 
+        // While it runs the panel restarts and this session ends with it: the 401 is the page's to tell (head.html
+        // would otherwise go to the sign-in page at once, without saying the panel is back).
         function relPoll() {
+            window.panelUpdatePending = true;
             if (!relPollTimer) relPollTimer = setInterval(relPollOnce, 3000);
         }
 
         function relPollStop() {
             if (relPollTimer) clearInterval(relPollTimer);
             relPollTimer = null;
+            window.panelUpdatePending = false;
         }
 
         // Straight with fetch, not updSend: a panel that is down, and one that is back without this session, are
@@ -265,10 +269,14 @@
             }
             if (res.status === 401 || res.status === 403) {
                 relPollStop();
+                // The page stays as it is until the administrator signs in again: the other requests of this page,
+                // refused too now, must not take it to the sign-in page before the note below is read.
+                window.panelUpdatePending = true;
                 relShownStep = '';
                 const box = document.getElementById('relUpdate');
                 const a = relEl('a', 'btn btn-primary btn-sm ms-2', t('rel.upd.signInButton'));
-                a.href = '/updates';
+                // The sign-in page brings back here afterwards, to the update's outcome (index.html, "then").
+                a.href = '/index?then=updates';
                 const p = relEl('p', 'mb-0', t('rel.upd.signIn'));
                 p.append(a);
                 box.replaceChildren(p);

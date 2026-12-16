@@ -218,7 +218,9 @@ const NEWER = { version: '1.1.0', tag: 'v1.1.0', url: 'https://github.com/Daemox
             }
             if (body.includes('"panel_update_status"')) {
                 if (statusAnswer === 'down') return route.abort('connectionrefused');
-                if (statusAnswer === 'signedOut') return route.fulfill({ status: 401, contentType: 'application/json', body: '{"success":false}' });
+                // As the panel answers once it restarted: the session of the earlier run is gone (WebSessions).
+                if (statusAnswer === 'signedOut') return route.fulfill({ status: 401, contentType: 'application/json',
+                    headers: { 'X-Panel-Session': 'ended' }, body: '{"error":"Session expired: sign in again."}' });
                 return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(update) });
             }
             if (!body.includes('"panel_release"')) return route.continue();
@@ -267,10 +269,16 @@ const NEWER = { version: '1.1.0', tag: 'v1.1.0', url: 'https://github.com/Daemox
         await page.waitForFunction(() => /restarting/.test(document.getElementById('relUpdate').textContent), null, { timeout: 15000 });
         check('the panel down while it restarts: the page says so and waits', /reconnects by itself/.test(await page.locator('#relUpdate').innerText()));
         statusAnswer = 'signedOut';
-        await page.waitForSelector('#relUpdate a.btn', { timeout: 15000 });
-        check('back without the session: sign in again, to the Updates page',
-            /Sign in again/.test(await page.locator('#relUpdate').innerText()) && await page.locator('#relUpdate a.btn').getAttribute('href') === '/updates');
+        await page.waitForSelector('#relUpdate a.btn', { timeout: 15000 }).catch(() => {});
+        // Until 16/12/2026 head.html took the page to the sign-in at the first 401 of the restarted panel (found with
+        // the real button on the VM): the card never said the panel was back.
+        check('back without the session: the page stays and says so, sign in again (' + new URL(page.url()).pathname + ')',
+            new URL(page.url()).pathname === '/updates' && /Sign in again/.test(await page.locator('#relUpdate').innerText().catch(() => '')));
+        check('the sign-in brings back to Updates afterwards', await page.locator('#relUpdate a.btn').getAttribute('href').catch(() => '') === '/index?then=updates');
+        await page.waitForTimeout(4000);
+        check('it stays: the next refused requests do not take it away', new URL(page.url()).pathname === '/updates');
         statusAnswer = null;
+        await page.evaluate(() => { window.panelUpdatePending = false; });
 
         const last = (state, extra) => ({ last: Object.assign({ state: state, step: 'compare_first', command: 'upgrade', version: NEWER.version, from: '1.0.2',
             work: '/home/panel-upgrade-2026-12-16-100000', bootEnvironment: 'before-panel-upgrade-2026-12-16-100000',
@@ -336,6 +344,27 @@ const NEWER = { version: '1.1.0', tag: 'v1.1.0', url: 'https://github.com/Daemox
         });
         check('at 375 px the card fits the screen', fits);
         check('no script errors (' + errors.join(' | ').slice(0, 160) + ')', errors.length === 0);
+
+        console.log('\n== 7. Signed in again from the update\'s note: back to Updates ==');
+        const landing = async then => {
+            const fresh = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-GB' });
+            const p = await fresh.newPage();
+            await p.goto(BASE + '/index' + (then ? '?then=' + then : ''));
+            await p.click('#linkConsole');
+            await p.fill('#consoleCode', code(remote('cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null')));
+            await Promise.all([p.waitForURL(u => !u.pathname.endsWith('/index'), { timeout: 30000 }), p.click('#btnConsole')]);
+            const path = new URL(p.url()).pathname;
+            await fresh.close();
+            return path;
+        };
+        const plain = await landing('');
+        // An administrator without a passkey is sent to make one first (AuthHandlers): that comes before any page.
+        const home = plain === '/home';
+        console.log('    without "then" the sign-in leads to ' + plain + (home ? '' : ': the passkey first, before any page'));
+        for (const [then, where] of [['updates', home ? '/updates' : plain], ['%2F%2Fexample.org', plain], ['updates%3F', plain]]) {
+            const path = await landing(then);
+            check('then=' + then + ': ' + path + ' (only the pages named in index.html)', path === where);
+        }
     } catch (e) {
         check('the run went to the end (' + e.message.split('\n')[0] + ')', false);
     } finally {
