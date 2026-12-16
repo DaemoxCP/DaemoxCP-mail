@@ -5,8 +5,9 @@ stage 1 done (section 4): `UpdateManager` by what each part does; stage 2 done (
 by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 under way (section 7): 4a `Main` by part, 4b
 `Fail2banManager`, 4c `PeriodicReport`, 4d `MailDatabase`, 4e `DkimManager`, 4f `DnsRecordsGenerator`, 4g `PackagePlan`,
 4h `MtaStsSetup`, each by what each part does; 4i `SSLMailServer`'s boot sequence; 4j `Fail2banHealthHandlers`' repairs;
-4k `AcmeManager` by what each part does.** Internal work: nothing changes in what the panel does, on the pages or on the
-server. DaemoxCP Web did the same between 27/11 and 30/11 (its CLASS-SPLIT.md); its tools come with it.
+4k `AcmeManager` by what each part does; 4l `SSLMailServer`'s TLS, forwarding, pages and audit file.** Internal work:
+nothing changes in what the panel does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11
+(its CLASS-SPLIT.md); its tools come with it.
 
 ## In short
 
@@ -944,3 +945,62 @@ was installed. With the jar before the split first: `AcmeKeysTest`, `AcmeLogTest
 
 What is left above 1,000 lines: `SqlCatalog` (a catalog, it stays), `SSLMailServer` 2,565, `FullMailServerScript`
 1,393, `MailboxHandlers` 1,142, `Fail2banManager` 1,088, `SystemHandlers` 1,054, `MailDatabase` 1,053.
+
+### 4l (16/12): `SSLMailServer`'s TLS, forwarding, pages and audit file out
+
+**The split.** Spec `tools/splits/2026-12-16-server-parts.txt`, JavaSplit's mode owner, run on the VM, four groups.
+`SSLMailServer` goes from 2,565 lines to 1,546. It keeps its fields (the managers are its state), the routes and
+their filters (the permission, CSRF, the host, the typed confirmation, the restart lock), the start and the stop, and
+the helpers its handlers share. Made with it and held by it:
+- `PanelTls` (175 lines, in `tls`): the panel's own TLS, the context made from the PEM certificate and key it was
+  given or from its keystore, and the self-signed certificate made by keytool at the first start;
+- `PartsRelay` (462, in `partsRelay`): the forwarding between the two parts: the web part sends what needs root
+  (an API call, the sign-in, the webmail's password) over the root channel; the root part serves it with the session
+  the web part checked, refuses what is not an API route of its own, and runs its operations by name;
+- `PageServing` (366, in `pages`): the sign-in and first-setup pages, each page behind its permission with the
+  viewer's language and theme written in, the assets and translations the pages load, the 404 page;
+- `AuditFile` (122, in `audit`): each action written to the database and as one UTC line of the auth log that
+  Fail2ban reads.
+
+Why these seams: a reader of the routes and their filters no longer steps over keystores, the root channel's protocol,
+the pages' files or the audit's file; and each of the four is read alone when it changes.
+
+Before the tool: `handleStatic` read its files through `getClass()`, which JavaSplit refuses in a moved method (the
+group's class would be another): `SSLMailServer.class`, the same class loader and files (the path always starts with
+a slash, and no class extends the server). And JavaSplit itself: it knew seven modifier words, so a field left with
+only `volatile` once its `private` went (`mode`, used by two parts) had no modifiers to leave out of the comparison,
+and the check saw a change: it knows every modifier word of the language now (javac's own ranges measured on the VM
+first: they were right).
+
+The tool's check: it compiles; 177 of 177 members where the spec says, with the same text and names; nothing else in
+the server and its groups; 21 of 21 files that use a moved member the same apart from its class's name; the other 554
+files the same; no moved member looked for by its name on `SSLMailServer`.
+
+**By hand, after the tool**: `CommandTimeLimitTest` finds keytool's process and its wait in `PanelTls`;
+`PanelLogRotationTest` checked that the server does not start the log rotation reading `SSLMailServer.java` alone: it
+reads the server and its four parts; `MailboxCleanupTest` looks for `server.audit.logAudit(` in the mailbox handlers
+(a call it reads as text, which the tool's check cannot see); `UnusedImportsTest` found `Layout` used only by a moved
+method: removed; the server's class comment (from before the panel had parts: "HTTPS Server... Uses MySQL only")
+says what it holds and names its parts; three double blank lines removed, two the tool left and one older. The Python
+checks of the routes (`check_api.py`, `check_response.py`) follow the parts by their "Split out of" comment: green,
+19 classes beside the server where there were 15.
+
+**The tests.**
+- the whole suite on the VM with the split jar, 258 classes: 247 passed; the 11 not are the usual ones (9 end-to-end
+  tests that need a machine of their own, `ServerAddressesTest` section 7, and `InstallScriptVersionTest`, not tried
+  since the VM's panel ran this very jar); SNAPSHOT SAME; and the new `ServerPartsTest` green;
+- 8 faults planted in the four parts. Three were red at once: the audit line's "user=" written otherwise
+  (`Fail2banFilterTest`), the root part serving a forwarded request whose path is not its route, and the relay
+  sending no session (`SeparatedPanelTest`; the last one makes it wait to the suite's limit before it fails). Five
+  escaped every test, since the routes' filters stop them before the handler or nothing looked: a details with a line
+  break writing a second audit line, a page served without a session, a page served for a path that is no page
+  route, /fa serving any name, the PEM chain cut to its first certificate. `ServerPartsTest` is new for them: it calls
+  the handlers with the root channel's exchange, as the root part does, and reads a TLS handshake; the five are red
+  there, with the format of the audit line too;
+- the live browser tests with the split jar on the VM's panel: `page-names`, `headings`, `action-values`,
+  `webmail-sso`, `webmail-key`, `ssl-orders`, `fail2ban`, `session-idle`, all green; the sign-in test
+  (`login-browser-test.js`, its own server and MySQL): green, the secrets' files the same.
+
+**Found on the way, for the next PR:** `PanelTls.createSSLContextFromPEM` writes a block of debug lines with
+`System.out` at every start (the lengths of the certificate and the key, the certificate's first 50 characters,
+"Using TLSv1.3") and `printStackTrace` on a bad certificate: nothing secret, but not through the panel's logger.

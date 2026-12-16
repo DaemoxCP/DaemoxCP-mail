@@ -2766,3 +2766,14 @@ to their own classes, and 23 in the tests and tools. The check fails on samples 
 red with its file and line. Anywhere (it only reads files).
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.UnusedImportsTest
+
+**ServerPartsTest** — what the parts split out of SSLMailServer (CLASS-SPLIT.md, stage 4l) guard by themselves,
+behind the routes' filters, which no test of a whole request reaches: the audit line (a line break, a tab or a quote
+in any field never writes a second line, which Fail2ban would read as an event of its own: a forged LOGIN_FAILURE
+bans the address it names); a page without a session sent to /index, and with one a path that is no page route
+answered 404; the files of /fa and /vendor only from their closed list (a folder of the jar, "..", another folder:
+404); the panel's TLS from PEM presenting every certificate of the chain, made by openssl (a CA and a certificate it
+signs) and read from a handshake. The handlers are called with the root channel's exchange, as the root part calls
+them. Six faults planted in the parts, which every other test let through, are red here. Root on the VM.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.webserver.ServerPartsTest   (VM, as root)
