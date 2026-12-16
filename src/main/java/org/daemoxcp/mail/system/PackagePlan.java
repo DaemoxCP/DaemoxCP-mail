@@ -333,6 +333,11 @@ public final class PackagePlan {
         return Shell.runShell(Duration.ofSeconds(seconds), cmd).outputTrim();
     }
 
+    /** The same with values: the script is fixed text and reads them as "$1", "$2", "$@" (Shell.runShellWith). */
+    static String sh(String script, int seconds, String... values) {
+        return Shell.runShellWith(Duration.ofSeconds(seconds), script, values).outputTrim();
+    }
+
     /** pkg's database folder: we ask pkg for it instead of assuming it. */
     static String dbFolder() {
         String d = sh("pkg config PKG_DBDIR 2>/dev/null", 30);
@@ -378,13 +383,11 @@ public final class PackagePlan {
         for (String n : toUnlock) if (!isValidName(n)) return failed(I18n.tr("server.plan.badName", java.util.Map.of("n", String.valueOf(n))));
         for (String n : cmd.args()) if (!isValidName(n)) return failed(I18n.tr("server.plan.badName", java.util.Map.of("n", String.valueOf(n))));
         for (String n : cmd.forget()) if (!isValidName(n)) return failed(I18n.tr("server.plan.badName", java.util.Map.of("n", String.valueOf(n))));
-        String list = cmd.args().isEmpty() ? "" : " " + String.join(" ", cmd.args());
-        String prefix = "pkg";
         String copy = null;
         try {
             if (!toUnlock.isEmpty() || !cmd.forget().isEmpty()) {
                 String db = dbFolder();
-                long kb = number(sh("du -sk " + db + " 2>/dev/null | cut -f1", 120));
+                long kb = number(sh("du -sk \"$1\" 2>/dev/null | cut -f1", 120, db));
                 long free = number(sh("df -k /var/tmp 2>/dev/null | tail -1 | awk '{print $4}'", 30));
                 if (kb <= 0) return failed(I18n.tr("server.plan.cannotMeasure", java.util.Map.of("db", String.valueOf(db))));
                 if (free < kb * 2)
@@ -395,24 +398,32 @@ public final class PackagePlan {
                     copy = null;
                     return failed(I18n.tr("server.plan.mktempFailed", java.util.Map.of("d", String.valueOf(oddFolder))));
                 }
-                Shell.Result cp = Shell.runShell(Duration.ofSeconds(600), "cp -Rp " + db + "/. " + copy + "/ 2>&1");
+                Shell.Result cp = Shell.runShellWith(Duration.ofSeconds(600), "cp -Rp \"$1\"/. \"$2\"/ 2>&1", db, copy);
                 if (!cp.success()) return failed(I18n.tr("server.plan.copyFailed", java.util.Map.of("out", String.valueOf(cp.outputTrim()))));
-                prefix = "pkg -o PKG_DBDIR=" + copy;
                 for (String n : toUnlock) {
-                    Shell.Result u = Shell.runShell(Duration.ofSeconds(60), prefix + " unlock -y " + n + " 2>&1");
+                    Shell.Result u = Shell.runShellWith(Duration.ofSeconds(60),
+                            "pkg -o PKG_DBDIR=\"$1\" unlock -y \"$2\" 2>&1", copy, n);
                     if (!u.success()) return failed(I18n.tr("server.plan.unlockFailed", java.util.Map.of("n", String.valueOf(n), "out", String.valueOf(u.outputTrim()))));
                 }
                 String forgotten = forget(copy, cmd.forget());
                 if (forgotten != null) return failed(forgotten);
             }
-            Shell.Result r = Shell.runShell(Duration.ofSeconds(600), prefix + " " + cmd.verb() + " -n -U" + list + " 2>&1");
+            // On the copy of pkg's database when there is one, on pkg's own otherwise. The verb and the packages reach
+            // pkg as arguments of their own (SHELL-VALUES.md).
+            List<String> values = new java.util.ArrayList<>();
+            values.add(copy == null ? "" : copy);
+            values.add(cmd.verb());
+            values.addAll(cmd.args());
+            Shell.Result r = Shell.runShellWith(Duration.ofSeconds(600), "d=$1; v=$2; shift 2; "
+                    + "if [ -n \"$d\" ]; then pkg -o PKG_DBDIR=\"$d\" \"$v\" -n -U \"$@\"; "
+                    + "else pkg \"$v\" -n -U \"$@\"; fi 2>&1", values.toArray(String[]::new));
             JSONObject plan = readPlan(r.output());
             return plan.put("success", true).put("code", r.exitCode()).put("output", r.outputTrim())
                     .put("onBackup", copy != null)
                     .put("command", cmd.shown());
         } finally {
             // The copy always goes away. The path is the one created by mktemp and verified above.
-            if (copy != null) Shell.runShell(Duration.ofSeconds(300), "rm -rf " + copy);
+            if (copy != null) Shell.runShellWith(Duration.ofSeconds(300), "rm -rf \"$1\"", copy);
         }
     }
 
@@ -653,9 +664,9 @@ public final class PackagePlan {
                                 java.util.Map.of("newer", String.valueOf(newName), "twin", String.valueOf(twin)))));
                 continue;
             }
-            String installed = sh("pkg query %v " + twin + " 2>/dev/null", 20).trim();
+            String installed = sh("pkg query %v \"$1\" 2>/dev/null", 20, twin).trim();
             String catalog = "";
-            for (String line : sh("pkg rquery -U %v " + twin + " 2>/dev/null", 30).split("\n")) {
+            for (String line : sh("pkg rquery -U %v \"$1\" 2>/dev/null", 30, twin).split("\n")) {
                 String x = line.trim();
                 if (validVersion(x)) { catalog = x; break; }
             }

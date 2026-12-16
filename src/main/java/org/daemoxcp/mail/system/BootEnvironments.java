@@ -14,6 +14,17 @@ public final class BootEnvironments {
 
     private BootEnvironments() {}
 
+    /**
+     * A boot environment of exactly that name is in bectl's list. The names are compared here, whole: not by grep,
+     * which reads a name with a new line as two patterns, and a dot in a regular expression as any letter.
+     */
+    static boolean exists(String name) {
+        if (name == null || name.isEmpty()) return false;
+        for (String line : UpdateManager.sh("bectl list -H 2>/dev/null", 30).split("\n"))
+            if (line.split("\t", 2)[0].equals(name)) return true;
+        return false;
+    }
+
 
     /**
      * External tools the panel depends on, with the folder in which the port puts them.

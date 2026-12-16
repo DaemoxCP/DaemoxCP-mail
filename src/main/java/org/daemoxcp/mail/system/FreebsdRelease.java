@@ -191,11 +191,11 @@ public final class FreebsdRelease {
             // the panel COMES BACK UP is a prediction, and the only proof is having started it once
             // with "service daemoxcp_mail start". Saying "it will come back up on its own" because a file
             // exists is the same gap between "installed" and "works" that I keep getting wrong.
-            boolean rc = UpdateManager.ok("test -f " + PanelRcScript.PATH + " -o -f /etc/rc.d/" + UpdateManager.RC_NAME, 10);
-            String enabledBy = UpdateManager.sh("sysrc -n " + UpdateManager.RC_NAME + "_enable 2>/dev/null", 20).trim();
+            boolean rc = UpdateManager.ok("test -f \"$1\" -o -f /etc/rc.d/\"$2\"", 10, PanelRcScript.PATH, UpdateManager.RC_NAME);
+            String enabledBy = UpdateManager.sh("sysrc -n \"$1\"_enable 2>/dev/null", 20, UpdateManager.RC_NAME).trim();
             boolean enabled = "YES".equalsIgnoreCase(enabledBy) || "yes".equalsIgnoreCase(enabledBy)
                     || "true".equalsIgnoreCase(enabledBy) || "1".equals(enabledBy);
-            boolean tested = UpdateManager.ok("test -f " + PanelRcScript.PIDFILE, 10);
+            boolean tested = UpdateManager.ok("test -f \"$1\"", 10, PanelRcScript.PIDFILE);
             r.put("rcPanel", rc).put("rcEnabled", enabled).put("rcTested", tested);
             UpdateManager.addCheck(checks, "panel", I18n.tr("server.um.systemUpgradePreflight.19"),
                     (rc && enabled && tested) ? "ok" : "wait",
@@ -212,9 +212,9 @@ public final class FreebsdRelease {
             for (String[] cand : UpdateManager.SERVICES) {
                 String svc = null;
                 for (String c : cand)
-                    if (UpdateManager.ok("test -f /usr/local/etc/rc.d/" + c + " -o -f /etc/rc.d/" + c, 10)) { svc = c; break; }
+                    if (UpdateManager.ok("test -f /usr/local/etc/rc.d/\"$1\" -o -f /etc/rc.d/\"$1\"", 10, c)) { svc = c; break; }
                 if (svc == null) continue;
-                services.put(new JSONObject().put("name", svc).put("active", UpdateManager.ok("service " + svc + " status", 20)));
+                services.put(new JSONObject().put("name", svc).put("active", UpdateManager.ok("service \"$1\" status", 20, svc)));
             }
             r.put("services", services);
             UpdateManager.addCheck(checks, "services", I18n.tr("server.um.systemUpgradePreflight.24"), "ok",
@@ -283,19 +283,19 @@ public final class FreebsdRelease {
             String ts = UpdateManager.sh("date '+%Y%m%d-%H%M%S'", 15);
             if (!ts.matches("[0-9]{8}-[0-9]{6}")) throw new IllegalStateException("invalid date");
             String bk = "/var/db/daemoxcp-mail/system/" + ts;
-            if (!UpdateManager.ok("mkdir -p " + bk, 30)) throw new IllegalStateException("cannot create " + bk);
+            if (!UpdateManager.ok("mkdir -p \"$1\"", 30, bk)) throw new IllegalStateException("cannot create " + bk);
 
             job.advance(2, TOT);
             job.write("");
             job.write(I18n.tr("server.um.runSystemPreparation.2", java.util.Map.of("total", String.valueOf(TOT))));
-            if (!UpdateManager.ok("tar -cf " + bk + "/etc.tar -C /etc . 2>/dev/null", 600))
+            if (!UpdateManager.ok("tar -cf \"$1\"/etc.tar -C /etc . 2>/dev/null", 600, bk))
                 throw new IllegalStateException("copy of /etc failed");
-            long entries = UpdateManager.number(UpdateManager.sh("tar -tf " + bk + "/etc.tar 2>/dev/null | wc -l", 120));
+            long entries = UpdateManager.number(UpdateManager.sh("tar -tf \"$1\"/etc.tar 2>/dev/null | wc -l", 120, bk));
             if (entries < 50) throw new IllegalStateException("the copy of /etc has only " + entries
                     + " entries: not credible, I stop");
             job.write("    /etc -> " + bk + "/etc.tar " + I18n.tr("server.um.x.entries", java.util.Map.of("n", String.valueOf(entries))));
-            UpdateManager.sh("pkg query '%n %v' > " + bk + "/packages.txt 2>/dev/null", 120);
-            UpdateManager.sh("freebsd-version -kru > " + bk + "/version.txt 2>/dev/null", 30);
+            UpdateManager.sh("pkg query '%n %v' > \"$1\"/packages.txt 2>/dev/null", 120, bk);
+            UpdateManager.sh("freebsd-version -kru > \"$1\"/version.txt 2>/dev/null", 30, bk);
             StringBuilder el = new StringBuilder();
             JSONArray sv = pf.optJSONArray("services");
             for (int i = 0; sv != null && i < sv.length(); i++)
@@ -311,8 +311,8 @@ public final class FreebsdRelease {
             if (!pf.optBoolean("bootEnvironment", false)) {
                 job.write(I18n.tr("server.um.runSystemPreparation.5"));
                 job.write(I18n.tr("server.um.runSystemPreparation.6"));
-            } else if (UpdateManager.ok("bectl create " + beName, 300)) {
-                boolean c1 = UpdateManager.ok("bectl list -H 2>/dev/null | grep -q '^" + beName + "'", 30);
+            } else if (UpdateManager.ok("bectl create \"$1\"", 300, beName)) {
+                boolean c1 = BootEnvironments.exists(beName);
                 job.write("    " + (c1 ? I18n.tr("server.um.x.beCreatedOk", java.util.Map.of("be", String.valueOf(beName))) : I18n.tr("server.um.x.beCreatedMissing", java.util.Map.of("be", String.valueOf(beName)))));
                 if (!c1) throw new IllegalStateException("the boot environment does not appear to have been created: I stop");
                 job.write(I18n.tr("server.um.runSystemPreparation.8", java.util.Map.of("beName", String.valueOf(beName))));

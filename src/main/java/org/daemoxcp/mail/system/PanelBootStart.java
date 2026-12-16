@@ -35,11 +35,11 @@ public final class PanelBootStart {
     public static JSONObject autoStart() {
         JSONObject r = new JSONObject();
         try {
-            String path = UpdateManager.ok("test -f " + PanelRcScript.PATH, 10)
+            String path = UpdateManager.ok("test -f \"$1\"", 10, PanelRcScript.PATH)
                     ? PanelRcScript.PATH
-                    : (UpdateManager.ok("test -f /etc/rc.d/" + UpdateManager.RC_NAME, 10) ? "/etc/rc.d/" + UpdateManager.RC_NAME : null);
+                    : (UpdateManager.ok("test -f /etc/rc.d/\"$1\"", 10, UpdateManager.RC_NAME) ? "/etc/rc.d/" + UpdateManager.RC_NAME : null);
             boolean installed = path != null;
-            String enabledBy = UpdateManager.sh("sysrc -n " + UpdateManager.RC_NAME + "_enable 2>/dev/null", 20).trim();
+            String enabledBy = UpdateManager.sh("sysrc -n \"$1\"_enable 2>/dev/null", 20, UpdateManager.RC_NAME).trim();
             boolean enabled = "YES".equalsIgnoreCase(enabledBy) || "yes".equalsIgnoreCase(enabledBy)
                     || "true".equalsIgnoreCase(enabledBy) || "1".equals(enabledBy);
             r.put("success", true)
@@ -116,18 +116,18 @@ public final class PanelBootStart {
 
             // 1. The copy BEFORE everything: if it fails, nothing goes on.
             if (installed) {
-                UpdateManager.ok("cp -p " + path + " " + copy, 20);
-                if (!UpdateManager.ok("test -s " + copy, 10))
+                UpdateManager.ok("cp -p \"$1\" \"$2\"", 20, path, copy);
+                if (!UpdateManager.ok("test -s \"$1\"", 10, copy))
                     return r.put("success", false)
                             .put("error", I18n.tr("server.um.removePanelRcScript.2", java.util.Map.of("path", String.valueOf(path), "copy", String.valueOf(copy))));
                 r.put("copyDone", true);
             }
 
             // 2. The variable, only if it really exists.
-            if (variableExists) UpdateManager.ok("sysrc -x " + UpdateManager.RC_NAME + "_enable", 30);
+            if (variableExists) UpdateManager.ok("sysrc -x \"$1\"_enable", 30, UpdateManager.RC_NAME);
 
             // 3. Lo script.
-            if (installed) UpdateManager.ok("rm -f " + path, 20);
+            if (installed) UpdateManager.ok("rm -f \"$1\"", 20, path);
 
             // 4. The verdict: it is READ AGAIN, not inferred from the exit codes.
             JSONObject after = autoStart();
@@ -189,8 +189,8 @@ public final class PanelBootStart {
             String text = PanelRcScript.text(dir, binJava, jar, option.toString().trim());
             r.put("text", text);
 
-            boolean exists = UpdateManager.ok("test -f " + path, 10);
-            String enabled = UpdateManager.sh("sysrc -n " + UpdateManager.RC_NAME + "_enable 2>/dev/null", 20).trim();
+            boolean exists = UpdateManager.ok("test -f \"$1\"", 10, path);
+            String enabled = UpdateManager.sh("sysrc -n \"$1\"_enable 2>/dev/null", 20, UpdateManager.RC_NAME).trim();
             r.put("exists", exists).put("enabled", enabled);
             if (!run) return r.put("success", true).put("executed", false);
 
@@ -199,23 +199,23 @@ public final class PanelBootStart {
             String tmp = DataFolderRename.NEW + "/" + UpdateManager.RC_NAME + ".rc.test";
             UpdateManager.ok("mkdir -p /var/db/daemoxcp-mail", 20);
             Files.writeString(Paths.get(tmp), text);
-            String syntaxCheck = UpdateManager.sh("sh -n " + tmp + " 2>&1", 30).trim();
+            String syntaxCheck = UpdateManager.sh("sh -n \"$1\" 2>&1", 30, tmp).trim();
             if (!syntaxCheck.isEmpty()) {
-                UpdateManager.ok("rm -f " + tmp, 15);
+                UpdateManager.ok("rm -f \"$1\"", 15, tmp);
                 return r.put("success", false)
                         .put("error", I18n.tr("server.um.panelRcScript.3", java.util.Map.of("syntax", String.valueOf(syntaxCheck))));
             }
-            if (exists) UpdateManager.ok("cp -p " + path + " " + DataFolderRename.NEW + "/" + UpdateManager.RC_NAME + ".rc.previous", 20);
+            if (exists) UpdateManager.ok("cp -p \"$1\" \"$2\"/\"$3\".rc.previous", 20, path, DataFolderRename.NEW, UpdateManager.RC_NAME);
             Files.writeString(Paths.get(path), text);
-            UpdateManager.ok("chmod 755 " + path, 15);
-            UpdateManager.ok("rm -f " + tmp, 15);
-            boolean sysrc = UpdateManager.ok("sysrc " + UpdateManager.RC_NAME + "_enable=YES", 30);
+            UpdateManager.ok("chmod 755 \"$1\"", 15, path);
+            UpdateManager.ok("rm -f \"$1\"", 15, tmp);
+            boolean sysrc = UpdateManager.ok("sysrc \"$1\"_enable=YES", 30, UpdateManager.RC_NAME);
 
             // The test that matters: does rc.subr load it without errors?
-            String test = UpdateManager.sh("service " + UpdateManager.RC_NAME + " rcvar 2>&1", 30).trim();
+            String test = UpdateManager.sh("service \"$1\" rcvar 2>&1", 30, UpdateManager.RC_NAME).trim();
             boolean loaded = test.contains(UpdateManager.RC_NAME + "_enable");
             return r.put("success", true).put("executed", true)
-                    .put("enabledNow", sysrc ? UpdateManager.sh("sysrc -n " + UpdateManager.RC_NAME + "_enable 2>/dev/null", 20).trim() : "?")
+                    .put("enabledNow", sysrc ? UpdateManager.sh("sysrc -n \"$1\"_enable 2>/dev/null", 20, UpdateManager.RC_NAME).trim() : "?")
                     .put("loaded", loaded).put("rcvar", test)
                     .put("note", I18n.tr("server.um.panelRcScript.4"));
         } catch (Exception e) {

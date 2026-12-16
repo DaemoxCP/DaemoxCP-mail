@@ -835,25 +835,29 @@ public final class UpdateManager {
      * migration, not after.
      */
     static final String[][] DEFAULTS = {
-        {"MySQL", "8.4",
-         "pkg query %n | grep -E '^mysql[0-9]+-server$'",
-         "server.um.mysqlClientDiagnostics.1"},
-        {"PHP", "8.4",
-         "pkg query %n | grep -E '^php[0-9]+$'",
-         "server.um.mysqlClientDiagnostics.2"},
-        {"Python", "3.12",
-         "pkg query %n | grep -E '^py[0-9]+-' | sed 's/-.*//' | sort -u | tr '\n' ' '",
-         "server.um.mysqlClientDiagnostics.3"},
-        {"OpenSSL", "base",
-         "pkg query %n | grep -E '^openssl[0-9]*$' | tr '\n' ' '",
-         "server.um.mysqlClientDiagnostics.4"},
-        {"Perl", "5.42",
-         "pkg query %v perl5 2>/dev/null",
-         "server.um.mysqlClientDiagnostics.5"},
-        {"Java", "25",
-         "pkg query %n | grep -E '^openjdk[0-9]+$' | tr '\n' ' '",
-         "server.um.mysqlClientDiagnostics.6"},
+        {"MySQL", "8.4", "server.um.mysqlClientDiagnostics.1"},
+        {"PHP", "8.4", "server.um.mysqlClientDiagnostics.2"},
+        {"Python", "3.12", "server.um.mysqlClientDiagnostics.3"},
+        {"OpenSSL", "base", "server.um.mysqlClientDiagnostics.4"},
+        {"Perl", "5.42", "server.um.mysqlClientDiagnostics.5"},
+        {"Java", "25", "server.um.mysqlClientDiagnostics.6"},
     };
+
+    /**
+     * What is installed of a component of DEFAULTS, as pkg names it. Each script is written here whole, as fixed text:
+     * until 16/12/2026 it was the table's third column, which the check of SHELL-VALUES.md cannot tell from a value.
+     */
+    static String installedOf(String component) {
+        return switch (component) {
+            case "MySQL" -> sh("pkg query %n | grep -E '^mysql[0-9]+-server$'", 60);
+            case "PHP" -> sh("pkg query %n | grep -E '^php[0-9]+$'", 60);
+            case "Python" -> sh("pkg query %n | grep -E '^py[0-9]+-' | sed 's/-.*//' | sort -u | tr '\n' ' '", 60);
+            case "OpenSSL" -> sh("pkg query %n | grep -E '^openssl[0-9]*$' | tr '\n' ' '", 60);
+            case "Perl" -> sh("pkg query %v perl5 2>/dev/null", 60);
+            case "Java" -> sh("pkg query %n | grep -E '^openjdk[0-9]+$' | tr '\n' ' '", 60);
+            default -> "";
+        };
+    }
 
     /**
      * End of support of the FreeBSD releases, from the official security page.

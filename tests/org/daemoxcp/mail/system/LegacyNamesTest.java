@@ -93,10 +93,22 @@ public class LegacyNamesTest {
         check("  and without it, the last one with the old prefix",
                 (oldBe + "151-20261020-101010").equals(BootEnvironments.lastPanelBootEnvironment(
                         "default\tNR\t/\t2G\t2026-10-01 10:00\n" + oldBe + "151-20261020-101010\t-\t-\t1G\t2026-10-20 10:10\n")));
-        String cat = VersionJump.inventoryCat("/var/db/daemoxcp-mail/system/x", "services.txt");
-        check("the inventory is read with today's name and then with the old one: " + cat,
-                cat.startsWith("cat /var/db/daemoxcp-mail/system/x/services.txt 2>/dev/null || cat /var/db/daemoxcp-mail/system/x/")
-                        && cat.contains(LegacyNames.oldNamesOf("inventoryFiles", "services.txt").get(0)));
+        Path inventory = Files.createTempDirectory(Path.of("/var/tmp"), "inventory copy.");
+        try {
+            String oldName = LegacyNames.oldNamesOf("inventoryFiles", "services.txt").get(0);
+            Files.writeString(inventory.resolve(oldName), "nginx active\n");
+            String before = VersionJump.inventoryRead(inventory + "/", "services.txt");
+            Files.writeString(inventory.resolve("services.txt"), "postfix active\n");
+            String after = VersionJump.inventoryRead(inventory + "/", "services.txt");
+            check("the inventory is read with the old name when today's is missing, with today's when it is there",
+                    before.equals("nginx active\n") && after.equals("postfix active\n"));
+            check("  and with neither there is nothing",
+                    VersionJump.inventoryRead(inventory.toString(), "packages.txt").isEmpty());
+        } finally {
+            try (var walk = Files.walk(inventory)) {
+                walk.sorted(java.util.Comparator.reverseOrder()).forEach(f -> f.toFile().delete());
+            }
+        }
 
         // The signatures: whoever reads back recognises today's and the old ones, and the old lines
         // become exactly the ones the code writes today.

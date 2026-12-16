@@ -6,8 +6,11 @@
 # vanishes at the end. On the server it is not tested by playing with the real locks; here a fake
 # pkg answers only the commands PackagePlan uses and keeps the "locks" as files in $FAKE_DB/locked.
 #
-# To be run from the project root, AFTER building the jar and compiling the tests.
+# To be run from the project root, AFTER building the jar and compiling the tests. The suite runs it through
+# PkgSimulationScriptTest, which gives its own Java and class path as JAVA and CP.
 set -e
+JAVA="${JAVA:-java}"
+CP="${CP:-tests:target/daemoxcp-mail.jar}"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin" "$TMP/db/locked"
@@ -77,7 +80,7 @@ exit 1
 FAKE
 chmod +x "$TMP/bin/pkg"
 FAKE_DB="$TMP/db" PATH="$TMP/bin:$PATH" \
-    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PackagePlanTest simulation
+    "$JAVA" -cp "$CP" org.daemoxcp.mail.system.PackagePlanTest simulation
 
 # The family twin, two cases that need a different fake pkg. Every run starts again from a clean
 # state of the locks: the first unlocks mysql84-client in the COPY, not here, but the third
@@ -86,10 +89,10 @@ touch "$TMP/db/locked/mysql84-client"
 echo
 echo "--- the protected twin, but with a newer catalog ---"
 FAKE_DB="$TMP/db" PATH="$TMP/bin:$PATH" V_CAT="8.4.12" \
-    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PackagePlanTest family-new-catalog
+    "$JAVA" -cp "$CP" org.daemoxcp.mail.system.PackagePlanTest family-new-catalog
 
 echo
 echo "--- the twin installed but NOT protected: a real conflict ---"
 rm -f "$TMP/db/locked/mysql84-client"
 FAKE_DB="$TMP/db" PATH="$TMP/bin:$PATH" MYSQL97="always" \
-    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PackagePlanTest family-real-conflict
+    "$JAVA" -cp "$CP" org.daemoxcp.mail.system.PackagePlanTest family-real-conflict
