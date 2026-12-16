@@ -2,7 +2,6 @@ package org.daemoxcp.mail.webserver;
 
 import com.sun.net.httpserver.*;
 import java.io.*;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.logging.Level;
 import org.daemoxcp.mail.Main;
@@ -32,14 +31,19 @@ final class MailTrafficHandlers {
 
     // ============== STATS API ==============
 
-    // Stats cache, to avoid parsing maillog on every request (TTL 60s)
+    // The answer kept for 60 s: Rspamd's controller is asked at most once a minute
     private static volatile JSONObject CACHED_STATS = null;
     private static volatile long CACHED_STATS_AT = 0;
     private static final long STATS_CACHE_TTL_MS = 60_000;
 
+    /** The logs page's two counts ({@link #statsJson}): it only reads them, with GET. */
     void handleApiStats(HttpExchange exchange) throws IOException {
         if (!server.isAuthenticated(exchange)) {
             server.sendJsonError(exchange, 401, I18n.tr("server.unauthorized"));
+            return;
+        }
+        if (!"GET".equals(exchange.getRequestMethod())) {
+            server.sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed"));
             return;
         }
 
@@ -50,51 +54,15 @@ final class MailTrafficHandlers {
             return;
         }
 
-        JSONObject response = new JSONObject();
-
+        JSONObject response;
         try {
-            // Get stats from Rspamd (accurate spam counting)
-            RspamdManager.RspamdStats rspamdStats = null;
-            if (server.rspamdManager != null) {
-                rspamdStats = server.rspamdManager.getStatistics();
-            }
-
-            // Get active users count from database
-            int activeMailboxes = Main.mailDatabase.getMailboxCount();
-
-            response.put("success", true);
-            response.put("generated_at", java.time.LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-            response.put("period", "total");
-
-            // SMTP stats -- only basic counts from Rspamd (no log parsing)
-            JSONObject smtp = new JSONObject();
-            smtp.put("rejected", rspamdStats != null ? rspamdStats.spamCount : 0);
-            smtp.put("source", "rspamd");
-            response.put("smtp", smtp);
-
-            // IMAP stats
-            JSONObject imap = new JSONObject();
-            imap.put("logins", 0);
-            imap.put("active_users", activeMailboxes);
-            imap.put("auth_failures", 0);
-            response.put("imap", imap);
-
-            // Security stats from Rspamd
-            JSONObject security = new JSONObject();
-            if (rspamdStats != null) {
-                security.put("spam_detected", rspamdStats.spamCount);
-                security.put("viruses_found", 0);
-                security.put("spam_percentage", Math.round(rspamdStats.spamPercent * 100) / 100.0);
-            } else {
-                security.put("spam_detected", 0);
-                security.put("viruses_found", 0);
-                security.put("spam_percentage", 0);
-            }
-            response.put("security", security);
-
+            RspamdManager.RspamdStats rspamdStats =
+                    server.rspamdManager != null ? server.rspamdManager.getStatistics() : null;
+            Integer mailboxes =
+                    Main.mysqlAvailable && Main.mailDatabase != null ? Main.mailDatabase.getMailboxCount() : null;
+            response = statsJson(rspamdStats, mailboxes);
         } catch (Exception e) {
-            response.put("success", false);
-            response.put("error", ErrorText.forPage("handleApiStats", e));
+            response = new JSONObject().put("success", false).put("error", ErrorText.forPage("handleApiStats", e));
         }
 
         // Cache updated
@@ -102,6 +70,20 @@ final class MailTrafficHandlers {
         CACHED_STATS_AT = System.currentTimeMillis();
 
         server.sendJsonResponse(exchange, response);
+    }
+
+    /**
+     * The logs page's two counts: the spam Rspamd found (its messages with a spam action since its statistics began,
+     * rejected or delivered to Junk) and the active mailboxes. null where it was not read, Rspamd's controller or the
+     * database silent: the page shows "-", never a 0 in its place. Until 16/12/2026 a silent one gave 0, the page
+     * said "spam blocked", and the answer carried counts nobody made (IMAP logins, failed sign-ins, viruses found:
+     * always 0, and the spam again as "SMTP rejected").
+     */
+    static JSONObject statsJson(RspamdManager.RspamdStats rspamd, Integer mailboxes) {
+        return new JSONObject()
+                .put("success", true)
+                .put("spam_found", rspamd != null ? (Object) rspamd.spamCount : JSONObject.NULL)
+                .put("active_mailboxes", mailboxes != null ? (Object) mailboxes : JSONObject.NULL);
     }
 
     // ============== MAIL QUEUE API ==============

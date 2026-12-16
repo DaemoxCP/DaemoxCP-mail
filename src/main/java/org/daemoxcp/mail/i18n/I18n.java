@@ -284,6 +284,10 @@ public final class I18n {
             return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
+        // A count the panel read, or "-" when it did not read it (null, missing): never a 0 in its place.
+        function shownCount(value) {
+            return typeof value === 'number' ? String(value) : '-';
+        }
         function tn(key, count, params) {
             var values = Object.assign({ n: count }, params || {});
             var category = count === 1 ? 'one' : 'other';

@@ -41,7 +41,7 @@ final class RootGate {
      * without a session.
      */
     static final Map<String, Set<String>> METHODS = Map.ofEntries(
-            Map.entry("/api/status", GET_POST), Map.entry("/api/stats", GET_POST), Map.entry("/api/versions", GET),
+            Map.entry("/api/status", GET_POST), Map.entry("/api/stats", GET), Map.entry("/api/versions", GET),
             Map.entry("/api/aliases", Set.of("GET", "POST", "PUT", "DELETE")), Map.entry("/api/webmail/open", GET_POST),
             Map.entry("/api/autoresponder", GET_POST), Map.entry("/api/sieve", GET_POST), Map.entry("/api/forwarding", GET_POST),
             Map.entry("/api/queue", GET_POST), Map.entry("/api/ratelimits", GET_POST), Map.entry("/api/dns", GET_POST),

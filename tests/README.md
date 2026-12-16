@@ -2296,6 +2296,21 @@ Statistics: the warning that the sending and receiving counts are not collected,
 looked for them under "stats": always "-"), the period sent as days, numbers and dates in the page's
 language; no sideways scrolling on the phone.
 
+**counts-browser-test.js** — the counts of the home page (domains, mailboxes, aliases, from `/api/status`) and
+of the logs page (spam found, active mailboxes, from `/api/stats`) in Chromium, on the generated pages with a
+simulated server: a count the server read is shown as it is, 0 included; one it did not read (null, or missing when
+MySQL is down) is shown as "-", never as 0 (until 16/12/2026 the pages wrote 0 for both); the logs page asks
+`/api/stats` with GET, its only method; the labels say what is counted, read from both language files by key.
+
+**MailTrafficStatsTest** — `/api/stats`' answer (`MailTrafficHandlers.statsJson`): the spam Rspamd found and the
+active mailboxes, null where Rspamd's controller or the database was silent, a real 0 kept, and nothing else (until
+16/12/2026 it carried IMAP logins, failed sign-ins and viruses found nobody counted, always 0). And `MailDatabase`'s
+counts with credentials MySQL refuses, and on an SQL error with the connection there (the test MySQL's `domains`
+table moved aside for a moment and put back): null, no exception (until then 0 on an SQL error, and a
+NullPointerException with no connection at all). On the VM (it asks the VM's MySQL and the test MySQL).
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.webserver.MailTrafficStatsTest
+
 **RolesTest** — roles and named permissions on the real server, over HTTPS, with the test MySQL.
 Before, only administrators and the vault belonged to the superadmin, and a Reader could change
 everything else. It checks every role's permissions, the routes table (each one declares its

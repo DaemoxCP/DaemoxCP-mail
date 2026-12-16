@@ -124,7 +124,7 @@ const API = {
                           { code: 'fr', name: 'Francia', flag: '🇫🇷', common: true }, { code: 'us', name: 'Stati Uniti', flag: '🇺🇸', common: true }],
         preset_groups: [{ id: 'italy', label: 'Solo Italia', icon: '🇮🇹', codes: ['it'], description: 'Solo IP italiani' },
                         { id: 'g7', label: 'G7', icon: '🌐', codes: ['it', 'fr', 'de', 'us'], description: 'Italia, Francia, Germania' }] },
-    'GET /api/stats': { success: true, security: { spam_detected: 12 }, imap: { active_users: 3 } },
+    'GET /api/stats': { success: true, spam_found: 12, active_mailboxes: 3 },
     'GET /api/logs': { logs: [{ id: 'maillog', description: 'Mail log', exists: true }],
         entries: [{ timestamp: 'Oct 10 10:00:00', process: 'postfix/smtpd', level: 'INFO', message: 'connect from mail.example.org' }] },
     'POST /api/logs': { results: [] },

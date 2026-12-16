@@ -4,13 +4,13 @@
             <div class="col-md-6">
                 <div class="card stat-card"><div class="card-body text-center">
                     <div class="stat-number" id="statSpam">-</div>
-                    <div>{{t:lg.spamBlocked}}</div>
+                    <div>{{t:lg.spamFound}}</div>
                 </div></div>
             </div>
             <div class="col-md-6">
                 <div class="card stat-card"><div class="card-body text-center">
-                    <div class="stat-number" id="statUsers">-</div>
-                    <div>{{t:lg.activeUsers}}</div>
+                    <div class="stat-number" id="statMailboxes">-</div>
+                    <div>{{t:lg.activeMailboxes}}</div>
                 </div></div>
             </div>
         </div>
@@ -110,8 +110,8 @@
         // Load stats
         fetch('/api/stats').then(r => r.json()).then(data => {
             if (data.success) {
-                document.getElementById('statSpam').textContent = data.security.spam_detected;
-                document.getElementById('statUsers').textContent = data.imap.active_users;
+                document.getElementById('statSpam').textContent = shownCount(data.spam_found);
+                document.getElementById('statMailboxes').textContent = shownCount(data.active_mailboxes);
             }
         });
 
