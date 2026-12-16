@@ -99,7 +99,7 @@ final class ReportWarnings {
         JSONObject r = new JSONObject();
         if (PeriodicReport.acme == null) return r.put("problem", I18n.tr("server.rp.c.acmeMissing"));
         try {
-            org.daemoxcp.mail.security.AcmeManager.CertificateInfo i = PeriodicReport.acme.getCertificateInfo();
+            org.daemoxcp.mail.security.AcmeManager.CertificateInfo i = PeriodicReport.acme.inPlace.getCertificateInfo();
             if (i == null || !i.installed) return r.put("problem", I18n.tr("server.rp.c.noCert"));
             String lang = I18n.current();
             return r.put("name", i.commonName == null ? "-" : i.commonName)
@@ -188,7 +188,7 @@ final class ReportWarnings {
     static JSONObject certificateWarning() {
         if (PeriodicReport.acme == null) return null;
         try {
-            org.daemoxcp.mail.security.AcmeManager.CertificateInfo i = PeriodicReport.acme.getCertificateInfo();
+            org.daemoxcp.mail.security.AcmeManager.CertificateInfo i = PeriodicReport.acme.inPlace.getCertificateInfo();
             if (i == null || !i.installed)
                 return new JSONObject().put("urgency", 2)
                         .put("title", I18n.tr("mail.report.title.certMissing"))

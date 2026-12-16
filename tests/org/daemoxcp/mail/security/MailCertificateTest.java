@@ -235,7 +235,7 @@ public class MailCertificateTest {
     }
 
     static String serial(Path pem) {
-        return String.valueOf(AcmeManager.serialOf(pem));
+        return String.valueOf(AcmeInstalled.serialOf(pem));
     }
 
     /** Every file of the folder with its content and attributes. */

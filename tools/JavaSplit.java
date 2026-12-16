@@ -1316,7 +1316,10 @@ public class JavaSplit {
             if (e.end() < e.start()) throw new IllegalStateException("an edit that ends before it starts: " + e);
             if (e.start() >= from && e.end() <= to) inside.add(e);
         }
-        inside.sort(Comparator.comparingInt(Edit::start).reversed());
+        // At the same place the longer edit first: an empty one there then goes in front of it, and is not refused as an
+        // overlap (stage 4k: a method with no modifiers has an empty range for them where its return type starts, and
+        // the check takes "AcmeManager." away from the same place, in "AcmeManager.CertificateResult daily()")
+        inside.sort(Comparator.comparingInt(Edit::start).thenComparingInt(Edit::end).reversed());
         StringBuilder b = new StringBuilder(text.substring(from, to));
         int last = Integer.MAX_VALUE;
         Edit previous = null;

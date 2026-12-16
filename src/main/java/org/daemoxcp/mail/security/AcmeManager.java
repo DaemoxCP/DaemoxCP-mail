@@ -17,7 +17,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -45,37 +44,31 @@ import java.util.logging.Logger;
  *     services checked, reloaded and looked at live; any refusal puts the previous certificate back (MailCertificate).</li>
  * </ol>
  * acme.sh's whole output goes to the panel's ACME log (root's alone); the page gets the panel's own lines.
+ *
+ * <p>Here the orders themselves (the package, the account, the challenges, the install) and what they share; made
+ * with this class and held by it (CLASS-SPLIT.md, stage 4k): the certificate in place ({@link AcmeInstalled}, in
+ * {@code inPlace}), the automatic renewal ({@link AcmeRenewal}, in {@code renewal}), the Cloudflare accounts an order
+ * uses ({@link AcmeCloudflare}, in {@code cloudflare}) and the order with records written by hand
+ * ({@link AcmeManualOrder}, in {@code manual}).
  */
 public class AcmeManager {
 
-    private static final Logger LOGGER = Logger.getLogger(AcmeManager.class.getName());
+    static final Logger LOGGER = Logger.getLogger(AcmeManager.class.getName());
 
     // Renewal threshold (days before expiry to renew): default; can be overridden by a DB setting
-    private static final int RENEWAL_THRESHOLD_DAYS_DEFAULT = 30;
+    static final int RENEWAL_THRESHOLD_DAYS_DEFAULT = 30;
 
     // DB settings keys
     public static final String SETTING_AUTO_RENEW_ENABLED   = "acme_auto_renewal_enabled";
-    public static final String SETTING_AUTO_RENEW_THRESHOLD = "acme_renewal_threshold_days";
-    public static final String SETTING_AUTO_RENEW_LAST_CHECK    = "acme_auto_renewal_last_check";
-    public static final String SETTING_AUTO_RENEW_LAST_RESULT   = "acme_auto_renewal_last_result";
-    public static final String SETTING_AUTO_RENEW_LAST_RENEWAL  = "acme_auto_renewal_last_renewal";
-    /** When the last automatic renewal failed (ISO 8601, UTC): the next automatic try waits {@link #AFTER_FAILURE}. */
+    /** When the last automatic renewal failed (ISO 8601, UTC): the next automatic try waits {@link AcmeRenewal#AFTER_FAILURE}. */
     static final String SETTING_AUTO_RENEW_LAST_FAILURE  = "acme_auto_renewal_last_failure";
-    /**
-     * After an automatic renewal that failed, the next automatic one waits this long: a panel restarted many times
-     * would otherwise ask Let's Encrypt again at every start, and its limits (failed validations per hour) would refuse
-     * the next real order too. A check from the page tries at once.
-     */
-    static final Duration AFTER_FAILURE = Duration.ofHours(20);
-    // Cloudflare account chosen for the certificate of the MAIL SERVER (Mail Hostname),
-    // whose base domain may not be among the managed mail domains.
-    public static final String SETTING_CF_ACCOUNT_ID            = "acme_cf_account_id";
     /** How the certificate was last validated: "http", "dns-manual" or "cloudflare". What a renewal does again. */
     public static final String SETTING_CHALLENGE = "acme_challenge";
     static final String SETTING_EMAIL = "acme_email";
     /** The manual DNS order waiting for the administrator's records: its host, its records, when. */
-    static final String SETTING_MANUAL_HOST = "dns_challenge_hostname", SETTING_MANUAL_RECORDS = "dns_challenge_records",
-            SETTING_MANUAL_TIME = "dns_challenge_time";
+    static final String SETTING_MANUAL_HOST = "dns_challenge_hostname";
+    static final String SETTING_MANUAL_RECORDS = "dns_challenge_records";
+    static final String SETTING_MANUAL_TIME = "dns_challenge_time";
 
     /** The panel's ACME log: acme.sh's whole output of each order, root's alone, the last {@link #KEPT_LOGS} kept. */
     static Path logs = Path.of("/var/db/" + org.daemoxcp.mail.system.Product.SLUG + "/acme-logs");
@@ -84,44 +77,21 @@ public class AcmeManager {
     static Duration manualWait = Duration.ofSeconds(20);
 
     /** One order at a time: the automatic renewal and a button never run together. */
-    private static final ReentrantLock ORDERS = new ReentrantLock();
+    static final ReentrantLock ORDERS = new ReentrantLock();
+    // The groups split out of this class (CLASS-SPLIT.md, stage 4k), each made with it
+    public final AcmeInstalled inPlace = new AcmeInstalled(this);
+    public final AcmeRenewal renewal = new AcmeRenewal(this);
+    public final AcmeCloudflare cloudflare = new AcmeCloudflare(this);
+    public final AcmeManualOrder manual = new AcmeManualOrder(this);
 
-    public boolean isAutoRenewalEnabled() {
-        String v = setting(SETTING_AUTO_RENEW_ENABLED, "1");
-        return "1".equals(v) || "true".equalsIgnoreCase(v);
-    }
-
-    public int getRenewalThresholdDays() {
-        try { return Integer.parseInt(setting(SETTING_AUTO_RENEW_THRESHOLD, String.valueOf(RENEWAL_THRESHOLD_DAYS_DEFAULT))); }
-        catch (Exception e) { return RENEWAL_THRESHOLD_DAYS_DEFAULT; }
-    }
-
-    public void setAutoRenewalEnabled(boolean enabled) {
-        settings.set(SETTING_AUTO_RENEW_ENABLED, enabled ? "1" : "0");
-    }
-
-    public void setRenewalThresholdDays(int days) {
-        settings.set(SETTING_AUTO_RENEW_THRESHOLD, String.valueOf(Math.max(1, Math.min(89, days))));
-    }
-
-    public String getLastCheckTime()    { return setting(SETTING_AUTO_RENEW_LAST_CHECK, ""); }
-    public String getLastCheckResult()  { return setting(SETTING_AUTO_RENEW_LAST_RESULT, ""); }
-    public String getLastRenewalTime()  { return setting(SETTING_AUTO_RENEW_LAST_RENEWAL, ""); }
-
-    /** A setting (the database on the server, a map in the tests), {@code def} when it is missing or empty. */
-    private String setting(String key, String def) {
-        String v = settings == null ? null : settings.get(key);
-        return v == null || v.isEmpty() ? def : v;
-    }
-
-    private final MailDatabase database;
+    final MailDatabase database;
     private final ScheduledExecutorService scheduler;
-    private final CloudflareManager cf;
-    private final AcmeDns.Settings settings;
+    final CloudflareManager cf;
+    final AcmeDns.Settings settings;
     /** The services' checks, reloads and live look; the tests put their own. */
-    Function<StringBuilder, List<String>> reload = this::reloadAndVerify;
+    Function<StringBuilder, List<String>> reload = inPlace::reloadAndVerify;
     /** The Cloudflare accounts, the preferred first; the tests give their own. */
-    java.util.function.Supplier<List<MailDatabase.CloudflareAccount>> accounts = this::accountsInOrder;
+    java.util.function.Supplier<List<MailDatabase.CloudflareAccount>> accounts = cloudflare::accountsInOrder;
     /** Whether a restart of the server is scheduled; the tests give their own. */
     java.util.function.Supplier<org.daemoxcp.mail.system.RestartLock.State> restart = org.daemoxcp.mail.system.RestartLock::current;
     /** Now, for the wait after a failed automatic renewal; the tests give their own. */
@@ -161,10 +131,10 @@ public class AcmeManager {
             // The settings of the manual order of earlier versions, whose record name a shell command once read.
             for (String k : List.of("dns_challenge_domain", "dns_challenge_value")) settingOrEmpty(k, true);
             // The records an order stopped half-way left at Cloudflare.
-            removeLeftovers();
+            cloudflare.removeLeftovers();
             try {
                 LOGGER.info("[ACME] Checking certificate status at startup...");
-                checkAndRenewCertificates();
+                renewal.checkAndRenewCertificates();
             } catch (Exception e) {
                 LOGGER.warning("[ACME] Startup check failed: " + e.getMessage());
             }
@@ -172,23 +142,13 @@ public class AcmeManager {
         scheduler.scheduleAtFixedRate(() -> {
             try {
                 LOGGER.info("[ACME] Daily certificate check...");
-                daily();
+                renewal.daily();
             } catch (Throwable e) {
                 // What leaves a periodic task stops all its later runs, without a word (ScheduledExecutorService): an Error too
                 LOGGER.warning("[ACME] Auto-renewal check failed: " + e);
             }
         }, 24, 24, TimeUnit.HOURS);
         LOGGER.info("[ACME] Auto-renewal scheduler started (checks at startup + daily)");
-    }
-
-    /**
-     * The daily round: acme.sh's log rotation as acme.sh is now (removed or put back by hand), not while a restart is
-     * scheduled or whether one is cannot be read; then the renewal check, which waits for the restart by itself.
-     */
-    CertificateResult daily() {
-        org.daemoxcp.mail.system.RestartLock.State r = restart.get();
-        if (r.known() && !r.scheduled()) AcmeLog.ensureQuietly();
-        return checkAndRenewCertificates(false);
     }
 
     /**
@@ -242,7 +202,7 @@ public class AcmeManager {
         try {
             org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(Duration.ofMinutes(10),
                     "pkg", "install", "-y", AcmeUser.PACKAGE);
-            out.append(r.success() ? "the package is installed\n" : "pkg install did not succeed: " + lastLine(r.outputTrim()) + "\n");
+            out.append(r.success() ? "the package is installed\n" : "pkg install did not succeed: " + AcmeInstalled.lastLine(r.outputTrim()) + "\n");
             AcmeUser.ensureAtBoot();
             if (!isAcmeInstalled()) return new InstallResult(false, I18n.tr("server.acme.installFailed"), out.toString());
             AcmeLog.ensureQuietly();
@@ -277,7 +237,7 @@ public class AcmeManager {
             names.add("autoconfig." + domain);
             names.add("mta-sts." + domain);
         }
-        List<String> installed = installedCertificateNames();
+        List<String> installed = inPlace.installedCertificateNames();
         if (PemTls.covers(installed, h)) for (String n : installed) if (AcmeSh.name(n)) names.add(n.toLowerCase(Locale.ROOT));
         return new ArrayList<>(names);
     }
@@ -286,7 +246,7 @@ public class AcmeManager {
     List<String> renewalNames(String host) {
         LinkedHashSet<String> names = new LinkedHashSet<>();
         names.add(host.toLowerCase(Locale.ROOT));
-        List<String> installed = installedCertificateNames();
+        List<String> installed = inPlace.installedCertificateNames();
         if (PemTls.covers(installed, host)) for (String n : installed) if (AcmeSh.name(n)) names.add(n.toLowerCase(Locale.ROOT));
         return new ArrayList<>(names);
     }
@@ -304,7 +264,7 @@ public class AcmeManager {
 
     /**
      * An order with its challenge, then the install. Returns the outcome with the panel's own lines; acme.sh's output
-     * goes to the ACME log. Manual DNS stops after the first step (the records to write): see {@link #generateDnsChallenge}.
+     * goes to the ACME log. Manual DNS stops after the first step (the records to write): see {@link AcmeManualOrder#generateDnsChallenge}.
      */
     CertificateResult order(List<String> names, Method method, String what) {
         if (!ORDERS.tryLock()) return new CertificateResult(false, I18n.tr("server.acme.busy"), null);
@@ -318,7 +278,7 @@ public class AcmeManager {
             Map<Integer, String> tokens = Map.of();
             if (method == Method.CLOUDFLARE) {
                 List<MailDatabase.CloudflareAccount> all = accounts.get();
-                tokens = tokens(all);
+                tokens = AcmeCloudflare.tokens(all);
                 AcmeDns.Step<Map<String, AcmeDns.Zone>> z = AcmeDns.zones(cf, all, names);
                 if (!z.ok()) return new CertificateResult(false, z.problem(), null);
                 zones = z.value();
@@ -431,7 +391,7 @@ public class AcmeManager {
      * The certificate acme.sh got, read as acme, checked against root's key and the names, installed. The key and its
      * request go once it is installed; a refused install keeps them, for {@link #deployCertificate} after a fix.
      */
-    private CertificateResult installIssued(String host, List<String> names, Method method, StringBuilder out) {
+    CertificateResult installIssued(String host, List<String> names, Method method, StringBuilder out) {
         String chain = AcmeSh.chain(host);
         String key = AcmeKeys.readKey(host);
         if (chain == null || key == null) {
@@ -451,7 +411,7 @@ public class AcmeManager {
         if (!o.ok()) return new CertificateResult(false, o.problem(), out.toString());
         AcmeKeys.forget(host);
         AcmeSh.removeOwnKey(host);
-        saveCertificateInfo(host, method);
+        inPlace.saveCertificateInfo(host, method);
         return new CertificateResult(true, I18n.tr("server.acme.issuedWithNames", Map.of("n", String.valueOf(names.size()))), out.toString());
     }
 
@@ -462,7 +422,7 @@ public class AcmeManager {
     }
 
     /** Null when an order can start; otherwise why not. */
-    private String notReady() {
+    String notReady() {
         if (AcmeSh.notMovedYet()) return I18n.tr("server.acme.notMovedYet");
         if (!AcmeSh.installed()) return I18n.tr("server.acme.notInstalled");
         return null;
@@ -492,7 +452,7 @@ public class AcmeManager {
             if (!o.ok()) return new DeployResult(false, o.problem(), o.output());
             AcmeKeys.forget(hostname);
             AcmeSh.removeOwnKey(hostname);
-            saveCertificateInfo(hostname, null);
+            inPlace.saveCertificateInfo(hostname, null);
             return new DeployResult(true, I18n.tr("server.acme.deployed"), o.output());
         } finally {
             ORDERS.unlock();
@@ -564,189 +524,8 @@ public class AcmeManager {
         return order(new ArrayList<>(names), Method.CLOUDFLARE, "issue-cloudflare");
     }
 
-    /** The Cloudflare account linked to a domain, to know whether it shares the one of the certificate. */
-    public MailDatabase.CloudflareAccount accountOf(int domainId) {
-        try {
-            return database.cloudflareStore.getCloudflareAccountForDomain(domainId);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /** The account used for the hostname's certificate. */
-    public MailDatabase.CloudflareAccount certificateAccount(String mailHostname) {
-        return cloudflareAccountForHostname(mailHostname);
-    }
-
-    /**
-     * Works out the Cloudflare account preferred for the mail server's certificate: the one chosen on the Cloudflare
-     * page ({@link #SETTING_CF_ACCOUNT_ID}), or the one of the mail domain the hostname is under.
-     */
-    private MailDatabase.CloudflareAccount cloudflareAccountForHostname(String hostname) {
-        if (database == null || hostname == null) return null;
-        try {
-            String idStr = database.getSetting(SETTING_CF_ACCOUNT_ID, "");
-            if (idStr != null && !idStr.isBlank()) {
-                int id = Integer.parseInt(idStr.trim());
-                if (id > 0) {
-                    MailDatabase.CloudflareAccount a = database.cloudflareStore.getCloudflareAccount(id);
-                    if (a != null) return a;
-                }
-            }
-            String domain = hostname.replaceFirst("^[^.]+\\.", "");
-            MailDatabase.Domain d = database.domainStore.getDomainByName(domain);
-            if (d == null) d = database.domainStore.getDomainByName(hostname);
-            if (d == null) return null;
-            return database.cloudflareStore.getCloudflareAccountForDomain(d.id);
-        } catch (Exception e) {
-            LOGGER.warning("[ACME] Cloudflare account lookup failed: " + e.getMessage());
-            return null;
-        }
-    }
-
-    /** Every account with a token, the one preferred for the certificate first. */
-    private List<MailDatabase.CloudflareAccount> accountsInOrder() {
-        List<MailDatabase.CloudflareAccount> out = new ArrayList<>();
-        if (database == null) return out;
-        try {
-            String host = database.getSetting("ssl_hostname", "");
-            MailDatabase.CloudflareAccount preferred = cloudflareAccountForHostname(AcmeSh.name(host) ? host : "");
-            if (preferred != null && preferred.apiToken != null && !preferred.apiToken.isBlank()) out.add(preferred);
-            for (MailDatabase.CloudflareAccount a : database.cloudflareStore.listCloudflareAccounts())
-                if (a.apiToken != null && !a.apiToken.isBlank() && (preferred == null || a.id != preferred.id)) out.add(a);
-        } catch (Exception e) {
-            LOGGER.warning("[ACME] the Cloudflare accounts not read: " + e.getMessage());
-        }
-        return out;
-    }
-
-    private static Map<Integer, String> tokens(List<MailDatabase.CloudflareAccount> all) {
-        Map<Integer, String> m = new LinkedHashMap<>();
-        for (MailDatabase.CloudflareAccount a : all) if (a.apiToken != null && !a.apiToken.isBlank()) m.put(a.id, a.apiToken);
-        return m;
-    }
-
-    /** What an order stopped half-way left at Cloudflare: removed. At every start. */
-    void removeLeftovers() {
-        if (settings == null) return;
-        try {
-            AcmeDns.removeLeftovers(cf, settings, tokens(accounts.get()));
-        } catch (RuntimeException e) {
-            LOGGER.warning("[ACME] the records left by an earlier order not removed: " + e.getMessage());
-        }
-    }
-
-    /** Id of the Cloudflare account chosen for the mail server's certificate (0 = none). */
-    public int getMailCertCloudflareAccountId() {
-        try {
-            String v = database.getSetting(SETTING_CF_ACCOUNT_ID, "");
-            return (v == null || v.isBlank()) ? 0 : Integer.parseInt(v.trim());
-        } catch (Exception e) { return 0; }
-    }
-
-    /** Sets (or clears with 0) the Cloudflare account used for the mail server's certificate. */
-    public void setMailCertCloudflareAccountId(int accountId) {
-        database.setSetting(SETTING_CF_ACCOUNT_ID, accountId > 0 ? String.valueOf(accountId) : "");
-    }
-
-    // ===================== manual DNS =====================
-
-    /** Step 1 of an order with records written by hand. */
-    public DnsChallengeResult generateDnsChallenge(String hostname) {
-        return generateDnsChallenge(hostname, false);
-    }
-
-    /**
-     * Step 1 of an order with records written by hand: the records the administrator must write. "CERT_EXISTS" when a
-     * certificate is already waiting to be installed for the host (its install was refused): the page offers to
-     * install it, or {@code forceRegenerate} starts a new order.
-     */
-    public DnsChallengeResult generateDnsChallenge(String hostname, boolean forceRegenerate) {
-        if (!AcmeSh.name(hostname)) return new DnsChallengeResult(false, I18n.tr("server.acme.badHostname"), List.of());
-        if (!forceRegenerate && pending(hostname)) return new DnsChallengeResult(false, "CERT_EXISTS", List.of());
-        CertificateResult r = order(namesFor(hostname), Method.MANUAL, "issue-dns-manual");
-        // With no records, every name was still validated: the certificate was issued and installed at once.
-        return new DnsChallengeResult(r.success, r.message, r.records);
-    }
-
-    /**
-     * Step 2: every name server of each record's zone (found through the system's resolver) answers with its value,
-     * then the order is finished and the certificate installed.
-     */
-    public CertificateResult verifyDnsAndIssue(String hostname) {
-        if (!AcmeSh.name(hostname)) return new CertificateResult(false, I18n.tr("server.acme.badHostname"), null);
-        if (!ORDERS.tryLock()) return new CertificateResult(false, I18n.tr("server.acme.busy"), null);
-        StringBuilder out = new StringBuilder(), raw = new StringBuilder();
-        try {
-            String not = notReady();
-            if (not != null) return new CertificateResult(false, not, null);
-            String host = hostname.toLowerCase(Locale.ROOT);
-            List<AcmeOrder.Txt> records = manualPending(host);
-            if (records.isEmpty() || AcmeKeys.readKey(host) == null) return new CertificateResult(false, I18n.tr("server.acme.noChallenge"), null);
-            List<AcmeDns.Placed> looked = new ArrayList<>();
-            for (AcmeOrder.Txt t : records) {
-                String name = t.name().substring(AcmeOrder.PREFIX.length());
-                looked.add(new AcmeDns.Placed(0, name, name, t.name(), t.value(), ""));
-            }
-            AcmeDns.Step<Map<String, List<String>>> servers = AcmeDns.resolvedServers(looked);
-            if (!servers.ok()) return new CertificateResult(false, servers.problem(), null);
-            Duration keep = AcmeDns.waitFor;
-            String unseen;
-            try {
-                AcmeDns.waitFor = manualWait;
-                unseen = AcmeDns.visible(looked, servers.value());
-            } finally {
-                AcmeDns.waitFor = keep;
-            }
-            if (unseen != null) return new CertificateResult(false, I18n.tr("server.acme.txtWrongNs", Map.of("why", unseen)), null);
-            out.append("every name server shows the records\n");
-            AcmeSh.Run fin = AcmeSh.finish(host);
-            raw.append(fin.output());
-            if (!fin.ok()) {
-                out.append("acme.sh did not finish the order: ").append(fin.why()).append('\n');
-                return new CertificateResult(false, I18n.tr("server.acme.issueFailedWhy", Map.of("why", acmeError(fin.output()))), out.toString());
-            }
-            clearManual();
-            List<String> names = new ArrayList<>();
-            for (AcmeOrder.Txt t : records) names.add(t.name().substring(AcmeOrder.PREFIX.length()));
-            if (!names.contains(host)) names.add(0, host);
-            return installIssued(host, names, Method.MANUAL, out);
-        } finally {
-            log("verify-dns-manual", raw.toString());
-            ORDERS.unlock();
-        }
-    }
-
-    /**
-     * The manual order's records, each checked: the host must be the one asked, each name {@code _acme-challenge.} and
-     * a name, each value a challenge's (the settings are written by the web part too). Anything else: none.
-     */
-    List<AcmeOrder.Txt> manualPending(String host) {
-        List<AcmeOrder.Txt> out = new ArrayList<>();
-        if (!host.equals(settingOrEmpty(SETTING_MANUAL_HOST, false))) return out;
-        try {
-            JSONArray a = new JSONArray(settingOrEmpty(SETTING_MANUAL_RECORDS, false));
-            if (a.length() > 50) return List.of();
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.optJSONObject(i);
-                if (o == null) return List.of();
-                String name = o.optString("name").toLowerCase(Locale.ROOT), value = o.optString("value");
-                if (!name.startsWith(AcmeOrder.PREFIX) || !AcmeSh.name(name.substring(AcmeOrder.PREFIX.length()))
-                        || !AcmeOrder.challengeValue(value)) return List.of();
-                out.add(new AcmeOrder.Txt(name, value));
-            }
-        } catch (RuntimeException e) {
-            return List.of();
-        }
-        return out;
-    }
-
-    private void clearManual() {
-        for (String k : List.of(SETTING_MANUAL_HOST, SETTING_MANUAL_RECORDS, SETTING_MANUAL_TIME)) settings.set(k, "");
-    }
-
     /** A setting, "" when missing; {@code remove}: deleted after being read. */
-    private String settingOrEmpty(String key, boolean remove) {
+    String settingOrEmpty(String key, boolean remove) {
         if (settings == null) return "";
         String v = settings.get(key);
         if (remove && v != null && !v.isEmpty()) settings.set(key, "");
@@ -804,215 +583,6 @@ public class AcmeManager {
         }
     }
 
-    /**
-     * The names covered by the certificate CURRENTLY in use. They are needed for renewal: an order redefines the set of
-     * names, so renewing without rereading them would make the mta-sts.* and autoconfig.* disappear.
-     */
-    public List<String> installedCertificateNames() {
-        X509Certificate c = installedLeaf();
-        return c == null ? new ArrayList<>() : PemTls.names(c);
-    }
-
-    private static boolean nameCharacter(char c) {
-        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-            || (c >= '0' && c <= '9') || c == '.' || c == '-';
-    }
-
-    /** Only letters, digits, dots and hyphens: what a DNS name can contain. */
-    static boolean allowedName(String n) {
-        if (n == null || n.isBlank() || n.length() > 253) return false;
-        for (int i = 0; i < n.length(); i++) if (!nameCharacter(n.charAt(i))) return false;
-        return n.indexOf('.') > 0 && !n.startsWith("-") && !n.startsWith(".") && !n.endsWith(".");
-    }
-
-    /**
-     * The DNS names of an openssl subjectAltName text ({@code -ext} or {@code -text}): every "DNS:" followed by the
-     * characters of a name and closed by a comma or the end of the line.
-     */
-    public static List<String> namesFromSubjectAltName(String opensslOutput) {
-        List<String> names = new ArrayList<>();
-        if (opensslOutput == null) return names;
-        final int end = opensslOutput.length();
-        int i = 0;
-        while ((i = opensslOutput.indexOf("DNS:", i)) >= 0) {
-            i += 4;
-            int j = i;
-            while (j < end && nameCharacter(opensslOutput.charAt(j))) j++;
-            char after = j < end ? opensslOutput.charAt(j) : '\n';
-            boolean closed = (after == ',' || after == '\n' || after == '\r');
-            String name = opensslOutput.substring(i, j);
-            if (closed && allowedName(name) && !names.contains(name)) names.add(name);
-            i = j;
-        }
-        return names;
-    }
-
-    /**
-     * Check and renew certificates that are about to expire.
-     * Always saves last_check, last_result and (if renewed) last_renewal.
-     * If forceRun = false, it is skipped when auto-renewal is disabled.
-     */
-    public CertificateResult checkAndRenewCertificates(boolean forceRun) {
-        String now = LocalDateTime.now().toString();
-        try {
-            if (!forceRun && !isAutoRenewalEnabled()) {
-                String msg = I18n.tr("server.acme.autoOff");
-                LOGGER.info("[ACME] Auto-renewal disabled: check skipped");
-                return checked(now, "SKIP", msg, new CertificateResult(true, msg, null));
-            }
-            // A restart scheduled, or whether one is not known: the panel changes nothing until it has happened.
-            org.daemoxcp.mail.system.RestartLock.State r = restart.get();
-            if (!r.known() || r.scheduled()) {
-                String msg = I18n.tr("server.acme.restartAhead");
-                LOGGER.info("[ACME] the renewal waits: a restart is scheduled, or whether one is is not known");
-                return checked(now, "SKIP", msg, new CertificateResult(false, msg, null));
-            }
-
-            CertificateInfo info = getCertificateInfo();
-            if (info == null || info.expiresAt == null) {
-                String msg = I18n.tr("server.acme.noCertInfo");
-                LOGGER.info("[ACME] No certificate installed or expiry date not readable");
-                return checked(now, "INFO", msg, new CertificateResult(false, msg, null));
-            }
-
-            long daysUntilExpiry = info.daysUntilExpiry;
-            int threshold = getRenewalThresholdDays();
-            String host = renewalHost(info);
-
-            if (host != null && daysUntilExpiry <= threshold) {
-                Instant next = forceRun ? null : nextAutomaticTry();
-                if (next != null) {
-                    String msg = I18n.tr("server.acme.retryLater", Map.of("at",
-                            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(next.atOffset(ZoneOffset.UTC))));
-                    LOGGER.info("[ACME] the automatic renewal failed less than " + AFTER_FAILURE.toHours() + " hours ago: the next try after " + next);
-                    return checked(now, "SKIP", msg, new CertificateResult(false, msg, null));
-                }
-                boolean expired = info.expired;
-                LOGGER.info("[ACME] Certificate expires in " + daysUntilExpiry + " days (threshold: " + threshold + "), renewing...");
-                CertificateResult result = renewCertificate(host);
-                if (result.success) {
-                    settings.set(SETTING_AUTO_RENEW_LAST_RENEWAL, now);
-                    settings.set(SETTING_AUTO_RENEW_LAST_FAILURE, "");
-                } else if (!forceRun) {
-                    settings.set(SETTING_AUTO_RENEW_LAST_FAILURE, clock.get().toString());
-                }
-                return checked(now, result.success ? "OK" : "FAIL", renewalSummary(result, daysUntilExpiry, expired), result);
-            }
-            String msg = I18n.tr("server.acme.certOk", Map.of("n", String.valueOf(daysUntilExpiry), "cn", String.valueOf(info.commonName)));
-            LOGGER.info("[ACME] Certificate: expires in " + daysUntilExpiry + " days (" + info.commonName + ")");
-            return checked(now, "OK", msg, new CertificateResult(true, msg, null));
-        } catch (Exception e) {
-            LOGGER.warning("[ACME] Certificate check failed: " + e.getMessage());
-            String msg = I18n.tr("server.acme.error", Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("AcmeManager", e)));
-            return checked(now, "FAIL", msg, new CertificateResult(false, msg, null));
-        }
-    }
-
-    /** The check's time and outcome kept for the page, then the result given back. */
-    private CertificateResult checked(String now, String kind, String message, CertificateResult result) {
-        settings.set(SETTING_AUTO_RENEW_LAST_CHECK, now);
-        settings.set(SETTING_AUTO_RENEW_LAST_RESULT, kind + "|" + message);
-        return result;
-    }
-
-    /** When the next automatic renewal may run, after one that failed; null when it may run now. */
-    Instant nextAutomaticTry() {
-        try {
-            String last = setting(SETTING_AUTO_RENEW_LAST_FAILURE, "");
-            if (last.isEmpty()) return null;
-            Instant next = Instant.parse(last).plus(AFTER_FAILURE);
-            return next.isAfter(clock.get()) ? next : null;
-        } catch (RuntimeException e) {
-            return null;   // not a time of the panel's: no wait
-        }
-    }
-
-    /** The name to renew: the panel's saved host when the certificate covers it, else its subject's name. */
-    private String renewalHost(CertificateInfo info) {
-        String saved = setting("ssl_hostname", "");
-        if (AcmeSh.name(saved) && info.subjectAltNames != null && PemTls.covers(info.subjectAltNames, saved)) return saved.toLowerCase(Locale.ROOT);
-        return AcmeSh.name(info.commonName) ? info.commonName.toLowerCase(Locale.ROOT) : null;
-    }
-
-    /**
-     * Builds the message with the outcome of the renewal: on success the NEW expiry, on failure how many days were left.
-     */
-    private String renewalSummary(CertificateResult result, long daysBefore, boolean wasExpired) {
-        if (result.success) {
-            CertificateInfo fresh = getCertificateInfo();
-            long newDays = fresh != null && fresh.expiresAt != null ? fresh.daysUntilExpiry : -1;
-            return result.message + (newDays >= 0 ? " - " + I18n.tr("server.acme.newExpiry", Map.of("n", String.valueOf(newDays))) : "");
-        }
-        return (wasExpired ? I18n.tr("server.acme.expiredRenew") : I18n.tr("server.acme.renewDaysLeft", Map.of("n", String.valueOf(daysBefore)))) + " " + result.message;
-    }
-
-    /** Backward-compatible -- calls checkAndRenewCertificates(false) */
-    public void checkAndRenewCertificates() {
-        checkAndRenewCertificates(false);
-    }
-
-    /** The installed certificate, read in Java (before: four openssl commands through a shell). Dates in UTC. */
-    public CertificateInfo getCertificateInfo() {
-        X509Certificate c = installedLeaf();
-        if (c == null) return null;
-        CertificateInfo info = new CertificateInfo();
-        info.installed = true;
-        info.certPath = MailCertificate.fullchain().toString();
-        info.keyPath = MailCertificate.key().toString();
-        info.commonName = rdn(c.getSubjectX500Principal().getName(), "CN");
-        String issuer = c.getIssuerX500Principal().getName();
-        String issuerOrg = rdn(issuer, "O"), issuerCn = rdn(issuer, "CN");
-        if (issuerOrg != null && issuerCn != null) info.issuer = issuerOrg + " (" + issuerCn + ")";
-        else info.issuer = issuerOrg != null ? issuerOrg : issuerCn;
-        String org = issuerOrg == null ? "" : issuerOrg.toLowerCase(Locale.ROOT);
-        info.letsEncrypt = org.contains("let's encrypt") || org.contains("lets encrypt");
-        info.issuedAt = LocalDateTime.ofInstant(c.getNotBefore().toInstant(), ZoneOffset.UTC);
-        info.expiresAt = LocalDateTime.ofInstant(c.getNotAfter().toInstant(), ZoneOffset.UTC);
-        Instant now = Instant.now();
-        info.daysUntilExpiry = (int) Math.floorDiv(Duration.between(now, c.getNotAfter().toInstant()).toSeconds(), 86400L);
-        info.expired = now.isAfter(c.getNotAfter().toInstant());
-        info.expiringSoon = !info.expired && info.daysUntilExpiry <= (database == null ? RENEWAL_THRESHOLD_DAYS_DEFAULT : getRenewalThresholdDays());
-        List<String> names = PemTls.names(c);
-        if (!names.isEmpty()) info.subjectAltNames = names;
-        info.serial = c.getSerialNumber().toString(16).toUpperCase(Locale.ROOT);
-        info.algorithm = c.getSigAlgName();
-        return info;
-    }
-
-    /** The value of one attribute of an RFC 2253 name (CN, O), or null. Pure. */
-    static String rdn(String name, String attribute) {
-        try {
-            for (javax.naming.ldap.Rdn r : new javax.naming.ldap.LdapName(name).getRdns())
-                if (r.getType().equalsIgnoreCase(attribute)) return String.valueOf(r.getValue());
-        } catch (Exception ignored) {
-            // not a name that reads: no value
-        }
-        return null;
-    }
-
-    /** The installed certificate is its own issuer. */
-    public boolean isSelfSigned() {
-        X509Certificate c = installedLeaf();
-        return c != null && c.getIssuerX500Principal().equals(c.getSubjectX500Principal());
-    }
-
-    /** What the page shows of the certificate's origin. {@code method} null: unchanged. */
-    private void saveCertificateInfo(String mailHostname, Method method) {
-        // How it was validated, for the renewal: in the settings the orders use (the database on the server).
-        if (method != null && settings != null)
-            settings.set(SETTING_CHALLENGE, switch (method) { case HTTP -> "http"; case CLOUDFLARE -> "cloudflare"; case MANUAL -> "dns-manual"; });
-        if (database == null) return;
-        try {
-            int dot = mailHostname.indexOf('.');
-            database.setSetting("ssl_domain", dot > 0 ? mailHostname.substring(dot + 1) : mailHostname);
-            database.setSetting("ssl_hostname", mailHostname);
-            database.setSetting("ssl_issued_at", LocalDateTime.now().toString());
-            database.setSetting("ssl_type", "letsencrypt");
-        } catch (Exception e) {
-            LOGGER.warning("[ACME] certificate info not saved: " + e.getMessage());
-        }
-    }
-
     // ===================== the ACME log =====================
 
     /**
@@ -1037,159 +607,11 @@ public class AcmeManager {
         }
     }
 
-    // ===================== the services =====================
-
-    /**
-     * The services that present the mail certificate, after the files have changed: each one checked and
-     * reloaded on its own, then looked at live. Returns the problems (empty if everything is fine); in out, what
-     * happened.
-     *
-     * Before, the deploy rewrote conf.d/10-ssl.conf with Dovecot 2.3 syntax and reloaded everything with
-     * "service X reload 2>/dev/null || echo". On 2026-11-17, at the first real renewal on the server with Dovecot
-     * 2.4, the Dovecot configuration became invalid (ssl_cert: Unknown setting), the reload was refused without
-     * anyone knowing, 993 kept presenting the old certificate, and at the first restart Dovecot would not have come
-     * back up. The configurations are written by the installation, and already point to these files: they are not
-     * touched here.
-     */
-    List<String> reloadAndVerify(StringBuilder out) {
-        List<String> problems = new ArrayList<>();
-        Duration t = Duration.ofSeconds(60);
-        List<int[]> ports = new ArrayList<>();
-        List<String> portNames = new ArrayList<>();
-        String certFile = MailCertificate.fullchain().toString();
-
-        // First the configuration check and the reload; only with a good configuration does it make sense to ask which
-        // file it uses (when it is broken, doveconf does not answer and it would look like "does not use the
-        // certificate").
-        if (org.daemoxcp.mail.util.Shell.run(t, "service", "dovecot", "status").success()) {
-            if (reloadChecked("Dovecot", "doveconf -n", "service dovecot reload", problems, out)) {
-                String file = org.daemoxcp.mail.util.Shell.runShell(t,
-                        "doveconf -h ssl_server_cert_file 2>/dev/null || doveconf -h ssl_cert 2>/dev/null").outputTrim();
-                if (!certFile.equals(file.replaceFirst("^<", "").trim()))
-                    problems.add(I18n.tr("server.acme.notUsing", Map.of("s", "Dovecot", "f", certFile)));
-            }
-            ports.add(new int[]{993});
-            portNames.add("Dovecot");
-        }
-        if (org.daemoxcp.mail.util.Shell.run(t, "service", "postfix", "status").success()) {
-            if (reloadChecked("Postfix", "postfix check", "service postfix reload", problems, out)) {
-                String files = org.daemoxcp.mail.util.Shell.runShell(t,
-                        "postconf -h smtpd_tls_chain_files smtpd_tls_cert_file 2>/dev/null").output();
-                if (files == null || !files.contains(certFile))
-                    problems.add(I18n.tr("server.acme.notUsing", Map.of("s", "Postfix", "f", certFile)));
-            }
-            ports.add(new int[]{465});
-            portNames.add("Postfix");
-        }
-        String sni443 = null;
-        if (org.daemoxcp.mail.util.Shell.run(t, "service", "nginx", "status").success()) {
-            reloadChecked("nginx", "nginx -t", "service nginx reload", problems, out);
-            sni443 = sniFor443(installedCertificateNames());
-            if (sni443 != null) {
-                ports.add(new int[]{443});
-                portNames.add("nginx");
-            }
-        }
-        if (!problems.isEmpty()) return problems;
-
-        // The look that counts: what whoever connects is really presented with. Dovecot reloads at a moment of its own,
-        // so it retries for a few seconds before saying that it still has the previous certificate.
-        String expected = serialOf(MailCertificate.fullchain());
-        if (expected == null) {
-            problems.add(I18n.tr("server.acme.unreadable", Map.of("f", certFile)));
-            return problems;
-        }
-        for (int i = 0; i < ports.size(); i++) {
-            int port = ports.get(i)[0];
-            String sni = port == 443 ? sni443 : null;
-            String seen = null;
-            for (int attempt = 0; attempt < 15; attempt++) {
-                seen = servedSerial("127.0.0.1", port, sni, 5000);
-                if (expected.equals(seen)) break;
-                try { Thread.sleep(1000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
-            }
-            out.append(portNames.get(i)).append(" on ").append(port).append(": ")
-                    .append(expected.equals(seen) ? "the new certificate" : "certificate " + seen).append('\n');
-            if (!expected.equals(seen))
-                problems.add(I18n.tr("server.acme.stillOld", Map.of("s", portNames.get(i), "p", String.valueOf(port))));
-        }
-        return problems;
-    }
-
-    /**
-     * The configuration check, then the reload; a refusal becomes a stated problem, never a "reloaded".
-     * True if the service was reloaded. Of the check, the error (stderr) is kept, not what it prints when it goes
-     * well (doveconf -n prints the whole configuration).
-     */
-    private static boolean reloadChecked(String name, String check, String reload, List<String> problems, StringBuilder out) {
-        Duration t = Duration.ofSeconds(60);
-        org.daemoxcp.mail.util.Shell.Result c = org.daemoxcp.mail.util.Shell.runShell(t, check + " 2>&1 >/dev/null");
-        if (!c.success()) {
-            String why = lastLine(c.outputTrim());
-            out.append(name).append(": configuration refused, not reloaded: ").append(why).append('\n');
-            problems.add(I18n.tr("server.acme.serviceRefused", Map.of("s", name, "e", why)));
-            return false;
-        }
-        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.runShell(t, reload + " 2>&1");
-        out.append(name).append(": ").append(r.success() ? "reloaded" : "reload failed: " + lastLine(r.outputTrim())).append('\n');
-        if (!r.success())
-            problems.add(I18n.tr("server.acme.reloadFailed", Map.of("s", name, "e", lastLine(r.outputTrim()))));
-        return r.success();
-    }
-
-    private static String lastLine(String text) {
-        if (text == null || text.isBlank()) return "?";
-        String[] lines = text.trim().split("\n");
-        String l = lines[lines.length - 1].trim();
-        return l.length() > 300 ? l.substring(0, 300) : l;
-    }
-
     /** The name with which to ask nginx on 443 for the mail certificate: an mta-sts.* that the certificate covers. */
     static String sniFor443(List<String> names) {
         if (names == null) return null;
         for (String n : names) if (n != null && n.toLowerCase(Locale.ROOT).startsWith("mta-sts.")) return n;
         return null;
-    }
-
-    /** The serial number (hexadecimal, uppercase) of the first certificate in the file, or null. */
-    static String serialOf(Path pem) {
-        try (java.io.InputStream in = Files.newInputStream(pem, LinkOption.NOFOLLOW_LINKS)) {
-            X509Certificate c = (X509Certificate) java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(in);
-            return c.getSerialNumber().toString(16).toUpperCase(Locale.ROOT);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /**
-     * The serial number of the certificate presented by whoever listens on host:port (TLS straight away, like 993,
-     * 465 and 443), or null. It is only read: no trust is needed to look at a certificate, and nothing is sent.
-     */
-    static String servedSerial(String host, int port, String sni, int timeoutMs) {
-        try {
-            javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLS");
-            ctx.init(null, new javax.net.ssl.TrustManager[]{new javax.net.ssl.X509TrustManager() {
-                public void checkClientTrusted(X509Certificate[] c, String a) { }
-                public void checkServerTrusted(X509Certificate[] c, String a) { }
-                public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
-            }}, null);
-            try (java.net.Socket raw = new java.net.Socket()) {
-                raw.connect(new java.net.InetSocketAddress(host, port), timeoutMs);
-                raw.setSoTimeout(timeoutMs);
-                try (javax.net.ssl.SSLSocket s = (javax.net.ssl.SSLSocket) ctx.getSocketFactory().createSocket(raw, host, port, false)) {
-                    if (sni != null) {
-                        javax.net.ssl.SSLParameters p = s.getSSLParameters();
-                        p.setServerNames(List.of(new javax.net.ssl.SNIHostName(sni)));
-                        s.setSSLParameters(p);
-                    }
-                    s.startHandshake();
-                    java.security.cert.Certificate[] chain = s.getSession().getPeerCertificates();
-                    return ((X509Certificate) chain[0]).getSerialNumber().toString(16).toUpperCase(Locale.ROOT);
-                }
-            }
-        } catch (Exception e) {
-            return null;
-        }
     }
 
     // ============== Result Classes ==============

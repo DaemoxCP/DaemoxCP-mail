@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.util.List;
 
 /**
  * The clear copy of the Cloudflare token that acme.sh keeps in its account.conf (SAVED_CF_Token, SAVED_CF_Account_ID),
@@ -105,7 +106,11 @@ public class AcmeCloudflareCopyTest {
             int boot = manager.indexOf("AcmeUser.ensureAtBoot();");
             check("at boot, right after AcmeUser", boot > 0 && manager.indexOf("AcmeCloudflareCopy.ensureAtBoot();") > boot);
             String sh = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/security/AcmeSh.java"));
-            check("acme.sh never gets the token: no CF_ variable in its environment", !sh.contains("CF_") && !manager.contains("CF_Token"));
+            // the manager and the parts split out of it (CLASS-SPLIT.md, stage 4k): the orders by Cloudflare among them
+            StringBuilder orders = new StringBuilder(manager);
+            for (String part : List.of("AcmeInstalled", "AcmeRenewal", "AcmeCloudflare", "AcmeManualOrder"))
+                orders.append(Files.readString(Path.of("src/main/java/org/daemoxcp/mail/security/" + part + ".java")));
+            check("acme.sh never gets the token: no CF_ variable in its environment", !sh.contains("CF_") && !orders.toString().contains("CF_Token"));
         } finally {
             Shell.run(Duration.ofSeconds(30), "rm", "-rf", dir.toString());
         }

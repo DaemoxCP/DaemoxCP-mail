@@ -658,7 +658,7 @@ final class DnsHandlers {
                 mailServer.put("hostname", mailHostname == null ? "" : mailHostname);
                 // Return the id only if the account really exists: that way badge/select stay
                 // consistent with the renewal logic (which ignores orphan ids).
-                int msAccId = server.acmeManager != null ? server.acmeManager.getMailCertCloudflareAccountId() : 0;
+                int msAccId = server.acmeManager != null ? server.acmeManager.cloudflare.getMailCertCloudflareAccountId() : 0;
                 if (msAccId > 0 && Main.mailDatabase.cloudflareStore.getCloudflareAccount(msAccId) == null) {
                     msAccId = 0;
                 }
@@ -823,7 +823,7 @@ final class DnsHandlers {
                     response.put("success", false);
                     response.put("error", I18n.tr("server.cf.accountNotFound"));
                 } else {
-                    server.acmeManager.setMailCertCloudflareAccountId(accountId);
+                    server.acmeManager.cloudflare.setMailCertCloudflareAccountId(accountId);
                     response.put("success", true);
                     response.put("message", accountId > 0
                         ? I18n.tr("server.cf.mailCertLinked")

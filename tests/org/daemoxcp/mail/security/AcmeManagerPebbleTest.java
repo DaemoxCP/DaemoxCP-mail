@@ -242,7 +242,7 @@ public class AcmeManagerPebbleTest {
                 && RELOADS.get(1).equals(before.toString()));
         check("  the new one waiting: root's key kept, acme.sh's chain for it", AcmeKeys.readKey(HOST) != null && m.pending(HOST));
         int logs = logCount();
-        AcmeManager.DnsChallengeResult d = m.generateDnsChallenge(HOST);
+        AcmeManager.DnsChallengeResult d = m.manual.generateDnsChallenge(HOST);
         check("  the page offers it instead of a new order (CERT_EXISTS), nothing run", !d.success && "CERT_EXISTS".equals(d.message) && logCount() == logs);
         BigInteger waiting = PemTls.certificates(AcmeSh.chain(HOST)).get(0).getSerialNumber();
         AcmeManager.DeployResult dep = m.deployCertificate(HOST);
@@ -332,18 +332,18 @@ public class AcmeManagerPebbleTest {
     static void manual(AcmeManager m) throws Exception {
         System.out.println("\n== 5. Records by hand, in two steps");
         newAccount();
-        AcmeManager.DnsChallengeResult d = m.generateDnsChallenge(HOST, true);
+        AcmeManager.DnsChallengeResult d = m.manual.generateDnsChallenge(HOST, true);
         System.out.println("  (" + d.message + ")");
         check("step 1: a record for each name given", d.success && d.message.equals(I18n.tr("server.acme.txtGenerated")) && d.records.size() == 3);
         check("  kept for step 2", HOST.equals(SETTINGS.get(AcmeManager.SETTING_MANUAL_HOST)) && new JSONArray(SETTINGS.get(AcmeManager.SETTING_MANUAL_RECORDS)).length() == 3);
         BigInteger before = installedSerial();
         AcmeManager.manualWait = Duration.ofSeconds(2);
-        AcmeManager.CertificateResult r = m.verifyDnsAndIssue(HOST);
+        AcmeManager.CertificateResult r = m.manual.verifyDnsAndIssue(HOST);
         check("step 2 before the records show: refused, said (" + r.message + ")", !r.success && r.message.contains(NS) && before.equals(installedSerial()));
-        check("  the order still waiting: its records and key kept", !m.manualPending(HOST).isEmpty() && AcmeKeys.readKey(HOST) != null);
+        check("  the order still waiting: its records and key kept", !m.manual.manualPending(HOST).isEmpty() && AcmeKeys.readKey(HOST) != null);
         for (AcmeOrder.Txt t : d.records) FakeCloudflare.dns("set-txt", new JSONObject().put("host", t.name() + ".").put("value", t.value()));
         AcmeManager.manualWait = Duration.ofSeconds(20);
-        r = m.verifyDnsAndIssue(HOST);
+        r = m.manual.verifyDnsAndIssue(HOST);
         System.out.println("  (" + r.message + ")");
         check("step 2 with the records written: issued and installed", r.success && !before.equals(installedSerial()) && threeNames());
         check("  nothing kept for step 2, no key left, how it was validated kept", SETTINGS.get(AcmeManager.SETTING_MANUAL_HOST).isEmpty()
@@ -351,10 +351,10 @@ public class AcmeManagerPebbleTest {
                 && "dns-manual".equals(SETTINGS.get(AcmeManager.SETTING_CHALLENGE)));
         check("  acme.sh's own file says it: dns, read back as records by hand", noSetting(m, "dns-manual"));
         for (AcmeOrder.Txt t : d.records) FakeCloudflare.dns("clear-txt", new JSONObject().put("host", t.name() + "."));
-        check("step 2 again: nothing waiting", !m.verifyDnsAndIssue(HOST).success);
+        check("step 2 again: nothing waiting", !m.manual.verifyDnsAndIssue(HOST).success);
         SETTINGS.set(AcmeManager.SETTING_MANUAL_HOST, HOST);
         SETTINGS.set(AcmeManager.SETTING_MANUAL_RECORDS, "[{\"name\":\"_acme-challenge.x; touch /tmp/planted #\",\"value\":\"" + "A".repeat(43) + "\"}]");
-        r = m.verifyDnsAndIssue(HOST);
+        r = m.manual.verifyDnsAndIssue(HOST);
         check("planted records: not an order's, refused, nothing run", !r.success && r.message.equals(I18n.tr("server.acme.noChallenge"))
                 && !Files.exists(Path.of("/tmp/planted")));
         SETTINGS.set(AcmeManager.SETTING_MANUAL_HOST, "");
@@ -369,7 +369,7 @@ public class AcmeManagerPebbleTest {
         Thread t = new Thread(() -> first[0] = m.issueHttp(HOST));
         t.start();
         for (int i = 0; i < 500 && !Files.exists(AcmeKeys.key(HOST)) && t.isAlive(); i++) Thread.sleep(20);
-        AcmeManager.CertificateResult second = m.verifyDnsAndIssue(HOST);
+        AcmeManager.CertificateResult second = m.manual.verifyDnsAndIssue(HOST);
         AcmeManager.DeployResult third = m.deployCertificate(HOST);
         AcmeManager.CertificateResult fourth = new AcmeManager(null).installManualCertificate("-----BEGIN CERTIFICATE-----\nx\n", "-----BEGIN PRIVATE KEY-----\nx\n", HOST);
         t.join();
@@ -411,7 +411,7 @@ public class AcmeManagerPebbleTest {
                 .put(new JSONObject().put("account", 1).put("zone", ZONE_ID).put("zoneName", "bench.test").put("name", "_acme-challenge." + HOST).put("value", value).put("record", id))
                 .put(new JSONObject().put("account", 1).put("zone", ZONE_ID).put("zoneName", "bench.test").put("name", "bench.test").put("value", value).put("record", spf))
                 .toString());
-        m.removeLeftovers();
+        m.cloudflare.removeLeftovers();
         check("the order's record removed, forgotten", !cf.records.containsKey(id) && SETTINGS.get(AcmeDns.PENDING).isEmpty());
         check("  an entry naming another record: dropped, that record untouched", cf.records.containsKey(spf));
         cf.records.clear();
@@ -434,44 +434,45 @@ public class AcmeManagerPebbleTest {
         int logs = logCount();
         BigInteger before = installedSerial();
         m.restart = () -> new org.daemoxcp.mail.system.RestartLock.State(true, System.currentTimeMillis() + 60_000, true);
-        AcmeManager.CertificateResult r = m.checkAndRenewCertificates(false);
+        AcmeManager.CertificateResult r = m.renewal.checkAndRenewCertificates(false);
         check("a restart scheduled: nothing run, said (" + r.message + ")", !r.success && r.message.equals(I18n.tr("server.acme.restartAhead"))
-                && logCount() == logs && before.equals(installedSerial()) && m.getLastCheckResult().startsWith("SKIP|"));
-        check("  a check from the page neither", m.checkAndRenewCertificates(true).message.equals(I18n.tr("server.acme.restartAhead")) && logCount() == logs);
+                && logCount() == logs && before.equals(installedSerial()) && m.renewal.getLastCheckResult().startsWith("SKIP|"));
+        check("  a check from the page neither", m.renewal.checkAndRenewCertificates(true).message.equals(I18n.tr("server.acme.restartAhead")) && logCount() == logs);
         m.restart = () -> org.daemoxcp.mail.system.RestartLock.State.UNKNOWN;
-        check("whether one is scheduled not known: nothing run", m.checkAndRenewCertificates(false).message.equals(I18n.tr("server.acme.restartAhead"))
+        check("whether one is scheduled not known: nothing run", m.renewal.checkAndRenewCertificates(false).message.equals(I18n.tr("server.acme.restartAhead"))
                 && logCount() == logs);
         m.restart = () -> org.daemoxcp.mail.system.RestartLock.State.NONE;
 
         r = null;
         try (ServerSocket busy = new ServerSocket()) {
             busy.bind(new InetSocketAddress(5002));
-            r = m.checkAndRenewCertificates(false);
+            r = m.renewal.checkAndRenewCertificates(false);
         }
         String failure = SETTINGS.get(AcmeManager.SETTING_AUTO_RENEW_LAST_FAILURE);
         check("an automatic renewal that fails: said, its time kept (" + failure + ")", !r.success && r.message.equals(I18n.tr("server.acme.port80Busy"))
-                && !failure.isEmpty() && m.getLastCheckResult().startsWith("FAIL|"));
+                && !failure.isEmpty() && m.renewal.getLastCheckResult().startsWith("FAIL|"));
         logs = logCount();
-        r = m.checkAndRenewCertificates(false);
+        r = m.renewal.checkAndRenewCertificates(false);
         check("the next automatic one within 20 hours: nothing run, said with when (" + r.message + ")", !r.success
                 && r.message.startsWith(I18n.tr("server.acme.retryLater", Map.of("at", "")).substring(0, 30)) && logCount() == logs);
-        java.time.Instant keep = java.time.Instant.parse(failure);
+        // no failure time kept (the check above is red then): the waits below are measured from now, and stay red
+        java.time.Instant keep = failure.isEmpty() ? java.time.Instant.now() : java.time.Instant.parse(failure);
         m.clock = () -> keep.plus(Duration.ofHours(19));
-        check("  after 19 hours still waiting", m.nextAutomaticTry() != null);
+        check("  after 19 hours still waiting", m.renewal.nextAutomaticTry() != null);
         m.clock = () -> keep.plus(Duration.ofHours(21));
-        check("  after 21 hours it may run", m.nextAutomaticTry() == null);
+        check("  after 21 hours it may run", m.renewal.nextAutomaticTry() == null);
         m.clock = java.time.Instant::now;
         SETTINGS.set(AcmeManager.SETTING_AUTO_RENEW_LAST_FAILURE, "not a time");
-        check("  a failure time of another shape: no wait", m.nextAutomaticTry() == null);
+        check("  a failure time of another shape: no wait", m.renewal.nextAutomaticTry() == null);
         SETTINGS.set(AcmeManager.SETTING_AUTO_RENEW_LAST_FAILURE, failure);
-        r = m.checkAndRenewCertificates(true);
+        r = m.renewal.checkAndRenewCertificates(true);
         check("a check from the page tries at once, and renews (" + r.message + ")", r.success && !before.equals(installedSerial()));
         check("  the failure's time forgotten, the renewal's kept", SETTINGS.get(AcmeManager.SETTING_AUTO_RENEW_LAST_FAILURE).isEmpty()
-                && !m.getLastRenewalTime().isEmpty());
-        r = m.checkAndRenewCertificates(false);
-        check("a certificate far from its end (Pebble gives years): nothing run, said", r.success && m.getLastCheckResult().startsWith("OK|") && r.output == null);
+                && !m.renewal.getLastRenewalTime().isEmpty());
+        r = m.renewal.checkAndRenewCertificates(false);
+        check("a certificate far from its end (Pebble gives years): nothing run, said", r.success && m.renewal.getLastCheckResult().startsWith("OK|") && r.output == null);
         SETTINGS.set(AcmeManager.SETTING_AUTO_RENEW_ENABLED, "0");
-        check("the automatic renewal turned off: skipped", m.checkAndRenewCertificates(false).message.equals(I18n.tr("server.acme.autoOff")));
+        check("the automatic renewal turned off: skipped", m.renewal.checkAndRenewCertificates(false).message.equals(I18n.tr("server.acme.autoOff")));
         SETTINGS.set(AcmeManager.SETTING_AUTO_RENEW_ENABLED, "");
     }
 

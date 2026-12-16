@@ -99,13 +99,13 @@ public class AcmeLogTest {
             AcmeSh.program = keepProgram;
             AcmeManager m = new AcmeManager(null, null, new MapSettings());
             m.restart = () -> new RestartLock.State(true, System.currentTimeMillis() + 60_000, true);
-            m.daily();
+            m.renewal.daily();
             boolean waitedScheduled = !Files.exists(AcmeLog.conf, LinkOption.NOFOLLOW_LINKS);
             m.restart = () -> RestartLock.State.UNKNOWN;
-            m.daily();
+            m.renewal.daily();
             boolean waitedUnknown = !Files.exists(AcmeLog.conf, LinkOption.NOFOLLOW_LINKS);
             m.restart = () -> RestartLock.State.NONE;
-            AcmeManager.CertificateResult r = m.daily();
+            AcmeManager.CertificateResult r = m.renewal.daily();
             check("acme.sh back: the daily round writes the file again, and not while a restart is scheduled or unknown",
                     waitedScheduled && waitedUnknown && AcmeLog.text().equals(Files.readString(AcmeLog.conf)));
             check("  and the renewal check ran after it (" + (r == null ? null : r.message) + ")", r != null && r.message != null);
