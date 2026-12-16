@@ -31,7 +31,8 @@ public class ShellValuesTest {
     /** The files whose shell scripts are all fixed text: the list grows with each group of SHELL-VALUES.md. */
     static final List<String> DONE = List.of(
             "system/CompatibilityChecks.java",
-            "system/PythonTransition.java", "system/RoundcubeDiagnostics.java");
+            "system/PythonTransition.java", "system/RoundcubeDiagnostics.java",
+            "system/Mysql84Move.java", "system/RoundcubeUpdate.java");
 
     static int failed = 0;
 

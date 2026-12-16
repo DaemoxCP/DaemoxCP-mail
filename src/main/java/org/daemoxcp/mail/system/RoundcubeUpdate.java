@@ -135,8 +135,8 @@ public final class RoundcubeUpdate {
         boolean block = false;
 
         String pkg = UpdateManager.sh("pkg query %n 2>/dev/null | grep -E '^roundcube' | head -1", 20);
-        String ver = pkg.isEmpty() ? "" : UpdateManager.sh("pkg query %v " + pkg, 20);
-        String available = pkg.isEmpty() ? "" : UpdateManager.sh("pkg rquery -U %v " + pkg, 30);
+        String ver = pkg.isEmpty() ? "" : UpdateManager.sh("pkg query %v \"$1\"", 20, pkg);
+        String available = pkg.isEmpty() ? "" : UpdateManager.sh("pkg rquery -U %v \"$1\"", 30, pkg);
         r.put("pkg", pkg).put("current", ver).put("available", available);
         if (pkg.isEmpty()) {
             UpdateManager.addCheck(checks, "pkg", I18n.tr("server.um.roundcubePreflight.1"), "block", I18n.tr("server.um.roundcubePreflight.2"));
@@ -166,8 +166,8 @@ public final class RoundcubeUpdate {
         if (!phpOk) block = true;
 
         // The script that upgrades the schema: without it, the step cannot be completed.
-        boolean updatedb = UpdateManager.ok("test -x " + UpdateManager.RC_DIR + "/bin/updatedb.sh", 15)
-                        || UpdateManager.ok("test -f " + UpdateManager.RC_DIR + "/bin/updatedb.sh", 15);
+        boolean updatedb = UpdateManager.ok("test -x \"$1\"/bin/updatedb.sh", 15, UpdateManager.RC_DIR)
+                        || UpdateManager.ok("test -f \"$1\"/bin/updatedb.sh", 15, UpdateManager.RC_DIR);
         UpdateManager.addCheck(checks, "updatedb", I18n.tr("server.um.roundcubePreflight.7"), updatedb ? "ok" : "block",
                 updatedb ? I18n.tr("server.um.x.updatedbPresent", java.util.Map.of("file", String.valueOf(UpdateManager.RC_DIR + "/bin/updatedb.sh")))
                          : I18n.tr("server.um.roundcubePreflight.8", java.util.Map.of("rcDir", String.valueOf(UpdateManager.RC_DIR))));
@@ -291,25 +291,25 @@ public final class RoundcubeUpdate {
                 JSONObject x = roots.getJSONObject(i);
                 if (x.getBoolean("already")) continue;
                 String file = x.getString("file"), root = x.getString("root");
-                if (!UpdateManager.ok("test -f " + file, 10)) continue;
+                if (!UpdateManager.ok("test -f \"$1\"", 10, file)) continue;
                 // If public_html is not there, this build does not use it: it is not a fault,
                 // and declaring it one would fail a successful upgrade -- which is the way
                 // to get rolled back for no reason. The judge remains the final test: if
                 // the webmail does not answer, that test says so.
-                if (!UpdateManager.ok("test -d " + root + "/public_html", 10)) {
+                if (!UpdateManager.ok("test -d \"$1\"/public_html", 10, root)) {
                     job.write(I18n.tr("server.um.moveNginxRoot.1", java.util.Map.of("root", String.valueOf(root))));
                     job.write(I18n.tr("server.um.moveNginxRoot.2"));
                     return "unneeded";
                 }
                 String name = file.replaceAll(".*/", "");
-                UpdateManager.ok("cp -p " + file + " " + backupDir + "/nginx-" + name, 30);
+                UpdateManager.ok("cp -p \"$1\" \"$2\"/nginx-\"$3\"", 30, file, backupDir, name);
                 java.util.List<String> lines = Files.readAllLines(Paths.get(file));
                 int n = x.getInt("line") - 1;
                 if (n < 0 || n >= lines.size()) { job.write(I18n.tr("server.um.moveNginxRoot.3", java.util.Map.of("file", String.valueOf(file), "p", String.valueOf((n + 1))))); return "failed"; }
                 String old = lines.get(n);
                 if (!old.contains(root)) { job.write("    " + I18n.tr("server.um.x.lineNoLonger", java.util.Map.of("file", String.valueOf(file), "line", String.valueOf((n + 1)), "root", String.valueOf(root)))); return "failed"; }
                 // Pointing to a folder that exists is not enough: there must be something to serve.
-                if (!UpdateManager.ok("test -f " + root + "/public_html/index.php", 10)) {
+                if (!UpdateManager.ok("test -f \"$1\"/public_html/index.php", 10, root)) {
                     job.write(I18n.tr("server.um.moveNginxRoot.4", java.util.Map.of("root", String.valueOf(root))));
                     job.write(I18n.tr("server.um.moveNginxRoot.5"));
                     return "failed";
@@ -328,7 +328,7 @@ public final class RoundcubeUpdate {
                 for (String l : test.split("\n")) if (!l.trim().isEmpty()) job.write("      " + l);
                 for (String f : touched) {
                     String name = f.replaceAll(".*/", "");
-                    UpdateManager.ok("cp -p " + backupDir + "/nginx-" + name + " " + f, 30);
+                    UpdateManager.ok("cp -p \"$1\"/nginx-\"$2\" \"$3\"", 30, backupDir, name, f);
                 }
                 job.write(I18n.tr("server.um.moveNginxRoot.7"));
                 return "failed";
@@ -336,7 +336,7 @@ public final class RoundcubeUpdate {
             job.write(I18n.tr("server.um.moveNginxRoot.8"));
             String svc = PackageFamilies.realServiceName("nginx");
             if (svc == null) { job.write(I18n.tr("server.um.moveNginxRoot.9")); return "failed"; }
-            boolean reloadOutcome = UpdateManager.ok("service " + svc + " reload", 60);
+            boolean reloadOutcome = UpdateManager.ok("service \"$1\" reload", 60, svc);
             job.write("    " + (reloadOutcome ? I18n.tr("server.um.x.reloadedYes") : I18n.tr("server.um.x.reloadedNo")));
             return reloadOutcome ? "done" : "failed";
         } catch (Exception e) {
@@ -422,7 +422,7 @@ public final class RoundcubeUpdate {
             }
             return new JSONObject().put("ok", false).put("error", history.toString().trim());
         } finally {
-            UpdateManager.ok("rm -f " + tmp + " " + tmp + ".err", 20);
+            UpdateManager.ok("rm -f \"$1\" \"$1\".err", 20, tmp);
         }
     }
 
@@ -503,17 +503,17 @@ public final class RoundcubeUpdate {
                 pr.destroyForcibly();
                 return r.put("error", I18n.tr("server.um.rcDumpOneAttempt.1"));
             }
-            String message = UpdateManager.sh("cat " + err + " 2>/dev/null", 30).replace("\n", " ").trim();
+            String message = UpdateManager.sh("cat \"$1\" 2>/dev/null", 30, err).replace("\n", " ").trim();
             if (pr.exitValue() != 0)
                 return r.put("error", message.isEmpty()
                         ? I18n.tr("server.um.x.exitNoMsg", java.util.Map.of("c", String.valueOf(pr.exitValue())))
                         : I18n.tr("server.um.x.exitMsg", java.util.Map.of("c", String.valueOf(pr.exitValue()), "m", String.valueOf(message))));
             // mysqldump ends with "Dump completed": without that line the file is truncated,
             // and a truncated file that looks like a backup is worse than no backup.
-            if (!UpdateManager.ok("tail -3 " + dest + " | grep -q 'Dump completed'", 60))
+            if (!UpdateManager.ok("tail -3 \"$1\" | grep -q 'Dump completed'", 60, dest))
                 return r.put("error", I18n.tr("server.um.x.dumpTruncated")
                         + (message.isEmpty() ? "" : " (" + message + ")"));
-            UpdateManager.ok("rm -f " + err, 15);
+            UpdateManager.ok("rm -f \"$1\"", 15, err);
             return r.put("ok", true);
         } catch (Exception e) {
             return r.put("error", org.daemoxcp.mail.util.ErrorText.detail("RoundcubeUpdate", e));
@@ -599,8 +599,8 @@ public final class RoundcubeUpdate {
             String ts = UpdateManager.sh("date '+%Y%m%d-%H%M%S'", 15);
             if (!ts.matches("[0-9]{8}-[0-9]{6}")) throw new IllegalStateException("invalid date");
             backupDir = "/var/db/daemoxcp-mail/roundcube/" + ts;
-            if (!UpdateManager.ok("mkdir -p " + backupDir, 30)) throw new IllegalStateException("cannot create " + backupDir);
-            UpdateManager.ok("cp -p " + UpdateManager.RC_DIR + "/config/config.inc.php " + backupDir + "/config.inc.php", 30);
+            if (!UpdateManager.ok("mkdir -p \"$1\"", 30, backupDir)) throw new IllegalStateException("cannot create " + backupDir);
+            UpdateManager.ok("cp -p \"$1\"/config/config.inc.php \"$2\"/config.inc.php", 30, UpdateManager.RC_DIR, backupDir);
             JSONObject cp = rcDump(backupDir + "/roundcube.sql");
             if (!cp.optBoolean("ok")) {
                 job.write("    " + cp.optString("error"));
@@ -612,7 +612,7 @@ public final class RoundcubeUpdate {
                 job.write("    " + I18n.tr("server.um.x.didNotPass", java.util.Map.of("r", String.valueOf(cp.getString("reduced")))));
                 job.write(I18n.tr("server.um.runRoundcubeUpdate.3"));
             }
-            job.write("    " + I18n.tr("server.um.x.copyVerified", java.util.Map.of("file", String.valueOf(backupDir + "/roundcube.sql"), "kb", String.valueOf(UpdateManager.number(UpdateManager.sh("wc -c < " + backupDir + "/roundcube.sql", 30)) / 1024))));
+            job.write("    " + I18n.tr("server.um.x.copyVerified", java.util.Map.of("file", String.valueOf(backupDir + "/roundcube.sql"), "kb", String.valueOf(UpdateManager.number(UpdateManager.sh("wc -c < \"$1\"/roundcube.sql", 30, backupDir)) / 1024))));
             job.write(I18n.tr("server.um.runRoundcubeUpdate.4"));
 
             job.advance(3, TOT);
@@ -651,14 +651,14 @@ public final class RoundcubeUpdate {
             // The package may have put a sample config in place of yours.
             JSONObject dsnAfter = dsnRoundcube();
             if (!dsnAfter.optBoolean("ok")) {
-                UpdateManager.ok("cp -p " + backupDir + "/config.inc.php " + UpdateManager.RC_DIR + "/config/config.inc.php", 30);
+                UpdateManager.ok("cp -p \"$1\"/config.inc.php \"$2\"/config/config.inc.php", 30, backupDir, UpdateManager.RC_DIR);
                 job.write(I18n.tr("server.um.runRoundcubeUpdate.7"));
             } else job.write("    " + I18n.tr("server.um.x.confIntact"));
 
             job.advance(5, TOT);
             job.write("");
             job.write(I18n.tr("server.um.runRoundcubeUpdate.8", java.util.Map.of("total", String.valueOf(TOT))));
-            String out = UpdateManager.sh("cd " + UpdateManager.RC_DIR + " && php bin/updatedb.sh --package=roundcube --dir=SQL 2>&1", 900);
+            String out = UpdateManager.sh("cd \"$1\" && php bin/updatedb.sh --package=roundcube --dir=SQL 2>&1", 900, UpdateManager.RC_DIR);
             for (String l : out.split("\n")) if (!l.trim().isEmpty()) job.write("      " + l);
             String ol = out.toLowerCase();
             if (ol.contains("error") || ol.contains("fatal") || ol.contains("failed")) {
@@ -708,7 +708,7 @@ public final class RoundcubeUpdate {
                     phpHeld = true;
                 } else {
                     String pidBefore = ServiceChecks.servicePid(svc);
-                    UpdateManager.ok("service " + svc + " restart", 120);
+                    UpdateManager.ok("service \"$1\" restart", 120, svc);
                     boolean up = ServiceChecks.cameUp(svc);
                     String pidAfter = ServiceChecks.servicePid(svc);
                     job.write("    " + svc + ": " + (up ? I18n.tr("server.um.x.running") : I18n.tr("server.um.runMigration84.26"))

@@ -118,7 +118,7 @@ public final class Mysql84Move {
                     I18n.tr("server.um.mysql84Preflight.3", java.util.Map.of("srvPkg", String.valueOf(srvPkg))));
             r.put("alreadyDone", true);
         } else {
-            String v = UpdateManager.sh("pkg query %v " + srvPkg, 20);
+            String v = UpdateManager.sh("pkg query %v \"$1\"", 20, srvPkg);
             UpdateManager.addCheck(checks, "pkg", I18n.tr("server.um.mysql84Preflight.1"), "ok",
                     I18n.tr("server.um.mysql84Preflight.4", java.util.Map.of("srvPkg", String.valueOf(srvPkg), "v", String.valueOf(v), "cliPkg", String.valueOf(cliPkg))));
         }
@@ -140,12 +140,12 @@ public final class Mysql84Move {
         JSONArray dependents = new JSONArray();
         boolean conflict = false;
         if (!cliPkg.isEmpty()) {
-            for (String line : UpdateManager.sh("pkg query %rn " + cliPkg + " 2>/dev/null", 30).split("\n")) {
+            for (String line : UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 30, cliPkg).split("\n")) {
                 String d = line.trim();
                 if (!UpdateManager.isValidName(d) || d.equals(srvPkg)) continue;
                 // What the repository version of this dependent requires: if it still names
                 // mysql80-client, 8.4 does not satisfy it and the package must be rebuilt.
-                String deps = UpdateManager.sh("pkg rquery -U %dn " + d + " 2>/dev/null", 30);
+                String deps = UpdateManager.sh("pkg rquery -U %dn \"$1\" 2>/dev/null", 30, d);
                 boolean wants80 = deps.contains(cliPkg);
                 boolean wants84 = deps.contains("mysql84-client");
                 if (wants80 && !wants84) conflict = true;
@@ -179,7 +179,7 @@ public final class Mysql84Move {
                     I18n.tr("server.um.mysql84Preflight.13"));
             block = true;
         } else {
-            String pkgVer = UpdateManager.sh("pkg query %v " + srvPkg, 20).split("[_,]")[0];
+            String pkgVer = UpdateManager.sh("pkg query %v \"$1\"", 20, srvPkg).split("[_,]")[0];
             boolean matches = pkgVer.isEmpty() || runVer.startsWith(pkgVer);
             UpdateManager.addCheck(checks, "running", I18n.tr("server.um.x.mysqlRunning"), matches ? "ok" : "block",
                     matches ? I18n.tr("server.um.mysql84Preflight.14", java.util.Map.of("runVer", String.valueOf(runVer)))
@@ -226,7 +226,7 @@ public final class Mysql84Move {
         // --- 7. Space for the cold copy ---
         String dataDir = UpdateManager.sh("grep -E '^[[:space:]]*datadir[[:space:]]*=' /usr/local/etc/mysql/my.cnf 2>/dev/null | tail -1 | cut -d= -f2 | tr -d ' '", 15);
         if (dataDir.isEmpty()) dataDir = "/var/db/mysql";
-        long dirKb = UpdateManager.number(UpdateManager.sh("du -sk " + dataDir + " 2>/dev/null | awk '{print $1}'", 120));
+        long dirKb = UpdateManager.number(UpdateManager.sh("du -sk \"$1\" 2>/dev/null | awk '{print $1}'", 120, dataDir));
         long freeKb = UpdateManager.number(UpdateManager.sh("df -k /var/db 2>/dev/null | tail -1 | awk '{print $4}'", 20));
         long needed = (long) (dirKb * 1.15) + 512L * 1024L;
         r.put("dataDir", dataDir).put("dataDirMb", dirKb / 1024).put("freeMb", freeKb / 1024);
@@ -295,10 +295,19 @@ public final class Mysql84Move {
                 }
             }
             if (!put) return false;
-            java.nio.file.Path tmp = Paths.get("/tmp/my.cnf.daemoxcp-mail-84");
-            Files.write(tmp, fresh);
-            return UpdateManager.ok("mv " + tmp + " /usr/local/etc/mysql/my.cnf", 30)
-                && UpdateManager.ok("chmod 644 /usr/local/etc/mysql/my.cnf", 15);
+            // The new copy next to my.cnf, under a name nobody can guess, then moved over it in one step. Until
+            // 16/12/2026 it was written by root at the fixed /tmp/my.cnf.daemoxcp-mail-84: anyone on the server could
+            // make that name first, as a link to another file, and root would have written over that file.
+            java.nio.file.Path tmp = Files.createTempFile(f.getParent(), ".my.cnf.", ".tmp");
+            try {
+                Files.write(tmp, fresh);
+                Files.setPosixFilePermissions(tmp, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
+                Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                return true;
+            } finally {
+                Files.deleteIfExists(tmp);
+            }
         } catch (Exception e) {
             UpdateManager.LOGGER.log(Level.WARNING, "Could not add " + line + " to my.cnf", e);
             return false;
@@ -307,9 +316,8 @@ public final class Mysql84Move {
 
     /** Files and logical bytes of a tree: measured with stat, NEVER with du. */
     private static long[] measure(String dir) {
-        long file = UpdateManager.number(UpdateManager.sh("find " + dir + " -type f 2>/dev/null | wc -l", 120));
-        long logicalBytes = UpdateManager.number(UpdateManager.sh("find " + dir + " -type f -exec stat -f %z {} + 2>/dev/null "
-                + "| awk '{s+=$1} END {print s+0}'", 120));
+        long file = UpdateManager.number(UpdateManager.sh("find \"$1\" -type f 2>/dev/null | wc -l", 120, dir));
+        long logicalBytes = UpdateManager.number(UpdateManager.sh("find \"$1\" -type f -exec stat -f %z {} + 2>/dev/null | awk '{s+=$1} END {print s+0}'", 120, dir));
         return new long[]{file, logicalBytes};
     }
 
@@ -403,7 +411,7 @@ public final class Mysql84Move {
             SignedPlans.PlanWatch watch = SignedPlans.PlanWatch.take(sideEffects);
             // The mail packages tied to the MySQL client that are there now: the ones step 6 looks for later.
             java.util.List<String> mailMysqlBefore = new ArrayList<>();
-            for (String d : MAIL_MYSQL_PACKAGES) if (UpdateManager.ok("pkg info -e " + d, 20)) mailMysqlBefore.add(d);
+            for (String d : MAIL_MYSQL_PACKAGES) if (UpdateManager.ok("pkg info -e \"$1\"", 20, d)) mailMysqlBefore.add(d);
             job.write(I18n.tr("server.um.runMigration84.5", java.util.Map.of("schemasBefore", String.valueOf(schemesBefore), "tablesBefore", String.valueOf(tablesBefore), "mailboxesBefore", String.valueOf(mailboxesBefore))));
             job.write("  " + (testMailbox.isEmpty()
                     ? I18n.tr("server.um.x.testBoxNone")
@@ -438,16 +446,16 @@ public final class Mysql84Move {
             String ts = UpdateManager.sh("date '+%Y%m%d-%H%M%S'", 15);
             if (!ts.matches("[0-9]{8}-[0-9]{6}")) throw new IllegalStateException("invalid date for the copy");
             backupDir = MYSQL84_BACKUP + "/" + ts;
-            if (!UpdateManager.ok("mkdir -p " + backupDir + "/pkg", 30)) throw new IllegalStateException("cannot create " + backupDir);
-            UpdateManager.ok("cp -p /usr/local/etc/mysql/my.cnf " + backupDir + "/my.cnf", 30);
-            UpdateManager.ok("printf '%s\\n%s\\n' " + srvPkg + " " + cliPkg + " > " + backupDir + "/packages.txt", 20);
+            if (!UpdateManager.ok("mkdir -p \"$1\"/pkg", 30, backupDir)) throw new IllegalStateException("cannot create " + backupDir);
+            UpdateManager.ok("cp -p /usr/local/etc/mysql/my.cnf \"$1\"/my.cnf", 30, backupDir);
+            UpdateManager.ok("printf '%s\\n%s\\n' \"$1\" \"$2\" > \"$3\"/packages.txt", 20, srvPkg, cliPkg, backupDir);
             job.write(I18n.tr("server.um.runMigration84.11"));
-            UpdateManager.ok("pkg fetch -y -o " + backupDir + "/pkg " + srvPkg + " " + cliPkg + " >/dev/null 2>&1", 600);
-            job.write("    " + I18n.tr("server.um.x.pkgsKept", java.util.Map.of("n", String.valueOf(UpdateManager.number(UpdateManager.sh("find " + backupDir + "/pkg -name '*.pkg' | wc -l", 30))))));
+            UpdateManager.ok("pkg fetch -y -o \"$1\"/pkg \"$2\" \"$3\" >/dev/null 2>&1", 600, backupDir, srvPkg, cliPkg);
+            job.write("    " + I18n.tr("server.um.x.pkgsKept", java.util.Map.of("n", String.valueOf(UpdateManager.number(UpdateManager.sh("find \"$1\"/pkg -name '*.pkg' | wc -l", 30, backupDir))))));
 
             long[] before = measure(dataDir);
             job.write("    " + I18n.tr("server.um.x.copying", java.util.Map.of("dir", String.valueOf(dataDir), "n", String.valueOf(before[0]), "mb", String.valueOf((before[1] / 1024 / 1024)))));
-            String cpOut = UpdateManager.sh("cp -Rp " + dataDir + " " + backupDir + "/datadir 2>&1; echo EXIT=$?", 1800);
+            String cpOut = UpdateManager.sh("cp -Rp \"$1\" \"$2\"/datadir 2>&1; echo EXIT=$?", 1800, dataDir, backupDir);
             int cpCode = -1;
             for (String l : cpOut.split("\n")) {
                 if (l.startsWith("EXIT=")) { cpCode = (int) UpdateManager.number(l); continue; }
@@ -460,10 +468,11 @@ public final class Mysql84Move {
                 throw new IllegalStateException("the copy does not match: " + after[0] + " files / " + after[1]
                         + " bytes against " + before[0] + " / " + before[1]);
             }
-            if (!UpdateManager.ok("test -f " + backupDir + "/datadir/ibdata1", 15)) {
+            if (!UpdateManager.ok("test -f \"$1\"/datadir/ibdata1", 15, backupDir)) {
                 throw new IllegalStateException("ibdata1 is missing from the copy: it is not a data folder that can be restored");
             }
-            UpdateManager.ok("printf '%s\\n%s\\n' " + before[0] + " " + before[1] + " > " + backupDir + "/manifest.txt", 20);
+            UpdateManager.ok("printf '%s\\n%s\\n' \"$1\" \"$2\" > \"$3\"/manifest.txt", 20, String.valueOf(before[0]),
+                    String.valueOf(before[1]), backupDir);
             job.write(I18n.tr("server.um.runMigration84.12", java.util.Map.of("p", String.valueOf(after[0]), "p2", String.valueOf((after[1] / 1024 / 1024)))));
             job.write(I18n.tr("server.um.runMigration84.13", java.util.Map.of("backupDir", String.valueOf(backupDir))));
 
@@ -498,7 +507,7 @@ public final class Mysql84Move {
             job.write(I18n.tr("server.um.runMigration84.14", java.util.Map.of("total", String.valueOf(TOT))));
             boolean lost = false;
             for (String d : mailMysqlBefore) {
-                boolean c = UpdateManager.ok("pkg info -e " + d, 20);
+                boolean c = UpdateManager.ok("pkg info -e \"$1\"", 20, d);
                 job.write("    " + d + ": " + (c ? I18n.tr("server.um.x.present") : I18n.tr("server.um.x.missing")));
                 if (!c) lost = true;
             }
@@ -507,8 +516,8 @@ public final class Mysql84Move {
             job.advance(7, TOT);
             job.write("");
             job.write(I18n.tr("server.um.runMigration84.16", java.util.Map.of("total", String.valueOf(TOT))));
-            if (UpdateManager.ok("test -f " + backupDir + "/my.cnf", 15)) {
-                UpdateManager.ok("cp -p " + backupDir + "/my.cnf /usr/local/etc/mysql/my.cnf", 30);
+            if (UpdateManager.ok("test -f \"$1\"/my.cnf", 15, backupDir)) {
+                UpdateManager.ok("cp -p \"$1\"/my.cnf /usr/local/etc/mysql/my.cnf", 30, backupDir);
                 UpdateManager.ok("chmod 644 /usr/local/etc/mysql/my.cnf", 15);
                 job.write("    " + I18n.tr("server.um.x.mycnfRestored"));
             }
@@ -529,7 +538,8 @@ public final class Mysql84Move {
             job.write(I18n.tr("server.um.runMigration84.19", java.util.Map.of("total", String.valueOf(TOT))));
             String bin = UpdateManager.sh("which mysqld 2>/dev/null", 15);
             if (bin.isEmpty()) bin = "/usr/local/libexec/mysqld";
-            String val = UpdateManager.sh("su -m mysql -c '" + bin + " --validate-config' 2>&1", 120);
+            // The path reaches the mysql user's shell as its own "$1" too, never inside its command's text.
+            String val = UpdateManager.sh("su -m mysql -c '\"$1\" --validate-config' sh \"$1\" 2>&1", 120, bin);
             if (!val.isEmpty()) {
                 for (String l : val.split("\n")) if (!l.trim().isEmpty()) job.write("      " + l);
                 if (val.toLowerCase().matches("(?s).*(error|unknown variable|aborting).*")) {
@@ -594,8 +604,8 @@ public final class Mysql84Move {
                 // THIS is the test that counts: postmap queries MySQL through the client
                 // library that was just replaced. If it works, the replacement held.
                 String mapFile = "/usr/local/etc/postfix/mysql-virtual-mailboxes.cf";
-                if (UpdateManager.ok("test -f " + mapFile, 15)) {
-                    String q = UpdateManager.sh("postmap -q '" + testMailbox + "' mysql:" + mapFile + " 2>&1", 60);
+                if (UpdateManager.ok("test -f \"$1\"", 15, mapFile)) {
+                    String q = UpdateManager.sh("postmap -q \"$1\" mysql:\"$2\" 2>&1", 60, testMailbox, mapFile);
                     // Looking only for the word "error" was wrong: postmap writes "fatal:",
                     // and the check declared a failure successful while printing the
                     // proof of it. All the forms are recognized, and above all the
@@ -619,7 +629,7 @@ public final class Mysql84Move {
                 // userdb here is "static", so doveadm answers without querying the database.
                 // It shows that Dovecot is alive and resolves users, not that its SQL passdb
                 // works.
-                String du = UpdateManager.sh("doveadm user '" + testMailbox + "' 2>&1 | head -5", 60);
+                String du = UpdateManager.sh("doveadm user \"$1\" 2>&1 | head -5", 60, testMailbox);
                 boolean dOk = du.toLowerCase().contains("uid") || du.toLowerCase().contains("home");
                 job.write("    " + (dOk
                         ? I18n.tr("server.um.x.dcResolveYes", java.util.Map.of("mailbox", String.valueOf(testMailbox)))
