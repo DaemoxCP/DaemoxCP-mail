@@ -60,14 +60,21 @@ public final class VersionJump {
     }
 
     /**
-     * "cat" of a file of the inventory taken before a jump: the current name and, if it is missing,
-     * those of the copies made by the earlier versions (data file).
+     * The text of a file of the inventory taken before a jump: the current name and, if it is missing,
+     * those of the copies made by the earlier versions (data file); "" when none is there. Read here, not with cat:
+     * the folder's name never goes into a script (SHELL-VALUES.md).
      */
-    static String inventoryCat(String dir, String name) {
-        StringBuilder c = new StringBuilder("cat " + dir + "/" + name + " 2>/dev/null");
-        for (String old : LegacyNames.oldNamesOf("inventoryFiles", name))
-            c.append(" || cat ").append(dir).append('/').append(old).append(" 2>/dev/null");
-        return c.toString();
+    static String inventoryRead(String dir, String name) {
+        java.util.List<String> names = new java.util.ArrayList<>(java.util.List.of(name));
+        names.addAll(LegacyNames.oldNamesOf("inventoryFiles", name));
+        for (String n : names) {
+            try {
+                return new String(Files.readAllBytes(Paths.get(dir, n)), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (java.io.IOException | RuntimeException e) {
+                // not there, or not readable: the earlier name, if any
+            }
+        }
+        return "";
     }
 
     /**

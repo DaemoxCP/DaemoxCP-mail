@@ -184,7 +184,7 @@ public final class SystemChecks {
             r.put("inventory", dir);
 
             JSONObject os = operatingSystem();
-            String before = UpdateManager.sh("(" + VersionJump.inventoryCat(dir, "version.txt") + ") | tr '\n' ' '", 30).trim();
+            String before = VersionJump.inventoryRead(dir, "version.txt").replace('\n', ' ').trim();
             UpdateManager.addCheck(checks, "ver", I18n.tr("server.um.x.version"), "ok",
                     I18n.tr("server.um.x.versionBeforeNow", java.util.Map.of("before", String.valueOf(before), "k", String.valueOf(os.optString("installedKernel")), "l", String.valueOf(os.optString("userland")))));
             if (os.optBoolean("restartNeeded")) {
@@ -199,12 +199,12 @@ public final class SystemChecks {
             java.util.List<String> off = new ArrayList<>(), absent = new ArrayList<>();
             int checked = 0;
             // A copy made before 2026-10-24 has the file and the state with the earlier names.
-            for (String line : UpdateManager.sh(VersionJump.inventoryCat(dir, "services.txt"), 30).split("\n")) {
+            for (String line : VersionJump.inventoryRead(dir, "services.txt").trim().split("\n")) {
                 String[] c = line.trim().split("\\s+");
                 if (c.length != 2 || !"active".equals(LegacyNames.current("inventoryServiceStates", c[1]))) continue;
                 checked++;
-                if (!UpdateManager.ok("test -f /usr/local/etc/rc.d/" + c[0] + " -o -f /etc/rc.d/" + c[0], 10)) { absent.add(c[0]); continue; }
-                if (!UpdateManager.ok("service " + c[0] + " status", 20)) off.add(c[0]);
+                if (!UpdateManager.ok("test -f /usr/local/etc/rc.d/\"$1\" -o -f /etc/rc.d/\"$1\"", 10, c[0])) { absent.add(c[0]); continue; }
+                if (!UpdateManager.ok("service \"$1\" status", 20, c[0])) off.add(c[0]);
             }
             UpdateManager.addCheck(checks, "services", I18n.tr("server.um.verifyAfterUpdate.3"),
                     (off.isEmpty() && absent.isEmpty()) ? "ok" : "block",
@@ -223,7 +223,7 @@ public final class SystemChecks {
             java.util.List<String> missing = new ArrayList<>(), different = new ArrayList<>();
             int totalBefore = 0;
             // A copy made before 2026-10-29 has the file with the earlier name.
-            for (String line : UpdateManager.sh(VersionJump.inventoryCat(dir, "packages.txt"), 60).split("\n")) {
+            for (String line : VersionJump.inventoryRead(dir, "packages.txt").trim().split("\n")) {
                 String[] c = line.trim().split("\\s+");
                 if (c.length != 2) continue;
                 totalBefore++;
@@ -394,9 +394,9 @@ public final class SystemChecks {
             for (String[] cand : UpdateManager.SERVICES) {
                 String svc = null;
                 for (String c : cand)
-                    if (UpdateManager.ok("test -f /usr/local/etc/rc.d/" + c + " -o -f /etc/rc.d/" + c, 10)) { svc = c; break; }
+                    if (UpdateManager.ok("test -f /usr/local/etc/rc.d/\"$1\" -o -f /etc/rc.d/\"$1\"", 10, c)) { svc = c; break; }
                 if (svc == null) continue;
-                t.append(String.format("  %-18s %s%n", svc, UpdateManager.ok("service " + svc + " status", 20) ? I18n.tr("server.um.x.running") : I18n.tr("server.um.runPythonTransition.14")));
+                t.append(String.format("  %-18s %s%n", svc, UpdateManager.ok("service \"$1\" status", 20, svc) ? I18n.tr("server.um.x.running") : I18n.tr("server.um.runPythonTransition.14")));
             }
 
             t.append("\n--- ").append(I18n.tr("server.um.x.repSpace")).append(" ---\n");
@@ -417,7 +417,7 @@ public final class SystemChecks {
     public static JSONObject defaultsConsistency() {
         JSONArray lines = new JSONArray();
         for (String[] d : UpdateManager.DEFAULTS) {
-            String installed = UpdateManager.sh(d[2], 60).trim().replace("\n", " ");
+            String installed = UpdateManager.installedOf(d[0]).trim().replace("\n", " ");
             String outcome, outside = "";
             if (installed.isEmpty()) {
                 outcome = "absent";
@@ -443,7 +443,7 @@ public final class SystemChecks {
                 else { outcome = "MIXED"; outside = String.join(", ", nonconforming); }
             }
             JSONObject line = new JSONObject().put("component", d[0]).put("defaultValue", d[1])
-                    .put("installed", installed).put("outcome", outcome).put("why", I18n.tr(d[3]));
+                    .put("installed", installed).put("outcome", outcome).put("why", I18n.tr(d[2]));
             if (!outside.isEmpty()) line.put("outsideDefault", outside);
 
             // "Port installed next to the base system" describes, it does not answer. The question
@@ -456,8 +456,8 @@ public final class SystemChecks {
                 JSONArray who = new JSONArray();
                 for (String tok : installed.split("\\s+")) {
                     if (tok.isBlank() || !UpdateManager.isValidName(tok)) continue;
-                    if (!UpdateManager.ok("pkg info -e " + tok, 15)) continue;   // it is a prefix, not a package
-                    String dependents = UpdateManager.sh("pkg query %rn " + tok + " 2>/dev/null", 30).trim();
+                    if (!UpdateManager.ok("pkg info -e \"$1\"", 15, tok)) continue;   // it is a prefix, not a package
+                    String dependents = UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 30, tok).trim();
                     who.put(new JSONObject().put("pkgName", tok)
                             .put("requiredBy", dependents.isEmpty() ? new JSONArray()
                                     : new JSONArray(java.util.List.of(dependents.split("\n")))));

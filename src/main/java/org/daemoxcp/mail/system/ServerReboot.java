@@ -76,9 +76,9 @@ public final class ServerReboot {
      */
     private static String commandPath(String name, String... candidates) {
         if (!name.matches("[a-z0-9_-]{1,32}")) return "";
-        String v = UpdateManager.sh("command -v " + name + " 2>/dev/null", 20).trim();
-        if (v.startsWith("/") && UpdateManager.ok("test -x " + v, 10)) return v;
-        for (String c : candidates) if (UpdateManager.ok("test -x " + c, 10)) return c;
+        String v = UpdateManager.sh("command -v \"$1\" 2>/dev/null", 20, name).trim();
+        if (v.startsWith("/") && UpdateManager.ok("test -x \"$1\"", 10, v)) return v;
+        for (String c : candidates) if (UpdateManager.ok("test -x \"$1\"", 10, c)) return c;
         return "";
     }
 
@@ -98,8 +98,8 @@ public final class ServerReboot {
             if (!pid.matches("[0-9]{1,7}"))
                 return new JSONObject().put("success", true).put("existedBefore", false)
                         .put("note", I18n.tr("server.um.cancelReboot.1"));
-            String line = UpdateManager.sh("ps -o command= -p " + pid + " 2>/dev/null", 20).trim();
-            boolean done = UpdateManager.ok("kill " + pid, 20);
+            String line = UpdateManager.sh("ps -o command= -p \"$1\" 2>/dev/null", 20, pid).trim();
+            boolean done = UpdateManager.ok("kill \"$1\"", 20, pid);
             // The proof that matters: is the process really gone?
             String still = UpdateManager.sh("pgrep -x shutdown 2>/dev/null | head -1", 20).trim();
             boolean via = still.isEmpty();
@@ -156,9 +156,9 @@ public final class ServerReboot {
             for (String[] cand : UpdateManager.SERVICES) {
                 String svc = null;
                 for (String c : cand)
-                    if (UpdateManager.ok("test -f /usr/local/etc/rc.d/" + c + " -o -f /etc/rc.d/" + c, 10)) { svc = c; break; }
+                    if (UpdateManager.ok("test -f /usr/local/etc/rc.d/\"$1\" -o -f /etc/rc.d/\"$1\"", 10, c)) { svc = c; break; }
                 if (svc == null) continue;
-                if (UpdateManager.ok("service " + svc + " status", 20)) services.put(svc);
+                if (UpdateManager.ok("service \"$1\" status", 20, svc)) services.put(svc);
             }
             r.put("services", services);
             r.put("effect", I18n.tr("server.um.restartServer.2", java.util.Map.of("length", String.valueOf(services.length()))));
@@ -194,18 +194,19 @@ public final class ServerReboot {
                         .put("error", I18n.tr("server.um.x.noShutdownCmd", java.util.Map.of("cmd", String.valueOf(shutdown.isEmpty() ? "shutdown" : "daemon"))));
             String logR = "/var/db/daemoxcp-mail/reboot.log";
             UpdateManager.ok("mkdir -p /var/db/daemoxcp-mail", 20);
-            UpdateManager.ok("rm -f " + logR, 15);
+            UpdateManager.ok("rm -f \"$1\"", 15, logR);
             // Detached: shutdown with a future time does not return until it is time. And with -o
             // instead of just -f, if it refuses it tells someone: the first version sent
             // its output to /dev/null and on 2026-08-31 the restart did not happen without
             // anyone knowing why.
-            UpdateManager.ok(daemon + " -f -o " + logR + " " + shutdown + " -r +" + minutes + " '" + msg + "'", 30);
+            UpdateManager.ok("\"$1\" -f -o \"$2\" \"$3\" -r +\"$4\" \"$5\"", 30, daemon, logR, shutdown,
+                    String.valueOf(minutes), msg);
 
             // "daemon" exits immediately and successfully regardless: its exit code says
             // nothing about shutdown. The only proof is that the shutdown process EXISTS.
             UpdateManager.ok("sleep 2", 15);
             String pidS = UpdateManager.sh("pgrep -x shutdown 2>/dev/null | head -1", 20).trim();
-            String output = UpdateManager.sh("cat " + logR + " 2>/dev/null", 20).trim();
+            String output = UpdateManager.sh("cat \"$1\" 2>/dev/null", 20, logR).trim();
             if (!pidS.matches("[0-9]{1,7}")) {
                 boolean nosh = UpdateManager.ok("test -f /var/run/noshutdown", 10);
                 return r.put("success", false).put("executed", false)

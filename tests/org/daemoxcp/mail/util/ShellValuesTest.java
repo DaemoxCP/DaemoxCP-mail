@@ -35,7 +35,9 @@ public class ShellValuesTest {
             "system/Mysql84Move.java", "system/RoundcubeUpdate.java", "system/ServiceChecks.java",
             "system/PanelUsage.java", "system/PackageRemoval.java", "system/Dovecot24Move.java",
             "system/LockRecovery.java", "system/GuidedUpdate.java", "system/JavaUpdate.java",
-            "system/PackageMaintenance.java");
+            "system/PackageMaintenance.java",
+            "system/ServerReboot.java", "system/SystemChecks.java", "system/FreebsdRelease.java",
+            "system/PanelBootStart.java", "system/VersionJump.java");
 
     static int failed = 0;
 
