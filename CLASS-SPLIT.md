@@ -4,9 +4,9 @@
 stage 1 done (section 4): `UpdateManager` by what each part does; stage 2 done (section 5): `SSLMailServer`'s handlers
 by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 under way (section 7): 4a `Main` by part, 4b
 `Fail2banManager`, 4c `PeriodicReport`, 4d `MailDatabase`, 4e `DkimManager`, 4f `DnsRecordsGenerator`, 4g `PackagePlan`,
-4h `MtaStsSetup`, each by what each part does; 4i `SSLMailServer`'s boot sequence; 4j `Fail2banHealthHandlers`'
-repairs.** Internal work: nothing changes in what the panel does, on the pages or on the server. DaemoxCP Web did the
-same between 27/11 and 30/11 (its CLASS-SPLIT.md); its tools come with it.
+4h `MtaStsSetup`, each by what each part does; 4i `SSLMailServer`'s boot sequence; 4j `Fail2banHealthHandlers`' repairs;
+4k `AcmeManager` by what each part does.** Internal work: nothing changes in what the panel does, on the pages or on the
+server. DaemoxCP Web did the same between 27/11 and 30/11 (its CLASS-SPLIT.md); its tools come with it.
 
 ## In short
 
@@ -880,3 +880,67 @@ part 8 it puts fail2ban's and pf's start at boot back as they were and starts fa
 **Found on the way, for the next PR:** the answers of start, restart and reload on the health page are fixed English
 ("Fail2ban reload OK", "TIMEOUT: Reload", "service start exit=1"), not the panel's language: the fourth fault above
 inverted reload's answer too and no check saw it, since there is no text to compare it with.
+
+### 4k (16/12): `AcmeManager` by what each part does
+
+**The split.** Spec `tools/splits/2026-12-16-acme-manager.txt`, JavaSplit's mode owner, run on the VM, four groups.
+`AcmeManager` goes from 1,264 lines to 686. It keeps the orders themselves: acme.sh's package and account, the order
+with its three challenges (port 80, Cloudflare, records by hand), the install with the previous certificate put back
+on a refusal, the pasted certificate, one order at a time, the ACME log, and the start (the boot steps, the schedule).
+Made with it and held by it:
+- `AcmeInstalled` (284 lines, in `inPlace`): the certificate in place, what it says (names, dates, issuer,
+  self-signed or not), what the panel saves about it after an order, and the services that present it: checked,
+  reloaded and looked at live (`reloadAndVerify`, the serial each one serves);
+- `AcmeRenewal` (181, in `renewal`): the automatic renewal, its settings and its last check; the check at start and
+  every day (due within the threshold, not while a restart is scheduled or whether one is is not known, not again
+  within 20 hours of a failure) and what it says;
+- `AcmeCloudflare` (112, in `cloudflare`): the Cloudflare accounts an order uses (the one of a domain, the one chosen
+  for the mail server's name, all of them in order) and the records an order stopped half-way left in their zones;
+- `AcmeManualOrder` (122, in `manual`): the order whose records the administrator writes, in two steps: the records
+  asked for and kept, then every name server asked before Let's Encrypt is, and the certificate.
+
+Why these seams: an order uses each of them, but a reader of one need not read the others. The renewal decides when,
+the order how; the certificate in place is read by the pages, the reports and MTA-STS, without any order; Cloudflare's
+accounts are a question of the database; the manual order is the one that waits for a person between its two steps.
+
+Before the tool: the three settings of the manual order were declared in one statement, which JavaSplit cannot give
+to a group line by line: declared one by one. The group's field was to be `installed`, the name of a local variable in
+two of the manager's methods: `inPlace`. And JavaSplit itself: two edits at the same place, an empty one (the
+modifiers of a method that has none, where its return type starts) and a longer one (`AcmeManager.` taken away from
+`AcmeManager.CertificateResult daily()`), were refused as an overlap when the empty one came first; at the same start
+the longer one now goes first.
+
+The tool's check: it compiles; 102 of 102 members where the spec says, with the same text and names; nothing else in
+the manager and its groups; 11 of 11 files that use a moved member the same apart from its class's name; the other
+560 files the same; no moved member looked for by its name on `AcmeManager`.
+
+**By hand, after the tool** (a commit of its own): `AcmeCloudflareCopyTest` looked for `CF_Token` in
+`AcmeManager.java` alone, and the orders through Cloudflare are in its parts now: it reads the manager and the four
+parts; the manager's class comment names its parts and the fields that hold them; the renewal's error is logged under
+`AcmeRenewal`; a comment of `AcmeServedCertificateTest` names the class `reloadAndVerify` moved to; a double blank line
+the tool left removed.
+
+**The bench.** The ACME tests need acme.sh's package and Pebble: the bench of the kit (`acme-bench-binaries.tgz`,
+Pebble and pebble-challtestsrv built for FreeBSD arm64) went back to /root/acme-bench on the VM, and acme.sh's package
+was installed. With the jar before the split first: `AcmeKeysTest`, `AcmeLogTest`, `AcmeShTest` and
+`AcmeManagerPebbleTest` all green, so they check what the panel did before.
+
+**The tests.**
+- the whole suite on the VM with the split jar, 258 classes: 246 passed; of the 12 not, 9 are end-to-end tests that
+  need a machine of their own (guarded), `ServerAddressesTest` section 7 was not tried, `InstallScriptVersionTest` was
+  not tried since the VM's panel ran this very jar, and `UnusedImportsTest` was red: `LinkedHashMap`, imported by the
+  manager, was used only in a moved method. The import removed, it is green, with `AcmeManagerPebbleTest` and
+  `AcmeCloudflareCopyTest` run again; SNAPSHOT SAME. The four ACME tests guarded until now ran, the bench being there;
+- 10 faults planted in the four parts, each red: leftover records not removed at the start, the manual order's check
+  passing records that do not show, the manual records kept after the certificate, a restart not known that does not
+  stop the renewal, no wait after a failure, a failure whose time is not kept, how it was validated kept for manual
+  orders only (`AcmeManagerPebbleTest`); acme.sh's log rotation written while a restart is scheduled (`AcmeLogTest`);
+  a served serial read in lower case (`AcmeServedCertificateTest`); `CF_Token` in `AcmeCloudflare`
+  (`AcmeCloudflareCopyTest`). Two of them (the restart not known, the failure's time) first stopped
+  `AcmeManagerPebbleTest` with an exception, parsing an empty time, before its last checks: the waits are measured
+  from now when no time was kept, and both are red through their checks (4 and 3);
+- the live browser tests with the split jar on the VM's panel: `ssl-orders`, `page-names`, `headings`,
+  `action-values` green; `everything` not run, nothing waiting to update on the VM.
+
+What is left above 1,000 lines: `SqlCatalog` (a catalog, it stays), `SSLMailServer` 2,565, `FullMailServerScript`
+1,393, `MailboxHandlers` 1,142, `Fail2banManager` 1,088, `SystemHandlers` 1,054, `MailDatabase` 1,053.
