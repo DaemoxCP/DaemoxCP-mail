@@ -89,6 +89,7 @@ public class SSLMailServer {
     final FilterHandlers filterHandlers = new FilterHandlers(this);
     final UpdateHandlers updateHandlers = new UpdateHandlers(this);
     final SystemHandlers systemHandlers = new SystemHandlers(this);
+    final MailTrafficHandlers mailTrafficHandlers = new MailTrafficHandlers(this);
     final SettingsHandlers settingsHandlers = new SettingsHandlers(this);
     final AdminHandlers adminHandlers = new AdminHandlers(this);
 
@@ -285,7 +286,7 @@ public class SSLMailServer {
         // ---------- Home e account ----------
         context("/home", Access.page(HOME), pages::handleProtectedPage);
         context("/api/status", Access.api(HOME), systemHandlers::handleApiStatus);
-        context("/api/stats", Access.api(HOME), systemHandlers::handleApiStats);
+        context("/api/stats", Access.api(HOME), mailTrafficHandlers::handleApiStats);
         context("/api/versions", Access.api(HOME), systemHandlers::handleApiVersions);
         context("/account", Access.page(ACCOUNT), pages::handleProtectedPage);
         context("/api/account", Access.api(ACCOUNT), auth::handleAccount);
@@ -313,11 +314,11 @@ public class SSLMailServer {
         context("/api/forwarding", Access.api(MAIL_VIEW, MAILBOXES), mailRuleHandlers::handleApiForwarding);
         context("/queue", Access.page(QUEUE_VIEW), pages::handleProtectedPage);
         // The content of a queued message is someone's mail: ?action=message requires queue.manage.
-        context("/api/queue", Access.api(QUEUE_VIEW, QUEUE_MANAGE, Access.actions(QUEUE_MANAGE, "message")), systemHandlers::handleApiQueue);
+        context("/api/queue", Access.api(QUEUE_VIEW, QUEUE_MANAGE, Access.actions(QUEUE_MANAGE, "message")), mailTrafficHandlers::handleApiQueue);
         context("/ratelimits", Access.page(MAIL_VIEW), pages::handleProtectedPage);
         context("/api/ratelimits", Access.api(MAIL_VIEW, DOMAINS), mailRuleHandlers::handleApiRateLimits);
         context("/statistics", Access.page(MAIL_VIEW), pages::handleProtectedPage);
-        context("/api/statistics", Access.api(MAIL_VIEW), systemHandlers::handleApiStatistics);
+        context("/api/statistics", Access.api(MAIL_VIEW), mailTrafficHandlers::handleApiStatistics);
         context("/api/apple-profile", Access.api(MAIL_VIEW, DNS_MANAGE, Access.actions(MAIL_VIEW, "status", "preview")), certificateHandlers::handleApiAppleProfile);
         context("/apple-profile", Access.api(MAIL_VIEW), certificateHandlers::handleDownloadAppleProfile);
 
