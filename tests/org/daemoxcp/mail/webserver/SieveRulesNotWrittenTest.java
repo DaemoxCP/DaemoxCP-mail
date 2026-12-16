@@ -159,8 +159,8 @@ public class SieveRulesNotWrittenTest {
         String boxAddress = "box@" + DOMAIN;
         MailDatabase.Mailbox old = db.mailboxStore.getMailboxByEmail(boxAddress);
         int box = old != null ? old.id : db.mailboxStore.addMailbox(domainId, boxAddress, "A-long-test-password-42", "Box", 100);
-        for (MailDatabase.ForwardingRule r : db.getForwardingRules(box)) db.deleteForwardingRule(r.id);
-        for (MailDatabase.SieveFilter f : db.getSieveFilters(box)) db.deleteSieveFilter(f.id);
+        for (MailDatabase.ForwardingRule r : db.mailRuleStore.getForwardingRules(box)) db.mailRuleStore.deleteForwardingRule(r.id);
+        for (MailDatabase.SieveFilter f : db.mailRuleStore.getSieveFilters(box)) db.mailRuleStore.deleteSieveFilter(f.id);
 
         Main.mailDatabase = db;
         Main.mysqlAvailable = true;
@@ -204,14 +204,14 @@ public class SieveRulesNotWrittenTest {
                     .put("destination", "far@elsewhere.example").put("keep_copy", true), en);
             check("create, rules refused: " + c1, refused(c1, notWrittenEn));
             check("the generator got the mailbox and rules with the new forward", wrote(gen, n, boxAddress, "far@elsewhere.example"));
-            List<MailDatabase.ForwardingRule> rules = db.getForwardingRules(box);
+            List<MailDatabase.ForwardingRule> rules = db.mailRuleStore.getForwardingRules(box);
             check("the rule is in the database all the same", rules.size() == 1 && rules.get(0).destination.equals("far@elsewhere.example"));
             int ruleId = rules.isEmpty() ? 0 : rules.get(0).id;
 
             JSONObject c1it = post("/api/forwarding", new JSONObject().put("action", "update").put("mailbox_id", box)
                     .put("rule_id", ruleId).put("destination", "near@elsewhere.example").put("keep_copy", false).put("enabled", true), it);
             check("update in Italian, rules refused: the Italian message", refused(c1it, notWrittenIt));
-            rules = db.getForwardingRules(box);
+            rules = db.mailRuleStore.getForwardingRules(box);
             check("the update is in the database", rules.size() == 1 && rules.get(0).destination.equals("near@elsewhere.example")
                     && !rules.get(0).keepCopy);
 
@@ -229,7 +229,7 @@ public class SieveRulesNotWrittenTest {
             check("delete, rules refused: " + c3, refused(c3, notWrittenEn));
             check("the generator got rules without the forward", gen.calls.size() == n + 1
                     && !gen.last()[1].contains("far@elsewhere.example"));
-            check("the rule is gone from the database", db.getForwardingRules(box).isEmpty());
+            check("the rule is gone from the database", db.mailRuleStore.getForwardingRules(box).isEmpty());
 
             System.out.println("\n== Filters ==");
             JSONArray conditions = new JSONArray().put(new JSONObject().put("field", "subject").put("operator", "contains")
@@ -240,7 +240,7 @@ public class SieveRulesNotWrittenTest {
                     .put("name", "Invoices").put("priority", 1).put("conditions", conditions).put("actions", actions), en);
             check("create, rules refused: " + s1, refused(s1, notWrittenEn));
             check("the generator got rules with the filter", wrote(gen, n, boxAddress, "invoice-223"));
-            List<MailDatabase.SieveFilter> filters = db.getSieveFilters(box);
+            List<MailDatabase.SieveFilter> filters = db.mailRuleStore.getSieveFilters(box);
             check("the filter is in the database all the same", filters.size() == 1 && filters.get(0).name.equals("Invoices"));
             int filterId = filters.isEmpty() ? 0 : filters.get(0).id;
 
@@ -251,7 +251,7 @@ public class SieveRulesNotWrittenTest {
                     .put("conditions", conditions).put("actions", actions), en);
             check("update, rules written: " + s2, accepted(s2));
             check("the generator got the rules", wrote(gen, n, boxAddress, "invoice-223"));
-            check("the update is in the database", db.getSieveFilters(box).get(0).name.equals("Bills"));
+            check("the update is in the database", db.mailRuleStore.getSieveFilters(box).get(0).name.equals("Bills"));
 
             gen.accept = false;
             JSONObject s3 = post("/api/sieve", new JSONObject().put("action", "update").put("mailbox_id", box)
@@ -263,7 +263,7 @@ public class SieveRulesNotWrittenTest {
                     .put("filter_id", filterId), en);
             check("delete, rules refused: " + s4, refused(s4, notWrittenEn));
             check("the generator was called", gen.calls.size() == n + 1);
-            check("the filter is gone from the database", db.getSieveFilters(box).isEmpty());
+            check("the filter is gone from the database", db.mailRuleStore.getSieveFilters(box).isEmpty());
 
             System.out.println("\n== Auto-reply ==");
             n = gen.calls.size();
@@ -271,7 +271,7 @@ public class SieveRulesNotWrittenTest {
                     .put("subject", "Away-223").put("body", "Back on Monday.").put("interval_hours", 24), en);
             check("save, rules refused: " + a1, refused(a1, notWrittenEn));
             check("the generator got rules with the auto-reply", wrote(gen, n, boxAddress, "Away-223"));
-            MailDatabase.AutoResponder ar = db.getAutoResponder(box);
+            MailDatabase.AutoResponder ar = db.mailRuleStore.getAutoResponder(box);
             check("the auto-reply is in the database all the same", ar != null && ar.enabled && "Away-223".equals(ar.subject));
             gen.accept = true;
             JSONObject a2 = post("/api/autoresponder", new JSONObject().put("mailbox_id", box).put("enabled", false)
@@ -294,8 +294,8 @@ public class SieveRulesNotWrittenTest {
             }
         } finally {
             https.stop(0);
-            for (MailDatabase.ForwardingRule r : db.getForwardingRules(box)) db.deleteForwardingRule(r.id);
-            for (MailDatabase.SieveFilter sf : db.getSieveFilters(box)) db.deleteSieveFilter(sf.id);
+            for (MailDatabase.ForwardingRule r : db.mailRuleStore.getForwardingRules(box)) db.mailRuleStore.deleteForwardingRule(r.id);
+            for (MailDatabase.SieveFilter sf : db.mailRuleStore.getSieveFilters(box)) db.mailRuleStore.deleteSieveFilter(sf.id);
             db.close();
         }
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");

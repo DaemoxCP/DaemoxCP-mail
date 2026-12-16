@@ -1,0 +1,16 @@
+# CLASS-SPLIT.md stage 4p: MailDatabase's mailbox rules out, with tools/JavaSplit.java in mode owner, as in 4d. The
+# store is made with MailDatabase and holds it in "db"; MailDatabase holds it in "mailRuleStore". The connection,
+# the database and the panel's user made at install and the reset that empties it, the administrators' theme and
+# language, the settings, the components, the counts, the audit log and the model classes stay.
+# Run: java tools/JavaSplit.java split <jar without org/daemoxcp> <this file>
+# By hand after the tool: the interface MailRules (the three reads SieveGenerator makes a script from), which the store
+# implements and the generator is given; the two tests' fakes implement it instead of extending MailDatabase.
+class   org.daemoxcp.mail.database.MailDatabase
+mode    owner
+owner   db
+stage   4p
+
+group   org.daemoxcp.mail.database.MailRuleStore getAutoResponder saveAutoResponder getSieveFilters getSieveFilter createSieveFilter updateSieveFilter deleteSieveFilter getForwardingRules getForwardingRule createForwardingRule updateForwardingRule deleteForwardingRule
+field   mailRuleStore
+doc     A mailbox's rules: its automatic reply, its Sieve filters and its forwarding, read, written and removed. The
+doc     Sieve script the mail server runs is made from them (SieveGenerator).

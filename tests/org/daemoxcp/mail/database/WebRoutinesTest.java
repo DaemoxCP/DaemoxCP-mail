@@ -336,7 +336,7 @@ public class WebRoutinesTest {
                 && db.mailboxStore.mailboxPasswordMatches(mid, "Wr-Other-Password-2026y"));
         check("aliases, auto-responder, forwarding, filters, statistics, training: answered",
                 refusal(() -> webDb.aliasStore.getAliasesBySource("probe@" + domain)).isEmpty() && refusal(() -> webDb.aliasStore.getAliasesByDestination("x@" + domain)).isEmpty()
-                && webDb.getAutoResponder(mid) == null && webDb.getForwardingRules(mid).isEmpty() && webDb.getSieveFilters(mid).isEmpty()
+                && webDb.mailRuleStore.getAutoResponder(mid) == null && webDb.mailRuleStore.getForwardingRules(mid).isEmpty() && webDb.mailRuleStore.getSieveFilters(mid).isEmpty()
                 && refusal(() -> webDb.trafficStore.getEmailStatistics(7)).isEmpty() && webDb.trafficStore.getTrainingCount("spam", 7) == 0);
         check("own theme and language", webDb.setAdminTheme("wr-boss", "dark") && "dark".equals(webDb.getAdminTheme("wr-boss"))
                 && webDb.setAdminLanguage("wr-boss", "en") && "en".equals(webDb.getAdminLanguage("wr-boss")));

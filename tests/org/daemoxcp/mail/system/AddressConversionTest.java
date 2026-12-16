@@ -308,9 +308,9 @@ public class AddressConversionTest {
                 refused && count(c, "SELECT COUNT(*) FROM aliases") == before);
 
         System.out.println("\n== Mailbox -> alias, on MySQL ==");
-        db.createForwardingRule(id, "owner@example.net", true);
-        db.createSieveFilter(id, "Spam", 1, true, "[]", "[]");
-        db.saveAutoResponder(id, true, "Away", "Back on Monday", null, null, 24);
+        db.mailRuleStore.createForwardingRule(id, "owner@example.net", true);
+        db.mailRuleStore.createSieveFilter(id, "Spam", 1, true, "[]", "[]");
+        db.mailRuleStore.saveAutoResponder(id, true, "Away", "Back on Monday", null, null, 24);
         try (PreparedStatement p = c.prepareStatement("INSERT INTO rate_limits (target_type, target_id) VALUES ('mailbox', ?)")) {
             p.setInt(1, id);
             p.executeUpdate();

@@ -211,7 +211,7 @@ public class SieveDialogFieldsTest {
             check("create: written " + c1, accepted(c1));
             check("the rules written are the mailbox's, with the filter", wroteFor(gen, n, boxAddress)
                     && gen.last()[1].contains("invoice-224") && gen.last()[1].contains("INBOX.Invoices"));
-            List<MailDatabase.SieveFilter> filters = db.getSieveFilters(box);
+            List<MailDatabase.SieveFilter> filters = db.mailRuleStore.getSieveFilters(box);
             check("the filter is in the database, enabled", filters.size() == 1 && filters.get(0).name.equals("Invoices")
                     && filters.get(0).enabled);
             int filterId = filters.isEmpty() ? 0 : filters.get(0).id;
@@ -219,7 +219,7 @@ public class SieveDialogFieldsTest {
             JSONObject c2 = post("/api/sieve", new JSONObject().put("action", "create").put("mailbox_id", box)
                     .put("name", "Paused").put("enabled", false).put("conditions", conditions).put("actions", actions), en);
             check("create a disabled one: written " + c2, accepted(c2));
-            MailDatabase.SieveFilter paused = db.getSieveFilters(box).stream().filter(x -> x.name.equals("Paused")).findFirst().orElse(null);
+            MailDatabase.SieveFilter paused = db.mailRuleStore.getSieveFilters(box).stream().filter(x -> x.name.equals("Paused")).findFirst().orElse(null);
             check("it is in the database DISABLED, as the dialog said", paused != null && !paused.enabled);
 
             JSONObject one = get("/api/sieve?id=" + filterId, en);
@@ -256,7 +256,7 @@ public class SieveDialogFieldsTest {
             check("the rewrite follows the filter's row, not the mailbox_id of the request", wroteFor(gen, n, boxAddress));
 
             System.out.println("\n== Filters, what is refused ==");
-            int rows = db.getSieveFilters(box).size();
+            int rows = db.mailRuleStore.getSieveFilters(box).size();
             n = gen.calls.size();
             JSONObject t1 = post("/api/sieve", new JSONObject().put("action", "create").put("mailbox_id", box)
                     .put("name", "As text").put("enabled", true).put("conditions", conditions.toString())
@@ -280,7 +280,7 @@ public class SieveDialogFieldsTest {
             JSONObject t7 = post("/api/sieve", new JSONObject().put("action", "delete").put("id", filterId), en);
             check("delete with id instead of filter_id (no such field): not found, nothing deleted " + t7,
                     refusedWith(t7, filterNotFound) && filter(db, box, filterId) != null);
-            check("nothing written to the database, nothing to the mail server", db.getSieveFilters(box).size() == rows
+            check("nothing written to the database, nothing to the mail server", db.mailRuleStore.getSieveFilters(box).size() == rows
                     && filter(db, box, filterId).name.equals("Bills") && gen.calls.size() == n);
             JSONObject t8 = get("/api/sieve?mailbox_id=abc", en);
             check("a mailbox number that is not a number: no exception text " + t8,
@@ -308,7 +308,7 @@ public class SieveDialogFieldsTest {
             JSONObject fw = post("/api/forwarding", new JSONObject().put("action", "create").put("mailbox_id", box)
                     .put("destination", "far@elsewhere.example").put("keep_copy", true), en);
             check("create: written " + fw, accepted(fw));
-            List<MailDatabase.ForwardingRule> rules = db.getForwardingRules(box);
+            List<MailDatabase.ForwardingRule> rules = db.mailRuleStore.getForwardingRules(box);
             int ruleId = rules.isEmpty() ? 0 : rules.get(0).id;
             check("the forward is in the database", rules.size() == 1);
 
@@ -362,15 +362,15 @@ public class SieveDialogFieldsTest {
 
     // Read through the lists, which the server had before finding 224 too: the test runs against the jar of before.
     static MailDatabase.SieveFilter filter(MailDatabase db, int mailboxId, int id) {
-        return db.getSieveFilters(mailboxId).stream().filter(x -> x.id == id).findFirst().orElse(null);
+        return db.mailRuleStore.getSieveFilters(mailboxId).stream().filter(x -> x.id == id).findFirst().orElse(null);
     }
 
     static MailDatabase.ForwardingRule forward(MailDatabase db, int mailboxId, int id) {
-        return db.getForwardingRules(mailboxId).stream().filter(x -> x.id == id).findFirst().orElse(null);
+        return db.mailRuleStore.getForwardingRules(mailboxId).stream().filter(x -> x.id == id).findFirst().orElse(null);
     }
 
     static void clear(MailDatabase db, int mailboxId) throws Exception {
-        for (MailDatabase.ForwardingRule r : db.getForwardingRules(mailboxId)) db.deleteForwardingRule(r.id);
-        for (MailDatabase.SieveFilter sf : db.getSieveFilters(mailboxId)) db.deleteSieveFilter(sf.id);
+        for (MailDatabase.ForwardingRule r : db.mailRuleStore.getForwardingRules(mailboxId)) db.mailRuleStore.deleteForwardingRule(r.id);
+        for (MailDatabase.SieveFilter sf : db.mailRuleStore.getSieveFilters(mailboxId)) db.mailRuleStore.deleteSieveFilter(sf.id);
     }
 }

@@ -6,7 +6,8 @@ by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 unde
 `Fail2banManager`, 4c `PeriodicReport`, 4d `MailDatabase`, 4e `DkimManager`, 4f `DnsRecordsGenerator`, 4g `PackagePlan`,
 4h `MtaStsSetup`, each by what each part does; 4i `SSLMailServer`'s boot sequence; 4j `Fail2banHealthHandlers`' repairs;
 4k `AcmeManager` by what each part does; 4l `SSLMailServer`'s TLS, forwarding, pages and audit file; 4m
-`Fail2banManager`'s bans and permanent ban; 4n `MailboxHandlers`' aliases; 4o `SystemHandlers`' mail traffic.**
+`Fail2banManager`'s bans and permanent ban; 4n `MailboxHandlers`' aliases; 4o `SystemHandlers`' mail traffic; 4p
+`MailDatabase`'s mailbox rules.**
 Internal work:
 nothing changes in what the panel does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11
 (its CLASS-SPLIT.md); its tools come with it.
@@ -1120,3 +1121,27 @@ moved code used went with it.
 
 What is left above 1,000 lines: `SqlCatalog` (a catalog, it stays), `SSLMailServer` 1,548, `FullMailServerScript`
 1,393, `MailDatabase` 1,053.
+
+### 4p (16/12): `MailDatabase`'s mailbox rules out
+
+**The split.** Spec `tools/splits/2026-12-16-mail-rules.txt`, JavaSplit's mode owner as in 4d, run on the VM, one
+group. `MailDatabase` goes from 1,062 lines to 851. `MailRuleStore` (235 lines) takes a mailbox's rules: its automatic
+reply, its Sieve filters and its forwarding, read, written and removed. `MailDatabase` makes it beside the stores of
+4d and holds it in `mailRuleStore`; the model classes (`AutoResponder`, `SieveFilter`, `ForwardingRule`) stay where
+they are, with the others.
+
+The tool's first run stopped: the two tests that gave `SieveGenerator` rules of their own did it with a
+`MailDatabase` that overrode the three reads, and once the reads moved those overrides overrode nothing. Their
+`@Override` was left out for the tool's run and put back after.
+
+The tool's check: it compiles; 91 of 91 members where the spec says, with the same text and names; nothing else in
+the class and the group; 8 of 8 files that use a moved member the same apart from the call's owner; the other 588
+files the same; no moved member looked for by its name on `MailDatabase`.
+
+**By hand, after the tool.** `SieveGenerator` was given the whole `MailDatabase` to read three things. Now it is
+given `MailRules`, an interface with those three reads: `MailRuleStore` implements it, the server and the refresh of
+every mailbox's rules pass `mailRuleStore`, and the two tests' fakes implement `MailRules` instead of extending
+`MailDatabase` (which opened nothing, but was a whole database to fake three reads).
+
+What is left above 1,000 lines: `SqlCatalog` (a catalog, it stays), `SSLMailServer` 1,548, `FullMailServerScript`
+1,393.

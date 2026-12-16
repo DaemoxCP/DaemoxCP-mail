@@ -1,6 +1,9 @@
 package org.daemoxcp.mail.system;
 
-import org.daemoxcp.mail.database.MailDatabase;
+import org.daemoxcp.mail.database.MailDatabase.AutoResponder;
+import org.daemoxcp.mail.database.MailDatabase.ForwardingRule;
+import org.daemoxcp.mail.database.MailDatabase.SieveFilter;
+import org.daemoxcp.mail.database.MailRules;
 import org.daemoxcp.mail.integration.SieveGenerator;
 
 import java.io.BufferedReader;
@@ -60,7 +63,7 @@ public class DovecotHomeE2ETest {
     private static final SieveGenerator GENERATOR = new SieveGenerator();
 
     /** An autoreply, as the administrator sets it in the panel. */
-    static final class Away extends MailDatabase {
+    static final class Away implements MailRules {
         @Override public AutoResponder getAutoResponder(int mailboxId) {
             AutoResponder a = new AutoResponder();
             a.enabled = true;

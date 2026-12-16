@@ -1421,7 +1421,7 @@ public class SSLMailServer {
             LOGGER.warning("Sieve rules of mailbox " + mailboxId + " not written: no such mailbox");
             return false;
         }
-        return sieveGenerator.saveSieveScript(mailbox.email, sieveGenerator.generateSieveScript(mailboxId, Main.mailDatabase));
+        return sieveGenerator.saveSieveScript(mailbox.email, sieveGenerator.generateSieveScript(mailboxId, Main.mailDatabase.mailRuleStore));
     }
 
     /**

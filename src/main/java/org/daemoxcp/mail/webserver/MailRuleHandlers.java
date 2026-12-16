@@ -42,7 +42,7 @@ final class MailRuleHandlers {
                     String mailboxIdStr = server.extractParamFromQuery(exchange.getRequestURI().getQuery(), "mailbox_id");
                     if (mailboxIdStr != null) {
                         int mailboxId = Integer.parseInt(mailboxIdStr);
-                        MailDatabase.AutoResponder ar = Main.mailDatabase.getAutoResponder(mailboxId);
+                        MailDatabase.AutoResponder ar = Main.mailDatabase.mailRuleStore.getAutoResponder(mailboxId);
 
                         response.put("success", true);
                         if (ar != null) {
@@ -111,7 +111,7 @@ final class MailRuleHandlers {
                         java.sql.Date startDate = startDateStr.isEmpty() ? null : java.sql.Date.valueOf(startDateStr);
                         java.sql.Date endDate = endDateStr.isEmpty() ? null : java.sql.Date.valueOf(endDateStr);
 
-                        if (Main.mailDatabase.saveAutoResponder(mailboxId, enabled, subject, bodyText, startDate, endDate, intervalHours)) {
+                        if (Main.mailDatabase.mailRuleStore.saveAutoResponder(mailboxId, enabled, subject, bodyText, startDate, endDate, intervalHours)) {
                             putRulesOutcome(response, server.regenerateSieveScript(mailboxId));
                         } else {
                             response.put("success", false);
@@ -161,7 +161,7 @@ final class MailRuleHandlers {
                     String mailboxIdStr = server.extractParamFromQuery(query, "mailbox_id");
                     if (filterIdStr != null) {
                         // A single filter: the one the dialog opens to edit it.
-                        MailDatabase.SieveFilter f = Main.mailDatabase.getSieveFilter(positiveId(filterIdStr));
+                        MailDatabase.SieveFilter f = Main.mailDatabase.mailRuleStore.getSieveFilter(positiveId(filterIdStr));
                         if (f != null) {
                             response.put("success", true);
                             response.put("filter", sieveFilterJson(f));
@@ -171,7 +171,7 @@ final class MailRuleHandlers {
                         }
                     } else if (mailboxIdStr != null) {
                         JSONArray filters = new JSONArray();
-                        for (MailDatabase.SieveFilter f : Main.mailDatabase.getSieveFilters(positiveId(mailboxIdStr))) {
+                        for (MailDatabase.SieveFilter f : Main.mailDatabase.mailRuleStore.getSieveFilters(positiveId(mailboxIdStr))) {
                             filters.put(sieveFilterJson(f));
                         }
                         response.put("success", true);
@@ -202,7 +202,7 @@ final class MailRuleHandlers {
                             if (conditions == null || actions == null) {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.filter.badRules"));
-                            } else if (Main.mailDatabase.createSieveFilter(mailboxId, name, priority, enabled,
+                            } else if (Main.mailDatabase.mailRuleStore.createSieveFilter(mailboxId, name, priority, enabled,
                                     conditions.toString(), actions.toString())) {
                                 // The mailbox of the row just created: the one that exists (the table's constraint).
                                 putRulesOutcome(response, server.regenerateSieveScript(mailboxId));
@@ -218,7 +218,7 @@ final class MailRuleHandlers {
                             boolean enabled = req.optBoolean("enabled", true);
                             JSONArray conditions = sieveRules(req.optJSONArray("conditions"));
                             JSONArray actions = sieveRules(req.optJSONArray("actions"));
-                            MailDatabase.SieveFilter row = Main.mailDatabase.getSieveFilter(filterId);
+                            MailDatabase.SieveFilter row = Main.mailDatabase.mailRuleStore.getSieveFilter(filterId);
 
                             if (row == null) {
                                 response.put("success", false);
@@ -226,7 +226,7 @@ final class MailRuleHandlers {
                             } else if (conditions == null || actions == null) {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.filter.badRules"));
-                            } else if (Main.mailDatabase.updateSieveFilter(filterId, name, priority, enabled,
+                            } else if (Main.mailDatabase.mailRuleStore.updateSieveFilter(filterId, name, priority, enabled,
                                     conditions.toString(), actions.toString())) {
                                 putRulesOutcome(response, server.regenerateSieveScript(row.mailboxId));
                             } else {
@@ -237,12 +237,12 @@ final class MailRuleHandlers {
                         case "delete" -> {
                             int filterId = req.optInt("filter_id", 0);
                             // Read before deleting it: afterwards we could no longer tell which mailbox it was.
-                            MailDatabase.SieveFilter row = Main.mailDatabase.getSieveFilter(filterId);
+                            MailDatabase.SieveFilter row = Main.mailDatabase.mailRuleStore.getSieveFilter(filterId);
 
                             if (row == null) {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.filter.notFound"));
-                            } else if (Main.mailDatabase.deleteSieveFilter(filterId)) {
+                            } else if (Main.mailDatabase.mailRuleStore.deleteSieveFilter(filterId)) {
                                 putRulesOutcome(response, server.regenerateSieveScript(row.mailboxId));
                             } else {
                                 response.put("success", false);
@@ -344,7 +344,7 @@ final class MailRuleHandlers {
                     if (mailboxIdStr != null) {
                         int mailboxId = positiveId(mailboxIdStr);
                         JSONArray rules = new JSONArray();
-                        for (MailDatabase.ForwardingRule r : Main.mailDatabase.getForwardingRules(mailboxId)) {
+                        for (MailDatabase.ForwardingRule r : Main.mailDatabase.mailRuleStore.getForwardingRules(mailboxId)) {
                             JSONObject rule = new JSONObject();
                             rule.put("id", r.id);
                             rule.put("destination", r.destination);
@@ -376,7 +376,7 @@ final class MailRuleHandlers {
                             String destination = req.optString("destination", "");
                             boolean keepCopy = req.optBoolean("keep_copy", true);
 
-                            if (Main.mailDatabase.createForwardingRule(mailboxId, destination, keepCopy)) {
+                            if (Main.mailDatabase.mailRuleStore.createForwardingRule(mailboxId, destination, keepCopy)) {
                                 putRulesOutcome(response, server.regenerateSieveScript(mailboxId));
                             } else {
                                 response.put("success", false);
@@ -388,12 +388,12 @@ final class MailRuleHandlers {
                             String destination = req.optString("destination", "");
                             boolean keepCopy = req.optBoolean("keep_copy", true);
                             boolean enabled = req.optBoolean("enabled", true);
-                            MailDatabase.ForwardingRule row = Main.mailDatabase.getForwardingRule(ruleId);
+                            MailDatabase.ForwardingRule row = Main.mailDatabase.mailRuleStore.getForwardingRule(ruleId);
 
                             if (row == null) {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.forward.notFound"));
-                            } else if (Main.mailDatabase.updateForwardingRule(ruleId, destination, keepCopy, enabled)) {
+                            } else if (Main.mailDatabase.mailRuleStore.updateForwardingRule(ruleId, destination, keepCopy, enabled)) {
                                 putRulesOutcome(response, server.regenerateSieveScript(row.mailboxId));
                             } else {
                                 response.put("success", false);
@@ -403,12 +403,12 @@ final class MailRuleHandlers {
                         case "delete" -> {
                             int ruleId = req.optInt("rule_id", 0);
                             // Read before deleting it: afterwards we could no longer tell which mailbox it was.
-                            MailDatabase.ForwardingRule row = Main.mailDatabase.getForwardingRule(ruleId);
+                            MailDatabase.ForwardingRule row = Main.mailDatabase.mailRuleStore.getForwardingRule(ruleId);
 
                             if (row == null) {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.forward.notFound"));
-                            } else if (Main.mailDatabase.deleteForwardingRule(ruleId)) {
+                            } else if (Main.mailDatabase.mailRuleStore.deleteForwardingRule(ruleId)) {
                                 putRulesOutcome(response, server.regenerateSieveScript(row.mailboxId));
                             } else {
                                 response.put("success", false);

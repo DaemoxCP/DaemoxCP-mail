@@ -3,6 +3,7 @@ package org.daemoxcp.mail.integration;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.daemoxcp.mail.database.MailDatabase;
+import org.daemoxcp.mail.database.MailRules;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -59,20 +60,20 @@ public class SieveGenerator {
      * decides for itself; if they move it, forward it without a copy or delete it, the mailbox's script does not
      * run on that message.
      */
-    public String generateSieveScript(int mailboxId, MailDatabase database) {
+    public String generateSieveScript(int mailboxId, MailRules rules) {
         StringBuilder script = new StringBuilder();
 
         // Sieve requires capabilities (date extension needed for currentdate)
         script.append(REQUIRE);
 
         // Get auto-responder
-        MailDatabase.AutoResponder autoResponder = database.getAutoResponder(mailboxId);
+        MailDatabase.AutoResponder autoResponder = rules.getAutoResponder(mailboxId);
         if (autoResponder != null && autoResponder.enabled) {
             script.append(generateVacationRule(autoResponder));
         }
 
         // Get forwarding rules
-        List<MailDatabase.ForwardingRule> forwardingRules = database.getForwardingRules(mailboxId);
+        List<MailDatabase.ForwardingRule> forwardingRules = rules.getForwardingRules(mailboxId);
         for (MailDatabase.ForwardingRule rule : forwardingRules) {
             if (rule.enabled) {
                 script.append(generateForwardingRule(rule));
@@ -80,7 +81,7 @@ public class SieveGenerator {
         }
 
         // Get custom filters
-        List<MailDatabase.SieveFilter> filters = database.getSieveFilters(mailboxId);
+        List<MailDatabase.SieveFilter> filters = rules.getSieveFilters(mailboxId);
         for (MailDatabase.SieveFilter filter : filters) {
             if (filter.enabled) {
                 script.append(generateFilterRule(filter));

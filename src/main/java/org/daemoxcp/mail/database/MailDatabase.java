@@ -26,7 +26,7 @@ import java.util.List;
  */
 public class MailDatabase {
     static final Logger LOGGER = Logger.getLogger(MailDatabase.class.getName());
-    // The groups split out of this class (CLASS-SPLIT.md, stage 4d), each made with it
+    // The groups split out of this class (CLASS-SPLIT.md, stages 4d and 4p), each made with it
     public final DomainStore domainStore = new DomainStore(this);
     public final DkimStore dkimStore = new DkimStore(this);
     public final MailboxStore mailboxStore = new MailboxStore(this);
@@ -34,8 +34,7 @@ public class MailDatabase {
     public final CloudflareAccountStore cloudflareStore = new CloudflareAccountStore(this);
     public final TrafficStore trafficStore = new TrafficStore(this);
     public final MailSchema schema = new MailSchema(this);
-
-
+    public final MailRuleStore mailRuleStore = new MailRuleStore(this);
 
     private Connection connection;
     private String host = "127.0.0.1";
@@ -774,53 +773,6 @@ public class MailDatabase {
         public int intervalHours;
     }
 
-    public AutoResponder getAutoResponder(int mailboxId) {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_GET_AUTO_RESPONDER)) {
-            stmt.setInt(1, mailboxId);
-            ResultSet rs = stmt.executeQuery();
-            if (rs.next()) {
-                AutoResponder ar = new AutoResponder();
-                ar.id = rs.getInt("id");
-                ar.mailboxId = rs.getInt("mailbox_id");
-                ar.email = rs.getString("email");
-                ar.enabled = rs.getBoolean("enabled");
-                ar.subject = rs.getString("subject");
-                ar.body = rs.getString("body");
-                ar.startDate = rs.getDate("start_date");
-                ar.endDate = rs.getDate("end_date");
-                ar.intervalHours = rs.getInt("interval_hours");
-                return ar;
-            }
-        } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "getAutoResponder: the query failed", e);
-        }
-        return null;
-    }
-
-    public boolean saveAutoResponder(int mailboxId, boolean enabled, String subject, String body,
-                                     java.sql.Date startDate, java.sql.Date endDate, int intervalHours) {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_SAVE_AUTO_RESPONDER)) {
-            stmt.setInt(1, mailboxId);
-            stmt.setBoolean(2, enabled);
-            stmt.setString(3, subject);
-            stmt.setString(4, body);
-            stmt.setDate(5, startDate);
-            stmt.setDate(6, endDate);
-            stmt.setInt(7, intervalHours);
-            // For UPDATE
-            stmt.setBoolean(8, enabled);
-            stmt.setString(9, subject);
-            stmt.setString(10, body);
-            stmt.setDate(11, startDate);
-            stmt.setDate(12, endDate);
-            stmt.setInt(13, intervalHours);
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "saveAutoResponder: the query failed", e);
-            return false;
-        }
-    }
-
     // ========== SIEVE FILTERS ==========
 
     public static class SieveFilter {
@@ -834,92 +786,6 @@ public class MailDatabase {
         public String actions; // JSON
     }
 
-    public List<SieveFilter> getSieveFilters(int mailboxId) {
-        List<SieveFilter> filters = new ArrayList<>();
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_GET_SIEVE_FILTERS)) {
-            stmt.setInt(1, mailboxId);
-            ResultSet rs = stmt.executeQuery();
-            while (rs.next()) {
-                SieveFilter f = new SieveFilter();
-                f.id = rs.getInt("id");
-                f.mailboxId = rs.getInt("mailbox_id");
-                f.email = rs.getString("email");
-                f.name = rs.getString("name");
-                f.priority = rs.getInt("priority");
-                f.enabled = rs.getBoolean("enabled");
-                f.conditions = rs.getString("conditions");
-                f.actions = rs.getString("actions");
-                filters.add(f);
-            }
-        } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "getSieveFilters: the query failed", e);
-        }
-        return filters;
-    }
-
-    /** A single filter, with its mailbox; null if there is none (or the database does not answer). */
-    public SieveFilter getSieveFilter(int filterId) {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_GET_SIEVE_FILTER)) {
-            stmt.setInt(1, filterId);
-            ResultSet rs = stmt.executeQuery();
-            if (rs.next()) {
-                SieveFilter f = new SieveFilter();
-                f.id = rs.getInt("id");
-                f.mailboxId = rs.getInt("mailbox_id");
-                f.email = rs.getString("email");
-                f.name = rs.getString("name");
-                f.priority = rs.getInt("priority");
-                f.enabled = rs.getBoolean("enabled");
-                f.conditions = rs.getString("conditions");
-                f.actions = rs.getString("actions");
-                return f;
-            }
-        } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "getSieveFilter: the query failed", e);
-        }
-        return null;
-    }
-
-    public boolean createSieveFilter(int mailboxId, String name, int priority, boolean enabled, String conditions, String actions) {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_CREATE_SIEVE_FILTER)) {
-            stmt.setInt(1, mailboxId);
-            stmt.setString(2, name);
-            stmt.setInt(3, priority);
-            stmt.setBoolean(4, enabled);
-            stmt.setString(5, conditions);
-            stmt.setString(6, actions);
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "createSieveFilter: the query failed", e);
-            return false;
-        }
-    }
-
-    public boolean updateSieveFilter(int filterId, String name, int priority, boolean enabled, String conditions, String actions) {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_UPDATE_SIEVE_FILTER)) {
-            stmt.setString(1, name);
-            stmt.setInt(2, priority);
-            stmt.setBoolean(3, enabled);
-            stmt.setString(4, conditions);
-            stmt.setString(5, actions);
-            stmt.setInt(6, filterId);
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "updateSieveFilter: the query failed", e);
-            return false;
-        }
-    }
-
-    public boolean deleteSieveFilter(int filterId) {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_DELETE_SIEVE_FILTER)) {
-            stmt.setInt(1, filterId);
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "deleteSieveFilter: the query failed", e);
-            return false;
-        }
-    }
-
     // ========== FORWARDING RULES ==========
 
     public static class ForwardingRule {
@@ -929,83 +795,6 @@ public class MailDatabase {
         public String destination;
         public boolean keepCopy;
         public boolean enabled;
-    }
-
-    public List<ForwardingRule> getForwardingRules(int mailboxId) {
-        List<ForwardingRule> rules = new ArrayList<>();
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_GET_FORWARDING_RULES)) {
-            stmt.setInt(1, mailboxId);
-            ResultSet rs = stmt.executeQuery();
-            while (rs.next()) {
-                ForwardingRule r = new ForwardingRule();
-                r.id = rs.getInt("id");
-                r.mailboxId = rs.getInt("mailbox_id");
-                r.email = rs.getString("email");
-                r.destination = rs.getString("destination");
-                r.keepCopy = rs.getBoolean("keep_copy");
-                r.enabled = rs.getBoolean("enabled");
-                rules.add(r);
-            }
-        } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "getForwardingRules: the query failed", e);
-        }
-        return rules;
-    }
-
-    /** A single forward, with its mailbox; null if there is none (or the database does not answer). */
-    public ForwardingRule getForwardingRule(int ruleId) {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_GET_FORWARDING_RULE)) {
-            stmt.setInt(1, ruleId);
-            ResultSet rs = stmt.executeQuery();
-            if (rs.next()) {
-                ForwardingRule r = new ForwardingRule();
-                r.id = rs.getInt("id");
-                r.mailboxId = rs.getInt("mailbox_id");
-                r.email = rs.getString("email");
-                r.destination = rs.getString("destination");
-                r.keepCopy = rs.getBoolean("keep_copy");
-                r.enabled = rs.getBoolean("enabled");
-                return r;
-            }
-        } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "getForwardingRule: the query failed", e);
-        }
-        return null;
-    }
-
-    public boolean createForwardingRule(int mailboxId, String destination, boolean keepCopy) {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_CREATE_FORWARDING_RULE)) {
-            stmt.setInt(1, mailboxId);
-            stmt.setString(2, destination);
-            stmt.setBoolean(3, keepCopy);
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "createForwardingRule: the query failed", e);
-            return false;
-        }
-    }
-
-    public boolean updateForwardingRule(int ruleId, String destination, boolean keepCopy, boolean enabled) {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_UPDATE_FORWARDING_RULE)) {
-            stmt.setString(1, destination);
-            stmt.setBoolean(2, keepCopy);
-            stmt.setBoolean(3, enabled);
-            stmt.setInt(4, ruleId);
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "updateForwardingRule: the query failed", e);
-            return false;
-        }
-    }
-
-    public boolean deleteForwardingRule(int ruleId) {
-        try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_DELETE_FORWARDING_RULE)) {
-            stmt.setInt(1, ruleId);
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "deleteForwardingRule: the query failed", e);
-            return false;
-        }
     }
 
     // ========== RATE LIMITS ==========
