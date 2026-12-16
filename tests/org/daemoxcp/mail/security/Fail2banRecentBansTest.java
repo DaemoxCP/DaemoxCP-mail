@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * The security page's latest bans (Fail2banManager.recentBansIn) read from a fail2ban log of the test's own:
+ * The security page's latest bans (Fail2banBans.recentBansIn) read from a fail2ban log of the test's own:
  * <ul>
  * <li>every jail, those with a hyphen in their name too (postfix-auth, roundcube-auth, the panel's, the public one):
  *     until 16/12/2026 the name was read with \w+, and on the production server nearly every ban was theirs;</li>

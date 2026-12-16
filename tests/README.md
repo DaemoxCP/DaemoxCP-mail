@@ -2816,7 +2816,7 @@ configuration before, are red. Root on the VM, fail2ban running, the panel start
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banBackendTest   (VM, as root)
 
-**Fail2banRecentBansTest** — the security page's latest bans (`Fail2banManager.recentBansIn`), read from a fail2ban
+**Fail2banRecentBansTest** — the security page's latest bans (`Fail2banBans.recentBansIn`), read from a fail2ban
 log the test writes: every jail, those with a hyphen in their name too (until 16/12/2026 the name was read with
 `\w+`, and on the production server nearly every ban was in postfix-auth or the panel's jails); bans from the whole
 log, not its last 500 lines (where a line for each failure found pushes them out: 6 of 1,161 on the production
