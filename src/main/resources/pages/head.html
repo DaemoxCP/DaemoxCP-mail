@@ -111,9 +111,10 @@
                     }
                     // During a restart requested from the panel the page waits for the server to really come back
                     // (panel-reboot.js): a 401 while it shuts down would lead to a login page that is about
-                    // to disappear.
+                    // to disappear. During the panel's own update (panel-release.js) the page says itself that the
+                    // panel is back and offers to sign in again, to come back to the update's outcome.
                     if (own && res.status === 401 && res.headers.get('X-Panel-Session') === 'ended' && !window.panelSessionEnded
-                            && !window.panelRebootPending) {
+                            && !window.panelRebootPending && !window.panelUpdatePending) {
                         window.panelSessionEnded = true;
                         location.replace('/index?session=ended');
                     }

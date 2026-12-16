@@ -24,8 +24,8 @@ import java.util.regex.Pattern;
 
 /**
  * A new version of the panel: it is looked for among the GitHub releases once a day, and reported, with the
- * link to the release page. Nothing is downloaded and nothing is installed: the upgrade remains the one of
- * tools/upgrade/upgrade-panel.sh, with its checks.
+ * link to the release page. The check downloads nothing and installs nothing: a release is downloaded only by the
+ * update program, which the Updates page's Install button starts ({@link PanelUpdate}), with all its checks.
  *
  * <p>What leaves the server, and nothing else: one HTTPS request to api.github.com for the list of releases of
  * {@link #REPOSITORY}, with User-Agent {@link Product#SLUG} (GitHub requires one) and without the version. GitHub

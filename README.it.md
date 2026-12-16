@@ -578,33 +578,40 @@ mount | grep -q ' on /proc ' || mount /proc; java -version
 
 ### Passo 5 — Il pannello e i certificati sul server
 
-1. **Prendi il jar del pannello.** Sul tuo computer, scarica `daemoxcp-mail.jar` dall'ultima
-   [release](https://github.com/DaemoxCP/DaemoxCP-mail/releases) e controlla che il suo SHA-256 sia quello delle note della
-   release:
+1. **Prendi il programma di aggiornamento.** Sul server, da root, scarica `daemoxcp-mail-update.sh` dall'ultima
+   [release](https://github.com/DaemoxCP/DaemoxCP-mail/releases):
 
    ```bash
-   shasum -a 256 daemoxcp-mail.jar
+   fetch https://github.com/DaemoxCP/DaemoxCP-mail/releases/latest/download/daemoxcp-mail-update.sh
    ```
 
-   (`sha256sum daemoxcp-mail.jar` su Linux). Il punto 2 lo copia sul server. Oppure costruiscilo tu, su un qualsiasi
-   computer con Java 25 e Maven, da questo repository:
+   Controlla che il suo SHA-256 sia quello delle note della release:
+
+   ```bash
+   sha256 daemoxcp-mail-update.sh
+   ```
+2. **Installa con lui il jar del pannello.** Scarica l'ultima release in `/home/panel` e la installa solo se la sua
+   firma Ed25519 è quella del progetto (la chiave pubblica è scritta dentro il programma) e lo SHA-256 del jar è
+   quello firmato. Mette anche sé stesso in `/usr/local/sbin`, come `daemoxcp-mail-update`, per gli aggiornamenti:
+
+   ```bash
+   sh daemoxcp-mail-update.sh install
+   ```
+
+   Il pannello sta in `/home/panel`, non in `/root`: la sua parte web gira col suo utente, `daemoxcp_mail`, che deve
+   poter leggere il jar, e `/root` è chiusa agli altri utenti.
+
+   Oppure costruisci tu il jar, su un qualsiasi computer con Java 25 e Maven, da questo repository:
 
    ```bash
    tools/build-jar.sh
    ```
 
-   Scrive `target/daemoxcp-mail.jar` col numero di build e il commit dentro, e stampa lo SHA-256 del jar.
-2. **Mettilo in `/home/panel`**, non in `/root`. La parte web del pannello gira col suo utente, `daemoxcp_mail`,
-   che deve poter leggere il jar; `/root` è chiusa agli altri utenti.
+   Scrive `target/daemoxcp-mail.jar` col numero di build e il commit dentro, e stampa lo SHA-256 del jar. Poi crea
+   la cartella sul server (`install -d -m 755 /home/panel`) e copialo lì dal tuo computer:
 
    ```bash
-   install -d -m 755 /home/panel
-   ```
-
-   Poi, dal tuo computer (`target/daemoxcp-mail.jar` se l'hai costruito tu):
-
-   ```bash
-   scp daemoxcp-mail.jar root@203.0.113.10:/home/panel/
+   scp target/daemoxcp-mail.jar root@203.0.113.10:/home/panel/
    ```
 3. **Copia i certificati d'origine.** La coppia del pannello può stare dove vuoi: il pannello la legge una volta e
    se la tiene. Quella della webmail deve restare dove la metti, perché nginx la legge da lì: usa
@@ -786,18 +793,20 @@ telefono) con queste impostazioni:
 - **FreeBSD e i programmi della posta**: la pagina *Aggiornamenti*. Dice cosa c'è di nuovo e fa ogni passo in
   ordine, coi suoi controlli. I pacchetti della posta sono bloccati contro un semplice `pkg upgrade`: li aggiorna il
   pannello, uno alla volta, dopo aver controllato che la versione nuova non rompa la posta.
-- **Il pannello stesso**: dalla [release](https://github.com/DaemoxCP/DaemoxCP-mail/releases) nuova copia
-  `daemoxcp-mail.jar` e i due script di `tools/upgrade/` in `/root/panel-upgrade/` sul server (creala prima con
-  `install -d -m 700 /root/panel-upgrade`), poi, da root, con lo SHA-256 scritto nelle note della release:
+- **Il pannello stesso**: un pulsante. Quando esce una versione nuova, il pannello te lo dice. Una volta al giorno
+  legge l'elenco delle release di [DaemoxCP/DaemoxCP-mail](https://github.com/DaemoxCP/DaemoxCP-mail/releases) su
+  GitHub. Se una è più nuova del pannello, lo dice, col link alla pagina della release:
+  - nella *Dashboard*;
+  - nella pagina *Aggiornamenti*, che ha anche *Controlla adesso*;
+  - nel rapporto periodico.
 
-  ```bash
-  sh /root/panel-upgrade/upgrade-panel.sh /root/panel-upgrade/daemoxcp-mail.jar <SHA-256>
-  ```
-
-  Un jar costruito da te funziona allo stesso modo, col suo SHA-256. La guida completa, con la casella di prova,
-  cosa controlla ogni passo e come tornare indietro, è in [`tools/upgrade/README.it.md`](tools/upgrade/README.it.md).
-  Prima di toccare qualsiasi cosa, lo script:
-  - controlla lo SHA-256 del jar;
+  Nella pagina *Aggiornamenti*, *Installa la versione X* (dopo la conferma con la tua passkey) avvia il programma di
+  aggiornamento, `daemoxcp-mail-update`, in background, staccato dal pannello. La pagina mostra ogni passo, aspetta
+  mentre il pannello si riavvia, poi ti chiede di rientrare e dice com'è finita. Prima di toccare qualsiasi cosa il
+  programma:
+  - scarica la release e controlla la sua firma Ed25519 con la chiave pubblica del progetto, scritta dentro di lui,
+    e lo SHA-256 del jar con quello firmato;
+  - rifiuta una versione che non sia più nuova di quella in uso;
   - fotografa lo stato del server;
   - tiene un boot environment e una copia del pannello.
 
@@ -805,25 +814,30 @@ telefono) con queste impostazioni:
   - il primo avvio può fare solo le migrazioni della versione nuova;
   - il secondo non deve avere più niente da fare.
 
-  `rollback-panel.sh` rimette tutto com'era, MySQL compreso, senza perdere la posta. Un aggiornamento riavvia il pannello, quindi si
-  rientra tutti; la posta non si ferma.
+  Se qualcosa va storto dopo che il jar nuovo è al suo posto, torna da solo il pannello di prima. Un aggiornamento
+  riavvia il pannello, quindi si rientra tutti; la posta non si ferma. Dal terminale del server è lo stesso
+  programma, con gli stessi controlli:
 
-  Quando esce una versione nuova, il pannello te lo dice. Una volta al giorno legge l'elenco delle release di
-  [DaemoxCP/DaemoxCP-mail](https://github.com/DaemoxCP/DaemoxCP-mail/releases) su GitHub. Se una è più nuova del pannello, lo dice,
-  col link alla pagina della release:
-  - nella *Dashboard*;
-  - nella pagina *Aggiornamenti*, che ha anche *Controlla adesso*;
-  - nel rapporto periodico.
+  ```bash
+  daemoxcp-mail-update upgrade
+  ```
 
-  Non scarica e non installa niente: l'aggiornamento resta il passo qui sopra. Il controllo non manda a GitHub
-  nient'altro che la richiesta stessa (GitHub vede l'indirizzo del server). Si spegne dalla pagina *Aggiornamenti*.
-  Un pannello in beta (0.x) viene avvisato anche delle pre-release; uno 1.x solo delle release.
+  `daemoxcp-mail-update rollback` riporta il pannello di prima; `rollback --full` tutto, MySQL compreso, con un
+  riavvio, senza perdere la posta. Un jar costruito da te entra con
+  `daemoxcp-mail-update upgrade --jar <file> --sha256 <SHA-256>`. La guida completa, con la casella di prova, cosa
+  controlla ogni passo e come tornare indietro, è in [`tools/upgrade/README.it.md`](tools/upgrade/README.it.md).
+
+  Un pannello più vecchio della 1.0.3 non ha ancora il programma: scaricalo una volta dalla pagina della release,
+  come al [passo 5](#passo-5--il-pannello-e-i-certificati-sul-server), e lancia `sh daemoxcp-mail-update.sh upgrade`.
+  Da lì in poi il pannello lo tiene aggiornato a ogni avvio.
+
+  Il controllo giornaliero non scarica niente: una release si scarica solo quando premi *Installa* o lanci il
+  programma. Il controllo non manda a GitHub nient'altro che la richiesta stessa (GitHub vede l'indirizzo del
+  server). Si spegne dalla pagina *Aggiornamenti*. Un pannello in beta (0.x) viene avvisato anche delle pre-release;
+  uno 1.x solo delle release.
 - **Gli indirizzi di Cloudflare**: il pannello tiene aggiornato da solo l'elenco di cui si fida, e quello del pf (vedi
   [Rete](#rete)). Quello nel firewall del fornitore è tuo: quando la *Diagnostica* dice che Cloudflare ha cambiato il
   suo elenco, aggiorna lì la regola di pannello e webmail e confermalo nella pagina *Firewall*.
-
-> [!NOTE]
-> È prevista l'installazione di una release dal pannello stesso, con gli stessi controlli di `upgrade-panel.sh`.
 
 ### I test
 
@@ -848,6 +862,7 @@ README: come, in [`tests/README.md`](tests/README.md).
 | `java -jar daemoxcp-mail.jar --empty-folders junk\|trash\|both all\|<casella>...` | svuota *Junk*, *Trash* o tutte e due, in ogni casella o in quelle indicate, da root: mostra quanti messaggi cancella e chiede di scrivere quel numero |
 | `java -jar daemoxcp-mail.jar --panel-port everyone\|cloudflare` | la porta del pannello aperta a ogni indirizzo, o solo a quelli di Cloudflare quando il nome del pannello passa dal proxy di Cloudflare, da root: il pf si riscrive subito |
 | `service daemoxcp_mail start\|stop\|restart\|status` | il pannello come servizio |
+| `daemoxcp-mail-update check\|upgrade\|rollback\|status` | l'aggiornamento del pannello, da root: l'ultima release e la sua firma, la sua installazione (il pulsante *Installa* lancia lo stesso), il ritorno indietro, com'è finito l'ultimo |
 
 I comandi da console vanno lanciati da `/home/panel`: il database del pannello è in `database/` accanto al jar.
 
@@ -886,7 +901,7 @@ non chiude mai SSH, né nel pf né altrove, quindi il terminale è sempre la via
 | **Il pannello non risponde più dopo aver scelto solo IPv4 o solo IPv6** | `cd /home/panel && java -jar daemoxcp-mail.jar --ip-family both` |
 | **Il pannello non risponde più dopo un passo di *Indirizzi del server*** | `cd /home/panel && java -jar daemoxcp-mail.jar --addresses show`, poi `--addresses ipv6-off` o `--addresses ipv4-dhcp`. Senza rete, la console web del fornitore raggiunge comunque il server |
 | **Il pannello non risponde proprio** | `service daemoxcp_mail status`, poi `service daemoxcp_mail restart`. Cosa ha fatto è nel suo registro: `tail -n 50 /var/db/daemoxcp-mail/panel.log` |
-| **Un aggiornamento del pannello è andato male** | `sh /root/panel-upgrade/rollback-panel.sh /home/panel-upgrade-<data>`, poi `shutdown -r now`: vedi [tools/upgrade/README.it.md](tools/upgrade/README.it.md) |
+| **Un aggiornamento del pannello è andato male** | `daemoxcp-mail-update status` dice com'è finito. Il pannello di prima: `daemoxcp-mail-update rollback`. Tutto com'era, MySQL compreso: `daemoxcp-mail-update rollback --full`, poi `shutdown -r now`. Vedi [tools/upgrade/README.it.md](tools/upgrade/README.it.md) |
 | **Una reinstallazione dal menu è andata male** | il menu nel terminale, opzione 6: il boot environment preso prima, poi un riavvio dopo aver chiesto |
 | **Junk o Trash hanno riempito le caselle** | `cd /home/panel && java -jar daemoxcp-mail.jar --empty-folders junk all` (o `trash`, `both`, o le caselle per nome): dice quanti messaggi cancella e chiede di scrivere quel numero |
 | **Il pf sembra bloccare qualcosa che non dovrebbe** | `pfctl -sr` mostra le regole in uso; il pannello tiene una copia di ogni `/etc/pf.conf` che ha sostituito accanto a lui, come `/etc/pf.conf.bak.<momento>`. `pfctl -d` spegne il pf per il momento e `pfctl -e` lo riaccende: riaccendilo tu, perché il pannello lascia com'è un pf che qualcuno ha spento |
