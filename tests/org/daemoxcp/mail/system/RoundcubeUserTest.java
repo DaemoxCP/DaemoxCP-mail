@@ -455,6 +455,14 @@ public class RoundcubeUserTest {
             } finally { rb.clean(); }
         }
 
+        OUT.println("\n== This server: the PHP log's rotation brought up to date by the panel's start");
+        {
+            Path real = Path.of(RoundcubeUser.NEWSYSLOG_DIR, "php-errors.conf");
+            if (!Files.isRegularFile(real)) OUT.println("  (no PHP log rotation on this server: nothing to check)");
+            else check("no line of the panel's older form (JC) left", Files.readAllLines(real).stream().noneMatch(l -> l.matches(
+                    java.util.regex.Pattern.quote(RoundcubeUser.PHP_ERRORS_LOG) + "\\s+\\S+:\\S+\\s+640\\s+7\\s+1024\\s+\\*\\s+JC")));
+        }
+
         OUT.println("\n== The refusals: nothing changes");
         refusal("www.conf with two pools", RoundcubeUser.Outcome.NOT_OURS,
                 bb -> Files.writeString(bb.fpm.resolve("www.conf"), PANEL_WWW + "[other]\nuser = nobody\nlisten = /tmp/o.sock\n"), f -> {});
