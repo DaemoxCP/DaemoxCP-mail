@@ -6,7 +6,7 @@ by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 unde
 `Fail2banManager`, 4c `PeriodicReport`, 4d `MailDatabase`, 4e `DkimManager`, 4f `DnsRecordsGenerator`, 4g `PackagePlan`,
 4h `MtaStsSetup`, each by what each part does; 4i `SSLMailServer`'s boot sequence; 4j `Fail2banHealthHandlers`' repairs;
 4k `AcmeManager` by what each part does; 4l `SSLMailServer`'s TLS, forwarding, pages and audit file; 4m
-`Fail2banManager`'s bans and permanent ban.** Internal work:
+`Fail2banManager`'s bans and permanent ban; 4n `MailboxHandlers`' aliases.** Internal work:
 nothing changes in what the panel does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11
 (its CLASS-SPLIT.md); its tools come with it.
 
@@ -1069,3 +1069,31 @@ green.
 
 What is left above 1,000 lines: `SqlCatalog` (a catalog, it stays), `SSLMailServer` 1,546, `FullMailServerScript`
 1,393, `MailboxHandlers` 1,142, `SystemHandlers` 1,054, `MailDatabase` 1,053.
+
+### 4n (16/12): `MailboxHandlers`' aliases out
+
+**The split.** Spec `tools/splits/2026-12-16-aliases.txt`, JavaSplit's mode owner, run on the VM, one group.
+`MailboxHandlers` goes from 1,142 lines to 714. It keeps the domains, the mailboxes with their passwords and quotas
+(a mailbox made an alias included: the mailboxes' page asks for it), and the mail configuration. `AliasHandlers` (456
+lines) takes the mail's aliases (the catch-all included, an alias made a mailbox), checked against the mailboxes and
+the other aliases, and Postfix's own aliases: `/api/aliases` and `/api/postfix-aliases-health`.
+
+The tool's check: it compiles; 17 of 17 members where the spec says, with the same text and names; nothing else in
+the handlers and the group; 1 of 1 files that use a moved member (`SSLMailServer`'s routes) the same apart from the
+class's name; the other 592 files the same; no moved member looked for by its name on `MailboxHandlers`.
+
+**Before the tool**, it refused three times, each for a reason:
+- two doc comments of `Fail2banPermanentBans` still linked the lock and the comment prefix on `Fail2banManager`,
+  where 4m had moved them away by hand. The build did not look, although JavaSplit's comment says it compiles "as the
+  build has it": pom.xml had no doclint. The links were fixed, and the build now compiles with
+  `-Xdoclint:reference/private`: a broken link stops it (tried with one link put back). A commit of its own;
+- a variable of `handleApiAliases` is named `aliases`, so the field is `aliasHandlers`;
+- two doc comments of `SSLMailServer` linked moving members: written as code for the tool, links again after it.
+
+**By hand, after the tool**: the moved code used only the handlers' server (45 calls through `mailboxes.server`),
+never the mailboxes. So `AliasHandlers` is a handler group of the server like the others: `SSLMailServer` makes it
+with itself beside `mailboxHandlers` and routes to `aliasHandlers::...`, and it holds the server in `server`.
+`MailboxHandlers`' server is private again, and its class comment names its new neighbour.
+
+What is left above 1,000 lines: `SqlCatalog` (a catalog, it stays), `SSLMailServer` 1,547, `FullMailServerScript`
+1,393, `SystemHandlers` 1,054, `MailDatabase` 1,053.

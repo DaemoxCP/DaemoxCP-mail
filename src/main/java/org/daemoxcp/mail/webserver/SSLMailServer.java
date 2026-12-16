@@ -77,6 +77,7 @@ public class SSLMailServer {
 
     // The groups split out of this class (CLASS-SPLIT.md, stage 2), each made with it
     final MailboxHandlers mailboxHandlers = new MailboxHandlers(this);
+    final AliasHandlers aliasHandlers = new AliasHandlers(this);
     final MailRuleHandlers mailRuleHandlers = new MailRuleHandlers(this);
     final WebmailHandlers webmailHandlers = new WebmailHandlers(this);
     final DnsHandlers dnsHandlers = new DnsHandlers(this);
@@ -302,7 +303,7 @@ public class SSLMailServer {
         context("/api/mailbox-password", Access.api(MAILBOXES).confirmingAlways(), mailboxHandlers::handleApiMailboxPassword);
         context("/api/mailconfig", Access.api(MAIL_VIEW), mailboxHandlers::handleApiMailConfig);
         context("/aliases", Access.page(MAIL_VIEW), pages::handleProtectedPage);
-        context("/api/aliases", Access.api(MAIL_VIEW, DOMAINS), mailboxHandlers::handleApiAliases);
+        context("/api/aliases", Access.api(MAIL_VIEW, DOMAINS), aliasHandlers::handleApiAliases);
         // How much of its limit each mailbox uses (DovecotQuota, doveadm quota get): read-only, from the root part.
         context("/api/mailbox-quota", Access.api(MAIL_VIEW), mailboxHandlers::handleApiMailboxQuota);
         // Entering a mailbox's webmail means reading its mail.
@@ -365,7 +366,7 @@ public class SSLMailServer {
         context("/api/panel_info", Access.api(HOME, HOME, Access.actions(SYSTEM_VIEW, "details")), systemHandlers::handleApiPanelInfo);
         context("/api/service", Access.api(SYSTEM_MANAGE), systemHandlers::handleApiService);
         context("/api/timezone-diag", Access.api(SYSTEM_VIEW, SYSTEM_MANAGE), systemHandlers::handleApiTimezoneDiag);
-        context("/api/postfix-aliases-health", Access.api(SYSTEM_VIEW, SYSTEM_MANAGE), mailboxHandlers::handleApiPostfixAliases);
+        context("/api/postfix-aliases-health", Access.api(SYSTEM_VIEW, SYSTEM_MANAGE), aliasHandlers::handleApiPostfixAliases);
         context("/admins", Access.page(ADMINS), pages::handleProtectedPage);
         // The vault key: exporting or changing it requires vault.manage (and a recent confirmation).
         context("/api/admins", Access.api(ADMINS, ADMINS, Access.actions(VAULT, "vault_backup_key", "vault_rotate_key")), adminHandlers::handleApiAdmins);
@@ -1042,7 +1043,7 @@ public class SSLMailServer {
     }
 
     /**
-     * The decision of {@link MailboxHandlers#afterAliases(String, int)} without a database: exercised by
+     * The decision of {@link AliasHandlers#afterAliases(String, int)} without a database: exercised by
      * tests/.../AliasMessagesTest.
      */
     static String afterAliases(String address, boolean mailbox, List<MailDatabase.Alias> ofDomain) {
@@ -1073,7 +1074,7 @@ public class SSLMailServer {
         return source != null && source.length() <= 254 && source.startsWith("@") && SecurityUtils.isValidDomain(source.substring(1));
     }
 
-    /** The second rule of {@link MailboxHandlers#catchAllRefused}, without a database: exercised by CatchAllTest. */
+    /** The second rule of {@link AliasHandlers#catchAllRefused}, without a database: exercised by CatchAllTest. */
     static String catchAllLoop(String source, String destination, boolean destinationIsMailbox) {
         String domain = source.substring(1);
         int at = destination.lastIndexOf('@');
