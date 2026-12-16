@@ -63,11 +63,13 @@ public final class Fail2banAutoSetup {
             boolean installed = Files.isDirectory(Paths.get(FILTER_DIR)); // without fail2ban nothing to set
             boolean backendChanged = installed && writeBackendFile(Paths.get(BACKEND_FILE));
             boolean authJailChanged = installed && dropOldAutoBackend(Paths.get(JAIL_LOCAL));
+            // 4c. A banned address's open connections closed too, to its jail's ports (Fail2banOpenConnections)
+            boolean banChanged = Fail2banOpenConnections.ensureQuietly();
             // 5. Permaban setup (file + pf anchor)
             ensurePermanentBanSetup();
             // 6. Reload Fail2ban if we changed something. A reload is enough for a new backend: fail2ban stops
             //    each jail whose backend changed and starts it again with the new one (measured on 16/12/2026).
-            if (filterChanged || jailChanged || backendChanged || authJailChanged) {
+            if (filterChanged || jailChanged || backendChanged || authJailChanged || banChanged) {
                 reloadFail2ban();
             }
             // 7. The jails of the mail services, if missing
