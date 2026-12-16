@@ -230,8 +230,30 @@ stop_panel() {
         service "$s" status >/dev/null 2>&1 && service "$s" stop >> "$(svc_log)" 2>&1
     done
     i=0
-    while [ $i -lt $STOP_TIMEOUT ] && pgrep -qf -- "-jar $JAR"; do sleep 1; i=$((i + 1)); done
+    while [ $i -lt $STOP_TIMEOUT ] && pgrep -qf -- "-jar $JAR"; do
+        # A panel stopped during its start could leave its web part running alone (before 1.0.3 the root part
+        # stopped it only once it answered), restarted by its daemon(8): after a few seconds its supervisor is
+        # stopped too, recognised as the panel does, by its pidfile, its owner and its title.
+        [ $i -eq 10 ] && stop_web_leftover
+        sleep 1; i=$((i + 1))
+    done
     ! pgrep -qf -- "-jar $JAR"
+}
+
+stop_web_leftover() {
+    for f in /var/run/daemoxcp-mail/web/web-supervisor.pid /var/run/daemoxcp-mail/web-supervisor.pid \
+             /var/run/mailpanel/web/web-supervisor.pid /var/run/mailpanel/web-supervisor.pid; do
+        [ -f "$f" ] && [ ! -L "$f" ] || continue
+        p=$(head -c 12 "$f" | tr -d '\n')
+        case $p in ''|*[!0-9]*) continue ;; esac
+        [ "$p" -gt 1 ] || continue
+        set -- $(ps -o user= -o command= -p "$p" 2>/dev/null)
+        [ $# -ge 3 ] || continue
+        case "$1 $2 $3" in
+            "daemoxcp_mail daemon: daemoxcp-mail-web["*|"mailpanel daemon: mailpanel-web["*|"root daemon: daemoxcp-mail-web["*|"root daemon: mailpanel-web["*)
+                kill -TERM "$p" 2>/dev/null && say "The web part of the stopped panel was still running alone: its supervisor (pid $p) stopped." ;;
+        esac
+    done
 }
 
 # The log from the mark onwards. The file is looked up by inode first: daemon(8) keeps writing the same file even if
