@@ -41,9 +41,11 @@ import java.util.logging.Logger;
  *  - Separate timedOut flag to tell failures apart from timeouts
  *
  * SECURITY: use {@link #run(Duration, String...)} with separate arguments
- * when possible. Only {@link #runShell(Duration, String)} accepts a
- * single string that is passed to {@code sh -c} -- dangerous if it contains
- * unsanitized user input (shell injection).
+ * when possible. Where the shell is needed (a pipe, a redirect, a glob), the script is fixed text and every value
+ * goes in as a positional parameter: {@link #runShellWith(Duration, String, String...)}, where the script says
+ * "$1", "$2" or "$@" and a value is never shell code, whatever it holds (SHELL-VALUES.md). {@link
+ * #runShell(Duration, String)} takes the whole line as one string: a value pasted into it is code if it holds a
+ * quote, a ";", a "$(", a space.
  */
 public final class Shell {
 
@@ -186,6 +188,29 @@ public final class Shell {
     /** Runs via sh -c with the default timeout (30s). */
     public static Result runShell(String shellCommand) {
         return runShell(DEFAULT_TIMEOUT, shellCommand);
+    }
+
+    /**
+     * Runs a fixed shell script via {@code sh -c}, with the values as its positional parameters: the script reads
+     * them as "$1", "$2"... or all of them as "$@" (quoted, always). $0 is "sh". A value is never shell code: a
+     * quote, a ";", a "$(...)", a space or a "*" in it stay in the value (SHELL-VALUES.md).
+     *
+     * @param timeout maximum duration
+     * @param script fixed text: no value is pasted into it
+     * @param values the positional parameters; a null one is refused by ProcessBuilder (NullPointerException)
+     */
+    public static Result runShellWith(Duration timeout, String script, String... values) {
+        List<String> cmd = new java.util.ArrayList<>(List.of("sh", "-c", script, "sh"));
+        cmd.addAll(Arrays.asList(values));
+        return runInternal(timeout, cmd);
+    }
+
+    /** One value, then a list: for a script that reads "$1", then shift, then "$@". */
+    public static String[] values(String first, java.util.Collection<String> rest) {
+        List<String> all = new java.util.ArrayList<>(rest.size() + 1);
+        all.add(first);
+        all.addAll(rest);
+        return all.toArray(String[]::new);
     }
 
     /**

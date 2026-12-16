@@ -65,6 +65,16 @@ public final class CompatibilityChecks {
      */
     static final String SINGLE_LETTER_VARS = "^[^#]*%[0-9.]*[A-Za-z]([^{A-Za-z]|$)";
 
+    /**
+     * rspamd's whole log, its rotations included and the compressed ones read through: the log is "$1", its
+     * rotations "$1".* (the glob outside the quotes).
+     */
+    static final String LOG_AND_ROTATIONS = "for f in \"$1\" \"$1\".*; do "
+            + "[ -f \"$f\" ] || continue; case \"$f\" in "
+            + "*.bz2) bzip2 -dc \"$f\" 2>/dev/null;; *.gz) gzip -dc \"$f\" 2>/dev/null;; "
+            + "*.xz) xz -dc \"$f\" 2>/dev/null;; *.zst) zstd -dc \"$f\" 2>/dev/null;; "
+            + "*) cat \"$f\" 2>/dev/null;; esac; done";
+
     /** Options of the live my.cnf that MySQL 8.4 has removed: with just one of these the server does not start. */
     private static final String[][] MYCNF_REMOVED_84 = {
         {"default_authentication_plugin", "authentication_policy"},
@@ -115,14 +125,14 @@ public final class CompatibilityChecks {
     static List<String> fileDovecotIn(String dir) {
         java.util.LinkedHashSet<String> alive = new java.util.LinkedHashSet<>();
         String root = dir + "/dovecot.conf";
-        if (!UpdateManager.ok("test -f " + root, 10)) return new ArrayList<>();
+        if (!UpdateManager.ok("test -f \"$1\"", 10, root)) return new ArrayList<>();
         alive.add(root);
 
         // The conf.d/*.conf files come in only if dovecot.conf really includes them: a
         // commented-out "#!include" line brings nothing in, and treating it as active
         // would reintroduce the same mistake as the examples.
-        if (UpdateManager.ok("grep -qE '^[[:space:]]*!include[[:space:]]+conf\\.d/\\*\\.conf' " + root, 10)) {
-            for (String f : UpdateManager.sh("ls -1 " + dir + "/conf.d/*.conf 2>/dev/null", 15).split("\n")) {
+        if (UpdateManager.ok("grep -qE '^[[:space:]]*!include[[:space:]]+conf\\.d/\\*\\.conf' \"$1\"", 10, root)) {
+            for (String f : UpdateManager.sh("ls -1 \"$1\"/conf.d/*.conf 2>/dev/null", 15, dir).split("\n")) {
                 if (validDovecotPath(dir, f.trim())) alive.add(f.trim());
             }
         }
@@ -131,7 +141,6 @@ public final class CompatibilityChecks {
         // by an active !include or by an args = of passdb/userdb.
         for (int round = 0; round < 3; round++) {   // three levels are enough and prevent an infinite loop
             int before = alive.size();
-            String list = String.join(" ", alive);
             // -H and not -h: we need to know FROM WHICH file each reference comes, because a
             // relative include is resolved against the folder of the file that contains it.
             // "!include auth-sql.conf.ext" inside conf.d/10-auth.conf means
@@ -144,7 +153,7 @@ public final class CompatibilityChecks {
             // but fragile, and an oversight there means not following a reference -- that is,
             // declaring compatible a configuration that is not.
             String references = UpdateManager.sh("grep -HE '^[[:space:]]*(!include(_try)?[[:space:]]|.*args[[:space:]]*=)' "
-                    + list + " 2>/dev/null", 20);
+                    + "\"$@\" 2>/dev/null", 20, alive.toArray(String[]::new));
             for (String line : references.split("\n")) {
                 int c = line.indexOf(':');
                 if (c <= 0) continue;
@@ -156,7 +165,7 @@ public final class CompatibilityChecks {
                 while (m.find()) {
                     String ref = m.group(1);
                     String absolute = ref.startsWith("/") ? ref : base + "/" + ref;
-                    if (validDovecotPath(dir, absolute) && UpdateManager.ok("test -f " + absolute, 10)) alive.add(absolute);
+                    if (validDovecotPath(dir, absolute) && UpdateManager.ok("test -f \"$1\"", 10, absolute)) alive.add(absolute);
                 }
             }
             if (alive.size() == before) break;
@@ -196,11 +205,11 @@ public final class CompatibilityChecks {
         // available 2.3".
         String origin = UpdateManager.sh("pkg query -e '%o = \"mail/dovecot24\"' %o 2>/dev/null | head -1", 20).trim();
         if (!"mail/dovecot24".equals(origin)) origin = "mail/dovecot";
-        String installed = UpdateManager.sh("pkg query -e '%o = \"" + origin + "\"' %v 2>/dev/null | head -1", 20);
+        String installed = UpdateManager.sh("pkg query -e \"$1\" %v 2>/dev/null | head -1", 20, "%o = \"" + origin + "\"");
         if (installed.isEmpty()) {
             installed = UpdateManager.sh("dovecot --version 2>/dev/null | awk '{print $1}'", 20);
         }
-        String available = UpdateManager.sh("pkg rquery -U -e '%o = \"" + origin + "\"' %v 2>/dev/null | head -1", 30);
+        String available = UpdateManager.sh("pkg rquery -U -e \"$1\" %v 2>/dev/null | head -1", 30, "%o = \"" + origin + "\"");
         if (available.isEmpty() && "mail/dovecot".equals(origin)) available = UpdateManager.sh("pkg rquery -U %v dovecot 2>/dev/null", 30);
         r.put("installed", installed).put("available", available).put("origin", origin);
 
@@ -244,9 +253,9 @@ public final class CompatibilityChecks {
             r.put("note", I18n.tr("server.um.dovecotCompatibility.1", java.util.Map.of("dovecotDir", String.valueOf(UpdateManager.DOVECOT_DIR))));
         } else {
             r.put("scanned", true);
-            String list = String.join(" ", file);
             for (String[] rot : DOVECOT_24_BREAKS) {
-                String found = UpdateManager.sh("grep -lE \"" + outsideComments(rot[0]) + "\" " + list + " 2>/dev/null", 20);
+                String found = UpdateManager.sh("p=$1; shift; grep -lE -e \"$p\" \"$@\" 2>/dev/null", 20,
+                        Shell.values(outsideComments(rot[0]), file));
                 if (found.isEmpty()) continue;
                 List<String> where = new ArrayList<>();
                 for (String f : found.split("\n")) if (!f.trim().isEmpty()) where.add(f.trim());
@@ -255,7 +264,8 @@ public final class CompatibilityChecks {
             }
             // Single-letter variables: %u %d %n %h and the forms with modifiers (%2.256Nu).
             // The new syntax is %{...}, which does not match this expression.
-            String var = UpdateManager.sh("grep -lE '" + SINGLE_LETTER_VARS + "' " + list + " 2>/dev/null", 20);
+            String var = UpdateManager.sh("p=$1; shift; grep -lE -e \"$p\" \"$@\" 2>/dev/null", 20,
+                    Shell.values(SINGLE_LETTER_VARS, file));
             if (!var.isEmpty()) {
                 List<String> where = new ArrayList<>();
                 for (String f : var.split("\n")) if (!f.trim().isEmpty()) where.add(f.trim());
@@ -266,13 +276,15 @@ public final class CompatibilityChecks {
             }
             // In 2.4 this directive is mandatory and must be the first: its absence
             // is in itself the proof that the configuration is still in 2.3 format.
-            if (UpdateManager.sh("grep -lE '^[[:space:]]*dovecot_config_version' " + list + " 2>/dev/null", 20).isEmpty()) {
+            if (UpdateManager.sh("grep -lE '^[[:space:]]*dovecot_config_version' \"$@\" 2>/dev/null", 20,
+                    file.toArray(String[]::new)).isEmpty()) {
                 issues.put(new JSONObject()
                         .put("construct", I18n.tr("server.um.x.noConfigVersion"))
                         .put("replacement", I18n.tr("server.um.dovecotCompatibility.6"))
                         .put("files", new JSONArray()));
             }
-            if (UpdateManager.sh("grep -lE '^[[:space:]]*dovecot_storage_version' " + list + " 2>/dev/null", 20).isEmpty()) {
+            if (UpdateManager.sh("grep -lE '^[[:space:]]*dovecot_storage_version' \"$@\" 2>/dev/null", 20,
+                    file.toArray(String[]::new)).isEmpty()) {
                 issues.put(new JSONObject()
                         .put("construct", I18n.tr("server.um.x.noStorageVersion"))
                         .put("replacement", I18n.tr("server.um.dovecotCompatibility.8"))
@@ -312,7 +324,7 @@ public final class CompatibilityChecks {
         if (!UpdateManager.isValidName(pkgServer)) {
             return r.put("success", false).put("error", I18n.tr("server.um.mysqlCompatibility.2"));
         }
-        r.put("present", true).put("version", UpdateManager.sh("pkg query %v " + pkgServer, 20));
+        r.put("present", true).put("version", UpdateManager.sh("pkg query %v \"$1\"", 20, pkgServer));
         // 8.0 is at end of life: it must be said even when everything works, because the moment when
         // it would stop working does not come with advance notice.
         r.put("eol", pkgServer.startsWith("mysql80"));
@@ -322,7 +334,8 @@ public final class CompatibilityChecks {
                 // In my.cnf '_' and '-' are equivalent, and some options are switches
                 // written without '=': looking only for "name =" would miss some of them.
                 String v = o[0].replaceAll("[_-]", "[_-]");
-                if (UpdateManager.ok("grep -qE '^[[:space:]]*" + v + "[[:space:]]*(=|$)' " + MYCNF + " 2>/dev/null", 15)) {
+                if (UpdateManager.ok("grep -qE -e \"$1\" \"$2\" 2>/dev/null", 15,
+                        "^[[:space:]]*" + v + "[[:space:]]*(=|$)", MYCNF)) {
                     issues.put(new JSONObject().put("option", o[0]).put("replacement", I18n.tr(o[1])));
                 }
             }
@@ -346,8 +359,8 @@ public final class CompatibilityChecks {
         if (!php.isEmpty() && !UpdateManager.isValidName(php)) php = "";
         if (!roundcube.isEmpty() && !UpdateManager.isValidName(roundcube)) roundcube = "";
         r.put("php", php).put("roundcube", roundcube);
-        r.put("phpVersion", php.isEmpty() ? "" : UpdateManager.sh("pkg query %v " + php, 20));
-        r.put("roundcubeVersion", roundcube.isEmpty() ? "" : UpdateManager.sh("pkg query %v " + roundcube, 20));
+        r.put("phpVersion", php.isEmpty() ? "" : UpdateManager.sh("pkg query %v \"$1\"", 20, php));
+        r.put("roundcubeVersion", roundcube.isEmpty() ? "" : UpdateManager.sh("pkg query %v \"$1\"", 20, roundcube));
 
         JSONArray note = new JSONArray();
         Matcher mp = Pattern.compile("^php([0-9]+)$").matcher(php);
@@ -381,7 +394,7 @@ public final class CompatibilityChecks {
     public static JSONObject dumpDovecotConfig() {
         JSONArray files = new JSONArray();
         for (String f : fileDovecot()) {
-            String content = UpdateManager.sh("cat " + f + " 2>/dev/null", 20);
+            String content = UpdateManager.sh("cat \"$1\" 2>/dev/null", 20, f);
             content = maskCredentials(content);
             if (content.length() > 20000) content = content.substring(0, 20000) + "\n... " + I18n.tr("server.um.x.truncated");
             files.put(new JSONObject().put("path", f).put("content", content)
@@ -428,8 +441,8 @@ public final class CompatibilityChecks {
         if (pkg.isEmpty() || !UpdateManager.isValidName(pkg))
             return r.put("present", false).put("note", I18n.tr("server.um.postfixCompatibility.1"));
         r.put("present", true).put("package", pkg)
-         .put("version", UpdateManager.sh("pkg query %v " + pkg, 20))
-         .put("repoVersion", UpdateManager.sh("pkg rquery -U %v " + pkg + " 2>/dev/null", 30));
+         .put("version", UpdateManager.sh("pkg query %v \"$1\"", 20, pkg))
+         .put("repoVersion", UpdateManager.sh("pkg rquery -U %v \"$1\" 2>/dev/null", 30, pkg));
 
         if (!UpdateManager.ok("command -v postconf >/dev/null 2>&1", 15))
             return r.put("readable", false)
@@ -477,11 +490,11 @@ public final class CompatibilityChecks {
                     if (!UpdateManager.isValidName(name)) continue;
                     boolean already = decided.contains(name);
                     String gateValue = gate.isEmpty() || !UpdateManager.isValidName(gate) ? ""
-                            : UpdateManager.sh("postconf -h " + gate + " 2>/dev/null", 15).trim();
+                            : UpdateManager.sh("postconf -h \"$1\" 2>/dev/null", 15, gate).trim();
                     boolean relevant = gate.isEmpty() || expected.equalsIgnoreCase(gateValue);
                     if (!already && relevant) open++;
                     JSONObject o = new JSONObject().put("name", name).put("alreadyDecided", already)
-                            .put("value", already ? UpdateManager.sh("postconf -h " + name + " 2>/dev/null", 15).trim() : "")
+                            .put("value", already ? UpdateManager.sh("postconf -h \"$1\" 2>/dev/null", 15, name).trim() : "")
                             .put("relevant", relevant);
                     if (!gate.isEmpty())
                         o.put("gate", gate).put("gateValue", gateValue).put("expectedGate", expected);
@@ -562,29 +575,23 @@ public final class CompatibilityChecks {
         // know it, and inventing it would give zero results that would look like good news. I look for
         // the word and show what is there, grouped.
         String log = "/var/log/rspamd/rspamd.log";
-        boolean logC = UpdateManager.ok("test -r " + log, 15);
+        boolean logC = UpdateManager.ok("test -r \"$1\"", 15, log);
         r.put("log", log).put("logReadable", logC);
-        // A single reader for the whole history, compressed files included.
-        String reader = "for f in " + log + " /var/log/rspamd/rspamd.log.*; do "
-                + "[ -f \"$f\" ] || continue; case \"$f\" in "
-                + "*.bz2) bzip2 -dc \"$f\" 2>/dev/null;; *.gz) gzip -dc \"$f\" 2>/dev/null;; "
-                + "*.xz) xz -dc \"$f\" 2>/dev/null;; *.zst) zstd -dc \"$f\" 2>/dev/null;; "
-                + "*) cat \"$f\" 2>/dev/null;; esac; done";
         if (logC) {
             // The first line in rspamd's format, not the newsyslog marker.
-            r.put("since", UpdateManager.sh("(" + reader + ") | grep -m1 -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}' "
-                    + "| cut -c1-19", 120).trim());
-            r.put("until", UpdateManager.sh("grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}' " + log
-                    + " 2>/dev/null | tail -1 | cut -c1-19", 60).trim());
+            r.put("since", UpdateManager.sh("(" + LOG_AND_ROTATIONS + ") | grep -m1 -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}' "
+                    + "| cut -c1-19", 120, log).trim());
+            r.put("until", UpdateManager.sh("grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}' \"$1\""
+                    + " 2>/dev/null | tail -1 | cut -c1-19", 60, log).trim());
             String rot = UpdateManager.sh("ls /var/log/rspamd/rspamd.log.* 2>/dev/null | wc -l", 30).trim().replaceAll("[^0-9]", "");
             int rotations = rot.isEmpty() ? 0 : Integer.parseInt(rot);
             String compressed = UpdateManager.sh("ls /var/log/rspamd/rspamd.log.*.[bg]z* 2>/dev/null | wc -l", 30)
                     .trim().replaceAll("[^0-9]", "");
             r.put("rotations", rotations)
              .put("compressedRotations", compressed.isEmpty() ? 0 : Integer.parseInt(compressed));
-            String lines = UpdateManager.sh("(" + reader + ") | grep -i 'timeout' "
+            String lines = UpdateManager.sh("(" + LOG_AND_ROTATIONS + ") | grep -i 'timeout' "
                     + "| sed -E 's/^[^;]*; //' | sed -E 's/[0-9a-f]{8,}/<id>/g' "
-                    + "| sed -E 's/[0-9]+\\.[0-9]+/<n>/g' | sort | uniq -c | sort -rn | head -15", 300);
+                    + "| sed -E 's/[0-9]+\\.[0-9]+/<n>/g' | sort | uniq -c | sort -rn | head -15", 300, log);
             JSONArray groups = new JSONArray();
             int realOnes = 0, warning = 0;
             for (String l : lines.split("\n")) {
@@ -605,11 +612,11 @@ public final class CompatibilityChecks {
                 } catch (NumberFormatException ignored) { }
             }
             r.put("inLog", groups).put("interruptions", realOnes).put("warningRepeats", warning);
-            String tot = UpdateManager.sh("(" + reader + ") | grep -ci 'timeout'", 300).trim().replaceAll("[^0-9]", "");
+            String tot = UpdateManager.sh("(" + LOG_AND_ROTATIONS + ") | grep -ci 'timeout'", 300, log).trim().replaceAll("[^0-9]", "");
             r.put("occurrences", tot.isEmpty() ? 0 : Integer.parseInt(tot));
-            String totalLines = UpdateManager.sh("(" + reader + ") | wc -l", 300).trim().replaceAll("[^0-9]", "");
+            String totalLines = UpdateManager.sh("(" + LOG_AND_ROTATIONS + ") | wc -l", 300, log).trim().replaceAll("[^0-9]", "");
             r.put("logLines2", totalLines.isEmpty() ? 0 : Integer.parseInt(totalLines));
-            String onlyCurrent = UpdateManager.sh("wc -l < " + log + " 2>/dev/null", 60).trim().replaceAll("[^0-9]", "");
+            String onlyCurrent = UpdateManager.sh("wc -l < \"$1\" 2>/dev/null", 60, log).trim().replaceAll("[^0-9]", "");
             r.put("currentLines", onlyCurrent.isEmpty() ? 0 : Integer.parseInt(onlyCurrent));
         }
 
@@ -686,11 +693,11 @@ public final class CompatibilityChecks {
         String mainCf = UpdateManager.sh("postconf -h config_directory 2>/dev/null", 20).trim();
         if (mainCf.isEmpty()) mainCf = "/usr/local/etc/postfix";
         mainCf = mainCf + "/main.cf";
-        if (!UpdateManager.ok("test -f " + mainCf, 15))
+        if (!UpdateManager.ok("test -f \"$1\"", 15, mainCf))
             return r.put("success", false).put("error", I18n.tr("server.um.raisePostfixCompatibilityLevel.5", java.util.Map.of("mainCf", String.valueOf(mainCf))));
         String copy = "/var/db/daemoxcp-mail/main.cf-" + UpdateManager.sh("date '+%Y%m%d-%H%M%S'", 15).trim();
-        UpdateManager.sh("mkdir -p /var/db/daemoxcp-mail && cp -p " + mainCf + " " + copy, 30);
-        boolean copyOk = UpdateManager.ok("test -s " + copy, 15);
+        UpdateManager.sh("mkdir -p /var/db/daemoxcp-mail && cp -p \"$1\" \"$2\"", 30, mainCf, copy);
+        boolean copyOk = UpdateManager.ok("test -s \"$1\"", 15, copy);
         r.put("copy", copy).put("copyOk", copyOk);
         log.append(copyOk ? I18n.tr("server.um.raisePostfixCompatibilityLevel.6", java.util.Map.of("copy", String.valueOf(copy)))
                            : I18n.tr("server.um.raisePostfixCompatibilityLevel.7"));
@@ -699,13 +706,13 @@ public final class CompatibilityChecks {
                     .put("error", I18n.tr("server.um.raisePostfixCompatibilityLevel.8"));
 
         log.append("--- ").append(I18n.tr("server.um.x.pfWrite")).append(" ---\n")
-           .append(UpdateManager.sh("postconf -e compatibility_level=" + target + " 2>&1", 60)).append("\n");
+           .append(UpdateManager.sh("postconf -e \"compatibility_level=$1\" 2>&1", 60, target)).append("\n");
 
         String after = UpdateManager.sh("postconf -h compatibility_level 2>/dev/null", 20).trim();
         log.append(I18n.tr("server.um.x.pfLevelAfter", java.util.Map.of("v", String.valueOf(after)))).append("\n");
         r.put("before", before).put("after", after);
         if (!after.equals(target)) {
-            UpdateManager.sh("cp -p " + copy + " " + mainCf, 30);
+            UpdateManager.sh("cp -p \"$1\" \"$2\"", 30, copy, mainCf);
             log.append(I18n.tr("server.um.x.pfUnchanged")).append("\n");
             return r.put("success", false).put("log", log.toString())
                     .put("error", I18n.tr("server.um.raisePostfixCompatibilityLevel.9", java.util.Map.of("after", String.valueOf(after))));
@@ -720,7 +727,7 @@ public final class CompatibilityChecks {
         r.put("active", active);
         log.append(active ? I18n.tr("server.um.x.pfUpAfter") : I18n.tr("server.um.x.pfDownAfter")).append("\n");
         if (!active) {
-            UpdateManager.sh("cp -p " + copy + " " + mainCf, 30);
+            UpdateManager.sh("cp -p \"$1\" \"$2\"", 30, copy, mainCf);
             UpdateManager.sh("service postfix start 2>&1 || postfix start 2>&1", 60);
             boolean climbed = UpdateManager.ok("service postfix status", 30);
             log.append(I18n.tr("server.um.x.pfRestored", java.util.Map.of("outcome", String.valueOf(climbed ? I18n.tr("server.um.x.pfBackUp") : I18n.tr("server.um.raisePostfixCompatibilityLevel.10"))))).append("\n");
@@ -760,22 +767,22 @@ public final class CompatibilityChecks {
          .put("repoVersion", UpdateManager.sh("pkg rquery -U %v rspamd 2>/dev/null", 30));
 
         String etc = "/usr/local/etc/rspamd";
-        boolean c = UpdateManager.ok("test -d " + etc, 15);
+        boolean c = UpdateManager.ok("test -d \"$1\"", 15, etc);
         r.put("configPresent", c);
         JSONArray issues = new JSONArray();
         int filesRead = 0;
         if (c) {
-            String n = UpdateManager.sh("grep -rIl '' " + etc + " 2>/dev/null | wc -l", 60).trim().replaceAll("[^0-9]", "");
+            String n = UpdateManager.sh("grep -rIl '' \"$1\" 2>/dev/null | wc -l", 60, etc).trim().replaceAll("[^0-9]", "");
             filesRead = n.isEmpty() ? 0 : Integer.parseInt(n);
             for (String[] k : RSPAMD_CONSTRUCTS) {
-                String where = UpdateManager.sh("grep -rIlE '" + k[0] + "' " + etc + " 2>/dev/null | head -20", 60);
+                String where = UpdateManager.sh("grep -rIlE -e \"$1\" \"$2\" 2>/dev/null | head -20", 60, k[0], etc);
                 if (where.isBlank()) continue;
                 JSONArray yours = new JSONArray(), ofPackage = new JSONArray();
                 for (String f : where.split("\n")) {
                     String t = f.trim();
                     if (t.isEmpty()) continue;
                     if (!t.matches("[A-Za-z0-9_./+-]{1,256}")) continue;
-                    boolean ownedByPkg = !UpdateManager.sh("pkg which -q " + t + " 2>/dev/null", 20).trim().isEmpty();
+                    boolean ownedByPkg = !UpdateManager.sh("pkg which -q \"$1\" 2>/dev/null", 20, t).trim().isEmpty();
                     (ownedByPkg ? ofPackage : yours).put(t);
                 }
                 if (yours.length() == 0 && ofPackage.length() == 0) continue;
@@ -798,8 +805,8 @@ public final class CompatibilityChecks {
         // servers: saying so avoids scaring those who are not in that case.
         int redis = 0;
         if (c) {
-            String rr = UpdateManager.sh("grep -rhoE 'servers[[:space:]]*=[[:space:]]*\"[^\"]+\"' " + etc
-                    + "/local.d/redis.conf 2>/dev/null | head -1", 20);
+            String rr = UpdateManager.sh("grep -rhoE 'servers[[:space:]]*=[[:space:]]*\"[^\"]+\"' \"$1\""
+                    + "/local.d/redis.conf 2>/dev/null | head -1", 20, etc);
             redis = rr.isBlank() ? 1 : rr.split(",").length;
         }
         r.put("redisServer", redis)

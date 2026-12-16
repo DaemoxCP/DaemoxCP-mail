@@ -68,8 +68,18 @@ public final class UpdateManager {
 
     static String sh(String cmd) { return sh(cmd, 60); }
 
+    /** The same with values: the script is fixed text and reads them as "$1", "$2", "$@" (Shell.runShellWith). */
+    static String sh(String script, int seconds, String... values) {
+        return Shell.runShellWith(Duration.ofSeconds(seconds), script, values).outputTrim();
+    }
+
     static boolean ok(String cmd, int seconds) {
         return Shell.runShell(Duration.ofSeconds(seconds), cmd).success();
+    }
+
+    /** The same with values: the script is fixed text and reads them as "$1", "$2", "$@" (Shell.runShellWith). */
+    static boolean ok(String script, int seconds, String... values) {
+        return Shell.runShellWith(Duration.ofSeconds(seconds), script, values).success();
     }
 
     /**
