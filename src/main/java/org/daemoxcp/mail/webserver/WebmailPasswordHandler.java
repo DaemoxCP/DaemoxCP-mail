@@ -89,7 +89,7 @@ final class WebmailPasswordHandler {
             MailDatabase.Mailbox box = Main.mailDatabase.mailboxStore.getMailboxByEmail(user);
             if (box == null || !Main.mailDatabase.mailboxStore.mailboxPasswordMatches(box.id, current)) {
                 count(user);
-                server.logAudit("WEBMAIL_PASSWORD_CHANGE_REFUSED", ip, "email=" + user);
+                server.audit.logAudit("WEBMAIL_PASSWORD_CHANGE_REFUSED", ip, "email=" + user);
                 reply(ex, 403, "error");
                 return;
             }
@@ -97,7 +97,7 @@ final class WebmailPasswordHandler {
                 reply(ex, 500, "error");
                 return;
             }
-            server.logAudit("WEBMAIL_PASSWORD_CHANGED", ip, "mailbox_id=" + box.id + " email=" + user);
+            server.audit.logAudit("WEBMAIL_PASSWORD_CHANGED", ip, "mailbox_id=" + box.id + " email=" + user);
             reply(ex, 200, "ok");
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Webmail password change failed for " + user, e);
@@ -144,7 +144,7 @@ final class WebmailPasswordHandler {
                         reply(ex, 500, "error");
                         return;
                     }
-                    server.logAudit("WEBMAIL_CLEANUP_CHANGED", remoteIp(ex), "mailbox_id=" + box.id + " email=" + user
+                    server.audit.logAudit("WEBMAIL_CLEANUP_CHANGED", remoteIp(ex), "mailbox_id=" + box.id + " email=" + user
                             + " junk_days=" + box.junkExpungeDays + "->" + junk + " trash_days=" + box.trashExpungeDays + "->" + trash);
                 }
                 reply(ex, 200, "junk=" + junk + " trash=" + trash);
@@ -189,7 +189,7 @@ final class WebmailPasswordHandler {
             }
             count(user);
             if (Main.mailDatabase.mailboxStore.fillMissingVaultCopy(box.id, pass)) {
-                server.logAudit("MAILBOX_PASSWORD_COPY_STORED", remoteIp(ex), "mailbox_id=" + box.id + " email=" + user + " source=webmail_login");
+                server.audit.logAudit("MAILBOX_PASSWORD_COPY_STORED", remoteIp(ex), "mailbox_id=" + box.id + " email=" + user + " source=webmail_login");
             }
             reply(ex, 200, "ok");
         } catch (Exception e) {

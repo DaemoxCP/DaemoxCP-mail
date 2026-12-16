@@ -876,7 +876,7 @@ final class DnsHandlers {
                 // The default is "none", not "quarantine": RFC 9989 section 5.1.5. A default
                 // value that blocks mail is a trap for whoever presses without choosing.
                 response = auto.create(domainId, which, req.optString("policy", "none"));
-                server.logAudit("AUTODNS_CREATE", ip, which + " on domain " + domainId
+                server.audit.logAudit("AUTODNS_CREATE", ip, which + " on domain " + domainId
                         + (response.optBoolean("success") ? " - created" : " - NOT created: "
                            + response.optString("error", "?")));
             }
@@ -884,7 +884,7 @@ final class DnsHandlers {
                 response = auto.changePolicy(domainId, req.optString("policy", ""),
                         "CHANGE".equals(req.optString("confirm", "")));
                 if ("CHANGE".equals(req.optString("confirm", "")))
-                    server.logAudit("AUTODNS_POLICY", ip, "domain " + domainId + " -> p="
+                    server.audit.logAudit("AUTODNS_POLICY", ip, "domain " + domainId + " -> p="
                             + req.optString("policy", "") + (response.optBoolean("success")
                             ? " - done" : " - NOT done: " + response.optString("error", "?")));
             }
@@ -899,7 +899,7 @@ final class DnsHandlers {
                 // The extra MTA-STS records that the write removes are deletions in the DNS:
                 // they stay written here too, not only in the response.
                 JSONArray removed = response.optJSONArray("removed");
-                server.logAudit("MTASTS_TXT", ip, "domain " + domainId
+                server.audit.logAudit("MTASTS_TXT", ip, "domain " + domainId
                         + (response.optBoolean("success") ? " - published" : " - NOT published: "
                            + response.optString("error", "?"))
                         + (removed == null || removed.length() == 0 ? ""
@@ -912,7 +912,7 @@ final class DnsHandlers {
                 }
                 String q = req.optString("which", "");
                 response = auto.createOptional(domainId, q);
-                server.logAudit("AUTODNS_OPTIONAL", ip, q + " on domain " + domainId
+                server.audit.logAudit("AUTODNS_OPTIONAL", ip, q + " on domain " + domainId
                         + (response.optBoolean("success") ? " - created" : " - NOT created: "
                            + response.optString("error", "?")));
             }
@@ -929,14 +929,14 @@ final class DnsHandlers {
                 org.daemoxcp.mail.system.DomainSetup.CloudflareChoice cfc = org.daemoxcp.mail.system.DomainSetup.cloudflareFor(domainId);
                 if (!cfc.ready()) {
                     response = new JSONObject().put("success", false).put("error", cfc.error());
-                    server.logAudit("DOMAIN_CONFIGURE", ip, "domain " + domainId + " - NOT started: no Cloudflare account that sees its zone");
+                    server.audit.logAudit("DOMAIN_CONFIGURE", ip, "domain " + domainId + " - NOT started: no Cloudflare account that sees its zone");
                     break;
                 }
                 if (cfc.assigned() != null)
-                    server.logAudit("CLOUDFLARE_ASSIGN", ip, "domain " + domainId + " to Cloudflare account " + cfc.assigned().id
+                    server.audit.logAudit("CLOUDFLARE_ASSIGN", ip, "domain " + domainId + " to Cloudflare account " + cfc.assigned().id
                             + " (the only one whose token sees the zone)");
                 response = ConfigJobs.startDomainSetup(domainId);
-                server.logAudit("DOMAIN_CONFIGURE", ip, "domain " + domainId
+                server.audit.logAudit("DOMAIN_CONFIGURE", ip, "domain " + domainId
                         + " - started as job " + response.optString("jobId", ""));
             }
             case "mailboxes" -> response = auto.availableMailboxes();
@@ -946,7 +946,7 @@ final class DnsHandlers {
                     break;
                 }
                 response = auto.createReportMailbox(domainId);
-                server.logAudit("AUTODNS_MAILBOX", ip, "mailbox dmarc@ domain " + domainId
+                server.audit.logAudit("AUTODNS_MAILBOX", ip, "mailbox dmarc@ domain " + domainId
                         + (response.optBoolean("success") ? " - created" : " - NOT created: "
                            + response.optString("error", "?")));
             }
@@ -957,7 +957,7 @@ final class DnsHandlers {
                 }
                 String target = req.optString("destination", "");
                 response = auto.createReportAlias(domainId, target);
-                server.logAudit("AUTODNS_ALIAS", ip, "alias dmarc@ domain " + domainId + " to " + target
+                server.audit.logAudit("AUTODNS_ALIAS", ip, "alias dmarc@ domain " + domainId + " to " + target
                         + (response.optBoolean("success") ? " - created" : " - NOT created: "
                            + response.optString("error", "?")));
             }

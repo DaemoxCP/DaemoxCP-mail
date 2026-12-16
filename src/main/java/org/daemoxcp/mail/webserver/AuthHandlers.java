@@ -107,7 +107,7 @@ final class AuthHandlers {
         String token = Main.sessions.create(admin.id(), userAgent(ex), ip);
         ex.getResponseHeaders().add("Set-Cookie", WebSessions.cookieHeader(token));
         SSLMailServer.forgetCurrentSession();
-        server.logAudit("LOGIN_SUCCESS", ip, "user=" + admin.username() + " method=" + how);
+        server.audit.logAudit("LOGIN_SUCCESS", ip, "user=" + admin.username() + " method=" + how);
         boolean noPasskey = AuthStore.passkeysOf(admin.id()).isEmpty();
         return new JSONObject().put("success", true).put("csrf_token", WebSessions.csrfToken(token))
                 .put("redirect", noPasskey ? "/account?setup=passkey" : "/home");
@@ -139,7 +139,7 @@ final class AuthHandlers {
             if (req == null) { send(ex, 400, error("server.badRequest")); return; }
             String ip = server.getClientIp(ex);
             if (checkPageToken && !WebSessions.validPreLoginCsrf(SSLMailServer.cookieValue(ex, WebSessions.PRE_COOKIE), req.optString("csrf_token", ""))) {
-                server.logAudit("CSRF_FAILURE", ip, "login page token");
+                server.audit.logAudit("CSRF_FAILURE", ip, "login page token");
                 send(ex, 403, error("server.csrfInvalid"));
                 return;
             }
@@ -160,7 +160,7 @@ final class AuthHandlers {
                         AuthStore.Admin admin = PasskeyService.finishLogin(req.optString("request", ""), credential.toString());
                         send(ex, 200, startSession(ex, admin, "passkey"));
                     } catch (PasskeyService.PasskeyException e) {
-                        server.logAudit("LOGIN_FAILURE", ip, "passkey refused");
+                        server.audit.logAudit("LOGIN_FAILURE", ip, "passkey refused");
                         send(ex, 401, error(e.getMessage()));
                     }
                 }
@@ -179,7 +179,7 @@ final class AuthHandlers {
                     // An address nobody owns does not touch the database, a real one does: the same time for both.
                     padTo(start);
                     if (admin.isEmpty()) {
-                        server.logAudit("LOGIN_FAILURE", ip, "email code refused");
+                        server.audit.logAudit("LOGIN_FAILURE", ip, "email code refused");
                         send(ex, 401, error("server.login.codeWrong"));
                         return;
                     }
@@ -190,7 +190,7 @@ final class AuthHandlers {
                     Optional<AuthStore.Admin> admin = LoginCodes.verifyConsoleCode(req.optString("code", ""), ip);
                     padTo(start);
                     if (admin.isEmpty()) {
-                        server.logAudit("LOGIN_FAILURE", ip, "console code refused");
+                        server.audit.logAudit("LOGIN_FAILURE", ip, "console code refused");
                         send(ex, 401, error("server.login.codeWrong"));
                         return;
                     }
@@ -235,7 +235,7 @@ final class AuthHandlers {
                 }
                 case "email_confirm" -> {
                     if (!LoginCodes.confirmEmailChange(me, req.optString("code", ""))) { send(ex, 400, error("server.login.codeWrong")); return; }
-                    server.logAudit("ADMIN_EMAIL_CHANGED", ip, "user=" + me.username());
+                    server.audit.logAudit("ADMIN_EMAIL_CHANGED", ip, "user=" + me.username());
                     send(ex, 200, new JSONObject().put("success", true)
                             .put("email", AuthStore.adminById(me.id()).map(AuthStore.Admin::email).orElse("")));
                 }
@@ -244,7 +244,7 @@ final class AuthHandlers {
                     if (!SecurityUtils.isValidUsername(name)) { send(ex, 400, error("server.account.badUsername")); return; }
                     switch (AuthStore.renameAdmin(me.id(), name)) {
                         case CREATED -> {
-                            server.logAudit("ADMIN_USERNAME_CHANGED", ip, "admin_id=" + me.id() + " old=" + me.username() + " new=" + name);
+                            server.audit.logAudit("ADMIN_USERNAME_CHANGED", ip, "admin_id=" + me.id() + " old=" + me.username() + " new=" + name);
                             send(ex, 200, new JSONObject().put("success", true).put("username", name));
                         }
                         case NAME_TAKEN -> send(ex, 409, error("server.account.usernameTaken"));
@@ -268,10 +268,10 @@ final class AuthHandlers {
                     if (!PASSKEY_NAME.matcher(name).matches()) { send(ex, 400, error("server.passkey.badName")); return; }
                     try {
                         PasskeyService.finishRegistration(req.optString("request", ""), s.id(), credential.toString(), name);
-                        server.logAudit("PASSKEY_REGISTERED", ip, "user=" + me.username());
+                        server.audit.logAudit("PASSKEY_REGISTERED", ip, "user=" + me.username());
                         send(ex, 200, new JSONObject().put("success", true));
                     } catch (PasskeyService.PasskeyException e) {
-                        server.logAudit("PASSKEY_REGISTER_FAILED", ip, "user=" + me.username());
+                        server.audit.logAudit("PASSKEY_REGISTER_FAILED", ip, "user=" + me.username());
                         send(ex, 400, error(e.getMessage()));
                     }
                 }
@@ -286,18 +286,18 @@ final class AuthHandlers {
                     // Without an email for the codes, the last passkey is the only way back in (besides the console).
                     if (AuthStore.passkeysOf(me.id()).size() <= 1 && !me.hasEmail()) { send(ex, 409, error("server.passkey.lastOne")); return; }
                     if (!AuthStore.deletePasskey(id, me.id())) { send(ex, 404, error("server.account.badId")); return; }
-                    server.logAudit("PASSKEY_DELETED", ip, "user=" + me.username() + " passkey_id=" + id);
+                    server.audit.logAudit("PASSKEY_DELETED", ip, "user=" + me.username() + " passkey_id=" + id);
                     send(ex, 200, new JSONObject().put("success", true));
                 }
                 case "revoke_session" -> {
                     long id = req.optLong("id", -1);
                     if (!Main.sessions.revokeById(id, me.id())) { send(ex, 404, error("server.account.badId")); return; }
-                    server.logAudit("SESSION_REVOKED", ip, "user=" + me.username() + " session_id=" + id);
+                    server.audit.logAudit("SESSION_REVOKED", ip, "user=" + me.username() + " session_id=" + id);
                     send(ex, 200, new JSONObject().put("success", true).put("current", id == s.id()));
                 }
                 case "revoke_other_sessions" -> {
                     int n = Main.sessions.revokeOthers(me.id(), s.id());
-                    server.logAudit("SESSION_REVOKED", ip, "user=" + me.username() + " others=" + n);
+                    server.audit.logAudit("SESSION_REVOKED", ip, "user=" + me.username() + " others=" + n);
                     send(ex, 200, new JSONObject().put("success", true).put("revoked", n));
                 }
                 case "stepup_options" -> {
@@ -317,7 +317,7 @@ final class AuthHandlers {
                         Main.sessions.markReauthenticated(s.id());
                         send(ex, 200, new JSONObject().put("success", true));
                     } catch (PasskeyService.PasskeyException e) {
-                        server.logAudit("LOGIN_FAILURE", ip, "step-up passkey refused user=" + me.username());
+                        server.audit.logAudit("LOGIN_FAILURE", ip, "step-up passkey refused user=" + me.username());
                         send(ex, 401, error(e.getMessage()));
                     }
                 }
@@ -328,7 +328,7 @@ final class AuthHandlers {
                 }
                 case "stepup_code_verify" -> {
                     if (!LoginCodes.verifyStepUp(me, req.optString("code", ""))) {
-                        server.logAudit("LOGIN_FAILURE", ip, "step-up code refused user=" + me.username());
+                        server.audit.logAudit("LOGIN_FAILURE", ip, "step-up code refused user=" + me.username());
                         send(ex, 401, error("server.login.codeWrong"));
                         return;
                     }
@@ -342,12 +342,12 @@ final class AuthHandlers {
                     boolean ok = LoginCodes.verifyConsoleStepUp(me, req.optString("code", ""), ip);
                     padTo(start);
                     if (!ok) {
-                        server.logAudit("LOGIN_FAILURE", ip, "step-up console code refused user=" + me.username());
+                        server.audit.logAudit("LOGIN_FAILURE", ip, "step-up console code refused user=" + me.username());
                         send(ex, 401, error("server.login.codeWrong"));
                         return;
                     }
                     Main.sessions.markReauthenticated(s.id());
-                    server.logAudit("STEP_UP_CONSOLE_CODE", ip, "user=" + me.username());
+                    server.audit.logAudit("STEP_UP_CONSOLE_CODE", ip, "user=" + me.username());
                     send(ex, 200, new JSONObject().put("success", true));
                 }
                 default -> send(ex, 400, error("server.unknownAction"));

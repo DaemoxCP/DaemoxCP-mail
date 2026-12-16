@@ -91,67 +91,67 @@ final class UnboundHandlers {
                     case "install_unbound" -> {
                         JSONObject r = installUnbound();
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "UNBOUND_INSTALLED" : "UNBOUND_INSTALL_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "UNBOUND_INSTALLED" : "UNBOUND_INSTALL_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "configure_unbound" -> {
                         JSONObject r = writeUnboundConfig();
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "UNBOUND_CONFIGURED" : "UNBOUND_CONFIGURE_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "UNBOUND_CONFIGURED" : "UNBOUND_CONFIGURE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "enable_unbound_at_boot" -> {
                         JSONObject r = server.sysrcSet("unbound_enable", "YES");
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "UNBOUND_ENABLED_AT_BOOT" : "UNBOUND_ENABLE_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "UNBOUND_ENABLED_AT_BOOT" : "UNBOUND_ENABLE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "start_unbound" -> {
                         JSONObject r = server.serviceCommand("unbound", "start", 30);
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "UNBOUND_STARTED" : "UNBOUND_START_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "UNBOUND_STARTED" : "UNBOUND_START_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "enable_local_unbound_at_boot" -> {
                         JSONObject r = server.sysrcSet("local_unbound_enable", "YES");
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "LOCAL_UNBOUND_ENABLED_AT_BOOT" : "LOCAL_UNBOUND_ENABLE_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "LOCAL_UNBOUND_ENABLED_AT_BOOT" : "LOCAL_UNBOUND_ENABLE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "start_local_unbound" -> {
                         JSONObject r = server.serviceCommand("local_unbound", "start", 30);
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "LOCAL_UNBOUND_STARTED" : "LOCAL_UNBOUND_START_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "LOCAL_UNBOUND_STARTED" : "LOCAL_UNBOUND_START_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "switch_resolv_conf" -> {
                         JSONObject r = switchResolvConfToUnbound();
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "RESOLV_CONF_SWITCHED" : "RESOLV_CONF_SWITCH_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "RESOLV_CONF_SWITCHED" : "RESOLV_CONF_SWITCH_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "test_query" -> {
                         JSONObject r = testUnboundQuery();
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "UNBOUND_TEST_OK" : "UNBOUND_TEST_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "UNBOUND_TEST_OK" : "UNBOUND_TEST_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "fix_all" -> {
                         JSONObject r = runUnboundFixAll();
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "UNBOUND_FIX_ALL_OK" : "UNBOUND_FIX_ALL_PARTIAL",
+                        server.audit.logAudit(r.optBoolean("success") ? "UNBOUND_FIX_ALL_OK" : "UNBOUND_FIX_ALL_PARTIAL",
                             clientIp, r.optString("message", ""));
                     }
                     case "disable_forwarder" -> {
                         JSONObject r = disableUnboundForwarder();
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "UNBOUND_FORWARDER_DISABLED" : "UNBOUND_FORWARDER_DISABLE_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "UNBOUND_FORWARDER_DISABLED" : "UNBOUND_FORWARDER_DISABLE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "rollback_resolv_conf" -> {
                         JSONObject r = rollbackResolvConf();
                         response = r;
-                        server.logAudit(r.optBoolean("success") ? "RESOLV_CONF_ROLLBACK_OK" : "RESOLV_CONF_ROLLBACK_FAILED",
+                        server.audit.logAudit(r.optBoolean("success") ? "RESOLV_CONF_ROLLBACK_OK" : "RESOLV_CONF_ROLLBACK_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     default -> {

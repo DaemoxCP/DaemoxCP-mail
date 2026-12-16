@@ -149,7 +149,7 @@ final class RootPartStart {
                         if (webDb != null)
                             System.out.println(Main.ANSI_YELLOW + "[WebDbAccess] the web part keeps the panel's MySQL user: " + webDb + Main.ANSI_RESET);
                         final SSLMailServer root = server;
-                        String failed = org.daemoxcp.mail.system.PanelSeparation.startWebPart(port, root::serveForwarded);
+                        String failed = org.daemoxcp.mail.system.PanelSeparation.startWebPart(port, root.partsRelay::serveForwarded);
                         if (failed != null) {
                             separationNotApplied(failed);
                             server.becomeLegacy();

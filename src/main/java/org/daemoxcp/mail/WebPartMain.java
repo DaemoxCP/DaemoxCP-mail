@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.sqli.dataBaseManager;
 import org.daemoxcp.mail.webserver.SSLMailServer;
+import org.daemoxcp.mail.webserver.PartsRelay;
 
 /**
  * The web part's process (--web-part): the pages and the routes, without root, talking to the root part for what
@@ -86,7 +87,7 @@ final class WebPartMain {
             }
             // The session key belongs to the root, which creates the sessions (A): without it, the web part would
             // recognise no session, and it does not start (daemon restarts it).
-            byte[] sessionKey = SSLMailServer.sessionKeyFromRoot(30_000);
+            byte[] sessionKey = PartsRelay.sessionKeyFromRoot(30_000);
             if (sessionKey == null) {
                 System.err.println("Web part: the root part did not give the session key");
                 return false;

@@ -331,7 +331,7 @@ final class BootSequence {
             int n = Main.mailDatabase.mailboxStore.repairPlaintextMailboxPasswords();
             if (n > 0) {
                 SSLMailServer.LOGGER.warning("Mailbox passwords stored in clear text by the webmail: " + n + " rewritten as bcrypt hash with the encrypted copy");
-                server.logAudit("MAILBOX_PASSWORDS_REPAIRED", "127.0.0.1", "count=" + n);
+                server.audit.logAudit("MAILBOX_PASSWORDS_REPAIRED", "127.0.0.1", "count=" + n);
             }
         } catch (Exception e) {
             SSLMailServer.LOGGER.log(Level.WARNING, "Repairing clear-text mailbox passwords failed", e);

@@ -90,7 +90,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = ConfigJobs.startDovecotRegeneration();
-                    server.logAudit("DOVECOT_CONFIG_REGEN", ip, response.optString("jobId", ""));
+                    server.audit.logAudit("DOVECOT_CONFIG_REGEN", ip, response.optString("jobId", ""));
                 }
                 case "maintenance_preview" -> {
                     String now = org.daemoxcp.mail.system.PackageQueue.planNotNow();
@@ -115,7 +115,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = BranchChange.startBranchChange(target, req.optString("fingerprint", ""));
-                    server.logAudit("PKG_BRANCH_CHANGE", ip, "to " + target + (response.optBoolean("success")
+                    server.audit.logAudit("PKG_BRANCH_CHANGE", ip, "to " + target + (response.optBoolean("success")
                             ? " (started, job " + response.optString("jobId") + ")" : " (not started: " + response.optString("error") + ")"));
                 }
                 // The panel version and the GitHub releases (ReleaseCheck): reading, checking now, the
@@ -125,7 +125,7 @@ final class UpdateHandlers {
                 case "panel_release_auto" -> {
                     boolean on = req.optBoolean("enabled", true);
                     response = org.daemoxcp.mail.system.ReleaseCheck.setEnabled(on);
-                    server.logAudit(on ? "RELEASE_CHECK_ON" : "RELEASE_CHECK_OFF", ip, "daily check of " + org.daemoxcp.mail.system.ReleaseCheck.REPOSITORY + " releases");
+                    server.audit.logAudit(on ? "RELEASE_CHECK_ON" : "RELEASE_CHECK_OFF", ip, "daily check of " + org.daemoxcp.mail.system.ReleaseCheck.REPOSITORY + " releases");
                 }
                 case "system_report" -> response = SystemChecks.systemReport();
                 case "os_status" -> response = SystemChecks.operatingSystem();
@@ -134,14 +134,14 @@ final class UpdateHandlers {
                 case "reboot_state" -> response = ServerReboot.rebootState();
                 case "reboot_cancel" -> {
                     response = ServerReboot.cancelReboot();
-                    server.logAudit("SERVER_REBOOT_CANCEL", ip, response.optString("pid", ""));
+                    server.audit.logAudit("SERVER_REBOOT_CANCEL", ip, response.optString("pid", ""));
                 }
                 case "reboot_now" -> {
                     if (!"REBOOT THE SERVER".equals(req.optString("confirm", ""))) {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    server.logAudit("SERVER_REBOOT", ip, "requested from the panel");
+                    server.audit.logAudit("SERVER_REBOOT", ip, "requested from the panel");
                     response = ServerReboot.restartServer(true, req.optInt("minutes", 1));
                 }
                 case "rc_state" -> response = PanelBootStart.autoStart();
@@ -156,7 +156,7 @@ final class UpdateHandlers {
                 case "cf_accept" -> {
                     response = org.daemoxcp.mail.security.CloudflareRanges.acceptPending()
                             .put("panelPort", org.daemoxcp.mail.security.PfPolicy.panelPortStatus());
-                    server.logAudit("CLOUDFLARE_LIST_TAKEN", ip, response.optBoolean("success")
+                    server.audit.logAudit("CLOUDFLARE_LIST_TAKEN", ip, response.optBoolean("success")
                             ? "Cloudflare's lists kept aside (more than half of a family gone) taken by hand"
                             : "NOT taken: " + response.optString("error", "?"));
                 }
@@ -164,7 +164,7 @@ final class UpdateHandlers {
                     String from = req.optString("from", "");
                     response = org.daemoxcp.mail.security.PfPolicy.setPanelFrom(from);
                     if (response.optBoolean("success"))
-                        server.logAudit("PANEL_PORT_FROM", ip, from + (response.optBoolean("cloudflareOnly") ? ": only Cloudflare's addresses reach the panel's port"
+                        server.audit.logAudit("PANEL_PORT_FROM", ip, from + (response.optBoolean("cloudflareOnly") ? ": only Cloudflare's addresses reach the panel's port"
                                 : ": the panel's port open to every address"));
                 }
                 // The provider's firewall: the Cloudflare list to put in it, and whether it is the
@@ -178,7 +178,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = org.daemoxcp.mail.security.ProviderFirewall.acknowledge(req.optString("fingerprint", ""));
-                    server.logAudit("PROVIDER_FIREWALL", ip, response.optBoolean("success")
+                    server.audit.logAudit("PROVIDER_FIREWALL", ip, response.optBoolean("success")
                             ? "Cloudflare list confirmed in the provider firewall"
                             : "NOT confirmed: " + response.optString("error", "?"));
                 }
@@ -189,7 +189,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = PanelBootStart.removePanelRcScript(true);
-                    server.logAudit("RC_REMOVE", ip, response.optBoolean("success")
+                    server.audit.logAudit("RC_REMOVE", ip, response.optBoolean("success")
                             ? "boot start removed" : "NOT removed: " + response.optString("error", "?"));
                 }
                 case "rc_preview" -> response = PanelBootStart.panelRcScript(false);
@@ -199,7 +199,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = PanelBootStart.panelRcScript(true);
-                    server.logAudit("RC_SCRIPT_INSTALL", ip, response.optString("path", ""));
+                    server.audit.logAudit("RC_SCRIPT_INSTALL", ip, response.optString("path", ""));
                 }
                 case "os_upgrade_targets" -> response = FreebsdRelease.targetVersions();
                 case "os_upgrade_preflight" -> response = FreebsdRelease.systemUpgradePreflight(
@@ -222,13 +222,13 @@ final class UpdateHandlers {
                     org.json.JSONArray lines = new org.json.JSONArray();
                     response = org.daemoxcp.mail.system.ReinstallReturn.goBack(name, lines::put);
                     response.put("log", lines);
-                    server.logAudit("REINSTALL_WAY_BACK", ip, (response.optBoolean("success") ? "activated " : "refused ")
+                    server.audit.logAudit("REINSTALL_WAY_BACK", ip, (response.optBoolean("success") ? "activated " : "refused ")
                             + name + (response.optBoolean("success") ? ", " + response.optInt("merged") + " mail files merged" : ": " + response.optString("error")));
                     if (response.optBoolean("success")) response.put("reboot", ServerReboot.restartServer(true, 1));
                 }
                 case "interruption_dismiss" -> {
                     response = org.daemoxcp.mail.system.PackageRecovery.dismiss();
-                    server.logAudit("PKG_INTERRUPTION_CHECKED", ip, response.optBoolean("success")
+                    server.audit.logAudit("PKG_INTERRUPTION_CHECKED", ip, response.optBoolean("success")
                             ? "interrupted package job notice closed" : "close refused: packages still unprotected");
                 }
                 case "ssl_usage" -> response = PanelUsage.opensslUsage();
@@ -254,7 +254,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = ConfigJobs.startMtaStsActivation();
-                    server.logAudit("MTASTS_ENABLE", ip, "started as job " + response.optString("jobId", ""));
+                    server.audit.logAudit("MTASTS_ENABLE", ip, "started as job " + response.optString("jobId", ""));
                 }
                 case "web443_include" -> {
                     if (!"ADD".equals(req.optString("confirm", ""))) {
@@ -262,7 +262,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = org.daemoxcp.mail.system.WebProtection.addInclude();
-                    server.logAudit("NGINX_INCLUDE", ip, response.optBoolean("success")
+                    server.audit.logAudit("NGINX_INCLUDE", ip, response.optBoolean("success")
                             ? "include added" : "NOT added: " + response.optString("error", "?"));
                 }
                 case "web443_install" -> {
@@ -271,7 +271,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = org.daemoxcp.mail.system.WebProtection.install("", "");
-                    server.logAudit("WEB443_INSTALL", ip, response.optBoolean("success")
+                    server.audit.logAudit("WEB443_INSTALL", ip, response.optBoolean("success")
                             ? "443 open with minimal surface" : "NOT open: " + response.optString("error", "?"));
                 }
                 case "web443_jail" -> {
@@ -280,7 +280,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = org.daemoxcp.mail.system.WebProtection.installJail();
-                    server.logAudit("WEB443_JAIL", ip, response.optBoolean("success")
+                    server.audit.logAudit("WEB443_JAIL", ip, response.optBoolean("success")
                             ? "jail active" : "NOT active: " + response.optString("error", "?"));
                 }
                 case "watch" -> response = org.daemoxcp.mail.system.StandardsWatch.check();
@@ -298,7 +298,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = org.daemoxcp.mail.system.SubmissionPort.apply();
-                    server.logAudit("PORT_465", ip, response.optBoolean("success")
+                    server.audit.logAudit("PORT_465", ip, response.optBoolean("success")
                             ? "restriction applied" : "NOT applied: " + response.optString("error", "?"));
                 }
                 case "postfix_level" -> {
@@ -307,7 +307,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = CompatibilityChecks.raisePostfixCompatibilityLevel(req.optString("level", ""));
-                    server.logAudit("POSTFIX_LEVEL", ip, req.optString("level", "")
+                    server.audit.logAudit("POSTFIX_LEVEL", ip, req.optString("level", "")
                             + (response.optBoolean("success") ? " - done" : " - NOT done: "
                                + response.optString("error", "?")));
                 }
@@ -317,7 +317,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = PackageRemoval.removePackage(req.optString("name", ""));
-                    server.logAudit("PKG_REMOVE", ip, req.optString("name", "")
+                    server.audit.logAudit("PKG_REMOVE", ip, req.optString("name", "")
                             + (response.optBoolean("success") ? " - removed" : " - NOT removed: "
                                + response.optString("error", "?")));
                 }
@@ -327,7 +327,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = BootEnvironments.deleteBootEnvironment(req.optString("name", ""));
-                    server.logAudit("BE_DESTROY", ip, req.optString("name", "")
+                    server.audit.logAudit("BE_DESTROY", ip, req.optString("name", "")
                             + (response.optBoolean("success") ? " - deleted"
                                : " - NOT deleted: " + response.optString("error", "?")));
                 }
@@ -337,7 +337,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = VersionJump.startResumeVersionJump(req.optString("target", ""));
-                    server.logAudit("RELEASE_JUMP_CONTINUE", ip, response.optString("jobId", ""));
+                    server.audit.logAudit("RELEASE_JUMP_CONTINUE", ip, response.optString("jobId", ""));
                 }
                 case "jump_cancel" -> {
                     if (!"CANCEL".equals(req.optString("confirm", ""))) {
@@ -345,7 +345,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = VersionJump.cancelVersionJump();
-                    server.logAudit("RELEASE_JUMP_CANCELLED", ip, response.optBoolean("success") ? "cancelled" : "refused");
+                    server.audit.logAudit("RELEASE_JUMP_CANCELLED", ip, response.optBoolean("success") ? "cancelled" : "refused");
                 }
                 case "os_upgrade_prepare" -> {
                     if (!"PREPARE UPGRADE".equals(req.optString("confirm", ""))) {
@@ -353,7 +353,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = FreebsdRelease.startSystemPreparation(req.optString("target", "15.1"));
-                    server.logAudit("OS_UPGRADE_PREPARE", ip, req.optString("target", ""));
+                    server.audit.logAudit("OS_UPGRADE_PREPARE", ip, req.optString("target", ""));
                 }
                 case "updates_search" -> {
                     // Downloads catalogues, vulnerabilities and patches: installs nothing (finding 186).
@@ -362,7 +362,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = FreebsdPatches.startUpdatesSearch();
-                    server.logAudit("UPDATES_SEARCH", ip, response.optString("jobId", response.optString("error", "")));
+                    server.audit.logAudit("UPDATES_SEARCH", ip, response.optString("jobId", response.optString("error", "")));
                 }
                 case "os_patch_install" -> {
                     // Downloads and installs the base system patches, with a boot environment first (finding 185).
@@ -371,7 +371,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = FreebsdPatches.startOsPatchInstall();
-                    server.logAudit("OS_PATCH_INSTALL", ip, response.optString("jobId", response.optString("error", "")));
+                    server.audit.logAudit("OS_PATCH_INSTALL", ip, response.optString("jobId", response.optString("error", "")));
                 }
                 case "os_fetch" -> {
                     if (!"FETCH UPDATES".equals(req.optString("confirm", ""))) {
@@ -379,7 +379,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = FreebsdPatches.startSystemUpdateSearch();
-                    server.logAudit("OS_UPDATE_FETCH", ip, response.optString("jobId", ""));
+                    server.audit.logAudit("OS_UPDATE_FETCH", ip, response.optString("jobId", ""));
                 }
                 case "python_preflight" -> response = PythonTransition.pythonPreflight();
                 case "python_leftovers" -> response = PythonTransition.pythonLeftovers(false);
@@ -389,7 +389,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = PythonTransition.pythonLeftovers(true);
-                    server.logAudit("PYTHON_LEFTOVERS_CLEAN", ip, response.optString("removed", ""));
+                    server.audit.logAudit("PYTHON_LEFTOVERS_CLEAN", ip, response.optString("removed", ""));
                 }
                 case "python_move" -> {
                     if (!"MOVE PYTHON".equals(req.optString("confirm", ""))) {
@@ -397,7 +397,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = PythonTransition.startPythonTransition(req.optString("signature", ""));
-                    server.logAudit("PYTHON_MOVE_STARTED", ip, response.optString("jobId", ""));
+                    server.audit.logAudit("PYTHON_MOVE_STARTED", ip, response.optString("jobId", ""));
                 }
                 case "java_preflight" -> response = JavaUpdate.javaPreflight();
                 case "java_status" -> response = JavaUpdate.javaUpdateStatus();
@@ -406,7 +406,7 @@ final class UpdateHandlers {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    server.logAudit("JAVA_UPDATE_STARTED", ip, "the panel will shut down");
+                    server.audit.logAudit("JAVA_UPDATE_STARTED", ip, "the panel will shut down");
                     response = JavaUpdate.startJavaUpdate(req.optString("signature", ""));
                 }
                 case "roundcube_preflight" -> response = RoundcubeUpdate.roundcubePreflight();
@@ -418,7 +418,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = RoundcubeDiagnostics.repairNginxPathInfo(true);
-                    server.logAudit("ROUNDCUBE_NGINX_FIX", ip, response.optString("backup", ""));
+                    server.audit.logAudit("ROUNDCUBE_NGINX_FIX", ip, response.optString("backup", ""));
                 }
                 case "roundcube_update" -> {
                     if (!"UPGRADE ROUNDCUBE".equals(req.optString("confirm", ""))) {
@@ -426,7 +426,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = RoundcubeUpdate.startRoundcubeUpdate(req.optString("signature", ""));
-                    server.logAudit("ROUNDCUBE_UPDATE_STARTED", ip, response.optString("jobId", ""));
+                    server.audit.logAudit("ROUNDCUBE_UPDATE_STARTED", ip, response.optString("jobId", ""));
                 }
                 case "clean_client" -> {
                     if (!"REMOVE".equals(req.optString("confirm", ""))) {
@@ -435,7 +435,7 @@ final class UpdateHandlers {
                     }
                     response = ForeignClientCleanup.startForeignClientCleanup(
                             req.optString("foreign", ""), req.optString("correct", ""));
-                    server.logAudit("MYSQL_CLIENT_CLEANUP", ip, req.optString("foreign", ""));
+                    server.audit.logAudit("MYSQL_CLIENT_CLEANUP", ip, req.optString("foreign", ""));
                 }
                 case "relink" -> {
                     if (!"RELINK".equals(req.optString("confirm", ""))) {
@@ -443,7 +443,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = Relinking.startRelinking();
-                    server.logAudit("RELINK_STARTED", ip, response.optString("jobId", ""));
+                    server.audit.logAudit("RELINK_STARTED", ip, response.optString("jobId", ""));
                 }
                 case "rspamd_clean_cache" -> {
                     // It is a deletion: the confirmation is typed by hand, and the path does not
@@ -453,7 +453,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = RspamdCacheCleanup.startRspamdCacheCleanup();
-                    server.logAudit("RSPAMD_CACHE_CLEANED", ip, response.optString("jobId", ""));
+                    server.audit.logAudit("RSPAMD_CACHE_CLEANED", ip, response.optString("jobId", ""));
                 }
                 case "mysql84_migrate" -> {
                     if (!"MIGRATE TO 8.4".equals(req.optString("confirm", ""))) {
@@ -461,7 +461,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = Mysql84Move.startMysql84Migration(req.optString("signature", ""));
-                    server.logAudit("MYSQL84_MIGRATION_STARTED", ip, response.optString("jobId", ""));
+                    server.audit.logAudit("MYSQL84_MIGRATION_STARTED", ip, response.optString("jobId", ""));
                 }
                 case "dovecot24_move" -> {
                     if (!"MOVE TO DOVECOT 2.4".equals(req.optString("confirm", ""))) {
@@ -469,7 +469,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = Dovecot24Move.startDovecot24Move(req.optString("signature", ""));
-                    server.logAudit("DOVECOT24_MOVE_STARTED", ip, response.optString("jobId", ""));
+                    server.audit.logAudit("DOVECOT24_MOVE_STARTED", ip, response.optString("jobId", ""));
                 }
                 case "package_preflight" -> {
                     String now = org.daemoxcp.mail.system.PackageQueue.planNotNow();
@@ -487,7 +487,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = GuidedUpdate.startGuidedUpdate(pk, req.optString("signature", ""));
-                    server.logAudit("GUIDED_UPDATE_STARTED", ip, pk + " -> " + response.optString("jobId", ""));
+                    server.audit.logAudit("GUIDED_UPDATE_STARTED", ip, pk + " -> " + response.optString("jobId", ""));
                 }
                 case "update_everything" -> {
                     // "Update all" (finding 207): the steps in order, each one with the fingerprint of the plan
@@ -513,13 +513,13 @@ final class UpdateHandlers {
                     response = EverythingUpdate.startEverything(steps, approved);
                     java.util.List<String> names = new java.util.ArrayList<>();
                     for (EverythingUpdate.EverythingStep st : steps) if (st != null) names.add(st.name().isEmpty() ? st.kind() : st.name());
-                    server.logAudit("UPDATE_EVERYTHING_STARTED", ip, String.join(", ", names) + " -> " + response.optString("jobId", ""));
+                    server.audit.logAudit("UPDATE_EVERYTHING_STARTED", ip, String.join(", ", names) + " -> " + response.optString("jobId", ""));
                 }
                 case "packages_lock" -> {
                     boolean lock = req.optBoolean("lock", true);
                     String only = req.optString("package", "");
                     response = PackageLocks.packagesLock(lock, only);
-                    server.logAudit(lock ? "PACKAGES_LOCKED" : "PACKAGES_UNLOCKED", ip,
+                    server.audit.logAudit(lock ? "PACKAGES_LOCKED" : "PACKAGES_UNLOCKED", ip,
                             (only.isEmpty() ? "all" : only) + " -> " + response.optInt("changed", 0) + " changed");
                 }
                 case "updates_apply" -> {
@@ -530,7 +530,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = PackageMaintenance.startUnlockedPackagesUpdate(req.optString("signature", ""));
-                    server.logAudit("UPDATES_APPLY_STARTED", ip, response.optString("jobId", ""));
+                    server.audit.logAudit("UPDATES_APPLY_STARTED", ip, response.optString("jobId", ""));
                 }
                 case "maintenance_run" -> {
                     if (!"MAINTENANCE".equals(req.optString("confirm", ""))) {
@@ -538,7 +538,7 @@ final class UpdateHandlers {
                         break;
                     }
                     response = PackageMaintenance.startMaintenance(req.optString("signature", ""));
-                    server.logAudit("MAINTENANCE_STARTED", ip, response.optString("jobId", ""));
+                    server.audit.logAudit("MAINTENANCE_STARTED", ip, response.optString("jobId", ""));
                 }
                 case "job_status" -> response = UpdateManager.jobStatus(req.optString("jobId", ""));
                 // The on-disk logs of the jobs (JobJournal): they survive restarts, and are read from Diagnostics.
