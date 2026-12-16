@@ -32,7 +32,7 @@ public class ShellValuesTest {
     static final List<String> DONE = List.of(
             "system/CompatibilityChecks.java",
             "system/PythonTransition.java", "system/RoundcubeDiagnostics.java",
-            "system/Mysql84Move.java", "system/RoundcubeUpdate.java");
+            "system/Mysql84Move.java", "system/RoundcubeUpdate.java", "system/ServiceChecks.java");
 
     static int failed = 0;
 

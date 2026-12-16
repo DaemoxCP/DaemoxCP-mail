@@ -1,6 +1,5 @@
 package org.daemoxcp.mail.system;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.Shell;
@@ -94,8 +93,8 @@ public final class Relinking {
             for (String logical : services) {
                 String real = PackageFamilies.realServiceName(logical);
                 if (real == null) continue;
-                String test = ServiceChecks.testConfigOf(real);
-                if (test != null && !Shell.runShell(Duration.ofSeconds(60), test + " 2>&1").success()) {
+                Shell.Result test = ServiceChecks.configTest(real);
+                if (test != null && !test.success()) {
                     job.write(I18n.tr("server.um.runRelinking.9", java.util.Map.of("real", String.valueOf(real))));
                     continue;
                 }

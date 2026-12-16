@@ -3,7 +3,6 @@ package org.daemoxcp.mail.system;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -356,13 +355,13 @@ public final class RoundcubeUpdate {
         return "1".equals(UpdateManager.mysqlRootOut(org.daemoxcp.mail.database.SqlCatalog.MYSQL_ROOT_PING).trim());
     }
 
-    /** The connection part of the line, according to the user chosen by the mode. */
-    private static String copyConnection(String who, JSONObject dsn) {
+    /** mysqldump's connection arguments, according to the user chosen by the mode. */
+    private static java.util.List<String> copyConnection(String who, JSONObject dsn) {
         String h = dsn.getString("host");
         String host = h.contains(":") ? h.substring(0, h.indexOf(':')) : h;
         return "root".equals(who)
-                ? "-u root " + dsn.getString("db")                       // unix socket, no password
-                : "-u " + dsn.getString("user") + " -h " + host + " " + dsn.getString("db");
+                ? java.util.List.of("-u", "root", dsn.getString("db"))            // unix socket, no password
+                : java.util.List.of("-u", dsn.getString("user"), "-h", host, dsn.getString("db"));
     }
 
     /** Why mysqldump does that FLUSH: we look at the server, we do not deduce it. */
@@ -400,7 +399,7 @@ public final class RoundcubeUpdate {
         if (!d.optBoolean("ok"))
             return new JSONObject().put("ok", false)
                     .put("error", I18n.tr("server.um.x.credsUnreadable", java.util.Map.of("reason", String.valueOf(d.optString("error", I18n.tr("server.um.x.reasonUnknown"))))));
-        // The same check as the real copy's (rcDump): user, database and host go into mysqldump's command text
+        // The same check as the real copy's (rcDump): user, database and host must be plain names
         String refused = dsnRefusal(d);
         if (refused != null) return new JSONObject().put("ok", false).put("error", refused);
         if (!UpdateManager.ok("which mysqldump >/dev/null 2>&1", 20))
@@ -427,9 +426,10 @@ public final class RoundcubeUpdate {
     }
 
     /**
-     * Why the webmail's database user, database and host from config.inc.php cannot go into mysqldump's command text,
-     * or null when they can: plain names only. The test copy (testCopy) did not ask before 14/12/2026, the real copy
-     * (rcDump) did.
+     * Why the webmail's database user, database and host from config.inc.php cannot go to mysqldump, or null when they
+     * can: plain names only. The test copy (testCopy) did not ask before 14/12/2026, the real copy (rcDump) did. Since
+     * 16/12/2026 they reach mysqldump as arguments of their own, not inside its command's text: this check stays as a
+     * second defence.
      */
     static String dsnRefusal(JSONObject d) {
         String u = d.optString("user"), db = d.optString("db");
@@ -487,13 +487,18 @@ public final class RoundcubeUpdate {
     }
 
     /** One attempt at the copy of the webmail database. The final marker of mysqldump proves it is complete. */
-    private static JSONObject rcDumpOneAttempt(String options, String connection,
+    private static JSONObject rcDumpOneAttempt(String options, java.util.List<String> connection,
                                                 String pass, String dest) {
         JSONObject r = new JSONObject().put("ok", false);
         String err = dest + ".err";
         try {
-            ProcessBuilder pb = new ProcessBuilder("sh", "-c",
-                    "mysqldump " + options + " " + connection + " > " + dest + " 2> " + err);
+            // The copy's file, its errors' file, the options of the mode and the connection: each an argument of its
+            // own, never inside the script's text (SHELL-VALUES.md).
+            java.util.List<String> cmd = new java.util.ArrayList<>(java.util.List.of("sh", "-c",
+                    "d=$1; e=$2; shift 2; mysqldump \"$@\" > \"$d\" 2> \"$e\"", "sh", dest, err));
+            cmd.addAll(java.util.List.of(options.trim().split("\\s+")));
+            cmd.addAll(connection);
+            ProcessBuilder pb = new ProcessBuilder(cmd);
             org.daemoxcp.mail.util.Shell.applyPath(pb);
             // The password is in the environment and not on the command line: that way it does not show in ps.
             // For the attempt as root there is no password: it gets in through the unix socket.
@@ -698,8 +703,7 @@ public final class RoundcubeUpdate {
                 job.write(I18n.tr("server.drift.restartHeldCost"));
                 job.write("      service " + svc + " restart");
             } else if (svc != null) {
-                String test = ServiceChecks.testConfigOf(svc);
-                Shell.Result pr = test == null ? null : Shell.runShell(Duration.ofSeconds(60), test + " 2>&1");
+                Shell.Result pr = ServiceChecks.configTest(svc);
                 if (pr != null && !pr.success()) {
                     // Restarting it with a configuration it refuses would just shut it down.
                     job.write(I18n.tr("server.um.runGuidedUpdate.22", java.util.Map.of("s", svc)));
