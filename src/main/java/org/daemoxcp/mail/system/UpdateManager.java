@@ -504,7 +504,8 @@ public final class UpdateManager {
     /** The command given word by word; shown is the script, for the job's lines and for mustNotBeKilled. */
     private static int runWords(Job job, String shown, List<String> words, int timeoutSeconds,
                                 StringBuilder capture, Map<String, String> environment) throws Exception {
-        ProcessBuilder pb = new ProcessBuilder(words);
+        // A list of its own: applyPath writes the program's full path in its first word.
+        ProcessBuilder pb = new ProcessBuilder(new ArrayList<>(words));
         org.daemoxcp.mail.util.Shell.applyPath(pb);
         if (environment != null) pb.environment().putAll(environment);
         // Standard input is /dev/null, as in Shell: the default pipe of

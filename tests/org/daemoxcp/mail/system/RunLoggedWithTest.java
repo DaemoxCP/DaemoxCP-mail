@@ -11,8 +11,10 @@ import java.util.Map;
  *  1. Values that would be shell code in a line come back as they were, in the job's lines and in the capture, and
  *     none is run.
  *  2. The environment reaches the script, and no value is needed for it.
- *  3. The timeout still stops the command, and the job says so.
- *  4. A pkg that changes packages is still never stopped: mustNotBeKilled reads the script, and "$@" does not hide
+ *  3. runLogged with a script and nothing else runs it: the words it builds are a list the panel can still change
+ *     (Shell.applyPath writes the program's full path in the first; a fixed list made every job stop at once).
+ *  4. The timeout still stops the command, and the job says so.
+ *  5. A pkg that changes packages is still never stopped: mustNotBeKilled reads the script, and "$@" does not hide
  *     the subcommand.
  *
  * On the VM (it runs sh):
@@ -51,7 +53,12 @@ public class RunLoggedWithTest {
         check("the variable reaches the script, and there are no values: " + env.toString().trim(),
                 code == 0 && env.toString().trim().equals("x'y z|0"));
 
-        System.out.println("\n== 3. The timeout ==");
+        System.out.println("\n== 3. runLogged, the script alone ==");
+        StringBuilder plain = new StringBuilder();
+        code = UpdateManager.runLogged(job, "printf '%s' \"$#\"", 30, plain, Map.of());
+        check("runs, with no values: " + plain.toString().trim(), code == 0 && plain.toString().trim().equals("0"));
+
+        System.out.println("\n== 4. The timeout ==");
         UpdateManager.Job slow = new UpdateManager.Job("run-logged-with-slow", "test");
         long t = System.currentTimeMillis();
         code = UpdateManager.runLoggedWith(slow, "sleep \"$1\"", 2, null, null, "30");
@@ -59,7 +66,7 @@ public class RunLoggedWithTest {
         check("sleep 30 with a 2-second timeout: stopped in " + ms + " ms, code " + code,
                 code == UpdateManager.TIMED_OUT && ms < 20_000);
 
-        System.out.println("\n== 4. A pkg that changes packages is never stopped ==");
+        System.out.println("\n== 5. A pkg that changes packages is never stopped ==");
         check("pkg install -y -U \"$@\": not stopped", UpdateManager.mustNotBeKilled("pkg install -y -U \"$@\" 2>&1"));
         check("pkg delete -f -y \"$@\": not stopped", UpdateManager.mustNotBeKilled("pkg delete -f -y \"$@\" 2>&1"));
         check("pkg upgrade -F -y -U \"$@\" (only a download): may be stopped",

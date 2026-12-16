@@ -111,7 +111,8 @@ public final class PostfixSubmissionAuth {
     static String ehlo(int port) {
         Shell.Result r = Shell.run(Duration.ofSeconds(30), "sh", "-c",
                 "{ sleep 1; printf 'EHLO localhost\\r\\n'; sleep 1; printf 'QUIT\\r\\n'; sleep 1; } | "
-                        + "timeout -f 20 openssl s_client -starttls smtp -crlf -quiet -connect 127.0.0.1:" + port + " 2>/dev/null");
+                        + "timeout -f 20 openssl s_client -starttls smtp -crlf -quiet -connect 127.0.0.1:\"$1\" 2>/dev/null",
+                "sh", String.valueOf(port));
         return r.output();
     }
 }
