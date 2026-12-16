@@ -40,7 +40,7 @@ public final class ForeignClientCleanup {
                 j.write(I18n.tr("server.um.startForeignClientCleanup.3", java.util.Map.of("foreign", String.valueOf(foreign), "correct", String.valueOf(correct))));
                 j.write("");
                 j.write(I18n.tr("server.um.startForeignClientCleanup.4", java.util.Map.of("foreign", String.valueOf(foreign))));
-                String dependents = UpdateManager.sh("pkg query %rn " + foreign + " 2>/dev/null", 30).trim();
+                String dependents = UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 30, foreign).trim();
                 if (!dependents.isEmpty()) {
                     j.status = "error";
                     j.errorMessage = I18n.tr("server.um.x.someoneDepends", java.util.Map.of("pkg", String.valueOf(foreign), "dependents", String.valueOf(dependents.replace("\n", " "))));
@@ -54,7 +54,7 @@ public final class ForeignClientCleanup {
                 j.advance(2, 5);
                 j.write("");
                 j.write("[2/5] " + I18n.tr("server.um.x.removingPkg", java.util.Map.of("pkg", String.valueOf(foreign))));
-                for (String l : UpdateManager.sh("pkg delete -y " + foreign + " 2>&1", 300).split("\n")) {
+                for (String l : UpdateManager.sh("pkg delete -y \"$1\" 2>&1", 300, foreign).split("\n")) {
                     if (!l.trim().isEmpty()) j.write("    " + l);
                 }
 
@@ -68,16 +68,16 @@ public final class ForeignClientCleanup {
                         throw new IllegalStateException("I could not save the list for the restore, so I do not unlock " + correct + ": " + stateError);
                     // From here on the finally re-locks and closes the list, even if the unlock failed halfway.
                     unlocked = true;
-                    if (!UpdateManager.ok("pkg unlock -y " + correct, 30)) throw new IllegalStateException("I could not unlock " + correct);
+                    if (!UpdateManager.ok("pkg unlock -y \"$1\"", 30, correct)) throw new IllegalStateException("I could not unlock " + correct);
                     j.write("    " + I18n.tr("server.um.x.unlockedTemp"));
                 }
-                int code = UpdateManager.runLogged(j, "pkg install -f -y " + correct + " 2>&1", 900);
+                int code = UpdateManager.runLoggedWith(j, "pkg install -f -y \"$1\" 2>&1", 900, null, null, correct);
                 if (code != 0) throw new IllegalStateException("pkg install exited with code " + code);
 
                 j.advance(4, 5);
                 j.write("");
                 j.write(I18n.tr("server.um.startForeignClientCleanup.7"));
-                String chk = UpdateManager.sh("pkg check -s " + correct + " 2>&1", 300);
+                String chk = UpdateManager.sh("pkg check -s \"$1\" 2>&1", 300, correct);
                 long nonconforming = 0;
                 for (String l : chk.split("\n")) if (l.contains("checksum mismatch")) nonconforming++;
                 j.write(I18n.tr("server.um.startForeignClientCleanup.8", java.util.Map.of("nonconforming", String.valueOf(nonconforming))));
@@ -95,7 +95,7 @@ public final class ForeignClientCleanup {
                 String mailbox = UpdateManager.mysqlOut(org.daemoxcp.mail.database.SqlCatalog.UM_FIRST_ACTIVE_MAILBOX).trim();
                 boolean postfixOk = true;
                 if (mailbox.matches("[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}")) {
-                    String q = UpdateManager.sh("postmap -q '" + mailbox + "' mysql:/usr/local/etc/postfix/mysql-virtual-mailboxes.cf 2>&1", 60);
+                    String q = UpdateManager.sh("postmap -q \"$1\" mysql:/usr/local/etc/postfix/mysql-virtual-mailboxes.cf 2>&1", 60, mailbox);
                     String ql = q.toLowerCase();
                     postfixOk = !q.trim().isEmpty() && !ql.contains("error") && !ql.contains("fatal")
                             && !ql.contains("not found") && !ql.contains("dlopen") && !ql.startsWith("postmap:");
@@ -117,7 +117,7 @@ public final class ForeignClientCleanup {
                 j.write(I18n.tr("server.um.startMtaStsActivation.1", java.util.Map.of("message", String.valueOf(e.getMessage()))));
             } finally {
                 if (unlocked) {
-                    boolean r = UpdateManager.ok("pkg info -e " + correct, 15) && UpdateManager.ok("pkg lock -y " + correct, 30);
+                    boolean r = UpdateManager.ok("pkg info -e \"$1\"", 15, correct) && UpdateManager.ok("pkg lock -y \"$1\"", 30, correct);
                     j.write("");
                     j.write(r ? I18n.tr("server.um.x.reprotectOk", java.util.Map.of("pkg", String.valueOf(correct))) : I18n.tr("server.um.x.reprotectFail", java.util.Map.of("pkg", String.valueOf(correct))));
                     if (r) UpdateManager.clearState();

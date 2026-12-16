@@ -401,7 +401,7 @@ public final class Dovecot24Move {
             final java.util.List<String> rm0 = java.util.List.copyOf(remove), in0 = java.util.List.copyOf(install);
             java.util.List<String> downloads = SignedPlans.planDownloads(plan);
             if (!downloads.isEmpty()) {
-                SignedPlans.Recheck grown = SignedPlans.fetchAndRecheck(job, "pkg fetch -y -U " + String.join(" ", downloads) + " 2>&1", plan,
+                SignedPlans.Recheck grown = SignedPlans.fetchAndRecheck(job, "pkg fetch -y -U \"$@\" 2>&1", downloads, plan,
                         () -> dovecot24Plan(rm0, in0));
                 if (grown.stop() != null) {
                     job.status = "error";
@@ -438,7 +438,7 @@ public final class Dovecot24Move {
             for (String n : remove) {
                 String nv = UpdateManager.sh("pkg query %n-%v \"$1\" 2>/dev/null", 20, n).trim();
                 String file = backupDir + "/pkg/" + nv + ".pkg";
-                if (!nv.matches("[A-Za-z0-9._+-]{1,120}") || UpdateManager.runLogged(job, "pkg create -o " + backupDir + "/pkg " + n + " 2>&1", 300) != 0
+                if (!nv.matches("[A-Za-z0-9._+-]{1,120}") || UpdateManager.runLoggedWith(job, "pkg create -o \"$1\"/pkg \"$2\" 2>&1", 300, null, null, backupDir, n) != 0
                         || !UpdateManager.ok("test -s \"$1\"", 15, file))
                     throw new IllegalStateException("pkg create " + n + " did not produce " + file);
                 pkgFiles.add(file);
@@ -462,12 +462,12 @@ public final class Dovecot24Move {
             job.write("");
             job.write("[4/" + TOT + "] " + I18n.tr("server.um.x.replacingPkgs"));
             listed = SignedPlans.unlockForPlan(job, plan, install);
-            int delCode = UpdateManager.runLogged(job, "pkg delete -f -y " + String.join(" ", remove) + " 2>&1", 300);
+            int delCode = UpdateManager.runLoggedWith(job, "pkg delete -f -y \"$@\" 2>&1", 300, null, null, remove.toArray(String[]::new));
             replaced = true;
-            int insCode = delCode != 0 ? -1 : UpdateManager.runLogged(job, "pkg install -y -U " + String.join(" ", install) + " 2>&1", 900);
+            int insCode = delCode != 0 ? -1 : UpdateManager.runLoggedWith(job, "pkg install -y -U \"$@\" 2>&1", 900, null, null, install.toArray(String[]::new));
             if (insCode == 4) {
                 job.write(I18n.tr("server.um.runGuidedUpdate.10"));
-                insCode = UpdateManager.runLogged(job, "pkg install -y -U " + String.join(" ", install) + " 2>&1", 900);
+                insCode = UpdateManager.runLoggedWith(job, "pkg install -y -U \"$@\" 2>&1", 900, null, null, install.toArray(String[]::new));
             }
             outcome = SignedPlans.checkPlanOutcome(job, watch, plan, "Dovecot 2.4 move", true);
             if (delCode != 0) throw new IllegalStateException("pkg delete exited with code " + delCode);
@@ -485,7 +485,7 @@ public final class Dovecot24Move {
             // command line.
             Map<String, String> env = new LinkedHashMap<>();
             env.put("DB_PASS", UpdateManager.panelDbPassword());
-            if (UpdateManager.runLogged(job, "sh " + script, 300, null, env) != 0)
+            if (UpdateManager.runLoggedWith(job, "sh \"$1\"", 300, null, env, script.toString()) != 0)
                 throw org.daemoxcp.mail.util.ShownException.of("server.um.dv24move.configRefused");
 
             job.advance(6, TOT);
@@ -605,7 +605,7 @@ public final class Dovecot24Move {
             UpdateManager.ok("service dovecot stop", 60);
             java.util.List<String> present = new ArrayList<>();
             for (String n : install) if (UpdateManager.ok("pkg info -e \"$1\"", 15, n)) present.add(n);
-            if (!present.isEmpty() && UpdateManager.runLogged(job, "pkg delete -f -y " + String.join(" ", present) + " 2>&1", 300) != 0)
+            if (!present.isEmpty() && UpdateManager.runLoggedWith(job, "pkg delete -f -y \"$@\" 2>&1", 300, null, null, present.toArray(String[]::new)) != 0)
                 return false;
             // The dependencies the plan installed for 2.4 and that nobody uses any more.
             JSONArray changes = plan == null ? null : plan.optJSONArray("changes");
@@ -613,10 +613,10 @@ public final class Dovecot24Move {
                 JSONObject c = changes.getJSONObject(i);
                 String n = c.optString("name");
                 if (!"install".equals(c.optString("type")) || install.contains(n) || !UpdateManager.isValidName(n) || !UpdateManager.ok("pkg info -e \"$1\"", 15, n)) continue;
-                if (UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 20, n).isBlank()) UpdateManager.runLogged(job, "pkg delete -y " + n + " 2>&1", 300);
+                if (UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 20, n).isBlank()) UpdateManager.runLoggedWith(job, "pkg delete -y \"$1\" 2>&1", 300, null, null, n);
             }
             for (String f : pkgFiles)
-                if (UpdateManager.runLogged(job, "pkg add " + f + " 2>&1", 300) != 0) return false;
+                if (UpdateManager.runLoggedWith(job, "pkg add \"$1\" 2>&1", 300, null, null, f) != 0) return false;
             if (!UpdateManager.ok("rm -rf \"$1\"/etc-2.4-refused && mv \"$2\" \"$1\"/etc-2.4-refused && cp -Rp \"$1\"/etc \"$2\"", 120, backupDir, UpdateManager.DOVECOT_DIR)) return false;
             job.write("    " + I18n.tr("server.um.dv24move.configBack"));
             if (!startDovecot(job)) return false;

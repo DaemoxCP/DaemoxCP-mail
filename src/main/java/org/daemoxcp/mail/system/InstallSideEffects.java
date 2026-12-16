@@ -529,8 +529,8 @@ final class InstallSideEffects {
             dir = Files.createTempDirectory("sasldb",
                     PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
             Files.write(dir.resolve(SASLDB_NAME), content);
-            Shell.Result r = Shell.runShell(Duration.ofSeconds(20),
-                    "sasldblistusers2 -f '" + dir.resolve("sasldb2") + "' 2>&1");
+            Shell.Result r = Shell.runShellWith(Duration.ofSeconds(20),
+                    "sasldblistusers2 -f \"$1\" 2>&1", dir.resolve("sasldb2").toString());
             if (r.exitCode() != 0) return null;
             List<String> lines = new ArrayList<>();
             for (String l : r.output().split("\n")) {

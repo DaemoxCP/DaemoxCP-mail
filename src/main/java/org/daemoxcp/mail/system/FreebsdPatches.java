@@ -184,7 +184,7 @@ public final class FreebsdPatches {
             String ts = UpdateManager.sh("date -u '+%Y%m%d-%H%M%S'", 15).trim();
             if (!ts.matches("[0-9]{8}-[0-9]{6}")) throw new IllegalStateException("invalid date");
             String be = BootEnvironments.BE_PREFIX + "freebsd-patches-" + ts;
-            if (!UpdateManager.ok("bectl create " + be, 300) || !UpdateManager.ok("bectl list -H 2>/dev/null | cut -f1 | grep -qx '" + be + "'", 30))
+            if (!UpdateManager.ok("bectl create \"$1\"", 300, be) || !BootEnvironments.exists(be))
                 throw org.daemoxcp.mail.util.ShownException.of("server.osPatch.beFailed", Map.of("be", be));
             j.write("    " + I18n.tr("server.osPatch.beCreated", Map.of("be", be)));
 
@@ -196,7 +196,7 @@ public final class FreebsdPatches {
             boolean rebootFirst = false;
             for (int round = 1; round <= 3; round++) {
                 StringBuilder out = new StringBuilder();
-                code = UpdateManager.runLogged(j, "freebsd-update -f " + osPatchConfig + " install 2>&1", 3600, out);
+                code = UpdateManager.runLoggedWith(j, "freebsd-update -f \"$1\" install 2>&1", 3600, out, null, osPatchConfig.toString());
                 if (code != 0 && !OsPatch.nothingToInstall(out.toString()))
                     throw org.daemoxcp.mail.util.ShownException.of("server.osPatch.installFailed", Map.of("code", String.valueOf(code), "be", be));
                 if (OsPatch.asksRebootFirst(out.toString())) { rebootFirst = true; break; }

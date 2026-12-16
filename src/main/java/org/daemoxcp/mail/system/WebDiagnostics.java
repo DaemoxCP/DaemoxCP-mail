@@ -217,7 +217,7 @@ public class WebDiagnostics {
             boolean watchNginx = false;
             boolean allRead = true;
             for (String name : names) {
-                RunResult lp = run("sh", "-c", "fail2ban-client get " + safe(name) + " logpath 2>/dev/null");
+                RunResult lp = run("sh", "-c", "fail2ban-client get \"$1\" logpath 2>/dev/null", "sh", name);
                 if (lp.code != 0) { allRead = false; continue; }
                 boolean onNginx = lp.output.contains("/nginx/") || lp.output.contains("nginx-");
                 if (onNginx) watchNginx = true;
@@ -227,15 +227,14 @@ public class WebDiagnostics {
                 // <property>"), so we go through there. A jail can have several actions and
                 // each its own port.
                 String actions = "";
-                RunResult ac = run("sh", "-c", "fail2ban-client get " + safe(name) + " actions 2>/dev/null");
+                RunResult ac = run("sh", "-c", "fail2ban-client get \"$1\" actions 2>/dev/null", "sh", name);
                 if (ac.code == 0) actions = ac.output.trim();
                 java.util.LinkedHashSet<String> ports = new java.util.LinkedHashSet<>();
                 boolean readPorts = false;
                 for (String az : actions.replaceAll("(?s).*?:", "").split(",")) {
                     String a = az.trim();
                     if (a.isEmpty()) continue;
-                    RunResult pr = run("sh", "-c", "fail2ban-client get " + safe(name)
-                            + " action " + safe(a) + " port 2>/dev/null");
+                    RunResult pr = run("sh", "-c", "fail2ban-client get \"$1\" action \"$2\" port 2>/dev/null", "sh", name, a);
                     if (pr.code != 0) continue;
                     String v = pr.output.trim();
                     if (!v.isEmpty() && !v.toLowerCase(Locale.ROOT).contains("not ")) {
@@ -261,14 +260,6 @@ public class WebDiagnostics {
 
         r.put("verdict", verdict(r));
         return r;
-    }
-
-    /**
-     * A name that ends up inside a shell line: only the characters of a jail
-     *  or action name are accepted. A command is never built from what comes from outside.
-     */
-    private static String safe(String s) {
-        return s == null ? "" : s.replaceAll("[^A-Za-z0-9._-]", "");
     }
 
     /** The summary, built only on what could be measured. */

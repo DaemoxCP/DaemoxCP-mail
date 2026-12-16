@@ -572,7 +572,7 @@ public final class PythonTransition {
             // are in the cache pkg does not see the file conflicts (see fetchAndRecheck).
             java.util.List<String> downloads = SignedPlans.planDownloads(plan);
             if (!downloads.isEmpty()) {
-                SignedPlans.Recheck grown = SignedPlans.fetchAndRecheck(job, "pkg fetch -y -U " + String.join(" ", downloads) + " 2>&1", plan,
+                SignedPlans.Recheck grown = SignedPlans.fetchAndRecheck(job, "pkg fetch -y -U \"$@\" 2>&1", downloads, plan,
                         () -> pythonPlan(reverseClosure(leaf), newOnes));
                 if (grown.stop() != null) throw org.daemoxcp.mail.util.ShownException.translated(grown.stop());
                 plan = grown.plan();
@@ -621,16 +621,16 @@ public final class PythonTransition {
             // The order matters: first remove, then install. That way no file has to be forced,
             // which is exactly the error that broke the MySQL client.
             StringBuilder catDel = new StringBuilder();
-            int cd = UpdateManager.runLogged(job, "pkg delete -y " + String.join(" ", leaf) + " 2>&1", 900, catDel);
+            int cd = UpdateManager.runLoggedWith(job, "pkg delete -y \"$@\" 2>&1", 900, catDel, null, leaf.toArray(String[]::new));
             StringBuilder catIns = new StringBuilder();
             int ci = -1;
             if (cd == 0) {
                 // -U: the same catalog the plan was computed on.
-                ci = UpdateManager.runLogged(job, "pkg install -y -U " + String.join(" ", newOnes) + " 2>&1", 1800, catIns);
+                ci = UpdateManager.runLoggedWith(job, "pkg install -y -U \"$@\" 2>&1", 1800, catIns, null, newOnes.toArray(String[]::new));
                 // 4 = EX_NEEDRESTART: pkg upgraded itself and stopped there.
                 if (ci == 4) {
                     job.write(I18n.tr("server.um.runGuidedUpdate.10"));
-                    ci = UpdateManager.runLogged(job, "pkg install -y -U " + String.join(" ", newOnes) + " 2>&1", 1800, catIns);
+                    ci = UpdateManager.runLoggedWith(job, "pkg install -y -U \"$@\" 2>&1", 1800, catIns, null, newOnes.toArray(String[]::new));
                 }
             }
             // The comparison with the plan before deciding whether to stop: a pkg that ended badly is

@@ -159,7 +159,7 @@ public final class AcmeInstalled {
         // file it uses (when it is broken, doveconf does not answer and it would look like "does not use the
         // certificate").
         if (org.daemoxcp.mail.util.Shell.run(t, "service", "dovecot", "status").success()) {
-            if (reloadChecked("Dovecot", "doveconf -n", "service dovecot reload", problems, out)) {
+            if (reloadChecked("Dovecot", "dovecot", problems, out)) {
                 String file = org.daemoxcp.mail.util.Shell.runShell(t,
                         "doveconf -h ssl_server_cert_file 2>/dev/null || doveconf -h ssl_cert 2>/dev/null").outputTrim();
                 if (!certFile.equals(file.replaceFirst("^<", "").trim()))
@@ -169,7 +169,7 @@ public final class AcmeInstalled {
             portNames.add("Dovecot");
         }
         if (org.daemoxcp.mail.util.Shell.run(t, "service", "postfix", "status").success()) {
-            if (reloadChecked("Postfix", "postfix check", "service postfix reload", problems, out)) {
+            if (reloadChecked("Postfix", "postfix", problems, out)) {
                 String files = org.daemoxcp.mail.util.Shell.runShell(t,
                         "postconf -h smtpd_tls_chain_files smtpd_tls_cert_file 2>/dev/null").output();
                 if (files == null || !files.contains(certFile))
@@ -180,7 +180,7 @@ public final class AcmeInstalled {
         }
         String sni443 = null;
         if (org.daemoxcp.mail.util.Shell.run(t, "service", "nginx", "status").success()) {
-            reloadChecked("nginx", "nginx -t", "service nginx reload", problems, out);
+            reloadChecked("nginx", "nginx", problems, out);
             sni443 = AcmeManager.sniFor443(installedCertificateNames());
             if (sni443 != null) {
                 ports.add(new int[]{443});
@@ -213,21 +213,31 @@ public final class AcmeInstalled {
         return problems;
     }
 
+    /** The service's configuration check, written whole: its error (stderr) kept, what it prints when it goes well dropped. */
+    private static org.daemoxcp.mail.util.Shell.Result configCheck(String service, Duration t) {
+        return switch (service) {
+            case "dovecot" -> org.daemoxcp.mail.util.Shell.runShell(t, "doveconf -n 2>&1 >/dev/null");
+            case "postfix" -> org.daemoxcp.mail.util.Shell.runShell(t, "postfix check 2>&1 >/dev/null");
+            case "nginx" -> org.daemoxcp.mail.util.Shell.runShell(t, "nginx -t 2>&1 >/dev/null");
+            default -> throw new IllegalArgumentException("no configuration check for " + service);
+        };
+    }
+
     /**
      * The configuration check, then the reload; a refusal becomes a stated problem, never a "reloaded".
      * True if the service was reloaded. Of the check, the error (stderr) is kept, not what it prints when it goes
      * well (doveconf -n prints the whole configuration).
      */
-    private static boolean reloadChecked(String name, String check, String reload, List<String> problems, StringBuilder out) {
+    private static boolean reloadChecked(String name, String service, List<String> problems, StringBuilder out) {
         Duration t = Duration.ofSeconds(60);
-        org.daemoxcp.mail.util.Shell.Result c = org.daemoxcp.mail.util.Shell.runShell(t, check + " 2>&1 >/dev/null");
+        org.daemoxcp.mail.util.Shell.Result c = configCheck(service, t);
         if (!c.success()) {
             String why = lastLine(c.outputTrim());
             out.append(name).append(": configuration refused, not reloaded: ").append(why).append('\n');
             problems.add(I18n.tr("server.acme.serviceRefused", Map.of("s", name, "e", why)));
             return false;
         }
-        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.runShell(t, reload + " 2>&1");
+        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.runShellWith(t, "service \"$1\" reload 2>&1", service);
         out.append(name).append(": ").append(r.success() ? "reloaded" : "reload failed: " + lastLine(r.outputTrim())).append('\n');
         if (!r.success())
             problems.add(I18n.tr("server.acme.reloadFailed", Map.of("s", name, "e", lastLine(r.outputTrim()))));

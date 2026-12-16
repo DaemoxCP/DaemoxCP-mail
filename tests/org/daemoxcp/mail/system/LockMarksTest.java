@@ -44,7 +44,8 @@ public class LockMarksTest {
         // The key of before the product name (DaemoxCP Mail, 17/11/2026): it is not today's mark, it is removed.
         check("the key of before is not today's mark", !marked.contains("dovecot"));
         check("  and it goes away: one command, for that package and that key",
-                PackageLocks.oldKeyCommands(output).equals(java.util.List.of("pkg annotate -y -D dovecot mail_panel_lock")));
+                PackageLocks.oldKeyCommands(output).equals(
+                        List.of(List.of("pkg", "annotate", "-y", "-D", "dovecot", "mail_panel_lock"))));
 
         // --- 1-bis. The mark's text, from pkg query -a '%n %At %Av' ---
         // On the servers installed before the value is the Italian one: there is no need to
@@ -61,7 +62,7 @@ public class LockMarksTest {
              PackageLocks.markedIn(withValues).equals(Set.of("redis", "postfix-mysql", "dovecot", "lmdb")));
         check("  and those with the old text (or without text): postfix-mysql, dovecot, lmdb",
              PackageLocks.staleMarksIn(withValues).equals(Set.of("postfix-mysql", "dovecot", "lmdb")));
-        List<String> rw = PackageLocks.lockMarkCommands(Set.of("redis", "postfix-mysql", "dovecot"),
+        List<List<String>> rw = PackageLocks.lockMarkCommands(Set.of("redis", "postfix-mysql", "dovecot"),
                 PackageLocks.markedIn(withValues), PackageLocks.staleMarksIn(withValues));
         check("postfix-mysql and dovecot, locked, are rewritten; lmdb, no longer locked, is removed (" + rw + ")",
              rw.size() == 3 && rw.contains(PackageLocks.rewriteMarkCommand("postfix-mysql"))
@@ -70,21 +71,22 @@ public class LockMarksTest {
              PackageLocks.MARK_VALUE.startsWith("locked by DaemoxCP Mail: see ")
                      && PackageLocks.MARK_VALUE.contains(PackageLocks.LOCK_NOTE) && PackageLocks.MARK_VALUE.contains(PackageLocks.UNLOCK_ALL_COMMAND));
         check("the rewriting command uses -M with the same value as the one that sets it",
-             ("pkg annotate -y -M nginx " + PackageLocks.MARK_KEY + " '" + PackageLocks.MARK_VALUE + "'").equals(PackageLocks.rewriteMarkCommand("nginx"))
-                     && PackageLocks.markCommand("nginx").endsWith(" '" + PackageLocks.MARK_VALUE + "'")
+             List.of("pkg", "annotate", "-y", "-M", "nginx", PackageLocks.MARK_KEY, PackageLocks.MARK_VALUE)
+                             .equals(PackageLocks.rewriteMarkCommand("nginx"))
+                     && PackageLocks.markCommand("nginx").getLast().equals(PackageLocks.MARK_VALUE)
                      && PackageLocks.rewriteMarkCommand("x; rm -rf /") == null);
 
         // --- 2. The commands to bring the marks where they are needed ---
-        List<String> c = PackageLocks.lockMarkCommands(
+        List<List<String>> c = PackageLocks.lockMarkCommands(
                 Set.of("nginx", "redis", "dovecot"), Set.of("redis", "lmdb"));
         check("three commands: two to set, one to remove (" + c.size() + ")", c.size() == 3);
-        check("  it puts the mark on dovecot", c.stream().anyMatch(x -> x.contains(" -A dovecot ")));
-        check("  and on nginx", c.stream().anyMatch(x -> x.contains(" -A nginx ")));
-        check("  it does not touch redis, which has it", c.stream().noneMatch(x -> x.contains(" redis ")));
+        check("  it puts the mark on dovecot", c.stream().anyMatch(x -> x.subList(3, 5).equals(List.of("-A", "dovecot"))));
+        check("  and on nginx", c.stream().anyMatch(x -> x.subList(3, 5).equals(List.of("-A", "nginx"))));
+        check("  it does not touch redis, which has it", c.stream().noneMatch(x -> x.contains("redis")));
         check("  it removes lmdb's, which is no longer locked",
              c.contains(PackageLocks.removeMarkCommand("lmdb")));
         check("  and the removing command names the key and the package",
-             "pkg annotate -y -D lmdb daemoxcp_mail_lock".equals(PackageLocks.removeMarkCommand("lmdb")));
+             List.of("pkg", "annotate", "-y", "-D", "lmdb", "daemoxcp_mail_lock").equals(PackageLocks.removeMarkCommand("lmdb")));
         check("everything even: no command",
              PackageLocks.lockMarkCommands(Set.of("nginx"), Set.of("nginx")).isEmpty());
         check("a name that does not pass the filter produces no command",
@@ -207,6 +209,11 @@ public class LockMarksTest {
 
     private static String sh(String cmd) {
         return Shell.runShell(Duration.ofSeconds(60), cmd).outputTrim();
+    }
+
+    /** A mark command as the panel runs it: word by word, without a shell. */
+    private static String sh(List<String> command) {
+        return Shell.run(Duration.ofSeconds(60), command.toArray(String[]::new)).outputTrim();
     }
 
     private static void check(String name, boolean ok) {

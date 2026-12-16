@@ -63,10 +63,10 @@ final class SignedPlans {
      * @return the Recheck: stop is null if pkg would do the same things (or only harmless replacements were added,
      *         and then with the new plan), otherwise the reason to stop
      */
-    static Recheck fetchAndRecheck(UpdateManager.Job job, String fetchCommand, JSONObject approved,
+    static Recheck fetchAndRecheck(UpdateManager.Job job, String fetchScript, java.util.List<String> values, JSONObject approved,
                                               java.util.function.Supplier<JSONObject> recompute) throws Exception {
         job.write("  " + I18n.tr("server.um.x.fetchFirst"));
-        int fetchCode = UpdateManager.runLogged(job, fetchCommand, 1800);
+        int fetchCode = UpdateManager.runLoggedWith(job, fetchScript, 1800, null, null, values.toArray(String[]::new));
         if (fetchCode != 0) {
             // Without the files, the plan remains the incomplete one: that is said, instead of
             // carrying on pretending the check was done.
@@ -267,7 +267,7 @@ final class SignedPlans {
             String installed = c.optString("installed");
             java.util.List<String> users = new ArrayList<>();
             if (UpdateManager.isValidName(installed))
-                for (String u : UpdateManager.sh("pkg query %rn " + installed + " 2>/dev/null", 30).split("\n"))
+                for (String u : UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 30, installed).split("\n"))
                     if (!u.isBlank() && !heldNames.contains(u.trim()) && !u.trim().equals(installed)) users.add(u.trim());
             java.util.Map<String, String> v = java.util.Map.of(
                     "new", c.optString("name") + " " + c.optString("version"),
@@ -659,8 +659,8 @@ final class SignedPlans {
         java.util.List<String> failed = new ArrayList<>();
         int done = 0;
         for (String n : names) {
-            if (!UpdateManager.isValidName(n) || !UpdateManager.ok("pkg info -e " + n, 15)) continue;
-            if (UpdateManager.ok("pkg lock -y " + n, 30)) done++; else failed.add(n);
+            if (!UpdateManager.isValidName(n) || !UpdateManager.ok("pkg info -e \"$1\"", 15, n)) continue;
+            if (UpdateManager.ok("pkg lock -y \"$1\"", 30, n)) done++; else failed.add(n);
         }
         job.write("");
         job.write(failed.isEmpty()
@@ -688,7 +688,7 @@ final class SignedPlans {
         if (stateError != null)
             throw new IllegalStateException("I could not save the list for the restore, so I did not unlock anything: " + stateError);
         for (String m : toUnlock) {
-            boolean u = UpdateManager.ok("pkg unlock -y " + m, 30);
+            boolean u = UpdateManager.ok("pkg unlock -y \"$1\"", 30, m);
             job.write("    " + m + ": " + (u ? I18n.tr("server.um.x.unlocked") : I18n.tr("server.um.runGuidedUpdate.8")));
             if (!u) throw new IllegalStateException("I could not unlock " + m);
         }
@@ -713,7 +713,7 @@ final class SignedPlans {
         // trap as postfix, with the difference that here nobody would see it coming.
         for (String member : PackageFamilies.familyMembers(name)) {
             if (!UpdateManager.isValidName(member)) continue;
-            String deps = UpdateManager.sh("pkg rquery -U %dn " + member + " 2>/dev/null", 30);
+            String deps = UpdateManager.sh("pkg rquery -U %dn \"$1\" 2>/dev/null", 30, member);
             Matcher m = Pattern.compile("mysql([0-9]+)-client").matcher(deps);
             if (!m.find()) continue;
             String required = "mysql" + m.group(1) + "-client";

@@ -66,9 +66,9 @@ public final class BootEnvironments {
         JSONArray a = new JSONArray();
         int unreachable = 0, absent = 0;
         for (String[] t : TOOLS) {
-            String resolved = UpdateManager.sh("command -v " + t[0] + " 2>/dev/null", 15).trim();
+            String resolved = UpdateManager.sh("command -v \"$1\" 2>/dev/null", 15, t[0]).trim();
             String expected = t[1] + "/" + t[0];
-            boolean onDisk = UpdateManager.ok("test -x " + expected, 15);
+            boolean onDisk = UpdateManager.ok("test -x \"$1\"", 15, expected);
             String state;
             if (!resolved.isEmpty()) state = "reachable";
             else if (onDisk) { state = "NOT_IN_PATH"; unreachable++; }
@@ -219,9 +219,9 @@ public final class BootEnvironments {
                 return new JSONObject().put("success", false)
                         .put("error", I18n.tr("server.um.x.beNoDelete", java.util.Map.of("name", String.valueOf(name), "state", String.valueOf(found.getString("state")), "why", String.valueOf(found.getString("why")))));
 
-            String output = UpdateManager.sh("bectl destroy -F " + name + " 2>&1", 300).trim();
+            String output = UpdateManager.sh("bectl destroy -F \"$1\" 2>&1", 300, name).trim();
             // The proof is that it no longer appears in the list, not that the command exited with zero.
-            boolean via = !UpdateManager.ok("bectl list -H 2>/dev/null | cut -f1 | grep -qx '" + name + "'", 30);
+            boolean via = !exists(name);
             return new JSONObject().put("success", via).put("name", name)
                     .put("space", found.getString("space"))
                     .put("output", output)

@@ -167,7 +167,7 @@ final class UpdatesReport {
         // "-F" downloads the vulnerability database from the network, so only the real send
         // does it: the preview promises a read and must remain a read.
         long beforeAudit = System.currentTimeMillis() / 1000L;
-        String audit = UpdateManager.sh("pkg audit" + (updateDatabase ? " -F" : "") + " 2>&1", 180);
+        String audit = updateDatabase ? UpdateManager.sh("pkg audit -F 2>&1", 180) : UpdateManager.sh("pkg audit 2>&1", 180);
         r.put("audit", audit);
         r.put("vulnDbDays", UpdateManager.daysSince("/var/db/pkg/vuln.xml"));
         // "Downloaded just now" only if the file really changed now: before, it was said whenever a download was
@@ -234,7 +234,7 @@ final class UpdatesReport {
                 notUnderstood.put(line.trim());
                 continue;
             }
-            String inRepo = UpdateManager.sh("pkg rquery -U %v " + name + " 2>/dev/null", 30).trim();
+            String inRepo = UpdateManager.sh("pkg rquery -U %v \"$1\" 2>/dev/null", 30, name).trim();
             if (!inRepo.isEmpty() && !inRepo.equals(installed))
                 withRemedy.put(name + ": " + installed + " -> " + inRepo
                         + (lockedNow.contains(name) ? " " + I18n.tr("server.um.x.heldSuffixFix") : ""));
@@ -398,7 +398,7 @@ final class UpdatesReport {
     /** True if the file was modified at or after {@code epochSeconds}. */
     private static boolean modifiedSince(String path, long epochSeconds) {
         try {
-            String m = UpdateManager.sh("stat -f %m " + path + " 2>/dev/null", 15).trim();
+            String m = UpdateManager.sh("stat -f %m \"$1\" 2>/dev/null", 15, path).trim();
             return !m.isEmpty() && Long.parseLong(m) >= epochSeconds;
         } catch (Exception e) {
             return false;

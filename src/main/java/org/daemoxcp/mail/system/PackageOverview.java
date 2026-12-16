@@ -494,7 +494,7 @@ public final class PackageOverview {
         if (!UpdateManager.isValidName(name) || !PackagePlan.validVersion(version))
             return r.put("done", false).put("problems", 0)
                     .put("error", I18n.tr("server.um.x.auditNoVersion"));
-        return readAuditReport(UpdateManager.sh("pkg audit '" + name + "-" + version + "' 2>&1", 120), name, r);
+        return readAuditReport(UpdateManager.sh("pkg audit \"$1\"'-'\"$2\" 2>&1", 120, name, version), name, r);
     }
 
     /** Reading the report, separate from the command: pure function, tested with real outputs. */

@@ -146,7 +146,7 @@ public final class ConfigJobs {
             job.write("    " + (environment.containsKey("DB_PASS")
                     ? I18n.tr("server.um.x.dbPassFromPanel")
                     : I18n.tr("server.um.x.dbPassScript")));
-            int code = UpdateManager.runLogged(job, "sh " + script, 300, null, environment);
+            int code = UpdateManager.runLoggedWith(job, "sh \"$1\"", 300, null, environment, script.toString());
             if (code != 0) {
                 job.status = "error";
                 job.errorMessage = I18n.tr("server.um.runDovecotRegeneration.3");

@@ -220,8 +220,8 @@ public final class UpdateManager {
             // both for a stopped service and for a nonexistent one, and would mix up the two.
             for (String s : candidates) {
                 if (!isValidName(s)) continue;
-                if (!ok("test -f /usr/local/etc/rc.d/" + s + " -o -f /etc/rc.d/" + s, 10)) continue;
-                m.put(s, ok("service " + s + " status", 15));
+                if (!ok("test -f /usr/local/etc/rc.d/\"$1\" -o -f /etc/rc.d/\"$1\"", 10, s)) continue;
+                m.put(s, ok("service \"$1\" status", 15, s));
                 break;   // found the right name: the others are the same service
             }
         }
@@ -487,7 +487,24 @@ public final class UpdateManager {
 
     static int runLogged(Job job, String command, int timeoutSeconds,
                             StringBuilder capture, Map<String, String> environment) throws Exception {
-        ProcessBuilder pb = new ProcessBuilder("sh", "-c", command);
+        return runWords(job, command, List.of("sh", "-c", command), timeoutSeconds, capture, environment);
+    }
+
+    /**
+     * runLogged with values: the script is fixed text and reads them as "$1", "$2", "$@", never pasted into it
+     * (SHELL-VALUES.md). capture and environment may be null.
+     */
+    static int runLoggedWith(Job job, String script, int timeoutSeconds, StringBuilder capture,
+                             Map<String, String> environment, String... values) throws Exception {
+        List<String> words = new ArrayList<>(List.of("sh", "-c", script, "sh"));
+        words.addAll(java.util.Arrays.asList(values));
+        return runWords(job, script, words, timeoutSeconds, capture, environment);
+    }
+
+    /** The command given word by word; shown is the script, for the job's lines and for mustNotBeKilled. */
+    private static int runWords(Job job, String shown, List<String> words, int timeoutSeconds,
+                                StringBuilder capture, Map<String, String> environment) throws Exception {
+        ProcessBuilder pb = new ProcessBuilder(words);
         org.daemoxcp.mail.util.Shell.applyPath(pb);
         if (environment != null) pb.environment().putAll(environment);
         // Standard input is /dev/null, as in Shell: the default pipe of
@@ -501,7 +518,7 @@ public final class UpdateManager {
         // The timeout must be watched from OUTSIDE. Putting it only on the final waitFor would
         // be of no use: if the process hangs without closing standard output,
         // readLine waits forever and the waitFor is never reached.
-        boolean keepWaiting = mustNotBeKilled(command);
+        boolean keepWaiting = mustNotBeKilled(shown);
         java.util.concurrent.atomic.AtomicBoolean stopped = new java.util.concurrent.atomic.AtomicBoolean(false);
         Thread guard = localizedThread(() -> {
             try {
@@ -510,7 +527,7 @@ public final class UpdateManager {
                     waited += timeoutSeconds;
                     if (keepWaiting) {
                         job.write(I18n.tr("server.um.runLogged.pkgStillRunning", java.util.Map.of(
-                                "cmd", command.trim().split("\\s+")[0], "minutes", String.valueOf(Math.max(1, waited / 60)))));
+                                "cmd", shown.trim().split("\\s+")[0], "minutes", String.valueOf(Math.max(1, waited / 60)))));
                         continue;
                     }
                     stopped.set(true);
@@ -878,7 +895,7 @@ public final class UpdateManager {
     /** For how many days a file has not been touched. -1 if it does not exist or cannot be read. */
     static long daysSince(String path) {
         try {
-            String m = sh("stat -f %m " + path + " 2>/dev/null", 15).trim();
+            String m = sh("stat -f %m \"$1\" 2>/dev/null", 15, path).trim();
             if (m.isEmpty()) return -1;
             long epoch = Long.parseLong(m);
             return (System.currentTimeMillis() / 1000L - epoch) / 86400L;
