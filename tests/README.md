@@ -2822,8 +2822,10 @@ log the test writes: every jail, those with a hyphen in their name too (until 16
 `\w+`, and on the production server nearly every ban was in postfix-auth or the panel's jails); bans from the whole
 log, not its last 500 lines (where a line for each failure found pushes them out: 6 of 1,161 on the production
 server); newest first, as many as asked; "Restore Ban", "already banned" and an address followed by anything else
-left out; after newsyslog rotated the log, its newest copy (`.0`, left uncompressed) too, when the log holds fewer than
-asked, never the older compressed copies. Anywhere with grep; on the VM with the others.
+left out; after newsyslog rotated the log, its copies too when the log holds fewer than asked: `.0` as it is, then the
+older ones compressed (bzip2, gzip, xz, zstd) in turn, until there are enough or a copy is missing or a link (until
+16/12/2026 only `.0`: 12 bans of 20 on the VM's page after a rotation), all through zgrep. On FreeBSD, on
+the VM with the others.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banRecentBansTest
 
