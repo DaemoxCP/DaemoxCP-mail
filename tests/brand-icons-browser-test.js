@@ -14,6 +14,7 @@
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
 const crypto = require('crypto');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 
@@ -26,6 +27,24 @@ function check(what, ok) { console.log((ok ? '  OK     ' : '  FAILED ') + what);
 
 function remote(command) {
     return execFileSync('ssh', [...SSH, REMOTE, command], { encoding: 'utf8', maxBuffer: 1 << 24 });
+}
+
+/**
+ * A GET to the panel through the tunnel on 127.0.0.1, with the panel's name for TLS and Host, and the path sent as it
+ * is written (a browser, or Playwright's request, would resolve "..": and Node does not know the test name).
+ */
+function get(pathAsIs) {
+    return new Promise((resolve, reject) => {
+        const req = https.request({ host: '127.0.0.1', port: PORT, servername: HOST, path: pathAsIs, method: 'GET',
+            headers: { Host: HOST + ':' + PORT }, rejectUnauthorized: false, timeout: 20000 }, res => {
+            const chunks = [];
+            res.on('data', c => chunks.push(c));
+            res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+        });
+        req.on('timeout', () => req.destroy(new Error('no answer in 20 s: ' + pathAsIs)));
+        req.on('error', reject);
+        req.end();
+    });
 }
 
 /** The SHA-256 of a file inside the jar that runs on the test machine. */
@@ -64,23 +83,22 @@ function jarSha(entry) {
 
         console.log('\n== 2. The files as the panel serves them ==');
         for (const [file, type] of [['favicon.svg', 'image/svg+xml'], ['mark.svg', 'image/svg+xml'], ['apple-touch-icon.png', 'image/png']]) {
-            const r = await context.request.get(BASE + '/vendor/' + file);
-            const body = await r.body();
-            const sha = crypto.createHash('sha256').update(body).digest('hex');
-            const headers = r.headers();
-            check(file + ': ' + r.status() + ', ' + headers['content-type'] + ', nosniff',
-                r.status() === 200 && headers['content-type'] === type && headers['x-content-type-options'] === 'nosniff');
+            const r = await get('/vendor/' + file);
+            const sha = crypto.createHash('sha256').update(r.body).digest('hex');
+            const headers = r.headers;
+            check(file + ': ' + r.status + ', ' + headers['content-type'] + ', nosniff',
+                r.status === 200 && headers['content-type'] === type && headers['x-content-type-options'] === 'nosniff');
             check(file + ': the file in the running jar, byte for byte', sha === jarSha('vendor/' + file));
         }
-        const png = await (await context.request.get(BASE + '/vendor/apple-touch-icon.png')).body();
+        const png = (await get('/vendor/apple-touch-icon.png')).body;
         check('the home screen icon is 180 x 180 (' + png.readUInt32BE(16) + ' x ' + png.readUInt32BE(20) + ')',
             png.readUInt32BE(16) === 180 && png.readUInt32BE(20) === 180);
 
         console.log('\n== 3. Names that are not a vendor file ==');
         for (const name of ['/vendor/../vendor/mark.svg', '/vendor/sub/mark.svg', '/vendor/nothing.png', '/vendor/%2e%2e%2fbuild-info.properties']) {
-            const r = await context.request.get(BASE + name, { maxRedirects: 0 });
-            const text = (await r.body()).toString('utf8');
-            check(name + ': not a file (' + r.status() + ')', r.status() === 404 || (r.status() === 200 && !text.includes('<svg') && !text.includes('version=')));
+            const r = await get(name);
+            const text = r.body.toString('utf8');
+            check(name + ': not a file (' + r.status + ')', r.status === 404 || (r.status === 200 && !text.includes('<svg') && !text.includes('version=')));
         }
     } finally {
         await browser.close();
