@@ -2808,7 +2808,8 @@ in one write, or without a pause, it reads whole: it is the stream). On the prod
 blind that way on 18/11/2026 and missed some 115,000 failed requests in four weeks. The test checks the panel's
 backend file and the change of its jail in jail.local (texts, then files in a folder of its own: written, not
 again, an older one rewritten, one without the panel's first line left alone, permissions kept); the configuration
-fail2ban would load and the running jails (the last "uses" line of each in fail2ban's log), every one on polling;
+fail2ban would load and the running jails (the last "uses" line of each in fail2ban's log or its copies, a jail
+restarted when every copy has lost it), every one on polling;
 and a stream of 3,000 lines on a jail of its own, added to the running fail2ban with the backend the configuration
 gives the panel's jail, watching a file of its own, then one line, then three: all counted. Against the
 configuration before the change it is red (272 of 3,000); six faults planted in the setup, each deployed from the
@@ -2821,9 +2822,25 @@ log the test writes: every jail, those with a hyphen in their name too (until 16
 `\w+`, and on the production server nearly every ban was in postfix-auth or the panel's jails); bans from the whole
 log, not its last 500 lines (where a line for each failure found pushes them out: 6 of 1,161 on the production
 server); newest first, as many as asked; "Restore Ban", "already banned" and an address followed by anything else
-left out. Anywhere with grep; on the VM with the others.
+left out; after newsyslog rotated the log, its newest copy (`.0`, left uncompressed) too, when the log holds fewer than
+asked, never the older compressed copies. Anywhere with grep; on the VM with the others.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banRecentBansTest
+
+**Fail2banLogTest** — fail2ban's own log rotated (`Fail2banLog`): on FreeBSD nothing rotated `/var/log/fail2ban.log`
+(15.7 MB and 125,000 lines on the production server, never rotated since May). In a folder of the test's own: with
+fail2ban installed the panel's newsyslog file is written, root's 644, newsyslog reads it (7 kept, bzip2, no error)
+and forced would signal fail2ban's pid file with SIGUSR1; the second time nothing; the pid file is the one fail2ban's
+configuration names, in fail2ban's order (fail2ban.conf, fail2ban.d/*.conf, fail2ban.local, fail2ban.d/*.local), only
+from `[Definition]`, a value that is no plain absolute path not taken; another newsyslog file rotating the log (the
+system's, or a `.conf` of a folder it includes, not a `.sample`, a hidden file or a comment) removes the panel's;
+fail2ban not installed removes it. On the server: the panel's file there, and newsyslog reads the whole system's
+configuration with one line for the log; the sign-in log's line has N and B. Then a rotation for real, forced with
+the panel's file alone: fail2ban writes in the new log ("rollover performed"), root's 600; the newest copy is the old
+log, not compressed, and gets no more lines; fail2ban answers; the page's latest bans are the same as before. Root on
+the VM, fail2ban running, the panel started with this jar.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banLogTest   (VM, as root)
 
 **AddressCheckTest** — the panel's one check of an address written as numbers (`InputValidator.isValidIp`, `isIpv4`,
 `isIpv6`). Until 16/12/2026 an IPv6 was any string of hex digits and colons: `:::::`, `abc:def`, `cafe` passed, and a
