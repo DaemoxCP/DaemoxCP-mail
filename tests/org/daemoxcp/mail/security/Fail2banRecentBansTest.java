@@ -13,7 +13,9 @@ import java.util.List;
  * <li>from the whole log, not its last 500 lines: there a line for each failure found pushes the bans out of them
  *     (6 of 1,161 on the production server);</li>
  * <li>newest first, as many as asked; "Restore Ban" (a ban put back at fail2ban's start), "already banned" and a
- *     line whose address is followed by anything else left out.</li>
+ *     line whose address is followed by anything else left out;</li>
+ * <li>after newsyslog rotated the log (Fail2banLog), its newest copy (.0) too, when the log holds fewer than asked;
+ *     never the older, compressed copies.</li>
  * </ul>
  * Anywhere with grep (it reads a file it writes); on the VM with the others:
  *   java -cp "tests:&lt;dir&gt;/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banRecentBansTest
@@ -64,6 +66,25 @@ public class Fail2banRecentBansTest {
             check("no log: none", m.bans.recentBansIn(dir.resolve("none.log"), 20).isEmpty());
             Files.writeString(log, line("10:00:01", "INFO    [dovecot] Found 203.0.113.1 - 2026-12-16 10:00:01"));
             check("a log without bans: none", m.bans.recentBansIn(log, 20).isEmpty());
+
+            // Right after newsyslog rotated the log (Fail2banLog): the newest copy, .0, is left as it is and read too
+            Files.writeString(log, line("11:00:02", "NOTICE  [dovecot] Ban 203.0.113.12"));
+            Files.writeString(dir.resolve("fail2ban.log.0"), line("10:59:01", "NOTICE  [dovecot] Ban 203.0.113.21")
+                    + line("10:59:02", "NOTICE  [dovecot] Ban 203.0.113.22")
+                    + line("10:59:03", "NOTICE  [dovecot] Ban 203.0.113.23"));
+            Files.writeString(dir.resolve("fail2ban.log.1"), line("10:58:01", "NOTICE  [dovecot] Ban 203.0.113.31"));
+            String rotated = String.join(" ", m.bans.recentBans(log, 20).stream().map(e -> e.ip()).toList());
+            check("after a rotation: the log's ban, then the newest copy's, newest first; not the older copies ("
+                    + rotated + ")",
+                    rotated.equals("203.0.113.12 203.0.113.23 203.0.113.22 203.0.113.21"));
+            check("  as many as asked: the log's first, the rest from the copy",
+                    String.join(" ", m.bans.recentBans(log, 3).stream().map(e -> e.ip()).toList())
+                            .equals("203.0.113.12 203.0.113.23 203.0.113.22"));
+            check("  the log holds as many: the copy not read",
+                    String.join(" ", m.bans.recentBans(log, 1).stream().map(e -> e.ip()).toList())
+                            .equals("203.0.113.12"));
+            Files.delete(dir.resolve("fail2ban.log.0"));
+            check("  no copy: the log's alone", m.bans.recentBans(log, 20).size() == 1);
         } finally {
             org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(30), "rm", "-rf", dir.toString());
         }
