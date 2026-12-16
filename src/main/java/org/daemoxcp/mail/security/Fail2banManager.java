@@ -1019,18 +1019,63 @@ public class Fail2banManager {
     }
 
     /**
-     * Reloads the pf table from the file (e.g. after a panel restart).
-     * Equivalent to: pfctl -t permaban -T replace -f <file>
+     * Reloads the pf table from the file (e.g. after a panel restart): its lines that are not addresses made
+     * comments first ({@link #permanentBanFileRepair}), then pfctl -t permaban -T replace -f the file.
      */
     public boolean reloadPermanentBanFromFile() {
         try {
             ensurePermanentBanFile();
+            permanentBanFileRepair(Paths.get(PERMABAN_FILE));
             // Shell.run: exitValue() after a wait of 10 seconds that ran out threw, and the pfctl kept running
             return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10),
                     "/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "replace", "-f", PERMABAN_FILE).success();
         } catch (Exception e) {
+            LOGGER.warning("The permanent ban could not be loaded into pf: " + e.getMessage());
             return false;
         }
+    }
+
+    /** The start of a line of the permanent ban's file the panel made a comment, before the line's own text. */
+    static final String NOT_AN_ADDRESS = "# not an address, left out by the panel: ";
+
+    /**
+     * The permanent ban's file with each line that is not an address made a comment, its text kept after
+     * {@link #NOT_AN_ADDRESS}; says how many lines it changed, and which, in the panel's log.
+     *
+     * <p>pf reads this file itself: pf.conf loads it into its table ("table &lt;permaban&gt; persist file"), at the
+     * machine's start and at every load of the rules. Measured on 16/12/2026: with one line pfctl cannot read
+     * ("abc:def", "999.999.999.999") it refuses the file, and with it the WHOLE pf.conf ("contains bad data"), so no
+     * rule of the panel is loaded; {@code pfctl -T replace -f} loads nothing; and a word on a line pfctl looks up in
+     * DNS, and would block whatever the name points to. A comment it skips. The panel's own check let "abc:def"
+     * into the list until 16/12/2026; a hand can write anything. Written beside and renamed, with the file's
+     * permissions.
+     */
+    static int permanentBanFileRepair(Path list) throws java.io.IOException {
+        if (!Files.isRegularFile(list, LinkOption.NOFOLLOW_LINKS)) return 0;
+        java.util.List<String> lines = Files.readAllLines(list, java.nio.charset.StandardCharsets.ISO_8859_1);
+        java.util.List<Integer> changed = new java.util.ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            String t = lines.get(i).trim();
+            if (t.isEmpty() || t.startsWith("#") || InputValidator.isValidIp(t)) continue;
+            // Only printable ASCII is kept of it, and at most 100 characters: the line stays one line of comment
+            String kept = t.replaceAll("[^\\x20-\\x7E]", "?");
+            lines.set(i, NOT_AN_ADDRESS + (kept.length() > 100 ? kept.substring(0, 100) : kept));
+            changed.add(i + 1);
+        }
+        if (changed.isEmpty()) return 0;
+        Path tmp = Files.createTempFile(list.toAbsolutePath().getParent(), ".permaban-", ".tmp");
+        try {
+            Files.writeString(tmp, String.join("\n", lines) + "\n", java.nio.charset.StandardCharsets.ISO_8859_1);
+            try {
+                Files.setPosixFilePermissions(tmp, Files.getPosixFilePermissions(list, LinkOption.NOFOLLOW_LINKS));
+            } catch (Exception ignored) {}
+            Files.move(tmp, list, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+        LOGGER.warning(list + ": " + changed.size() + " line(s) not an address made comments, so that pf loads the"
+                + " file and pf.conf: line(s) " + changed);
+        return changed.size();
     }
 
     private void ensurePermanentBanFile() throws java.io.IOException {
@@ -1057,11 +1102,19 @@ public class Fail2banManager {
         ensurePermanentBanFile();
         StringBuilder content = new StringBuilder(PERMABAN_HEADER);
         for (String ip : ips) content.append(ip).append("\n");
-        Files.writeString(Paths.get(PERMABAN_FILE), content.toString(), java.nio.charset.StandardCharsets.UTF_8);
+        // Written beside and renamed: until 16/12/2026 the list was emptied and written again in place, and a stop
+        // in between left it empty or cut, every permanent ban lost at the next start.
+        Path file = Paths.get(PERMABAN_FILE);
+        Path tmp = Files.createTempFile(file.getParent(), ".permaban-", ".tmp");
         try {
-            Files.setPosixFilePermissions(Paths.get(PERMABAN_FILE),
-                java.nio.file.attribute.PosixFilePermissions.fromString("rw-r-----"));
-        } catch (Exception ignored) {}
+            Files.writeString(tmp, content.toString(), java.nio.charset.StandardCharsets.UTF_8);
+            try {
+                Files.setPosixFilePermissions(tmp, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r-----"));
+            } catch (Exception ignored) {}
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
     }
 
     public static class IpInfo {

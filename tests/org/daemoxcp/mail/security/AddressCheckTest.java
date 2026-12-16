@@ -16,9 +16,14 @@ import java.net.InetAddress;
  * <li>every address it accepts is one for the JDK too (InetAddress.ofLiteral, which never queries DNS), with the
  *     family it says (an IPv4-mapped IPv6 the JDK makes IPv4);</li>
  * <li>Fail2banManager, the public IPv6 test of the DNS records and the subnet of the sign-in codes' limits answer the
- *     same.</li>
+ *     same;</li>
+ * <li>the permanent ban's file, which pf.conf loads itself: its lines that are not addresses become comments with
+ *     their text kept, the rest and the permissions as they were, and once only; and pf takes the file and a
+ *     ruleset that loads it, which it refused before (pfctl -n, which loads nothing: root on FreeBSD);</li>
+ * <li>after the panel's start, the server's own list: every line an address or a comment, and pf takes the
+ *     server's pf.conf (pfctl -n). Its start makes a bad line a comment before it loads the rules.</li>
  * </ul>
- * Anywhere (nothing is resolved, nothing written); on the VM with the others:
+ * Anywhere but the last check (nothing is resolved; files only in a folder of its own); on the VM with the others:
  *   java -cp "tests:&lt;dir&gt;/daemoxcp-mail.jar" org.daemoxcp.mail.security.AddressCheckTest
  */
 public class AddressCheckTest {
@@ -40,7 +45,7 @@ public class AddressCheckTest {
             "1:2:3:4:5:6:7:8::", "12345::1", "g::1", "fe80::1%em0", "[::1]", "::1/128", "::ffff:01.2.3.4",
             "1.2.3.4::", "::1.2.3.4:5", "1:2:3:4:5:6:7:192.0.2.1", "localhost", "example.org", "1.2.3.4;id"};
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         System.out.println("\n== 1. Addresses");
         for (String a : V4) {
             check("IPv4 " + a, InputValidator.isValidIp(a) && InputValidator.isIpv4(a) && !InputValidator.isIpv6(a)
@@ -71,8 +76,72 @@ public class AddressCheckTest {
                         && LoginCodes.subnet("2001:db8:1:2:3:4:5:6").equals("v6:32.1.13.184.0.1.0.2."));
         check("  a word is not an address, and is never looked up: \"?:deadbeef\"", LoginCodes.subnet("deadbeef").equals("?:deadbeef"));
 
+        permanentBanFile();
+        serversList();
         System.out.println("\n" + (failed == 0 ? "ALL OK" : failed + " CHECKS FAILED"));
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    static void permanentBanFile() throws Exception {
+        System.out.println("\n== 4. The permanent ban's file");
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("permaban-");
+        try {
+            java.nio.file.Path list = dir.resolve("permaban.list");
+            String head = Fail2banManager.PERMABAN_HEADER + "# a note\n\n";
+            String before = head + "192.0.2.1\nabc:def\n2001:db8::5\n999.999.999.999\n  cafe  \nbad\tline\u00e9\n203.0.113.9\n";
+            java.nio.file.Files.writeString(list, before, java.nio.charset.StandardCharsets.ISO_8859_1);
+            java.nio.file.Files.setPosixFilePermissions(list, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r-----"));
+            boolean pfBefore = pfLoads(dir, list);
+            int changed = Fail2banManager.permanentBanFileRepair(list);
+            String after = java.nio.file.Files.readString(list, java.nio.charset.StandardCharsets.ISO_8859_1);
+            String n = Fail2banManager.NOT_AN_ADDRESS;
+            check("the four lines that are not addresses made comments (" + changed + ")", changed == 4 && after.equals(head
+                    + "192.0.2.1\n" + n + "abc:def\n2001:db8::5\n" + n + "999.999.999.999\n" + n + "cafe\n" + n + "bad?line?\n203.0.113.9\n"));
+            check("  its permissions kept, no file left beside", java.nio.file.attribute.PosixFilePermissions.toString(
+                    java.nio.file.Files.getPosixFilePermissions(list)).equals("rw-r-----") && dir.toFile().list().length == 1);
+            check("  once: nothing more to change the second time", Fail2banManager.permanentBanFileRepair(list) == 0
+                    && java.nio.file.Files.readString(list, java.nio.charset.StandardCharsets.ISO_8859_1).equals(after));
+            check("  no file: nothing", Fail2banManager.permanentBanFileRepair(dir.resolve("none")) == 0);
+            if (!"root".equals(System.getProperty("user.name")) || !System.getProperty("os.name").contains("FreeBSD")) {
+                System.out.println("  (pfctl -n: as root on FreeBSD)");
+                return;
+            }
+            check("pf refused the file before, and a ruleset that loads it", !pfBefore);
+            check("  and takes both now", pfLoads(dir, list));
+        } finally {
+            org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(30), "rm", "-rf", dir.toString());
+        }
+    }
+
+    static void serversList() throws Exception {
+        if (!"root".equals(System.getProperty("user.name")) || !System.getProperty("os.name").contains("FreeBSD")) return;
+        System.out.println("\n== 5. After the panel's start: the server's list and pf.conf");
+        java.nio.file.Path list = java.nio.file.Path.of(Fail2banManager.PERMABAN_FILE);
+        if (!java.nio.file.Files.exists(list)) {
+            check("the server's permanent ban list exists", false);
+            return;
+        }
+        int bad = 0;
+        for (String l : java.nio.file.Files.readAllLines(list, java.nio.charset.StandardCharsets.ISO_8859_1)) {
+            String t = l.trim();
+            if (!t.isEmpty() && !t.startsWith("#") && !InputValidator.isValidIp(t)) bad++;
+        }
+        check("every line of " + list + " an address or a comment (" + bad + " not)", bad == 0);
+        check("  pf takes the server's pf.conf (pfctl -n)", org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(30),
+                "/sbin/pfctl", "-nf", "/etc/pf.conf").success());
+    }
+
+    /** pf takes the file as a table, and a ruleset that loads it (pfctl -n: parsed, nothing loaded). */
+    static boolean pfLoads(java.nio.file.Path dir, java.nio.file.Path list) throws Exception {
+        if (!"root".equals(System.getProperty("user.name"))) return false;
+        java.nio.file.Path conf = dir.resolve("pf-probe.conf");
+        java.nio.file.Files.writeString(conf, "table <probe_permaban> persist file \"" + list + "\"\n"
+                + "block in quick from <probe_permaban>\npass all\n");
+        try {
+            return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(30), "/sbin/pfctl", "-nf", conf.toString()).success();
+        } finally {
+            java.nio.file.Files.deleteIfExists(conf);
+        }
     }
 
     /** The address's length in bytes for the JDK (ofLiteral never queries DNS), or 0 if it is none. */
