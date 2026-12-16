@@ -1,6 +1,11 @@
 <div align="center">
 
-# 😈 DaemoxCP Mail
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/daemoxcp-mail-logo-dark.svg">
+    <img src="docs/images/daemoxcp-mail-logo-light.svg" alt="DaemoxCP Mail" width="360">
+  </picture>
+</h1>
 
 **A complete, native mail server and its control panel — for FreeBSD.**
 

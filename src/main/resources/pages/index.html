@@ -6,6 +6,7 @@
     <title>{{t:login.title}} - {{t:brand.name}}</title>
 {{part:page-assets-actions}}<script src="/i18n/{{lang}}.js?v={{i18nVersion}}"></script>
 <link rel="icon" type="image/svg+xml" href="/vendor/favicon.svg">
+<link rel="apple-touch-icon" href="/vendor/apple-touch-icon.png">
 <link href="/vendor/bootstrap.min.css" rel="stylesheet">
 <link href="/fa/css/all.min.css" rel="stylesheet">
 <style>
@@ -33,7 +34,6 @@
     .footer { flex-shrink: 0; }
     .login-container { max-width: 450px; margin: 50px auto; padding: 30px; background-color: var(--bg-card); border-radius: 10px; box-shadow: 0 0 20px var(--shadow-color); }
     .login-logo { text-align: center; margin-bottom: 30px; }
-    .login-logo i { font-size: 64px; color: #e94560; }
     .char-hint { font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px; }
     .char-hint code { background-color: var(--bg-input); padding: 1px 4px; border-radius: 3px; font-size: 0.7rem; }
     .validation-error { color: #dc3545; font-size: 0.8rem; margin-top: 4px; display: none; }
@@ -151,7 +151,7 @@
     <main class="content">
         <div class="container">
             <div class="login-container">
-                <div class="login-logo"><i class="fas fa-envelope" aria-hidden="true"></i></div>
+                <div class="login-logo"><img src="/vendor/mark.svg" alt="" class="brand-mark" width="72" height="72"></div>
                 <h1 class="h2 text-center mb-4">{{t:brand.name}}</h1>
                 <div class="alert alert-success d-none" id="successAlert" role="status" aria-live="polite">{{t:login.success}}</div>
                 <div class="alert alert-danger d-none" id="errorAlert" role="alert">
