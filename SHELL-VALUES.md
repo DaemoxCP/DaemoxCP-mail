@@ -61,7 +61,7 @@ The numbers are `ShellValuesTest`'s count on 16/12/2026.
 |---|---|---|---|
 | 1 | `Shell.runShellWith`, `ShellValuesTest`, `CompatibilityChecks` | 38 | done (#358) |
 | 2 | `PythonTransition`, `RoundcubeDiagnostics` | 48 | done |
-| 3 | `Mysql84Move`, `RoundcubeUpdate` | 43 | |
+| 3 | `Mysql84Move`, `RoundcubeUpdate` | 43 | done |
 | 4 | `PanelUsage`, `PackageRemoval`, `Dovecot24Move` | 55 | |
 | 5 | `LockRecovery`, `GuidedUpdate`, `JavaUpdate`, `PackageMaintenance` | 54 | |
 | 6 | `ServerReboot`, `SystemChecks`, `FreebsdRelease`, `PanelBootStart`, `PackagePlan` | 46 | |
