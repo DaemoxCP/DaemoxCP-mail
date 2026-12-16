@@ -2143,8 +2143,11 @@ public class JavaSplit {
         return null;
     }
 
+    // Every modifier word of the language: with only some of them, a field left "volatile" alone after its "private"
+    // was taken away (stage 4l, SSLMailServer.mode) had no modifiers to leave out, and the check saw a change
     static int firstWord(String mods) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\b(public|protected|private|static|final|synchronized|abstract)\\b").matcher(mods);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<![\\w-])(public|protected|private|static|final"
+                + "|synchronized|abstract|volatile|transient|native|strictfp|default|sealed|non-sealed)(?![\\w-])").matcher(mods);
         return m.find() ? m.start() : mods.length();
     }
 
