@@ -105,10 +105,10 @@ public final class Fail2banJailSettings {
                 action.message = I18n.tr("server.f2bm.badJail");
                 return action;
             }
-            // 1. Runtime: apply right away via fail2ban-client (ints are safe)
-            manager.executeCommand(Fail2banManager.FAIL2BAN_CLIENT + " set " + jailName + " maxretry " + maxRetry);
-            manager.executeCommand(Fail2banManager.FAIL2BAN_CLIENT + " set " + jailName + " findtime " + findTime);
-            manager.executeCommand(Fail2banManager.FAIL2BAN_CLIENT + " set " + jailName + " bantime " + banTime);
+            // 1. Runtime: apply right away via fail2ban-client
+            manager.client("set", jailName, "maxretry", String.valueOf(maxRetry));
+            manager.client("set", jailName, "findtime", String.valueOf(findTime));
+            manager.client("set", jailName, "bantime", String.valueOf(banTime));
 
             // 2. Persistence: also update jail.local so the values survive
             //    a restart of fail2ban
@@ -311,7 +311,7 @@ public final class Fail2banJailSettings {
         java.util.List<String> ips = new java.util.ArrayList<>();
         if (!manager.isValidJailName(jailName)) return ips;
         try {
-            String out = manager.executeCommand(Fail2banManager.FAIL2BAN_CLIENT + " get " + jailName + " ignoreip");
+            String out = manager.client("get", jailName, "ignoreip");
             if (out == null) return ips;
             // The output typically has one line per IP, possibly prefixed with "|-" or "`-"
             for (String line : out.split("\\r?\\n")) {
@@ -348,7 +348,7 @@ public final class Fail2banJailSettings {
         }
         try {
             // 1. Runtime
-            manager.executeCommand(Fail2banManager.FAIL2BAN_CLIENT + " set " + jailName + " addignoreip " + ip);
+            manager.client("set", jailName, "addignoreip", ip);
             // 2. Persistence: append to ignoreip in the [jailName] section of jail.local
             persistIgnoreIpAdd(jailName, ip);
             r.success = true;
@@ -379,7 +379,7 @@ public final class Fail2banJailSettings {
             return r;
         }
         try {
-            manager.executeCommand(Fail2banManager.FAIL2BAN_CLIENT + " set " + jailName + " delignoreip " + ip);
+            manager.client("set", jailName, "delignoreip", ip);
             persistIgnoreIpRemove(jailName, ip);
             r.success = true;
             r.message = I18n.tr("server.f2bm.ignoreRemoved", java.util.Map.of("ip", String.valueOf(ip), "j", String.valueOf(jailName)));

@@ -33,7 +33,8 @@ public final class Fail2banIpLookup {
             }
 
             // 1. Whois -- provides REGISTRATION data (organization, netRange, country of registration)
-            String output = manager.executeCommand("whois " + ip + " 2>/dev/null | head -50");
+            // whois with the address as a word of its own (no shell), its first 50 lines
+            String output = String.join("\n", manager.command("whois", ip).lines().limit(50).toList());
             String whoisCountry = null;
 
             if (!output.isEmpty()) {

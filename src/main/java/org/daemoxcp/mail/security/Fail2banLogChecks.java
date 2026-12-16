@@ -136,7 +136,7 @@ public final class Fail2banLogChecks {
         java.util.List<String> out = new ArrayList<>();
         try {
             java.util.regex.Matcher m =
-                Pattern.compile("Jail list:\\s*(.+)").matcher(manager.executeCommand(Fail2banManager.FAIL2BAN_CLIENT + " status"));
+                Pattern.compile("Jail list:\\s*(.+)").matcher(manager.client("status"));
             if (m.find())
                 for (String n : m.group(1).split(","))
                     if (!n.trim().isEmpty()) out.add(n.trim());
@@ -204,7 +204,7 @@ public final class Fail2banLogChecks {
 
     private String firstFailregex(String jail) {
         try {
-            String out = manager.executeCommand(Fail2banManager.FAIL2BAN_CLIENT + " get " + jail + " failregex");
+            String out = manager.client("get", jail, "failregex");
             java.util.regex.Matcher m = Pattern.compile("'(.+?)'", Pattern.DOTALL).matcher(out);
             return m.find() ? m.group(1) : null;
         } catch (Exception e) { return null; }

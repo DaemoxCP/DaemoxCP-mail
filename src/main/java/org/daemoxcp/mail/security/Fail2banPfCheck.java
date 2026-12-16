@@ -149,7 +149,7 @@ public final class Fail2banPfCheck {
         java.util.List<String> out = new ArrayList<>();
         try {
             java.util.regex.Matcher m = Pattern.compile("Banned IP list:\\s*(.*)")
-                .matcher(manager.executeCommand(Fail2banManager.FAIL2BAN_CLIENT + " status " + jail));
+                .matcher(manager.client("status", jail));
             if (m.find())
                 for (String ip : m.group(1).trim().split("\\s+"))
                     if (!ip.trim().isEmpty()) out.add(Fail2banManager.normalizeAddress(ip));
@@ -166,7 +166,7 @@ public final class Fail2banPfCheck {
      */
     private void banCommandsOf(String jail, Fail2banManager.JailPf j) {
         try {
-            String actions = manager.executeCommand(Fail2banManager.FAIL2BAN_CLIENT + " get " + jail + " actions");
+            String actions = manager.client("get", jail, "actions");
             // The raw output is kept. When nothing can be derived from it, "I could not" is
             // a dead end: whoever reads the card cannot take a step forward, and whoever
             // writes it ends up guessing. Showing what fail2ban answered turns a
@@ -187,7 +187,7 @@ public final class Fail2banPfCheck {
                 if (a.isEmpty()) continue;
                 if (!manager.isValidJailName(a)) { j.discardedActions.add(a); continue; }
                 j.seenActions.add(a);
-                String cmd = manager.executeCommand(Fail2banManager.FAIL2BAN_CLIENT + " get " + jail + " action " + a + " actionban");
+                String cmd = manager.client("get", jail, "action", a, "actionban");
                 if (cmd == null) continue;
                 cmd = cmd.trim();
                 if (cmd.isEmpty()) continue;
