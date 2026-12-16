@@ -1,0 +1,18 @@
+# CLASS-SPLIT.md stage 4m: Fail2banManager's bans and permanent bans out, with tools/JavaSplit.java in mode owner. The
+# manager keeps its paths and constants, the overview (installed, running, status of a jail), the start, stop and
+# reload of the service, the checks of a value, the commands (command, client) and the result types the pages read.
+# Run: java tools/JavaSplit.java split <jar without org/daemoxcp> <this file>
+class   org.daemoxcp.mail.security.Fail2banManager
+mode    owner
+owner   manager
+stage   4m
+
+group   org.daemoxcp.mail.security.Fail2banBans getAllBannedIps getRecentBans recentBansIn banIp unbanIp unbanIpFromAll parseDateTime
+field   bans
+doc     The bans of the jails: the addresses each jail holds now, the latest bans and unbans read from fail2ban's log,
+doc     and an address banned or unbanned by hand, in one jail or in all of them.
+
+group   org.daemoxcp.mail.security.Fail2banPermanentBans addPermanentBan removePermanentBan listPermanentBans listPermanentBanRuntime reloadPermanentBanFromFile permanentBanReload permanentBanFileRepair ensurePermanentBanFile readPermanentBanFile writePermabanFile
+field   permanent
+doc     The permanent ban: the list of addresses kept in a file that pf.conf loads into its table, changed from the
+doc     page, written beside and renamed, its lines that are not addresses made comments so that pf always loads it.

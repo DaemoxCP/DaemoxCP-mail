@@ -26,23 +26,21 @@ import java.util.regex.*;
  * - /usr/local/etc/fail2ban/
  * - /var/log/fail2ban.log
  *
- * <p>It keeps the status, the bans, start and stop, the permanent ban and what more than one part uses. The rest is in
- * its parts (CLASS-SPLIT.md, stage 4b), each made with it and reached through its field: {@link Fail2banJailSetup}
- * (the mail jails written on the server), {@link Fail2banJailSettings} (a jail's settings and the addresses never
- * banned), {@link Fail2banIpLookup} (what the panel knows about one address), {@link Fail2banLogChecks} (the filters
- * and the watched logs), {@link Fail2banPfCheck} (the bans compared with pf) and {@link Fail2banLiveState} (a jail's
- * state as fail2ban reports it).
+ * <p>It keeps the status, start and stop, the commands, the checks of a value and what more than one part uses. The
+ * rest is in its parts (CLASS-SPLIT.md, stages 4b and 4m), each made with it and reached through its field:
+ * {@link Fail2banBans} (the bans of the jails, the latest ones, a ban or unban by hand), {@link Fail2banPermanentBans}
+ * (the permanent ban's list, which pf.conf loads), {@link Fail2banJailSetup} (the mail jails written on the server),
+ * {@link Fail2banJailSettings} (a jail's settings and the addresses never banned), {@link Fail2banIpLookup} (what the
+ * panel knows about one address), {@link Fail2banLogChecks} (the filters and the watched logs), {@link Fail2banPfCheck}
+ * (the bans compared with pf) and {@link Fail2banLiveState} (a jail's state as fail2ban reports it).
  */
 public class Fail2banManager {
-
-    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(Fail2banManager.class.getName());
 
     // Paths
     static final String FAIL2BAN_DIR = "/usr/local/etc/fail2ban";
     static final String JAIL_LOCAL = FAIL2BAN_DIR + "/jail.local";
     static final String JAIL_D = FAIL2BAN_DIR + "/jail.d";
     private static final String ACTION_D = FAIL2BAN_DIR + "/action.d";
-    private static final String FAIL2BAN_LOG = "/var/log/fail2ban.log";
 
     // Commands
     static final String FAIL2BAN_CLIENT = "/usr/local/bin/fail2ban-client";
@@ -55,6 +53,11 @@ public class Fail2banManager {
         "roundcube-auth",
         "rspamd"
     };
+
+    // The groups split out of this class (CLASS-SPLIT.md, stage 4m), each made with it
+    public final Fail2banBans bans = new Fail2banBans(this);
+    public final Fail2banPermanentBans permanent = new Fail2banPermanentBans(this);
+
     // The groups split out of this class (CLASS-SPLIT.md, stage 4b), each made with it
     public final Fail2banJailSetup setup = new Fail2banJailSetup(this);
     public final Fail2banJailSettings settings = new Fail2banJailSettings(this);
@@ -62,7 +65,6 @@ public class Fail2banManager {
     public final Fail2banLogChecks logChecks = new Fail2banLogChecks(this);
     public final Fail2banPfCheck pfCheck = new Fail2banPfCheck(this);
     public final Fail2banLiveState liveState = new Fail2banLiveState(this);
-
 
     /**
      * Check if Fail2ban is installed
@@ -119,7 +121,7 @@ public class Fail2banManager {
             }
 
             // Get recent bans from log
-            status.recentBans = getRecentBans(20);
+            status.recentBans = bans.getRecentBans(20);
 
         } catch (Exception e) {
             status.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e);
@@ -246,197 +248,6 @@ public class Fail2banManager {
     }
 
     /**
-     * Get all banned IPs across all jails
-     */
-    public List<BannedIp> getAllBannedIps() {
-        List<BannedIp> banned = new ArrayList<>();
-
-        try {
-            Fail2banStatus status = getStatus();
-
-            for (JailStatus jail : status.jails) {
-                if (jail.bannedIps != null) {
-                    for (String ip : jail.bannedIps) {
-                        banned.add(new BannedIp(ip, jail.name, true, null, null));
-                    }
-                }
-            }
-
-        } catch (Exception e) {
-            LOGGER.warning("The banned addresses could not be read: " + e.getMessage());
-        }
-
-        return banned;
-    }
-
-    /**
-     * The latest bans and unbans of fail2ban's log, newest first: {@link #recentBansIn}.
-     */
-    public List<BanEvent> getRecentBans(int limit) {
-        return recentBansIn(Paths.get(FAIL2BAN_LOG), limit);
-    }
-
-    /**
-     * The latest {@code limit} bans and unbans of a fail2ban log, newest first, every jail of them.
-     *
-     * <p>Until 16/12/2026 the jail's name was read with {@code \[(\w+)\]}, which has no hyphen: postfix-auth,
-     * roundcube-auth, daemoxcp-mail-auth and the public jail never appeared, and on the production server nearly
-     * every ban is theirs. And only the last 500 lines of the log were looked at: there, with a line for each
-     * failure fail2ban finds, they held 6 of the 1,161 bans and unbans of the current log. The whole current log is
-     * read now, by grep (its lines of bans only), without a shell. "Restore Ban", a ban put back when fail2ban
-     * starts, is not a new event and is left out.
-     */
-    List<BanEvent> recentBansIn(Path log, int limit) {
-        List<BanEvent> events = new ArrayList<>();
-        if (limit <= 0 || !Files.isRegularFile(log)) return events;
-        // 2026-11-18 22:38:11,320 fail2ban.actions        [2823]: NOTICE  [postfix-auth] Ban 203.0.113.5
-        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(commandLimit,
-                "grep", "-E", "NOTICE +\\[[A-Za-z0-9_-]+\\] +(Ban|Unban) ", log.toString());
-        if (r.timedOut() || r.exitCode() > 1) {
-            LOGGER.warning("The ban events of " + log + " could not be read: exit " + r.exitCode()
-                    + (r.timedOut() ? ", timed out" : ""));
-            return events;
-        }
-        Pattern pattern = Pattern.compile(
-                "^(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})\\S*\\s.*?NOTICE +\\[([A-Za-z0-9_-]{1,64})\\] +(Ban|Unban) +([0-9.]+|[0-9A-Fa-f:]+)\\s*$");
-        String[] lines = r.output().split("\n");
-        for (int i = lines.length - 1; i >= 0 && events.size() < limit; i--) {
-            Matcher matcher = pattern.matcher(lines[i]);
-            if (matcher.find()) {
-                events.add(new BanEvent(parseDateTime(matcher.group(1)), matcher.group(3).toLowerCase(),
-                        matcher.group(2), matcher.group(4).toLowerCase()));
-            }
-        }
-        return events;
-    }
-
-    /**
-     * Manually ban an IP
-     */
-    public BanAction banIp(String ip, String jail) {
-        BanAction action = new BanAction();
-        action.action = "ban";
-        action.ip = ip;
-        action.jail = jail;
-
-        try {
-            // Validate IP format
-            if (!isValidIp(ip)) {
-                action.success = false;
-                action.message = I18n.tr("server.badIp");
-                return action;
-            }
-
-            // SECURITY: validate jail name (concatenated into a shell command)
-            if (!isValidJailName(jail)) {
-                action.success = false;
-                action.message = I18n.tr("server.f2bm.badJail");
-                return action;
-            }
-
-            // Check jail exists
-            JailStatus jailStatus = getJailStatus(jail);
-            if (!jailStatus.exists) {
-                action.success = false;
-                action.message = I18n.tr("server.f2bm.jailMissing", java.util.Map.of("j", jail));
-                return action;
-            }
-
-            // Execute ban
-            String output = client("set", jail, "banip", ip);
-
-            action.success = !output.toLowerCase().contains("error") &&
-                            !output.toLowerCase().contains("already");
-            action.output = output;
-
-            if (action.success) {
-                action.message = I18n.tr("server.f2bm.banned", java.util.Map.of("ip", ip, "j", jail));
-            } else if (output.toLowerCase().contains("already")) {
-                action.success = true;
-                action.message = I18n.tr("server.f2bm.alreadyBanned", java.util.Map.of("ip", ip, "j", jail));
-            } else {
-                action.message = I18n.tr("server.f2bm.banFailed", java.util.Map.of("o", String.valueOf(output)));
-            }
-
-        } catch (Exception e) {
-            action.success = false;
-            action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
-        }
-
-        return action;
-    }
-
-    /**
-     * Unban an IP from a specific jail
-     */
-    public BanAction unbanIp(String ip, String jail) {
-        BanAction action = new BanAction();
-        action.action = "unban";
-        action.ip = ip;
-        action.jail = jail;
-
-        try {
-            // SECURITY: validate before shell concatenation
-            if (!isValidIp(ip)) {
-                action.success = false;
-                action.message = I18n.tr("server.badIp");
-                return action;
-            }
-            if (!isValidJailName(jail)) {
-                action.success = false;
-                action.message = I18n.tr("server.f2bm.badJail");
-                return action;
-            }
-            String output = client("set", jail, "unbanip", ip);
-
-            action.success = !output.toLowerCase().contains("error") &&
-                            !output.toLowerCase().contains("not banned");
-            action.output = output;
-
-            if (action.success) {
-                action.message = I18n.tr("server.f2bm.unbanned", java.util.Map.of("ip", ip, "j", jail));
-            } else {
-                action.message = I18n.tr("server.f2bm.unbanFailed", java.util.Map.of("o", String.valueOf(output)));
-            }
-
-        } catch (Exception e) {
-            action.success = false;
-            action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
-        }
-
-        return action;
-    }
-
-    /**
-     * Unban an IP from all jails
-     */
-    public BanAction unbanIpFromAll(String ip) {
-        BanAction action = new BanAction();
-        action.action = "unban_all";
-        action.ip = ip;
-
-        try {
-            // SECURITY: validate before shell concatenation
-            if (!isValidIp(ip)) {
-                action.success = false;
-                action.message = I18n.tr("server.badIp");
-                return action;
-            }
-            String output = client("unban", ip);
-
-            action.success = !output.toLowerCase().contains("error");
-            action.output = output;
-            action.message = I18n.tr("server.f2bm.unbannedAll", java.util.Map.of("ip", ip));
-
-        } catch (Exception e) {
-            action.success = false;
-            action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
-        }
-
-        return action;
-    }
-
-    /**
      * Reload Fail2ban configuration
      */
     public BanAction reload() {
@@ -528,15 +339,6 @@ public class Fail2banManager {
     // a very restrictive pattern.
     boolean isValidJailName(String jail) {
         return jail != null && jail.matches("^[a-zA-Z0-9_-]{1,64}$");
-    }
-
-    private LocalDateTime parseDateTime(String dateStr) {
-        try {
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-            return LocalDateTime.parse(dateStr, formatter);
-        } catch (Exception e) {
-            return null;
-        }
     }
 
     /**
@@ -965,191 +767,6 @@ public class Fail2banManager {
     public static final String PERMABAN_HEADER = "# Permaban list — managed by DaemoxCP Mail\n"
             + "# The IPs in here are loaded into the pf table <permaban>\n"
             + "# and blocked with the rule: block in quick from <permaban>\n\n";
-
-    /**
-     * The permanent ban's file is one, and so is its lock: adding, removing, listing, the reload from the page and the
-     * repair of its lines all take it. Until 16/12/2026 add, remove and list were synchronized on the manager, and the
-     * reload and the repair at the start took no lock at all: a repair that rewrote the file while the page added an
-     * address wrote back the list it had read before, without that address.
-     */
-    static final Object PERMANENT_BAN_LOCK = new Object();
-
-    /**
-     * Adds an IP to the permaban list.
-     * - Adds it to the file (with dedup)
-     * - Adds it at runtime to the pf table
-     * Returns true if the IP was actually added (false if already present).
-     */
-    public boolean addPermanentBan(String ip) throws Exception {
-        synchronized (PERMANENT_BAN_LOCK) {
-            if (!isValidIp(ip)) throw org.daemoxcp.mail.util.ShownException.Argument.of("server.badIp");
-
-            ensurePermanentBanFile();
-            java.util.Set<String> current = readPermanentBanFile();
-            if (current.contains(ip)) return false; // already present, no-op
-            current.add(ip);
-            writePermabanFile(current);
-
-            // Sync runtime with pfctl (if pf is active)
-            // Even if pfctl fails (e.g. table not created yet), the file is already written
-            org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "add", ip);
-
-            return true;
-        }
-    }
-
-    /**
-     * Removes an IP from the permaban list.
-     * Returns true if removed, false if it was not present.
-     */
-    public boolean removePermanentBan(String ip) throws Exception {
-        synchronized (PERMANENT_BAN_LOCK) {
-            if (!isValidIp(ip)) throw org.daemoxcp.mail.util.ShownException.Argument.of("server.badIp");
-
-            java.util.Set<String> current = readPermanentBanFile();
-            if (!current.contains(ip)) return false;
-            current.remove(ip);
-            writePermabanFile(current);
-
-            org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "delete", ip);
-
-            return true;
-        }
-    }
-
-    /** Returns the current list of permabanned IPs. */
-    public java.util.List<String> listPermanentBans() {
-        synchronized (PERMANENT_BAN_LOCK) {
-            try {
-                return new java.util.ArrayList<>(readPermanentBanFile());
-            } catch (Exception e) {
-                return new java.util.ArrayList<>();
-            }
-        }
-    }
-
-    /** Returns the IPs currently loaded in the pf table <permaban> (runtime). */
-    public java.util.Set<String> listPermanentBanRuntime() {
-        java.util.Set<String> result = new java.util.HashSet<>();
-        // Shell.run: the output was read to its end before the wait of 5 seconds, so the limit never fired
-        String out = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5), "/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "show").output();
-        for (String line : out.split("\n")) {
-            String trimmed = line.trim();
-            if (!trimmed.isEmpty() && isValidIp(trimmed)) result.add(trimmed);
-        }
-        return result;
-    }
-
-    /**
-     * Reloads the pf table from the file (e.g. after a panel restart): its lines that are not addresses made
-     * comments first ({@link #permanentBanFileRepair}), then pfctl -t permaban -T replace -f the file.
-     */
-    public boolean reloadPermanentBanFromFile() {
-        try {
-            synchronized (PERMANENT_BAN_LOCK) {
-                ensurePermanentBanFile();
-                return permanentBanReload(Paths.get(PERMABAN_FILE), PERMABAN_TABLE);
-            }
-        } catch (Exception e) {
-            LOGGER.warning("The permanent ban could not be loaded into pf: " + e.getMessage());
-            return false;
-        }
-    }
-
-    /** The list's bad lines made comments, then the list loaded into the pf table; the two are parameters for the tests. */
-    boolean permanentBanReload(Path list, String table) throws java.io.IOException {
-        // Under the lock: an address added while pfctl reads the list it had before would be dropped from the table
-        synchronized (PERMANENT_BAN_LOCK) {
-            permanentBanFileRepair(list);
-            // Shell.run: exitValue() after a wait of 10 seconds that ran out threw, and the pfctl kept running
-            return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10),
-                    "/sbin/pfctl", "-t", table, "-T", "replace", "-f", list.toString()).success();
-        }
-    }
-
-    /** The start of a line of the permanent ban's file the panel made a comment, before the line's own text. */
-    static final String NOT_AN_ADDRESS = "# not an address, left out by the panel: ";
-
-    /**
-     * The permanent ban's file with each line that is not an address made a comment, its text kept after
-     * {@link #NOT_AN_ADDRESS}; says how many lines it changed, and which, in the panel's log.
-     *
-     * <p>pf reads this file itself: pf.conf loads it into its table ("table &lt;permaban&gt; persist file"), at the
-     * machine's start and at every load of the rules. Measured on 16/12/2026: with one line pfctl cannot read
-     * ("abc:def", "999.999.999.999") it refuses the file, and with it the WHOLE pf.conf ("contains bad data"), so no
-     * rule of the panel is loaded; {@code pfctl -T replace -f} loads nothing; and a word on a line pfctl looks up in
-     * DNS, and would block whatever the name points to. A comment it skips. The panel's own check let "abc:def"
-     * into the list until 16/12/2026; a hand can write anything. Written beside and renamed, with the file's
-     * permissions, under the file's lock ({@link #PERMANENT_BAN_LOCK}).
-     */
-    static int permanentBanFileRepair(Path list) throws java.io.IOException {
-        synchronized (PERMANENT_BAN_LOCK) {
-            if (!Files.isRegularFile(list, LinkOption.NOFOLLOW_LINKS)) return 0;
-            java.util.List<String> lines = Files.readAllLines(list, java.nio.charset.StandardCharsets.ISO_8859_1);
-            java.util.List<Integer> changed = new java.util.ArrayList<>();
-            for (int i = 0; i < lines.size(); i++) {
-                String t = lines.get(i).trim();
-                if (t.isEmpty() || t.startsWith("#") || InputValidator.isValidIp(t)) continue;
-                // Only printable ASCII is kept of it, and at most 100 characters: the line stays one line of comment
-                String kept = t.replaceAll("[^\\x20-\\x7E]", "?");
-                lines.set(i, NOT_AN_ADDRESS + (kept.length() > 100 ? kept.substring(0, 100) : kept));
-                changed.add(i + 1);
-            }
-            if (changed.isEmpty()) return 0;
-            Path tmp = Files.createTempFile(list.toAbsolutePath().getParent(), ".permaban-", ".tmp");
-            try {
-                Files.writeString(tmp, String.join("\n", lines) + "\n", java.nio.charset.StandardCharsets.ISO_8859_1);
-                try {
-                    Files.setPosixFilePermissions(tmp, Files.getPosixFilePermissions(list, LinkOption.NOFOLLOW_LINKS));
-                } catch (Exception ignored) {}
-                Files.move(tmp, list, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } finally {
-                Files.deleteIfExists(tmp);
-            }
-            LOGGER.warning(list + ": " + changed.size() + " line(s) not an address made comments, so that pf loads the"
-                    + " file and pf.conf: line(s) " + changed);
-            return changed.size();
-        }
-    }
-
-    private void ensurePermanentBanFile() throws java.io.IOException {
-        Path dir = Paths.get(PERMABAN_DIR);
-        if (!Files.isDirectory(dir)) Files.createDirectories(dir);
-        Path file = Paths.get(PERMABAN_FILE);
-        if (!Files.exists(file)) Files.createFile(file);
-    }
-
-    /** Reads the file ignoring empty lines, comments (#) and invalid IPs. */
-    private java.util.Set<String> readPermanentBanFile() throws java.io.IOException {
-        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
-        Path file = Paths.get(PERMABAN_FILE);
-        if (!Files.exists(file)) return set;
-        for (String line : Files.readAllLines(file, java.nio.charset.StandardCharsets.UTF_8)) {
-            String trimmed = line.trim();
-            if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
-            if (isValidIp(trimmed)) set.add(trimmed);
-        }
-        return set;
-    }
-
-    private void writePermabanFile(java.util.Set<String> ips) throws java.io.IOException {
-        ensurePermanentBanFile();
-        StringBuilder content = new StringBuilder(PERMABAN_HEADER);
-        for (String ip : ips) content.append(ip).append("\n");
-        // Written beside and renamed: until 16/12/2026 the list was emptied and written again in place, and a stop
-        // in between left it empty or cut, every permanent ban lost at the next start.
-        Path file = Paths.get(PERMABAN_FILE);
-        Path tmp = Files.createTempFile(file.getParent(), ".permaban-", ".tmp");
-        try {
-            Files.writeString(tmp, content.toString(), java.nio.charset.StandardCharsets.UTF_8);
-            try {
-                Files.setPosixFilePermissions(tmp, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r-----"));
-            } catch (Exception ignored) {}
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } finally {
-            Files.deleteIfExists(tmp);
-        }
-    }
 
     public static class IpInfo {
         public String ip;

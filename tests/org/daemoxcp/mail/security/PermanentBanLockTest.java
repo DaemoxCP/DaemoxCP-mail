@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.daemoxcp.mail.util.Shell;
 
 /**
- * The permanent ban's file has one lock (Fail2banManager.PERMANENT_BAN_LOCK), and every operation on it takes it.
+ * The permanent ban's file has one lock (Fail2banPermanentBans.PERMANENT_BAN_LOCK), and every operation on it takes it.
  *
  * <p>Until 16/12/2026 add, remove and list were synchronized on the manager, and the reload from the page and the
  * repair of the file's lines took no lock at all: a repair that rewrote the file while the page added an address wrote
@@ -17,8 +17,8 @@ import org.daemoxcp.mail.util.Shell;
  *
  * <p>Each check holds the lock itself, starts the operation in a thread of its own, and sees that it waits: nothing
  * done after 400 ms; released, it ends. Nothing touches the server's list: add and remove are given a value that is no
- * address (they refuse it once they have the lock), list only reads, and the repair and the reload work on a list and a
- * pf table of their own (removed after). Root on the FreeBSD VM (pfctl):
+ * address (they refuse it once they have the lock), list only reads, making the file finds it there, and the repair
+ * and the reload work on a list and a pf table of their own (removed after). Root on the FreeBSD VM (pfctl):
  *   java -cp "tests:&lt;dir&gt;/daemoxcp-mail.jar" org.daemoxcp.mail.security.PermanentBanLockTest
  */
 public class PermanentBanLockTest {
@@ -37,7 +37,7 @@ public class PermanentBanLockTest {
         AtomicReference<Object> outcome = new AtomicReference<>();
         Thread t;
         boolean waited;
-        synchronized (Fail2banManager.PERMANENT_BAN_LOCK) {
+        synchronized (Fail2banPermanentBans.PERMANENT_BAN_LOCK) {
             t = new Thread(() -> {
                 try {
                     Object r = op.run();
@@ -69,21 +69,29 @@ public class PermanentBanLockTest {
         String table = "probe_permaban_lock_" + ProcessHandle.current().pid();
         try {
             System.out.println("== The operations on the server's list (nothing written)");
-            waitsForTheLock("add", () -> manager.addPermanentBan("not-an-address"),
+            waitsForTheLock("add", () -> manager.permanent.addPermanentBan("not-an-address"),
                     o -> o instanceof IllegalArgumentException);
-            waitsForTheLock("remove", () -> manager.removePermanentBan("not-an-address"),
+            waitsForTheLock("remove", () -> manager.permanent.removePermanentBan("not-an-address"),
                     o -> o instanceof IllegalArgumentException);
-            waitsForTheLock("list", manager::listPermanentBans, o -> o instanceof java.util.List);
+            waitsForTheLock("list", manager.permanent::listPermanentBans, o -> o instanceof java.util.List);
+            if (Files.exists(Path.of(Fail2banManager.PERMABAN_FILE))) {
+                waitsForTheLock("making the file (it is there: nothing made)", () -> {
+                    manager.permanent.ensurePermanentBanFile();
+                    return "done";
+                }, "done"::equals);
+            } else {
+                check("the server's list is there, for the check of making it", false);
+            }
 
             System.out.println("\n== The repair and the reload (a list and a table of their own)");
             Path list = dir.resolve("permaban.list");
             Files.writeString(list, Fail2banManager.PERMABAN_HEADER + "192.0.2.1\nabc:def\n", StandardCharsets.UTF_8);
-            waitsForTheLock("the repair of the lines", () -> Fail2banManager.permanentBanFileRepair(list),
+            waitsForTheLock("the repair of the lines", () -> Fail2banPermanentBans.permanentBanFileRepair(list),
                     o -> Integer.valueOf(1).equals(o));
             check("  and it repaired the list", Files.readString(list, StandardCharsets.UTF_8)
-                    .contains(Fail2banManager.NOT_AN_ADDRESS + "abc:def"));
+                    .contains(Fail2banPermanentBans.NOT_AN_ADDRESS + "abc:def"));
             Files.writeString(list, "192.0.2.7\n", StandardCharsets.UTF_8);
-            waitsForTheLock("the reload into pf", () -> manager.permanentBanReload(list, table), Boolean.TRUE::equals);
+            waitsForTheLock("the reload into pf", () -> manager.permanent.permanentBanReload(list, table), Boolean.TRUE::equals);
             check("  and it loaded the list", Shell.run(Duration.ofSeconds(30), "/sbin/pfctl", "-t", table, "-T", "show")
                     .output().trim().equals("192.0.2.7"));
         } finally {

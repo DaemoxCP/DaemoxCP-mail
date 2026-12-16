@@ -2767,7 +2767,7 @@ red with its file and line. Anywhere (it only reads files).
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.UnusedImportsTest
 
-**PermanentBanLockTest** — the permanent ban's file has one lock (Fail2banManager.PERMANENT_BAN_LOCK) and every
+**PermanentBanLockTest** — the permanent ban's file has one lock (Fail2banPermanentBans.PERMANENT_BAN_LOCK) and every
 operation on it takes it: add, remove, list, the repair of its lines and the reload into pf. Until 16/12/2026 add,
 remove and list were synchronized on the manager, and the reload and the repair took no lock: a repair that rewrote
 the file while the page added an address wrote back the list without it. Each check holds the lock, starts the

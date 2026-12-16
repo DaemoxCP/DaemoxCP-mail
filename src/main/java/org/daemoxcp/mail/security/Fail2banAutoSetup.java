@@ -105,7 +105,7 @@ public final class Fail2banAutoSetup {
             }
             // pf.conf loads this file itself: one line that is not an address and pf refuses all of pf.conf. Such
             // lines become comments before anything below loads the rules or the table.
-            Fail2banManager.permanentBanFileRepair(file);
+            Fail2banPermanentBans.permanentBanFileRepair(file);
 
             // 2. The anchor and the table in pf.conf
             Path pfConf = PfConfFile.path();
