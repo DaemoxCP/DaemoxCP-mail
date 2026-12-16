@@ -2808,8 +2808,8 @@ in one write, or without a pause, it reads whole: it is the stream). On the prod
 blind that way on 18/11/2026 and missed some 115,000 failed requests in four weeks. The test checks the panel's
 backend file and the change of its jail in jail.local (texts, then files in a folder of its own: written, not
 again, an older one rewritten, one without the panel's first line left alone, permissions kept); the configuration
-fail2ban would load and the running jails (the last "uses" line of each in fail2ban's log or its copies, a jail
-restarted when every copy has lost it), every one on polling;
+fail2ban would load and the running jails (the backend fail2ban-client stats gives for each), every one on
+polling;
 and a stream of 3,000 lines on a jail of its own, added to the running fail2ban with the backend the configuration
 gives the panel's jail, watching a file of its own, then one line, then three: all counted. Against the
 configuration before the change it is red (272 of 3,000); six faults planted in the setup, each deployed from the

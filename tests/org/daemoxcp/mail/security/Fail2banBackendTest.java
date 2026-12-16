@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
  * <li>the files, in a folder of the test's own: the backend file written when missing (rw-r--r--), not again
  *     when the same, rewritten when an older one of the panel's, left when someone removed its first line;
  *     jail.local changed keeping its permissions, and not written when there is nothing to change (root, VM);</li>
- * <li>the configuration fail2ban would load (fail2ban-client -d), and the jails running now (the last "Jail 'x'
- *     uses" line of each in fail2ban's log or its copies, written when it was started): every one on polling;</li>
+ * <li>the configuration fail2ban would load (fail2ban-client -d), and the jails running now (the backend
+ *     fail2ban-client stats gives for each): every one on polling;</li>
  * <li>the burst, on a jail of the test's own, added to the running fail2ban with the backend the configuration
  *     gives the panel's jail, watching a file of the test's own: 3,000 lines written one by one over some seconds,
  *     a line about every millisecond, as nginx writes a line for each request of a scan, while fail2ban is
@@ -131,49 +131,25 @@ public class Fail2banBackendTest {
     }
 
     /**
-     * The jails running now: the last "Jail 'x' uses <backend>" line of each says poller. fail2ban writes it when it
-     * starts the jail, so after newsyslog rotated the log (Fail2banLog) it is in a copy: the copies are read too, the
-     * oldest first (the compressed ones with bzcat). A jail whose line every copy has lost is restarted, which writes
-     * it.
+     * The jails running now: each one's backend as fail2ban-client stats gives it, polling. Not from fail2ban's log
+     * (its "Jail 'x' uses" lines): fail2ban writes them when it starts a jail, and since the log is rotated
+     * (Fail2banLog) they are gone from it, and later from its copies too.
      */
     static void running() throws Exception {
         System.out.println("\n== 3b. The jails running now");
         Matcher list = Pattern.compile("Jail list:\\s*(.*)").matcher(Shell.run(LIMIT, CLIENT, "status").output());
         String[] jails = list.find() ? list.group(1).trim().split(",\\s*") : new String[0];
         check("fail2ban answers with its jails (" + jails.length + ")", jails.length > 1);
-        java.util.List<String> log = logAndCopies();
+        // A row of its table: the jail, a separator, its backend, a separator, then the counts
+        java.util.Map<String, String> backends = new java.util.HashMap<>();
+        Matcher row = Pattern.compile("(?m)^\\s*([A-Za-z0-9_-]+)\\s+\\S\\s+([a-z]+)\\s+\\S")
+                .matcher(Shell.run(LIMIT, CLIENT, "stats").output());
+        while (row.find()) backends.put(row.group(1), row.group(2));
         for (String j : jails) {
-            String last = usesLine(log, j);
-            if (last.isEmpty()) {
-                System.out.println("  " + j + ": its line is in no copy of the log any more: the jail restarted");
-                Shell.run(Duration.ofSeconds(60), CLIENT, "restart", j);
-                last = usesLine(logAndCopies(), j);
-            }
-            check("  " + j + ": " + (last.isEmpty() ? "no line" : last), last.startsWith("poller"));
+            String backend = backends.getOrDefault(j, "");
+            check("  " + j + ": " + (backend.isEmpty() ? "not in fail2ban-client stats" : backend),
+                    backend.equals("polling"));
         }
-    }
-
-    static String usesLine(java.util.List<String> log, String jail) {
-        String last = "";
-        for (String l : log) {
-            int at = l.indexOf("Jail '" + jail + "' uses ");
-            if (at >= 0) last = l.substring(at + ("Jail '" + jail + "' uses ").length()).trim();
-        }
-        return last;
-    }
-
-    /** fail2ban's log and its copies, the oldest line first: .6.bz2 to .1.bz2 (bzcat), .0 as it is, then the log. */
-    static java.util.List<String> logAndCopies() throws Exception {
-        java.util.List<String> all = new java.util.ArrayList<>();
-        for (int i = Fail2banLog.KEEP; i >= 0; i--) {
-            Path plain = Path.of(Fail2banLog.LOG + "." + i);
-            Path packed = Path.of(Fail2banLog.LOG + "." + i + ".bz2");
-            if (Files.isRegularFile(plain)) all.addAll(Files.readAllLines(plain, StandardCharsets.ISO_8859_1));
-            else if (Files.isRegularFile(packed))
-                all.addAll(Shell.run(Duration.ofSeconds(60), "bzcat", packed.toString()).output().lines().toList());
-        }
-        all.addAll(Files.readAllLines(Path.of(Fail2banLog.LOG), StandardCharsets.ISO_8859_1));
-        return all;
     }
 
     /** The backend of every jail fail2ban would load; returns the one of the panel's jail. */

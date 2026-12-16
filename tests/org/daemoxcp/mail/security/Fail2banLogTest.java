@@ -43,6 +43,15 @@ public class Fail2banLogTest {
         return a.owner().getName() + ":" + a.group().getName() + " " + PosixFilePermissions.toString(a.permissions());
     }
 
+    /**
+     * newsyslog said something is wrong: its warnings and errors are lines of its own name ("newsyslog: error in config
+     * file; unknown user"). Not the word "error" anywhere: the system's configuration names php-errors.conf and
+     * Roundcube's errors.log.
+     */
+    static boolean complains(String output) {
+        return output.lines().anyMatch(l -> l.startsWith("newsyslog:"));
+    }
+
     public static void main(String[] args) throws Exception {
         if (!System.getProperty("os.name").contains("FreeBSD") || !"root".equals(System.getProperty("user.name"))) {
             System.out.println("Only on FreeBSD, as root");
@@ -90,7 +99,7 @@ public class Fail2banLogTest {
         Shell.Result n = Shell.run(LIMIT, "/usr/sbin/newsyslog", "-nv", "-f", conf.toString());
         check("  newsyslog reads it: fail2ban's log, 7 kept, bzip2, no error ("
                 + n.output().strip().replace("\n", " | ") + ")", n.success()
-                && n.output().contains("/var/log/fail2ban.log <7J>") && !n.output().toLowerCase().contains("error"));
+                && n.output().contains("/var/log/fail2ban.log <7J>") && !complains(n.output()));
         check("  the line: root:wheel 600, 7 kept, at 10 MB, nothing of newsyslog's written into it (B), bzip2 (J), the"
                 + " newest copy left as it is (P), SIGUSR1 to the pid file", Fail2banLog.text("/p.pid").contains(
                 "\n/var/log/fail2ban.log\troot:wheel\t600\t7\t10240\t*\tBJP\t/p.pid\tSIGUSR1\n"));
@@ -164,7 +173,7 @@ public class Fail2banLogTest {
         Shell.Result all = Shell.run(LIMIT, "/usr/sbin/newsyslog", "-nv");
         long lines = all.output().lines().filter(l -> l.startsWith("/var/log/fail2ban.log <")).count();
         check("newsyslog reads the whole system's configuration: one line for fail2ban's log, no error ("
-                + lines + ")", all.success() && lines == 1 && !all.output().toLowerCase().contains("error"));
+                + lines + ")", all.success() && lines == 1 && !complains(all.output()));
         check("  and the panel's sign-in log: no signal (N), nothing written into it (B)",
                 Files.readString(Path.of(Fail2banAutoSetup.NEWSYSLOG_CONF)).contains("    BCJN\n"));
     }
