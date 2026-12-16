@@ -31,7 +31,7 @@ final class Fail2banRepairs {
     }
 
     JSONObject installFail2ban() {
-        return SSLMailServer.onPackageTurn(I18n.tr("server.install.jobName", Map.of("component", "fail2ban")), this::runInstallFail2ban);
+        return ServiceControl.onPackageTurn(I18n.tr("server.install.jobName", Map.of("component", "fail2ban")), this::runInstallFail2ban);
     }
 
     private JSONObject runInstallFail2ban() {
@@ -224,25 +224,25 @@ final class Fail2banRepairs {
         boolean f2bInstalled = java.nio.file.Files.exists(java.nio.file.Paths.get("/usr/local/bin/fail2ban-client"));
         if (!f2bInstalled) {
             JSONObject res = installFail2ban();
-            steps.put(health.server.buildStep("install_fail2ban", I18n.tr("server.f2bfix.installPkg"), res));
+            steps.put(health.server.services.buildStep("install_fail2ban", I18n.tr("server.f2bfix.installPkg"), res));
             if (!res.optBoolean("success")) anyFailed = true;
             f2bInstalled = res.optBoolean("success");
         } else {
-            steps.put(health.server.buildSkipStep("install_fail2ban", I18n.tr("server.f2bfix.installed")));
+            steps.put(health.server.services.buildSkipStep("install_fail2ban", I18n.tr("server.f2bfix.installed")));
         }
 
         // Step 2: enable at boot
         if (f2bInstalled && !health.isFail2banEnabledAtBoot()) {
             JSONObject res = enableFail2banAtBoot();
-            steps.put(health.server.buildStep("enable_fail2ban_at_boot", I18n.tr("server.step.enableBoot", Map.of("service", "Fail2ban")), res));
+            steps.put(health.server.services.buildStep("enable_fail2ban_at_boot", I18n.tr("server.step.enableBoot", Map.of("service", "Fail2ban")), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else if (f2bInstalled) {
-            steps.put(health.server.buildSkipStep("enable_fail2ban_at_boot", I18n.tr("server.f2bfix.bootAlready")));
+            steps.put(health.server.services.buildSkipStep("enable_fail2ban_at_boot", I18n.tr("server.f2bfix.bootAlready")));
         }
 
         // Step 3: setup daemoxcp-mail-auth jail (filter, log, jail entry)
         org.daemoxcp.mail.security.Fail2banAutoSetup.run();
-        steps.put(health.server.buildStep("setup_panel_jail", I18n.tr("server.f2bfix.panelJail"),
+        steps.put(health.server.services.buildStep("setup_panel_jail", I18n.tr("server.f2bfix.panelJail"),
             new JSONObject().put("success", true).put("message", I18n.tr("server.f2bfix.doneIdempotent"))));
 
         // Step 4: install mail jails (check file + runtime)
@@ -287,15 +287,15 @@ final class Fail2banRepairs {
                 Fail2banManager.InstallResult res = health.server.fail2banManager.setup.installMailJails();
                 JSONObject jres = new JSONObject().put("success", res.success)
                     .put("message", res.success ? res.message : (res.error != null ? res.error : I18n.tr("server.operationFailed")));
-                steps.put(health.server.buildStep("install_mail_jails",
+                steps.put(health.server.services.buildStep("install_mail_jails",
                     I18n.tr("server.f2bfix.mailJails"), jres));
                 if (!res.success) anyFailed = true;
             } else if (mailFileOk) {
-                steps.put(health.server.buildSkipStep("install_mail_jails",
+                steps.put(health.server.services.buildSkipStep("install_mail_jails",
                     I18n.tr("server.f2bfix.mailJailsOk")));
             }
         } catch (Exception e) {
-            steps.put(health.server.buildErrorStep("install_mail_jails", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("runFixAll", e)))));
+            steps.put(health.server.services.buildErrorStep("install_mail_jails", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("runFixAll", e)))));
             anyFailed = true;
         }
 
@@ -310,22 +310,22 @@ final class Fail2banRepairs {
                               || (notJudged != null && notJudged.length() > 0);
             if (toRepair) {
                 JSONObject rr = org.daemoxcp.mail.security.BanActionRepair.repair();
-                steps.put(health.server.buildStep("repair_ban_action",
+                steps.put(health.server.services.buildStep("repair_ban_action",
                     I18n.tr("server.f2bfix.banAction"), rr));
                 if (!rr.optBoolean("success", false)) anyFailed = true;
             } else {
-                steps.put(health.server.buildSkipStep("repair_ban_action",
+                steps.put(health.server.services.buildSkipStep("repair_ban_action",
                     I18n.tr("server.f2bfix.banActionOk")));
             }
         } catch (Exception e) {
-            steps.put(health.server.buildErrorStep("repair_ban_action", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("runFixAll", e)))));
+            steps.put(health.server.services.buildErrorStep("repair_ban_action", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("runFixAll", e)))));
             anyFailed = true;
         }
 
         // Step 5a: PRE-step -- check that we are NOT in a jail, and load the pf module
         boolean inJail = health.isRunningInsideFreebsdJail();
         if (inJail) {
-            steps.put(health.server.buildErrorStep("load_pf_module",
+            steps.put(health.server.services.buildErrorStep("load_pf_module",
                 I18n.tr("server.f2bfix.inJail")));
             // skip all the pf steps
             r.put("success", false);
@@ -336,7 +336,7 @@ final class Fail2banRepairs {
         boolean pfModuleLoaded = health.isPfModuleLoaded();
         if (!pfModuleLoaded) {
             JSONObject res = loadPfModule();
-            steps.put(health.server.buildStep("load_pf_module", I18n.tr("server.f2bfix.loadModule"), res));
+            steps.put(health.server.services.buildStep("load_pf_module", I18n.tr("server.f2bfix.loadModule"), res));
             if (!res.optBoolean("success")) {
                 anyFailed = true;
                 // Without the pf module, all the following steps would fail: stop here
@@ -347,18 +347,18 @@ final class Fail2banRepairs {
             }
             pfModuleLoaded = true;
         } else {
-            steps.put(health.server.buildSkipStep("load_pf_module", I18n.tr("server.pf.alreadyLoaded")));
+            steps.put(health.server.services.buildSkipStep("load_pf_module", I18n.tr("server.pf.alreadyLoaded")));
         }
 
         // Step 5b: create /etc/pf.conf if missing
         boolean pfConfExists = java.nio.file.Files.exists(java.nio.file.Paths.get("/etc/pf.conf"));
         if (!pfConfExists) {
             JSONObject res = createPfConfMinimal();
-            steps.put(health.server.buildStep("create_pf_conf", I18n.tr("server.f2bfix.createConf"), res));
+            steps.put(health.server.services.buildStep("create_pf_conf", I18n.tr("server.f2bfix.createConf"), res));
             if (!res.optBoolean("success")) anyFailed = true;
             pfConfExists = res.optBoolean("success");
         } else {
-            steps.put(health.server.buildSkipStep("create_pf_conf", I18n.tr("server.f2bfix.confExists")));
+            steps.put(health.server.services.buildSkipStep("create_pf_conf", I18n.tr("server.f2bfix.confExists")));
         }
 
         // Step 6: add anchor f2b if missing
@@ -370,38 +370,38 @@ final class Fail2banRepairs {
             } catch (Exception ignored) {}
             if (!anchorPresent) {
                 JSONObject res = addPfAnchorF2b();
-                steps.put(health.server.buildStep("add_pf_anchor", I18n.tr("server.f2bfix.addAnchor"), res));
+                steps.put(health.server.services.buildStep("add_pf_anchor", I18n.tr("server.f2bfix.addAnchor"), res));
                 if (!res.optBoolean("success")) anyFailed = true;
             } else {
-                steps.put(health.server.buildSkipStep("add_pf_anchor", I18n.tr("server.f2bfix.anchorPresent")));
+                steps.put(health.server.services.buildSkipStep("add_pf_anchor", I18n.tr("server.f2bfix.anchorPresent")));
             }
         }
 
         // Step 7: enable pf at boot
         if (pfConfExists && !health.isPfEnabledAtBoot()) {
             JSONObject res = enablePfAtBoot();
-            steps.put(health.server.buildStep("enable_pf_at_boot", I18n.tr("server.step.enableBoot", Map.of("service", "pf")), res));
+            steps.put(health.server.services.buildStep("enable_pf_at_boot", I18n.tr("server.step.enableBoot", Map.of("service", "pf")), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else if (pfConfExists) {
-            steps.put(health.server.buildSkipStep("enable_pf_at_boot", I18n.tr("server.unbound.step.bootAlready", Map.of("service", "pf"))));
+            steps.put(health.server.services.buildSkipStep("enable_pf_at_boot", I18n.tr("server.unbound.step.bootAlready", Map.of("service", "pf"))));
         }
 
         // Step 8: start pf
         if (pfConfExists && !health.isPfRunning()) {
             JSONObject res = startPfService();
-            steps.put(health.server.buildStep("start_pf", I18n.tr("server.f2bfix.startPf"), res));
+            steps.put(health.server.services.buildStep("start_pf", I18n.tr("server.f2bfix.startPf"), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else if (pfConfExists) {
-            steps.put(health.server.buildSkipStep("start_pf", I18n.tr("server.unbound.step.running", Map.of("service", "pf"))));
+            steps.put(health.server.services.buildSkipStep("start_pf", I18n.tr("server.unbound.step.running", Map.of("service", "pf"))));
         }
 
         // Step 9: start Fail2ban
         if (f2bInstalled && !health.isFail2banRunning()) {
             JSONObject res = startFail2banService();
-            steps.put(health.server.buildStep("start_fail2ban", I18n.tr("server.unbound.step.start", Map.of("service", "Fail2ban")), res));
+            steps.put(health.server.services.buildStep("start_fail2ban", I18n.tr("server.unbound.step.start", Map.of("service", "Fail2ban")), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else if (f2bInstalled) {
-            steps.put(health.server.buildSkipStep("start_fail2ban", I18n.tr("server.unbound.step.running", Map.of("service", "Fail2ban"))));
+            steps.put(health.server.services.buildSkipStep("start_fail2ban", I18n.tr("server.unbound.step.running", Map.of("service", "Fail2ban"))));
         }
 
         r.put("success", !anyFailed);

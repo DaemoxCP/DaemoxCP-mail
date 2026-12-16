@@ -44,7 +44,7 @@ final class AliasHandlers {
      * Needed after every change: create, modify, deactivate, delete.
      */
     private static String afterAliases(String address, int domainId) throws java.sql.SQLException {
-        return SSLMailServer.afterAliases(address, Main.mailDatabase.mailboxStore.getMailboxByEmail(address) != null,
+        return AliasRules.afterAliases(address, Main.mailDatabase.mailboxStore.getMailboxByEmail(address) != null,
                 Main.mailDatabase.aliasStore.getAliases(domainId));
     }
 
@@ -62,7 +62,7 @@ final class AliasHandlers {
         String notReady = org.daemoxcp.mail.system.MailboxAddressMap.notReady();
         if (notReady != null) return I18n.tr("server.alias.catchAllNotReady", Map.of("reason", notReady));
         MailDatabase.Mailbox m = Main.mailDatabase.mailboxStore.getMailboxByEmail(destination);
-        return SSLMailServer.catchAllLoop(source, destination, m != null && m.active && m.receiveEnabled);
+        return AliasRules.catchAllLoop(source, destination, m != null && m.active && m.receiveEnabled);
     }
 
     /**
@@ -123,7 +123,7 @@ final class AliasHandlers {
         }
         if (!newDestination && !newState) return r.put("success", true);
 
-        server.regenerateMailConfigs();
+        server.services.regenerateMailConfigs();
         String note = afterAliases(alias.source, alias.domainId);
         if (note != null)
             r.put("note", I18n.tr(newState ? (active ? "server.alias.reactivated" : "server.alias.deactivated") : "server.alias.modified") + " " + note);
@@ -142,7 +142,7 @@ final class AliasHandlers {
         try {
             switch (method) {
                 case "GET" -> {
-                    String transform = SSLMailServer.queryParameter(exchange.getRequestURI().getRawQuery(), "transform");
+                    String transform = QueryParameters.queryParameter(exchange.getRequestURI().getRawQuery(), "transform");
                     if (transform != null) {
                         // Preview of "alias -> mailbox": what happens, or why it cannot be done. It changes nothing.
                         String address = transform.trim().toLowerCase(java.util.Locale.ROOT);
@@ -194,7 +194,7 @@ final class AliasHandlers {
                     boolean catchAll = source.startsWith("@");
                     String catchAllRefused = null;
 
-                    if (!(catchAll ? SSLMailServer.validCatchAllSource(source) : validAliasAddress(source)) || !validAliasAddress(destination)) {
+                    if (!(catchAll ? AliasRules.validCatchAllSource(source) : validAliasAddress(source)) || !validAliasAddress(destination)) {
                         response.put("success", false);
                         response.put("error", I18n.tr("server.badEmail"));
                     } else if (catchAll && (catchAllRefused = catchAllRefused(source, destination)) != null) {
@@ -224,7 +224,7 @@ final class AliasHandlers {
                                 response.put("success", true);
                                 response.put("id", id);
                                 server.audit.logAudit("ALIAS_CREATED", server.getClientIp(exchange), source + " -> " + destination);
-                                server.regenerateMailConfigs();
+                                server.services.regenerateMailConfigs();
                                 // If the source is also a mailbox, from now on its mail goes only to the destinations.
                                 String note = afterAliases(source, domain.id);
                                 if (note != null) response.put("note", I18n.tr("server.alias.created") + " " + note);
@@ -264,7 +264,7 @@ final class AliasHandlers {
                         return;
                     }
                     String query = exchange.getRequestURI().getQuery();
-                    int id = server.extractIdFromQuery(query);
+                    int id = QueryParameters.extractIdFromQuery(query);
                     if (id > 0) {
                         // Read before: afterwards it is gone, and it is needed to say what remains for the source.
                         MailDatabase.Alias via = Main.mailDatabase.aliasStore.getAliasById(id);
@@ -273,7 +273,7 @@ final class AliasHandlers {
                         if (deleted) {
                             server.audit.logAudit("ALIAS_DELETED", server.getClientIp(exchange),
                                     via != null ? via.source + " -> " + via.destination + " (ID " + id + ")" : "Alias ID: " + id);
-                            server.regenerateMailConfigs();
+                            server.services.regenerateMailConfigs();
                             String note = via != null ? afterAliases(via.source, via.domainId) : null;
                             if (note != null) response.put("note", I18n.tr("server.alias.deleted") + " " + note);
                         }
@@ -349,7 +349,7 @@ final class AliasHandlers {
         }
         server.audit.logAudit("ALIAS_TO_MAILBOX", ip, address + (keep ? " (forwards kept, copy in the mailbox)" : " (aliases removed)")
                 + (archive ? ", old mail set aside" : s.mail().present() ? ", old mail found again" : ""));
-        server.regenerateMailConfigs();
+        server.services.regenerateMailConfigs();
         // The compiled filters of an earlier mailbox must not apply to this one: they are rewritten, empty.
         // If they cannot be written the mailbox exists anyway, but those filters still apply and the page
         // must say so, not answer that it is done (finding 223).

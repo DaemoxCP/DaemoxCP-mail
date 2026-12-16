@@ -92,7 +92,7 @@ final class SettingsHandlers {
                         .put("effective", org.daemoxcp.mail.system.IpFamily.effective().key);
                 // ?family=...: the warnings that choice would give, without making it. The guide's checkbox "Mail
                 // also comes in over IPv6" puts them in its single confirmation, before applying.
-                String asked = server.extractParamFromQuery(exchange.getRequestURI().getQuery(), "family");
+                String asked = QueryParameters.extractParamFromQuery(exchange.getRequestURI().getQuery(), "family");
                 if (asked != null) {
                     org.daemoxcp.mail.system.IpFamily.Family f = org.daemoxcp.mail.system.IpFamily.Family.of(asked);
                     if (f == null) {
@@ -153,7 +153,7 @@ final class SettingsHandlers {
             org.daemoxcp.mail.system.IpFamily.Family viaFamily = org.daemoxcp.mail.system.IpFamily.connectionFamily(via);
             if ("GET".equals(method)) {
                 org.daemoxcp.mail.system.AddressGuide.Goal goal =
-                        org.daemoxcp.mail.system.AddressGuide.Goal.of(String.valueOf(server.extractParamFromQuery(exchange.getRequestURI().getQuery(), "goal")));
+                        org.daemoxcp.mail.system.AddressGuide.Goal.of(String.valueOf(QueryParameters.extractParamFromQuery(exchange.getRequestURI().getQuery(), "goal")));
                 response = addressGuideState(goal == null ? org.daemoxcp.mail.system.AddressGuide.Goal.BOTH : goal, viaFamily);
             } else if ("POST".equals(method)) {
                 JSONObject req = new JSONObject(server.readRequestBodyWithLimit(exchange));
@@ -598,19 +598,19 @@ final class SettingsHandlers {
                             .put("detail", cleanOk ? I18n.tr("server.hostname.cleaned") : I18n.tr("server.hostname.cleanFailed")));
 
                     // Step 5: Reload services
-                    boolean postfixReload = server.executeServiceCommand("postfix", "reload");
+                    boolean postfixReload = server.services.executeServiceCommand("postfix", "reload");
                     steps.put(new JSONObject()
                             .put("step", "Reload Postfix")
                             .put("success", postfixReload)
                             .put("detail", postfixReload ? I18n.tr("server.hostname.reloaded", Map.of("service", "Postfix")) : I18n.tr("server.hostname.reloadFailed", Map.of("service", "Postfix"))));
 
-                    boolean dovecotReload = server.executeServiceCommand("dovecot", "reload");
+                    boolean dovecotReload = server.services.executeServiceCommand("dovecot", "reload");
                     steps.put(new JSONObject()
                             .put("step", "Reload Dovecot")
                             .put("success", dovecotReload)
                             .put("detail", dovecotReload ? I18n.tr("server.hostname.reloaded", Map.of("service", "Dovecot")) : I18n.tr("server.hostname.reloadFailed", Map.of("service", "Dovecot"))));
 
-                    boolean nginxReload = server.executeServiceCommand("nginx", "reload");
+                    boolean nginxReload = server.services.executeServiceCommand("nginx", "reload");
                     steps.put(new JSONObject()
                             .put("step", "Reload Nginx")
                             .put("success", nginxReload)
@@ -689,25 +689,25 @@ final class SettingsHandlers {
                     boolean aOk = true, aaaaOk = true;
                     String serverIp = "";
                     if (family.v4()) {
-                        java.util.List<String> aResult = SSLMailServer.dig(hostname, "A");
+                        java.util.List<String> aResult = DnsAnswers.dig(hostname, "A");
                         serverIp = server.dnsGenerator != null ? server.dnsGenerator.detectServerIp() : "";
                         aOk = aResult != null && !serverIp.isEmpty()
                                 && DnsRecordsGenerator.containsAddress(String.join(" ", aResult), serverIp);
                         checks.put(new JSONObject()
                                 .put("type", "A").put("name", hostname)
                                 .put("passed", aOk)
-                                .put("current", SSLMailServer.shown(aResult))
+                                .put("current", DnsAnswers.shown(aResult))
                                 .put("expected", serverIp.isEmpty() ? I18n.tr("server.dns.serverIp") : serverIp));
                     }
                     String serverIp6 = family.v6() && server.dnsGenerator != null ? server.dnsGenerator.detectServerIpv6() : "";
                     if (family == org.daemoxcp.mail.system.IpFamily.Family.IPV6 || !serverIp6.isEmpty()) {
-                        java.util.List<String> aaaaResult = SSLMailServer.dig(hostname, "AAAA");
+                        java.util.List<String> aaaaResult = DnsAnswers.dig(hostname, "AAAA");
                         aaaaOk = aaaaResult != null && !serverIp6.isEmpty()
                                 && DnsRecordsGenerator.containsAddress(String.join(" ", aaaaResult), serverIp6);
                         checks.put(new JSONObject()
                                 .put("type", "AAAA").put("name", hostname)
                                 .put("passed", aaaaOk)
-                                .put("current", SSLMailServer.shown(aaaaResult))
+                                .put("current", DnsAnswers.shown(aaaaResult))
                                 .put("expected", serverIp6.isEmpty() ? I18n.tr("server.dns.serverIp") : serverIp6));
                     }
 
@@ -715,12 +715,12 @@ final class SettingsHandlers {
                     String domain = hostname.contains(".") ? hostname.substring(hostname.indexOf('.') + 1) : hostname;
                     // The MX's target is the name, not a text that contains it: "xmail.esempio.it" contains
                     // "mail.esempio.it", and passed until 15/12/2026
-                    java.util.List<String> mxResult = SSLMailServer.dig(domain, "MX");
-                    boolean mxOk = SSLMailServer.answersName(mxResult, hostname);
+                    java.util.List<String> mxResult = DnsAnswers.dig(domain, "MX");
+                    boolean mxOk = DnsAnswers.answersName(mxResult, hostname);
                     checks.put(new JSONObject()
                             .put("type", "MX").put("name", domain)
                             .put("passed", mxOk)
-                            .put("current", SSLMailServer.shown(mxResult))
+                            .put("current", DnsAnswers.shown(mxResult))
                             .put("expected", "10 " + hostname + "."));
 
                     // The reverse DNS of every address the server uses: IPv4 and/or IPv6, as above.
@@ -729,13 +729,13 @@ final class SettingsHandlers {
                     if (family.v4()) ptrIps.add(serverIp);
                     if (family == org.daemoxcp.mail.system.IpFamily.Family.IPV6 || !serverIp6.isEmpty()) ptrIps.add(serverIp6);
                     for (String ip : ptrIps) {
-                        java.util.List<String> ptrResult = ip.isEmpty() ? java.util.List.of() : SSLMailServer.dig("-x", ip);
-                        boolean ok = SSLMailServer.answersName(ptrResult, hostname);
+                        java.util.List<String> ptrResult = ip.isEmpty() ? java.util.List.of() : DnsAnswers.dig("-x", ip);
+                        boolean ok = DnsAnswers.answersName(ptrResult, hostname);
                         ptrOk &= ok;
                         checks.put(new JSONObject()
                                 .put("type", "PTR").put("name", ip.isEmpty() ? I18n.tr("server.dns.serverIp") : ip)
                                 .put("passed", ok)
-                                .put("current", SSLMailServer.shown(ptrResult))
+                                .put("current", DnsAnswers.shown(ptrResult))
                                 .put("expected", hostname + "."));
                     }
 

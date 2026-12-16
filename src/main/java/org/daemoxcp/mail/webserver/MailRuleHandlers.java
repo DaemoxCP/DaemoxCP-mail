@@ -39,7 +39,7 @@ final class MailRuleHandlers {
         try {
             switch (method) {
                 case "GET" -> {
-                    String mailboxIdStr = server.extractParamFromQuery(exchange.getRequestURI().getQuery(), "mailbox_id");
+                    String mailboxIdStr = QueryParameters.extractParamFromQuery(exchange.getRequestURI().getQuery(), "mailbox_id");
                     if (mailboxIdStr != null) {
                         int mailboxId = Integer.parseInt(mailboxIdStr);
                         MailDatabase.AutoResponder ar = Main.mailDatabase.mailRuleStore.getAutoResponder(mailboxId);
@@ -157,8 +157,8 @@ final class MailRuleHandlers {
             switch (method) {
                 case "GET" -> {
                     String query = exchange.getRequestURI().getQuery();
-                    String filterIdStr = server.extractParamFromQuery(query, "id");
-                    String mailboxIdStr = server.extractParamFromQuery(query, "mailbox_id");
+                    String filterIdStr = QueryParameters.extractParamFromQuery(query, "id");
+                    String mailboxIdStr = QueryParameters.extractParamFromQuery(query, "mailbox_id");
                     if (filterIdStr != null) {
                         // A single filter: the one the dialog opens to edit it.
                         MailDatabase.SieveFilter f = Main.mailDatabase.mailRuleStore.getSieveFilter(positiveId(filterIdStr));
@@ -340,7 +340,7 @@ final class MailRuleHandlers {
         try {
             switch (method) {
                 case "GET" -> {
-                    String mailboxIdStr = server.extractParamFromQuery(exchange.getRequestURI().getQuery(), "mailbox_id");
+                    String mailboxIdStr = QueryParameters.extractParamFromQuery(exchange.getRequestURI().getQuery(), "mailbox_id");
                     if (mailboxIdStr != null) {
                         int mailboxId = positiveId(mailboxIdStr);
                         JSONArray rules = new JSONArray();

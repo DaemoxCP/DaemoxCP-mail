@@ -99,7 +99,7 @@ final class WebmailHandlers {
                 boolean dnsProxied = false;
                 java.util.List<String> dnsResult = java.util.List.of();
                 if (!rcDomain.isEmpty()) {
-                    dnsResult = SSLMailServer.dig(rcDomain, "A");
+                    dnsResult = DnsAnswers.dig(rcDomain, "A");
                     if (dnsResult != null && !dnsResult.isEmpty()) {
                         if (org.daemoxcp.mail.security.DnsRecordsGenerator.containsAddress(String.join(" ", dnsResult), serverIp)) {
                             dnsOk = true;  // Direct IP match
@@ -139,7 +139,7 @@ final class WebmailHandlers {
                 response.put("domain", rcDomain);
                 response.put("port", rcPort);
                 response.put("server_ip", serverIp);
-                response.put("dns_result", SSLMailServer.shown(dnsResult));
+                response.put("dns_result", DnsAnswers.shown(dnsResult));
                 response.put("dns_ok", dnsOk);
                 response.put("dns_proxied", dnsProxied);
                 response.put("nginx_ssl_cert", certPath);
@@ -219,7 +219,7 @@ final class WebmailHandlers {
                             .put("detail", nginxOk ? I18n.tr("server.rcdomain.nginxOnly", Map.of("domain", newDomain)) : I18n.tr("server.nginxConfWriteFailed")));
 
                     // Step 3: Reload Nginx
-                    boolean nginxReload = server.executeServiceCommand("nginx", "reload");
+                    boolean nginxReload = server.services.executeServiceCommand("nginx", "reload");
                     steps.put(new JSONObject()
                             .put("step", "Reload Nginx")
                             .put("success", nginxReload)
@@ -410,7 +410,7 @@ final class WebmailHandlers {
                             .put("detail", nginxOk ? I18n.tr("server.rcdomain.nginxNewCerts") : I18n.tr("server.nginxConfWriteFailed")));
 
                     // Step 4: Reload Nginx
-                    boolean nginxReload = server.executeServiceCommand("nginx", "reload");
+                    boolean nginxReload = server.services.executeServiceCommand("nginx", "reload");
                     steps.put(new JSONObject()
                             .put("step", "Reload Nginx")
                             .put("success", nginxReload)
@@ -435,7 +435,7 @@ final class WebmailHandlers {
                     }
 
                     String serverIp = server.dnsGenerator != null ? server.dnsGenerator.detectServerIp() : "";
-                    java.util.List<String> aResult = SSLMailServer.dig(domain, "A");
+                    java.util.List<String> aResult = DnsAnswers.dig(domain, "A");
                     boolean aOk = false;
                     boolean aProxied = false;
                     if (aResult != null && !aResult.isEmpty()) {
@@ -451,7 +451,7 @@ final class WebmailHandlers {
                     response.put("success", true);
                     response.put("domain", domain);
                     response.put("server_ip", serverIp);
-                    response.put("a_record", SSLMailServer.shown(aResult));
+                    response.put("a_record", DnsAnswers.shown(aResult));
                     response.put("a_ok", aOk);
                     response.put("a_proxied", aProxied);
 

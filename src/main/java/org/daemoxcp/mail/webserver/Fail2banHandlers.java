@@ -67,7 +67,7 @@ final class Fail2banHandlers {
 
         try {
             if ("GET".equals(method)) {
-                String action = server.extractParamFromQuery(query, "action");
+                String action = QueryParameters.extractParamFromQuery(query, "action");
 
                 if ("status".equals(action)) {
                     // Get overall status
@@ -130,7 +130,7 @@ final class Fail2banHandlers {
 
                 } else if ("jail".equals(action)) {
                     // Get specific jail status
-                    String jailName = server.extractParamFromQuery(query, "name");
+                    String jailName = QueryParameters.extractParamFromQuery(query, "name");
                     if (jailName == null) {
                         response.put("success", false);
                         response.put("error", I18n.tr("server.jailNameRequired"));
@@ -157,7 +157,7 @@ final class Fail2banHandlers {
                 } else if ("live_state".equals(action)) {
                     // For ONE single jail: output of fail2ban-client get maxretry/findtime/bantime/...
                     // + fail2ban-client status <jail>. We return both the raw output and the parsed fields.
-                    String jailName = server.extractParamFromQuery(query, "name");
+                    String jailName = QueryParameters.extractParamFromQuery(query, "name");
                     if (jailName == null || !org.daemoxcp.mail.security.InputValidator.isValidJailName(jailName)) {
                         response.put("success", false);
                         response.put("error", I18n.tr("server.f2b.badJail"));
@@ -227,7 +227,7 @@ final class Fail2banHandlers {
                     response.put("runtime_count", runtimeSet.size());
                 } else if ("ip_info".equals(action)) {
                     // Get IP whois info
-                    String ip = server.extractParamFromQuery(query, "ip");
+                    String ip = QueryParameters.extractParamFromQuery(query, "ip");
                     if (ip == null) {
                         response.put("success", false);
                         response.put("error", I18n.tr("server.ipRequired"));

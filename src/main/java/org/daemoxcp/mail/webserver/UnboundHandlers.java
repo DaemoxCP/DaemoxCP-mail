@@ -101,25 +101,25 @@ final class UnboundHandlers {
                             clientIp, r.optString("message", ""));
                     }
                     case "enable_unbound_at_boot" -> {
-                        JSONObject r = server.sysrcSet("unbound_enable", "YES");
+                        JSONObject r = server.services.sysrcSet("unbound_enable", "YES");
                         response = r;
                         server.audit.logAudit(r.optBoolean("success") ? "UNBOUND_ENABLED_AT_BOOT" : "UNBOUND_ENABLE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "start_unbound" -> {
-                        JSONObject r = server.serviceCommand("unbound", "start", 30);
+                        JSONObject r = server.services.serviceCommand("unbound", "start", 30);
                         response = r;
                         server.audit.logAudit(r.optBoolean("success") ? "UNBOUND_STARTED" : "UNBOUND_START_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "enable_local_unbound_at_boot" -> {
-                        JSONObject r = server.sysrcSet("local_unbound_enable", "YES");
+                        JSONObject r = server.services.sysrcSet("local_unbound_enable", "YES");
                         response = r;
                         server.audit.logAudit(r.optBoolean("success") ? "LOCAL_UNBOUND_ENABLED_AT_BOOT" : "LOCAL_UNBOUND_ENABLE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "start_local_unbound" -> {
-                        JSONObject r = server.serviceCommand("local_unbound", "start", 30);
+                        JSONObject r = server.services.serviceCommand("local_unbound", "start", 30);
                         response = r;
                         server.audit.logAudit(r.optBoolean("success") ? "LOCAL_UNBOUND_STARTED" : "LOCAL_UNBOUND_START_FAILED",
                             clientIp, r.optString("message", ""));
@@ -181,7 +181,7 @@ final class UnboundHandlers {
         pkgInstalled = run(30, "/usr/sbin/pkg", "info", "-e", "unbound").success();
 
         boolean baseUnboundAvailable = java.nio.file.Files.exists(java.nio.file.Paths.get("/usr/sbin/local-unbound"));
-        boolean baseUnboundRunning = server.isServiceRunning("local_unbound");
+        boolean baseUnboundRunning = server.services.isServiceRunning("local_unbound");
         boolean installed = pkgInstalled || baseUnboundAvailable;
 
         String installedStatus;
@@ -223,8 +223,8 @@ final class UnboundHandlers {
             I18n.tr("server.unbound.fixConfig", Map.of("path", UNBOUND_CONF_PATH))));
 
         // 3. Enabled at boot -- check both unbound_enable and local_unbound_enable
-        boolean unboundEnabledBoot = server.isSysrcYes("unbound_enable");
-        boolean localUnboundEnabledBoot = server.isSysrcYes("local_unbound_enable");
+        boolean unboundEnabledBoot = server.services.isSysrcYes("unbound_enable");
+        boolean localUnboundEnabledBoot = server.services.isSysrcYes("local_unbound_enable");
         boolean enabledBoot = unboundEnabledBoot || localUnboundEnabledBoot;
         String bootStatus;
         if (unboundEnabledBoot && localUnboundEnabledBoot) bootStatus = "unbound_enable + local_unbound_enable=YES";
@@ -244,7 +244,7 @@ final class UnboundHandlers {
             bootFixDesc));
 
         // 4. Running (pkg unbound OR local_unbound)
-        boolean pkgRunning = server.isServiceRunning("unbound");
+        boolean pkgRunning = server.services.isServiceRunning("unbound");
         boolean running = pkgRunning || baseUnboundRunning;
         String runningStatus;
         if (pkgRunning && baseUnboundRunning) runningStatus = I18n.tr("server.unbound.runningBoth");
@@ -443,7 +443,7 @@ final class UnboundHandlers {
     }
 
     private JSONObject installUnbound() {
-        return SSLMailServer.onPackageTurn(I18n.tr("server.install.jobName", Map.of("component", "unbound")), this::runInstallUnbound);
+        return ServiceControl.onPackageTurn(I18n.tr("server.install.jobName", Map.of("component", "unbound")), this::runInstallUnbound);
     }
 
     private JSONObject runInstallUnbound() {
@@ -874,15 +874,15 @@ final class UnboundHandlers {
         if (baseAvailable) {
             svcName = "local_unbound";
             sysrcKey = "local_unbound_enable";
-            steps.put(server.buildSkipStep("install_unbound", I18n.tr("server.unbound.step.baseAvailable")));
+            steps.put(server.services.buildSkipStep("install_unbound", I18n.tr("server.unbound.step.baseAvailable")));
         } else if (pkgInstalled) {
             svcName = "unbound";
             sysrcKey = "unbound_enable";
-            steps.put(server.buildSkipStep("install_unbound", I18n.tr("server.unbound.step.pkgInstalled")));
+            steps.put(server.services.buildSkipStep("install_unbound", I18n.tr("server.unbound.step.pkgInstalled")));
         } else {
             // Nothing available: install pkg
             JSONObject res = installUnbound();
-            steps.put(server.buildStep("install_unbound", I18n.tr("server.unbound.step.installPkg"), res));
+            steps.put(server.services.buildStep("install_unbound", I18n.tr("server.unbound.step.installPkg"), res));
             if (!res.optBoolean("success")) {
                 anyFailed = true;
                 r.put("success", false); r.put("steps", steps); r.put("message", I18n.tr("server.install.failed"));
@@ -903,31 +903,31 @@ final class UnboundHandlers {
             }
             if (!confValid) {
                 JSONObject res = writeUnboundConfig();
-                steps.put(server.buildStep("configure_unbound", I18n.tr("server.unbound.step.writeConfig"), res));
+                steps.put(server.services.buildStep("configure_unbound", I18n.tr("server.unbound.step.writeConfig"), res));
                 if (!res.optBoolean("success")) anyFailed = true;
             } else {
-                steps.put(server.buildSkipStep("configure_unbound", I18n.tr("server.unbound.step.configValid")));
+                steps.put(server.services.buildSkipStep("configure_unbound", I18n.tr("server.unbound.step.configValid")));
             }
         } else {
-            steps.put(server.buildSkipStep("configure_unbound", I18n.tr("server.unbound.step.baseConfig")));
+            steps.put(server.services.buildSkipStep("configure_unbound", I18n.tr("server.unbound.step.baseConfig")));
         }
 
         // 3. Enable at boot
-        if (!server.isSysrcYes(sysrcKey)) {
-            JSONObject res = server.sysrcSet(sysrcKey, "YES");
-            steps.put(server.buildStep("enable_at_boot", I18n.tr("server.unbound.step.enableBoot", Map.of("service", svcName, "key", sysrcKey)), res));
+        if (!server.services.isSysrcYes(sysrcKey)) {
+            JSONObject res = server.services.sysrcSet(sysrcKey, "YES");
+            steps.put(server.services.buildStep("enable_at_boot", I18n.tr("server.unbound.step.enableBoot", Map.of("service", svcName, "key", sysrcKey)), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else {
-            steps.put(server.buildSkipStep("enable_at_boot", I18n.tr("server.unbound.step.bootAlready", Map.of("service", svcName))));
+            steps.put(server.services.buildSkipStep("enable_at_boot", I18n.tr("server.unbound.step.bootAlready", Map.of("service", svcName))));
         }
 
         // 4. Start
-        if (!server.isServiceRunning(svcName)) {
-            JSONObject res = server.serviceCommand(svcName, "start", 30);
-            steps.put(server.buildStep("start_resolver", I18n.tr("server.unbound.step.start", Map.of("service", svcName)), res));
+        if (!server.services.isServiceRunning(svcName)) {
+            JSONObject res = server.services.serviceCommand(svcName, "start", 30);
+            steps.put(server.services.buildStep("start_resolver", I18n.tr("server.unbound.step.start", Map.of("service", svcName)), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else {
-            steps.put(server.buildSkipStep("start_resolver", I18n.tr("server.unbound.step.running", Map.of("service", svcName))));
+            steps.put(server.services.buildSkipStep("start_resolver", I18n.tr("server.unbound.step.running", Map.of("service", svcName))));
         }
 
         // 5. Wait a moment for unbound to be ready
@@ -937,7 +937,7 @@ final class UnboundHandlers {
         // Preliminary check
         boolean unboundReady = testUnboundQuerySimple();
         if (!unboundReady) {
-            steps.put(server.buildErrorStep("switch_resolv_conf", I18n.tr("server.unbound.preflightFail")));
+            steps.put(server.services.buildErrorStep("switch_resolv_conf", I18n.tr("server.unbound.preflightFail")));
             anyFailed = true;
         } else {
             boolean resolvOk = false;
@@ -955,20 +955,20 @@ final class UnboundHandlers {
             } catch (Exception ignored) {}
             if (!resolvOk) {
                 JSONObject res = switchResolvConfToUnbound();
-                steps.put(server.buildStep("switch_resolv_conf", I18n.tr("server.unbound.step.switchResolv"), res));
+                steps.put(server.services.buildStep("switch_resolv_conf", I18n.tr("server.unbound.step.switchResolv"), res));
                 if (!res.optBoolean("success")) anyFailed = true;
             } else {
-                steps.put(server.buildSkipStep("switch_resolv_conf", I18n.tr("server.unbound.step.resolvAlready")));
+                steps.put(server.services.buildSkipStep("switch_resolv_conf", I18n.tr("server.unbound.step.resolvAlready")));
             }
         }
 
         // 7. Disable the forwarder (forward-zone in unbound.conf) -- needed for DNSBL
         if (isUnboundUsingForwarder()) {
             JSONObject res = disableUnboundForwarder();
-            steps.put(server.buildStep("disable_forwarder", I18n.tr("server.unbound.step.disableForwarder"), res));
+            steps.put(server.services.buildStep("disable_forwarder", I18n.tr("server.unbound.step.disableForwarder"), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else {
-            steps.put(server.buildSkipStep("disable_forwarder", I18n.tr("server.unbound.step.recursiveAlready")));
+            steps.put(server.services.buildSkipStep("disable_forwarder", I18n.tr("server.unbound.step.recursiveAlready")));
         }
 
         r.put("success", !anyFailed);

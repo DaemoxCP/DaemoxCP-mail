@@ -316,8 +316,8 @@ final class FilterHandlers {
         JSONObject response = new JSONObject();
         try {
             String query = exchange.getRequestURI().getQuery();
-            String ip = server.extractParamFromQuery(query, "ip");
-            String domain = server.extractParamFromQuery(query, "domain");
+            String ip = QueryParameters.extractParamFromQuery(query, "ip");
+            String domain = QueryParameters.extractParamFromQuery(query, "domain");
 
             org.daemoxcp.mail.security.BlacklistChecker checker = new org.daemoxcp.mail.security.BlacklistChecker();
             JSONArray reports = new JSONArray();
@@ -409,7 +409,7 @@ final class FilterHandlers {
         }
         JSONObject response = new JSONObject();
         try {
-            String action = server.extractParamFromQuery(exchange.getRequestURI().getQuery(), "action");
+            String action = QueryParameters.extractParamFromQuery(exchange.getRequestURI().getQuery(), "action");
             if ("stats".equals(action)) {
                 RspamdManager.RspamdStats stats = server.rspamdManager.getStatistics();
                 if (stats != null) {

@@ -37,7 +37,7 @@ public class AliasMessagesTest {
     }
 
     static String note(String address, boolean mailbox, List<MailDatabase.Alias> lines) {
-        return SSLMailServer.afterAliases(address, mailbox, lines);
+        return AliasRules.afterAliases(address, mailbox, lines);
     }
 
     /** The old logic (creation only): a mailbox -> mailbox line was enough, active or not. */

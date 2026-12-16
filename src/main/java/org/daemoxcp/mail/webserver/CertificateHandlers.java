@@ -284,7 +284,7 @@ final class CertificateHandlers {
                             response.put("error", I18n.tr("server.acme.emailRequired"));
                         } else {
                             // installAcme runs "pkg install curl socat": it waits for the package turn.
-                            JSONObject outcome = SSLMailServer.onPackageTurn(I18n.tr("server.install.jobName", Map.of("component", "acme.sh")), () -> {
+                            JSONObject outcome = ServiceControl.onPackageTurn(I18n.tr("server.install.jobName", Map.of("component", "acme.sh")), () -> {
                                 AcmeManager.InstallResult result = server.acmeManager.installAcme(email);
                                 JSONObject r = new JSONObject().put("success", result.success).put("message", result.message);
                                 if (result.output != null) r.put("output", result.output);

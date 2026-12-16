@@ -53,7 +53,7 @@ public class CommandTimeLimitTest {
         {"UpdateManager.java", "int code = p.waitFor()", "a guard thread stops the process at its limit"},
         {"PkgBranch.java", "int code = p.waitFor()", "a guard thread stops the process at its limit"},
         {"PanelTls.java", "p.waitFor();", "keytool, at the first start, before the panel serves"},
-        {"SSLMailServer.java", "int exitCode = process.waitFor()", "the mail configuration script: a limit would leave"
+        {"ServiceControl.java", "int exitCode = process.waitFor()", "the mail configuration script: a limit would leave"
                 + " the files half written"},
         {"ReinstallJob.java", "pb.start().waitFor()", "daemon(8), which ends as soon as the child is detached"},
     };
@@ -87,7 +87,7 @@ public class CommandTimeLimitTest {
                 + " is binary"},
         {"PanelTls.java", "\"keytool\", \"-genkeypair\"", "keytool at the first start, with the terminal's input"
                 + " and output"},
-        {"SSLMailServer.java", "\"/bin/sh\", scriptPath", "the mail configuration script: no limit on purpose, cut in"
+        {"ServiceControl.java", "\"/bin/sh\", scriptPath", "the mail configuration script: no limit on purpose, cut in"
                 + " the middle it would leave the files half written"},
         {"PostfixMaps.java", "tool, \"-s\", table", "postmap -s of a whole map, read as a stream and hashed"},
         {"PostfixMaps.java", "tool, \"-i\", table", "postmap -i with the map's content on standard input"},
@@ -278,10 +278,10 @@ public class CommandTimeLimitTest {
         System.out.println("\n== 6. The other pages' readings of dig ==");
         check("one dig command: dig +short +time=5 +tries=2, then the query",
                 List.of("dig", "+short", "+time=5", "+tries=2", "-v").equals(Shell.digShort("-v").command()));
-        Class<?> server = Class.forName("org.daemoxcp.mail.webserver.SSLMailServer");
-        Method shown = server.getDeclaredMethod("shown", List.class);
+        Class<?> answers = Class.forName("org.daemoxcp.mail.webserver.DnsAnswers");
+        Method shown = answers.getDeclaredMethod("shown", List.class);
         shown.setAccessible(true);
-        Method answersName = server.getDeclaredMethod("answersName", List.class, String.class);
+        Method answersName = answers.getDeclaredMethod("answersName", List.class, String.class);
         answersName.setAccessible(true);
         check("shown: the values, 'not found', or that the DNS did not answer",
                 "192.0.2.10 192.0.2.11".equals(shown.invoke(null, List.of("192.0.2.10", "192.0.2.11")))
@@ -313,7 +313,7 @@ public class CommandTimeLimitTest {
             System.out.println("    dig to a closed port: exit " + r.exitCode() + ": " + r.output().trim().replace("\n", " | "));
             check("for real, a resolver that refuses: exit 9, not asked, no address",
                     r.exitCode() == 9 && Shell.digAnswers(r) == null && !(Boolean) ipv4.invoke(null, Shell.digAnswers(r)));
-            Method pageDig = server.getDeclaredMethod("dig", String[].class);
+            Method pageDig = answers.getDeclaredMethod("dig", String[].class);
             pageDig.setAccessible(true);
             check("the pages' dig, to the same resolver: not asked (null), not dig's lines",
                     pageDig.invoke(null, (Object) new String[] {"@127.0.0.1", "-p", "5399", "A", "freebsd.org"}) == null);
@@ -325,7 +325,8 @@ public class CommandTimeLimitTest {
                 postFlight.contains("answersIpv4(") && postFlight.contains("Shell.digAnswers(")
                         && !postFlight.contains("ProcessBuilder"));
         List<String> own = new ArrayList<>();
-        for (String c : new String[] {"webserver/SSLMailServer", "webserver/SettingsHandlers", "webserver/WebmailHandlers"}) {
+        for (String c : new String[] {"webserver/SSLMailServer", "webserver/DnsAnswers", "webserver/SettingsHandlers",
+                "webserver/WebmailHandlers"}) {
             String src = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/" + c + ".java"));
             if (src.contains("new ProcessBuilder(\"dig\"") || src.contains("digRecord(") || src.contains("digPtrRecord("))
                 own.add(c);
