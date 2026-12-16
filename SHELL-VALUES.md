@@ -63,6 +63,6 @@ The numbers are `ShellValuesTest`'s count on 16/12/2026.
 | 2 | `PythonTransition`, `RoundcubeDiagnostics` | 48 | done |
 | 3 | `Mysql84Move`, `RoundcubeUpdate` | 43 | done |
 | 4 | `PanelUsage`, `PackageRemoval`, `Dovecot24Move` | 55 | done |
-| 5 | `LockRecovery`, `GuidedUpdate`, `JavaUpdate`, `PackageMaintenance` | 54 | |
+| 5 | `LockRecovery`, `GuidedUpdate`, `JavaUpdate`, `PackageMaintenance` | 54 | done |
 | 6 | `ServerReboot`, `SystemChecks`, `FreebsdRelease`, `PanelBootStart`, `PackagePlan` | 46 | |
 | 7 | the other 23 files, with the wrappers (`UpdateManager.sh`, `Shell.runShell`) that stay | 74 | |

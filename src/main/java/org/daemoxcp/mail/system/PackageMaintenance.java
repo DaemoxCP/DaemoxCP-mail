@@ -131,8 +131,8 @@ public final class PackageMaintenance {
         for (String name : seen) {
             if (UpdateManager.roleOf(name) == null) continue;              // not part of the mail stack
             if (covered.test(name)) continue;                 // already has its dedicated phase
-            String cur = UpdateManager.sh("pkg query %v " + name + " 2>/dev/null", 20);
-            String av  = UpdateManager.sh("pkg rquery -U %v " + name + " 2>/dev/null", 20);
+            String cur = UpdateManager.sh("pkg query %v \"$1\" 2>/dev/null", 20, name);
+            String av  = UpdateManager.sh("pkg rquery -U %v \"$1\" 2>/dev/null", 20, name);
             if (cur.isEmpty() || av.isEmpty() || av.equals(cur)) continue;   // no fix available
             boolean major = PackageOverview.significantJump(name, cur, av);
             JSONObject warning = PackageOverview.warningFor(name, major);
@@ -201,7 +201,7 @@ public final class PackageMaintenance {
             String key = fam == null ? name : fam;
             if (!seenFamilies.add(key)) continue;         // already covered by its family
             String cur = p.optString("version", "");
-            String av = UpdateManager.sh("pkg rquery -U %v " + name + " 2>/dev/null", 20);
+            String av = UpdateManager.sh("pkg rquery -U %v \"$1\" 2>/dev/null", 20, name);
             if (cur.isEmpty() || av.isEmpty() || av.equals(cur)) continue;
             boolean major = PackageOverview.significantJump(name, cur, av);
             JSONObject warning = PackageOverview.warningFor(name, major);
@@ -266,7 +266,7 @@ public final class PackageMaintenance {
         // The state is derived from the live file: the header is written only by the new generator.
         // The previous one too: a server that has not yet changed signature is already regenerated.
         boolean regenerated = dovecotConfByPanel(UpdateManager.DOVECOT_DIR + "/dovecot.conf");
-        boolean sieveActive = UpdateManager.ok("grep -qE '^protocols.*sieve' " + UpdateManager.DOVECOT_DIR + "/dovecot.conf 2>/dev/null", 15);
+        boolean sieveActive = UpdateManager.ok("grep -qE '^protocols.*sieve' \"$1\"/dovecot.conf 2>/dev/null", 15, UpdateManager.DOVECOT_DIR);
         steps.put(repeatable(step("phase-dovecot", "phase", I18n.tr("server.um.maintenancePlan.30"),
                 regenerated ? "done" : "todo",
                 regenerated ? (sieveActive
@@ -285,8 +285,8 @@ public final class PackageMaintenance {
         // Roundcube: the package would upgrade by itself, but the major version jump
         // changes the database SCHEMA, and without bin/updatedb.sh the webmail does not work.
         if (!rcPkg.isEmpty() && UpdateManager.isValidName(rcPkg)) {
-            String cur = UpdateManager.sh("pkg query %v " + rcPkg + " 2>/dev/null", 20);
-            String av  = UpdateManager.sh("pkg rquery -U %v " + rcPkg + " 2>/dev/null", 20);
+            String cur = UpdateManager.sh("pkg query %v \"$1\" 2>/dev/null", 20, rcPkg);
+            String av  = UpdateManager.sh("pkg rquery -U %v \"$1\" 2>/dev/null", 20, rcPkg);
             boolean rcUnknown = cur.isEmpty() || av.isEmpty();
             boolean toDoRc = !rcUnknown && !av.equals(cur);
             // A webmail already on 1.7 with the old root is broken NOW: if the plan
@@ -335,8 +335,8 @@ public final class PackageMaintenance {
 
         // JVM: the panel runs on it, so it cannot update it while staying up.
         if (!jvmPkg.isEmpty()) {
-            String cur = UpdateManager.sh("pkg query %v " + jvmPkg + " 2>/dev/null", 20);
-            String av  = UpdateManager.sh("pkg rquery -U %v " + jvmPkg + " 2>/dev/null", 20);
+            String cur = UpdateManager.sh("pkg query %v \"$1\" 2>/dev/null", 20, jvmPkg);
+            String av  = UpdateManager.sh("pkg rquery -U %v \"$1\" 2>/dev/null", 20, jvmPkg);
             // Three states, not two. The repository not answering does NOT mean "you are fine":
             // it means I do not know, and saying so is the only honest answer.
             boolean unknownJv = cur.isEmpty() || av.isEmpty();
@@ -358,8 +358,8 @@ public final class PackageMaintenance {
         // Vulnerabilities without an available fix: they are not a step, but they must be known.
         JSONArray withoutRemedy = new JSONArray();
         for (String name : seen) {
-            String cur = UpdateManager.sh("pkg query %v " + name + " 2>/dev/null", 20);
-            String av  = UpdateManager.sh("pkg rquery -U %v " + name + " 2>/dev/null", 20);
+            String cur = UpdateManager.sh("pkg query %v \"$1\" 2>/dev/null", 20, name);
+            String av  = UpdateManager.sh("pkg rquery -U %v \"$1\" 2>/dev/null", 20, name);
             if (!cur.isEmpty() && (av.isEmpty() || av.equals(cur))) withoutRemedy.put(name);
         }
 
@@ -714,7 +714,7 @@ public final class PackageMaintenance {
                 stateWritten = true;
                 job.write(I18n.tr("server.um.runGuidedUpdate.7", java.util.Map.of("stateFile", String.valueOf(UpdateManager.MAINTENANCE_STATE))));
             }
-            for (String n : toRelock) UpdateManager.ok("pkg unlock -y " + n, 30);
+            for (String n : toRelock) UpdateManager.ok("pkg unlock -y \"$1\"", 30, n);
 
             job.advance(3, 4);
             job.write("");
@@ -812,7 +812,7 @@ public final class PackageMaintenance {
             job.write(I18n.tr("server.um.runMaintenanceJob.16"));
             int done = 0;
             for (String n : toRelock) {
-                if (UpdateManager.ok("pkg info -e " + n, 15) && UpdateManager.ok("pkg lock -y " + n, 30)) done++;
+                if (UpdateManager.ok("pkg info -e \"$1\"", 15, n) && UpdateManager.ok("pkg lock -y \"$1\"", 30, n)) done++;
                 else job.write(I18n.tr("server.um.runMaintenanceJob.17", java.util.Map.of("n", String.valueOf(n))));
             }
             job.write("  " + I18n.tr("server.um.x.reprotectedCount", java.util.Map.of("n", String.valueOf(done), "tot", String.valueOf(toRelock.size()))));

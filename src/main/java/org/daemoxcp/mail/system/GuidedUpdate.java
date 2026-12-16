@@ -40,7 +40,7 @@ public final class GuidedUpdate {
         // right away, because the services to restart also depend on this.
         java.util.List<String> family = PackageFamilies.familyMembers(name);
 
-        String version = UpdateManager.sh("pkg query %v " + name + " 2>/dev/null", 20);
+        String version = UpdateManager.sh("pkg query %v \"$1\" 2>/dev/null", 20, name);
         if (version.isEmpty()) {
             UpdateManager.addCheck(checks, "installed", I18n.tr("server.um.packagePreflight.1"), "block",
                     I18n.tr("server.um.packagePreflight.2", java.util.Map.of("name", String.valueOf(name))));
@@ -50,7 +50,7 @@ public final class GuidedUpdate {
         }
         r.put("name", name).put("current", version).put("role", UpdateManager.roleOf(name) == null ? "" : UpdateManager.roleOf(name));
 
-        String available = UpdateManager.sh("pkg rquery -U %v " + name + " 2>/dev/null", 30);
+        String available = UpdateManager.sh("pkg rquery -U %v \"$1\" 2>/dev/null", 30, name);
         r.put("available", available);
         boolean major = !version.isEmpty() && !available.isEmpty()
                 && PackageOverview.significantJump(name, version, available);
@@ -87,7 +87,7 @@ public final class GuidedUpdate {
                 StringBuilder who = new StringBuilder();
                 for (String member : family) {
                     if (!UpdateManager.isValidName(member)) continue;
-                    if (UpdateManager.sh("pkg rquery -U %dn " + member + " 2>/dev/null", 30).contains(required)) {
+                    if (UpdateManager.sh("pkg rquery -U %dn \"$1\" 2>/dev/null", 30, member).contains(required)) {
                         if (who.length() > 0) who.append(", ");
                         who.append(member);
                     }
@@ -127,7 +127,7 @@ public final class GuidedUpdate {
             String real = PackageFamilies.realServiceName(logical);
             if (real == null) continue;
             services.put(new JSONObject().put("name", real)
-                    .put("running", UpdateManager.ok("service " + real + " status", 15))
+                    .put("running", UpdateManager.ok("service \"$1\" status", 15, real))
                     .put("pid", ServiceChecks.servicePid(real)));
         }
         r.put("services", services);
@@ -135,7 +135,7 @@ public final class GuidedUpdate {
         // and on a shared library it is the error that defeats the update.
         JSONArray foundDeps = new JSONArray();
         for (String member : family) {
-            for (String line : UpdateManager.sh("pkg query %rn " + member + " 2>/dev/null", 30).split("\n")) {
+            for (String line : UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 30, member).split("\n")) {
                 String d = line.trim();
                 if (UpdateManager.isValidName(d) && !family.contains(d)) foundDeps.put(d);
             }
@@ -187,7 +187,7 @@ public final class GuidedUpdate {
                     String real = PackageFamilies.realServiceName(logical);
                     if (real == null || !serviceNames.add(real)) continue;
                     services.put(new JSONObject().put("name", real)
-                            .put("running", UpdateManager.ok("service " + real + " status", 15))
+                            .put("running", UpdateManager.ok("service \"$1\" status", 15, real))
                             .put("pid", ServiceChecks.servicePid(real)));
                     forDependencies.add(real + " " + I18n.tr("server.um.x.forPkg", java.util.Map.of("name", String.valueOf(c.getString("name")))));
                 }
@@ -391,7 +391,7 @@ public final class GuidedUpdate {
                 // only when all of them show as locked.
                 toRelock2.addAll(protectedNames);
                 for (String m : protectedNames) {
-                    boolean u = UpdateManager.ok("pkg unlock -y " + m, 30);
+                    boolean u = UpdateManager.ok("pkg unlock -y \"$1\"", 30, m);
                     job.write("    " + m + ": " + (u ? I18n.tr("server.um.x.unlocked") : I18n.tr("server.um.runGuidedUpdate.8")));
                     if (!u) throw new IllegalStateException("I could not unlock " + m);
                 }
@@ -453,7 +453,7 @@ public final class GuidedUpdate {
             if (code != 0) throw new IllegalStateException("pkg upgrade exited with code " + code);
             if (mapsProblem != null) throw org.daemoxcp.mail.util.ShownException.translated(mapsProblem);
 
-            String versionAfter = UpdateManager.sh("pkg query %v " + name + " 2>/dev/null", 20);
+            String versionAfter = UpdateManager.sh("pkg query %v \"$1\" 2>/dev/null", 20, name);
             job.write(I18n.tr("server.um.runGuidedUpdate.11", java.util.Map.of("versionAfter", String.valueOf(versionAfter))));
             if (versionAfter.equals(versionBefore)) {
                 throw new IllegalStateException("the version did not change: the update had no effect");
@@ -526,7 +526,7 @@ public final class GuidedUpdate {
                     }
                     job.write(I18n.tr("server.um.runGuidedUpdate.24", java.util.Map.of("s", String.valueOf(s))));
                 }
-                boolean r1 = UpdateManager.ok("service " + s + " restart", 120);
+                boolean r1 = UpdateManager.ok("service \"$1\" restart", 120, s);
                 boolean active = ServiceChecks.cameUp(s);
                 String pidAfter = ServiceChecks.servicePid(s);
                 String pidP = pidBefore.getOrDefault(s, "");
@@ -633,7 +633,7 @@ public final class GuidedUpdate {
                 job.write(I18n.tr("server.um.x.reprotecting", java.util.Map.of("n", String.valueOf(toRelock2.size()))));
                 int relockedCount = 0;
                 for (String m : toRelock2) {
-                    boolean relocked = UpdateManager.ok("pkg info -e " + m, 15) && UpdateManager.ok("pkg lock -y " + m, 30);
+                    boolean relocked = UpdateManager.ok("pkg info -e \"$1\"", 15, m) && UpdateManager.ok("pkg lock -y \"$1\"", 30, m);
                     if (relocked) relockedCount++;
                     else job.write(I18n.tr("server.um.runGuidedUpdate.41", java.util.Map.of("m", String.valueOf(m))));
                 }
