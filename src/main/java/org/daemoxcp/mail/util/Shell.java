@@ -205,6 +205,20 @@ public final class Shell {
         return runInternal(timeout, cmd);
     }
 
+    /**
+     * grep's arguments for a list of fixed strings or patterns: "-e", the word and its suffix, for each word at least
+     * {@code minLength} long. They go after the script's "$@", never into its text.
+     */
+    public static List<String> grepPatterns(Iterable<String> words, int minLength, String suffix) {
+        List<String> out = new java.util.ArrayList<>();
+        for (String w : words) {
+            if (w.length() < minLength) continue;
+            out.add("-e");
+            out.add(w + suffix);
+        }
+        return out;
+    }
+
     /** One value, then a list: for a script that reads "$1", then shift, then "$@". */
     public static String[] values(String first, java.util.Collection<String> rest) {
         List<String> all = new java.util.ArrayList<>(rest.size() + 1);

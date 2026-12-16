@@ -2,6 +2,7 @@ package org.daemoxcp.mail.system;
 
 import java.util.ArrayList;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.ErrorText;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -58,8 +59,7 @@ public final class PackageRemoval {
             if (!lib.matches("[A-Za-z0-9._+-]{1,128}")) continue;
             if (missingLibraries.contains(lib)) { broken.put(new JSONObject().put("name", name).put("lib", lib)); continue; }
             // A library is there if the linker can find it among those known to the system.
-            if (!UpdateManager.ok("ldconfig -r 2>/dev/null | grep -q ' " + lib + "$' || " +
-                    "find /lib /usr/lib /usr/local/lib -name '" + lib + "' -maxdepth 3 2>/dev/null | grep -q .", 30)) {
+            if (!UpdateManager.ok("ldconfig -r 2>/dev/null | grep -q ' '\"$1\"'$' || find /lib /usr/lib /usr/local/lib -name \"$1\" -maxdepth 3 2>/dev/null | grep -q .", 30, lib)) {
                 missingLibraries.add(lib);
                 broken.put(new JSONObject().put("name", name).put("lib", lib));
             }
@@ -101,7 +101,7 @@ public final class PackageRemoval {
             if (role != null) withRole++;
             boolean essential = n.equals("pkg") || n.equals("pkg-devel");
             outside.put(new JSONObject().put("name", n)
-                    .put("version", UpdateManager.sh("pkg query %v " + n + " 2>/dev/null", 20))
+                    .put("version", UpdateManager.sh("pkg query %v \"$1\" 2>/dev/null", 20, n))
                     .put("isProtected", PackageLocks.locked(lock, n))
                     .put("role", role == null ? "" : role)
                     .put("essential", essential)
@@ -141,14 +141,14 @@ public final class PackageRemoval {
     public static JSONObject deepAnalysis(String pkgName) {
         if (!UpdateManager.isValidName(pkgName))
             return new JSONObject().put("success", false).put("error", I18n.tr("server.um.deepAnalysis.1"));
-        if (!UpdateManager.ok("pkg info -e " + pkgName, 20))
+        if (!UpdateManager.ok("pkg info -e \"$1\"", 20, pkgName))
             return new JSONObject().put("success", false).put("error", I18n.tr("server.um.deepAnalysis.2", java.util.Map.of("pkg", String.valueOf(pkgName))));
 
         JSONObject r = new JSONObject().put("success", true).put("pkgName", pkgName);
 
         // --- what the package puts on the disk: absolute paths and sonames ---
-        String list = UpdateManager.sh("pkg query '%Fp' " + pkgName + " 2>/dev/null", 60);
-        if (list.isBlank()) list = UpdateManager.sh("pkg info -l " + pkgName + " 2>/dev/null", 60);
+        String list = UpdateManager.sh("pkg query '%Fp' \"$1\" 2>/dev/null", 60, pkgName);
+        if (list.isBlank()) list = UpdateManager.sh("pkg info -l \"$1\" 2>/dev/null", 60, pkgName);
         java.util.LinkedHashSet<String> paths = new java.util.LinkedHashSet<>();
         java.util.LinkedHashSet<String> bases = new java.util.LinkedHashSet<>();
         for (String line : list.split("\n")) {
@@ -158,7 +158,7 @@ public final class PackageRemoval {
             bases.add(f.substring(f.lastIndexOf('/') + 1));
         }
         java.util.LinkedHashSet<String> soname = new java.util.LinkedHashSet<>();
-        for (String l : UpdateManager.sh("pkg query %b " + pkgName + " 2>/dev/null", 30).split("\n"))
+        for (String l : UpdateManager.sh("pkg query %b \"$1\" 2>/dev/null", 30, pkgName).split("\n"))
             if (l.trim().matches("[A-Za-z0-9._+-]{1,128}")) soname.add(l.trim());
         r.put("paths", new JSONArray(new ArrayList<>(paths)))
          .put("soname", new JSONArray(new ArrayList<>(soname)));
@@ -189,17 +189,15 @@ public final class PackageRemoval {
         long jarBytes = 0;
         int blockingJars = 0;
         String myFile = UpdateManager.class.getSimpleName();
-        if (jar != null && !jar.isBlank() && UpdateManager.ok("test -r " + jar, 15)) {
-            String n = UpdateManager.sh("tar -xOf " + jar + " 'org/daemoxcp/mail/*' 2>/dev/null | wc -c", 120)
+        if (jar != null && !jar.isBlank() && UpdateManager.ok("test -r \"$1\"", 15, jar)) {
+            String n = UpdateManager.sh("tar -xOf \"$1\" 'org/daemoxcp/mail/*' 2>/dev/null | wc -c", 120, jar)
                     .trim().replaceAll("[^0-9]", "");
             if (!n.isEmpty()) jarBytes = Long.parseLong(n);
             if (jarBytes > 0) {
-                StringBuilder pat = new StringBuilder();
-                for (String x : breakOnes) pat.append(" -e '").append(x).append("'");
                 // Extraction into a temporary folder: only that way can grep tell WHICH class.
-                String output = UpdateManager.sh("d=$(mktemp -d) && tar -xf " + jar + " -C \"$d\" 'org/daemoxcp/mail/*' "
-                        + "2>/dev/null; grep -rlaF" + pat + " \"$d\" 2>/dev/null "
-                        + "| sed \"s|^$d/||\"; rm -rf \"$d\"", 240);
+                String output = UpdateManager.sh("j=$1; shift; d=$(mktemp -d) && tar -xf \"$j\" -C \"$d\" "
+                        + "'org/daemoxcp/mail/*' 2>/dev/null; grep -rlaF \"$@\" \"$d\" 2>/dev/null "
+                        + "| sed \"s|^$d/||\"; rm -rf \"$d\"", 240, Shell.values(jar, Shell.grepPatterns(breakOnes, 1, "")));
                 for (String line : output.split("\n")) {
                     String f = line.trim();
                     if (f.isEmpty() || !f.endsWith(".class")) continue;
@@ -218,30 +216,29 @@ public final class PackageRemoval {
         // --- 3. the text files of the system: where the scripts that run later live ---
         JSONArray places = new JSONArray();
         int totalBreak = 0, totalHold = 0;
-        StringBuilder patternsBreak = new StringBuilder();
-        for (String x : breakOnes) patternsBreak.append(" -e '").append(x).append("'");
-        StringBuilder patternsHold = new StringBuilder();
-        for (String b : bases) if (b.length() >= 4) patternsHold.append(" -e '").append(b).append("'");
+        java.util.List<String> patternsBreak = Shell.grepPatterns(breakOnes, 1, "");
+        java.util.List<String> patternsHold = Shell.grepPatterns(bases, 4, "");
 
         for (String[] L : PLACES) {
-            if (!UpdateManager.ok("test -d " + L[0], 15)) continue;
+            if (!UpdateManager.ok("test -d \"$1\"", 15, L[0])) continue;
             JSONObject u = new JSONObject().put("where", L[0]).put("whatItContains", I18n.tr(L[1]));
             // How many text files exist here: it is the proof that the search looked.
-            String cnt = UpdateManager.sh("grep -rIl '' " + L[0] + " 2>/dev/null | wc -l", 180).trim().replaceAll("[^0-9]", "");
+            String cnt = UpdateManager.sh("grep -rIl '' \"$1\" 2>/dev/null | wc -l", 180, L[0]).trim().replaceAll("[^0-9]", "");
             int reviewed = cnt.isEmpty() ? 0 : Integer.parseInt(cnt);
             u.put("filesReviewed", reviewed);
 
             JSONArray breaks = new JSONArray();
-            if (patternsBreak.length() > 0) {
-                for (String line : UpdateManager.sh("grep -rInIF" + patternsBreak + " " + L[0]
-                        + " 2>/dev/null | head -40", 240).split("\n")) {
+            if (!patternsBreak.isEmpty()) {
+                for (String line : UpdateManager.sh("p=$1; shift; grep -rInIF \"$@\" \"$p\" 2>/dev/null | head -40", 240,
+                        Shell.values(L[0], patternsBreak)).split("\n")) {
                     if (line.isBlank()) continue;
                     breaks.put(line.length() > 300 ? line.substring(0, 300) + "..." : line);
                 }
             }
             int hold = 0;
-            if (patternsHold.length() > 0) {
-                String q = UpdateManager.sh("grep -rIwoF" + patternsHold + " " + L[0] + " 2>/dev/null | wc -l", 240)
+            if (!patternsHold.isEmpty()) {
+                String q = UpdateManager.sh("p=$1; shift; grep -rIwoF \"$@\" \"$p\" 2>/dev/null | wc -l", 240,
+                        Shell.values(L[0], patternsHold))
                         .trim().replaceAll("[^0-9]", "");
                 if (!q.isEmpty()) hold = Integer.parseInt(q);
             }
@@ -320,7 +317,7 @@ public final class PackageRemoval {
         StringBuilder log = new StringBuilder();
         JSONObject r = new JSONObject().put("pkgName", name);
 
-        if (!UpdateManager.ok("pkg info -e " + name, 20)) {
+        if (!UpdateManager.ok("pkg info -e \"$1\"", 20, name)) {
             log.append(I18n.tr("server.um.x.rmNotInstalled", java.util.Map.of("name", String.valueOf(name)))).append("\n")
                .append(I18n.tr("server.um.x.rmChecksAnyway")).append("\n");
             JSONObject lib0 = packagesWithMissingLibraries();
@@ -339,7 +336,7 @@ public final class PackageRemoval {
         }
 
         // --- who declares it: if anyone does, it is not touched ---
-        String declare = UpdateManager.sh("pkg query %rn " + name + " 2>/dev/null", 30).trim();
+        String declare = UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 30, name).trim();
         if (!declare.isEmpty())
             return new JSONObject().put("success", false)
                     .put("error", I18n.tr("server.um.x.rmDeclaredDep", java.util.Map.of("list", String.valueOf(declare.replace("\n", ", ")))));
@@ -368,7 +365,7 @@ public final class PackageRemoval {
         log.append(isProtected ? I18n.tr("server.um.x.protBeforeYes") : I18n.tr("server.um.x.protBeforeNo")).append("\n");
         if (isProtected) {
             log.append("--- ").append(I18n.tr("server.um.x.unlockSection")).append(" ---\n")
-               .append(UpdateManager.sh("pkg unlock -y " + name + " 2>&1", 60)).append("\n");
+               .append(UpdateManager.sh("pkg unlock -y \"$1\" 2>&1", 60, name)).append("\n");
             if (PackageLocks.locked(UpdateManager.sh("pkg lock -l 2>/dev/null", 30), name)) {
                 log.append(I18n.tr("server.um.x.stillProtected")).append("\n");
                 return r.put("success", false).put("log", log.toString())
@@ -377,17 +374,17 @@ public final class PackageRemoval {
             log.append(I18n.tr("server.um.x.protRemoved")).append("\n");
         }
 
-        String deleteOutput = UpdateManager.sh("pkg delete -y " + name + " 2>&1", 180);
+        String deleteOutput = UpdateManager.sh("pkg delete -y \"$1\" 2>&1", 180, name);
         log.append("--- ").append(I18n.tr("server.um.x.removalSection")).append(" ---\n").append(deleteOutput).append("\n");
 
         // The outcome is told by the system, not by the exit code.
-        boolean via = !UpdateManager.ok("pkg info -e " + name, 20);
+        boolean via = !UpdateManager.ok("pkg info -e \"$1\"", 20, name);
         int after = UpdatesReport.countLines(UpdateManager.sh("pkg query %n 2>/dev/null", 60));
         log.append(I18n.tr("server.um.x.pkgsAfter", java.util.Map.of("n", String.valueOf(after)))).append("\n");
         r.put("before", before).put("after", after).put("removed", via);
 
         if (!via) {
-            if (isProtected) log.append("--- ").append(I18n.tr("server.um.x.relockSection")).append(" ---\n").append(UpdateManager.sh("pkg lock -y " + name + " 2>&1", 60));
+            if (isProtected) log.append("--- ").append(I18n.tr("server.um.x.relockSection")).append(" ---\n").append(UpdateManager.sh("pkg lock -y \"$1\" 2>&1", 60, name));
             // pkg states the reason in its output: report it instead of leaving
             // the user to read the log to understand why.
             String why = deleteOutput.contains("locked")

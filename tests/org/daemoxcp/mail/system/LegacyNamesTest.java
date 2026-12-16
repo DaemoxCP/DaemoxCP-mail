@@ -117,9 +117,10 @@ public class LegacyNamesTest {
                 PackageLocks.lockNoteText(List.of("nginx"), "2026-10-30T01:00:00Z").startsWith("# " + PanelMarker.WRITTEN)
                         && PkgBranch.MARK.equals("# " + PanelMarker.WRITTEN));
         String dovecotOld = LegacyNames.oldNamesOf(PanelMarker.DOVECOT, org.daemoxcp.mail.scripts.DovecotConfig.SIGNATURE).get(0);
-        String options = PackageMaintenance.dovecotSignatureOptions();
+        List<String> options = PackageMaintenance.dovecotSignatureArgs();
         check("maintenance looks in dovecot.conf for today's signature and the old one: " + options,
-                options.contains("-e '" + org.daemoxcp.mail.scripts.DovecotConfig.SIGNATURE + "'") && options.contains("-e '" + dovecotOld + "'"));
+                java.util.Collections.indexOfSubList(options, List.of("-e", org.daemoxcp.mail.scripts.DovecotConfig.SIGNATURE)) >= 0
+                        && java.util.Collections.indexOfSubList(options, List.of("-e", dovecotOld)) >= 0);
         check("the Dovecot generator writes today's signature, in both versions",
                 countOf(dovecotScripts(), "— " + org.daemoxcp.mail.scripts.DovecotConfig.SIGNATURE + "\n") == 2);
         String autoconfigOld = LegacyNames.oldNamesOf("autoconfigMarker", Autoconfig.MARKER).get(0);

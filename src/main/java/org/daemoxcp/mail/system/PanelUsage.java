@@ -2,6 +2,7 @@ package org.daemoxcp.mail.system;
 
 import java.util.ArrayList;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.Shell;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -11,6 +12,13 @@ import org.json.JSONObject;
  * <p>Split out of {@link UpdateManager} (CLASS-SPLIT.md, stage 1).
  */
 public final class PanelUsage {
+
+    /**
+     * The panel's classes, read from the jar "$1" with "$2" (tar, or unzip where tar cannot), the rest of the values
+     * left as "$@" for what follows: a script starts with this text and goes on with " | ...".
+     */
+    static final String JAR_CLASSES = "j=$1; t=$2; shift 2; { if [ \"$t\" = unzip ]; then unzip -p \"$j\" "
+            + "'org/daemoxcp/mail/*'; else tar -xOf \"$j\" 'org/daemoxcp/mail/*'; fi; } 2>/dev/null";
 
     private PanelUsage() {}
 
@@ -40,14 +48,14 @@ public final class PanelUsage {
         JSONObject r = new JSONObject().put("success", true).put("pkgName", pkgName);
         if (!UpdateManager.isValidName(pkgName))
             return new JSONObject().put("success", false).put("error", I18n.tr("server.um.deepAnalysis.1"));
-        if (!UpdateManager.ok("pkg info -e " + pkgName, 20))
+        if (!UpdateManager.ok("pkg info -e \"$1\"", 20, pkgName))
             return new JSONObject().put("success", false).put("error", I18n.tr("server.um.panelUsage.1", java.util.Map.of("pkg", String.valueOf(pkgName))));
 
         // --- 1. which executables the package installs ---
-        String list = UpdateManager.sh("pkg query '%Fp' " + pkgName + " 2>/dev/null", 60);
+        String list = UpdateManager.sh("pkg query '%Fp' \"$1\" 2>/dev/null", 60, pkgName);
         String asListed = "pkg query %Fp";
         if (list.isBlank()) {   // format not available: fall back on pkg info -l
-            list = UpdateManager.sh("pkg info -l " + pkgName + " 2>/dev/null", 60);
+            list = UpdateManager.sh("pkg info -l \"$1\" 2>/dev/null", 60, pkgName);
             asListed = "pkg info -l";
         }
         java.util.LinkedHashMap<String, String> runnables = new java.util.LinkedHashMap<>();
@@ -64,15 +72,14 @@ public final class PanelUsage {
         String jar = JavaUpdate.jarPath();
         r.put("jar", jar == null ? "" : jar);
         long bytesRead = 0;
-        String extract = null;
-        if (jar != null && !jar.isBlank() && UpdateManager.ok("test -r " + jar, 15)) {
+        String reader = "tar";
+        if (jar != null && !jar.isBlank() && UpdateManager.ok("test -r \"$1\"", 15, jar)) {
             // bsdtar (libarchive) is in the base system and reads zip archives, so jars too.
-            extract = "tar -xOf " + jar + " 'org/daemoxcp/mail/*' 2>/dev/null";
-            String n = UpdateManager.sh(extract + " | wc -c", 120).trim().replaceAll("[^0-9]", "");
+            String n = UpdateManager.sh(JAR_CLASSES + " | wc -c", 120, jar, reader).trim().replaceAll("[^0-9]", "");
             if (!n.isEmpty()) bytesRead = Long.parseLong(n);
             if (bytesRead == 0 && UpdateManager.ok("command -v unzip >/dev/null 2>&1", 15)) {
-                extract = "unzip -p " + jar + " 'org/daemoxcp/mail/*' 2>/dev/null";
-                n = UpdateManager.sh(extract + " | wc -c", 120).trim().replaceAll("[^0-9]", "");
+                reader = "unzip";
+                n = UpdateManager.sh(JAR_CLASSES + " | wc -c", 120, jar, reader).trim().replaceAll("[^0-9]", "");
                 if (!n.isEmpty()) bytesRead = Long.parseLong(n);
             }
         }
@@ -91,15 +98,18 @@ public final class PanelUsage {
         java.util.Map<String, Integer> withArguments = new java.util.HashMap<>();
         java.util.List<String> tooShort = new ArrayList<>();
         if (readSucceeded && !runnables.isEmpty()) {
-            StringBuilder whole = new StringBuilder(), withSpace = new StringBuilder();
-            for (String name : runnables.keySet()) {
-                if (name.length() < 4) { tooShort.add(name); continue; }
-                whole.append(" -e '").append(name).append("'");
-                withSpace.append(" -e '").append(name).append(" '");
-            }
-            if (whole.length() > 0) {
-                UpdatesReport.countIn(UpdateManager.sh(extract + " | grep -aowF" + whole + " | sort | uniq -c", 180), counts);
-                UpdatesReport.countIn(UpdateManager.sh(extract + " | grep -aoF" + withSpace + " | sort | uniq -c", 180), withArguments);
+            for (String name : runnables.keySet()) if (name.length() < 4) tooShort.add(name);
+            java.util.List<String> whole = Shell.grepPatterns(runnables.keySet(), 4, "");
+            java.util.List<String> withSpace = Shell.grepPatterns(runnables.keySet(), 4, " ");
+            if (!whole.isEmpty()) {
+                java.util.List<String> v = new ArrayList<>(java.util.List.of(jar, reader));
+                v.addAll(whole);
+                UpdatesReport.countIn(UpdateManager.sh(JAR_CLASSES + " | grep -aowF \"$@\" | sort | uniq -c", 180,
+                        v.toArray(String[]::new)), counts);
+                v = new ArrayList<>(java.util.List.of(jar, reader));
+                v.addAll(withSpace);
+                UpdatesReport.countIn(UpdateManager.sh(JAR_CLASSES + " | grep -aoF \"$@\" | sort | uniq -c", 180,
+                        v.toArray(String[]::new)), withArguments);
             }
         }
 
@@ -112,13 +122,13 @@ public final class PanelUsage {
             for (String d : new String[]{"/usr/bin", "/bin", "/usr/sbin", "/sbin", "/usr/local/bin", "/usr/local/sbin"}) {
                 String cand = d + "/" + e.getKey();
                 if (cand.equals(e.getValue())) continue;
-                if (UpdateManager.ok("test -x " + cand, 15)) { elsewhere = cand; break; }
+                if (UpdateManager.ok("test -x \"$1\"", 15, cand)) { elsewhere = cand; break; }
             }
             // Knowing that a second copy exists is not enough: one must know WHICH of the two
             // runs now. If the PATH already picks the other one, removing the package changes
             // nothing - saying "it would become another binary" would be false, and would contradict
             // the box above that has just measured who wins in the PATH.
-            String inUseNow = UpdateManager.sh("command -v " + e.getKey() + " 2>/dev/null", 15).trim();
+            String inUseNow = UpdateManager.sh("command -v \"$1\" 2>/dev/null", 15, e.getKey()).trim();
             boolean isItsOwn = inUseNow.equals(e.getValue());
             used.put(new JSONObject().put("command", e.getKey()).put("path", e.getValue())
                     .put("occurrences", c)
@@ -140,7 +150,7 @@ public final class PanelUsage {
         // can be removed": for a library the right question is a different one, and it is the
         // one asked by the tab of packages without the library they require.
         JSONArray libraries = new JSONArray();
-        for (String l : UpdateManager.sh("pkg query %b " + pkgName + " 2>/dev/null", 30).split("\n"))
+        for (String l : UpdateManager.sh("pkg query %b \"$1\" 2>/dev/null", 30, pkgName).split("\n"))
             if (l.trim().matches("[A-Za-z0-9._+-]{1,128}")) libraries.put(l.trim());
         r.put("providesLibraries", libraries);
         r.put("commandsUsed", used).put("namesTooShort", new JSONArray(tooShort));
@@ -317,10 +327,10 @@ public final class PanelUsage {
         // panel looks at a certificate.
         JSONArray binaries = new JSONArray();
         for (String path : new String[]{"/usr/local/bin/openssl", "/usr/bin/openssl"}) {
-            if (!UpdateManager.ok("test -x " + path, 15)) continue;
+            if (!UpdateManager.ok("test -x \"$1\"", 15, path)) continue;
             binaries.put(new JSONObject().put("path", path)
-                    .put("version", UpdateManager.sh(path + " version 2>&1 | head -1", 20))
-                    .put("pkgName", UpdateManager.sh("pkg which -q " + path + " 2>/dev/null", 20))
+                    .put("version", UpdateManager.sh("\"$1\" version 2>&1 | head -1", 20, path))
+                    .put("pkgName", UpdateManager.sh("pkg which -q \"$1\" 2>/dev/null", 20, path))
                     .put("fromPort", path.startsWith("/usr/local/")));
         }
         String winner = UpdateManager.sh("command -v openssl 2>/dev/null", 15).trim();
@@ -394,12 +404,12 @@ public final class PanelUsage {
 
         JSONArray dependents = new JSONArray();
         for (String pk : Mysql84Move.MAIL_MYSQL_PACKAGES) {
-            if (!UpdateManager.ok("pkg info -e " + pk, 20)) continue;
+            if (!UpdateManager.ok("pkg info -e \"$1\"", 20, pk)) continue;
             dependents.put(new JSONObject().put("name", pk)
-                    .put("version", UpdateManager.sh("pkg query %v " + pk, 20))
-                    .put("installedDependencies", UpdateManager.sh("pkg query %dn " + pk + " 2>/dev/null | tr '\n' ' '", 30))
-                    .put("repositoryDependencies", UpdateManager.sh("pkg rquery -U %dn " + pk + " 2>/dev/null | tr '\n' ' '", 30))
-                    .put("requiredLibraries", UpdateManager.sh("pkg query %B " + pk + " 2>/dev/null | tr '\n' ' '", 30)));
+                    .put("version", UpdateManager.sh("pkg query %v \"$1\"", 20, pk))
+                    .put("installedDependencies", UpdateManager.sh("pkg query %dn \"$1\" 2>/dev/null | tr '\n' ' '", 30, pk))
+                    .put("repositoryDependencies", UpdateManager.sh("pkg rquery -U %dn \"$1\" 2>/dev/null | tr '\n' ' '", 30, pk))
+                    .put("requiredLibraries", UpdateManager.sh("pkg query %B \"$1\" 2>/dev/null | tr '\n' ' '", 30, pk)));
         }
         r.put("dependents", dependents);
 
