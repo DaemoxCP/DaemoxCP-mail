@@ -45,7 +45,7 @@ public final class PartsRelay {
         return Map.of(
                 // The mail folders of the mailboxes (from the names in MySQL, rechecked by SafeNames) and the reload
                 // of Postfix and Dovecot, after adding or removing a domain or a mailbox.
-                "mail-folders", new RootOperation(java.util.Set.of(SSLMailServer.DOMAINS, SSLMailServer.MAILBOXES), (s, r) -> server.regenerateMailConfigs()),
+                "mail-folders", new RootOperation(java.util.Set.of(SSLMailServer.DOMAINS, SSLMailServer.MAILBOXES), (s, r) -> server.services.regenerateMailConfigs()),
                 // Logout: the session of whoever asks for it, and no other. Sessions are removed only by the root
                 // part (A).
                 "logout", new RootOperation(java.util.Set.of(SSLMailServer.ACCOUNT), (s, r) -> {
@@ -111,9 +111,9 @@ public final class PartsRelay {
             // socket.
             HttpExchange ex = "HEAD".equals(r.method()) ? new HeadExchange(exchange) : exchange;
             SSLMailServer.CURRENT_SESSION.set(new Object[]{ex, session});
-            if (!server.accessAllowed(ex, access)) return;
-            if (server.restartLocked(ex, access, r.route())) return;
-            if (server.confirmationMissing(ex, access)) return;
+            if (!server.filters.accessAllowed(ex, access)) return;
+            if (server.filters.restartLocked(ex, access, r.route())) return;
+            if (server.filters.confirmationMissing(ex, access)) return;
             handler.handle(ex);
         } finally {
             I18n.clearCurrent();

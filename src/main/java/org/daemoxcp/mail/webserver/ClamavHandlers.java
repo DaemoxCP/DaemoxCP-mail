@@ -58,13 +58,13 @@ final class ClamavHandlers {
                             clientIp, r.optString("message", ""));
                     }
                     case "enable_freshclam_at_boot" -> {
-                        JSONObject r = server.sysrcSet("clamav_freshclam_enable", "YES");
+                        JSONObject r = server.services.sysrcSet("clamav_freshclam_enable", "YES");
                         response = r;
                         server.audit.logAudit(r.optBoolean("success") ? "CLAMAV_FRESHCLAM_ENABLED" : "CLAMAV_FRESHCLAM_ENABLE_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "enable_clamd_at_boot" -> {
-                        JSONObject r = server.sysrcSet("clamav_clamd_enable", "YES");
+                        JSONObject r = server.services.sysrcSet("clamav_clamd_enable", "YES");
                         response = r;
                         server.audit.logAudit(r.optBoolean("success") ? "CLAMAV_CLAMD_ENABLED" : "CLAMAV_CLAMD_ENABLE_FAILED",
                             clientIp, r.optString("message", ""));
@@ -76,13 +76,13 @@ final class ClamavHandlers {
                             clientIp, r.optString("message", ""));
                     }
                     case "start_clamd" -> {
-                        JSONObject r = server.serviceCommand("clamav_clamd", "start", 60);
+                        JSONObject r = server.services.serviceCommand("clamav_clamd", "start", 60);
                         response = r;
                         server.audit.logAudit(r.optBoolean("success") ? "CLAMAV_CLAMD_STARTED" : "CLAMAV_CLAMD_START_FAILED",
                             clientIp, r.optString("message", ""));
                     }
                     case "start_freshclam" -> {
-                        JSONObject r = server.serviceCommand("clamav_freshclam", "start", 30);
+                        JSONObject r = server.services.serviceCommand("clamav_freshclam", "start", 30);
                         response = r;
                         server.audit.logAudit(r.optBoolean("success") ? "CLAMAV_FRESHCLAM_STARTED" : "CLAMAV_FRESHCLAM_START_FAILED",
                             clientIp, r.optString("message", ""));
@@ -135,7 +135,7 @@ final class ClamavHandlers {
             I18n.tr("server.runs", Map.of("command", "pkg install -y clamav"))));
 
         // 2. freshclam enabled at boot
-        boolean freshclamEnabledBoot = server.isSysrcYes("clamav_freshclam_enable");
+        boolean freshclamEnabledBoot = server.services.isSysrcYes("clamav_freshclam_enable");
         checks.put(server.makeCheck("freshclam-enabled-boot", I18n.tr("server.clam.checkFreshclamBoot"),
             freshclamEnabledBoot,
             freshclamEnabledBoot ? "clamav_freshclam_enable=YES" : I18n.tr("server.clam.freshclamNoBoot"),
@@ -144,7 +144,7 @@ final class ClamavHandlers {
             "sysrc clamav_freshclam_enable=YES"));
 
         // 3. clamd enabled at boot
-        boolean clamdEnabledBoot = server.isSysrcYes("clamav_clamd_enable");
+        boolean clamdEnabledBoot = server.services.isSysrcYes("clamav_clamd_enable");
         checks.put(server.makeCheck("clamd-enabled-boot", I18n.tr("server.clam.checkClamdBoot"),
             clamdEnabledBoot,
             clamdEnabledBoot ? "clamav_clamd_enable=YES" : I18n.tr("server.clam.clamdNoBoot"),
@@ -204,7 +204,7 @@ final class ClamavHandlers {
             I18n.tr("server.clam.fixDb")));
 
         // 5. clamd running
-        boolean clamdRunning = server.isServiceRunning("clamav_clamd");
+        boolean clamdRunning = server.services.isServiceRunning("clamav_clamd");
         checks.put(server.makeCheck("clamd-running", I18n.tr("server.clam.checkClamdRunning"),
             clamdRunning,
             clamdRunning ? I18n.tr("server.clam.clamdRunning")
@@ -215,7 +215,7 @@ final class ClamavHandlers {
             I18n.tr("server.clam.fixClamdRunning")));
 
         // 6. freshclam running (auto-update) -- strict check
-        boolean freshclamRunning = server.isServiceRunning("clamav_freshclam");
+        boolean freshclamRunning = server.services.isServiceRunning("clamav_freshclam");
         // Log analysis: look for "is up to date" or "downloading" in the last 48h
         FreshclamLogStatus fcLog = analyzeFreshclamLog();
         boolean autoUpdateOk = freshclamRunning && fcLog.lastUpdateAgeHours >= 0 && fcLog.lastUpdateAgeHours <= 48;
@@ -346,7 +346,7 @@ final class ClamavHandlers {
     }
 
     private JSONObject installClamav() {
-        return SSLMailServer.onPackageTurn(I18n.tr("server.install.jobName", Map.of("component", "ClamAV")), this::runInstallClamav);
+        return ServiceControl.onPackageTurn(I18n.tr("server.install.jobName", Map.of("component", "ClamAV")), this::runInstallClamav);
     }
 
     private JSONObject runInstallClamav() {
@@ -492,11 +492,11 @@ final class ClamavHandlers {
         installed = clamavInstalled();
         if (!installed) {
             JSONObject res = installClamav();
-            steps.put(server.buildStep("install_clamav", I18n.tr("server.clam.step.install"), res));
+            steps.put(server.services.buildStep("install_clamav", I18n.tr("server.clam.step.install"), res));
             if (!res.optBoolean("success")) anyFailed = true;
             installed = res.optBoolean("success");
         } else {
-            steps.put(server.buildSkipStep("install_clamav", I18n.tr("server.clam.step.installed")));
+            steps.put(server.services.buildSkipStep("install_clamav", I18n.tr("server.clam.step.installed")));
         }
 
         if (!installed) {
@@ -507,21 +507,21 @@ final class ClamavHandlers {
         }
 
         // 2. Enable freshclam at boot
-        if (!server.isSysrcYes("clamav_freshclam_enable")) {
-            JSONObject res = server.sysrcSet("clamav_freshclam_enable", "YES");
-            steps.put(server.buildStep("enable_freshclam_boot", I18n.tr("server.step.enableBoot", Map.of("service", "freshclam")), res));
+        if (!server.services.isSysrcYes("clamav_freshclam_enable")) {
+            JSONObject res = server.services.sysrcSet("clamav_freshclam_enable", "YES");
+            steps.put(server.services.buildStep("enable_freshclam_boot", I18n.tr("server.step.enableBoot", Map.of("service", "freshclam")), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else {
-            steps.put(server.buildSkipStep("enable_freshclam_boot", I18n.tr("server.unbound.step.bootAlready", Map.of("service", "freshclam"))));
+            steps.put(server.services.buildSkipStep("enable_freshclam_boot", I18n.tr("server.unbound.step.bootAlready", Map.of("service", "freshclam"))));
         }
 
         // 3. Enable clamd at boot
-        if (!server.isSysrcYes("clamav_clamd_enable")) {
-            JSONObject res = server.sysrcSet("clamav_clamd_enable", "YES");
-            steps.put(server.buildStep("enable_clamd_boot", I18n.tr("server.step.enableBoot", Map.of("service", "clamd")), res));
+        if (!server.services.isSysrcYes("clamav_clamd_enable")) {
+            JSONObject res = server.services.sysrcSet("clamav_clamd_enable", "YES");
+            steps.put(server.services.buildStep("enable_clamd_boot", I18n.tr("server.step.enableBoot", Map.of("service", "clamd")), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else {
-            steps.put(server.buildSkipStep("enable_clamd_boot", I18n.tr("server.unbound.step.bootAlready", Map.of("service", "clamd"))));
+            steps.put(server.services.buildSkipStep("enable_clamd_boot", I18n.tr("server.unbound.step.bootAlready", Map.of("service", "clamd"))));
         }
 
         // 4. Update the database (may take minutes)
@@ -539,28 +539,28 @@ final class ClamavHandlers {
         } catch (Exception ignored) {}
         if (!dbPresent) {
             JSONObject res = runFreshclam();
-            steps.put(server.buildStep("update_db", I18n.tr("server.clam.step.downloadDb"), res));
+            steps.put(server.services.buildStep("update_db", I18n.tr("server.clam.step.downloadDb"), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else {
-            steps.put(server.buildSkipStep("update_db", I18n.tr("server.clam.step.dbPresent")));
+            steps.put(server.services.buildSkipStep("update_db", I18n.tr("server.clam.step.dbPresent")));
         }
 
         // 5. Start freshclam
-        if (!server.isServiceRunning("clamav_freshclam")) {
-            JSONObject res = server.serviceCommand("clamav_freshclam", "start", 30);
-            steps.put(server.buildStep("start_freshclam", I18n.tr("server.unbound.step.start", Map.of("service", "freshclam")), res));
+        if (!server.services.isServiceRunning("clamav_freshclam")) {
+            JSONObject res = server.services.serviceCommand("clamav_freshclam", "start", 30);
+            steps.put(server.services.buildStep("start_freshclam", I18n.tr("server.unbound.step.start", Map.of("service", "freshclam")), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else {
-            steps.put(server.buildSkipStep("start_freshclam", I18n.tr("server.unbound.step.running", Map.of("service", "freshclam"))));
+            steps.put(server.services.buildSkipStep("start_freshclam", I18n.tr("server.unbound.step.running", Map.of("service", "freshclam"))));
         }
 
         // 6. Start clamd
-        if (!server.isServiceRunning("clamav_clamd")) {
-            JSONObject res = server.serviceCommand("clamav_clamd", "start", 60);
-            steps.put(server.buildStep("start_clamd", I18n.tr("server.clam.step.startClamd"), res));
+        if (!server.services.isServiceRunning("clamav_clamd")) {
+            JSONObject res = server.services.serviceCommand("clamav_clamd", "start", 60);
+            steps.put(server.services.buildStep("start_clamd", I18n.tr("server.clam.step.startClamd"), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else {
-            steps.put(server.buildSkipStep("start_clamd", I18n.tr("server.unbound.step.running", Map.of("service", "clamd"))));
+            steps.put(server.services.buildSkipStep("start_clamd", I18n.tr("server.unbound.step.running", Map.of("service", "clamd"))));
         }
 
         // 7. Configure Rspamd -> ClamAV
@@ -574,10 +574,10 @@ final class ClamavHandlers {
         } catch (Exception ignored) {}
         if (!rspamdConfigured) {
             JSONObject res = ensureRspamdAntivirusConfig();
-            steps.put(server.buildStep("ensure_rspamd_antivirus", I18n.tr("server.clam.step.rspamd"), res));
+            steps.put(server.services.buildStep("ensure_rspamd_antivirus", I18n.tr("server.clam.step.rspamd"), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else {
-            steps.put(server.buildSkipStep("ensure_rspamd_antivirus", I18n.tr("server.clam.step.rspamdDone")));
+            steps.put(server.services.buildSkipStep("ensure_rspamd_antivirus", I18n.tr("server.clam.step.rspamdDone")));
         }
 
         r.put("success", !anyFailed);

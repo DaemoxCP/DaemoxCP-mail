@@ -7,7 +7,8 @@ by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 unde
 4h `MtaStsSetup`, each by what each part does; 4i `SSLMailServer`'s boot sequence; 4j `Fail2banHealthHandlers`' repairs;
 4k `AcmeManager` by what each part does; 4l `SSLMailServer`'s TLS, forwarding, pages and audit file; 4m
 `Fail2banManager`'s bans and permanent ban; 4n `MailboxHandlers`' aliases; 4o `SystemHandlers`' mail traffic; 4p
-`MailDatabase`'s mailbox rules; 4q the installation script by phase.**
+`MailDatabase`'s mailbox rules; 4q the installation script by phase; 4r `SSLMailServer`'s filters, services, session
+routes and static helpers.**
 Internal work:
 nothing changes in what the panel does, on the pages or on the server. DaemoxCP Web did the same between 27/11 and 30/11
 (its CLASS-SPLIT.md); its tools come with it.
@@ -1169,3 +1170,36 @@ SHA-256, and `cmp` finds no difference. To be sure the comparison can fail, a ja
 length, and `cmp` finds the difference.
 
 What is left above 1,000 lines: `SqlCatalog` (a catalog, it stays) and `SSLMailServer` 1,548.
+
+### 4r (16/12): `SSLMailServer`'s filters, services, session routes and static helpers out
+
+**The split.** Spec `tools/splits/2026-12-16-server-filters.txt`, JavaSplit's mode owner as in 4l, run on the VM, six
+groups. `SSLMailServer` goes from 1,548 lines to 953. It keeps its fields (the managers are its state), the routes and
+how each is made (`createContext`, which calls the filters in their order), the start and the stop, and the helpers
+its handlers share (answers, cookies, the request's body, the session of the request). Out of it:
+
+- `RequestFilters` (274 lines, in `filters`): the permission with the action read from the request, CSRF, the host,
+  the recent confirmation and the restart lock, with their headers;
+- `ServiceControl` (176, in `services`): the services' switches in rc.conf, their commands with a time limit, the
+  steps of a repair's report, the mail configuration written again, a package installation on the package turn;
+- `SessionHandlers` (110, in `sessionHandlers`): `/api/language`, `/api/session` and `/api/logout`;
+- `AliasRules` (59), `DnsAnswers` (41) and `QueryParameters` (67): static methods only.
+
+The tool's check: it compiles; 141 of 141 members where the spec says, with the same text and names; 17 of 17 files
+that use a moved member the same apart from the class's name; the other 591 files the same. One check failed, and
+was right: `CommandTimeLimitTest` looked for `dig`, `shown` and `answersName` on `SSLMailServer` by reflection. It
+looks on `DnsAnswers` now, and its list of waits without a limit names `ServiceControl.java` for the mail
+configuration's script, which moved there. The tool does not see that list, which names files and lines; the suite
+does. The suite found one more thing the tool's check does not look at: two imports of `SSLMailServer` that only the
+moved code used (`ErrorText`, `URLDecoder`), found by `UnusedImportsTest` and removed.
+
+**By hand, before the tool.** `extractIdFromQuery` and `extractParamFromQuery` used nothing of the server's, but were
+instance methods called as `server.extract...`. They became static, called as `SSLMailServer.extract...` (26 calls in
+9 files): the tool refuses a static method reached through an instance.
+
+**By hand, after it.** The tool gives every group a field and the server. `AliasRules`, `DnsAnswers` and
+`QueryParameters` have static methods only, so they have a private constructor instead, and the server holds no field
+for them.
+
+What is left above 1,000 lines: only `SqlCatalog`, a catalog of the panel's SQL, which stays as it is. Stage 4 is
+complete.

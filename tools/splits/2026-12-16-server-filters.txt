@@ -1,0 +1,40 @@
+# CLASS-SPLIT.md stage 4r: SSLMailServer's request filters, its service commands and its session routes out, with
+# tools/JavaSplit.java in mode owner as in 4l. The server keeps its fields (the managers are its state), the routes
+# and how each is made (createContext, which calls the filters in their order), the start and the stop, and the
+# helpers its handlers share (answers, cookies, the request's body, the session of the request).
+# Before the tool: extractIdFromQuery and extractParamFromQuery made static (they use nothing of the server's).
+# After it, by hand: AliasRules, DnsAnswers and QueryParameters have static methods only, so they are classes of static
+# methods, without the field the tool gives every group and without a server.
+# Run: java tools/JavaSplit.java split <jar without org/daemoxcp> <this file>
+class   org.daemoxcp.mail.webserver.SSLMailServer
+mode    owner
+owner   server
+stage   4r
+
+group   org.daemoxcp.mail.webserver.RequestFilters accessAllowed csrfAllowed hostAllowed sendMisdirected confirmationMissing sendConfirmationNeeded restartLocked askRootRestartState
+field   filters
+doc     The filters every route's request passes before its handler: the permission (with the action read from the
+doc     request), CSRF, the host the request names, the recent confirmation a dangerous operation needs, and the lock
+doc     a scheduled restart puts on every change.
+
+group   org.daemoxcp.mail.webserver.ServiceControl isSysrcYes isServiceRunning sysrcSet serviceCommand executeServiceCommand buildStep buildSkipStep buildErrorStep regenerateMailConfigs executeScript onPackageTurn
+field   services
+doc     The services, as the handlers drive them: their switch in rc.conf, their commands with a time limit, the steps
+doc     of a repair's report, the mail configuration written again, and a package installation on the package turn.
+
+group   org.daemoxcp.mail.webserver.SessionHandlers handleApiLanguage handleSessionStay handleLogout
+field   sessionHandlers
+doc     The routes of the session itself: the language it reads the panel in, staying signed in, and signing out.
+
+group   org.daemoxcp.mail.webserver.AliasRules afterAliases validCatchAllSource catchAllLoop
+field   aliasRules
+doc     The rules of an alias that need no database: what is left of an address after its aliases, a catch-all's
+doc     source, and a catch-all that would send its mail back to itself.
+
+group   org.daemoxcp.mail.webserver.DnsAnswers dig shown answersName
+field   dnsAnswers
+doc     The DNS questions the handlers ask with dig, and how they read and show the answers.
+
+group   org.daemoxcp.mail.webserver.QueryParameters queryParameter extractIdFromQuery extractParamFromQuery
+field   queryParameters
+doc     A request's query parameters, read and decoded: by name, and the id.

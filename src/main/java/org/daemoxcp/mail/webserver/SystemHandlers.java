@@ -165,11 +165,11 @@ final class SystemHandlers {
             boolean success;
             // Roundcube uses nginx + php_fpm, handle specially
             if (service.equals("roundcube")) {
-                boolean phpSuccess = server.executeServiceCommand("php_fpm", action);
-                boolean nginxSuccess = server.executeServiceCommand("nginx", action);
+                boolean phpSuccess = server.services.executeServiceCommand("php_fpm", action);
+                boolean nginxSuccess = server.services.executeServiceCommand("nginx", action);
                 success = phpSuccess && nginxSuccess;
             } else {
-                success = server.executeServiceCommand(service, action);
+                success = server.services.executeServiceCommand(service, action);
             }
             SSLMailServer.LOGGER.info("[SERVICE] Result: " + (success ? "OK" : "FAILED"));
             server.audit.logAudit("SERVICE_" + action.toUpperCase(Locale.ROOT), server.getClientIp(exchange),
@@ -206,7 +206,7 @@ final class SystemHandlers {
             server.sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed"));
             return;
         }
-        String fresh = SSLMailServer.queryParameter(exchange.getRequestURI().getRawQuery(), "fresh");
+        String fresh = QueryParameters.queryParameter(exchange.getRequestURI().getRawQuery(), "fresh");
         if (fresh != null && !fresh.equals("1")) {
             server.sendJsonError(exchange, 400, I18n.tr("server.badParameter"));
             return;
@@ -439,9 +439,9 @@ final class SystemHandlers {
         try {
             if ("GET".equals(method)) {
                 String query = exchange.getRequestURI().getQuery();
-                String logId = server.extractParamFromQuery(query, "log");
-                String filter = server.extractParamFromQuery(query, "filter");
-                String linesStr = server.extractParamFromQuery(query, "lines");
+                String logId = QueryParameters.extractParamFromQuery(query, "log");
+                String filter = QueryParameters.extractParamFromQuery(query, "filter");
+                String linesStr = QueryParameters.extractParamFromQuery(query, "lines");
                 int lines = 100;
                 try {
                     if (linesStr != null) lines = Integer.parseInt(linesStr);
@@ -552,7 +552,7 @@ final class SystemHandlers {
             server.sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed"));
             return;
         }
-        String action = server.extractParamFromQuery(exchange.getRequestURI().getQuery(), "action");
+        String action = QueryParameters.extractParamFromQuery(exchange.getRequestURI().getQuery(), "action");
         switch (action == null ? "" : action) {
             case "uptime" -> {
                 boolean details = server.currentSession(exchange).map(s -> AuthStore.may(s.admin(), SSLMailServer.SYSTEM_VIEW)).orElse(false);

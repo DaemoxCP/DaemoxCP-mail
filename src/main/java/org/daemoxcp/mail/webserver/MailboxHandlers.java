@@ -81,7 +81,7 @@ final class MailboxHandlers {
                             response.put("id", id);
                             server.audit.logAudit("DOMAIN_CREATED", server.getClientIp(exchange), "Domain: " + domain);
                             // Regenerate configs
-                            server.regenerateMailConfigs();
+                            server.services.regenerateMailConfigs();
                         } else {
                             response.put("success", false);
                             response.put("error", I18n.tr("server.domain.exists"));
@@ -117,13 +117,13 @@ final class MailboxHandlers {
                 }
                 case "DELETE" -> {
                     String query = exchange.getRequestURI().getQuery();
-                    int id = server.extractIdFromQuery(query);
+                    int id = QueryParameters.extractIdFromQuery(query);
                     if (id > 0) {
                         boolean deleted = Main.mailDatabase.domainStore.deleteDomain(id);
                         response.put("success", deleted);
                         if (deleted) {
                             server.audit.logAudit("DOMAIN_DELETED", server.getClientIp(exchange), "Domain ID: " + id);
-                            server.regenerateMailConfigs();
+                            server.services.regenerateMailConfigs();
                         }
                     } else {
                         response.put("success", false);
@@ -155,7 +155,7 @@ final class MailboxHandlers {
         try {
             switch (method) {
                 case "GET" -> {
-                    String transform = SSLMailServer.queryParameter(exchange.getRequestURI().getRawQuery(), "transform");
+                    String transform = QueryParameters.queryParameter(exchange.getRequestURI().getRawQuery(), "transform");
                     if (transform != null) {
                         // Preview of "mailbox -> alias": what is lost, what remains. It changes nothing.
                         int tid;
@@ -172,7 +172,7 @@ final class MailboxHandlers {
                     }
                     // Check if requesting a single mailbox by ID
                     String query = exchange.getRequestURI().getQuery();
-                    int singleId = server.extractIdFromQuery(query);
+                    int singleId = QueryParameters.extractIdFromQuery(query);
 
                     if (singleId > 0) {
                         // Return single mailbox for editing
@@ -319,7 +319,7 @@ final class MailboxHandlers {
                             }
                             results.put(r);
                         }
-                        try { server.regenerateMailConfigs(); } catch (Exception ignore) {}
+                        try { server.services.regenerateMailConfigs(); } catch (Exception ignore) {}
                         response.put("success", true);
                         response.put("results", results);
                         org.json.JSONObject summary = new org.json.JSONObject();
@@ -390,7 +390,7 @@ final class MailboxHandlers {
                             if (id > 0) {
                                 response.put("success", true);
                                 response.put("id", id);
-                                server.regenerateMailConfigs();
+                                server.services.regenerateMailConfigs();
                             } else {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.mailbox.exists"));
@@ -454,7 +454,7 @@ final class MailboxHandlers {
                             if (current != null && (current.junkExpungeDays != junkDays || current.trashExpungeDays != trashDays))
                                 server.audit.logAudit("MAILBOX_CLEANUP_CHANGED", server.getClientIp(exchange), "mailbox_id=" + id + " email=" + current.email
                                         + " junk_days=" + current.junkExpungeDays + "->" + junkDays + " trash_days=" + current.trashExpungeDays + "->" + trashDays);
-                            server.regenerateMailConfigs();
+                            server.services.regenerateMailConfigs();
                         } else {
                             response.put("success", false);
                             response.put("error", I18n.tr("server.mailbox.updateFailed"));
@@ -473,14 +473,14 @@ final class MailboxHandlers {
                         return;
                     }
                     String query = exchange.getRequestURI().getQuery();
-                    int id = server.extractIdFromQuery(query);
+                    int id = QueryParameters.extractIdFromQuery(query);
                     if (id > 0) {
                         MailDatabase.Mailbox via = Main.mailDatabase.mailboxStore.getMailbox(id);
                         boolean deleted = Main.mailDatabase.mailboxStore.deleteMailbox(id);
                         response.put("success", deleted);
                         if (deleted) {
                             server.audit.logAudit("MAILBOX_DELETED", server.getClientIp(exchange), via != null ? via.email : "Mailbox ID: " + id);
-                            server.regenerateMailConfigs();
+                            server.services.regenerateMailConfigs();
                         }
                     } else {
                         response.put("success", false);
@@ -633,7 +633,7 @@ final class MailboxHandlers {
             return r.put("success", false).put("error", I18n.tr("server.convert.failed", Map.of("error", ErrorText.detail("mailboxToAlias", e))));
         }
         server.audit.logAudit("MAILBOX_TO_ALIAS", ip, address + " -> " + String.join(", ", destinations));
-        server.regenerateMailConfigs();
+        server.services.regenerateMailConfigs();
         String msg = I18n.tr("server.convert.nowAlias", Map.of("address", address, "targets", String.join(", ", destinations)));
         if (s.mail().present())
             msg += " " + I18n.tr("server.convert.mailStaysOnDisk", Map.of("path", String.valueOf(org.daemoxcp.mail.system.AddressTransform.mailFolder(address))));

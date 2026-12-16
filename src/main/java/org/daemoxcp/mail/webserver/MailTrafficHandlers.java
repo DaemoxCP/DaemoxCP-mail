@@ -104,7 +104,7 @@ final class MailTrafficHandlers {
 
         try {
             if ("GET".equals(method)) {
-                String action = server.extractParamFromQuery(query, "action");
+                String action = QueryParameters.extractParamFromQuery(query, "action");
 
                 if ("stats".equals(action)) {
                     MailQueueManager.QueueStats stats = server.queueManager.getStats();
@@ -122,7 +122,7 @@ final class MailTrafficHandlers {
                     response.put("top_destinations", topFive(stats.topDestinations));
 
                 } else if ("message".equals(action)) {
-                    MailQueueManager.MessageContent content = server.queueManager.getMessage(server.extractParamFromQuery(query, "id"));
+                    MailQueueManager.MessageContent content = server.queueManager.getMessage(QueryParameters.extractParamFromQuery(query, "id"));
                     response.put("success", content.found);
                     if (content.found) {
                         response.put("from", content.fromHeader == null ? "" : content.fromHeader);
@@ -271,7 +271,7 @@ final class MailTrafficHandlers {
             if ("GET".equals(method)) {
                 // Only the periods the page offers: any number (negative, huge, not a
                 // number) went straight into the query or into an exception shown as it was.
-                String daysStr = server.extractParamFromQuery(exchange.getRequestURI().getQuery(), "days");
+                String daysStr = QueryParameters.extractParamFromQuery(exchange.getRequestURI().getQuery(), "days");
                 int days = switch (daysStr == null ? "7" : daysStr) {
                     case "1" -> 1;
                     case "7" -> 7;

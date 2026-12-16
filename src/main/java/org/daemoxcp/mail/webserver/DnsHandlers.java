@@ -70,7 +70,7 @@ final class DnsHandlers {
             if ("GET".equals(method)) {
                 // Get DKIM info for a domain
                 String query = exchange.getRequestURI().getQuery();
-                int domainId = server.extractIdFromQuery(query);
+                int domainId = QueryParameters.extractIdFromQuery(query);
 
                 if (domainId > 0) {
                     DkimManager.DkimInfo info = server.dkimManager.getDkimInfo(domainId);
@@ -488,7 +488,7 @@ final class DnsHandlers {
         try {
             if ("GET".equals(method)) {
                 String query = exchange.getRequestURI().getQuery();
-                String domain = server.extractParamFromQuery(query, "domain");
+                String domain = QueryParameters.extractParamFromQuery(query, "domain");
 
                 if (domain == null || domain.isEmpty()) {
                     response.put("success", false);
