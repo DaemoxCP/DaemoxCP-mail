@@ -37,6 +37,12 @@
 body { display: flex; flex-direction: column; min-height: 100vh; background-color: var(--bg-body); color: var(--text-primary); transition: background-color 0.3s, color 0.3s; }
 .content { flex: 1 0 auto; }
 .footer { flex-shrink: 0; }
+/*
+ * The project's and its author's links at the foot of the pages: the footer's own colour (white on its dark ground in
+ * both themes), underlined so that colour is not the only sign, and 44 px high under a finger (r9).
+ */
+.footer-links a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.5rem; }
+.footer-links a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .content-container { background-color: var(--bg-card); border-radius: 10px; box-shadow: 0 0 20px var(--shadow-color); padding: 30px; margin-top: 30px; }
 .btn-mail { background-color: var(--accent-bg); border-color: var(--accent-bg); color: white; }
 .btn-mail:hover { background-color: #d63850; border-color: #d63850; color: white; }
