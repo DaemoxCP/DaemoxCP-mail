@@ -26,7 +26,6 @@ public final class PartsRelay {
         this.server = server;
     }
 
-
     /** How large a login request can be (like AuthHandlers). */
     private static final int SIGN_IN_MAX_BODY = 32 * 1024;
 

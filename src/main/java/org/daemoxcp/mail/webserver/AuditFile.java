@@ -17,7 +17,6 @@ public final class AuditFile {
         this.server = server;
     }
 
-
     private static volatile String CACHED_AUDIT_LOG_PATH = null;
 
     // ============== AUDIT LOGGING ==============

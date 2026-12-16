@@ -5,7 +5,6 @@ import org.daemoxcp.mail.util.ErrorText;
 import com.sun.net.httpserver.*;
 import org.json.JSONObject;
 import org.daemoxcp.mail.Main;
-import org.daemoxcp.mail.content.Layout;
 import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.integration.RoundcubeSsoManager;
@@ -34,10 +33,13 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * HTTPS Server for DaemoxCP Mail
- * With login system, sessions, and CSRF protection
+ * The panel's HTTPS server: its routes, each with its access and its filters (the permission, CSRF, the host, the typed
+ * confirmation, the restart lock), the start and the stop, and the helpers its handlers share.
  *
- * Uses MySQL only (no SQLite)
+ * <p>Made with it and held by it: the handlers of each area (CLASS-SPLIT.md, stage 2), the boot sequence (stage 4i),
+ * and, since stage 4l, the panel's TLS ({@link PanelTls}, in {@code tls}), the forwarding between the two parts
+ * ({@link PartsRelay}, in {@code partsRelay}), the pages and their files ({@link PageServing}, in {@code pages}) and
+ * the audit trail ({@link AuditFile}, in {@code audit}).
  */
 public class SSLMailServer {
 
@@ -88,7 +90,6 @@ public class SSLMailServer {
     final SystemHandlers systemHandlers = new SystemHandlers(this);
     final SettingsHandlers settingsHandlers = new SettingsHandlers(this);
     final AdminHandlers adminHandlers = new AdminHandlers(this);
-
 
     /** The HTTPS server; null in the root part, which has no ports (becomeLegacy creates it if needed). */
     private HttpsServer server;
