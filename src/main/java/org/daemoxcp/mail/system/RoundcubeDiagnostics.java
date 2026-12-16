@@ -40,7 +40,7 @@ public final class RoundcubeDiagnostics {
         int line = roots.getJSONObject(0).getInt("line");
         // listen and server_name are in the same block, a few lines above the root.
         int from = Math.max(1, line - 10);
-        String head = UpdateManager.sh("sed -n '" + from + "," + line + "p' " + file + " 2>/dev/null", 30);
+        String head = UpdateManager.sh("sed -n \"$1\" \"$2\" 2>/dev/null", 30, from + "," + line + "p", file);
         String port = "", name = "";
         for (String l : head.split("\n")) {
             Matcher mp = Pattern.compile("^\\s*listen\\s+([0-9]{1,5})\\b").matcher(l);
@@ -57,8 +57,8 @@ public final class RoundcubeDiagnostics {
         // --resolve sets right both the name in the Host header and the one in TLS,
         // but sends the request to the local address: it is the way to talk to the server and nothing else.
         String url = "https://" + name + ":" + port + "/";
-        String out = UpdateManager.sh("curl -sk -m 20 -D - -o /dev/null --resolve " + name + ":" + port
-                + ":127.0.0.1 " + url + " 2>&1", 60);
+        String out = UpdateManager.sh("curl -sk -m 20 -D - -o /dev/null --resolve \"$1\" \"$2\" 2>&1", 60,
+                name + ":" + port + ":127.0.0.1", url);
         Matcher mc = Pattern.compile("HTTP/[0-9.]+\\s+([0-9]{3})").matcher(out);
         String code = mc.find() ? mc.group(1) : "";
         boolean cdn = out.toLowerCase().contains("cf-ray") || out.toLowerCase().contains("server: cloudflare");
@@ -92,21 +92,21 @@ public final class RoundcubeDiagnostics {
               + "        ? '[' . $_SERVER[$k] . ']' : '(not set)', \"\\n\";\n"
               + "}\n"
               + "echo 'cgi.fix_pathinfo = ', ini_get('cgi.fix_pathinfo'), \"\\n\";\n");
-            UpdateManager.ok("chmod 644 " + file, 15);
+            UpdateManager.ok("chmod 644 \"$1\"", 15, file);
             JSONObject pw = testWebmailOrigin();
             String url = pw.optString("url", "");
             if (url.isEmpty()) return new JSONObject().put("ok", false).put("error", I18n.tr("server.um.probePathInfo.2"));
             String n = url.replaceAll("^https://", "").replaceAll(":.*$", "");
             String port = url.replaceAll(".*:", "").replaceAll("/.*$", "");
-            String res = "--resolve " + n + ":" + port + ":127.0.0.1 ";
             String u = "https://" + n + ":" + port + "/" + name + "/skins/elastic/deps/bootstrap.min.css";
-            String out = UpdateManager.sh("curl -sk -m 20 " + res + "'" + u + "' 2>&1 | head -c 1200", 60);
+            String out = UpdateManager.sh("curl -sk -m 20 --resolve \"$1\" \"$2\" 2>&1 | head -c 1200", 60,
+                    n + ":" + port + ":127.0.0.1", u);
             return new JSONObject().put("ok", true).put("url", u).put("output", out.trim());
         } catch (Exception e) {
             return new JSONObject().put("ok", false).put("error", org.daemoxcp.mail.util.ErrorText.detail("RoundcubeDiagnostics", e));
         } finally {
             // The probe disappears in any case: no PHP file must remain in the web root.
-            UpdateManager.ok("rm -f " + file, 20);
+            UpdateManager.ok("rm -f \"$1\"", 20, file);
         }
     }
 
@@ -136,8 +136,8 @@ public final class RoundcubeDiagnostics {
     private static JSONObject testCssAsset(String name, String port) {
         JSONObject r = new JSONObject().put("ok", false);
         String base = "https://" + name + ":" + port;
-        String res = "--resolve " + name + ":" + port + ":127.0.0.1 ";
-        String html = UpdateManager.sh("curl -sk -m 20 " + res + base + "/ 2>/dev/null | head -80", 60);
+        String html = UpdateManager.sh("curl -sk -m 20 --resolve \"$1\" \"$2\"/ 2>/dev/null | head -80", 60,
+                name + ":" + port + ":127.0.0.1", base);
         Matcher m = Pattern.compile("href=\"([^\"]*\\.css[^\"]*)\"").matcher(html);
         if (!m.find()) return r.put("error", I18n.tr("server.um.testCssAsset.1"));
         String css = m.group(1).replace("&amp;", "&");
@@ -246,8 +246,7 @@ public final class RoundcubeDiagnostics {
             // use_secure_urls puts a 16-character prefix in front of every URL: if it is on
             // the rewrite line is needed, in BOTH blocks, otherwise nothing matches any more.
             // It is not presumed: it is read from Roundcube's configuration.
-            boolean safeUrls = UpdateManager.ok("grep -qE \"^[^/]*.use_secure_urls.*=.*(true|1)\" "
-                    + UpdateManager.RC_DIR + "/config/config.inc.php", 20);
+            boolean safeUrls = UpdateManager.ok("grep -qE \"^[^/]*.use_secure_urls.*=.*(true|1)\" \"$1\"/config/config.inc.php", 20, UpdateManager.RC_DIR);
             r.put("safeUrls", safeUrls);
 
             String passes = "";
@@ -294,8 +293,8 @@ public final class RoundcubeDiagnostics {
             if (!ts.matches("[0-9]{8}-[0-9]{6}"))
                 return r.put("success", false).put("error", I18n.tr("server.um.repairNginxPathInfo.10"));
             String bk = "/var/db/daemoxcp-mail/nginx/" + ts;
-            UpdateManager.ok("mkdir -p " + bk, 30);
-            if (!UpdateManager.ok("cp -p " + file + " " + bk + "/nginx.conf", 30))
+            UpdateManager.ok("mkdir -p \"$1\"", 30, bk);
+            if (!UpdateManager.ok("cp -p \"$1\" \"$2\"/nginx.conf", 30, file, bk))
                 return r.put("success", false).put("error", I18n.tr("server.um.repairNginxPathInfo.11", java.util.Map.of("file", String.valueOf(file))));
 
             java.util.List<String> out = new ArrayList<>(lines.subList(0, start));
@@ -305,14 +304,14 @@ public final class RoundcubeDiagnostics {
 
             String test = UpdateManager.sh("nginx -t 2>&1", 60).toLowerCase();
             if (!(test.contains("syntax is ok") && test.contains("test is successful"))) {
-                UpdateManager.ok("cp -p " + bk + "/nginx.conf " + file, 30);
+                UpdateManager.ok("cp -p \"$1\"/nginx.conf \"$2\"", 30, bk, file);
                 return r.put("success", false).put("executed", false)
                         .put("error", I18n.tr("server.um.x.nginxRejected", java.util.Map.of("out", String.valueOf(UpdateManager.sh("nginx -t 2>&1", 60).replace("\n", " ")))));
             }
             String svc = PackageFamilies.realServiceName("nginx");
-            if (svc == null || !UpdateManager.ok("service " + svc + " reload", 60)) {
-                UpdateManager.ok("cp -p " + bk + "/nginx.conf " + file, 30);
-                if (svc != null) UpdateManager.ok("service " + svc + " reload", 60);
+            if (svc == null || !UpdateManager.ok("service \"$1\" reload", 60, svc)) {
+                UpdateManager.ok("cp -p \"$1\"/nginx.conf \"$2\"", 30, bk, file);
+                if (svc != null) UpdateManager.ok("service \"$1\" reload", 60, svc);
                 return r.put("success", false).put("executed", false)
                         .put("error", I18n.tr("server.um.repairNginxPathInfo.12"));
             }
@@ -356,7 +355,7 @@ public final class RoundcubeDiagnostics {
             String logPath = UpdateManager.sh("grep -hE '^[[:space:]]*error_log' /usr/local/etc/nginx/nginx.conf "
                     + "2>/dev/null | head -1 | awk '{print $2}' | tr -d ';'", 30).trim();
             if (!logPath.matches("/[A-Za-z0-9._/-]{1,200}")) logPath = "/var/log/nginx/error.log";
-            String log = UpdateManager.sh("tail -25 " + logPath + " 2>&1", 30);
+            String log = UpdateManager.sh("tail -25 \"$1\" 2>&1", 30, logPath);
             entries.put(new JSONObject().put("title", I18n.tr("server.um.roundcubeDiagnostics.3", java.util.Map.of("logPath", String.valueOf(logPath))))
                     .put("text", log.isEmpty() ? I18n.tr("server.um.x.empty") : log));
 
@@ -367,14 +366,14 @@ public final class RoundcubeDiagnostics {
             for (String piece : pieces) {
                 if (piece.isEmpty()) continue;
                 acc.append('/').append(piece);
-                perm.append(UpdateManager.sh("ls -ld " + acc + " 2>&1", 20)).append('\n');
+                perm.append(UpdateManager.sh("ls -ld \"$1\" 2>&1", 20, acc.toString())).append('\n');
             }
             entries.put(new JSONObject().put("title", I18n.tr("server.um.roundcubeDiagnostics.4"))
                     .put("text", perm.toString().trim()));
 
             // 4. What is really in the served folder
             entries.put(new JSONObject().put("title", I18n.tr("server.um.roundcubeDiagnostics.5", java.util.Map.of("root", String.valueOf(root))))
-                    .put("text", UpdateManager.sh("ls -la " + root + " 2>&1 | head -25", 30)));
+                    .put("text", UpdateManager.sh("ls -la \"$1\" 2>&1 | head -25", 30, root)));
 
             // 5. Which user nginx runs as: it is the one that must be able to read
             String user = UpdateManager.sh("grep -hE '^[[:space:]]*user[[:space:]]' /usr/local/etc/nginx/nginx.conf "
@@ -396,7 +395,7 @@ public final class RoundcubeDiagnostics {
 
             // 6b. The .htaccess says how Roundcube wants to be served: it is the authoritative source
             entries.put(new JSONObject().put("title", I18n.tr("server.um.roundcubeDiagnostics.9", java.util.Map.of("root", String.valueOf(root))))
-                    .put("text", UpdateManager.sh("cat " + root + "/.htaccess 2>&1", 30)));
+                    .put("text", UpdateManager.sh("cat \"$1\"/.htaccess 2>&1", 30, root)));
 
             // 6c. The assets: in 1.7 they go through static.php, and that is where nginx usually gets it wrong.
             if (pw.optBoolean("ok")) {
@@ -420,8 +419,8 @@ public final class RoundcubeDiagnostics {
                     String expected = UpdateManager.RC_DIR + pathInfo;
                     entries.put(new JSONObject().put("title", I18n.tr("server.um.roundcubeDiagnostics.14"))
                             .put("text", "PATH_INFO: " + pathInfo + "\n"
-                                + UpdateManager.sh("ls -l " + expected + " 2>&1", 20) + "\n"
-                                + UpdateManager.sh("ls -d " + UpdateManager.RC_DIR + "/skins/*/ 2>&1 | head -5", 20)));
+                                + UpdateManager.sh("ls -l \"$1\" 2>&1", 20, expected) + "\n"
+                                + UpdateManager.sh("ls -d \"$1\"/skins/*/ 2>&1 | head -5", 20, UpdateManager.RC_DIR)));
                 }
 
                 // The experiment that separates the two possibilities: static.php run by hand,
@@ -429,12 +428,13 @@ public final class RoundcubeDiagnostics {
                 // here, the application works and the problem is in what nginx sends it; if
                 // it fails here too, the problem is inside static.php or its paths.
                 if (!pathInfo.isEmpty() && pathInfo.matches("/[A-Za-z0-9._/-]{1,200}")) {
-                    String cd = "cd " + UpdateManager.RC_DIR + "/public_html && ";
                     String reqUri = "/static.php" + pathInfo;
-                    String withPathInfo = UpdateManager.sh(cd + "env PATH_INFO='" + pathInfo + "' REQUEST_URI='" + reqUri
-                            + "' REQUEST_METHOD=GET php static.php 2>&1 | head -c 400", 60);
-                    String withoutPathInfo = UpdateManager.sh(cd + "env -u PATH_INFO REQUEST_URI='" + reqUri
-                            + "' REQUEST_METHOD=GET php static.php 2>&1 | head -c 400", 60);
+                    String withPathInfo = UpdateManager.sh("cd \"$1\"/public_html && env PATH_INFO=\"$2\" "
+                            + "REQUEST_URI=\"$3\" REQUEST_METHOD=GET php static.php 2>&1 | head -c 400", 60,
+                            UpdateManager.RC_DIR, pathInfo, reqUri);
+                    String withoutPathInfo = UpdateManager.sh("cd \"$1\"/public_html && env -u PATH_INFO "
+                            + "REQUEST_URI=\"$2\" REQUEST_METHOD=GET php static.php 2>&1 | head -c 400", 60,
+                            UpdateManager.RC_DIR, reqUri);
                     entries.put(new JSONObject().put("title", I18n.tr("server.um.roundcubeDiagnostics.15"))
                             .put("text",
                                 "--- " + I18n.tr("server.um.x.withPathInfo", java.util.Map.of("v", String.valueOf(pathInfo))) + " ---\n"
@@ -453,7 +453,7 @@ public final class RoundcubeDiagnostics {
 
                 // The real code installed on THIS server, not the one in the upstream repository.
                 entries.put(new JSONObject().put("title", I18n.tr("server.um.roundcubeDiagnostics.17"))
-                        .put("text", UpdateManager.sh("head -45 " + UpdateManager.RC_DIR + "/public_html/static.php 2>&1", 30)));
+                        .put("text", UpdateManager.sh("head -45 \"$1\"/public_html/static.php 2>&1", 30, UpdateManager.RC_DIR)));
 
                 // PHP may be confined: if it is not allowed to go outside public_html,
                 // static.php does not reach the skins and answers 404 while working.
@@ -473,7 +473,7 @@ public final class RoundcubeDiagnostics {
                 int line = roots.getJSONObject(0).getInt("line");
                 int from = Math.max(1, line - 12), a2 = line + 22;
                 entries.put(new JSONObject().put("title", I18n.tr("server.um.roundcubeDiagnostics.20", java.util.Map.of("line", String.valueOf(line))))
-                        .put("text", UpdateManager.sh("sed -n '" + from + "," + a2 + "p' " + file + " 2>&1", 30)));
+                        .put("text", UpdateManager.sh("sed -n \"$1\" \"$2\" 2>&1", 30, from + "," + a2 + "p", file)));
             }
             return r.put("success", true).put("entries", entries);
         } catch (Exception e) {

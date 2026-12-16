@@ -158,7 +158,7 @@ public final class PythonTransition {
             for (String v : leaf) {
                 String n = "py" + fresh + "-" + v.substring(("py" + old + "-").length());
                 if (!UpdateManager.isValidName(n)) continue;
-                if (UpdateManager.sh("pkg rquery -U %n " + n + " 2>/dev/null").trim().isEmpty()) missing.add(n);
+                if (UpdateManager.sh("pkg rquery -U %n \"$1\" 2>/dev/null", 60, n).trim().isEmpty()) missing.add(n);
                 else newOnes.add(n);
             }
             r.put("newPackages", new JSONArray(newOnes));
@@ -181,7 +181,7 @@ public final class PythonTransition {
             for (String v : leaf) {
                 if (!UpdateManager.isValidName(v)) continue;
                 java.util.List<String> external = new ArrayList<>();
-                for (String d : UpdateManager.sh("pkg query %rn " + v + " 2>/dev/null").split("\n")) {
+                for (String d : UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 60, v).split("\n")) {
                     String t = d.trim();
                     if (t.isEmpty() || t.startsWith("py" + vec + "-")) continue;
                     external.add(t);
@@ -199,7 +199,7 @@ public final class PythonTransition {
 
             // A real simulation: it is the only way to know which files collide.
             if (!newOnes.isEmpty()) {
-                String sim = UpdateManager.sh("pkg install -n " + String.join(" ", newOnes) + " 2>&1", 300);
+                String sim = UpdateManager.sh("pkg install -n \"$@\" 2>&1", 300, newOnes.toArray(String[]::new));
                 boolean conflicts = sim.toLowerCase().contains("conflicts with");
                 r.put("conflict", conflicts);
                 if (conflicts) {
@@ -255,7 +255,7 @@ public final class PythonTransition {
                 // does not change in the plan, and that is right: the job only has to remove the
                 // old one. The "would not change" check applies to the ones the job really installs.
                 java.util.List<String> toInstall = new ArrayList<>();
-                for (String n : newOnes) if (!UpdateManager.ok("pkg info -e " + n, 15)) toInstall.add(n);
+                for (String n : newOnes) if (!UpdateManager.ok("pkg info -e \"$1\"", 15, n)) toInstall.add(n);
                 if (SignedPlans.addPlanChecks(checks, plan, toInstall, family, lock)) lock = true;
                 r.put("plan", GuidedUpdate.planForCard(plan)).put("signature", plan.optString("signature", ""))
                  .put("removedFirst", new JSONArray(removed));
@@ -308,6 +308,9 @@ public final class PythonTransition {
         };
         StringBuilder e = new StringBuilder();
         for (String m : modes) e.append("-e '").append(m).append("' ");
+        // The same patterns as grep's arguments: "-e", the pattern, for each one.
+        java.util.List<String> patterns = new ArrayList<>();
+        for (String m : modes) patterns.addAll(java.util.List.of("-e", m));
 
         String where = "/etc /usr/local/etc /usr/local/bin /usr/local/sbin /usr/local/libexec "
                 + "/usr/local/www /root /var/cron /var/spool/cron /home";
@@ -323,8 +326,12 @@ public final class PythonTransition {
         // and /home and Roundcube's temp folder are written by others than root. "a<newline>b" is one name, and
         // "x;reboot;y" is a name like any other: it reaches the commands below as an argument of its own, never inside
         // their text (before, it went into "pkg which -q " + file, run by sh as root).
+        // The command as the page shows it; it runs with the patterns and the folders as grep's own arguments.
         String cmd = "grep -rIl --null " + e.toString().trim() + " " + where + " 2>/dev/null";
-        String out = Shell.run(Duration.ofSeconds(300), "sh", "-c", cmd).output();
+        java.util.List<String> grepArgs = new ArrayList<>(patterns);
+        grepArgs.addAll(java.util.Arrays.asList(where.split(" ")));
+        String out = Shell.runShellWith(Duration.ofSeconds(300), "grep -rIl --null \"$@\" 2>/dev/null",
+                grepArgs.toArray(String[]::new)).output();
         java.util.List<String> found = new ArrayList<>();
         for (String file : out.split("\0")) {
             if (!file.startsWith("/") || file.startsWith("/usr/local/lib/python")) continue;
@@ -356,8 +363,9 @@ public final class PythonTransition {
                     || file.equals("/etc/crontab") || file.startsWith("/etc/rc.conf");
             // The line that triggered the check: without it, the reader cannot judge
             // whether it is a real execution or a quotation.
-            String line = Shell.run(Duration.ofSeconds(20), "sh", "-c", "grep -m1 -hIE " + e.toString().trim()
-                    + " -- \"$1\" 2>/dev/null | head -c 160", "sh", file).output().trim();
+            String line = Shell.runShellWith(Duration.ofSeconds(20),
+                    "f=$1; shift; grep -m1 -hIE \"$@\" -- \"$f\" 2>/dev/null | head -c 160",
+                    Shell.values(file, patterns)).output().trim();
             JSONObject v = new JSONObject().put("file", file).put("line", line)
                     .put("owner", name.isEmpty()
                             ? (prop.isEmpty() ? I18n.tr("server.um.interpreterReferences.1") : prop) : name);
@@ -416,10 +424,10 @@ public final class PythonTransition {
             java.util.List<String> removable = new ArrayList<>(), heldBack = new ArrayList<>();
             for (String n : family) {
                 if (!UpdateManager.isValidName(n)) continue;
-                String ver = UpdateManager.sh("pkg query %v " + n + " 2>/dev/null", 20).trim();
-                long kb = UpdateManager.number(UpdateManager.sh("pkg query %sb " + n + " 2>/dev/null", 20)) / 1024;
+                String ver = UpdateManager.sh("pkg query %v \"$1\" 2>/dev/null", 20, n).trim();
+                long kb = UpdateManager.number(UpdateManager.sh("pkg query %sb \"$1\" 2>/dev/null", 20, n)) / 1024;
                 java.util.List<String> who = new ArrayList<>();
-                for (String d : UpdateManager.sh("pkg query %rn " + n + " 2>/dev/null").split("\n")) {
+                for (String d : UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 60, n).split("\n")) {
                     String t = d.trim();
                     if (!t.isEmpty()) who.add(t);
                 }
@@ -449,18 +457,18 @@ public final class PythonTransition {
             for (int round = 0; round < 6 && !remaining.isEmpty(); round++) {
                 boolean something = false;
                 for (String n : new ArrayList<>(remaining)) {
-                    if (!UpdateManager.isValidName(n) || !UpdateManager.ok("pkg info -e " + n, 15)) { remaining.remove(n); continue; }
-                    String dependents = UpdateManager.sh("pkg query %rn " + n + " 2>/dev/null").trim();
+                    if (!UpdateManager.isValidName(n) || !UpdateManager.ok("pkg info -e \"$1\"", 15, n)) { remaining.remove(n); continue; }
+                    String dependents = UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 60, n).trim();
                     if (!dependents.isEmpty()) continue;                      // still required: on the next round
                     boolean wasLocked = PackageLocks.locked(UpdateManager.sh("pkg lock -l 2>/dev/null"), n);
-                    if (wasLocked) UpdateManager.ok("pkg unlock -y " + n, 30);
-                    if (UpdateManager.ok("pkg delete -y " + n, 300)) { removed.put(n); something = true; }
+                    if (wasLocked) UpdateManager.ok("pkg unlock -y \"$1\"", 30, n);
+                    if (UpdateManager.ok("pkg delete -y \"$1\"", 300, n)) { removed.put(n); something = true; }
                     else {
                         failed.put(n);
                         // If the removal does not succeed, the package stays: and then it must stay
                         // as it was, locked. Unlocking it and leaving it like that would be worse
                         // than not having tried, because the next update could touch it.
-                        if (wasLocked) UpdateManager.ok("pkg lock -y " + n, 30);
+                        if (wasLocked) UpdateManager.ok("pkg lock -y \"$1\"", 30, n);
                     }
                     remaining.remove(n);
                 }
@@ -490,7 +498,7 @@ public final class PythonTransition {
         for (String n : names) if (UpdateManager.isValidName(n) && out.add(n)) todo.add(n);
         while (!todo.isEmpty()) {
             String n = todo.poll();
-            for (String d : UpdateManager.sh("pkg query %rn " + n + " 2>/dev/null").split("\n")) {
+            for (String d : UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 60, n).split("\n")) {
                 String t = d.trim();
                 if (UpdateManager.isValidName(t) && out.add(t)) todo.add(t);
             }
@@ -579,14 +587,14 @@ public final class PythonTransition {
             String ts = UpdateManager.sh("date '+%Y%m%d-%H%M%S'", 15);
             if (!ts.matches("[0-9]{8}-[0-9]{6}")) throw new IllegalStateException("invalid date");
             String bk = "/var/db/daemoxcp-mail/python/" + ts;
-            if (!UpdateManager.ok("mkdir -p " + bk, 30)) throw new IllegalStateException("cannot create " + bk);
-            UpdateManager.sh("pkg query '%n %v' > " + bk + "/packages-before.txt 2>/dev/null", 60);
+            if (!UpdateManager.ok("mkdir -p \"$1\"", 30, bk)) throw new IllegalStateException("cannot create " + bk);
+            UpdateManager.sh("pkg query '%n %v' > \"$1\"/packages-before.txt 2>/dev/null", 60, bk);
             for (String d : new String[]{"/usr/local/etc/fail2ban", "/usr/local/etc/letsencrypt"}) {
-                if (!UpdateManager.ok("test -d " + d, 10)) { job.write(I18n.tr("server.um.runPythonTransition.5", java.util.Map.of("d", String.valueOf(d)))); continue; }
+                if (!UpdateManager.ok("test -d \"$1\"", 10, d)) { job.write(I18n.tr("server.um.runPythonTransition.5", java.util.Map.of("d", String.valueOf(d)))); continue; }
                 String name = d.substring(d.lastIndexOf('/') + 1);
-                if (!UpdateManager.ok("tar -cf " + bk + "/" + name + ".tar -C " + d + " . 2>/dev/null", 300))
+                if (!UpdateManager.ok("tar -cf \"$1\"/\"$2\".tar -C \"$3\" . 2>/dev/null", 300, bk, name, d))
                     throw new IllegalStateException("copy of " + d + " failed");
-                long n = UpdateManager.number(UpdateManager.sh("tar -tf " + bk + "/" + name + ".tar 2>/dev/null | wc -l", 60));
+                long n = UpdateManager.number(UpdateManager.sh("tar -tf \"$1\"/\"$2\".tar 2>/dev/null | wc -l", 60, bk, name));
                 if (n < 1) throw new IllegalStateException("the copy of " + d + " is empty");
                 job.write("    " + d + " -> " + name + ".tar " + I18n.tr("server.um.x.entries", java.util.Map.of("n", String.valueOf(n))));
             }
@@ -597,8 +605,8 @@ public final class PythonTransition {
             job.write("[3/" + TOT + "] " + I18n.tr("server.um.x.stoppingSvcs"));
             if (services.isEmpty()) job.write("    " + I18n.tr("server.um.x.none"));
             for (String s : services) {
-                boolean wasActive = UpdateManager.ok("service " + s + " status", 20);
-                if (wasActive) { UpdateManager.ok("service " + s + " stop", 120); job.write(I18n.tr("server.um.runPythonTransition.6", java.util.Map.of("s", String.valueOf(s)))); }
+                boolean wasActive = UpdateManager.ok("service \"$1\" status", 20, s);
+                if (wasActive) { UpdateManager.ok("service \"$1\" stop", 120, s); job.write(I18n.tr("server.um.runPythonTransition.6", java.util.Map.of("s", String.valueOf(s)))); }
                 else job.write("    " + s + ": " + I18n.tr("server.um.x.wasStopped"));
             }
 
@@ -684,8 +692,8 @@ public final class PythonTransition {
             job.write(I18n.tr("server.um.runPythonTransition.13", java.util.Map.of("total", String.valueOf(TOT))));
             boolean servicesOk = true;
             for (String s : services) {
-                UpdateManager.ok("service " + s + " start", 120);
-                boolean su = UpdateManager.ok("service " + s + " status", 30);
+                UpdateManager.ok("service \"$1\" start", 120, s);
+                boolean su = UpdateManager.ok("service \"$1\" status", 30, s);
                 job.write("    " + s + ": " + (su ? I18n.tr("server.um.x.running") : I18n.tr("server.um.runPythonTransition.14")));
                 if (!su) servicesOk = false;
             }
@@ -703,13 +711,13 @@ public final class PythonTransition {
             for (String n : newOnes) {
                 if (!UpdateManager.isValidName(n)) continue;
                 int tested = 0;
-                for (String f : UpdateManager.sh("pkg query %Fp " + n + " 2>/dev/null").split("\n")) {
+                for (String f : UpdateManager.sh("pkg query %Fp \"$1\" 2>/dev/null", 60, n).split("\n")) {
                     String t = f.trim();
                     if (!t.startsWith("/usr/local/bin/") && !t.startsWith("/usr/local/sbin/")) continue;
                     if (t.contains("test")) continue;   // no test suites launched by mistake
-                    if (!UpdateManager.ok("test -x " + t, 10)) continue;
+                    if (!UpdateManager.ok("test -x \"$1\"", 10, t)) continue;
                     if (++tested > 4) break;
-                    String o = UpdateManager.sh(t + " --version 2>&1", 120);
+                    String o = UpdateManager.sh("\"$1\" --version 2>&1", 120, t);
                     String ol = o.toLowerCase();
                     boolean good = !o.trim().isEmpty() && !ol.contains("not found") && !ol.contains("traceback")
                             && !ol.contains("importerror") && !ol.contains("modulenotfound")
@@ -761,7 +769,7 @@ public final class PythonTransition {
                 }
                 if (!installedNew) {
                     java.util.List<String> stillThere = new ArrayList<>();
-                    for (String n : listOnDisk) if (UpdateManager.ok("pkg info -e " + n, 15) && n.startsWith("py")) stillThere.add(n);
+                    for (String n : listOnDisk) if (UpdateManager.ok("pkg info -e \"$1\"", 15, n) && n.startsWith("py")) stillThere.add(n);
                     if (!stillThere.isEmpty())
                         job.write(I18n.tr("server.um.x.unlockedNotReplaced", java.util.Map.of("list", String.join(", ", stillThere))));
                 }
