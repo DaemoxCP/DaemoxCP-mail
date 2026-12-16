@@ -1025,14 +1025,19 @@ public class Fail2banManager {
     public boolean reloadPermanentBanFromFile() {
         try {
             ensurePermanentBanFile();
-            permanentBanFileRepair(Paths.get(PERMABAN_FILE));
-            // Shell.run: exitValue() after a wait of 10 seconds that ran out threw, and the pfctl kept running
-            return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10),
-                    "/sbin/pfctl", "-t", PERMABAN_TABLE, "-T", "replace", "-f", PERMABAN_FILE).success();
+            return permanentBanReload(Paths.get(PERMABAN_FILE), PERMABAN_TABLE);
         } catch (Exception e) {
             LOGGER.warning("The permanent ban could not be loaded into pf: " + e.getMessage());
             return false;
         }
+    }
+
+    /** The list's bad lines made comments, then the list loaded into the pf table; the two are parameters for the tests. */
+    boolean permanentBanReload(Path list, String table) throws java.io.IOException {
+        permanentBanFileRepair(list);
+        // Shell.run: exitValue() after a wait of 10 seconds that ran out threw, and the pfctl kept running
+        return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10),
+                "/sbin/pfctl", "-t", table, "-T", "replace", "-f", list.toString()).success();
     }
 
     /** The start of a line of the permanent ban's file the panel made a comment, before the line's own text. */

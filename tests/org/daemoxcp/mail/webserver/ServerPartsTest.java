@@ -35,7 +35,9 @@ import java.util.concurrent.TimeUnit;
  *     of the jar nor a path with "..";</li>
  * <li>the panel's TLS from PEM (PanelTls): every certificate of the chain given is presented, the intermediate
  *     too, without which a client that does not have it refuses the panel; and it speaks through the panel's log
- *     only, one line, never on the terminal (before: a block of debug lines at every start, a stack trace).</li>
+ *     only, one line, never on the terminal (before: a block of debug lines at every start, a stack trace);</li>
+ * <li>the root channel's exchange (ForwardedExchange) takes the client's address as a literal only: a name is
+ *     refused, never looked up in DNS (before 16/12/2026: InetAddress.getByName, and "localhost" became 127.0.0.1).</li>
  * </ol>
  * The handlers are called with the root channel's exchange (ForwardedExchange), as the root part calls them, and the
  * answer read back as the web part reads it. No database, no port of the panel; openssl makes the certificates.
@@ -64,11 +66,28 @@ public class ServerPartsTest {
             pages(server);
             staticFiles(server);
             tls(leaf);
+            clientAddress();
         } finally {
             Shell.run(Duration.ofSeconds(30), "rm", "-rf", dir.toString());
         }
         System.out.println("\n" + (failed == 0 ? "ALL OK" : failed + " CHECKS FAILED"));
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    static void clientAddress() throws Exception {
+        System.out.println("\n== 5. The client's address of the root channel's exchange");
+        RootChannel.Request ok = new RootChannel.Request("index", "GET", "/index", null, Map.of(), "2001:db8::9", "en", 0, 0, null);
+        check("a literal address: the exchange's remote address",
+                new ForwardedExchange(ok, new ByteArrayOutputStream()).getRemoteAddress().getAddress().getHostAddress().equals("2001:db8:0:0:0:0:0:9"));
+        boolean refused;
+        try {
+            RootChannel.Request name = new RootChannel.Request("index", "GET", "/index", null, Map.of(), "localhost", "en", 0, 0, null);
+            new ForwardedExchange(name, new ByteArrayOutputStream());
+            refused = false;
+        } catch (IllegalArgumentException | java.io.IOException e) {
+            refused = true;
+        }
+        check("a name (\"localhost\"): refused, never looked up", refused);
     }
 
     static void auditLine() {

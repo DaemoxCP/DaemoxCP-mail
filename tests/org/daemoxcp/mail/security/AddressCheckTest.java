@@ -19,7 +19,10 @@ import java.net.InetAddress;
  *     same;</li>
  * <li>the permanent ban's file, which pf.conf loads itself: its lines that are not addresses become comments with
  *     their text kept, the rest and the permissions as they were, and once only; and pf takes the file and a
- *     ruleset that loads it, which it refused before (pfctl -n, which loads nothing: root on FreeBSD);</li>
+ *     ruleset that loads it, which it refused before (pfctl -n, which loads nothing: root on FreeBSD); the page's
+ *     reload does the same, and loads the addresses into a table (one of its own, removed after);</li>
+ * <li>the FreeBSD patches' CIDRs (a list downloaded): a literal address of the family asked only, never a name
+ *     looked up (before: "deadbeef/24" was looked up in DNS, "10/8" and "1.2.3/24" taken as BSD shorthand);</li>
  * <li>after the panel's start, the server's own list: every line an address or a comment, and pf takes the
  *     server's pf.conf (pfctl -n). Its start makes a bad line a comment before it loads the rules.</li>
  * </ul>
@@ -75,6 +78,13 @@ public class AddressCheckTest {
                 LoginCodes.subnet("203.0.113.77").equals("v4:203.0.113.")
                         && LoginCodes.subnet("2001:db8:1:2:3:4:5:6").equals("v6:32.1.13.184.0.1.0.2."));
         check("  a word is not an address, and is never looked up: \"?:deadbeef\"", LoginCodes.subnet("deadbeef").equals("?:deadbeef"));
+        java.lang.reflect.Method cidr = org.daemoxcp.mail.system.FreebsdPatches.class.getDeclaredMethod("validCidr", String.class, boolean.class);
+        cidr.setAccessible(true);
+        check("the FreeBSD patches' CIDRs: 192.0.2.0/24 and 2001:db8::/32 yes", (boolean) cidr.invoke(null, "192.0.2.0/24", true)
+                && (boolean) cidr.invoke(null, "2001:db8::/32", false));
+        check("  a name, BSD shorthand, the wrong family, a long prefix no", !(boolean) cidr.invoke(null, "deadbeef/24", true)
+                && !(boolean) cidr.invoke(null, "10/8", true) && !(boolean) cidr.invoke(null, "1.2.3/24", true)
+                && !(boolean) cidr.invoke(null, "2001:db8::/32", true) && !(boolean) cidr.invoke(null, "192.0.2.0/33", true));
 
         permanentBanFile();
         serversList();
@@ -108,6 +118,18 @@ public class AddressCheckTest {
             }
             check("pf refused the file before, and a ruleset that loads it", !pfBefore);
             check("  and takes both now", pfLoads(dir, list));
+            // The page's reload: the same change, then the list into a table (one of its own, removed after)
+            java.nio.file.Files.writeString(list, before, java.nio.charset.StandardCharsets.ISO_8859_1);
+            String table = "probe_permaban_" + ProcessHandle.current().pid();
+            try {
+                boolean loaded = new Fail2banManager().permanentBanReload(list, table);
+                String shown = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(30),
+                        "/sbin/pfctl", "-t", table, "-T", "show").output().replaceAll("\\s+", " ").trim();
+                check("the page's reload: the list's addresses in pf (" + shown + ")", loaded
+                        && shown.equals("192.0.2.1 203.0.113.9 2001:db8::5"));
+            } finally {
+                org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(30), "/sbin/pfctl", "-t", table, "-T", "kill");
+            }
         } finally {
             org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(30), "rm", "-rf", dir.toString());
         }
