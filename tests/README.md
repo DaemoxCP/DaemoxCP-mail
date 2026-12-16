@@ -259,8 +259,34 @@ version and the daily check on; "Check now" asking GitHub for real (until the re
 and the card says so in words) and not asking again within a minute; the daily check off (the recent confirmation:
 cancelled, the switch goes back; confirmed with a console code, it goes off) and on, with a reload and the audit log;
 a newer release (the page's API answer replaced in the browser) on the card and on the *Dashboard*, with the link, a
-link that is not a GitHub release page left out, and the contrast of the link in both themes; at 375 px the card
-fits.
+link that is not a GitHub release page left out, and the contrast of the link in both themes; the *Install* button
+with the server's answers given by the test, so nothing is installed (no button without a newer release; the
+button, the confirmation, Esc sending nothing, a refusal said in words; the steps of an update running, each said in
+words too; the panel down while it restarts and back without the session; every outcome with its command, the
+program's message as text and never as markup, each readable in both themes; the reasons the button cannot be
+pressed); at 375 px the card fits.
+
+`PanelUpdateTest` (VM, root) is the panel's side of the update with one click (`PanelUpdate`), in a folder of its
+own: the program carried by the jar, installed at the start as root:wheel 0755 with a rename (whoever has the old one
+open still reads it whole), rewritten when it or its rights differ, a link in its place replaced and not followed,
+silent the second time; the state the program writes, read key by key (unknown keys, non-ASCII values, a file over
+16 KB and a link left out); running or interrupted (its pid alive and really the program, or just started by the
+panel less than a minute ago); the button's refusals (a version that is not one, not the newest found, an update
+running, the program or daemon(8) missing); the start, detached with daemon(8) in a session of its own, without a
+terminal, with exactly `upgrade --version V` and the test server's options only when both are given; the old logs
+beyond ten removed.
+
+`PanelUpdateScriptTest` (VM, root, the panel running as a service) is the update program
+(`daemoxcp-mail-update`) refusing, before it touches the panel, a release signed with a key made by the test, one
+defect at a time: the project's key does not trust it, a description changed after its signature, a signature of
+another size or none, another product, a line that is not key=value, a version or a jar name or a fingerprint or a
+commit that is not one, an older version, another version than the one asked, a jar that is not the signed one or not
+its version or not an archive, a jar of one's own with another fingerprint. Each says its reason and writes "failed"
+for the page; at the end the panel has the same process and jar, and no boot environment or upgrade folder was made.
+Then `check`, `status` (interrupted when its process is gone), `--check-log`, the order of versions against
+ReleaseCheck's for every pair, the lock (a second upgrade or rollback does not start, at once) and the words it
+refuses. The real upgrade, which stops and starts the panel, is tried on the VM on its own: from the page, from the
+terminal, with the way back by itself after a start that fails and after a signal.
 
 `MailboxAddressMapTest` and `CatchAllTest` (anywhere) are the catch-all's decisions without Postfix: when the start
 adds Postfix's mailbox map after the aliases, rewrites a map that says something else, or leaves a hand-written

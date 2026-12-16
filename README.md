@@ -568,33 +568,41 @@ mount | grep -q ' on /proc ' || mount /proc; java -version
 
 ### Step 5 — The panel and the certificates on the server
 
-1. **Get the panel's jar.** On your computer, download `daemoxcp-mail.jar` from the latest
-   [release](https://github.com/DaemoxCP/DaemoxCP-mail/releases) and check that its SHA-256 is the one in the release notes:
+1. **Get the update program.** On the server, as root, download `daemoxcp-mail-update.sh` from the latest
+   [release](https://github.com/DaemoxCP/DaemoxCP-mail/releases):
 
    ```bash
-   shasum -a 256 daemoxcp-mail.jar
+   fetch https://github.com/DaemoxCP/DaemoxCP-mail/releases/latest/download/daemoxcp-mail-update.sh
    ```
 
-   (`sha256sum daemoxcp-mail.jar` on Linux). Point 2 copies it to the server. Or build it yourself, on any computer
-   with Java 25 and Maven, from this repository:
+   Check that its SHA-256 is the one in the release notes:
+
+   ```bash
+   sha256 daemoxcp-mail-update.sh
+   ```
+2. **Install the panel's jar with it.** It downloads the newest release into `/home/panel` and installs it only if
+   its Ed25519 signature is the project's (the public key is written inside the program) and the jar's SHA-256 is
+   the signed one. It also puts itself in `/usr/local/sbin`, as `daemoxcp-mail-update`, for the updates:
+
+   ```bash
+   sh daemoxcp-mail-update.sh install
+   ```
+
+   The panel lives in `/home/panel`, not in `/root`: its web part runs as its own user, `daemoxcp_mail`, which must
+   be able to read the jar, and `/root` is closed to other users.
+
+   Or build the jar yourself, on any computer with Java 25 and Maven, from this repository:
 
    ```bash
    tools/build-jar.sh
    ```
 
    It writes `target/daemoxcp-mail.jar` with the build number and the commit inside, and prints the jar's
-   SHA-256.
-2. **Put it in `/home/panel`**, not in `/root`. The panel's web part runs as its own user, `daemoxcp_mail`,
-   which must be able to read the jar; `/root` is closed to other users.
+   SHA-256. Then create the folder on the server (`install -d -m 755 /home/panel`) and copy it there from your
+   computer:
 
    ```bash
-   install -d -m 755 /home/panel
-   ```
-
-   Then, from your computer (`target/daemoxcp-mail.jar` if you built it):
-
-   ```bash
-   scp daemoxcp-mail.jar root@203.0.113.10:/home/panel/
+   scp target/daemoxcp-mail.jar root@203.0.113.10:/home/panel/
    ```
 3. **Copy the origin certificates.** The panel's pair can go anywhere: the panel reads it once and keeps it.
    The webmail's pair must stay where you put it, because nginx reads it from there: use
@@ -772,19 +780,19 @@ settings:
 - **FreeBSD and the mail software**: the *Updates* page. It says what is new and does every step in order, with
   its checks. The mail packages are locked against a plain `pkg upgrade`, so the panel updates them itself, one
   at a time, after checking that the new version would not break the mail.
-- **The panel itself**: from the new [release](https://github.com/DaemoxCP/DaemoxCP-mail/releases), copy
-  `daemoxcp-mail.jar` and the two scripts in `tools/upgrade/` to `/root/panel-upgrade/` on the server (create it
-  first with `install -d -m 700 /root/panel-upgrade`), then, as root, with the SHA-256 written in the release
-  notes:
+- **The panel itself**: one button. When a new version is out, the panel tells you. Once a day it reads the list
+  of releases of [DaemoxCP/DaemoxCP-mail](https://github.com/DaemoxCP/DaemoxCP-mail/releases) on GitHub. If one is
+  newer than the panel, it says so, with the link to the release page:
+  - on the *Dashboard*;
+  - on the *Updates* page, which also has *Check now*;
+  - in the periodic report.
 
-  ```bash
-  sh /root/panel-upgrade/upgrade-panel.sh /root/panel-upgrade/daemoxcp-mail.jar <SHA-256>
-  ```
-
-  A jar you built yourself works the same, with its own SHA-256. The whole guide, with the test mailbox, what each
-  step checks and how to go back, is in [`tools/upgrade/README.md`](tools/upgrade/README.md). Before touching
-  anything, the script:
-  - checks the jar's SHA-256;
+  On the *Updates* page, *Install version X* (after the confirmation with your passkey) starts the update program,
+  `daemoxcp-mail-update`, in the background, detached from the panel. The page shows each step, waits while the
+  panel restarts, then asks you to sign in again and says how it ended. Before touching anything the program:
+  - downloads the release and checks its Ed25519 signature with the project's public key, written inside it, and
+    the jar's SHA-256 against the signed one;
+  - refuses a version that is not newer than the running one;
   - photographs the server's state;
   - keeps a boot environment and a copy of the panel.
 
@@ -792,25 +800,29 @@ settings:
   - the first start may only run the new version's migrations;
   - the second must have nothing left to do.
 
-  `rollback-panel.sh` puts everything back, MySQL included, without losing the mail. An upgrade restarts the panel, so everyone
-  signs in again; the mail is not interrupted.
+  If something goes wrong after the new jar is in place, the panel from before comes back by itself. An upgrade
+  restarts the panel, so everyone signs in again; the mail is not interrupted. From the server's terminal it is the
+  same program, with the same checks:
 
-  When a new version is out, the panel tells you. Once a day it reads the list of releases of
-  [DaemoxCP/DaemoxCP-mail](https://github.com/DaemoxCP/DaemoxCP-mail/releases) on GitHub. If one is newer than the panel, it says so,
-  with the link to the release page:
-  - on the *Dashboard*;
-  - on the *Updates* page, which also has *Check now*;
-  - in the periodic report.
+  ```bash
+  daemoxcp-mail-update upgrade
+  ```
 
-  It downloads and installs nothing: the update stays the step above. The check sends GitHub nothing but the request
-  itself (GitHub sees the server's address). It can be turned off on the *Updates* page. A beta panel (0.x) is also
-  told about pre-releases; a 1.x panel only about releases.
+  `daemoxcp-mail-update rollback` brings back the panel from before; `rollback --full` everything, MySQL included,
+  with a restart, without losing the mail. A jar you built yourself goes in with
+  `daemoxcp-mail-update upgrade --jar <file> --sha256 <SHA-256>`. The whole guide, with the test mailbox, what each
+  step checks and how to go back, is in [`tools/upgrade/README.md`](tools/upgrade/README.md).
+
+  A panel older than 1.0.3 does not have the program yet: download it once from the release page, as in
+  [step 5](#step-5--the-panel-and-the-certificates-on-the-server), and run `sh daemoxcp-mail-update.sh upgrade`.
+  From then on the panel keeps it up to date at every start.
+
+  The daily check downloads nothing: a release is downloaded only when you press *Install* or run the program. The
+  check sends GitHub nothing but the request itself (GitHub sees the server's address). It can be turned off on the
+  *Updates* page. A beta panel (0.x) is also told about pre-releases; a 1.x panel only about releases.
 - **Cloudflare's addresses**: the panel keeps the list it trusts, and pf's, up to date by itself (see
   [Network](#network)). The one in your provider's firewall is yours: when *Diagnostics* says Cloudflare changed its
   list, update the panel and webmail rule there and confirm it on the *Firewall* page.
-
-> [!NOTE]
-> Installing a release from the panel itself, with the same checks as `upgrade-panel.sh`, is planned.
 
 ### The tests
 
@@ -835,6 +847,7 @@ in [`tests/README.md`](tests/README.md).
 | `java -jar daemoxcp-mail.jar --empty-folders junk\|trash\|both all\|<mailbox>...` | empties *Junk*, *Trash* or both, in every mailbox or in the ones named, as root: it shows how many messages it deletes and asks you to type that number |
 | `java -jar daemoxcp-mail.jar --panel-port everyone\|cloudflare` | the panel's port open to every address, or only to Cloudflare's when the panel's name goes through Cloudflare's proxy, as root: pf is written again at once |
 | `service daemoxcp_mail start\|stop\|restart\|status` | the panel as a service |
+| `daemoxcp-mail-update check\|upgrade\|rollback\|status` | the panel's update, as root: the newest release and its signature, its installation (the *Install* button runs the same), the way back, how the last one ended |
 
 The console commands must run from `/home/panel`: the panel's database is in `database/` next to the jar.
 
@@ -873,7 +886,7 @@ panel never closes SSH, in pf or anywhere else, so the terminal is always the wa
 | **The panel stopped answering after choosing IPv4 only or IPv6 only** | `cd /home/panel && java -jar daemoxcp-mail.jar --ip-family both` |
 | **The panel stopped answering after a step of *Server addresses*** | `cd /home/panel && java -jar daemoxcp-mail.jar --addresses show`, then `--addresses ipv6-off` or `--addresses ipv4-dhcp`. Without network, your provider's web console still reaches the server |
 | **The panel does not answer at all** | `service daemoxcp_mail status`, then `service daemoxcp_mail restart`. What it did is in its log: `tail -n 50 /var/db/daemoxcp-mail/panel.log` |
-| **An upgrade of the panel went wrong** | `sh /root/panel-upgrade/rollback-panel.sh /home/panel-upgrade-<date>`, then `shutdown -r now`: see [tools/upgrade/README.md](tools/upgrade/README.md) |
+| **An upgrade of the panel went wrong** | `daemoxcp-mail-update status` says how it ended. The panel from before: `daemoxcp-mail-update rollback`. Everything from before, MySQL included: `daemoxcp-mail-update rollback --full`, then `shutdown -r now`. See [tools/upgrade/README.md](tools/upgrade/README.md) |
 | **A reinstallation from the menu went wrong** | the terminal menu, option 6: the boot environment taken before it, then a reboot after asking |
 | **Junk or Trash filled the mailboxes** | `cd /home/panel && java -jar daemoxcp-mail.jar --empty-folders junk all` (or `trash`, `both`, or the mailboxes by name): it says how many messages it deletes and asks you to type that number |
 | **pf seems to block something it should not** | `pfctl -sr` shows the rules in use; the panel keeps a copy of every `/etc/pf.conf` it replaced next to it, as `/etc/pf.conf.bak.<time>`. `pfctl -d` turns pf off for the moment and `pfctl -e` on again: turn it on yourself, because the panel keeps a pf that someone turned off as it is |
