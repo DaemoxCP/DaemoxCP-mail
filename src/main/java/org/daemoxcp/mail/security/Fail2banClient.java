@@ -100,8 +100,14 @@ public final class Fail2banClient {
         return r.output().trim();
     }
 
-    /** The first line of fail2ban-client's error, without its time and process: "[Errno 61] Connection refused". */
+    /**
+     * fail2ban-client's error, without its time and process: "[Errno 61] Connection refused" for a refused connection,
+     * whatever the command (for a ping it prints only that, for the others "[[Errno 61] Connection refused] Unable to
+     * contact server. Is it running?"); otherwise its first line.
+     */
     private static String firstErrorLine(String output) {
+        java.util.regex.Matcher refused = REFUSED.matcher(output);
+        if (refused.find()) return refused.group();
         String line = output.strip().lines().findFirst().orElse("");
         int i = line.indexOf("ERROR");
         return (i >= 0 ? line.substring(i + "ERROR".length()) : line).strip();

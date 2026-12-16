@@ -153,6 +153,14 @@ public class Fail2banClientTest {
             message = e.getMessage();
         }
         check("no answer: an exception that names the refusal (" + message + ")", message.equals(REFUSED));
+        message = "";
+        try {
+            Fail2banClient.answer(LIMIT, "status");
+        } catch (Fail2banClient.NoAnswer e) {
+            message = e.getMessage();
+        }
+        // For a command that is not a ping fail2ban-client adds "Unable to contact server": the same text on the page
+        check("  the same text for a command that is not a ping (" + message + ")", message.equals(REFUSED));
         Fail2banManager m = new Fail2banManager();
         boolean thrown = false;
         try {
