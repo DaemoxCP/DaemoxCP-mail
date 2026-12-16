@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
  * <li>the files, in a folder of the test's own: the backend file written when missing (rw-r--r--), not again
  *     when the same, rewritten when an older one of the panel's, left when someone removed its first line;
  *     jail.local changed keeping its permissions, and not written when there is nothing to change (root, VM);</li>
- * <li>the configuration fail2ban would load (fail2ban-client -d), and the jails running now (the last "Jail 'x'
- *     uses" line of each in fail2ban's log, written when it was started or reloaded): every one on polling;</li>
+ * <li>the configuration fail2ban would load (fail2ban-client -d), and the jails running now (the backend
+ *     fail2ban-client stats gives for each): every one on polling;</li>
  * <li>the burst, on a jail of the test's own, added to the running fail2ban with the backend the configuration
  *     gives the panel's jail, watching a file of the test's own: 3,000 lines written one by one over some seconds,
  *     a line about every millisecond, as nginx writes a line for each request of a scan, while fail2ban is
@@ -130,20 +130,25 @@ public class Fail2banBackendTest {
         }
     }
 
-    /** The jails running now: the last "Jail 'x' uses <backend>" line of each says poller. */
+    /**
+     * The jails running now: each one's backend as fail2ban-client stats gives it, polling. Not from fail2ban's log
+     * (its "Jail 'x' uses" lines): fail2ban writes them when it starts a jail, and since the log is rotated
+     * (Fail2banLog) they are gone from it, and later from its copies too.
+     */
     static void running() throws Exception {
         System.out.println("\n== 3b. The jails running now");
         Matcher list = Pattern.compile("Jail list:\\s*(.*)").matcher(Shell.run(LIMIT, CLIENT, "status").output());
         String[] jails = list.find() ? list.group(1).trim().split(",\\s*") : new String[0];
         check("fail2ban answers with its jails (" + jails.length + ")", jails.length > 1);
-        java.util.List<String> log = Files.readAllLines(Path.of("/var/log/fail2ban.log"), StandardCharsets.ISO_8859_1);
+        // A row of its table: the jail, a separator, its backend, a separator, then the counts
+        java.util.Map<String, String> backends = new java.util.HashMap<>();
+        Matcher row = Pattern.compile("(?m)^\\s*([A-Za-z0-9_-]+)\\s+\\S\\s+([a-z]+)\\s+\\S")
+                .matcher(Shell.run(LIMIT, CLIENT, "stats").output());
+        while (row.find()) backends.put(row.group(1), row.group(2));
         for (String j : jails) {
-            String last = "";
-            for (String l : log) {
-                int at = l.indexOf("Jail '" + j + "' uses ");
-                if (at >= 0) last = l.substring(at + ("Jail '" + j + "' uses ").length()).trim();
-            }
-            check("  " + j + ": " + (last.isEmpty() ? "no line" : last), last.startsWith("poller"));
+            String backend = backends.getOrDefault(j, "");
+            check("  " + j + ": " + (backend.isEmpty() ? "not in fail2ban-client stats" : backend),
+                    backend.equals("polling"));
         }
     }
 

@@ -62,10 +62,13 @@ function portOpen(port) {
     return new Promise(resolve => { const s = net.connect(port, '127.0.0.1', () => { s.destroy(); resolve(true); }); s.on('error', () => resolve(false)); });
 }
 function f2b(args) { return remote(F2B + ' ' + args + ' 2>&1').trim(); }
-// Two documentation addresses that fail2ban's log does not name, in a random order.
+// Two documentation addresses that fail2ban's log and its copies do not name, in a random order. The copies the panel's
+// newsyslog line compresses (Fail2banLog) are read with bzcat: grep finds nothing in them.
 function unseenAddresses() {
-    const seen = new Set(remote("grep -hoE '(192\\.0\\.2|198\\.51\\.100|203\\.0\\.113)\\.[0-9]+' /var/log/fail2ban.log* 2>/dev/null"
-        + " | sort -u || true").split('\n').map(l => l.trim()).filter(Boolean));
+    const seen = new Set(remote("{ cat /var/log/fail2ban.log /var/log/fail2ban.log.[0-9];"
+        + " bzcat /var/log/fail2ban.log.*.bz2; } 2>/dev/null"
+        + " | grep -oE '(192\\.0\\.2|198\\.51\\.100|203\\.0\\.113)\\.[0-9]+' | sort -u || true")
+        .split('\n').map(l => l.trim()).filter(Boolean));
     const free = [];
     for (const net of ['192.0.2.', '198.51.100.', '203.0.113.'])
         for (let i = 1; i < 255; i++) if (net + i !== NEVER_BANNED && !seen.has(net + i)) free.push(net + i);

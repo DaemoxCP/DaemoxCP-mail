@@ -57,8 +57,9 @@ public final class Fail2banAutoSetup {
             boolean filterChanged = writeFilterIfMissing();
             // 3. Jail
             boolean jailChanged = appendJailIfMissing();
-            // 4. Log rotation
+            // 4. Log rotation: the panel's sign-in log, and fail2ban's own (nothing else rotates it on FreeBSD)
             writeNewsyslogIfMissing();
+            Fail2banLog.ensureQuietly();
             // 4b. Every jail on polling, the panel's own too (backendText says why)
             boolean installed = Files.isDirectory(Paths.get(FILTER_DIR)); // without fail2ban nothing to set
             boolean backendChanged = installed && writeBackendFile(Paths.get(BACKEND_FILE));
@@ -595,9 +596,14 @@ public final class Fail2banAutoSetup {
         return false;
     }
 
-    /** The newsyslog.conf(5) line: file, owner:group, mode, copies, size in KB, when, flags. */
+    /**
+     * The newsyslog.conf(5) line: file, owner:group, mode, copies, size in KB, when, flags. Flags: B, no line of
+     * newsyslog's own written in the log (fail2ban reads it, and it is not syslog's format); C, made when missing; J,
+     * the old copies compressed; N, no process to signal: the panel opens the log for each line (AuditFile). Until
+     * 16/12/2026 only JC: newsyslog sent SIGHUP to syslogd at every rotation, and wrote its own line in the log.
+     */
     static String newsyslogText(String owner) {
-        return NEWSYSLOG_HEADER + LOG_FILE + "    " + owner + "    640    7    1024    *    JC\n";
+        return NEWSYSLOG_HEADER + LOG_FILE + "    " + owner + "    640    7    1024    *    BCJN\n";
     }
 
     /** The owner of the log: daemoxcp_mail:wheel with the panel separated (PanelSeparation), otherwise root:wheel. */
