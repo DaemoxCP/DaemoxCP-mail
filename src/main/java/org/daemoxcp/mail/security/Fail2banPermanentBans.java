@@ -11,15 +11,16 @@ import java.nio.file.*;
  */
 public final class Fail2banPermanentBans {
 
-    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(Fail2banPermanentBans.class.getName());
+    private static final java.util.logging.Logger LOGGER =
+            java.util.logging.Logger.getLogger(Fail2banPermanentBans.class.getName());
 
     private final Fail2banManager manager;
 
     /**
      * The permanent ban's file is one, and so is its lock: adding, removing, listing, making the file, the reload into
-     * pf and the repair of its lines all take it. Until 16/12/2026 add, remove and list were synchronized on Fail2banManager, and
-     * the reload and the repair at the start took no lock at all: a repair that rewrote the file while the page added
-     * an address wrote back the list it had read before, without that address.
+     * pf and the repair of its lines all take it. Until 16/12/2026 add, remove and list were synchronized on
+     * Fail2banManager, and the reload and the repair at the start took no lock at all: a repair that rewrote the file
+     * while the page added an address wrote back the list it had read before, without that address.
      */
     static final Object PERMANENT_BAN_LOCK = new Object();
 
@@ -139,7 +140,7 @@ public final class Fail2banPermanentBans {
         }
     }
 
-    /** {@link #permanentBanFileRepair}'s work, for who already holds the lock: the reload takes it once, around both. */
+    /** {@link #permanentBanFileRepair}'s work, for who holds the lock: the reload takes it once, around both. */
     private static int repairLines(Path list) throws java.io.IOException {
         if (!Files.isRegularFile(list, LinkOption.NOFOLLOW_LINKS)) return 0;
         java.util.List<String> lines = Files.readAllLines(list, java.nio.charset.StandardCharsets.ISO_8859_1);

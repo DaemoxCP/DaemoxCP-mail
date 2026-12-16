@@ -33,7 +33,8 @@ public class PermanentBanLockTest {
     interface Operation { Object run() throws Exception; }
 
     /** The operation waits while the lock is held, and ends once it is released: its result, or its error. */
-    static boolean waitsForTheLock(String what, Operation op, java.util.function.Predicate<Object> ended) throws Exception {
+    static boolean waitsForTheLock(String what, Operation op, java.util.function.Predicate<Object> ended)
+            throws Exception {
         AtomicReference<Object> outcome = new AtomicReference<>();
         Thread t;
         boolean waited;
@@ -91,9 +92,11 @@ public class PermanentBanLockTest {
             check("  and it repaired the list", Files.readString(list, StandardCharsets.UTF_8)
                     .contains(Fail2banPermanentBans.NOT_AN_ADDRESS + "abc:def"));
             Files.writeString(list, "192.0.2.7\n", StandardCharsets.UTF_8);
-            waitsForTheLock("the reload into pf", () -> manager.permanent.permanentBanReload(list, table), Boolean.TRUE::equals);
-            check("  and it loaded the list", Shell.run(Duration.ofSeconds(30), "/sbin/pfctl", "-t", table, "-T", "show")
-                    .output().trim().equals("192.0.2.7"));
+            waitsForTheLock("the reload into pf", () -> manager.permanent.permanentBanReload(list, table),
+                    Boolean.TRUE::equals);
+            check("  and it loaded the list",
+                    Shell.run(Duration.ofSeconds(30), "/sbin/pfctl", "-t", table, "-T", "show").output().trim()
+                            .equals("192.0.2.7"));
         } finally {
             Shell.run(Duration.ofSeconds(30), "/sbin/pfctl", "-t", table, "-T", "kill");
             Shell.run(Duration.ofSeconds(30), "rm", "-rf", dir.toString());

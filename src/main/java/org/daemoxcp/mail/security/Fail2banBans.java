@@ -16,7 +16,8 @@ import org.daemoxcp.mail.i18n.I18n;
  */
 public final class Fail2banBans {
 
-    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(Fail2banBans.class.getName());
+    private static final java.util.logging.Logger LOGGER =
+            java.util.logging.Logger.getLogger(Fail2banBans.class.getName());
 
     private final Fail2banManager manager;
 

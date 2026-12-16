@@ -111,7 +111,8 @@ public class AddressCheckTest {
                     + "192.0.2.1\n" + n + "abc:def\n2001:db8::5\n" + n + "999.999.999.999\n" + n + "cafe\n" + n + "bad?line??\n203.0.113.9\n"));
             check("  its permissions kept, no file left beside", java.nio.file.attribute.PosixFilePermissions.toString(
                     java.nio.file.Files.getPosixFilePermissions(list)).equals("rw-r-----") && dir.toFile().list().length == 1);
-            check("  once: nothing more to change the second time", Fail2banPermanentBans.permanentBanFileRepair(list) == 0
+            check("  once: nothing more to change the second time",
+                    Fail2banPermanentBans.permanentBanFileRepair(list) == 0
                     && java.nio.file.Files.readString(list, java.nio.charset.StandardCharsets.UTF_8).equals(after));
             check("  no file: nothing", Fail2banPermanentBans.permanentBanFileRepair(dir.resolve("none")) == 0);
             if (!"root".equals(System.getProperty("user.name")) || !System.getProperty("os.name").contains("FreeBSD")) {
