@@ -94,6 +94,12 @@ public final class PanelSeparation {
     private static volatile String notSeparated = "not started yet";
     private static volatile RootChannel channel;
     private static boolean hookAdded;
+    /** daemon(8) was run for the web part, and it was not stopped since: a stop at shutdown waits for its pidfile. */
+    private static volatile boolean launched;
+    /** The root part is shutting down: no web part is launched any more. */
+    private static boolean shuttingDown;
+    /** How long a stop at shutdown waits for the supervisor of a web part just launched to write its pidfile. */
+    static final int LAUNCH_PID_SECONDS = 10;
 
     private PanelSeparation() {}
 
@@ -341,6 +347,17 @@ public final class PanelSeparation {
      * what it started and says why. The dispatcher is SSLMailServer in ROOT_PART mode.
      */
     public static String startWebPart(int port, RootChannel.Dispatcher dispatcher) {
+        // If the root part shuts down for any reason (even an error right after, before Main registers its shutdown),
+        // the web part stops with it: on its own it would answer 503 to every API call (measured on the VM on
+        // 2026-11-07). Registered before the web part is launched, not once it answers: a TERM while the root part
+        // waited for it (service stop during a start, an upgrade going back) left it running alone on the port, and
+        // its daemon(8) restarted it (measured on the VM on 2026-12-16).
+        synchronized (PanelSeparation.class) {
+            if (!hookAdded) {
+                hookAdded = true;
+                Runtime.getRuntime().addShutdownHook(new Thread(PanelSeparation::stopAtShutdown, "web-part-stop"));
+            }
+        }
         String why = startOrReason(port, dispatcher);
         if (why != null) {
             stop();
@@ -348,16 +365,28 @@ public final class PanelSeparation {
         } else {
             active = true;
             notSeparated = null;
-            // If the root part shuts down for any reason (even an error right after, before Main registers
-            // its shutdown), the web part stops with it: on its own it would answer 503 to every API call.
-            // Measured on the VM on 2026-11-07: an error in the root part after this point left the web
-            // part orphaned.
-            if (!hookAdded) {
-                hookAdded = true;
-                Runtime.getRuntime().addShutdownHook(new Thread(PanelSeparation::stop, "web-part-stop"));
-            }
         }
         return why;
+    }
+
+    /**
+     * The stop at the root part's shutdown. No web part is launched after it. One launched a moment ago may not have
+     * its supervisor's pidfile yet (daemon(8) writes it a moment after it returns): waited for, up to
+     * LAUNCH_PID_SECONDS, then stopped like {@link #stop}.
+     */
+    static void stopAtShutdown() {
+        synchronized (PanelSeparation.class) {
+            shuttingDown = true;
+        }
+        for (int i = 0; launched && supervisor() <= 0 && i < LAUNCH_PID_SECONDS * 4; i++) {
+            try {
+                Thread.sleep(250);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        stop();
     }
 
     private static String startOrReason(int port, RootChannel.Dispatcher dispatcher) {
@@ -382,7 +411,14 @@ public final class PanelSeparation {
             return "the web part's log " + webLog + " could not be prepared: " + e.getMessage();
         }
         List<String> cmd = command(javaPath(), jarPath());
-        Shell.Result r = Shell.run(Duration.ofSeconds(30), cmd.toArray(new String[0]));
+        Shell.Result r;
+        // Under the class's lock, as the shutdown's flag: either the shutdown comes first and nothing is launched,
+        // or the launch is marked before the shutdown's stop looks for it.
+        synchronized (PanelSeparation.class) {
+            if (shuttingDown) return "the root part is shutting down";
+            launched = true;
+            r = Shell.run(Duration.ofSeconds(30), cmd.toArray(new String[0]));
+        }
         if (!r.success()) return "daemon(8) could not start the web part: " + r.outputTrim();
         String why = waitForWeb(new Probe() {
             @Override public int supervisor() { return PanelSeparation.supervisor(); }
@@ -546,6 +582,7 @@ public final class PanelSeparation {
     public static synchronized void stop() {
         active = false;
         stopSupervisor();
+        launched = false;
         RootChannel c = channel;
         channel = null;
         if (c != null) c.close();
