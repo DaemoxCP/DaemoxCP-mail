@@ -125,7 +125,7 @@ final class UpgradeOutcome {
             JSONObject x = c.getJSONObject(i);
             String name = x.optString("name");
             if (!PackagePlan.isValidName(name)) continue;
-            String now = PackagePlan.sh("pkg query %v " + name + " 2>/dev/null", 30);
+            String now = PackagePlan.sh("pkg query %v \"$1\" 2>/dev/null", 30, name);
             String expected = "remove".equals(x.optString("type")) ? "" : x.optString("to");
             outcome.put(new JSONObject().put("name", name).put("type", x.optString("type"))
                     .put("expected", expected.isEmpty() ? I18n.tr("server.plan.removed") : expected)

@@ -41,23 +41,25 @@ public final class VmailPermissions {
 
     private VmailPermissions() {}
 
-    static int count(String findArgs) {
-        Shell.Result r = Shell.runShell(Duration.ofSeconds(300), "find " + root + " -mindepth 1 " + findArgs + " 2>/dev/null | wc -l");
+    /** How many entries under root match find's tests, given one word each. */
+    static int count(String... findTests) {
+        Shell.Result r = Shell.runShellWith(Duration.ofSeconds(300), "r=$1; shift; find \"$r\" -mindepth 1 \"$@\" 2>/dev/null | wc -l",
+                Shell.values(root.toString(), java.util.List.of(findTests)));
         try { return Integer.parseInt(r.outputTrim().trim()); } catch (NumberFormatException e) { return -1; }
     }
 
     public static void ensureAtBoot() {
         try {
             if (!Files.isDirectory(root) || Shell.run(Duration.ofSeconds(10), "id", "-u", "vmail").exitCode() != 0) return;
-            int open = count("-user vmail ! -type l -perm +077");
+            int open = count("-user", "vmail", "!", "-type", "l", "-perm", "+077");
             if (open <= 0) return;
-            int dirs = count("-user vmail -type d -perm +077");
+            int dirs = count("-user", "vmail", "-type", "d", "-perm", "+077");
             // As vmail (SHELL says why), with its environment and nothing of the panel's.
             Shell.Result r = Shell.run(Duration.ofSeconds(600), org.daemoxcp.mail.security.RunAs.line("vmail", "vmail",
                     "/usr/bin/find", root.toString(), "-mindepth", "1", "-user", "vmail", "!", "-type", "l", "-perm", "+077",
                     "-exec", "/bin/chmod", "go-rwx", "{}", "+"));
-            int left = count("-user vmail ! -type l -perm +077");
-            int foreign = count("! -user vmail");
+            int left = count("-user", "vmail", "!", "-type", "l", "-perm", "+077");
+            int foreign = count("!", "-user", "vmail");
             String unreadable = unreadableByVmail();
             if (left != 0 || unreadable != null) {
                 LOGGER.warning("[VmailPermissions] NOT_APPLIED: chmod exit " + r.exitCode() + ", still open: " + left
@@ -73,8 +75,10 @@ public final class VmailPermissions {
 
     /** Can vmail still enter every domain and every mailbox? null if so, otherwise the first one that fails. */
     static String unreadableByVmail() {
-        Shell.Result r = Shell.runShell(Duration.ofSeconds(120),
-                "find " + root + " -mindepth 1 -maxdepth 2 -type d -print0 | xargs -0 -n 50 su -m vmail -c 'for d; do [ -r \"$d\" ] && [ -x \"$d\" ] || echo \"$d\"; done' sh");
+        Shell.Result r = Shell.runShellWith(Duration.ofSeconds(120),
+                "find \"$1\" -mindepth 1 -maxdepth 2 -type d -print0"
+                + " | xargs -0 -n 50 su -m vmail -c 'for d; do [ -r \"$d\" ] && [ -x \"$d\" ] || echo \"$d\"; done' sh",
+                root.toString());
         String out = r.outputTrim();
         return out.isEmpty() ? null : "vmail cannot enter " + out.split("\n")[0];
     }

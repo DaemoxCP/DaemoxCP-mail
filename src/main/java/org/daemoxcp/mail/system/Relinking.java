@@ -61,19 +61,17 @@ public final class Relinking {
                 // All of them must be re-locked, even a failed unlock: that way the list on disk is closed.
                 unlockedPackages.addAll(toUnlock);
                 for (String n : toUnlock)
-                    job.write("    " + n + ": " + (UpdateManager.ok("pkg unlock -y " + n, 30) ? I18n.tr("server.um.x.unlocked") : I18n.tr("server.um.runRelinking.4")));
+                    job.write("    " + n + ": " + (UpdateManager.ok("pkg unlock -y \"$1\"", 30, n) ? I18n.tr("server.um.x.unlocked") : I18n.tr("server.um.runRelinking.4")));
             } else job.write(I18n.tr("server.um.runRelinking.5"));
 
             job.advance(3, 5);
             job.write("");
             job.write(I18n.tr("server.um.runRelinking.6"));
-            StringBuilder el = new StringBuilder();
-            for (String n : names) el.append(' ').append(n);
             // FIRST a dry run: if pkg reports file conflicts, we stop.
             // "-f" serves to force the REINSTALLATION, but it also forces going over the
             // conflicts - and those are two different things. Confusing them got the
             // files of the MySQL 8.4 client overwritten with those of another package.
-            String simulation = UpdateManager.sh("pkg install -f -n" + el + " 2>&1", 600);
+            String simulation = UpdateManager.sh("pkg install -f -n \"$@\" 2>&1", 600, names.toArray(String[]::new));
             if (simulation.toLowerCase().contains("conflicts with")) {
                 job.write(I18n.tr("server.um.runRelinking.7"));
                 for (String l : simulation.split("\n")) {
@@ -82,7 +80,7 @@ public final class Relinking {
                 throw new IllegalStateException("the operation would overwrite files of another package: "
                         + "which package must stay has to be decided by hand, not forced.");
             }
-            int code = UpdateManager.runLogged(job, "pkg install -f -y" + el + " 2>&1", 1800);
+            int code = UpdateManager.runLoggedWith(job, "pkg install -f -y \"$@\" 2>&1", 1800, null, null, names.toArray(String[]::new));
             if (code != 0) throw new IllegalStateException("pkg install exited with code " + code);
 
             job.advance(4, 5);
@@ -98,8 +96,8 @@ public final class Relinking {
                     job.write(I18n.tr("server.um.runRelinking.9", java.util.Map.of("real", String.valueOf(real))));
                     continue;
                 }
-                UpdateManager.ok("service " + real + " restart", 120);
-                job.write("    " + real + ": " + (UpdateManager.ok("service " + real + " status", 20) ? I18n.tr("server.um.x.running") : I18n.tr("server.um.runMigration84.26")));
+                UpdateManager.ok("service \"$1\" restart", 120, real);
+                job.write("    " + real + ": " + (UpdateManager.ok("service \"$1\" status", 20, real) ? I18n.tr("server.um.x.running") : I18n.tr("server.um.runMigration84.26")));
             }
 
             job.advance(5, 5);
@@ -128,7 +126,7 @@ public final class Relinking {
                 job.write("");
                 job.write(I18n.tr("server.um.x.reprotecting", java.util.Map.of("n", String.valueOf(unlockedPackages.size()))));
                 int n = 0;
-                for (String p2 : unlockedPackages) if (UpdateManager.ok("pkg info -e " + p2, 15) && UpdateManager.ok("pkg lock -y " + p2, 30)) n++;
+                for (String p2 : unlockedPackages) if (UpdateManager.ok("pkg info -e \"$1\"", 15, p2) && UpdateManager.ok("pkg lock -y \"$1\"", 30, p2)) n++;
                 job.write("  " + I18n.tr("server.um.x.reprotectedCount", java.util.Map.of("n", String.valueOf(n), "tot", String.valueOf(unlockedPackages.size()))));
                 if (n == unlockedPackages.size()) UpdateManager.clearState();
             }

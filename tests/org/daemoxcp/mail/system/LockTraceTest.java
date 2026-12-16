@@ -141,16 +141,15 @@ public class LockTraceTest {
         }
 
         // ===== 4. The mark in pkg's database =====
-        // A command line is tested by running it: the value contains spaces, a path and a dash, and
-        // in this project a quote inside a text has already gone through a here-document intact to
-        // break further on.
+        // The command is run by pkg word by word, without a shell: the value contains spaces, a path
+        // and a dash, and reaches the database whole.
         check("a non-conforming name produces no command",
              PackageLocks.markCommand("ngi nx; rm -rf /") == null);
-        String cmd = PackageLocks.markCommand("nginx");
+        java.util.List<String> cmd = PackageLocks.markCommand("nginx");
         check("the command names the key and the package",
-             cmd != null && cmd.contains(PackageLocks.MARK_KEY) && cmd.contains(" nginx "));
-        check("  and points to the note and to the unlock command",
-             cmd != null && cmd.contains(PackageLocks.LOCK_NOTE) && cmd.contains(PackageLocks.UNLOCK_ALL_COMMAND));
+             cmd != null && cmd.contains(PackageLocks.MARK_KEY) && cmd.contains("nginx"));
+        check("  and points to the note and to the unlock command", cmd != null
+             && cmd.getLast().contains(PackageLocks.LOCK_NOTE) && cmd.getLast().contains(PackageLocks.UNLOCK_ALL_COMMAND));
 
         if (!hasPkg()) {
             skip("the annotation on real pkg: pkg is not on this machine");
@@ -159,8 +158,8 @@ public class LockTraceTest {
             if (target == null) {
                 skip("the annotation on real pkg: no package installed");
             } else {
-                boolean executed = org.daemoxcp.mail.util.Shell.runShell(java.time.Duration.ofSeconds(30),
-                        PackageLocks.markCommand(target)).success();
+                boolean executed = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(30),
+                        PackageLocks.markCommand(target).toArray(String[]::new)).success();
                 String readBack = org.daemoxcp.mail.util.Shell.runShell(java.time.Duration.ofSeconds(30),
                         "pkg info -A " + target).output();
                 // It is put back as it was, whatever the outcome.

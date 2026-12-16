@@ -14,6 +14,9 @@ public final class RspamdCacheCleanup {
 
     private RspamdCacheCleanup() {}
 
+    /** Rspamd's data folder, where its cache files (*.unser) are. */
+    private static final String CACHE_DIR = "/var/db/rspamd";
+
     /**
      * Deletes ONLY the rspamd Hyperscan caches and restarts the service.
      *
@@ -29,13 +32,12 @@ public final class RspamdCacheCleanup {
         Thread t = UpdateManager.localizedThread(j, () -> {
             j.status = "running";
             try {
-                final String DIR = "/var/db/rspamd";
                 j.advance(1, 4);
                 j.write(I18n.tr("server.um.startRspamdCacheCleanup.1"));
                 j.write("");
                 j.write(I18n.tr("server.um.startRspamdCacheCleanup.2"));
-                long unserBefore = UpdateManager.number(UpdateManager.sh("find " + DIR + " -type f -name '*.unser' 2>/dev/null | wc -l", 60));
-                long othersBefore = UpdateManager.number(UpdateManager.sh("find " + DIR + " -type f ! -name '*.unser' 2>/dev/null | wc -l", 60));
+                long unserBefore = UpdateManager.number(UpdateManager.sh("find " + CACHE_DIR + " -type f -name '*.unser' 2>/dev/null | wc -l", 60));
+                long othersBefore = UpdateManager.number(UpdateManager.sh("find " + CACHE_DIR + " -type f ! -name '*.unser' 2>/dev/null | wc -l", 60));
                 j.write(I18n.tr("server.um.startRspamdCacheCleanup.3", java.util.Map.of("unserBefore", String.valueOf(unserBefore))));
                 j.write(I18n.tr("server.um.startRspamdCacheCleanup.4", java.util.Map.of("othersBefore", String.valueOf(othersBefore))));
                 if (unserBefore == 0) {
@@ -43,20 +45,20 @@ public final class RspamdCacheCleanup {
                     j.write(I18n.tr("server.um.startRspamdCacheCleanup.5"));
                     return;
                 }
-                for (String f : UpdateManager.sh("find " + DIR + " -type f -name '*.unser' 2>/dev/null", 60).split("\n")) {
+                for (String f : UpdateManager.sh("find " + CACHE_DIR + " -type f -name '*.unser' 2>/dev/null", 60).split("\n")) {
                     if (!f.trim().isEmpty()) j.write("      " + f.trim());
                 }
 
                 j.advance(2, 4);
                 j.write("");
                 j.write(I18n.tr("server.um.startRspamdCacheCleanup.6"));
-                UpdateManager.ok("find " + DIR + " -type f -name '*.unser' -delete", 120);
+                UpdateManager.ok("find " + CACHE_DIR + " -type f -name '*.unser' -delete", 120);
 
                 j.advance(3, 4);
                 j.write("");
                 j.write(I18n.tr("server.um.startRspamdCacheCleanup.7"));
-                long unserAfter = UpdateManager.number(UpdateManager.sh("find " + DIR + " -type f -name '*.unser' 2>/dev/null | wc -l", 60));
-                long othersAfter = UpdateManager.number(UpdateManager.sh("find " + DIR + " -type f ! -name '*.unser' 2>/dev/null | wc -l", 60));
+                long unserAfter = UpdateManager.number(UpdateManager.sh("find " + CACHE_DIR + " -type f -name '*.unser' 2>/dev/null | wc -l", 60));
+                long othersAfter = UpdateManager.number(UpdateManager.sh("find " + CACHE_DIR + " -type f ! -name '*.unser' 2>/dev/null | wc -l", 60));
                 j.write(I18n.tr("server.um.startRspamdCacheCleanup.8", java.util.Map.of("unserAfter", String.valueOf(unserAfter))));
                 j.write(I18n.tr("server.um.startRspamdCacheCleanup.9", java.util.Map.of("othersBefore", String.valueOf(othersBefore), "othersAfter", String.valueOf(othersAfter))));
                 if (othersAfter != othersBefore) {

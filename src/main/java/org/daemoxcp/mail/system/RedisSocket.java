@@ -213,9 +213,11 @@ public final class RedisSocket {
         return n;
     }
 
-    /** The command to ask redis something: through the socket if it exists, otherwise through the usual port. */
-    static String cli() {
-        return Files.exists(Path.of(SOCKET), LinkOption.NOFOLLOW_LINKS) ? REDIS_CLI + " -s " + SOCKET : REDIS_CLI;
+    /** What redis-cli answers to that one command (PING, DBSIZE), through the socket when it is there. */
+    static String cliSays(String command) {
+        String socket = Files.exists(Path.of(SOCKET), LinkOption.NOFOLLOW_LINKS) ? SOCKET : "";
+        return Shell.runShellWith(Duration.ofSeconds(10), "if [ -n \"$1\" ]; then " + REDIS_CLI + " -s \"$1\" \"$2\";"
+                + " else " + REDIS_CLI + " \"$2\"; fi 2>/dev/null", socket, command).outputTrim();
     }
 
     static Services real() {
@@ -235,7 +237,7 @@ public final class RedisSocket {
             @Override public boolean restartRedis() {
                 Shell.run(Duration.ofSeconds(120), "service", "redis", "restart");
                 for (int i = 0; i < 60; i++) {
-                    if ("PONG".equals(Shell.runShell(Duration.ofSeconds(10), cli() + " PING 2>/dev/null").outputTrim())) return true;
+                    if ("PONG".equals(cliSays("PING"))) return true;
                     if (!sleep()) return false;
                 }
                 return false;
@@ -252,7 +254,7 @@ public final class RedisSocket {
             }
             @Override public long keys() {
                 try {
-                    return Long.parseLong(Shell.runShell(Duration.ofSeconds(10), cli() + " DBSIZE 2>/dev/null").outputTrim());
+                    return Long.parseLong(cliSays("DBSIZE"));
                 } catch (NumberFormatException e) {
                     return -1;
                 }

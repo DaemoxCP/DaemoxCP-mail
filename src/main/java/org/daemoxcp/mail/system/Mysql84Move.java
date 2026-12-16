@@ -401,7 +401,7 @@ public final class Mysql84Move {
             final String srv0 = srvPkg, cli0 = cliPkg;
             java.util.List<String> downloads = SignedPlans.planDownloads(plan);
             if (!downloads.isEmpty()) {
-                SignedPlans.Recheck grown = SignedPlans.fetchAndRecheck(job, "pkg fetch -y -U " + String.join(" ", downloads) + " 2>&1", plan,
+                SignedPlans.Recheck grown = SignedPlans.fetchAndRecheck(job, "pkg fetch -y -U \"$@\" 2>&1", downloads, plan,
                         () -> mysql84Plan(srv0, cli0));
                 if (grown.stop() != null) throw org.daemoxcp.mail.util.ShownException.translated(grown.stop());
                 plan = grown.plan();
@@ -483,13 +483,13 @@ public final class Mysql84Move {
             // plan upgrades), with the on-disk list first: the list also includes 8.4, which is
             // locked at the end. The finally locks again what is there, even if the job stops halfway.
             listed = SignedPlans.unlockForPlan(job, plan, MYSQL84_PACKAGES);
-            int delCode = UpdateManager.runLogged(job, "pkg delete -f -y " + srvPkg + " " + cliPkg + " 2>&1", 300);
+            int delCode = UpdateManager.runLoggedWith(job, "pkg delete -f -y \"$1\" \"$2\" 2>&1", 300, null, null, srvPkg, cliPkg);
             replacedPackages = true;
             // -U: the same catalog the plan was computed on.
-            int insCode = delCode != 0 ? -1 : UpdateManager.runLogged(job, "pkg install -y -U " + String.join(" ", MYSQL84_PACKAGES) + " 2>&1", 900);
+            int insCode = delCode != 0 ? -1 : UpdateManager.runLoggedWith(job, "pkg install -y -U \"$@\" 2>&1", 900, null, null, MYSQL84_PACKAGES.toArray(String[]::new));
             if (insCode == 4) {
                 job.write(I18n.tr("server.um.runGuidedUpdate.10"));
-                insCode = UpdateManager.runLogged(job, "pkg install -y -U " + String.join(" ", MYSQL84_PACKAGES) + " 2>&1", 900);
+                insCode = UpdateManager.runLoggedWith(job, "pkg install -y -U \"$@\" 2>&1", 900, null, null, MYSQL84_PACKAGES.toArray(String[]::new));
             }
             // The comparison with the plan before deciding whether to stop: a pkg that ended badly is
             // exactly the case in which the machine may have been left halfway. The services restart

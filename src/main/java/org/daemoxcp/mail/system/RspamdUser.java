@@ -148,7 +148,7 @@ public final class RspamdUser {
             Path f = Files.createTempFile(Path.of("/var/tmp"), "rspamd-probe-", ".eml");
             try {
                 Files.writeString(f, message);
-                return Shell.runShell(Duration.ofSeconds(60), RSPAMC + " -h 127.0.0.1:11333 symbols < " + f).outputTrim();
+                return Shell.runShellWith(Duration.ofSeconds(60), RSPAMC + " -h 127.0.0.1:11333 symbols < \"$1\"", f.toString()).outputTrim();
             } finally {
                 Files.deleteIfExists(f);
             }

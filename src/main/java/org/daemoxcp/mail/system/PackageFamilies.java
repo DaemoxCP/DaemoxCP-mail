@@ -129,7 +129,7 @@ final class PackageFamilies {
         java.util.LinkedHashSet<String> services = new java.util.LinkedHashSet<>();
         services.addAll(directServices(pkgName));
         if (!UpdateManager.isValidName(pkgName)) return new ArrayList<>(services);
-        for (String line : UpdateManager.sh("pkg query %rn " + pkgName + " 2>/dev/null", 30).split("\n")) {
+        for (String line : UpdateManager.sh("pkg query %rn \"$1\" 2>/dev/null", 30, pkgName).split("\n")) {
             String dependents = line.trim();
             if (!UpdateManager.isValidName(dependents)) continue;
             services.addAll(directServices(dependents));
@@ -144,10 +144,10 @@ final class PackageFamilies {
             for (String c : candidates) if (c.equals(logical)) belongs = true;
             if (!belongs) continue;
             for (String c : candidates) {
-                if (UpdateManager.ok("test -f /usr/local/etc/rc.d/" + c + " -o -f /etc/rc.d/" + c, 10)) return c;
+                if (UpdateManager.ok("test -f /usr/local/etc/rc.d/\"$1\" -o -f /etc/rc.d/\"$1\"", 10, c)) return c;
             }
             return null;
         }
-        return UpdateManager.ok("test -f /usr/local/etc/rc.d/" + logical + " -o -f /etc/rc.d/" + logical, 10) ? logical : null;
+        return UpdateManager.ok("test -f /usr/local/etc/rc.d/\"$1\" -o -f /etc/rc.d/\"$1\"", 10, logical) ? logical : null;
     }
 }

@@ -629,17 +629,17 @@ public final class RoundcubeUpdate {
             listed = SignedPlans.unlockForPlan(job, plan, java.util.List.of());
             // First download and compute again: until the packages are downloaded pkg does not see
             // the file conflicts (see fetchAndRecheck). -U: the same catalog as the plan.
-            SignedPlans.Recheck grown = SignedPlans.fetchAndRecheck(job, "pkg upgrade -F -y -U " + pkg + " 2>&1", plan,
+            SignedPlans.Recheck grown = SignedPlans.fetchAndRecheck(job, "pkg upgrade -F -y -U \"$1\" 2>&1", java.util.List.of(pkg), plan,
                     () -> roundcubePlan(rcPkg));
             if (grown.stop() != null) throw org.daemoxcp.mail.util.ShownException.translated(grown.stop());
             plan = grown.plan();
             SignedPlans.PlanWatch watch = SignedPlans.PlanWatch.take(sideEffects);
             StringBuilder cat = new StringBuilder();
-            int code = UpdateManager.runLogged(job, "pkg upgrade -y -U " + pkg + " 2>&1", 1800, cat);
+            int code = UpdateManager.runLoggedWith(job, "pkg upgrade -y -U \"$1\" 2>&1", 1800, cat, null, pkg);
             // 4 = EX_NEEDRESTART: pkg upgraded itself and stopped there: the same command, once more.
             if (code == 4) {
                 job.write(I18n.tr("server.um.runGuidedUpdate.10"));
-                code = UpdateManager.runLogged(job, "pkg upgrade -y -U " + pkg + " 2>&1", 1800, cat);
+                code = UpdateManager.runLoggedWith(job, "pkg upgrade -y -U \"$1\" 2>&1", 1800, cat, null, pkg);
             }
             // The comparison before deciding whether to stop: a pkg that ended badly is exactly the case
             // in which the machine may have been left halfway. php-fpm restarts further down.

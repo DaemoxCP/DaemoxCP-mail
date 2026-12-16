@@ -66,8 +66,9 @@ public final class PackageWayBack {
     /** What is known after before(): the name created ("" if none) and the packages' fingerprint. */
     public record Prepared(String name, String inventory) {}
 
-    private static Shell.Result run(String cmd, int seconds) {
-        return Shell.runShell(Duration.ofSeconds(seconds), cmd);
+    /** A fixed script run by sh, with the values as its arguments "$1", "$2"...: never pasted into its text. */
+    private static Shell.Result run(String script, int seconds, String... values) {
+        return Shell.runShellWith(Duration.ofSeconds(seconds), script, values);
     }
 
     static String inventory() {
@@ -117,12 +118,12 @@ public final class PackageWayBack {
     public static String reinstallSpace(Consumer<String> log) {
         if (!run("bectl check", 30).success()) return null;
         String root = run("zfs list -H -o name / 2>/dev/null", 30).outputTrim();
-        String avail = root.isEmpty() ? "" : run("zfs get -Hp -o value available " + root + " 2>/dev/null", 30).outputTrim();
+        String avail = root.isEmpty() ? "" : run("zfs get -Hp -o value available \"$1\" 2>/dev/null", 30, root).outputTrim();
         if (!avail.matches("[0-9]+")) return null;      // unknown: nothing is stopped for this
         long free = Long.parseLong(avail);
         long data = 0;
         for (String path : dataInside()) {
-            String kb = run("du -sk " + path + " 2>/dev/null | cut -f1", 600).outputTrim();
+            String kb = run("du -sk \"$1\" 2>/dev/null | cut -f1", 600, path).outputTrim();
             if (kb.matches("[0-9]+")) data += Long.parseLong(kb) * 1024;
         }
         if (free < reinstallMinFree)
@@ -145,9 +146,9 @@ public final class PackageWayBack {
         String root = run("zfs list -H -o name / 2>/dev/null", 30).outputTrim();
         String parent = root.contains("/") ? root.substring(0, root.lastIndexOf('/')) : "";
         if (parent.isEmpty()) return -1;
-        String origin = run("zfs get -H -o value origin " + parent + "/" + name + " 2>/dev/null", 30).outputTrim();
+        String origin = run("zfs get -H -o value origin \"$1\"/\"$2\" 2>/dev/null", 30, parent, name).outputTrim();
         if (!origin.contains("@")) return -1;
-        String used = run("zfs get -Hp -o value used " + origin + " 2>/dev/null", 30).outputTrim();
+        String used = run("zfs get -Hp -o value used \"$1\" 2>/dev/null", 30, origin).outputTrim();
         return used.matches("[0-9]+") ? Long.parseLong(used) : -1;
     }
 
@@ -172,7 +173,7 @@ public final class PackageWayBack {
             log.accept(I18n.tr("server.um.x.wbUnsupported"));
             return new Prepared("", inv);
         }
-        Shell.Result c = run("bectl create " + name + " 2>&1", 300);
+        Shell.Result c = run("bectl create \"$1\" 2>&1", 300, name);
         boolean listed = run("bectl list -H 2>/dev/null | cut -f1", 60).outputTrim().lines().anyMatch(name::equals);
         if (!c.success() || !listed) {
             String err = c.outputTrim().isEmpty() ? "exit " + c.exitCode() : c.outputTrim();
@@ -255,12 +256,12 @@ public final class PackageWayBack {
             return "not a boot environment made before a package job or a reinstallation";
         String root = run("zfs list -H -o name / 2>/dev/null", 30).outputTrim();
         String parent = root.contains("/") ? root.substring(0, root.lastIndexOf('/')) : "";
-        String origin = parent.isEmpty() ? "" : run("zfs get -H -o value origin " + parent + "/" + name + " 2>/dev/null", 30).outputTrim();
-        Shell.Result d = run("bectl destroy -F " + name + " 2>&1", 300);
+        String origin = parent.isEmpty() ? "" : run("zfs get -H -o value origin \"$1\"/\"$2\" 2>/dev/null", 30, parent, name).outputTrim();
+        Shell.Result d = run("bectl destroy -F \"$1\" 2>&1", 300, name);
         if (!d.success()) return d.outputTrim().isEmpty() ? "exit " + d.exitCode() : d.outputTrim();
         if (origin.matches("[A-Za-z0-9_./:-]+@[A-Za-z0-9_.:-]+")) {
-            String clones = run("zfs get -H -o value clones " + origin + " 2>/dev/null", 30).outputTrim();
-            if (clones.isEmpty() || "-".equals(clones)) run("zfs destroy " + origin + " 2>&1", 120);
+            String clones = run("zfs get -H -o value clones \"$1\" 2>/dev/null", 30, origin).outputTrim();
+            if (clones.isEmpty() || "-".equals(clones)) run("zfs destroy \"$1\" 2>&1", 120, origin);
         }
         return null;
     }
@@ -272,7 +273,7 @@ public final class PackageWayBack {
         if (root.isEmpty()) return r;
         for (String path : DATA) {
             if (!new java.io.File(path).isDirectory()) continue;
-            String ds = run("zfs list -H -o name " + path + " 2>/dev/null", 30).outputTrim();
+            String ds = run("zfs list -H -o name \"$1\" 2>/dev/null", 30, path).outputTrim();
             if (ds.equals(root) || ds.startsWith(root + "/")) r.add(path);
         }
         return r;

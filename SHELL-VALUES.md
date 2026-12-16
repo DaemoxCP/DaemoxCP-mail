@@ -39,15 +39,19 @@ be more than a value.
 
 ## The check
 
-`ShellValuesTest` reads the sources: in the files of the list `DONE` no script of a shell has anything but
-literals and constants made of literals. It finds the calls of `UpdateManager.sh` and `ok`, `PackagePlan.sh`,
-`Shell.runShell`, `Shell.runShellWith`, and `"sh", "-c"` or `"/bin/sh", "-c"` followed by the script. Part 1 shows
-that it can fail; part 2 runs `runShellWith` with values that would be code in a line (`a; touch`, `$(touch)`,
-quotes, a `*`, a space, a new line) and checks that each comes back as it was and that nothing was touched.
+`ShellValuesTest` reads every source of the panel: no script of a shell has anything but literals and constants made
+of literals. A script is the second argument of `Shell.runShellWith`, the last of `Shell.runShell`, what follows
+`"sh", "-c"` or `"/bin/sh", "-c"`, and the script argument of every method that passes one of its own parameters,
+whole, to one of these. Those methods are not listed: the test finds them in the sources, then the methods that pass
+a parameter to those, until no new one is found (`UpdateManager.sh`, `ok`, `runLogged`, `runLoggedWith`,
+`PackagePlan.sh`, `SignedPlans.fetchAndRecheck`, the private `run` and `ok` of a few classes). Inside such a method its
+parameter is no finding; every call of it is checked instead, and a parameter used as a piece of a script is still
+one. Comments and texts are blanked before the search, and a call with its package written out
+(`org.daemoxcp.mail.util.Shell.runShell(`) is a call: the first version of the test missed those.
 
-It also prints how many lines with a value are left in the other files. When the list holds every file, the check
-covers the whole panel: then only the wrappers themselves (`UpdateManager.sh(String cmd, ...)`) take a script that
-is not literal, and the test names them.
+Part 1 shows that it can fail, case by case; part 2 runs `runShellWith` with values that would be code in a line
+(`a; touch`, `$(touch)`, quotes, a `*`, a space, a new line) and checks that each comes back as it was and that
+nothing was touched.
 
 ## The order
 
@@ -65,4 +69,4 @@ The numbers are `ShellValuesTest`'s count on 16/12/2026.
 | 4 | `PanelUsage`, `PackageRemoval`, `Dovecot24Move` | 55 | done |
 | 5 | `LockRecovery`, `GuidedUpdate`, `JavaUpdate`, `PackageMaintenance` | 54 | done |
 | 6 | `ServerReboot`, `SystemChecks`, `FreebsdRelease`, `PanelBootStart`, `PackagePlan` | 46 | done |
-| 7 | the other 23 files, with the wrappers (`UpdateManager.sh`, `Shell.runShell`) that stay | 74 | |
+| 7 | the other 25 files; `ShellValuesTest` checks every file and finds the wrappers itself | 74 + 7 | done |

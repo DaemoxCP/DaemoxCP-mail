@@ -400,14 +400,14 @@ public final class GuidedUpdate {
             job.advance(3, TOT);
             job.write("");
             job.write(I18n.tr("server.um.runGuidedUpdate.9", java.util.Map.of("total", String.valueOf(TOT))));
-            StringBuilder list = new StringBuilder();
-            for (String m : pkgFamily) if (UpdateManager.isValidName(m)) list.append(' ').append(m);
+            java.util.List<String> list = new ArrayList<>();
+            for (String m : pkgFamily) if (UpdateManager.isValidName(m)) list.add(m);
 
             // First the packages are downloaded and the plan is recalculated: until they are downloaded,
             // pkg does not see the file conflicts and the plan can grow during the run.
             // The full reason, with the measurement, is on fetchAndRecheck.
             final java.util.List<String> family = pkgFamily;
-            SignedPlans.Recheck grown = SignedPlans.fetchAndRecheck(job, "pkg upgrade -F -y -U" + list + " 2>&1", plan,
+            SignedPlans.Recheck grown = SignedPlans.fetchAndRecheck(job, "pkg upgrade -F -y -U \"$@\" 2>&1", list, plan,
                     () -> PackagePlan.planFor(family, UpdateManager.lockedNames(), GuidedUpdate::reasonNotToUnlock,
                             PackageFamilies::installedFamilyTwin));
             if (grown.stop() != null) throw org.daemoxcp.mail.util.ShownException.translated(grown.stop());
@@ -426,12 +426,12 @@ public final class GuidedUpdate {
             PostfixMaps.Before mapsBefore = PostfixMaps.before();
             // -U: the same catalog the plan was calculated on. Downloading it again now could
             // bring versions different from the approved ones.
-            int code = UpdateManager.runLogged(job, "pkg upgrade -y -U" + list + " 2>&1", 1800, captured);
+            int code = UpdateManager.runLoggedWith(job, "pkg upgrade -y -U \"$@\" 2>&1", 1800, captured, null, list.toArray(String[]::new));
             // 4 = EX_NEEDRESTART: pkg has updated itself. Recent versions relaunch themselves
             // and do the rest; if this one stopped there, it is relaunched once, unchanged.
             if (code == 4) {
                 job.write(I18n.tr("server.um.runGuidedUpdate.10"));
-                code = UpdateManager.runLogged(job, "pkg upgrade -y -U" + list + " 2>&1", 1800, captured);
+                code = UpdateManager.runLoggedWith(job, "pkg upgrade -y -U \"$@\" 2>&1", 1800, captured, null, list.toArray(String[]::new));
             }
 
             // The comparison with the inventory is done RIGHT AWAY, before deciding whether to stop: a

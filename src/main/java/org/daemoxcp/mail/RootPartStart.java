@@ -161,8 +161,8 @@ final class RootPartStart {
                             + "the panel is most likely ALREADY RUNNING." + Main.ANSI_RESET);
                     String who = "";
                     try {
-                        who = org.daemoxcp.mail.util.Shell.runShell(java.time.Duration.ofSeconds(20),
-                                "sockstat -46l -p " + port + " 2>/dev/null | grep -v '^USER'").outputTrim();
+                        who = org.daemoxcp.mail.util.Shell.runShellWith(java.time.Duration.ofSeconds(20),
+                                "sockstat -46l -p \"$1\" 2>/dev/null | grep -v '^USER'", String.valueOf(port)).outputTrim();
                     } catch (Exception ignored) { }
                     if (!who.isEmpty()) {
                         System.out.println("Who is using it:");

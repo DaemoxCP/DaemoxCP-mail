@@ -41,8 +41,9 @@ public final class ReinstallReturn {
 
     static String vmail = "/var/vmail";
 
-    private static Shell.Result run(String cmd, int seconds) {
-        return Shell.runShell(Duration.ofSeconds(seconds), cmd);
+    /** A fixed script run by sh, with the values as its arguments "$1", "$2"...: never pasted into its text. */
+    private static Shell.Result run(String script, int seconds, String... values) {
+        return Shell.runShellWith(Duration.ofSeconds(seconds), script, values);
     }
 
     /** The way back of the most recent reinstallation, or "" if there is none. */
@@ -94,15 +95,15 @@ public final class ReinstallReturn {
                 return r.put("success", false).put("error", I18n.tr("server.wayBack.cannotMount", Map.of("name", name, "err", err)));
             }
             mnt = mntDir;
-            Shell.Result m = run("bectl mount " + name + " " + mnt + " 2>&1", 120);
+            Shell.Result m = run("bectl mount \"$1\" \"$2\" 2>&1", 120, name, mnt);
             if (!m.success())
                 return r.put("success", false).put("error", I18n.tr("server.wayBack.cannotMount", Map.of("name", name, "err", m.outputTrim())));
 
             int merged = 0;
             if (PackageWayBack.dataInside().contains(vmail) && new java.io.File(vmail).isDirectory()) {
                 for (String svc : List.of("postfix", "dovecot"))
-                    if (run("service " + svc + " status >/dev/null 2>&1", 30).success()) {
-                        run("service " + svc + " stop >/dev/null 2>&1", 120);
+                    if (run("service \"$1\" status >/dev/null 2>&1", 30, svc).success()) {
+                        run("service \"$1\" stop >/dev/null 2>&1", 120, svc);
                         stopped.add(svc);
                     }
                 String parent = vmail.substring(0, vmail.lastIndexOf('/'));
@@ -110,7 +111,7 @@ public final class ReinstallReturn {
                 long before = count(mnt + vmail);
                 // -k: a file that already exists in the boot environment is not overwritten.
                 // -p: owners and permissions.
-                Shell.Result c = run("tar -cpf - -C " + parent + " " + base + " | tar -xpkf - -C " + mnt + parent + " 2>&1", 3600);
+                Shell.Result c = run("tar -cpf - -C \"$1\" \"$2\" | tar -xpkf - -C \"$3\"\"$1\" 2>&1", 3600, parent, base, mnt);
                 long after = count(mnt + vmail);
                 if (!c.success() || after < before) {
                     return r.put("success", false).put("error", I18n.tr("server.wayBack.mergeFailed",
@@ -123,11 +124,11 @@ public final class ReinstallReturn {
             if (queued.matches("[0-9]+") && !queued.equals("0"))
                 log.accept(I18n.tr("server.wayBack.queued", Map.of("n", queued)));
 
-            Shell.Result u = run("bectl umount " + name + " 2>&1", 120);
+            Shell.Result u = run("bectl umount \"$1\" 2>&1", 120, name);
             if (!u.success())
                 return r.put("success", false).put("error", I18n.tr("server.wayBack.cannotMount", Map.of("name", name, "err", u.outputTrim())));
             mnt = "";
-            Shell.Result a = run("bectl activate " + name + " 2>&1", 120);
+            Shell.Result a = run("bectl activate \"$1\" 2>&1", 120, name);
             if (!a.success())
                 return r.put("success", false).put("error", I18n.tr("server.wayBack.cannotActivate", Map.of("name", name, "err", a.outputTrim())));
             activated = true;
@@ -136,17 +137,17 @@ public final class ReinstallReturn {
             return r.put("success", true).put("name", name).put("merged", merged)
                     .put("note", I18n.tr("server.wayBack.rebootNeeded", Map.of("name", name)));
         } finally {
-            if (!mnt.isEmpty()) run("bectl umount " + name + " >/dev/null 2>&1", 120);
-            if (!mntDir.isEmpty()) run("rmdir " + mntDir + " 2>/dev/null", 30);
+            if (!mnt.isEmpty()) run("bectl umount \"$1\" >/dev/null 2>&1", 120, name);
+            if (!mntDir.isEmpty()) run("rmdir \"$1\" 2>/dev/null", 30, mntDir);
             // Until the activation nothing has changed: the mail starts again. Afterwards, it stays
             // stopped until the reboot.
-            if (!activated) for (String svc : stopped) run("service " + svc + " start >/dev/null 2>&1", 120);
+            if (!activated) for (String svc : stopped) run("service \"$1\" start >/dev/null 2>&1", 120, svc);
             PackageQueue.release("way-back");
         }
     }
 
     private static long count(String dir) {
-        String n = run("find " + dir + " -type f 2>/dev/null | wc -l", 600).outputTrim();
+        String n = run("find \"$1\" -type f 2>/dev/null | wc -l", 600, dir).outputTrim();
         return n.matches("[0-9]+") ? Long.parseLong(n) : -1;
     }
 }

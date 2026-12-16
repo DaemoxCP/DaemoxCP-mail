@@ -494,7 +494,7 @@ public final class PackageMaintenance {
             job.write("");
             // As in the other two: first download and recalculate, because the plan depends
             // on what is in pkg's cache (see fetchAndRecheck).
-            SignedPlans.Recheck grown = SignedPlans.fetchAndRecheck(job, "pkg upgrade -F -y -U 2>&1", plan,
+            SignedPlans.Recheck grown = SignedPlans.fetchAndRecheck(job, "pkg upgrade -F -y -U 2>&1", java.util.List.of(), plan,
                     () -> PackagePlan.fullPlan(java.util.Set.of(), UpdateManager.lockedNames(),
                             b -> I18n.tr("server.um.x.staysLockedHere")));
             if (grown.stop() != null) throw org.daemoxcp.mail.util.ShownException.translated(grown.stop());
@@ -721,7 +721,7 @@ public final class PackageMaintenance {
             job.write(I18n.tr("server.um.runMaintenanceJob.12"));
             // As in the guided update: first download and recalculate, because the
             // plan depends on what is in pkg's cache (see fetchAndRecheck).
-            SignedPlans.Recheck grown = SignedPlans.fetchAndRecheck(job, "pkg upgrade -F -y -U 2>&1", plan,
+            SignedPlans.Recheck grown = SignedPlans.fetchAndRecheck(job, "pkg upgrade -F -y -U 2>&1", java.util.List.of(), plan,
                     () -> maintenancePlan(PackageOverview.lockedUpdates()).getJSONObject("plan"));
             if (grown.stop() != null) throw org.daemoxcp.mail.util.ShownException.translated(grown.stop());
             plan = grown.plan();

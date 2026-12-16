@@ -68,7 +68,13 @@ public final class PackageLocks {
     static final String MARK_VALUE = "locked by " + Product.NAME + ": see " + LOCK_NOTE
             + " - unlock with " + UNLOCK_ALL_COMMAND;
 
-    private static boolean ok(String cmd) { return UpdateManager.ok(cmd, 30); }
+    /** A fixed script, with the values as its arguments "$1", "$2"...: never pasted into its text. */
+    private static boolean ok(String script, String... values) { return UpdateManager.ok(script, 30, values); }
+
+    /** A command given word by word, run without a shell: nothing in it is ever read as shell code. */
+    private static boolean runs(java.util.List<String> command, int seconds) {
+        return Shell.run(Duration.ofSeconds(seconds), command.toArray(String[]::new)).success();
+    }
 
     /**
      * A package counts as locked only if it appears as a WHOLE LINE in `pkg lock -l`.
@@ -130,7 +136,7 @@ public final class PackageLocks {
                 log.append("  ").append(name).append(": ").append(I18n.tr("server.um.x.lockAlready")).append("\n");
                 continue;
             }
-            boolean done = ok("pkg " + (lock ? "lock" : "unlock") + " -y " + name);
+            boolean done = lock ? ok("pkg lock -y \"$1\"", name) : ok("pkg unlock -y \"$1\"", name);
             log.append("  ").append(name).append(": ")
                .append(done ? (lock ? I18n.tr("server.um.x.lockDone") : I18n.tr("server.um.x.unlockDone")) : I18n.tr("server.um.x.lockFailed")).append("\n");
             if (done) { changedCount++; rememberUnlock(name, !lock); }
@@ -142,7 +148,7 @@ public final class PackageLocks {
             if (iv == null) return new JSONObject().put("success", false).put("error", I18n.tr("server.um.ov.notInstalled", java.util.Map.of("name", onlyThis)));
             if ("1".equals(iv[1]) == lock) log.append("  ").append(onlyThis).append(": ").append(I18n.tr("server.um.x.lockAlready")).append("\n");
             else {
-                boolean done = ok("pkg " + (lock ? "lock" : "unlock") + " -y " + onlyThis);
+                boolean done = lock ? ok("pkg lock -y \"$1\"", onlyThis) : ok("pkg unlock -y \"$1\"", onlyThis);
                 log.append("  ").append(onlyThis).append(": ")
                    .append(done ? (lock ? I18n.tr("server.um.x.lockDone") : I18n.tr("server.um.x.unlockDone")) : I18n.tr("server.um.x.lockFailed")).append("\n");
                 if (done) { changedCount++; rememberUnlock(onlyThis, !lock); }
@@ -201,7 +207,7 @@ public final class PackageLocks {
             JSONObject p = st.getJSONObject(i);
             String n = p.getString("name");
             if (p.getBoolean("locked") || unlockedByHand.contains(n) || !UpdateManager.isValidName(n)) continue;
-            if (ok("pkg lock -y " + n)) lockedPackages.add(n); else failed.add(n);
+            if (ok("pkg lock -y \"$1\"", n)) lockedPackages.add(n); else failed.add(n);
         }
         // The trace is brought back up to date at every startup, even when there was nothing to lock:
         // it states how things are NOW, and a trace that falls behind is worse than no trace at all.
@@ -379,13 +385,17 @@ public final class PackageLocks {
         for (String n : UpdateManager.lockedNames(lock.outputTrim())) if (UpdateManager.roleOf(n) != null) locked.add(n);
         String out = annotations.outputTrim();
         int added = 0, removed = 0, rewritten = 0;
-        for (String cmd : lockMarkCommands(locked, markedIn(out), staleMarksIn(out))) {
-            if (!UpdateManager.ok(cmd, 20)) continue;
-            if (cmd.contains(" -A ")) added++; else if (cmd.contains(" -M ")) rewritten++; else removed++;
+        for (java.util.List<String> cmd : lockMarkCommands(locked, markedIn(out), staleMarksIn(out))) {
+            if (!runs(cmd, 20)) continue;
+            switch (cmd.get(3)) {
+                case "-A" -> added++;
+                case "-M" -> rewritten++;
+                default -> removed++;
+            }
         }
         // The signs with the previous key (section "pkgMarkKeys"): the one with the current key has just been
         // put on by the loop above on the locked packages, so the old ones are simply removed.
-        for (String cmd : oldKeyCommands(out)) if (UpdateManager.ok(cmd, 20)) rewritten++;
+        for (java.util.List<String> cmd : oldKeyCommands(out)) if (runs(cmd, 20)) rewritten++;
         return new int[]{added, removed, rewritten};
     }
 
@@ -427,68 +437,67 @@ public final class PackageLocks {
      * The rule is the same as the note's (the mail stack, locked now): the two traces
      * must say the same thing.
      */
-    static java.util.List<String> lockMarkCommands(Set<String> locked, Set<String> marked) {
+    static java.util.List<java.util.List<String>> lockMarkCommands(Set<String> locked, Set<String> marked) {
         return lockMarkCommands(locked, marked, Set.of());
     }
 
     /** As above, and in addition rewrites the signs left with the previous text on the packages still locked. */
-    static java.util.List<String> lockMarkCommands(Set<String> locked, Set<String> marked, Set<String> stale) {
-        java.util.List<String> r = new ArrayList<>();
+    static java.util.List<java.util.List<String>> lockMarkCommands(Set<String> locked, Set<String> marked, Set<String> stale) {
+        java.util.List<java.util.List<String>> r = new ArrayList<>();
         for (String n : new TreeSet<>(stale)) {
             if (!locked.contains(n) || !marked.contains(n)) continue;
-            String cmd = rewriteMarkCommand(n);
+            java.util.List<String> cmd = rewriteMarkCommand(n);
             if (cmd != null) r.add(cmd);
         }
         for (String n : new TreeSet<>(locked)) {
             if (marked.contains(n)) continue;
-            String cmd = markCommand(n);
+            java.util.List<String> cmd = markCommand(n);
             if (cmd != null) r.add(cmd);
         }
         for (String n : new TreeSet<>(marked)) {
             if (locked.contains(n)) continue;
-            String cmd = removeMarkCommand(n);
+            java.util.List<String> cmd = removeMarkCommand(n);
             if (cmd != null) r.add(cmd);
         }
         return r;
     }
 
     /** The command that removes the annotation, or null if the name does not pass the filter. */
-    static String removeMarkCommand(String name) {
+    static java.util.List<String> removeMarkCommand(String name) {
         if (!UpdateManager.isValidName(name)) return null;
-        return "pkg annotate -y -D " + name + " " + MARK_KEY;
+        return java.util.List.of("pkg", "annotate", "-y", "-D", name, MARK_KEY);
     }
 
     /**
      * The commands that remove the signs with a previous key (section "pkgMarkKeys" of legacy-names.json), from
      * an output of `pkg query -a '%n %At %Av'`. Pure function.
      */
-    static java.util.List<String> oldKeyCommands(String output) {
-        java.util.List<String> r = new ArrayList<>();
+    static java.util.List<java.util.List<String>> oldKeyCommands(String output) {
+        java.util.List<java.util.List<String>> r = new ArrayList<>();
         java.util.List<String> oldKeys = LegacyNames.oldNamesOf("pkgMarkKeys", MARK_KEY);
         for (String line : output.split("\n")) {
             String[] c = line.trim().split(" ", 3);
             if (c.length >= 2 && oldKeys.contains(c[1]) && UpdateManager.isValidName(c[0]))
-                r.add("pkg annotate -y -D " + c[0] + " " + c[1]);
+                r.add(java.util.List.of("pkg", "annotate", "-y", "-D", c[0], c[1]));
         }
         return r;
     }
 
     /**
-     * The command that writes the annotation, or null if the name does not pass the filter.
+     * The command that writes the annotation, word by word, or null if the name does not pass the filter.
      *
-     * It lives in a function of its own because the value contains spaces, a path and an em
-     * dash: it is a command line, and a command line is tested by running it, not by
-     * reading it. In this project an apostrophe inside a text has already passed intact
-     * through a here-document only to break further on.
+     * The value holds spaces and a path. Until 16/12/2026 the command was a line for sh, with the value
+     * between quotes; now each word reaches pkg as it is, run without a shell (LockMarksTest runs it on
+     * the real pkg database).
      */
-    static String markCommand(String name) {
+    static java.util.List<String> markCommand(String name) {
         if (!UpdateManager.isValidName(name)) return null;
-        return "pkg annotate -y -A " + name + " " + MARK_KEY + " '" + MARK_VALUE + "'";
+        return java.util.List.of("pkg", "annotate", "-y", "-A", name, MARK_KEY, MARK_VALUE);
     }
 
     /** The command that rewrites the value of a sign already there, or null if the name does not pass the filter. */
-    static String rewriteMarkCommand(String name) {
+    static java.util.List<String> rewriteMarkCommand(String name) {
         if (!UpdateManager.isValidName(name)) return null;
-        return "pkg annotate -y -M " + name + " " + MARK_KEY + " '" + MARK_VALUE + "'";
+        return java.util.List.of("pkg", "annotate", "-y", "-M", name, MARK_KEY, MARK_VALUE);
     }
 }
