@@ -105,7 +105,9 @@ public class FixedTextsTest {
             "SSL_accept error|TLS library problem|lost connection after (STARTTLS|EHLO)|http request",
             "postfix/anvil|max connection", "connect from|disconnect from", "noopener noreferrer",
             "ip.geoip.country ne \"", "ip.geoip.country eq \"", "https://www.openstreetmap.org/?mlat= &mlon= #map=8/ /",
-            "4px solid #ffc107", "java -jar daemoxcp-mail.jar --access-code");
+            "4px solid #ffc107", "java -jar daemoxcp-mail.jar --access-code",
+            // the update program's commands, shown by the Updates page under how an update ended
+            "daemoxcp-mail-update rollback", "daemoxcp-mail-update rollback --full", "daemoxcp-mail-update status");
 
     /** The comments taken away (CSS and JS blocks, HTML), with their line breaks kept: an Italian «e'» in a comment
      *  is not the end of a script's text. */
