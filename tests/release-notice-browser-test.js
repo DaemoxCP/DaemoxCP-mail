@@ -301,7 +301,10 @@ const NEWER = { version: '1.1.0', tag: 'v1.1.0', url: 'https://github.com/Daemox
             check(what + ': ' + (command ? 'with the command ' + command : 'no command needed') + ', in a ' + cls + ' box',
                 (command ? codes.includes(command) : !codes.some(c => c.startsWith('daemoxcp-mail-update'))) && await page.locator('#relUpdate .alert.' + cls).count() === 1);
             if (update.last.message.includes('<b>')) {
-                check(what + ': the program\'s message as text, not markup', codes.some(c => c.includes('<b>nginx -t: ERROR</b>')) && await page.locator('#relUpdate b').count() === 0);
+                // Gone back by hand from the terminal: the card says so, without the program's message.
+                const shown = codes.some(c => c.includes('<b>nginx -t: ERROR</b>')), byHand = update.last.command === 'rollback';
+                check(what + (byHand ? ': no program message, nor markup' : ': the program\'s message as text, not markup'),
+                    (byHand ? !shown : shown) && await page.locator('#relUpdate b').count() === 0);
             }
             for (const theme of ['light', 'dark']) {
                 const r = await page.evaluate(theme => {
@@ -348,9 +351,17 @@ const NEWER = { version: '1.1.0', tag: 'v1.1.0', url: 'https://github.com/Daemox
         check('no script errors (' + errors.join(' | ').slice(0, 160) + ')', errors.length === 0);
 
         console.log('\n== 7. Signed in again from the update\'s note: back to Updates ==');
-        const landing = async then => {
+        const landing = async (then, homeFirst) => {
             const fresh = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-GB' });
             const p = await fresh.newPage();
+            // An administrator with a passkey is sent to /home by the server (AuthHandlers): the answer of the real
+            // sign-in, with that redirect, when this machine's administrator has none.
+            if (homeFirst) await p.route('**/api/login', async route => {
+                const real = await route.fetch();
+                const body = await real.json().catch(() => ({}));
+                if (body.redirect) body.redirect = '/home';
+                await route.fulfill({ response: real, body: JSON.stringify(body) });
+            });
             await p.goto(BASE + '/index' + (then ? '?then=' + then : ''));
             await p.click('#linkConsole');
             await p.fill('#consoleCode', code(remote('cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null')));
@@ -366,6 +377,10 @@ const NEWER = { version: '1.1.0', tag: 'v1.1.0', url: 'https://github.com/Daemox
         for (const [then, where] of [['updates', home ? '/updates' : plain], ['%2F%2Fexample.org', plain], ['updates%3F', plain]]) {
             const path = await landing(then);
             check('then=' + then + ': ' + path + ' (only the pages named in index.html)', path === where);
+        }
+        if (!home) {
+            check('the server says /home, then=updates: /updates', await landing('updates', true) === '/updates');
+            check('the server says /home, then=//example.org: /home', await landing('%2F%2Fexample.org', true) === '/home');
         }
     } catch (e) {
         check('the run went to the end (' + e.message.split('\n')[0] + ')', false);
