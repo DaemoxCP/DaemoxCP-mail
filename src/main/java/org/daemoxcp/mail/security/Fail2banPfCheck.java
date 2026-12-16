@@ -164,7 +164,7 @@ public final class Fail2banPfCheck {
      * table, the right answer is not "this jail does not use pf" -- which would be a conclusion
      * drawn from not having found anything -- but to show what it runs, and let it be seen.
      */
-    private void banCommandsOf(String jail, Fail2banManager.JailPf j) {
+    void banCommandsOf(String jail, Fail2banManager.JailPf j) {
         try {
             String actions = manager.client("get", jail, "actions");
             // The raw output is kept. When nothing can be derived from it, "I could not" is
@@ -173,14 +173,6 @@ public final class Fail2banPfCheck {
             // silent failure into a clue, and costs nothing because we already have the output.
             j.actionsOutput = actions == null ? "" : actions.trim();
             if (actions == null) return;
-            // During a "reload --restart" the server does not answer for a few moments. It is a
-            // condition of the panel, not a defect of the jail: attributing it to the jail would make
-            // an invented fault appear right while something else is being repaired.
-            if (j.actionsOutput.contains("Unable to contact server")
-                || j.actionsOutput.contains("Connection refused")) {
-                j.unreachable = true;
-                return;
-            }
             String queue = actions.contains(":") ? actions.substring(actions.lastIndexOf(':') + 1) : actions;
             for (String az : queue.split("[,\\n]")) {
                 String a = az.trim().replaceAll("^[`|'-]+", "").trim();
@@ -194,6 +186,11 @@ public final class Fail2banPfCheck {
                 if (cmd.toLowerCase().contains("error")) { j.discardedActions.add(a + " (" + cmd + ")"); continue; }
                 j.banCommands.add(cmd.replace("\n", " "));
             }
+        } catch (Fail2banClient.NoAnswer e) {
+            // During a "reload --restart" the server does not answer for a few moments. It is a
+            // condition of the panel, not a defect of the jail: attributing it to the jail would make
+            // an invented fault appear right while something else is being repaired.
+            j.unreachable = true;
         } catch (Exception e) {
             j.actionsOutput = I18n.tr("server.f2bm.actionsError", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banPfCheck", e)));
         }

@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.webserver;
 
+import org.daemoxcp.mail.security.Fail2banClient;
 import com.sun.net.httpserver.*;
 import java.io.*;
 import java.util.*;
@@ -239,8 +240,7 @@ final class Fail2banHealthHandlers {
         java.util.Set<String> activeJails = new java.util.HashSet<>();
         if (f2bRunning) {
             for (String jail : expectedMailJails) {
-                var statusRes = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5),
-                    "/usr/local/bin/fail2ban-client", "status", jail);
+                var statusRes = Fail2banClient.run(java.time.Duration.ofSeconds(5), "status", jail);
                 String statusOut = statusRes.output();
                 boolean notExists = statusOut.contains("does not exist") || statusOut.contains("not found")
                                  || statusOut.contains("Sorry, but the jail");
@@ -675,8 +675,7 @@ final class Fail2banHealthHandlers {
     private String fail2banVersion() {
         StringBuilder b = new StringBuilder();
         try {
-            var v = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10),
-                "/usr/local/bin/fail2ban-client", "--version");
+            var v = Fail2banClient.run(java.time.Duration.ofSeconds(10), "--version");
             if (v.success() && v.output() != null && !v.output().isBlank())
                 b.append(I18n.tr("server.f2b.versionIs", java.util.Map.of("v", String.valueOf(v.output().trim().split("\n")[0]))));
         } catch (Exception ignored) { }
@@ -759,8 +758,7 @@ final class Fail2banHealthHandlers {
         }
 
         // Ask fail2ban-client for the specific reason
-        var r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5),
-            "/usr/local/bin/fail2ban-client", "status", jailName);
+        var r = Fail2banClient.run(java.time.Duration.ofSeconds(5), "status", jailName);
         String out = r.output();
         if (out.contains("does not exist") || out.contains("not found")
                 || out.contains("Sorry, but the jail")) {

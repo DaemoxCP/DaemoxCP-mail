@@ -44,7 +44,6 @@ public final class Fail2banAutoSetup {
     /** The first line of that file: while it is the first the panel rewrites the file, without it the file is left. */
     public static final String BACKEND_MARKER    = "# " + org.daemoxcp.mail.system.PanelMarker.WRITTEN
             + ": fail2ban's backend for every jail.";
-    private static final String FAIL2BAN_CLIENT   = "/usr/local/bin/fail2ban-client";
 
     private static final String JAIL_MARKER = "[" + AUTH_JAIL + "]";
 
@@ -619,11 +618,11 @@ public final class Fail2banAutoSetup {
     /** Reloads Fail2ban with fail2ban-client if available and running. */
     private static void reloadFail2ban() {
         try {
-            if (!Files.isExecutable(Paths.get(FAIL2BAN_CLIENT))) {
-                LOGGER.info("[Fail2banAutoSetup] " + FAIL2BAN_CLIENT + " not executable — skipping reload");
+            if (!Files.isExecutable(Paths.get(Fail2banClient.PATH))) {
+                LOGGER.info("[Fail2banAutoSetup] " + Fail2banClient.PATH + " not executable — skipping reload");
                 return;
             }
-            org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(15), FAIL2BAN_CLIENT, "reload");
+            org.daemoxcp.mail.util.Shell.Result r = Fail2banClient.run(java.time.Duration.ofSeconds(15), "reload");
             if (r.timedOut()) {
                 LOGGER.warning("[Fail2banAutoSetup] Reload Fail2ban timeout");
                 return;

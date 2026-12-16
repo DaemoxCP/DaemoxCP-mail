@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.webserver;
 
+import org.daemoxcp.mail.security.Fail2banClient;
 import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.Fail2banManager;
@@ -255,7 +256,7 @@ final class Fail2banRepairs {
             // Runtime check: all 4 jails active?
             java.util.Set<String> activeJailsNow = new java.util.HashSet<>();
             if (health.isFail2banRunning()) {
-                String out = Fail2banHealthHandlers.run(5, "/usr/local/bin/fail2ban-client", "status").output();
+                String out = Fail2banClient.run(java.time.Duration.ofSeconds(5), "status").output();
                 java.util.regex.Matcher m = java.util.regex.Pattern.compile("Jail list:\\s*(.*)").matcher(out);
                 if (m.find()) for (String n : m.group(1).split(",")) activeJailsNow.add(n.trim());
             }
@@ -489,8 +490,7 @@ final class Fail2banRepairs {
     JSONObject reloadFail2banAction() {
         // Prereq: Roundcube log file (if missing, the roundcube-auth jail makes the whole reload fail)
         try { health.server.fail2banManager.setup.ensureRoundcubeLoggingEnabled(); } catch (Exception ignored) {}
-        var r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(15),
-            "/usr/local/bin/fail2ban-client", "reload");
+        var r = Fail2banClient.run(java.time.Duration.ofSeconds(15), "reload");
         return shellResultToJson(r, I18n.tr("server.f2bm.reloaded"), "fail2ban-client reload", 15);
     }
 

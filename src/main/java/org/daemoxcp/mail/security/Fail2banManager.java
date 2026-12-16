@@ -43,7 +43,6 @@ public class Fail2banManager {
     private static final String ACTION_D = FAIL2BAN_DIR + "/action.d";
 
     // Commands
-    static final String FAIL2BAN_CLIENT = "/usr/local/bin/fail2ban-client";
     private static final String SERVICE_CMD = "/usr/sbin/service";
 
     // Mail-related jails
@@ -70,7 +69,7 @@ public class Fail2banManager {
      * Check if Fail2ban is installed
      */
     public boolean isInstalled() {
-        return Files.exists(Paths.get(FAIL2BAN_CLIENT));
+        return Files.exists(Paths.get(Fail2banClient.PATH));
     }
 
     /**
@@ -123,6 +122,11 @@ public class Fail2banManager {
             // Get recent bans from log
             status.recentBans = bans.getRecentBans(20);
 
+        } catch (Fail2banClient.NoAnswer e) {
+            // Stopped, fail2ban has no socket to answer from, and the page already says it is not running; running, a
+            // fail2ban that does not answer is the fault to show. The latest bans come from its log either way.
+            if (status.running) status.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e);
+            status.recentBans = bans.getRecentBans(20);
         } catch (Exception e) {
             status.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e);
         }
@@ -636,12 +640,12 @@ public class Fail2banManager {
         return r.output().trim();
     }
 
-    /** fail2ban-client with these arguments, each one a word of its own ({@link #command}). */
+    /**
+     * The answer of fail2ban-client with these arguments, each one a word of its own, within {@link #commandLimit}: a
+     * refused connection tried again, and no answer at all an exception, never a value ({@link Fail2banClient}).
+     */
     String client(String... args) throws Exception {
-        String[] argv = new String[args.length + 1];
-        argv[0] = FAIL2BAN_CLIENT;
-        System.arraycopy(args, 0, argv, 1, args.length);
-        return command(argv);
+        return Fail2banClient.answer(commandLimit, args);
     }
 
     // Data classes
