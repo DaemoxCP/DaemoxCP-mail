@@ -49,6 +49,7 @@ public final class PackageRemoval {
     public static JSONObject packagesWithMissingLibraries() {
         JSONArray broken = new JSONArray();
         java.util.LinkedHashSet<String> missingLibraries = new java.util.LinkedHashSet<>();
+        java.util.Set<String> known = linkerLibraries(UpdateManager.sh("ldconfig -r 2>/dev/null", 30));
         for (String line : UpdateManager.sh("pkg query '%n %B' 2>/dev/null", 120).split("\n")) {
             String t = line.trim();
             int sp = t.indexOf(' ');
@@ -58,14 +59,37 @@ public final class PackageRemoval {
             if (!UpdateManager.isValidName(name) || lib.isEmpty()) continue;
             if (!lib.matches("[A-Za-z0-9._+-]{1,128}")) continue;
             if (missingLibraries.contains(lib)) { broken.put(new JSONObject().put("name", name).put("lib", lib)); continue; }
-            // A library is there if the linker can find it among those known to the system.
-            if (!UpdateManager.ok("ldconfig -r 2>/dev/null | grep -q ' '\"$1\"'$' || find /lib /usr/lib /usr/local/lib -name \"$1\" -maxdepth 3 2>/dev/null | grep -q .", 30, lib)) {
+            if (!libraryPresent(lib, known)) {
                 missingLibraries.add(lib);
                 broken.put(new JSONObject().put("name", name).put("lib", lib));
             }
         }
         return new JSONObject().put("success", true).put("packages", broken)
                 .put("missingLibs", new JSONArray(new ArrayList<>(missingLibraries)));
+    }
+
+    /**
+     * The libraries the linker knows, by file name: the last word of each "N:-lname.V => /dir/file" line of
+     * ldconfig -r. Until 16/12/2026 the list was searched for " name" at the end of a line, with a space before the
+     * name: there is a slash there, so the linker never found anything and only the search of the folders below
+     * counted. A library in a folder of the linker deeper than that search (Perl's, under
+     * /usr/local/lib/perl5/.../CORE) would have been called missing.
+     */
+    static java.util.Set<String> linkerLibraries(String ldconfigOutput) {
+        java.util.Set<String> known = new java.util.HashSet<>();
+        for (String line : ldconfigOutput.split("\n")) {
+            int arrow = line.indexOf("=> ");
+            if (arrow < 0) continue;
+            String path = line.substring(arrow + 3).trim();
+            known.add(path.substring(path.lastIndexOf('/') + 1));
+        }
+        return known;
+    }
+
+    /** A library is there if the linker knows it, or a file of that name is in the library folders. */
+    static boolean libraryPresent(String lib, java.util.Set<String> known) {
+        return known.contains(lib) || UpdateManager.ok(
+                "find /lib /usr/lib /usr/local/lib -maxdepth 3 -name \"$1\" 2>/dev/null | grep -q .", 30, lib);
     }
 
     /**

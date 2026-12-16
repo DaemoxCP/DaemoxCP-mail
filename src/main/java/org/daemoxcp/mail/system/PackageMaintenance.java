@@ -61,6 +61,12 @@ public final class PackageMaintenance {
         return a;
     }
 
+    /** The dovecot.conf at {@code file} has the panel's signature, today's or an earlier one: the panel wrote it. */
+    static boolean dovecotConfByPanel(String file) {
+        return UpdateManager.ok("f=$1; shift; grep -qF \"$@\" \"$f\" 2>/dev/null", 15,
+                Shell.values(file, dovecotSignatureArgs()));
+    }
+
     /**
      * The plan: what must be done on THIS machine, in which order, and where you are.
      *
@@ -259,8 +265,7 @@ public final class PackageMaintenance {
         // --- Final step: Dovecot configuration from the single source ---
         // The state is derived from the live file: the header is written only by the new generator.
         // The previous one too: a server that has not yet changed signature is already regenerated.
-        boolean regenerated = UpdateManager.ok("f=$1; shift; grep -qF \"$@\" \"$f\" 2>/dev/null", 15,
-                Shell.values(UpdateManager.DOVECOT_DIR + "/dovecot.conf", dovecotSignatureArgs()));
+        boolean regenerated = dovecotConfByPanel(UpdateManager.DOVECOT_DIR + "/dovecot.conf");
         boolean sieveActive = UpdateManager.ok("grep -qE '^protocols.*sieve' " + UpdateManager.DOVECOT_DIR + "/dovecot.conf 2>/dev/null", 15);
         steps.put(repeatable(step("phase-dovecot", "phase", I18n.tr("server.um.maintenancePlan.30"),
                 regenerated ? "done" : "todo",

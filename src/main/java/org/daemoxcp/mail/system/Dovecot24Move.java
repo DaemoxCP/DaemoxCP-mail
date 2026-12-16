@@ -235,8 +235,7 @@ public final class Dovecot24Move {
                 I18n.tr("server.um.dv24move.offered", Map.of("list", String.join(", ", offered))));
 
         // The configuration is rewritten from scratch: one written by hand would be lost.
-        boolean ours = UpdateManager.ok("f=$1; shift; grep -qF \"$@\" \"$f\"", 15,
-                Shell.values(UpdateManager.DOVECOT_DIR + "/dovecot.conf", PackageMaintenance.dovecotSignatureArgs()));
+        boolean ours = PackageMaintenance.dovecotConfByPanel(UpdateManager.DOVECOT_DIR + "/dovecot.conf");
         if (!ours) block = true;
         UpdateManager.addCheck(checks, "config", I18n.tr("server.um.dv24move.cConfig"), ours ? "ok" : "block",
                 I18n.tr(ours ? "server.um.dv24move.configOurs" : "server.um.dv24move.configNotOurs"));
