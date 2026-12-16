@@ -195,6 +195,13 @@ public class RolesTest {
                 && "system.manage".equals(routes.get("/api/updates").permissionFor("POST", "reboot_now")));
         check("/api/updates: going back to the server before a reinstallation is system.manage (finding 172)",
                 "system.manage".equals(routes.get("/api/updates").permissionFor("POST", "reinstall_way_back")));
+        Access updates = routes.get("/api/updates");
+        check("the panel's update: its state read with system.view and no confirmation (the page asks it for minutes),"
+                + " the start with system.manage and a recent confirmation",
+                "system.view".equals(updates.permissionFor("POST", "panel_update_status"))
+                && !updates.needsConfirmation("POST", "panel_update_status")
+                && "system.manage".equals(updates.permissionFor("POST", "panel_update_start"))
+                && updates.needsConfirmation("POST", "panel_update_start"));
         check("/api/admins: the vault key asks vault.manage", "vault.manage".equals(routes.get("/api/admins").permissionFor("POST", "vault_backup_key")));
         check("/api/panel_info: how long the panel runs is home.view, its details system.view (finding 183)",
                 "home.view".equals(routes.get("/api/panel_info").permissionFor("GET", "uptime"))
