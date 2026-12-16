@@ -25,6 +25,7 @@
 const { chromium } = require('playwright');
 const { spawn, execFileSync } = require('child_process');
 const net = require('net');
+const fs = require('fs');
 
 const REMOTE = process.env.REMOTE, HOST = process.env.HOST;
 const SSH = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-i', process.env.REMOTE_KEY.replace(/^~/, process.env.HOME)];
@@ -192,6 +193,22 @@ const NEWER = { version: '1.1.0', tag: 'v1.1.0', url: 'https://github.com/Daemox
         check('the real answer: the program installed, nothing to install (' + JSON.stringify({ installed: realUpdate.installed, notNow: realUpdate.notNow }) + ')',
             realUpdate.installed === true && realUpdate.canInstall === false && realUpdate.notNow === 'nothing_newer');
         check('and the card shows no button', await page.locator('#relInstallButton').count() === 0);
+        // The real routes, before the answers given below: the state is read without a confirmation; the start
+        // wants the word, then a valid version that is the newest release; every start asked for is audited.
+        const en = JSON.parse(fs.readFileSync(__dirname + '/../src/main/resources/lang/en.json', 'utf8'));
+        const realState = await page.evaluate(() => updSend('panel_update_status'));
+        check('the real state, read like the release (' + JSON.stringify({ success: realState.success, installed: realState.installed, notNow: realState.notNow }) + ')',
+            realState.success === true && realState.installed === true && realState.notNow === 'nothing_newer');
+        const startsBefore = auditCount('PANEL_UPDATE');
+        const noWord = await page.evaluate(() => updSend('panel_update_start', { version: '9.9.9' }));
+        check('a start without the word is refused (' + noWord.error + ')', noWord.success === false && noWord.error === en['server.confirmMissing']);
+        const badVersion = await page.evaluate(() => updSend('panel_update_start', { version: '1.0.3<b>', confirm: 'INSTALL' }));
+        check('a version that is not one is refused (' + badVersion.error + ')', badVersion.success === false && badVersion.error === 'bad_version');
+        const notOut = await page.evaluate(() => updSend('panel_update_start', { version: '9.9.9', confirm: 'INSTALL' }));
+        check('a version that is not the newest release is refused (' + notOut.error + ')', notOut.success === false && notOut.error === 'not_newest');
+        const audited = remote('grep "PANEL_UPDATE" ' + AUDIT + ' | tail -2');
+        check('both refusals in the audit log, the bad version as "?" (' + audited.trim().split('\n').map(l => l.slice(-40)).join(' | ') + ')',
+            auditCount('PANEL_UPDATE') === startsBefore + 2 && /to \? NOT started: bad_version/.test(audited) && /to 9\.9\.9 NOT started: not_newest/.test(audited));
         let started = 0, statusAnswer = null;
         const withUpdate = (update, release) => async route => {
             const body = route.request().postData() || '';

@@ -230,9 +230,13 @@ public final class PanelUpdate {
      * started detached and the answer comes at once; the page follows {@link #status()}.
      */
     public static JSONObject start(String version) {
+        return start(version, ReleaseCheck.available());
+    }
+
+    /** {@link #start(String)} with the release the check found newer ({@code newest}, null if none). */
+    static JSONObject start(String version, JSONObject newest) {
         JSONObject no = new JSONObject().put("success", false);
         if (version == null || !VERSION.matcher(version).matches()) return no.put("error", "bad_version");
-        JSONObject newest = ReleaseCheck.available();
         if (newest == null || !version.equals(newest.optString("version"))) return no.put("error", "not_newest");
         Map<String, String> st = readStatus(stateDir.resolve(STATUS_NAME));
         String why = notNow(running(st, Instant.now()), newest);

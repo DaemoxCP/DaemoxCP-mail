@@ -249,6 +249,18 @@ public class PanelUpdateTest {
         JSONObject r = PanelUpdate.start("9.9.9");
         check("a version the release check did not find newer is refused (not_newest)", !r.optBoolean("success") && "not_newest".equals(r.optString("error")));
         check("and nothing was written for the page", !Files.exists(state.resolve(PanelUpdate.STATUS_NAME)) || !"9.9.9".equals(PanelUpdate.readStatus(state.resolve(PanelUpdate.STATUS_NAME)).get("version")));
+        // With a release found newer (9.9.9): only that one, and then the reasons of notNow; the program moved away
+        // so that nothing can start.
+        PanelUpdate.script = state.resolve("missing");
+        r = PanelUpdate.start("9.9.8", newest);
+        check("a version other than the newest found is refused (not_newest)", !r.optBoolean("success") && "not_newest".equals(r.optString("error")));
+        r = PanelUpdate.start("9.9.10", newest);
+        check("a newer one than the newest found too (not_newest)", !r.optBoolean("success") && "not_newest".equals(r.optString("error")));
+        r = PanelUpdate.start("9.9.9", newest);
+        check("the newest found passes, then notNow decides (not_installed here: " + r.optString("error") + ")",
+                !r.optBoolean("success") && "not_installed".equals(r.optString("error")));
+        PanelUpdate.script = script;
+        check("still nothing written for the page", !Files.exists(state.resolve(PanelUpdate.STATUS_NAME)) || !"9.9.9".equals(PanelUpdate.readStatus(state.resolve(PanelUpdate.STATUS_NAME)).get("version")));
         JSONObject st = PanelUpdate.status();
         check("status: installed, nothing to install here (no release check in this test)",
                 st.getBoolean("installed") && !st.getBoolean("canInstall") && "nothing_newer".equals(st.optString("notNow")));
