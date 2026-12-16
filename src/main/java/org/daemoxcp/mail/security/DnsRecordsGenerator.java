@@ -595,9 +595,9 @@ public class DnsRecordsGenerator {
 
     /** True only for a global IPv6: 2000::/3, except documentation (2001:db8::/32). Pure. */
     public static boolean isPublicIpv6(String ip) {
-        if (ip == null || !ip.matches("[0-9a-fA-F:]{2,39}") || !ip.contains(":")) return false;
+        if (!InputValidator.isIpv6(ip) || ip.indexOf('.') >= 0) return false;
         try {
-            byte[] b = InetAddress.getByName(ip).getAddress();
+            byte[] b = InetAddress.ofLiteral(ip).getAddress();
             if (b.length != 16) return false;
             if ((b[0] & 0xE0) != 0x20) return false;
             // The documentation prefixes: 2001:db8::/32 and, since 2024, 3fff::/20 (RFC 9637), left out until 15/12/2026.

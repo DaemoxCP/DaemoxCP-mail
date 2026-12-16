@@ -432,7 +432,7 @@ final class UnboundHandlers {
             // Check that the FIRST useful line is a valid IPv4 (not some odd message)
             for (String t : answers) {
                 // It must be a pure IPv4 (possibly CNAME -> IP on the following lines)
-                if (t.matches("^\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}$")) return true;
+                if (org.daemoxcp.mail.security.InputValidator.isIpv4(t)) return true;
                 // If the first useful line is a CNAME, check the next one
                 if (t.endsWith(".") && t.matches("^[a-zA-Z0-9.-]+\\.$")) continue;
                 // Otherwise it is something odd: fail

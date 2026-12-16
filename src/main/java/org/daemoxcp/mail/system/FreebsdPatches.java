@@ -362,7 +362,10 @@ public final class FreebsdPatches {
             int i = cidr.indexOf('/');
             int prefix = Integer.parseInt(cidr.substring(i + 1));
             if (prefix < 0 || prefix > (ipv4 ? 32 : 128)) return false;
-            byte[] b = java.net.InetAddress.getByName(cidr.substring(0, i)).getAddress();
+            String address = cidr.substring(0, i);
+            if (!(ipv4 ? org.daemoxcp.mail.security.InputValidator.isIpv4(address)
+                    : org.daemoxcp.mail.security.InputValidator.isIpv6(address))) return false;
+            byte[] b = java.net.InetAddress.ofLiteral(address).getAddress(); // a literal, never a DNS query
             return b.length == (ipv4 ? 4 : 16);
         } catch (Exception e) {
             return false;

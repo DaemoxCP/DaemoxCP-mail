@@ -31,15 +31,11 @@ public final class InputValidator {
         Pattern.CASE_INSENSITIVE
     );
 
-    // Strict IPv4.
-    private static final Pattern IPV4 = Pattern.compile(
-        "^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$"
-    );
-
-    // IPv6 -- simplified but safe pattern (only hex digits, : and ::).
-    private static final Pattern IPV6 = Pattern.compile(
-        "^[0-9a-fA-F:]+$"
-    );
+    // IPv4: four numbers 0-255, without leading zeros (01 is octal to some readers: until 16/12/2026 it passed).
+    private static final String OCTET = "(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])";
+    private static final Pattern IPV4 = Pattern.compile("^" + OCTET + "(\\." + OCTET + "){3}$");
+    // One group of an IPv6 address: one to four hex digits.
+    private static final Pattern IPV6_GROUP = Pattern.compile("[0-9a-fA-F]{1,4}");
 
     // Jail name (Fail2ban): only letters, digits, underscore, dash. Max 64 chars.
     private static final Pattern JAIL_NAME = Pattern.compile("^[a-zA-Z0-9_-]{1,64}$");
@@ -64,9 +60,52 @@ public final class InputValidator {
         return s != null && !s.isEmpty() && DOMAIN.matcher(s).matches() && !s.contains("..");
     }
 
+    /**
+     * An address written as numbers, IPv4 or IPv6 ({@link #isIpv4}, {@link #isIpv6}); nothing else, no name, no zone,
+     * no prefix. The one check of the panel: until 16/12/2026 an IPv6 was any string of hex digits and colons, so
+     * ":::::", "abc:def" and words like "cafe" or "deadbeef" passed as addresses, and where one was then turned into
+     * an address with InetAddress.getByName, a word without a colon became a DNS query.
+     */
     public static boolean isValidIp(String s) {
-        if (s == null || s.isEmpty()) return false;
-        return IPV4.matcher(s).matches() || IPV6.matcher(s).matches();
+        return isIpv4(s) || isIpv6(s);
+    }
+
+    /** An IPv4 address in dotted decimal: four numbers 0-255, without leading zeros. */
+    public static boolean isIpv4(String s) {
+        return s != null && s.length() <= 15 && IPV4.matcher(s).matches();
+    }
+
+    /**
+     * An IPv6 address in a text form of RFC 4291 section 2.2: eight groups of one to four hex digits, or fewer with
+     * "::" once in place of one or more groups of zeros, and the last 32 bits possibly written as an IPv4 address
+     * (::ffff:192.0.2.1). No zone (%em0), no brackets, no prefix.
+     */
+    public static boolean isIpv6(String s) {
+        if (s == null || s.length() < 2 || s.length() > 45 || s.indexOf(':') < 0) return false;
+        int gap = s.indexOf("::");
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        if (gap < 0) {
+            parts.addAll(java.util.Arrays.asList(s.split(":", -1)));
+        } else {
+            String head = s.substring(0, gap), tail = s.substring(gap + 2);
+            if (!head.isEmpty()) parts.addAll(java.util.Arrays.asList(head.split(":", -1)));
+            if (!tail.isEmpty()) parts.addAll(java.util.Arrays.asList(tail.split(":", -1)));
+        }
+        // A second "::" (or ":::") leaves an empty part, which is not a group: refused below
+        int groups = 0;
+        for (int i = 0; i < parts.size(); i++) {
+            String p = parts.get(i);
+            boolean last = i == parts.size() - 1 && (gap < 0 || !s.endsWith("::"));
+            if (last && p.indexOf('.') >= 0) {
+                if (!isIpv4(p)) return false;
+                groups += 2;
+            } else if (IPV6_GROUP.matcher(p).matches()) {
+                groups++;
+            } else {
+                return false;
+            }
+        }
+        return gap < 0 ? groups == 8 : groups <= 7;
     }
 
     public static boolean isValidJailName(String s) {

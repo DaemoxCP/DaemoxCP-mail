@@ -56,8 +56,9 @@ public final class ForwardedExchange extends HttpExchange {
         request.headers().forEach(requestHeaders::set);
         requestHeaders.set("Content-Length", String.valueOf(request.body().length));
         this.uri = URI.create(request.path() + (request.query() == null ? "" : "?" + request.query()));
-        // The IP has already been checked (InputValidator.isValidIp): a literal address does not query DNS.
-        this.remote = new InetSocketAddress(InetAddress.getByName(request.clientIp()), 0);
+        // The IP has already been checked (InputValidator.isValidIp), and ofLiteral never queries DNS: getByName did
+        // for a word without a colon, which the check let through until 16/12/2026 ("deadbeef").
+        this.remote = new InetSocketAddress(InetAddress.ofLiteral(request.clientIp()), 0);
         this.requestBody = new ByteArrayInputStream(request.body());
     }
 

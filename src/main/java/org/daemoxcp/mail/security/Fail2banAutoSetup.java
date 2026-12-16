@@ -103,6 +103,9 @@ public final class Fail2banAutoSetup {
                 } catch (Exception ignored) {}
                 LOGGER.info("[Fail2banAutoSetup] Created " + Fail2banManager.PERMABAN_FILE);
             }
+            // pf.conf loads this file itself: one line that is not an address and pf refuses all of pf.conf. Such
+            // lines become comments before anything below loads the rules or the table.
+            Fail2banManager.permanentBanFileRepair(file);
 
             // 2. The anchor and the table in pf.conf
             Path pfConf = PfConfFile.path();
