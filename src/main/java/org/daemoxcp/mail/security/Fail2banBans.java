@@ -28,15 +28,15 @@ public final class Fail2banBans {
     private static final String FAIL2BAN_LOG = "/var/log/fail2ban.log";
 
     /**
-     * Get all banned IPs across all jails
+     * Get all banned IPs across all jails: the list of jails, then each jail's status, without the ban commands and
+     * the latest bans of the full status (four fail2ban-client per jail and the log, for a list that needs one).
      */
     public List<Fail2banManager.BannedIp> getAllBannedIps() {
         List<Fail2banManager.BannedIp> banned = new ArrayList<>();
 
         try {
-            Fail2banManager.Fail2banStatus status = manager.getStatus();
-
-            for (Fail2banManager.JailStatus jail : status.jails) {
+            for (String name : manager.getJailList().activeJails) {
+                Fail2banManager.JailStatus jail = manager.getJailStatus(name.trim(), false);
                 if (jail.bannedIps != null) {
                     for (String ip : jail.bannedIps) {
                         banned.add(new Fail2banManager.BannedIp(ip, jail.name, true, null, null));

@@ -169,12 +169,12 @@ final class Fail2banHandlers {
                     }
 
                 } else if ("live_state_all".equals(action)) {
-                    // For ALL the active jails: the live state of each one IN PARALLEL.
-                    // With N jails, it used to take N * ~1s. Now ~1s in total, because
-                    // all the jails are queried in parallel via virtual
-                    // threads, and inside each one the 6 fail2ban-client get calls
-                    // are parallel too.
-                    Fail2banManager.Fail2banStatus overall = server.fail2banManager.getStatus();
+                    // For ALL the active jails: the live state of each one, the jails and the six fail2ban-client
+                    // get of each asked together. Every fail2ban-client waits for its place (Fail2banClient.PARALLEL),
+                    // since fail2ban answers one at a time: all together, most were refused and tried again later.
+                    // The list of jails is the light one: the full status asked four more things of every jail and
+                    // read the log, for a list of names.
+                    Fail2banManager.Fail2banStatus overall = server.fail2banManager.getJailList();
                     response.put("success", true);
                     response.put("installed", overall.installed);
                     response.put("running", overall.running);
