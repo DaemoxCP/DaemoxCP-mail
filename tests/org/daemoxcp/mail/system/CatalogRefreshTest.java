@@ -26,9 +26,10 @@ import java.util.stream.Stream;
  *       long enough sees it refreshed; then the turn is free again;</li>
  *   <li>another job holding the turn: no update ("busy"); an update that throws: failed, and the turn is freed;</li>
  *   <li>in the sources: every "pkg update" of the panel goes through here or uses its limit, and none through a
- *       shell with its own short limit.</li>
+ *       shell with its own short limit;</li>
+ *   <li>with -De2e.vm=yes (the VM, where the report's real reads work): the report's data for each outcome, with
+ *       the line that says why the catalog was not refreshed (texts read by key, in English).</li>
  * </ul>
- * Plain Java, no VM needed.
  */
 public class CatalogRefreshTest {
 
@@ -128,8 +129,67 @@ public class CatalogRefreshTest {
         check("every other pkg update uses CatalogRefresh's limit (" + used + ")", used.size() == 2);
         check("none with a limit of its own " + wrong, wrong.isEmpty());
 
+        if ("yes".equals(System.getProperty("e2e.vm"))) reportLines();
+        else System.out.println("== 5. The report's line for each outcome: NOT TRIED (needs -De2e.vm=yes)");
+
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    /** The report's real data (UpdatesReport.reportData) with each outcome of the refresh. */
+    private static void reportLines() throws Exception {
+        System.out.println("== 5. The report's line for each outcome");
+        String notYet = org.daemoxcp.mail.i18n.I18n.tr("mail.report.title.catalogNotYet");
+        String notRefreshed = org.daemoxcp.mail.i18n.I18n.tr("mail.report.title.catalogNotRefreshed");
+
+        CountDownLatch leave = new CountDownLatch(1);
+        CatalogRefresh.update = limit -> {
+            try { return leave.await(120, TimeUnit.SECONDS); } catch (InterruptedException e) { return false; }
+        };
+        JSONObject item = catalogLine(UpdatesReport.reportData(1));
+        check("still downloading: urgency 3, its own title (" + item + ")",
+                item.optInt("urgency") == 3 && notYet.equals(item.optString("title")));
+        check("  and it says the download goes on", item.optString("what").startsWith(start("server.um.x.pkgUpdateRunning")));
+        leave.countDown();
+        check("  (the update ends, the turn is free)", waitUntilFree());
+
+        CatalogRefresh.update = limit -> false;
+        item = catalogLine(UpdatesReport.reportData(10));
+        check("failed: urgency 2, the title that asks to find out why (" + item.optString("title") + ")",
+                item.optInt("urgency") == 2 && notRefreshed.equals(item.optString("title")));
+        check("  and it says pkg update did not succeed", item.optString("what").startsWith(start("server.um.x.pkgUpdateFailed")));
+        check("  (the turn is free)", waitUntilFree());
+
+        check("another job takes the turn", PackageQueue.take("other", "maintenance") == null);
+        item = catalogLine(UpdatesReport.reportData(10));
+        check("busy: urgency 3, its own title (" + item.optString("title") + ")",
+                item.optInt("urgency") == 3 && notYet.equals(item.optString("title")));
+        check("  and it says another package job was running", item.optString("what").startsWith(start("server.um.x.pkgUpdateBusy")));
+        PackageQueue.release("other");
+
+        CatalogRefresh.update = limit -> true;
+        JSONObject data = UpdatesReport.reportData(10);
+        check("refreshed: said so, and no line about the catalog not refreshed",
+                data.optBoolean("refreshedCatalog") && catalogLine(data).isEmpty());
+        check("  (the turn is free)", waitUntilFree());
+    }
+
+    /** The report's line about the catalog not refreshed, or an empty object. */
+    private static JSONObject catalogLine(JSONObject data) {
+        String notYet = org.daemoxcp.mail.i18n.I18n.tr("mail.report.title.catalogNotYet");
+        String notRefreshed = org.daemoxcp.mail.i18n.I18n.tr("mail.report.title.catalogNotRefreshed");
+        org.json.JSONArray toDo = data.optJSONArray("toDo");
+        for (int i = 0; toDo != null && i < toDo.length(); i++) {
+            String title = toDo.getJSONObject(i).optString("title");
+            if (title.equals(notYet) || title.equals(notRefreshed)) return toDo.getJSONObject(i);
+        }
+        return new JSONObject();
+    }
+
+    /** The beginning a message has with or without the catalog's date: the text before "previous catalog". */
+    private static String start(String key) {
+        String t = org.daemoxcp.mail.i18n.I18n.tr(key);
+        return t.substring(0, t.indexOf("previous catalog"));
     }
 
     private static boolean waitUntilFree() throws InterruptedException {
