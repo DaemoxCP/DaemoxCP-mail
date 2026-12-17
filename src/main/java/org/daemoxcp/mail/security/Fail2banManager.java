@@ -163,6 +163,31 @@ public class Fail2banManager {
     }
 
     /**
+     * The same read of every jail, all the jails together, the answers in the jails' order. One after the other, the
+     * status of six jails took 9 seconds on the VM (17/12/2026: four fail2ban-client per jail, 0.25 s each); each
+     * fail2ban-client waits for its place anyway (Fail2banClient.PARALLEL). Each read keeps the request's language.
+     */
+    <T> List<T> perJail(List<String> jails, java.util.function.Function<String, T> read) {
+        List<java.util.concurrent.CompletableFuture<T>> reads = new ArrayList<>();
+        for (String jail : jails) {
+            String name = jail.trim();
+            reads.add(java.util.concurrent.CompletableFuture.supplyAsync(I18n.withCurrentSupplier(() -> read.apply(name)),
+                    job -> Thread.ofVirtual().name("fail2ban-jail").start(job)));
+        }
+        List<T> answers = new ArrayList<>();
+        for (java.util.concurrent.CompletableFuture<T> r : reads) {
+            try {
+                answers.add(r.join());
+            } catch (java.util.concurrent.CompletionException e) {
+                if (e.getCause() instanceof RuntimeException re) throw re;
+                if (e.getCause() instanceof Error er) throw er;
+                throw e;
+            }
+        }
+        return answers;
+    }
+
+    /**
      * Get Fail2ban status overview
      */
     public Fail2banStatus getStatus() {
@@ -171,10 +196,9 @@ public class Fail2banManager {
         try {
             if (!readJailList(status)) return status;
 
-            // Get status for each jail
+            // Get status for each jail, all the jails together (perJail)
             status.jails = new ArrayList<>();
-            for (String jailName : status.activeJails) {
-                JailStatus jail = getJailStatus(jailName.trim());
+            for (JailStatus jail : perJail(status.activeJails, name -> getJailStatus(name, true))) {
                 if (jail != null) {
                     status.jails.add(jail);
                     status.totalBanned += jail.currentlyBanned;

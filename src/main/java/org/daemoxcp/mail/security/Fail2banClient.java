@@ -6,6 +6,10 @@ import org.daemoxcp.mail.util.TranslatedError;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
@@ -29,6 +33,11 @@ import java.util.regex.Pattern;
  * processor), most of them were refused and waited to try again, the VM's load went to 12, and the page's requests
  * took 15 to 45 seconds: its tests, which wait 30 seconds for the page to go quiet, failed. fail2ban answers one at a
  * time anyway: waiting for a place costs less than being refused.
+ *
+ * <p>And a question that only reads ({@link #READS}) asked while the same one is under way, waiting for its place
+ * or running, takes that one's answer instead of starting another: the page's cards ask the status of every jail
+ * four or five times together. Nothing is kept after it ends: the next question starts a new fail2ban-client, so an
+ * answer is never older than the question. A command that changes something always runs on its own.
  */
 public final class Fail2banClient {
 
@@ -41,11 +50,17 @@ public final class Fail2banClient {
     static long firstWaitMillis = 50;
 
     /**
-     * How many fail2ban-client run at once in the panel: one talking to fail2ban, one starting meanwhile (its Python
-     * takes longer than fail2ban's answer), which the socket's queue of one holds instead of refusing.
+     * How many fail2ban-client run at once in the panel: as many as the processors, at least two. Each one is
+     * mostly its Python starting (0.2 s of processor, 0.4 s on the VM), and fail2ban's answer is quick: more than
+     * the processors only wait for each other, and connect together more often, which fail2ban refuses.
      */
-    static final int PARALLEL = 2;
+    static final int PARALLEL = Math.max(2, Runtime.getRuntime().availableProcessors());
     private static final Semaphore PLACES = new Semaphore(PARALLEL, true);
+
+    /** The fail2ban-client commands that only read: the same one asked together is asked once. */
+    static final Set<String> READS = Set.of("status", "get", "ping", "version", "banned");
+    /** The reads under way, by program and arguments. */
+    private static final ConcurrentHashMap<String, CompletableFuture<Shell.Result>> ASKING = new ConcurrentHashMap<>();
 
     /** How a wait is made: tests record the waits asked instead of making them. */
     interface Sleeper {
@@ -74,6 +89,33 @@ public final class Fail2banClient {
      * and leaves it while it waits to try again.
      */
     public static Shell.Result run(Duration limit, String... args) {
+        if (args.length == 0 || !READS.contains(args[0])) return runOwn(limit, args);
+        String key = String.join("\u0000", command) + "\u0001" + String.join("\u0000", args);
+        CompletableFuture<Shell.Result> mine = new CompletableFuture<>();
+        CompletableFuture<Shell.Result> asking = ASKING.putIfAbsent(key, mine);
+        if (asking != null) {
+            try {
+                return asking.join();
+            } catch (CompletionException e) {
+                if (e.getCause() instanceof RuntimeException re) throw re;
+                if (e.getCause() instanceof Error er) throw er;
+                throw e;
+            }
+        }
+        try {
+            Shell.Result r = runOwn(limit, args);
+            mine.complete(r);
+            return r;
+        } catch (RuntimeException | Error e) {
+            mine.completeExceptionally(e);
+            throw e;
+        } finally {
+            ASKING.remove(key, mine);
+        }
+    }
+
+    /** One fail2ban-client of this caller's own, with its places and its tries. */
+    private static Shell.Result runOwn(Duration limit, String... args) {
         String[] argv = new String[command.length + args.length];
         System.arraycopy(command, 0, argv, 0, command.length);
         System.arraycopy(args, 0, argv, command.length, args.length);

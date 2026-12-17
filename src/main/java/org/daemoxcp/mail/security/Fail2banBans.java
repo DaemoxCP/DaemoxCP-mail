@@ -35,8 +35,8 @@ public final class Fail2banBans {
         List<Fail2banManager.BannedIp> banned = new ArrayList<>();
 
         try {
-            for (String name : manager.getJailList().activeJails) {
-                Fail2banManager.JailStatus jail = manager.getJailStatus(name.trim(), false);
+            List<String> jails = manager.getJailList().activeJails;
+            for (Fail2banManager.JailStatus jail : manager.perJail(jails, name -> manager.getJailStatus(name, false))) {
                 if (jail.bannedIps != null) {
                     for (String ip : jail.bannedIps) {
                         banned.add(new Fail2banManager.BannedIp(ip, jail.name, true, null, null));
