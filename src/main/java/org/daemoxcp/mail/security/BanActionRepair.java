@@ -52,8 +52,12 @@ public final class BanActionRepair {
         JSONArray broken = new JSONArray();
         JSONArray notJudged = new JSONArray();
         int reviewed = 0;
-        for (String jail : activeJails()) {
-            String cmd = banCommand(jail);
+        // Every jail's ban command asked together (two fail2ban-client or more each), then judged one by one
+        List<String> jails = activeJails();
+        List<String> commands = Fail2banManager.perJail(jails, BanActionRepair::banCommand);
+        for (int n = 0; n < jails.size(); n++) {
+            String jail = jails.get(n);
+            String cmd = commands.get(n);
             if (cmd == null || cmd.isEmpty()) {
                 // Without the raw output this line is a dead end: it says that it is not known, and
                 // leaves the reader no way of knowing. With the output, the next step can be

@@ -167,7 +167,7 @@ public class Fail2banManager {
      * status of six jails took 9 seconds on the VM (17/12/2026: four fail2ban-client per jail, 0.25 s each); each
      * fail2ban-client waits for its place anyway (Fail2banClient.PARALLEL). Each read keeps the request's language.
      */
-    <T> List<T> perJail(List<String> jails, java.util.function.Function<String, T> read) {
+    static <T> List<T> perJail(List<String> jails, java.util.function.Function<String, T> read) {
         List<java.util.concurrent.CompletableFuture<T>> reads = new ArrayList<>();
         for (String jail : jails) {
             String name = jail.trim();

@@ -42,13 +42,19 @@ public final class Fail2banPfCheck {
      */
     public Fail2banManager.PfComparison compareBansWithPf() {
         Fail2banManager.PfComparison c = new Fail2banManager.PfComparison();
-        for (String jail : manager.logChecks.activeJailNames()) {
-            if (!manager.isValidJailName(jail)) continue;
-            Fail2banManager.JailPf j = new Fail2banManager.JailPf();
-            j.jail = jail;
-            j.believedBanned.addAll(ipsBannedByFail2ban(jail));
-
-            banCommandsOf(jail, j);
+        // What fail2ban says of every jail, all the jails together (three fail2ban-client or more each, nineteen one
+        // after the other on the VM); then pf's side, one jail after the other, which is quick.
+        java.util.List<String> jails = new ArrayList<>();
+        for (String jail : manager.logChecks.activeJailNames()) if (manager.isValidJailName(jail)) jails.add(jail);
+        java.util.List<Fail2banManager.JailPf> asked = Fail2banManager.perJail(jails, jail -> {
+            Fail2banManager.JailPf one = new Fail2banManager.JailPf();
+            one.jail = jail;
+            one.believedBanned.addAll(ipsBannedByFail2ban(jail));
+            banCommandsOf(jail, one);
+            return one;
+        });
+        for (Fail2banManager.JailPf j : asked) {
+            String jail = j.jail;
             Fail2banManager.PfTarget b = null;
             for (String cmd : j.banCommands) {
                 b = Fail2banManager.targetFromCommand(cmd);
