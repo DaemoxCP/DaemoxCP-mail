@@ -1786,7 +1786,12 @@ panel's Java, the kernel), and never when it is not known (no pidfile, process g
 reloading in the same process). The crooked cases: clamd not answering, signatures nineteen days
 old, MySQL unreachable, programs answering with an error or with HTML, which never passes as a
 version. Then clamd's socket, for real: a fake daemon that answers and a silent one, from which the
-reading must detach in three seconds.
+reading must detach in three seconds. A restart is said only when it is true (18/12/2026): the production server had
+package mysql84-server-8.4.13.1, a mysqld that says 8.4.13 and started after the installation, and the Home said
+"restart needed" for MySQL; the running server is now compared with the mysqld on the disk, the package only when the
+binary does not answer, and "8.4.13" with "8.4.13.1" is the same release. Each program to restart says how: the
+service the Home's action restarts (each one accepted by `handleApiService`, read in its source), the Updates page for
+the kernel, nothing for the panel's Java.
 
 **VersionsApiTest** — /api/versions and /api/service on the real server (SSLMailServer), over
 HTTPS, with a session like the login's: only the HTTP server with its routes is started, not the
@@ -1878,7 +1883,11 @@ the requests, the token also in "Delete mailbox"; dark theme and phone.
 and Redis rows), "Other software", the "to restart" notes, a version with HTML inside that stays
 text, the names of the buttons for screen readers, the question before stopping a service or restarting
 MySQL (cancelled, nothing starts), the CSRF token to /api/service, the re-reading after every
-command; dark theme and phone, where the tables become cards.
+command; dark theme and phone, where the tables become cards. Since 18/12/2026 a restart is an emergency: a red badge
+said in words, the note in red, and a red notice first on the page, right under the title, with one line per program
+and a red button for each one the panel restarts ("Restart MySQL now": the same question first, then mysql-server
+restart), a red link to Updates for the server's reboot; under a finger every red control is 44 by 44; with nothing left
+to restart the notice goes away, and comes back.
 
 **FixedTextsTest** — the i18n stays complete: no fixed text a person reads. In the page templates (between two tags), in
 the scripts (a sentence outside `t()`), in the attributes read or heard (title, aria-label, placeholder, alt), in the

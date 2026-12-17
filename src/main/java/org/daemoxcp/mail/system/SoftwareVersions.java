@@ -171,9 +171,23 @@ public final class SoftwareVersions {
         if (s.exists(UNBOUND.binary())) other.put(l.fromBinary(UNBOUND));
         if (s.exists(LOCAL_UNBOUND.binary()) && l.alive(PIDFILE_LOCAL_UNBOUND)) other.put(l.fromBinary(LOCAL_UNBOUND));
 
+        // How each program to restart is restarted from the page: the service the Home page's action takes, or the
+        // Updates page for the server's reboot. The others (the panel's Java, nginx...) only say it in their note.
+        for (String key : services.keySet()) {
+            JSONObject e = services.getJSONObject(key);
+            if (e.optBoolean("restart") && RESTART_WITH.containsKey(key)) e.put("restartWith", RESTART_WITH.get(key));
+        }
+        for (int i = 0; i < other.length(); i++) {
+            JSONObject e = other.getJSONObject(i);
+            if (e.optBoolean("restart") && "freebsd".equals(e.optString("key"))) e.put("restartWhere", "/updates");
+        }
         return new JSONObject().put("success", true).put("services", services).put("other", other)
                 .put("readAt", s.now().atZone(s.zone()).format(INSTANT));
     }
+
+    /** The name the Home page's service action takes (SystemHandlers.handleApiService), for each service row. */
+    static final Map<String, String> RESTART_WITH = Map.of("postfix", "postfix", "dovecot", "dovecot",
+            "mysql", "mysql-server", "rspamd", "rspamd", "redis", "redis", "clamav", "clamav_clamd");
 
     /** The binary of the Java that runs the panel, if its path is one of those expected. */
     private static String javaBin(SystemAccess s) {
@@ -219,8 +233,7 @@ public final class SoftwareVersions {
 
         /** The process answers with a version different from the package's: it must be restarted. */
         void compare(JSONObject r, String running, String installed, String who, String remedy) {
-            String a = numbers(running), b = numbers(installed);
-            if (a.isEmpty() || b.isEmpty() || a.equals(b)) return;
+            if (sameRelease(running, installed)) return;
             r.put("restart", true).put("installedVersion", installed)
              .put("restartNote", I18n.tr("server.ver.runningVsInstalled", java.util.Map.of("who", String.valueOf(who), "run", String.valueOf(running), "inst", String.valueOf(installed), "fix", String.valueOf(remedy))));
         }
@@ -232,12 +245,17 @@ public final class SoftwareVersions {
             if (alive == null && !s.exists(MYSQLD)) return r;
             r.put("installed", true);
             if (!pkg.isEmpty()) r.put("pkgName", pkg);
+            String disk = mysqldSays(s.run(MYSQLD, "--version"));
             if (alive != null) {
                 r.put("version", alive).put("source", I18n.tr("server.ver.srcMysql")).put("running", true);
-                if (!pkg.isEmpty()) compare(r, alive, upstream(pkg), "MySQL", I18n.tr("server.ver.fixMysql"));
+                // The running server against the mysqld on the disk, which says its own version; the package's only when
+                // the binary does not answer. 18/12/2026, the production server: package mysql84-server-8.4.13.1, its
+                // mysqld says 8.4.13, started 14 seconds after the installation, and the panel said "restart needed".
+                if (disk != null) compare(r, alive, disk, "MySQL", I18n.tr("server.ver.fixMysql"));
+                else if (!pkg.isEmpty()) compare(r, alive, upstream(pkg), "MySQL", I18n.tr("server.ver.fixMysql"));
                 return r;
             }
-            String ver = extract(line("\\bVer\\s+" + V), s.run(MYSQLD, "--version"));
+            String ver = disk;
             if (ver != null) r.put("version", ver).put("source", MYSQLD + " --version");
             else if (!pkg.isEmpty()) r.put("version", upstream(pkg)).put("source", "pkg which " + MYSQLD);
             return r.put("warning", I18n.tr("server.ver.mysqlDown"));
@@ -408,6 +426,22 @@ public final class SoftwareVersions {
         int t = versionName.lastIndexOf('-');
         String v = t >= 0 ? versionName.substring(t + 1) : versionName;
         return v.replaceFirst(",\\d+$", "").replaceFirst("_\\d+$", "");
+    }
+
+    /** The version mysqld writes for --version ("/usr/local/libexec/mysqld  Ver 8.4.13 for FreeBSD15.1 ..."), or null. */
+    static String mysqldSays(String output) {
+        return validate(extract(line("\\bVer\\s+" + V), output));
+    }
+
+    /**
+     * The same release, running and installed: the same numbers, or the installed one has one more number after the
+     * three of the running one ("8.4.13" and "8.4.13.1": a package of FreeBSD whose program says 8.4.13). Either one
+     * not read: nothing is said, a wrong "restart needed" is worse than none.
+     */
+    static boolean sameRelease(String running, String installed) {
+        String a = numbers(running), b = numbers(installed);
+        if (a.isEmpty() || b.isEmpty() || a.equals(b)) return true;
+        return a.split("\\.").length >= 3 && b.startsWith(a + ".") && b.substring(a.length() + 1).matches("\\d+");
     }
 
     /** The leading numeric part, for comparing: "8.0.43-debug" -> "8.0.43", "25.0.1+8-LTS" -> "25.0.1". */

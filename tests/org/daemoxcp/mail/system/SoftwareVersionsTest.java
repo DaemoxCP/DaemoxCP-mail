@@ -285,6 +285,49 @@ public class SoftwareVersionsTest {
         r = SoftwareVersions.read(odd);
         real("java.home with \"..\": pkg is not asked", odd.launched.stream().noneMatch(x -> x.contains("..")));
 
+        System.out.println("\n== A restart is an emergency: said only when true, and how it is done ==");
+        real("the same release: 8.4.13 running, package 8.4.13.1", SoftwareVersions.sameRelease("8.4.13", "8.4.13.1"));
+        real("another release: 8.4.13 and 8.4.14, 8.0.42 and 8.0.43, 25 and 25.1",
+                !SoftwareVersions.sameRelease("8.4.13", "8.4.14") && !SoftwareVersions.sameRelease("8.0.42", "8.0.43")
+                        && !SoftwareVersions.sameRelease("25", "25.1"));
+        real("what mysqld --version says: 8.4.13", "8.4.13".equals(SoftwareVersions.mysqldSays(
+                "/usr/local/libexec/mysqld  Ver 8.4.13 for FreeBSD15.1 on aarch64 (Source distribution)\n")));
+        FakeSystem prod = complete();   // the production server on 18/12/2026
+        prod.mysql = "8.4.13";
+        prod.outputs.put("pkg which", prod.outputs.get("pkg which").replace("mysql80-server-8.0.43", "mysql84-server-8.4.13.1"));
+        prod.outputs.put(SoftwareVersions.MYSQLD + " --version",
+                "/usr/local/libexec/mysqld  Ver 8.4.13 for FreeBSD15.1 on aarch64 (Source distribution)\n");
+        my = SoftwareVersions.read(prod).getJSONObject("services").getJSONObject("mysql");
+        real("the production server of 18/12/2026: running 8.4.13, package 8.4.13.1, its mysqld says 8.4.13: no restart"
+                + (my.has("restartNote") ? " — " + my.getString("restartNote") : ""), !my.has("restart") && !my.has("restartWith"));
+        prod.outputs.remove(SoftwareVersions.MYSQLD + " --version");
+        my = SoftwareVersions.read(prod).getJSONObject("services").getJSONObject("mysql");
+        real("the same with a mysqld that does not answer: the package's 8.4.13.1 is the same release", !my.has("restart"));
+        prod.outputs.put(SoftwareVersions.MYSQLD + " --version",
+                "/usr/local/libexec/mysqld  Ver 8.4.14 for FreeBSD15.1 on aarch64 (Source distribution)\n");
+        my = SoftwareVersions.read(prod).getJSONObject("services").getJSONObject("mysql");
+        real("mysqld on the disk 8.4.14, the running one 8.4.13: restart, the button restarts mysql-server — " + my.optString("restartNote"),
+                my.optBoolean("restart") && "mysql-server".equals(my.optString("restartWith")) && my.getString("restartNote").contains("8.4.14"));
+        r = SoftwareVersions.read(complete());
+        s = r.getJSONObject("services");
+        real("Postfix to restart: the button restarts postfix", "postfix".equals(s.getJSONObject("postfix").optString("restartWith")));
+        real("Dovecot, nothing to restart: no button", !s.getJSONObject("dovecot").has("restartWith"));
+        real("the kernel: the reboot is done from Updates", "/updates".equals(other(r, "freebsd").optString("restartWhere"))
+                && !other(r, "freebsd").has("restartWith"));
+        FakeSystem newJava = complete();
+        newJava.outputs.put("pkg which", newJava.outputs.get("pkg which").replace("openjdk25-25.0.1+8.1", "openjdk25-25.0.2+10.1"));
+        JSONObject javaRow = other(SoftwareVersions.read(newJava), "java");
+        real("the panel's Java to restart: no button (the page cannot restart the panel), its note says how",
+                javaRow.optBoolean("restart") && !javaRow.has("restartWith") && !javaRow.has("restartWhere"));
+        String handler = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/SystemHandlers.java"));
+        java.util.regex.Matcher allowed = java.util.regex.Pattern.compile("Set\\.of\\((\"postfix\"[^)]*)\\)\\.contains\\(service\\)").matcher(handler);
+        Set<String> accepted = new HashSet<>();
+        if (allowed.find()) for (String q : allowed.group(1).split(",")) accepted.add(q.strip().replace("\"", ""));
+        real("each button's service is one the Home page's action accepts: " + SoftwareVersions.RESTART_WITH.values() + " in " + accepted,
+                !accepted.isEmpty() && accepted.containsAll(SoftwareVersions.RESTART_WITH.values()));
+        real("and every service row the panel restarts has its button",
+                SoftwareVersions.RESTART_WITH.keySet().equals(Set.of("postfix", "dovecot", "mysql", "rspamd", "redis", "clamav")));
+
         System.out.println("\n== The real clamd socket ==");
         Path folder = Files.createTempDirectory("clamd-test");
         Path sock = folder.resolve("clamd.sock");
