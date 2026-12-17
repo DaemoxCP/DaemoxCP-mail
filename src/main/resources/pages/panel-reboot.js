@@ -201,7 +201,7 @@ function panelRebootWaiting() {
 
 function panelRebootWatch() {
     if (panelReboot.poll) clearInterval(panelReboot.poll);
-    panelReboot.poll = setInterval(function () {
+    panelReboot.poll = panelRepeat(function () {
         if (Date.now() < panelReboot.at) return;
         panelRebootApi('reboot_state').then(function (r) {
             if (r && r.network) {

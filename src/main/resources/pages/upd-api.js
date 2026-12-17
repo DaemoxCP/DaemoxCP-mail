@@ -14,6 +14,10 @@
             // about, and the update center asks it on its own every 15 seconds, marked as the page's own request,
             // which it can be only if the request leaves at once (panelLater, head.html).
             const slow = action !== 'job_status' && action !== 'interruption_status' && action !== 'package_turn';
+            // Whose request it is, decided when it is asked: a read the page does by itself (panelLater, head.html)
+            // waits in the queue below and leaves after an await, when the mark would be gone. Taken now, it keeps
+            // it; an administrator's read queued behind one of the page's stays the administrator's.
+            const send = panelKeepMark(updSend);
             // Queued, not refused (finding 185): "System state" pressed while the page was loading
             // the packages answered "An operation is already running" and the card stayed empty. A request
             // waits for the one before to finish; the server has its own turns for jobs anyway.
@@ -23,10 +27,10 @@
                 updQueue = new Promise(resolve => { done = resolve; });
                 await before;
                 updBusy = true;
-                try { return await updSend(action, extra); }
+                try { return await send(action, extra); }
                 finally { updBusy = false; done(); }
             }
-            return updSend(action, extra);
+            return send(action, extra);
         }
 
         let updQueue = Promise.resolve();

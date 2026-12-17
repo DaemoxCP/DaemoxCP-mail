@@ -1091,7 +1091,7 @@ async function planPoll(id, el, pre, after) {
             el.innerHTML = '<span class="text-success"><i class="fas fa-check me-1" aria-hidden="true"></i>'
                          + escHtml(t('up.stepDone', { s: s.job.elapsedSeconds })) + '</span>';
             // Whoever waits receives the job: the outcome (job.result) is theirs, to show (finding 197).
-            setTimeout(() => (after || (() => ucLoad(true)))(s.job), 1500);
+            panelLater(() => (after || (() => ucLoad(true)))(s.job), 1500);
             return;
         }
         if (s.job.status === 'error') {
@@ -1102,7 +1102,7 @@ async function planPoll(id, el, pre, after) {
             return;
         }
     }
-    setTimeout(() => planPoll(id, el, pre, after), 3000);
+    panelLater(() => planPoll(id, el, pre, after), 3000);
 }
 
 // ---------- Python migration ----------
@@ -1610,5 +1610,5 @@ async function updPoll(id, el, pre) {
             return;
         }
     }
-    setTimeout(() => updPoll(id, el, pre), 3000);
+    panelLater(() => updPoll(id, el, pre), 3000);
 }

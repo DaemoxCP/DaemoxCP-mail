@@ -51,7 +51,8 @@
                 };
             }
             window.panelRepeat = function (task, ms) { return setInterval(marked(task), ms); };
-            // The same once, for a page that reschedules itself after each answer.
+            // The same once, for a page that reschedules itself after each answer: also the following of a job, every
+            // few seconds until it ends, which the administrator started but does not do.
             window.panelLater = function (task, ms) { return setTimeout(marked(task), ms); };
             // A task that asks for more when its answer comes (in a .then) takes the mark with it: called while
             // the mark is on, this gives back the next step marked too; otherwise the step as it is.

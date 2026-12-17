@@ -50,11 +50,13 @@ async function pkOverview() {
     const el = document.getElementById('pk-body');
     if (!el) return;
     el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('pkgs.loading'));
+    // The retry below is whoever asked this read: the page's own when the page asked it (head.html).
+    const again = panelKeepMark(pkOverview);
     let r;
     try { r = await updApi('packages_overview'); }
     catch (e) { r = { success: false, error: t('common.networkError', { message: e.message }) }; }
     // Another read of the page is in progress: we retry shortly instead of showing an error.
-    if (!r.success && r.error === t('up.busy')) { setTimeout(pkOverview, 1500); return; }
+    if (!r.success && r.error === t('up.busy')) { setTimeout(again, 1500); return; }
     // "Update the server" uses this read instead of redoing it (finding 186): it is the heaviest.
     document.dispatchEvent(new CustomEvent('upd:packages', { detail: r }));
     if (!r.success) { el.innerHTML = '<div class="alert alert-danger py-2 small mb-0">' + escHtml(r.error || t('common.unknownError')) + '</div>'; return; }
@@ -235,7 +237,7 @@ async function pkUpdPoll(id) {
             return;
         }
     }
-    setTimeout(() => pkUpdPoll(id), 3000);
+    panelLater(() => pkUpdPoll(id), 3000);
 }
 
 document.addEventListener('DOMContentLoaded', () => { if (document.getElementById('pk-body')) pkOverview(); });
