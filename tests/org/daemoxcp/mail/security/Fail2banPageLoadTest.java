@@ -17,8 +17,9 @@ import org.daemoxcp.mail.util.Shell;
  * <ol>
  * <li>the places: never more than Fail2banClient.PARALLEL fail2ban-client at once, and as many when there are more to
  *     run;</li>
- * <li>a read asked while the same one is under way takes its answer, and nothing is kept after it ends; a command
- *     that changes something always runs on its own;</li>
+ * <li>a read asked while the same one is under way takes its answer; asked again later, it gets the answer again only
+ *     while nothing changed: fail2ban's log and socket the same files, no command that changes something, not too
+ *     old, and only an answer that succeeded; a command that changes something always runs on its own;</li>
  * <li>the light reads, with a fail2ban-client of the test's own that answers as fail2ban: the list of jails asks only
  *     "status", the banned list one "status" per jail and nothing about actions or logs, the full status still its
  *     ban commands (FreeBSD, root);</li>
@@ -39,6 +40,10 @@ public class Fail2banPageLoadTest {
 
     public static void main(String[] args) throws Exception {
         Path base = Files.createTempDirectory(Path.of("/var/tmp"), "f2bload-");
+        Path realSocket = Fail2banClient.socket, realLog = Fail2banClient.log;
+        // fail2ban's socket and log of the test's own: the real ones change while it runs
+        Fail2banClient.socket = Files.writeString(base.resolve("fail2ban.sock"), "");
+        Fail2banClient.log = Files.writeString(base.resolve("fail2ban.log"), "");
         try {
             places(base);
             sharedReads(base);
@@ -49,6 +54,8 @@ public class Fail2banPageLoadTest {
             }
         } finally {
             Fail2banClient.command = new String[] {Fail2banClient.PATH};
+            Fail2banClient.socket = realSocket;
+            Fail2banClient.log = realLog;
             Shell.run(LIMIT, "rm", "-rf", base.toString());
         }
         theSources();
@@ -121,7 +128,7 @@ public class Fail2banPageLoadTest {
     }
 
     static void sharedReads(Path base) throws Exception {
-        System.out.println("\n== 2. A read under way is shared, and only while it is under way ==");
+        System.out.println("\n== 2. A read under way is shared; asked again, its answer while nothing changed ==");
         Path log = base.resolve("shared.log");
         Files.writeString(log, "");
         Fail2banClient.command = new String[] {"/bin/sh", slowFake(base, "shared.sh", log).toString()};
@@ -131,16 +138,50 @@ public class Fail2banPageLoadTest {
         check("six identical reads at once: one fail2ban-client (" + starts(log, "status same-jail") + ")",
                 starts(log, "status same-jail") == 1);
         check("  and all six got its answer", outputs.stream().allMatch("answer to status same-jail"::equals));
+        String again = Fail2banClient.run(LIMIT, "status", "same-jail").output().trim();
+        check("the same read again, nothing changed: its answer, no fail2ban-client (" + starts(log, "status same-jail")
+                + ")", starts(log, "status same-jail") == 1 && again.equals("answer to status same-jail"));
+        Files.writeString(Fail2banClient.log, "a ban\n", java.nio.file.StandardOpenOption.APPEND);
         Fail2banClient.run(LIMIT, "status", "same-jail");
-        check("the same read after it ended: a new fail2ban-client (" + starts(log, "status same-jail") + ")",
+        check("after a line in fail2ban's log: a new fail2ban-client (" + starts(log, "status same-jail") + ")",
                 starts(log, "status same-jail") == 2);
+        Fail2banClient.run(LIMIT, "status", "same-jail");
+        check("  and then that answer again (" + starts(log, "status same-jail") + ")", starts(log, "status same-jail") == 2);
+        Files.delete(Fail2banClient.socket);
+        Thread.sleep(20);
+        Files.writeString(Fail2banClient.socket, "");
+        Fail2banClient.run(LIMIT, "status", "same-jail");
+        check("after fail2ban started again, another socket: a new fail2ban-client (" + starts(log, "status same-jail")
+                + ")", starts(log, "status same-jail") == 3);
         List<String[]> writes = new ArrayList<>();
         for (int i = 0; i < 3; i++) writes.add(new String[] {"set", "same-jail", "banip", "192.0.2.9"});
         together(writes);
         check("three identical changes at once: three fail2ban-client (" + starts(log, "set same-jail banip 192.0.2.9")
                 + ")", starts(log, "set same-jail banip 192.0.2.9") == 3);
-        check("only reads are shared: status, get, ping, version, banned",
-                Fail2banClient.READS.equals(Set.of("status", "get", "ping", "version", "banned")));
+        Fail2banClient.run(LIMIT, "status", "same-jail");
+        check("after a command that changes something: a new fail2ban-client (" + starts(log, "status same-jail") + ")",
+                starts(log, "status same-jail") == 4);
+        long window = Fail2banClient.reuseMillis;
+        try {
+            Fail2banClient.reuseMillis = 300;
+            Thread.sleep(400);
+            Fail2banClient.run(LIMIT, "status", "same-jail");
+            check("after the time it is given again: a new fail2ban-client (" + starts(log, "status same-jail") + ")",
+                    starts(log, "status same-jail") == 5);
+        } finally {
+            Fail2banClient.reuseMillis = window;
+        }
+        check("  given again for at most thirty seconds", Fail2banClient.reuseMillis == 30_000);
+        Path failing = base.resolve("failing.sh");
+        Files.writeString(failing, "#!/bin/sh\necho \"start $*\" >> " + log + "\necho \"end $*\" >> " + log
+                + "\necho 'ERROR  NOK: (no-jail,)'\nexit 255\n");
+        Fail2banClient.command = new String[] {"/bin/sh", failing.toString()};
+        Fail2banClient.run(LIMIT, "status", "no-jail");
+        Fail2banClient.run(LIMIT, "status", "no-jail");
+        check("an answer that failed is not given again: two fail2ban-client (" + starts(log, "status no-jail") + ")",
+                starts(log, "status no-jail") == 2);
+        check("only reads are shared: status, get, ping, version, banned, --version",
+                Fail2banClient.READS.equals(Set.of("status", "get", "ping", "version", "banned", "--version")));
     }
 
     static void lightReads(Path base) throws Exception {
@@ -165,6 +206,17 @@ public class Fail2banPageLoadTest {
                 "esac", ""));
         Fail2banClient.command = new String[] {"/bin/sh", fake.toString()};
         Fail2banManager m = new Fail2banManager();
+        // Every read counted: none given again here
+        long window = Fail2banClient.reuseMillis;
+        Fail2banClient.reuseMillis = 0;
+        try {
+            countLightReads(m, log);
+        } finally {
+            Fail2banClient.reuseMillis = window;
+        }
+    }
+
+    static void countLightReads(Fail2banManager m, Path log) throws Exception {
 
         Files.writeString(log, "");
         Fail2banManager.Fail2banStatus list = m.getJailList();

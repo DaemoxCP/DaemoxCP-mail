@@ -5,6 +5,10 @@ import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.TranslatedError;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -12,6 +16,8 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
 /**
@@ -36,8 +42,13 @@ import java.util.regex.Pattern;
  *
  * <p>And a question that only reads ({@link #READS}) asked while the same one is under way, waiting for its place
  * or running, takes that one's answer instead of starting another: the page's cards ask the status of every jail
- * four or five times together. Nothing is kept after it ends: the next question starts a new fail2ban-client, so an
- * answer is never older than the question. A command that changes something always runs on its own.
+ * four or five times together. A command that changes something always runs on its own.
+ *
+ * <p>And the same read asked again within {@link #reuseMillis} gets the answer again, while nothing has changed since
+ * that answer was asked: fail2ban was not restarted (its socket is the same file), it wrote nothing in its log (a ban,
+ * an unban, a failure found, a reload, a jail started or stopped: each one writes a line), and no command that changes
+ * something ran here. The page's cards ask the same reads a few seconds apart: of about 113 fail2ban-client at the
+ * page's opening, 49 were different, and with the panel just started the page took 30 seconds.
  */
 public final class Fail2banClient {
 
@@ -57,10 +68,28 @@ public final class Fail2banClient {
     static final int PARALLEL = Math.max(2, Runtime.getRuntime().availableProcessors());
     private static final Semaphore PLACES = new Semaphore(PARALLEL, true);
 
-    /** The fail2ban-client commands that only read: the same one asked together is asked once. */
-    static final Set<String> READS = Set.of("status", "get", "ping", "version", "banned");
+    /**
+     * The fail2ban-client commands that only read: the same one asked together is asked once. {@code --version} is
+     * fail2ban-client's own version: counted as a change, it threw away every answer kept at each health report.
+     */
+    static final Set<String> READS = Set.of("status", "get", "ping", "version", "banned", "--version");
     /** The reads under way, by program and arguments. */
     private static final ConcurrentHashMap<String, CompletableFuture<Shell.Result>> ASKING = new ConcurrentHashMap<>();
+
+    /**
+     * How long a read's answer is given again, when nothing changed since it was asked; tests change it. With the VM's
+     * four processors busy the page's requests spread over twenty seconds: with ten the same reads ran again.
+     */
+    static long reuseMillis = 30_000;
+    /** fail2ban's socket and log, whose files say whether something changed; tests use files of their own. */
+    static Path socket = Path.of("/var/run/fail2ban/fail2ban.sock");
+    static Path log = Path.of(Fail2banLog.LOG);
+    /** A read's answer, the state when it was asked, and when. */
+    private record Answer(Shell.Result result, String state, long askedAt) { }
+    /** The last successful answer of each read, by program and arguments. */
+    private static final ConcurrentHashMap<String, Answer> ANSWERED = new ConcurrentHashMap<>();
+    /** One more for each command that changes something, before it runs and after. */
+    private static final AtomicLong CHANGES = new AtomicLong();
 
     /** How a wait is made: tests record the waits asked instead of making them. */
     interface Sleeper {
@@ -89,8 +118,22 @@ public final class Fail2banClient {
      * and leaves it while it waits to try again.
      */
     public static Shell.Result run(Duration limit, String... args) {
-        if (args.length == 0 || !READS.contains(args[0])) return runOwn(limit, args);
+        if (args.length == 0 || !READS.contains(args[0])) {
+            changed();
+            try {
+                return runOwn(limit, args);
+            } finally {
+                changed();
+            }
+        }
         String key = String.join("\u0000", command) + "\u0001" + String.join("\u0000", args);
+        String state = state();
+        long now = System.nanoTime();
+        Answer before = ANSWERED.get(key);
+        if (before != null && before.state().equals(state)
+                && now - before.askedAt() < TimeUnit.MILLISECONDS.toNanos(reuseMillis)) {
+            return before.result();
+        }
         CompletableFuture<Shell.Result> mine = new CompletableFuture<>();
         CompletableFuture<Shell.Result> asking = ASKING.putIfAbsent(key, mine);
         if (asking != null) {
@@ -104,6 +147,7 @@ public final class Fail2banClient {
         }
         try {
             Shell.Result r = runOwn(limit, args);
+            if (r.success()) keep(key, new Answer(r, state, now));
             mine.complete(r);
             return r;
         } catch (RuntimeException | Error e) {
@@ -111,6 +155,37 @@ public final class Fail2banClient {
             throw e;
         } finally {
             ASKING.remove(key, mine);
+        }
+    }
+
+    /** A command that changes something: no answer from before it is given again. */
+    private static void changed() {
+        CHANGES.incrementAndGet();
+        ANSWERED.clear();
+    }
+
+    /** The answer kept, and the ones too old to be given again dropped, so that the list stays as long as the reads. */
+    private static void keep(String key, Answer answer) {
+        long limit = TimeUnit.MILLISECONDS.toNanos(reuseMillis);
+        ANSWERED.values().removeIf(a -> answer.askedAt() - a.askedAt() >= limit);
+        ANSWERED.put(key, answer);
+    }
+
+    /**
+     * What an answer is given again for: the commands that changed something here, fail2ban's socket (another file at
+     * each start) and its log (longer, or another file, at each line).
+     */
+    static String state() {
+        return CHANGES.get() + "|" + fileState(socket) + "|" + fileState(log);
+    }
+
+    private static String fileState(Path path) {
+        try {
+            BasicFileAttributes a = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            return a.fileKey() + ":" + a.creationTime().to(TimeUnit.NANOSECONDS) + ":"
+                    + a.lastModifiedTime().to(TimeUnit.NANOSECONDS) + ":" + a.size();
+        } catch (IOException e) {
+            return "-";
         }
     }
 
