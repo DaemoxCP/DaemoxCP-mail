@@ -47,7 +47,8 @@ const refusals = () => Number(vm('grep -c "forwarded request refused" /var/db/da
         const fp = pv.body.fingerprint || '';
         const ch = await updates({ action: 'branch_change', destination: to, fingerprint: fp, confirm: to });
         let job = null;
-        for (let i = 0; ch.body.jobId && i < 150; i++) {
+        // Up to 20 minutes: the job's pkg update -f took 384 s on the VM with pkg 2.9 (17/12/2026), 300 s ran out
+        for (let i = 0; ch.body.jobId && i < 600; i++) {
             const s = await updates({ action: 'job_status', jobId: ch.body.jobId });
             job = s.body.job;
             if (job && (job.status === 'completed' || job.status === 'error')) break;

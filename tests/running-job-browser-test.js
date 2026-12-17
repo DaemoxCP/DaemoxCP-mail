@@ -75,7 +75,9 @@ const journals = () => vm('ls /var/db/daemoxcp-mail/jobs').split('\n').filter(Bo
             && !after.some(f => !before.includes(f) && /update__upd-/.test(f)));
 
         console.log('\n== 3. When the search ends ==');
-        await two.waitForSelector('#ucRunning', { state: 'hidden', timeout: 180000 });
+        // pkg update: since pkg 2.9 it also loads the list of every package's files, 384 s on the VM on 17/12/2026
+        // when the catalog had changed (1 s when it had not): 20 minutes, the panel itself gives it half an hour.
+        await two.waitForSelector('#ucRunning', { state: 'hidden', timeout: 1200000 });
         await two.waitForFunction(() => !document.getElementById('ucSearchButton').disabled, null, { timeout: 10000 }).catch(() => {});
         check('the line goes, the buttons are back', await two.$$eval('#ucList .uc-head button, #ucSearchButton', b => b.every(x => !x.disabled)));
         check('  and the search\'s own log ended well', /=== end: completed/.test(vm('tail -1 /var/db/daemoxcp-mail/jobs/$(ls -t /var/db/daemoxcp-mail/jobs | grep search__ | head -1)')));
