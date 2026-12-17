@@ -481,7 +481,15 @@ public class LoginRoutesTest {
             for (String p : List.of("/api/accountx", "/nonexistent", "/index/x"))
                 check("without a session, " + p + ": 404 too", ask("GET", p, null).statusCode() == 404);
             // The page: until 14/12/2026 a bare heading, without a language, a title or a way back
-            for (String[] l : new String[][]{{"en", "Page not found", "Back to the panel"}, {"it", "Pagina non trovata", "Torna al pannello"}}) {
+            // The texts read from the language files by key, like every test (never written here in another language)
+            String[][] pages = new String[2][];
+            for (int i = 0; i < 2; i++) {
+                String lang = i == 0 ? "en" : "it";
+                pages[i] = new String[]{lang, org.daemoxcp.mail.i18n.I18n.t(lang, "server.pageNotFound"),
+                        org.daemoxcp.mail.i18n.I18n.t(lang, "server.backToPanel")};
+            }
+            check("the 404 page's texts differ between the two languages", !pages[0][1].equals(pages[1][1]) && !pages[0][2].equals(pages[1][2]));
+            for (String[] l : pages) {
                 HttpResponse<String> r = ask("GET", "/nonexistent", null, "Accept-Language", l[0]);
                 String b = r.body();
                 check("the 404 page in " + l[0] + ": its language, a title, one heading and the link back",
