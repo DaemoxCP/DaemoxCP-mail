@@ -244,7 +244,7 @@
         // would otherwise go to the sign-in page at once, without saying the panel is back).
         function relPoll() {
             window.panelUpdatePending = true;
-            if (!relPollTimer) relPollTimer = setInterval(relPollOnce, 3000);
+            if (!relPollTimer) relPollTimer = panelRepeat(relPollOnce, 3000);
         }
 
         function relPollStop() {

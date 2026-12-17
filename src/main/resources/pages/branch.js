@@ -188,7 +188,7 @@
                     return;
                 }
             }
-            setTimeout(() => branchFollow(id), 2000);
+            panelLater(() => branchFollow(id), 2000);
         }
 
         branchStatus();

@@ -86,6 +86,8 @@
         async function ucLoad(all) {
             const state = document.getElementById('ucState');
             if (!state || !document.getElementById('ucList')) return;
+            // Its reads after the first await are the page's own when it was (ucTurn), as its first ones are.
+            const read = panelKeepMark(updApi);
             state.textContent = t('uc.reading');
             if (all) {
                 // On rereading, the package plan is redone: if before it could not be run, now it will show.
@@ -94,10 +96,10 @@
                 branchStatus();
                 if (typeof panelRebootRefresh === 'function') panelRebootRefresh();
             }
-            uc.os = await updApi('os_status');
+            uc.os = await read('os_status');
             // The newest releases and the state of a move already started: they decide what the FreeBSD row says.
-            uc.targets = await updApi('os_upgrade_targets');
-            uc.jump = await updApi('jump_state');
+            uc.targets = await read('os_upgrade_targets');
+            uc.jump = await read('jump_state');
             ucRender();
             state.textContent = '';
         }
@@ -290,18 +292,21 @@
         let ucTurnTimer = null;
         async function ucTurn() {
             clearTimeout(ucTurnTimer);
+            // Taken before the first await: when a job ends the card reads itself again, and that is the page's own
+            // doing too, not the administrator's, even after the awaits below.
+            const own = panelKeepMark(step => step());
             let r = null;
             try { r = await updApi('package_turn'); } catch (e) { r = null; }
             const was = !!(uc.turn && uc.turn.running), wasJava = !!(uc.turn && uc.turn.java);
             uc.turn = r && r.success ? r : null;
             const now = !!(uc.turn && uc.turn.running), nowJava = !!(uc.turn && uc.turn.java);
-            await ucRunningShow();
+            await own(ucRunningShow);
             // The panel's Java being updated (finding 210): the "Update everything" row says so, and the page
             // waits for the panel to come back before reloading, even if it was reloaded halfway.
             if (wasJava !== nowJava) ucRender();
             if (nowJava) ucAwaitPanel();
             ucWaitForTurn();
-            if (was && !now) ucLoad(true);
+            if (was && !now) own(() => ucLoad(true));
             // The page's own question, not the administrator's (panelLater, head.html): a page left open on the
             // updates no longer keeps the session alive for its twelve hours.
             ucTurnTimer = panelLater(ucTurn, now ? 3000 : 15000);
@@ -408,7 +413,7 @@
                     return;
                 }
             }
-            setTimeout(() => ucFollow(id, after), 3000);
+            panelLater(() => ucFollow(id, after), 3000);
         }
 
         // What "Update everything" would do now, in order (finding 207): the FreeBSD patches, the other packages
@@ -543,9 +548,9 @@
                 try { up = (await fetch('/api/panel_info', { cache: 'no-store' })).status > 0; } catch (e) { up = false; }
                 if (!up) wasDown = true;
                 if (wasDown && up) { location.reload(); return; }
-                if (rounds < 180) setTimeout(tick, 5000);
+                if (rounds < 180) panelLater(tick, 5000);
             };
-            setTimeout(tick, 5000);
+            panelLater(tick, 5000);
         }
 
         // After the branch change: back to the top of this card, to see what there is to update now.
