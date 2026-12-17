@@ -107,7 +107,7 @@
     .login-actions .btn-group { background: var(--bg-card); border-radius: .25rem; }
     .theme-toggle-login { cursor: pointer; padding: 10px 14px; border-radius: 50%; background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-primary); font-size: 1.2rem; box-shadow: 0 2px 10px var(--shadow-color); z-index: 1000; }
     .theme-toggle-login:hover { background: var(--bg-input); }
-{{part:readable-colors-css}}{{part:touch-and-motion-css}}    </style>
+{{part:readable-colors-css}}{{part:touch-and-motion-css}}{{part:footer-links-css}}    </style>
     <script>
         // Theme management for login page (uses localStorage before login)
         (function() {
@@ -217,8 +217,10 @@
             </div>
         </div>
     </main>
-    <footer class="footer bg-light text-center text-lg-start mt-4">
-        <div class="text-center p-3" data-style="background-color: rgba(0, 0, 0, 0.2);">&copy; {{YEAR}} {{t:footer.text}}</div>
+    <footer class="footer bg-dark text-white py-3 mt-4">
+        <div class="container text-center">
+{{part:footer-links}}            <small>&copy; {{YEAR}} {{t:footer.text}}</small>
+        </div>
     </footer>
     <script src="/vendor/bootstrap.bundle.min.js"></script>
     <script>

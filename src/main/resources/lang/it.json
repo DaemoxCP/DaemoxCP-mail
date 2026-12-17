@@ -932,7 +932,7 @@
   "dom.none": "Nessun dominio. Premi \"Aggiungi dominio\" per crearne uno.",
   "dom.title": "Domini mail",
   "dom.tableDomains": "Domini di posta",
-  "footer.text": "FreeBSD 15 · DaemoxCP Mail · Copyright di Pietro Giuseppe D'Amico",
+  "footer.text": "Pietro Giuseppe D'Amico · DaemoxCP Mail, per FreeBSD 15",
   "footer.links": "Il progetto e il suo autore",
   "footer.repo": "DaemoxCP Mail su GitHub",
   "footer.org": "DaemoxCP su GitHub",
