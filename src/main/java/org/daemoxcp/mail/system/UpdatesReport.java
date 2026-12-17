@@ -26,8 +26,9 @@ final class UpdatesReport {
      * pressing "view the report" could hang on a slow network while the tab
      * promised a read. Whoever looks sees the number and, next to it, how old the
      * database is: that way they know what they are looking at instead of believing it up to date.
+     *
+     * This form is the real send's: the catalog refreshed first, waiting for it at most waitSeconds (CatalogRefresh).
      */
-    /** The data of a real send: the catalog refreshed first, waiting for it at most waitSeconds (CatalogRefresh). */
     public static JSONObject reportData(int waitSeconds) { return reportData(true, waitSeconds); }
 
     /**

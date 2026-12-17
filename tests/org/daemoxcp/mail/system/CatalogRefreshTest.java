@@ -119,7 +119,7 @@ public class CatalogRefreshTest {
                 String[] lines = Files.readString(p).split("\n", -1);
                 for (int i = 0; i < lines.length; i++) {
                     String l = lines[i].replaceAll("//.*", "");
-                    if (l.trim().startsWith("*")) continue;
+                    if (l.trim().startsWith("*") || l.trim().startsWith("/**")) continue;      // documentation
                     if (!l.contains("\"pkg update") && !l.contains("\"update\", \"-f\"")) continue;
                     String at = p.getFileName() + ":" + (i + 1);
                     if (l.contains("CatalogRefresh.LIMIT_SECONDS")) used.add(at);
@@ -142,7 +142,8 @@ public class CatalogRefreshTest {
                     if (l.contains("CatalogRefresh.refresh(CatalogRefresh.PAGE_WAIT_SECONDS)")) pageWaits.add(at);
                     else if (l.contains("CatalogRefresh.refresh(")) otherWaits.add(at + " " + l.trim());
                     // A simulation that would start a catalog update of its own, under its own short limit
-                    if (l.contains("pkg upgrade -n") && !l.trim().startsWith("*") && !l.contains("-U")) simulations.add(at);
+                    if (l.contains("pkg upgrade -n") && !l.trim().startsWith("*") && !l.trim().startsWith("/**")
+                            && !l.contains("-U")) simulations.add(at);
                 }
             }
         }
