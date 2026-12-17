@@ -6,6 +6,7 @@ import org.daemoxcp.mail.util.TranslatedError;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
 
@@ -21,6 +22,13 @@ import java.util.regex.Pattern;
  * <p>A refused connection sent nothing: the command did not reach fail2ban, so trying it again is safe for every
  * command, a ban included. The waits grow (50 ms, then twice as long each time, with a random part so that the
  * commands refused together do not come back together), up to 6 more tries, about 3 to 6 seconds in all.
+ *
+ * <p>And never more than {@link #PARALLEL} at once in the panel: the others wait for a place here, in order. Measured on
+ * the VM on 17/12/2026: opening the fail2ban page started about 160 fail2ban-client together (seven for every jail in
+ * each of the two live-state requests, four for every jail in each status). Each one is a Python process (0.2 s of
+ * processor), most of them were refused and waited to try again, the VM's load went to 12, and the page's requests
+ * took 15 to 45 seconds: its tests, which wait 30 seconds for the page to go quiet, failed. fail2ban answers one at a
+ * time anyway: waiting for a place costs less than being refused.
  */
 public final class Fail2banClient {
 
@@ -31,6 +39,13 @@ public final class Fail2banClient {
     /** How many more times a refused connection is tried, and the first wait; tests change them. */
     static int retries = 6;
     static long firstWaitMillis = 50;
+
+    /**
+     * How many fail2ban-client run at once in the panel: one talking to fail2ban, one starting meanwhile (its Python
+     * takes longer than fail2ban's answer), which the socket's queue of one holds instead of refusing.
+     */
+    static final int PARALLEL = 2;
+    private static final Semaphore PLACES = new Semaphore(PARALLEL, true);
 
     /** How a wait is made: tests record the waits asked instead of making them. */
     interface Sleeper {
@@ -55,7 +70,8 @@ public final class Fail2banClient {
     /**
      * fail2ban-client with these arguments, each one a word of its own, within the time limit of each try; a refused
      * connection tried again. The result of the last try: an answer, fail2ban's own error (a jail that does not
-     * exist, exit 255), or the refusal when it lasted.
+     * exist, exit 255), or the refusal when it lasted. Each try waits first for one of the {@link #PARALLEL} places,
+     * and leaves it while it waits to try again.
      */
     public static Shell.Result run(Duration limit, String... args) {
         String[] argv = new String[command.length + args.length];
@@ -63,7 +79,13 @@ public final class Fail2banClient {
         System.arraycopy(args, 0, argv, command.length, args.length);
         long wait = firstWaitMillis;
         for (int attempt = 0; ; attempt++) {
-            Shell.Result r = Shell.run(limit, argv);
+            Shell.Result r;
+            PLACES.acquireUninterruptibly();
+            try {
+                r = Shell.run(limit, argv);
+            } finally {
+                PLACES.release();
+            }
             if (r.success() || r.timedOut() || !refused(r.output()) || attempt >= retries) return r;
             try {
                 sleeper.sleep(wait + ThreadLocalRandom.current().nextLong(wait + 1));
