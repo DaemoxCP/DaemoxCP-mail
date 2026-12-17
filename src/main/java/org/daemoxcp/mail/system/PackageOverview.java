@@ -322,7 +322,7 @@ public final class PackageOverview {
      */
     public static JSONObject updatesStatus() {
         JSONObject r = new JSONObject();
-        UpdateManager.ok("pkg update -q", 120);
+        CatalogRefresh.refresh(CatalogRefresh.PAGE_WAIT_SECONDS);
 
         // The simulation must be read in FULL. The "is locked" lines of the locked packages
         // take up dozens of them, and an early cut would fall in the middle of the list, making
@@ -558,7 +558,7 @@ public final class PackageOverview {
     }
 
     public static JSONObject maintenancePreview() {
-        UpdateManager.ok("pkg update -q", 120);
+        CatalogRefresh.refresh(CatalogRefresh.PAGE_WAIT_SECONDS);
         JSONArray arr = lockedUpdates();
         int majors = 0, expectedOnes = 0;
         for (int i = 0; i < arr.length(); i++) {

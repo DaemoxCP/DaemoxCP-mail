@@ -453,7 +453,7 @@ public final class PkgBranch {
                 Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             }
             public void delete(Path p) throws IOException { Files.deleteIfExists(p); }
-            public Outcome pkgUpdate(LineSink log) { return run(log, 900, PKG, "update", "-f"); }
+            public Outcome pkgUpdate(LineSink log) { return run(log, CatalogRefresh.LIMIT_SECONDS, PKG, "update", "-f"); }
             public String pkgVersions() {
                 Outcome e = run(null, 120, PKG, "version", "-U", "-vRL=");
                 return e.code() == 0 ? e.output() : null;

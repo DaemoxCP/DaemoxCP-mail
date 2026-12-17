@@ -282,7 +282,7 @@ public final class SystemChecks {
     public static JSONObject systemReport() {
         StringBuilder t = new StringBuilder();
         try {
-            UpdateManager.ok("pkg update -q", 180);
+            CatalogRefresh.refresh(CatalogRefresh.PAGE_WAIT_SECONDS);
             t.append("=== ").append(I18n.tr("server.um.x.repTitle")).append(" ===\n");
             t.append("data: ").append(UpdateManager.sh("date '+%Y-%m-%d %H:%M:%S %Z'", 15)).append('\n');
             t.append("host: ").append(UpdateManager.sh("hostname", 15)).append('\n');

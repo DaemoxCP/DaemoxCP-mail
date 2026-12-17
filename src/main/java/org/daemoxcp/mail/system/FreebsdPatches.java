@@ -259,7 +259,7 @@ public final class FreebsdPatches {
         try {
             j.advance(1, TOT);
             j.write(I18n.tr("server.search.step1", Map.of("total", String.valueOf(TOT))));
-            int code = UpdateManager.runLogged(j, "pkg update 2>&1", 600);
+            int code = UpdateManager.runLogged(j, "pkg update 2>&1", CatalogRefresh.LIMIT_SECONDS);
             if (code != 0) throw org.daemoxcp.mail.util.ShownException.of("server.search.pkgFailed", Map.of("code", String.valueOf(code)));
 
             j.advance(2, TOT);

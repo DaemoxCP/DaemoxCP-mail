@@ -26,8 +26,10 @@ final class UpdatesReport {
      * pressing "view the report" could hang on a slow network while the tab
      * promised a read. Whoever looks sees the number and, next to it, how old the
      * database is: that way they know what they are looking at instead of believing it up to date.
+     *
+     * This form is the real send's: the catalog refreshed first, waiting for it at most waitSeconds (CatalogRefresh).
      */
-    public static JSONObject reportData() { return reportData(true); }
+    public static JSONObject reportData(int waitSeconds) { return reportData(true, waitSeconds); }
 
     /**
      * How many stack packages have a newer version in the catalog, how many of
@@ -76,7 +78,9 @@ final class UpdatesReport {
      * and that must be said too, otherwise an email that arrives every week becomes noise
      * that people stop reading.
      */
-    public static JSONObject reportData(boolean updateDatabase) {
+    public static JSONObject reportData(boolean updateDatabase) { return reportData(updateDatabase, 0); }
+
+    private static JSONObject reportData(boolean updateDatabase, int waitSeconds) {
         JSONObject r = new JSONObject();
         JSONArray toDo = new JSONArray();
 
@@ -93,7 +97,8 @@ final class UpdatesReport {
         // the catalog tells whoever looks how old the data they are seeing is.
         // The outcome is kept: a failed "pkg update" leaves the previous catalog, and the report
         // must be able to say so instead of presenting that catalog as just refreshed.
-        boolean refreshedCatalog = updateDatabase && UpdateManager.ok("pkg update -q", 120);
+        CatalogRefresh.Outcome refresh = updateDatabase ? CatalogRefresh.refresh(waitSeconds) : null;
+        boolean refreshedCatalog = refresh == CatalogRefresh.Outcome.REFRESHED;
         r.put("refreshedCatalog", refreshedCatalog);
 
         // --- sistema ---
@@ -192,14 +197,23 @@ final class UpdatesReport {
         JSONObject cat = PkgCatalog.read();
         long catalogDays = cat.optLong("days", -1);
         r.put("catalog", cat).put("catalogDays", catalogDays).put("catalogDate", cat.optString("data"));
-        if (updateDatabase && !refreshedCatalog)
-            toDo.put(new JSONObject().put("urgency", 2)
-                    .put("title", I18n.tr("mail.report.title.catalogNotRefreshed"))
-                    .put("what", catalogDays < 0
-                            ? I18n.tr("server.um.x.pkgUpdateFailed")
-                            : I18n.tr("server.um.x.pkgUpdateFailedDated", java.util.Map.of("howMuch", String.valueOf(PkgCatalog.howMuch(catalogDays)), "data", String.valueOf(cat.optString("data")))))
+        if (updateDatabase && !refreshedCatalog) {
+            // Why it was not refreshed: pkg failed, it is still downloading (it goes on by itself and the next look
+            // finds it), or another package job held the turn (CatalogRefresh). Only a failure needs a look.
+            java.util.Map<String, String> when = java.util.Map.of("howMuch", String.valueOf(PkgCatalog.howMuch(catalogDays)),
+                    "data", String.valueOf(cat.optString("data")));
+            boolean dated = catalogDays >= 0;
+            String what = switch (refresh) {
+                case STILL_RUNNING -> dated ? I18n.tr("server.um.x.pkgUpdateRunningDated", when) : I18n.tr("server.um.x.pkgUpdateRunning");
+                case BUSY -> dated ? I18n.tr("server.um.x.pkgUpdateBusyDated", when) : I18n.tr("server.um.x.pkgUpdateBusy");
+                default -> dated ? I18n.tr("server.um.x.pkgUpdateFailedDated", when) : I18n.tr("server.um.x.pkgUpdateFailed");
+            };
+            boolean failed = refresh == CatalogRefresh.Outcome.FAILED;
+            toDo.put(new JSONObject().put("urgency", failed ? 2 : 3)
+                    .put("title", failed ? I18n.tr("mail.report.title.catalogNotRefreshed") : I18n.tr("mail.report.title.catalogNotYet"))
+                    .put("what", what)
                     .put("where", I18n.tr("server.um.x.updatesPage")));
-        else if (catalogDays < 0)
+        } else if (catalogDays < 0)
             toDo.put(new JSONObject().put("urgency", 3)
                     .put("title", I18n.tr("mail.report.title.catalogUnknown"))
                     .put("what", cat.optString("note") + " " + I18n.tr("server.um.x.noCatalogDate"))
