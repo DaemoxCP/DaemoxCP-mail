@@ -66,7 +66,11 @@ async function shown(page) {
         let refreshing = 0;
         for (const path of PAGES) {
             await page.goto(BASE + path);
-            await page.waitForLoadState('networkidle').catch(() => {});
+            // The page's opening first, whole: Updates reads its cards one after the other (upd-api.js), 16 s on the
+            // VM and more while the panel is busy. With 30 s and the timeout swallowed, its last read fell inside the
+            // ten minutes and was counted as a refresh the page did by itself.
+            const quiet = await page.waitForLoadState('networkidle', { timeout: 120000 }).then(() => true, () => false);
+            if (!quiet) console.log('  note   ' + path + ': still asking after two minutes, its opening may be counted');
             await pause(500);
             const from = requests.length;
             await minutes(page, 10);

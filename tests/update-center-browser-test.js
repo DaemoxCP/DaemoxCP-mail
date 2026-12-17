@@ -190,6 +190,7 @@ async function open(ctx, name, lang, o = {}) {
                     body: JSON.stringify({ success: false, error: 'The database is not answering (it is restarting): nothing was done. The page tries again by itself.' }) });
             }
             calls.push(body);
+            (st.marks = st.marks || []).push({ action: body.action, background: req.headers()['x-panel-background'] === '1' });
             if (o.slow && body.action === 'os_status') await new Promise(r => setTimeout(r, 700));
             if (body.action === 'package_turn') st.turnCalls = (st.turnCalls || 0) + 1;
             const r = replies(o, st)[body.action] || { success: false, error: 'mock' };
@@ -570,6 +571,23 @@ const allErrors = [], allDialogs = [];
     check('when it ends: the line goes, the buttons are back', await busy.page.$eval('#ucRunning', b => b.hidden)
         && await busy.page.$$eval('#ucList .uc-head button, #ucSearchButton', b => b.every(x => !x.disabled && !x.title)));
     check('  and the card reads itself again', busy.calls.filter(c => c.action === 'packages_overview').length > readsBefore);
+    // Whose requests they are (head.html, X-Panel-Background): the opening is the administrator's; the job followed
+    // every 3 seconds and the card reading itself when it ends are the page's own, also past an await and the queue of
+    // upd-api.js. Before, a page left open kept the session alive while a job ran, and once more when it ended.
+    const marks = busy.st.marks;
+    const turnAt = () => marks.map((m, i) => m.action === 'package_turn' ? i : -1).filter(i => i >= 0);
+    for (let i = 0; i < 20 && !(turnAt().length >= 3 && marks.slice(turnAt()[2]).some(m => m.action === 'jump_state')); i++)
+        await busy.page.waitForTimeout(250);
+    const turns = turnAt();
+    const opening = marks.slice(0, turns[1]), followed = marks.slice(turns[1], turns[2]), ended = marks.slice(turns[2]);
+    const said = list => list.map(m => m.action + (m.background ? '+' : '')).join(' ');
+    check('the opening\'s reads are the administrator\'s, not marked (' + said(opening) + ')',
+        turns.length >= 3 && opening.some(m => m.action === 'packages_overview') && opening.every(m => !m.background));
+    check('  the job followed while it runs is the page\'s own (' + said(followed) + ')',
+        followed.some(m => m.action === 'job_status') && followed.every(m => m.background));
+    check('  and so is the card reading itself when it ends, every read (' + said(ended) + ')',
+        ['packages_overview', 'branch_status', 'os_status', 'os_upgrade_targets', 'jump_state'].every(a => ended.some(m => m.action === a))
+        && ended.every(m => m.background));
     await busy.page.close();
 
     console.log('\n== 12. The database restarting: the page waits and tries again (finding 209) ==');
@@ -655,6 +673,32 @@ const allErrors = [], allDialogs = [];
         && await dc.page.$('#uc-dovecot .uc-head button') === null);
     if (shots) await dc.page.locator('#update-center').screenshot({ path: path.join(shots, 'update-center-dovecot24.png') });
     await dc.page.close();
+
+    console.log("\n== 15. The timers of the updates' scripts: the page's own when they ask the server ==");
+    // A job followed every few seconds, the panel awaited while it restarts: the page's doing, marked (panelLater,
+    // panelRepeat in head.html), or a page left open keeps the session alive for as long as the job runs.
+    const script = f => fs.readFileSync(path.join(resources, 'pages', f), 'utf8');
+    const updateScripts = ['update-center.js', 'updates.js', 'updates-script-packages.js', 'branch.js', 'os-update.js',
+        'upd-api.js', 'panel-release.js', 'panel-reboot.js'];
+    const plainTimers = updateScripts.flatMap(f => script(f).split('\n').filter(l => /\bset(Timeout|Interval)\(/.test(l))
+        .map(l => f + ': ' + l.trim()));
+    check('plain timers left: the packages retry, which keeps its asker\'s mark, and a notice taken away ('
+        + plainTimers.length + ')', plainTimers.length === 2
+        && plainTimers.some(l => l.startsWith('updates-script-packages.js: ') && l.includes('setTimeout(again, 1500)'))
+        && plainTimers.some(l => l.startsWith('panel-reboot.js: ') && l.includes('panelNoticeDrop(n)')));
+    check('  the retry takes the mark of the read it repeats',
+        script('updates-script-packages.js').includes('const again = panelKeepMark(pkOverview);'));
+    const followers = [['update-center.js', 'panelLater(() => ucFollow(id, after), 3000)'], ['update-center.js', 'panelLater(tick, 5000)'],
+        ['updates.js', 'panelLater(() => planPoll(id, el, pre, after), 3000)'], ['updates.js', 'panelLater(() => updPoll(id, el, pre), 3000)'],
+        ['updates.js', 'panelLater(() => (after || (() => ucLoad(true)))(s.job), 1500)'],
+        ['updates-script-packages.js', 'panelLater(() => pkUpdPoll(id), 3000)'], ['branch.js', 'panelLater(() => branchFollow(id), 2000)'],
+        ['panel-release.js', 'panelRepeat(relPollOnce, 3000)'], ['panel-reboot.js', 'panelReboot.poll = panelRepeat(function () {']];
+    const missing = followers.filter(([f, text]) => !script(f).includes(text)).map(([f, text]) => f + ': ' + text);
+    check('every job followed and the panel awaited are the page\'s own' + (missing.length ? ' (missing: ' + missing.join('; ') + ')' : ''),
+        missing.length === 0);
+    check('  a read of /api/updates takes the mark when it is asked, before waiting in the queue',
+        /const send = panelKeepMark\(updSend\);[\s\S]*await before;[\s\S]*return await send\(action, extra\);[\s\S]*return send\(action, extra\);/
+            .test(script('upd-api.js')));
 
     console.log('\n== 7. At 375 px ==');
     const phone = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'en-GB' });
