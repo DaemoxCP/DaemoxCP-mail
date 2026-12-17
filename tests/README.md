@@ -2923,3 +2923,14 @@ too); the list's bad lines made comments (pfctl -n refused it before, takes it a
 its own); after the panel's start, the server's own list and pf.conf. Parts 4 and 5 as root on the FreeBSD VM.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AddressCheckTest   (VM, as root)
+
+**ProjectLinksTest** — the project's and its author's links (the panel's repository, the DaemoxCP organisation, the
+author's website, "Buy me a coffee") on every page, the sign-in page included since 18/12/2026: one part
+(`footer-links.html`, with its style `footer-links.css`) used by the footer of the pages after the sign-in and by the
+sign-in page's own footer; exactly those four, https, each in a new tab with `rel="noopener noreferrer"` (the panel's
+address stays private), the new tab said to a screen reader, the icon decorative, inside a named navigation landmark;
+their texts in every language file; no other file writes one of the links. The line after the copyright sign names
+its holder first, in every language: until 18/12/2026 it read "© 2026 FreeBSD 15 · ...", as if the copyright were
+FreeBSD's. Reads the sources; anywhere.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.ProjectLinksTest

@@ -1,16 +1,6 @@
     <footer class="footer bg-dark text-white py-3 mt-4">
         <div class="container text-center">
-            <!-- The project and its author, in a new tab and without telling them where the click came from
-                 (noreferrer: the panel's address stays private). Only after the sign-in: the sign-in page stays bare. -->
-            <nav class="footer-links" aria-label="{{t:footer.links}}">
-                <ul class="list-inline mb-1">
-                    <li class="list-inline-item"><a href="https://github.com/DaemoxCP/DaemoxCP-mail" target="_blank" rel="noopener noreferrer"><i class="fab fa-github me-1" aria-hidden="true"></i>{{t:footer.repo}}<span class="visually-hidden"> {{t:footer.newTab}}</span></a></li>
-                    <li class="list-inline-item"><a href="https://github.com/DaemoxCP" target="_blank" rel="noopener noreferrer"><i class="fas fa-cubes me-1" aria-hidden="true"></i>{{t:footer.org}}<span class="visually-hidden"> {{t:footer.newTab}}</span></a></li>
-                    <li class="list-inline-item"><a href="https://www.pietrogdamico.com" target="_blank" rel="noopener noreferrer"><i class="fas fa-user me-1" aria-hidden="true"></i>{{t:footer.author}}<span class="visually-hidden"> {{t:footer.newTab}}</span></a></li>
-                    <li class="list-inline-item"><a href="https://buymeacoffee.com/pietrogdamico" target="_blank" rel="noopener noreferrer"><i class="fas fa-mug-hot me-1" aria-hidden="true"></i>{{t:footer.coffee}}<span class="visually-hidden"> {{t:footer.newTab}}</span></a></li>
-                </ul>
-            </nav>
-            <small>&copy; <span id="footer-year"></span> {{t:footer.text}}</small>
+{{part:footer-links}}            <small>&copy; <span id="footer-year"></span> {{t:footer.text}}</small>
         </div>
     </footer>
     <script>document.getElementById('footer-year').textContent = new Date().getFullYear();</script>

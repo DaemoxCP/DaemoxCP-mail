@@ -166,12 +166,19 @@ public class PanelContent {
      * the signed-in pages, the sign-in and the first-run page (r9).
      */
     private static final String TOUCH_AND_MOTION_CSS = resource("pages/touch-and-motion.css");
+    /**
+     * The project's and its author's links, and their style: one file each, in the footer of every page and in the
+     * sign-in page's (18/12/2026: until then only after the sign-in).
+     */
+    private static final String FOOTER_LINKS = resource("pages/footer-links.html");
+    private static final String FOOTER_LINKS_CSS = resource("pages/footer-links.css");
 
     /**
      * Common CSS styles used across all pages
      */
     private static String getCommonStyles() {
-        return fill("pages/common-styles.css", "readable-colors-css", ReadableColors.CSS, "touch-and-motion-css", TOUCH_AND_MOTION_CSS);
+        return fill("pages/common-styles.css", "readable-colors-css", ReadableColors.CSS, "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
+                "footer-links-css", FOOTER_LINKS_CSS);
     }
 
     /**
@@ -202,7 +209,7 @@ public class PanelContent {
      * Common footer section with inline footer HTML and logout script
      */
     private static String getFooterSection() {
-        return resource("pages/footer-section.html");
+        return fill("pages/footer-section.html", "footer-links", FOOTER_LINKS);
     }
 
     /**
@@ -235,6 +242,8 @@ public class PanelContent {
                 "page-assets-actions", PageAssets.ACTIONS,
                 "readable-colors-css", ReadableColors.CSS,
                 "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
+                "footer-links-css", FOOTER_LINKS_CSS,
+                "footer-links", FOOTER_LINKS,
                 "web-authn-script", getWebAuthnScript()).replace("{{YEAR}}", String.valueOf(year));
     }
 

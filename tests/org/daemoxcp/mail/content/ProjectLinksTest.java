@@ -11,14 +11,16 @@ import java.util.regex.Pattern;
 
 /**
  * The project's and its author's links at the foot of the panel's pages (16/12/2026): the panel's repository, the
- * DaemoxCP organisation, the author's website and "Buy me a coffee".
+ * DaemoxCP organisation, the author's website and "Buy me a coffee". Since 18/12/2026 on the sign-in page too, as the
+ * owner asked: the same links as the pages after the sign-in.
  *
- *  1. The shared footer has exactly those four links, https, each in a new tab without a Referer (rel="noopener
- *     noreferrer": the panel's address stays private), the new tab said to a screen reader, the icon decorative,
- *     inside a navigation landmark with its name.
- *  2. Their texts are in every language file, and English and Italian say them.
- *  3. Every page of the panel after the sign-in has the shared footer; the sign-in and set-up pages, public, have
- *     none of the links.
+ *  1. The shared links (footer-links.html) are exactly those four, https, each in a new tab without a Referer
+ *     (rel="noopener noreferrer": the panel's address stays private), the new tab said to a screen reader, the icon
+ *     decorative, inside a navigation landmark with its name.
+ *  2. Their texts are in every language file, and English and Italian say them; the line after the copyright sign
+ *     starts with its holder.
+ *  3. Every page of the panel after the sign-in has the shared footer, and the shared footer has the shared links; the
+ *     sign-in page has them in its own footer, the same part, with their style; no page writes a link of its own.
  *
  * Anywhere (it reads the sources):
  *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.ProjectLinksTest
@@ -38,9 +40,9 @@ public class ProjectLinksTest {
 
     public static void main(String[] args) throws Exception {
         Path pages = Path.of("src/main/resources/pages");
-        String footer = Files.readString(pages.resolve("footer-section.html"));
+        String footer = Files.readString(pages.resolve("footer-links.html"));
 
-        System.out.println("== 1. The shared footer ==");
+        System.out.println("== 1. The shared links ==");
         Matcher a = Pattern.compile("<a [^>]*>").matcher(footer);
         List<String> found = new ArrayList<>();
         boolean allSafe = true;
@@ -77,6 +79,11 @@ public class ProjectLinksTest {
         boolean differ = true;
         for (String k : KEYS) differ &= !en.optString(k).equals(it.optString(k));
         check("English and Italian each say them in their own words", differ);
+        // The line after the copyright sign names its holder first: until 18/12/2026 it read "(c) 2026 FreeBSD 15 ...", as
+        // if the copyright were FreeBSD's (a trademark of The FreeBSD Foundation, which has nothing to do with the panel).
+        boolean holder = true;
+        for (JSONObject t : List.of(en, it)) holder &= t.optString("footer.text").startsWith("Pietro Giuseppe D'Amico");
+        check("after the copyright sign, its holder first, in both languages", holder);
 
         System.out.println("== 3. The pages ==");
         List<String> without = new ArrayList<>();
@@ -94,12 +101,27 @@ public class ProjectLinksTest {
         }
         check("every page after the sign-in has the shared footer (" + full + " pages)" + (without.isEmpty() ? "" : ", not: " + without),
                 full >= 15 && without.isEmpty());
-        for (String open : List.of("index.html", "setup.html")) {
-            String html = Files.readString(pages.resolve(open));
-            boolean none = true;
-            for (String u : URLS) none &= !html.contains("href=\"" + u + "\"");
-            check(open + " (public) has none of the links", none && !html.contains("{{part:footer-section}}"));
+        String section = Files.readString(pages.resolve("footer-section.html"));
+        check("the shared footer has the shared links", section.contains("{{part:footer-links}}"));
+        String index = Files.readString(pages.resolve("index.html"));
+        int foot = index.indexOf("<footer"), end = index.indexOf("</footer>");
+        check("the sign-in page has them in its footer, the same part (until 18/12/2026 its footer was the copyright only)",
+                foot > 0 && end > foot && index.substring(foot, end).contains("{{part:footer-links}}")
+                        && index.substring(foot, end).contains("{{t:footer.text}}"));
+        check("  with their style (footer-links.css, the same part as in the pages after the sign-in)",
+                index.contains("{{part:footer-links-css}}")
+                        && Files.readString(pages.resolve("common-styles.css")).contains("{{part:footer-links-css}}")
+                        && Files.readString(pages.resolve("footer-links.css")).contains(".footer-links a {"));
+        List<String> ownLinks = new ArrayList<>();
+        try (var list = Files.list(pages)) {
+            for (Path p : list.sorted().toList()) {
+                String name = p.getFileName().toString();
+                if (name.equals("footer-links.html")) continue;
+                String text = Files.readString(p);
+                for (String u : URLS) if (text.contains("href=\"" + u + "\"")) ownLinks.add(name);
+            }
         }
+        check("no other file writes one of the links (one part, never a copy)" + (ownLinks.isEmpty() ? "" : ": " + ownLinks), ownLinks.isEmpty());
 
         System.out.println(failed == 0 ? "\nALL PASSED" : "\nFAILED: " + failed);
         System.exit(failed == 0 ? 0 : 1);
