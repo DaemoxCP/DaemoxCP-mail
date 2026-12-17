@@ -326,8 +326,10 @@ final class PageServing {
                     : resource.endsWith(".woff2") ? "font/woff2"
                     : resource.endsWith(".woff") ? "font/woff"
                     : resource.endsWith(".ttf") ? "font/ttf"
-                    // The pages' icon (vendor/favicon.svg): a file of our own, without scripts.
+                    // The pages' icon and the mark (vendor/favicon.svg, vendor/mark.svg): files of our own, without scripts.
                     : resource.endsWith(".svg") ? "image/svg+xml"
+                    // The icon of a panel added to an iPhone's or iPad's home screen (vendor/apple-touch-icon.png).
+                    : resource.endsWith(".png") ? "image/png"
                     : "application/octet-stream";
         byte[] data;
         try (java.io.InputStream in = SSLMailServer.class.getResourceAsStream(resource)) {

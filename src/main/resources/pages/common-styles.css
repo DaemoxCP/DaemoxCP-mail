@@ -121,6 +121,9 @@ body { display: flex; flex-direction: column; min-height: 100vh; background-colo
 .sidebar .offcanvas-body { padding: 0; }
 .sidebar-brand { display: flex; align-items: center; gap: .6rem; padding: 1rem 1.25rem; color: #fff; font-weight: 600; font-size: 1.05rem; text-decoration: none; white-space: nowrap; }
 .sidebar-brand:hover, .sidebar-brand:focus-visible { color: #fff; }
+/* DaemoxCP Mail's mark (vendor/mark.svg) before the name; the sign-in and set-up pages show it larger, above it. */
+.sidebar-mark { width: 1.75rem; height: 1.75rem; flex: none; }
+.brand-mark { width: 4.5rem; height: 4.5rem; }
 .sidebar-menu, .sidebar-menu ul { list-style: none; margin: 0; padding: 0; }
 .sidebar-menu { padding-bottom: 1.5rem; }
 .sidebar-section-title { display: block; padding: .85rem 1.25rem .3rem; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .65); }
