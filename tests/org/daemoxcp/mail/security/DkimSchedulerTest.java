@@ -19,8 +19,8 @@ import java.util.logging.Logger;
 /**
  * The DKIM rotation scheduler's hourly tick (DkimRotationScheduler.tick), on the test MySQL, as the service runs it:
  * outside a request, where the process language is Italian. Until 15/12/2026 it printed with System.out the texts the
- * rotation steps gave back, so an automatic activation wrote "Chiave ... attivata nel pannello" into the service's log;
- * and a "key_verified" history entry kept the page's text, in the language of whoever clicked.
+ * rotation steps gave back, so an automatic activation wrote the page's Italian "key ... activated in the panel" into
+ * the service's log; and a "key_verified" history entry kept the page's text, in the language of whoever clicked.
  *
  * Now the tick speaks English (what it gets back goes only to the log) and writes with the logger, and the language of
  * the thread is the process's again when it ends; an error out of a step is logged and does not stop the later ticks
