@@ -84,6 +84,8 @@ public class CommandTimeLimitTest {
                 + " command line, and its files, options and connection as arguments of their own"},
         {"ReinstallJob.java", "new ProcessBuilder(cmd).directory(", "daemon(8) detaches the reinstallation, which"
                 + " outlives the panel"},
+        {"PanelUpdate.java", "new ProcessBuilder(cmd);", "daemon(8) detaches the update program, which stops this"
+                + " panel and starts the new one, with the state and the lock in its environment"},
         {"AppleProfile.java", "new ProcessBuilder(cmd).redirectError(", "openssl cms, bytes in and out: a signed profile"
                 + " is binary"},
         {"PanelTls.java", "\"keytool\", \"-genkeypair\"", "keytool at the first start, with the terminal's input"
