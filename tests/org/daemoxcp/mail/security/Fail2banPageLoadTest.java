@@ -24,8 +24,8 @@ import org.daemoxcp.mail.util.Shell;
  *     "status", the banned list one "status" per jail and nothing about actions or logs, the full status still its
  *     ban commands (FreeBSD, root);</li>
  * <li>the sources: the live state of every jail and the banned list read the light list, every jail is asked
- *     together, the health report starts its four reads together, and the page asks the live state once at its
- *     opening.</li>
+ *     together, a jail's live state waits 45 seconds, the health report starts its four reads together, and the page
+ *     asks the live state once at its opening.</li>
  * </ol>
  */
 public class Fail2banPageLoadTest {
@@ -275,6 +275,8 @@ public class Fail2banPageLoadTest {
         check("the status asks every jail together", status.contains("perJail(status.activeJails"));
         check("the pf comparison asks every jail together",
                 source("security/Fail2banPfCheck.java").contains("Fail2banManager.perJail(jails, jail -> {"));
+        check("each jail's live state waits 45 seconds for its reads, as long as a page waits elsewhere",
+                source("security/Fail2banLiveState.java").contains(".orTimeout(45, java.util.concurrent.TimeUnit.SECONDS)"));
         check("the ban diagnosis asks every jail together",
                 source("security/BanActionRepair.java").contains("Fail2banManager.perJail(jails, BanActionRepair::banCommand)"));
 

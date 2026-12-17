@@ -58,10 +58,12 @@ public final class Fail2banLiveState {
                 catch (Exception e) { throw new java.util.concurrent.CompletionException(e); }
             }), executor);
 
-            // Wait for all -- join() rethrows any exceptions
+            // Wait for all -- join() rethrows any exceptions. 45 seconds, as long as a page waits elsewhere: since the
+            // places of Fail2banClient a read also waits for its turn, and with the panel just started on the VM the
+            // whole page's reads took 14 seconds; before, with 15, the card showed the time-out for every jail.
             java.util.concurrent.CompletableFuture.allOf(
                 maxretryF, findtimeF, bantimeF, logpathF, ignoreipF, filterF, statusF
-            ).orTimeout(15, java.util.concurrent.TimeUnit.SECONDS).join();
+            ).orTimeout(45, java.util.concurrent.TimeUnit.SECONDS).join();
 
             s.maxretry  = maxretryF.join();
             s.findtime  = findtimeF.join();
