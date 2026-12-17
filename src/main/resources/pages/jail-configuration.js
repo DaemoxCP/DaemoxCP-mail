@@ -5,11 +5,26 @@
             if (el) { el.value = value; el.dispatchEvent(new Event('input')); }
         }
 
+        // The live state of every jail. shared: the request already under way, if there is one. At the page's
+        // opening the jail selector and the live state card ask together, and each request runs seven
+        // fail2ban-client for every jail (measured on 17/12/2026: two at once took 26 and 45 seconds). After a change
+        // or the Refresh button a new one, so that it shows the change. The answer is shared: read it, never change it.
+        let jailLiveStateRequest = null;
+        function jailLiveStateAll(shared) {
+            if (!shared || !jailLiveStateRequest) {
+                const request = fetch('/api/fail2ban?action=live_state_all').then(r => r.json());
+                const done = () => { if (jailLiveStateRequest === request) jailLiveStateRequest = null; };
+                request.then(done, done);
+                jailLiveStateRequest = request;
+            }
+            return jailLiveStateRequest;
+        }
+
         // Fills the select with all the currently active jails (called at startup)
         function populateJailSelect(onDone) {
             const sel = document.getElementById('cfgJailSelect');
             const prev = sel.value;
-            fetch('/api/fail2ban?action=live_state_all').then(r => r.json()).then(data => {
+            jailLiveStateAll(true).then(data => {
                 if (!data || !Array.isArray(data.jails)) { if (onDone) onDone(); return; }
                 const names = data.jails.map(j => j.name).filter(Boolean);
                 if (names.length === 0) { if (onDone) onDone(); return; }

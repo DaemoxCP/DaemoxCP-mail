@@ -5,8 +5,19 @@ import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.TranslatedError;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
 /**
@@ -21,6 +32,23 @@ import java.util.regex.Pattern;
  * <p>A refused connection sent nothing: the command did not reach fail2ban, so trying it again is safe for every
  * command, a ban included. The waits grow (50 ms, then twice as long each time, with a random part so that the
  * commands refused together do not come back together), up to 6 more tries, about 3 to 6 seconds in all.
+ *
+ * <p>And never more than {@link #PARALLEL} at once in the panel: the others wait for a place here, in order. Measured on
+ * the VM on 17/12/2026: opening the fail2ban page started about 160 fail2ban-client together (seven for every jail in
+ * each of the two live-state requests, four for every jail in each status). Each one is a Python process (0.2 s of
+ * processor), most of them were refused and waited to try again, the VM's load went to 12, and the page's requests
+ * took 15 to 45 seconds: its tests, which wait 30 seconds for the page to go quiet, failed. fail2ban answers one at a
+ * time anyway: waiting for a place costs less than being refused.
+ *
+ * <p>And a question that only reads ({@link #READS}) asked while the same one is under way, waiting for its place
+ * or running, takes that one's answer instead of starting another: the page's cards ask the status of every jail
+ * four or five times together. A command that changes something always runs on its own.
+ *
+ * <p>And the same read asked again within {@link #reuseMillis} gets the answer again, while nothing has changed since
+ * that answer was asked: fail2ban was not restarted (its socket is the same file), it wrote nothing in its log (a ban,
+ * an unban, a failure found, a reload, a jail started or stopped: each one writes a line), and no command that changes
+ * something ran here. The page's cards ask the same reads a few seconds apart: of about 113 fail2ban-client at the
+ * page's opening, 49 were different, and with the panel just started the page took 30 seconds.
  */
 public final class Fail2banClient {
 
@@ -31,6 +59,37 @@ public final class Fail2banClient {
     /** How many more times a refused connection is tried, and the first wait; tests change them. */
     static int retries = 6;
     static long firstWaitMillis = 50;
+
+    /**
+     * How many fail2ban-client run at once in the panel: as many as the processors, at least two. Each one is
+     * mostly its Python starting (0.2 s of processor, 0.4 s on the VM), and fail2ban's answer is quick: more than
+     * the processors only wait for each other, and connect together more often, which fail2ban refuses.
+     */
+    static final int PARALLEL = Math.max(2, Runtime.getRuntime().availableProcessors());
+    private static final Semaphore PLACES = new Semaphore(PARALLEL, true);
+
+    /**
+     * The fail2ban-client commands that only read: the same one asked together is asked once. {@code --version} is
+     * fail2ban-client's own version: counted as a change, it threw away every answer kept at each health report.
+     */
+    static final Set<String> READS = Set.of("status", "get", "ping", "version", "banned", "--version");
+    /** The reads under way, by program and arguments. */
+    private static final ConcurrentHashMap<String, CompletableFuture<Shell.Result>> ASKING = new ConcurrentHashMap<>();
+
+    /**
+     * How long a read's answer is given again, when nothing changed since it was asked; tests change it. With the VM's
+     * four processors busy the page's requests spread over twenty seconds: with ten the same reads ran again.
+     */
+    static long reuseMillis = 30_000;
+    /** fail2ban's socket and log, whose files say whether something changed; tests use files of their own. */
+    static Path socket = Path.of("/var/run/fail2ban/fail2ban.sock");
+    static Path log = Path.of(Fail2banLog.LOG);
+    /** A read's answer, the state when it was asked, and when. */
+    private record Answer(Shell.Result result, String state, long askedAt) { }
+    /** The last successful answer of each read, by program and arguments. */
+    private static final ConcurrentHashMap<String, Answer> ANSWERED = new ConcurrentHashMap<>();
+    /** One more for each command that changes something, before it runs and after. */
+    private static final AtomicLong CHANGES = new AtomicLong();
 
     /** How a wait is made: tests record the waits asked instead of making them. */
     interface Sleeper {
@@ -55,15 +114,95 @@ public final class Fail2banClient {
     /**
      * fail2ban-client with these arguments, each one a word of its own, within the time limit of each try; a refused
      * connection tried again. The result of the last try: an answer, fail2ban's own error (a jail that does not
-     * exist, exit 255), or the refusal when it lasted.
+     * exist, exit 255), or the refusal when it lasted. Each try waits first for one of the {@link #PARALLEL} places,
+     * and leaves it while it waits to try again.
      */
     public static Shell.Result run(Duration limit, String... args) {
+        if (args.length == 0 || !READS.contains(args[0])) {
+            changed();
+            try {
+                return runOwn(limit, args);
+            } finally {
+                changed();
+            }
+        }
+        String key = String.join("\u0000", command) + "\u0001" + String.join("\u0000", args);
+        String state = state();
+        long now = System.nanoTime();
+        Answer before = ANSWERED.get(key);
+        if (before != null && before.state().equals(state)
+                && now - before.askedAt() < TimeUnit.MILLISECONDS.toNanos(reuseMillis)) {
+            return before.result();
+        }
+        CompletableFuture<Shell.Result> mine = new CompletableFuture<>();
+        CompletableFuture<Shell.Result> asking = ASKING.putIfAbsent(key, mine);
+        if (asking != null) {
+            try {
+                return asking.join();
+            } catch (CompletionException e) {
+                if (e.getCause() instanceof RuntimeException re) throw re;
+                if (e.getCause() instanceof Error er) throw er;
+                throw e;
+            }
+        }
+        try {
+            Shell.Result r = runOwn(limit, args);
+            if (r.success()) keep(key, new Answer(r, state, now));
+            mine.complete(r);
+            return r;
+        } catch (RuntimeException | Error e) {
+            mine.completeExceptionally(e);
+            throw e;
+        } finally {
+            ASKING.remove(key, mine);
+        }
+    }
+
+    /** A command that changes something: no answer from before it is given again. */
+    private static void changed() {
+        CHANGES.incrementAndGet();
+        ANSWERED.clear();
+    }
+
+    /** The answer kept, and the ones too old to be given again dropped, so that the list stays as long as the reads. */
+    private static void keep(String key, Answer answer) {
+        long limit = TimeUnit.MILLISECONDS.toNanos(reuseMillis);
+        ANSWERED.values().removeIf(a -> answer.askedAt() - a.askedAt() >= limit);
+        ANSWERED.put(key, answer);
+    }
+
+    /**
+     * What an answer is given again for: the commands that changed something here, fail2ban's socket (another file at
+     * each start) and its log (longer, or another file, at each line).
+     */
+    static String state() {
+        return CHANGES.get() + "|" + fileState(socket) + "|" + fileState(log);
+    }
+
+    private static String fileState(Path path) {
+        try {
+            BasicFileAttributes a = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            return a.fileKey() + ":" + a.creationTime().to(TimeUnit.NANOSECONDS) + ":"
+                    + a.lastModifiedTime().to(TimeUnit.NANOSECONDS) + ":" + a.size();
+        } catch (IOException e) {
+            return "-";
+        }
+    }
+
+    /** One fail2ban-client of this caller's own, with its places and its tries. */
+    private static Shell.Result runOwn(Duration limit, String... args) {
         String[] argv = new String[command.length + args.length];
         System.arraycopy(command, 0, argv, 0, command.length);
         System.arraycopy(args, 0, argv, command.length, args.length);
         long wait = firstWaitMillis;
         for (int attempt = 0; ; attempt++) {
-            Shell.Result r = Shell.run(limit, argv);
+            Shell.Result r;
+            PLACES.acquireUninterruptibly();
+            try {
+                r = Shell.run(limit, argv);
+            } finally {
+                PLACES.release();
+            }
             if (r.success() || r.timedOut() || !refused(r.output()) || attempt >= retries) return r;
             try {
                 sleeper.sleep(wait + ThreadLocalRandom.current().nextLong(wait + 1));

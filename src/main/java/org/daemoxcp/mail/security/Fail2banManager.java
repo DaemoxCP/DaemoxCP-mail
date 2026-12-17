@@ -81,37 +81,124 @@ public class Fail2banManager {
     }
 
     /**
+     * Installed, running and the active jails, from one fail2ban-client: what the live state of every jail and the
+     * list of banned addresses need, without the four questions per jail and the log of {@link #getStatus}.
+     * Without an answer the list stays empty: the error is set when fail2ban is running, and the exception goes to
+     * {@link #getStatus}, which reads the latest bans from the log either way.
+     */
+    public Fail2banStatus getJailList() {
+        Fail2banStatus status = new Fail2banStatus();
+        try {
+            readJailList(status);
+        } catch (Fail2banClient.NoAnswer e) {
+            if (status.running) status.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e);
+        } catch (Exception e) {
+            status.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e);
+        }
+        return status;
+    }
+
+    /** Fills installed, running and the active jails; false when fail2ban is not installed. */
+    private boolean readJailList(Fail2banStatus status) throws Exception {
+        status.installed = isInstalled();
+        if (!status.installed) {
+            status.error = I18n.tr("server.f2bm.notInstalled");
+            return false;
+        }
+        status.running = isRunning();
+        String output = client("status");
+        java.util.regex.Matcher matcher = Pattern.compile("Jail list:\\s*(.+)").matcher(output);
+        if (matcher.find()) {
+            String jailList = matcher.group(1).trim();
+            if (!jailList.isEmpty()) status.activeJails = Arrays.asList(jailList.split(",\\s*"));
+        }
+        return true;
+    }
+
+    /** The port a jail declares and the command its actions ban with: for the status card. */
+    private void readBanCommand(JailStatus jail, String jailName) {
+        // Which port it protects.
+        //
+        // It is not a property of the jail but of the ACTION: fail2ban-client(1) exposes
+        // "get <JAIL> actions" and then "get <JAIL> action <ACT> <property>". A jail can
+        // have several actions, each with its own port.
+        //
+        // When none declares it, the field does NOT stay empty: empty reads as
+        // "protects nothing", while with the default action the ban applies to
+        // the address and not to a single port. It says that it is not declared.
+        try {
+            String actions = client("get", jailName, "actions");
+            String queue = actions.contains(":") ? actions.substring(actions.lastIndexOf(':') + 1) : actions;
+
+            // The port is read from the configuration, it is not asked of fail2ban.
+            //
+            // The command "get <jail> action <a> port" is NOT harmless: the pf action does not
+            // define a "port" option (its [Init] has tablename, block, protocol,
+            // actiontype, allports, multiport and nothing else), so fail2ban raises
+            // AttributeError and WRITES AN ERROR in its own log. Every opening of the page
+            // produced several, and they ended up in /var/log/fail2ban.log -- which is the file
+            // watched by the recidive jail. A panel that, to show a piece of data, dirties
+            // the log that another part of it must read is creating the problem it would then
+            // have to diagnose.
+            String port = portFromConfiguration(jailName);
+            jail.ports = port;
+            jail.declaredPort = !port.isEmpty();
+
+            // Does the ban command name the port? It is the only thing that tells whether that list
+            // counts for anything. The real command is looked at, not the name of the action.
+            for (String az : queue.split(",")) {
+                String a = az.trim();
+                if (a.isEmpty() || !isValidJailName(a)) continue;
+                String cmd = client("get", jailName, "action", a, "actionban").trim();
+                if (cmd.isEmpty() || cmd.toLowerCase().contains("error")) continue;
+                if (jail.banCommand.isEmpty()) jail.banCommand = cmd;
+                if (cmd.contains("<port>") || cmd.contains("$port") || cmd.contains("port=")) {
+                    jail.banUsesPort = true;
+                    jail.banCommand = cmd;
+                }
+            }
+        } catch (Exception ignore) {
+            jail.declaredPort = false;
+        }
+    }
+
+    /**
+     * The same read of every jail, all the jails together, the answers in the jails' order. One after the other, the
+     * status of six jails took 9 seconds on the VM (17/12/2026: four fail2ban-client per jail, 0.25 s each); each
+     * fail2ban-client waits for its place anyway (Fail2banClient.PARALLEL). Each read keeps the request's language.
+     */
+    static <T> List<T> perJail(List<String> jails, java.util.function.Function<String, T> read) {
+        List<java.util.concurrent.CompletableFuture<T>> reads = new ArrayList<>();
+        for (String jail : jails) {
+            String name = jail.trim();
+            reads.add(java.util.concurrent.CompletableFuture.supplyAsync(I18n.withCurrentSupplier(() -> read.apply(name)),
+                    job -> Thread.ofVirtual().name("fail2ban-jail").start(job)));
+        }
+        List<T> answers = new ArrayList<>();
+        for (java.util.concurrent.CompletableFuture<T> r : reads) {
+            try {
+                answers.add(r.join());
+            } catch (java.util.concurrent.CompletionException e) {
+                if (e.getCause() instanceof RuntimeException re) throw re;
+                if (e.getCause() instanceof Error er) throw er;
+                throw e;
+            }
+        }
+        return answers;
+    }
+
+    /**
      * Get Fail2ban status overview
      */
     public Fail2banStatus getStatus() {
         Fail2banStatus status = new Fail2banStatus();
 
-        status.installed = isInstalled();
-        if (!status.installed) {
-            status.error = I18n.tr("server.f2bm.notInstalled");
-            return status;
-        }
-
-        status.running = isRunning();
-
         try {
-            // Get overall status
-            String output = client("status");
+            if (!readJailList(status)) return status;
 
-            // Parse number of jails
-            Pattern jailListPattern = Pattern.compile("Jail list:\\s*(.+)");
-            java.util.regex.Matcher matcher = jailListPattern.matcher(output);
-            if (matcher.find()) {
-                String jailList = matcher.group(1).trim();
-                if (!jailList.isEmpty()) {
-                    status.activeJails = Arrays.asList(jailList.split(",\\s*"));
-                }
-            }
-
-            // Get status for each jail
+            // Get status for each jail, all the jails together (perJail)
             status.jails = new ArrayList<>();
-            for (String jailName : status.activeJails) {
-                JailStatus jail = getJailStatus(jailName.trim());
+            for (JailStatus jail : perJail(status.activeJails, name -> getJailStatus(name, true))) {
                 if (jail != null) {
                     status.jails.add(jail);
                     status.totalBanned += jail.currentlyBanned;
@@ -138,6 +225,14 @@ public class Fail2banManager {
      * Get status of a specific jail
      */
     public JailStatus getJailStatus(String jailName) {
+        return getJailStatus(jailName, true);
+    }
+
+    /**
+     * The status of a jail; full, also its actions, the command each one bans with and its log (three more
+     * fail2ban-client or more), which only the status card shows. Without, one fail2ban-client: the banned list.
+     */
+    public JailStatus getJailStatus(String jailName, boolean full) {
         JailStatus jail = new JailStatus();
         jail.name = jailName;
 
@@ -157,49 +252,7 @@ public class Fail2banManager {
             jail.exists = true;
             jail.enabled = true;
 
-            // Which port it protects.
-            //
-            // It is not a property of the jail but of the ACTION: fail2ban-client(1) exposes
-            // "get <JAIL> actions" and then "get <JAIL> action <ACT> <property>". A jail can
-            // have several actions, each with its own port.
-            //
-            // When none declares it, the field does NOT stay empty: empty reads as
-            // "protects nothing", while with the default action the ban applies to
-            // the address and not to a single port. It says that it is not declared.
-            try {
-                String actions = client("get", jailName, "actions");
-                String queue = actions.contains(":") ? actions.substring(actions.lastIndexOf(':') + 1) : actions;
-
-                // The port is read from the configuration, it is not asked of fail2ban.
-                //
-                // The command "get <jail> action <a> port" is NOT harmless: the pf action does not
-                // define a "port" option (its [Init] has tablename, block, protocol,
-                // actiontype, allports, multiport and nothing else), so fail2ban raises
-                // AttributeError and WRITES AN ERROR in its own log. Every opening of the page
-                // produced several, and they ended up in /var/log/fail2ban.log -- which is the file
-                // watched by the recidive jail. A panel that, to show a piece of data, dirties
-                // the log that another part of it must read is creating the problem it would then
-                // have to diagnose.
-                String port = portFromConfiguration(jailName);
-                jail.ports = port;
-                jail.declaredPort = !port.isEmpty();
-
-                // Does the ban command name the port? It is the only thing that tells whether that list
-                // counts for anything. The real command is looked at, not the name of the action.
-                for (String az : queue.split(",")) {
-                    String a = az.trim();
-                    if (a.isEmpty() || !isValidJailName(a)) continue;
-                    String cmd = client("get", jailName, "action", a, "actionban").trim();
-                    if (cmd.isEmpty() || cmd.toLowerCase().contains("error")) continue;
-                    if (jail.banCommand.isEmpty()) jail.banCommand = cmd;
-                    if (cmd.contains("<port>") || cmd.contains("$port") || cmd.contains("port=")) {
-                        jail.banUsesPort = true;
-                        jail.banCommand = cmd;
-                    }
-                }
-            } catch (Exception ignore) {
-                jail.declaredPort = false;
-            }
+            if (full) readBanCommand(jail, jailName);
 
             // Parse currently banned
             Pattern currentPattern = Pattern.compile("Currently banned:\\s*(\\d+)");
@@ -241,7 +294,7 @@ public class Fail2banManager {
 
             // The watched log: the same function the filter check uses, so the
             // two cannot contradict each other as happened with roundcube-auth.
-            java.util.List<String> lp = logPathOf(jailName);
+            java.util.List<String> lp = full ? logPathOf(jailName) : java.util.List.of();
             if (!lp.isEmpty()) jail.logFile = String.join(", ", lp);
 
         } catch (Exception e) {

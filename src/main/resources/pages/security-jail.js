@@ -27,10 +27,10 @@
         //   fail2ban-client get <jail> maxretry/findtime/bantime/logpath/filter/ignoreip
         //   fail2ban-client status <jail>
         // so the user sees AT ONCE whether the config is the one they set.
-        function loadJailLiveState() {
+        function loadJailLiveState(shared) {
             const body = document.getElementById('jailLiveBody');
             body.innerHTML = '<p class="text-muted small mb-0 p-2"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('sj.running')) + '</p>';
-            fetch('/api/fail2ban?action=live_state_all').then(r => r.json()).then(data => {
+            jailLiveStateAll(shared === true).then(data => {
                 if (!data.success) {
                     body.innerHTML = '<div class="alert alert-danger m-2 mb-0">' + escHtml(t('common.error', { message: data.error || t('common.unknownError') })) + '</div>';
                     return;

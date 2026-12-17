@@ -164,6 +164,33 @@ final class Fail2banHealthHandlers {
         server.sendJsonResponse(exchange, response);
     }
 
+    /**
+     * The expected mail jails fail2ban has loaded: `status <jail>` answers with the jail's status, not with "does
+     * not exist".
+     */
+    private static java.util.Set<String> activeMailJails(java.util.List<String> expected) {
+        java.util.Set<String> active = new java.util.HashSet<>();
+        for (String jail : expected) {
+            var statusRes = Fail2banClient.run(java.time.Duration.ofSeconds(5), "status", jail);
+            String statusOut = statusRes.output();
+            boolean notExists = statusOut.contains("does not exist") || statusOut.contains("not found")
+                             || statusOut.contains("Sorry, but the jail");
+            if (statusRes.success() && !notExists) active.add(jail);
+        }
+        return active;
+    }
+
+    /** A read started together with the others: its value, or the exception it ended with, as if read here. */
+    private static <T> T joined(java.util.concurrent.CompletableFuture<T> read) {
+        try {
+            return read.join();
+        } catch (java.util.concurrent.CompletionException e) {
+            if (e.getCause() instanceof RuntimeException re) throw re;
+            if (e.getCause() instanceof Error er) throw er;
+            throw e;
+        }
+    }
+
     private JSONObject buildFail2banHealthReport() {
         JSONObject r = new JSONObject();
         JSONArray checks = new JSONArray();
@@ -185,6 +212,23 @@ final class Fail2banHealthHandlers {
             (enabledAtBoot || !f2bInstalled) ? null : "enable_at_boot",
             I18n.tr("server.runs", Map.of("command", "sysrc fail2ban_enable=YES"))));
         boolean f2bRunning = isFail2banRunning();
+        // The four reads that ask fail2ban, started together and read below in the report's order: one after the
+        // other they took 24 seconds on the VM (17/12/2026), about sixty fail2ban-client of 0.4 s each, and the
+        // page waited for the slowest card. Each one keeps the request's language, for the texts it writes.
+        java.util.concurrent.Executor together = job -> Thread.ofVirtual().name("fail2ban-health").start(job);
+        java.util.List<String> expectedMailJails = java.util.Arrays.asList("dovecot", "postfix-auth", "roundcube-auth", "rspamd");
+        java.util.concurrent.CompletableFuture<java.util.Set<String>> activeJailsRead = !f2bRunning
+            ? java.util.concurrent.CompletableFuture.completedFuture(new java.util.HashSet<>())
+            : java.util.concurrent.CompletableFuture.supplyAsync(I18n.withCurrentSupplier(() -> activeMailJails(expectedMailJails)), together);
+        java.util.concurrent.CompletableFuture<Fail2banManager.LogReview> reviewRead = !f2bRunning
+            ? java.util.concurrent.CompletableFuture.completedFuture(null)
+            : java.util.concurrent.CompletableFuture.supplyAsync(I18n.withCurrentSupplier(server.fail2banManager.logChecks::reviewWatchedLogs), together);
+        java.util.concurrent.CompletableFuture<JSONObject> banRead = !f2bRunning
+            ? java.util.concurrent.CompletableFuture.completedFuture(null)
+            : java.util.concurrent.CompletableFuture.supplyAsync(I18n.withCurrentSupplier(org.daemoxcp.mail.security.BanActionRepair::diagnosis), together);
+        java.util.concurrent.CompletableFuture<Fail2banManager.PfComparison> pfRead = !f2bRunning
+            ? java.util.concurrent.CompletableFuture.completedFuture(null)
+            : java.util.concurrent.CompletableFuture.supplyAsync(I18n.withCurrentSupplier(server.fail2banManager.pfCheck::compareBansWithPf), together);
         checks.put(server.makeCheck("fail2ban-running",
             I18n.tr("server.f2b.checkRunning"),
             f2bRunning,
@@ -214,7 +258,6 @@ final class Fail2banHealthHandlers {
 
         // Jails for the mail services (Postfix, Dovecot, Roundcube, Rspamd)
         // DOUBLE check: the file exists AND the jails are really active in the Fail2ban runtime
-        java.util.List<String> expectedMailJails = java.util.Arrays.asList("dovecot", "postfix-auth", "roundcube-auth", "rspamd");
         boolean mailFileExists = false;
         java.util.Set<String> jailsInFile = new java.util.HashSet<>();
         try {
@@ -236,19 +279,8 @@ final class Fail2banHealthHandlers {
         //
         // Robust approach: for each expected jail we run `status <jail>` --
         // if it returns normal output (not "does not exist") it means that the jail
-        // IS loaded and active in the Fail2ban runtime.
-        java.util.Set<String> activeJails = new java.util.HashSet<>();
-        if (f2bRunning) {
-            for (String jail : expectedMailJails) {
-                var statusRes = Fail2banClient.run(java.time.Duration.ofSeconds(5), "status", jail);
-                String statusOut = statusRes.output();
-                boolean notExists = statusOut.contains("does not exist") || statusOut.contains("not found")
-                                 || statusOut.contains("Sorry, but the jail");
-                if (statusRes.success() && !notExists) {
-                    activeJails.add(jail);
-                }
-            }
-        }
+        // IS loaded and active in the Fail2ban runtime (activeMailJails).
+        java.util.Set<String> activeJails = joined(activeJailsRead);
 
         // For every jail missing at runtime, find out WHY
         java.util.List<String> missingActive = new java.util.ArrayList<>();
@@ -305,7 +337,7 @@ final class Fail2banHealthHandlers {
         Fail2banManager.LogReview review = null;
         String reviewError = null;
         try {
-            if (f2bRunning) review = server.fail2banManager.logChecks.reviewWatchedLogs();
+            if (f2bRunning) review = joined(reviewRead);
         } catch (Exception e) { reviewError = ErrorText.detail("buildFail2banHealthReport", e); }
 
         boolean logOk;
@@ -347,7 +379,7 @@ final class Fail2banHealthHandlers {
         boolean banRunnable = true;
         String banDetail;
         try {
-            if (f2bRunning) diagBan = org.daemoxcp.mail.security.BanActionRepair.diagnosis();
+            if (f2bRunning) diagBan = joined(banRead);
         } catch (Exception ignored) { }
         JSONArray broken = diagBan.optJSONArray("broken");
         if (broken == null) broken = new JSONArray();
@@ -420,7 +452,7 @@ final class Fail2banHealthHandlers {
                 appliedBans = false;
                 appliedBansDetail = I18n.tr("server.f2b.pf.notRunning");
             } else {
-                Fail2banManager.PfComparison cf = server.fail2banManager.pfCheck.compareBansWithPf();
+                Fail2banManager.PfComparison cf = joined(pfRead);
                 if (cf.totalUnmeasured() > 0) {
                     // Fail2ban not answering in time (a reload, a big log to reread) lasts a moment:
                     // a second read after a few seconds, before saying anything.
