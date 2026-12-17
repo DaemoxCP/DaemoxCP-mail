@@ -162,8 +162,13 @@ confirm)
     # behind after every test that asked for the confirmation).
     root_cnf "$W/confirm.cnf"
     db=$(mysql --defaults-file="$W/confirm.cnf" -N -e "SELECT DISTINCT routine_schema FROM information_schema.routines WHERE routine_name = 'check_session'")
-    id=$(mysql --defaults-file="$W/confirm.cnf" -N -e "SELECT id FROM $db.panel_sessions ORDER BY created_at DESC LIMIT 1")
+    # The newest by id: two sessions opened in the same second have the same created_at.
+    id=$(mysql --defaults-file="$W/confirm.cnf" -N -e "SELECT id FROM $db.panel_sessions ORDER BY id DESC LIMIT 1")
     [ -n "$id" ] || { echo "no panel session in $db: sign in first (console code), then confirm"; rm -f "$W/confirm.cnf"; exit 1; }
+    # The first confirmation is written before this returns: a test clicks right after, and the loop below starts
+    # in the background (until 17/12/2026 a click could arrive first and get the panel's confirmation dialog).
+    done=$(mysql --defaults-file="$W/confirm.cnf" -N -e "UPDATE $db.panel_sessions SET reauth_at = UTC_TIMESTAMP() WHERE id = $id; SELECT COUNT(*) FROM $db.panel_sessions WHERE id = $id AND reauth_at >= UTC_TIMESTAMP() - INTERVAL 5 SECOND")
+    [ "$done" = 1 ] || { echo "session $id of $db was not confirmed ($done)"; rm -f "$W/confirm.cnf"; exit 1; }
     echo "confirming session $id of $db for an hour"
     nohup sh -c "end=\$((\$(date +%s) + 3600)); while [ \$(date +%s) -lt \$end ]; do mysql --defaults-file=$W/confirm.cnf -N -e 'UPDATE $db.panel_sessions SET reauth_at = UTC_TIMESTAMP() WHERE id = $id'; sleep 60; done; rm -f $W/confirm.cnf # signed-jobs-confirm" \
         > "$W/confirm.out" 2>&1 &
