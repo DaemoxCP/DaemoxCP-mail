@@ -26,7 +26,8 @@ import java.util.stream.Stream;
  *       long enough sees it refreshed; then the turn is free again;</li>
  *   <li>another job holding the turn: no update ("busy"); an update that throws: failed, and the turn is freed;</li>
  *   <li>in the sources: every "pkg update" of the panel goes through here or uses its limit, and none through a
- *       shell with its own short limit;</li>
+ *       shell with its own short limit; the pages wait at most PAGE_WAIT_SECONDS, the automatic report the whole
+ *       limit; no "pkg upgrade -n" starts a catalog update of its own (-U);</li>
  *   <li>with -De2e.vm=yes (the VM, where the report's real reads work): the report's data for each outcome, with
  *       the line that says why the catalog was not refreshed (texts read by key, in English).</li>
  * </ul>
@@ -128,6 +129,31 @@ public class CatalogRefreshTest {
         }
         check("every other pkg update uses CatalogRefresh's limit (" + used + ")", used.size() == 2);
         check("none with a limit of its own " + wrong, wrong.isEmpty());
+
+        // Who waits how long: the pages at most PAGE_WAIT_SECONDS (a request through Cloudflare ends after 100 s),
+        // the report as its sender says, the automatic one the whole limit.
+        List<String> pageWaits = new ArrayList<>(), otherWaits = new ArrayList<>(), simulations = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            for (Path p : files.filter(x -> x.toString().endsWith(".java")).sorted().toList()) {
+                String[] lines = Files.readString(p).split("\n", -1);
+                for (int i = 0; i < lines.length; i++) {
+                    String l = lines[i].replaceAll("//.*", "");
+                    String at = p.getFileName() + ":" + (i + 1);
+                    if (l.contains("CatalogRefresh.refresh(CatalogRefresh.PAGE_WAIT_SECONDS)")) pageWaits.add(at);
+                    else if (l.contains("CatalogRefresh.refresh(")) otherWaits.add(at + " " + l.trim());
+                    // A simulation that would start a catalog update of its own, under its own short limit
+                    if (l.contains("pkg upgrade -n") && !l.trim().startsWith("*") && !l.contains("-U")) simulations.add(at);
+                }
+            }
+        }
+        check("the four page actions wait at most PAGE_WAIT_SECONDS (" + pageWaits + ")", pageWaits.size() == 4
+                && CatalogRefresh.PAGE_WAIT_SECONDS > 0 && CatalogRefresh.PAGE_WAIT_SECONDS <= 60);
+        check("the only other wait is the report's, as its sender says " + otherWaits, otherWaits.size() == 1
+                && otherWaits.get(0).startsWith("UpdatesReport.java:") && otherWaits.get(0).contains("refresh(waitSeconds)"));
+        check("the automatic report waits the whole limit, a test from the page as a page",
+                Files.readString(Path.of("src/main/java/org/daemoxcp/mail/system/PeriodicReport.java")).contains(
+                        "reportData(automatic ? CatalogRefresh.LIMIT_SECONDS : CatalogRefresh.PAGE_WAIT_SECONDS)"));
+        check("no pkg upgrade -n without -U " + simulations, simulations.isEmpty());
 
         if ("yes".equals(System.getProperty("e2e.vm"))) reportLines();
         else System.out.println("== 5. The report's line for each outcome: NOT TRIED (needs -De2e.vm=yes)");
