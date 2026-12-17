@@ -490,7 +490,9 @@ public final class PeriodicReport {
             return failed(r, automatic, I18n.tr("server.rp.badSenderLower", java.util.Map.of("m", String.valueOf(sender))), true);
 
         JSONObject data;
-        try { data = UpdatesReport.reportData(); }
+        // The automatic send waits for the catalog as long as pkg update may take; a test from the page waits as long
+        // as a page can, and the report then says the catalog was still downloading.
+        try { data = UpdatesReport.reportData(automatic ? CatalogRefresh.LIMIT_SECONDS : CatalogRefresh.PAGE_WAIT_SECONDS); }
         catch (Exception e) {
             return failed(r, automatic, I18n.tr("server.rp.collectFailed", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("PeriodicReport", e))), false);
         }

@@ -76,13 +76,15 @@ public final class PackageMaintenance {
      * derived from the facts cannot lie. It costs a few more seconds and it is worth it.
      */
     public static JSONObject maintenancePlan() {
-        UpdateManager.ok("pkg update -q", 120);
+        CatalogRefresh.refresh(CatalogRefresh.PAGE_WAIT_SECONDS);
         JSONArray steps = new JSONArray();
 
         // Data collected only ONCE: pkg audit and the simulation are slow, and repeating them
         // for every step would turn the plan into a wait of minutes.
         String audit = UpdateManager.sh("pkg audit -F 2>&1", 180);
-        String dry = UpdateManager.sh("pkg upgrade -n 2>&1", 180);
+        // -U: the catalog is CatalogRefresh's, refreshed above or still downloading; without it the simulation would
+        // start a catalog update of its own, under the same 180 seconds, and wait for pkg's lock.
+        String dry = UpdateManager.sh("pkg upgrade -n -U 2>&1", 180);
         String lock = UpdateManager.sh("pkg lock -l 2>/dev/null");
         JSONObject state = PackageOverview.packagesStatus();
         JSONArray packages = state.getJSONArray("packages");
