@@ -1,5 +1,6 @@
 // The Home in Chromium: the Version column of "Mail services" (with MySQL and Redis), the "Other
-// software" table, the "needs a restart" notes, the confirmations before stopping a service and the
+// software" table, the "needs a restart" notes, the red emergency notice at the top of the page with a red button
+// for each program to restart (18/12/2026), the confirmations before stopping a service and the
 // CSRF token sent to /api/service. The server is simulated: the real reads are tested by
 // SoftwareVersionsTest. Here it is checked that the page shows what the server says, only as text.
 // The Italian page is checked against the texts of it.json, never written here.
@@ -31,11 +32,11 @@ const VERSIONS = {
     success: true, readAt: '2026-10-03T14:00:05+02:00', branch: 'quarterly',
     services: {
         postfix: { key: 'postfix', name: 'Postfix', role: 'SMTP server', installed: true, version: '3.10.4', source: '/usr/local/sbin/postconf -h mail_version',
-            pkgName: 'postfix-mysql-3.10.4,1', restart: true,
+            pkgName: 'postfix-mysql-3.10.4,1', restart: true, restartWith: 'postfix',
             restartNote: 'Postfix started on 28/09/2026 08:15, before the package was installed (02/10/2026 09:00): it is running the old version. Restart it to use the installed one.' },
         dovecot: { key: 'dovecot', name: 'Dovecot', role: 'IMAP', installed: true, version: '2.3.21.1', source: '/usr/local/sbin/dovecot --version', pkgName: 'dovecot-mysql-2.3.21.1_8' },
         mysql: { key: 'mysql', name: 'MySQL', role: 'Database', installed: true, version: '8.0.42', source: "SELECT VERSION() on the panel's connection",
-            running: true, pkgName: 'mysql80-server-8.0.43', restart: true, installedVersion: '8.0.43',
+            running: true, pkgName: 'mysql80-server-8.0.43', restart: true, installedVersion: '8.0.43', restartWith: 'mysql-server',
             restartNote: 'The running MySQL is 8.0.42, the installed one 8.0.43: restart MySQL to use the installed one.' },
         rspamd: { key: 'rspamd', name: 'Rspamd', role: 'Antispam', installed: true, version: '<img src=x onerror="window.injectedRan=1">',
             source: 'test', pkgName: 'rspamd-3.12.1' },
@@ -46,7 +47,7 @@ const VERSIONS = {
     },
     other: [
         { key: 'freebsd', name: 'FreeBSD', role: 'Operating system', installed: true, version: '15.0-RELEASE-p3', detail: 'running kernel 15.0-RELEASE-p2',
-            restart: true, restartNote: 'The installed kernel is 15.0-RELEASE-p3, the running one 15.0-RELEASE-p2: the server needs a restart.' },
+            restart: true, restartWhere: '/updates', restartNote: 'The installed kernel is 15.0-RELEASE-p3, the running one 15.0-RELEASE-p2: the server needs a restart.' },
         { key: 'openssl', name: 'OpenSSL', role: 'TLS library of the base system: the official packages use it', installed: true, version: '3.5.1', detail: 'released on 01/07/2025' },
         { key: 'nginx', name: 'nginx', role: 'Web server: webmail, MTA-STS, automatic client configuration', installed: true, version: '1.28.0', pkgName: 'nginx-1.28.0_3,3' },
         { key: 'php', name: 'PHP-FPM', role: 'Runs the webmail', installed: true, version: '8.4.13', pkgName: 'php84-8.4.13' },
@@ -56,6 +57,9 @@ const VERSIONS = {
     ],
 };
 // The last row of "other" is fake (ClamAV does not belong there): it is there to see the warning in red.
+// The same reading with nothing to restart: the emergency notice goes away.
+const NOTHING_TO_RESTART = JSON.parse(JSON.stringify(VERSIONS, (k, v) => (['restart', 'restartWith', 'restartWhere', 'restartNote'].includes(k) ? undefined : v)));
+let versionsNow = VERSIONS;
 
 function json(route, bodyText) { return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bodyText) }); }
 
@@ -80,7 +84,7 @@ async function served(route) {
     requests.push({ method: req.method(), path: p + url.search, body: bodyText });
     if (p === '/api/status') return json(route, { postfix: true, dovecot: true, mysql: true, rspamd: true, redis: false, clamav: true, roundcube: true,
         domains: 2, mailboxes: 5, aliases: 3, mail_hostname: '', server_ip: '' });
-    if (p === '/api/versions') return json(route, VERSIONS);
+    if (p === '/api/versions') return json(route, versionsNow);
     if (p === '/api/service') return json(route, { success: true });
     if (p === '/api/updates') return json(route, { success: true, active: true, reason: 'The panel restarts by itself.' });
     return json(route, { success: true });
@@ -127,10 +131,47 @@ async function served(route) {
         && otherOne[0][2].includes('the server needs a restart'));
     real('what it is for: nginx', otherOne[2][1].startsWith('Web server'));
     real('Pigeonhole not installed', otherOne[4][2] === IT['ver.notInstalled']);
-    real('the warning is red, the restart note yellow', await page.locator('#otherSoftware .text-risk').count() === 1
-        && await page.locator('#otherSoftware .text-caution').count() === 1);
+    real('the warning and the restart note are red (until 18/12/2026 the note was yellow)', await page.locator('#otherSoftware .text-risk').count() === 2
+        && await page.locator('#otherSoftware .text-caution').count() === 0);
+    real('"urgent restart" in a red badge, said in words, with a decorative icon',
+        await page.locator('#otherSoftware .badge.bg-danger').count() === 1
+        && (await page.textContent('#otherSoftware .badge.bg-danger')).trim() === IT['ver.restartNeeded']
+        && await page.locator('#otherSoftware .badge.bg-danger i[aria-hidden="true"]').count() === 1);
     real('every cell has its label for the phone', await page.locator('#otherSoftware td:not([data-label])').count() === 0);
     if (photos) await page.screenshot({ path: path.join(photos, 'home-versions.png'), fullPage: true });
+
+    console.log('\n== The emergency at the top of the page ==');
+    const alertBox = page.locator('#restartAlert');
+    real('the red notice is shown', await alertBox.isVisible() && (await alertBox.getAttribute('class')).includes('alert-danger'));
+    real('first on the page, right under the title', await page.evaluate(() => {
+        const a = document.getElementById('restartAlert'), d = document.getElementById('dnsSetupWarning');
+        return a.previousElementSibling.classList.contains('welcome-banner') && !!(a.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }));
+    real('its title and why it is urgent', (await page.textContent('#restartAlert h2')).trim() === IT['home.restartAlert.title']
+        && (await page.textContent('#restartAlert p')).trim() === IT['home.restartAlert.text']);
+    const items = await page.$$eval('#restartAlertList li', l => l.map(x => x.textContent));
+    real('one line per program to restart, with its note: ' + items.map(x => x.split(':')[0]).join(', '), items.length === 3
+        && items[0].startsWith('Postfix: Postfix started on 28/09/2026') && items[1].startsWith('MySQL: The running MySQL is 8.0.42')
+        && items[2].startsWith('FreeBSD: The installed kernel'));
+    const buttons = await page.$$eval('#restartAlert button.btn-danger', b => b.map(x => x.textContent.trim()));
+    real('a red button for each one the panel restarts: ' + buttons.join(' | '), buttons.length === 2
+        && buttons[0] === IT['ver.restartNow'].replace('{name}', 'Postfix') && buttons[1] === IT['ver.restartNow'].replace('{name}', 'MySQL'));
+    real('the server\'s reboot: a red link to Updates', await page.locator('#restartAlert a.btn-danger[href="/updates"]').count() === 1
+        && (await page.textContent('#restartAlert a.btn-danger')).trim() === IT['ver.restartWhere']);
+    real('the same red button under the version, in the row', await page.locator('#ver-mysql button.btn-danger').count() === 1
+        && await page.locator('#ver-postfix button.btn-danger').count() === 1 && await page.locator('#ver-dovecot button.btn-danger').count() === 0);
+    // Under a finger (pointer: coarse, touch-and-motion.css) every red control is 44 pixels at least; with a mouse the
+    // panel's buttons keep their own size.
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await phone.route('**/*', served);
+    const tap = await phone.newPage();
+    await tap.goto(BASE + '/');
+    await tap.waitForSelector('#restartAlert .btn-danger', { timeout: 10000 }).catch(() => {});
+    const sizes = await tap.$$eval('#restartAlert .btn-danger, #ver-mysql .btn-danger', b => b.map(x => { const r = x.getBoundingClientRect(); return [r.width, r.height]; }));
+    real('under a finger each red control is at least 44 by 44: ' + sizes.map(x => x.map(Math.round).join('x')).join(' '),
+        sizes.length === 4 && sizes.every(([w, h]) => w >= 44 && h >= 44));
+    await phone.close();
+    const count = () => page.evaluate(() => document.querySelectorAll('#restartAlertList li').length);
 
     console.log('\n== Commands: names, confirmations, CSRF ==');
     real('the buttons have a name: Start/Restart/Stop Postfix, Stop the webmail',
@@ -172,11 +213,28 @@ async function served(route) {
         && (await notices()).length === 1);
     const mysql = requests.filter(r => r.path === '/api/service').pop();
     real('and it sends mysql-server', mysql.body.service === 'mysql-server' && mysql.body.action === 'restart');
+    await clearNotices();
+    await page.click('#restartAlert button:has-text("' + IT['ver.restartNow'].replace('{name}', 'MySQL') + '")');
+    const urgentQuestion = await ask(true);
+    await page.waitForTimeout(400);
+    const urgent = requests.filter(r => r.path === '/api/service').pop();
+    real('"Restart MySQL now" in the red notice: the same question first, then mysql-server restart',
+        urgentQuestion.includes(IT['home.confirm.mysql.restart'].split('\n')[0]) && urgent.body.service === 'mysql-server' && urgent.body.action === 'restart'
+        && urgent.body.csrf_token === 'csrf-test');
+    await clearNotices();
+    versionsNow = NOTHING_TO_RESTART;
     const n = requests.filter(r => r.path === '/api/versions?fresh=1').length;
     await page.click('#versionsReread');
     await page.waitForFunction(k => true, n);
     await page.waitForTimeout(300);
     real('"Read the versions again" asks for a fresh read', requests.filter(r => r.path === '/api/versions?fresh=1').length === n + 1);
+    await page.waitForFunction(() => document.getElementById('restartAlert').style.display === 'none', null, { timeout: 5000 }).catch(() => {});
+    real('nothing left to restart: the red notice goes away, no red button left', !await alertBox.isVisible() && await count() === 0
+        && await page.locator('.restart-now').count() === 0);
+    versionsNow = VERSIONS;
+    await page.click('#versionsReread');
+    await page.waitForFunction(() => document.getElementById('restartAlert').style.display !== 'none', null, { timeout: 5000 }).catch(() => {});
+    real('and comes back when a program needs it again', await alertBox.isVisible() && await count() === 3);
 
     console.log('\n== Dark theme and phone ==');
     await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));

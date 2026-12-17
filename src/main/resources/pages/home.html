@@ -5,6 +5,15 @@
                 <p class="mb-0">{{t:home.subtitle}}</p>
             </div>
 
+            <!-- A program still running the code from before its update: its fixes, security ones included, do not apply
+                 until it restarts, so it is said as an emergency, first on the page, with a red button for each program
+                 the panel can restart. Hidden until the versions say so (versions.js, showRestartAlert). -->
+            <div class="alert alert-danger mt-4 restart-alert" id="restartAlert" data-style="display:none;">
+                <h2 class="h5"><i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>{{t:home.restartAlert.title}}</h2>
+                <p class="mb-2">{{t:home.restartAlert.text}}</p>
+                <ul class="list-unstyled mb-0" id="restartAlertList" aria-live="polite"></ul>
+            </div>
+
             <!-- CRITICAL DNS SETUP WARNING -->
             <!-- Starts HIDDEN: it opens only if the check says the A record is not right.
                  Without an inline display:none it would flash red on every load, before
