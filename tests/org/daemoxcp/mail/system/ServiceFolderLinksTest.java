@@ -306,8 +306,11 @@ public class ServiceFolderLinksTest {
                 check("the VM has no forward.conf of its own", !Files.exists(fc, LinkOption.NOFOLLOW_LINKS));
                 Path v = victim(base, "victim-forward", "forward-zone:\n    name: \".\"\n    forward-addr: 192.0.2.1\n");
                 String before = state(v);
-                // The handler also takes local_unbound_forwarders out of rc.conf: put back as found.
-                Shell.Result fw = Shell.run(Duration.ofSeconds(10), "sysrc", "-n", "local_unbound_forwarders");
+                // The handler also writes local_unbound_forwarders in rc.conf, at the end of the file: rc.conf is
+                // put back byte for byte, its lines in their order (sysrc would put the value back, not the place).
+                Path rcConf = Path.of("/etc/rc.conf");
+                byte[] rcBefore = Files.readAllBytes(rcConf);
+                String rcHead = state(rcConf).replaceAll("(?s)^(\\S+ \\S+ \\[[^]]*\\]).*", "$1");
                 // Absent, as on a machine whose forwarder was turned off by an earlier panel: the switch must set it.
                 Shell.run(Duration.ofSeconds(10), "sysrc", "-x", "local_unbound_forwarders");
                 as("unbound", "/bin/ln", "-s", v.toString(), fc.toString());
@@ -331,9 +334,17 @@ public class ServiceFolderLinksTest {
                             now.equals("none"));
                 } finally {
                     sh("chflags -h noschg /var/unbound/forward.conf; chflags noschg '" + v + "'; rm -f /var/unbound/forward.conf /var/unbound/forward.conf.bak.*");
-                    if (fw.success()) Shell.run(Duration.ofSeconds(10), "sysrc", "local_unbound_forwarders=" + fw.outputTrim());
-                    else Shell.run(Duration.ofSeconds(10), "sysrc", "-x", "local_unbound_forwarders");
+                    // A new file next to it, then renamed over it: rc.conf is never half written
+                    Path back = Files.createTempFile(rcConf.getParent(), "rc.conf.test-", "",
+                            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-r--r--")));
+                    Files.write(back, rcBefore);
+                    Files.move(back, rcConf, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 }
+                check("rc.conf back byte for byte, its lines in their order",
+                        java.util.Arrays.equals(Files.readAllBytes(rcConf), rcBefore));
+                String rcHeadAfter = state(rcConf).replaceAll("(?s)^(\\S+ \\S+ \\[[^]]*\\]).*", "$1");
+                check("and with the same owner, mode and flags (" + rcHeadAfter + ")", rcHeadAfter.equals(rcHead));
             });
 
             // A keys' folder of the test's own, rspamd's: until 15/12/2026 the section made the VM's real
