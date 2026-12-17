@@ -137,7 +137,9 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
 
         console.log('== 1. The page and the status ==');
         await page.goto(BASE + '/security');
-        await page.waitForLoadState('networkidle');
+        // The Security page's opening asks fail2ban about every jail from several cards, one Python each: with the
+        // panel just started, as every live test starts, it takes up to 30 s on the VM's four processors.
+        await page.waitForLoadState('networkidle', { timeout: 90000 });
         const status = await get('?action=status');
         check('fail2ban installed and running', status.success === true && status.installed === true && status.running === true);
         const jails = (f2b('status').split('\n').find(l => /Jail list:/.test(l)) || '').replace(/.*Jail list:/, '').split(',').map(s => s.trim()).filter(Boolean);
@@ -338,7 +340,9 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         await page.fill('#consoleCode', code(remote('cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null')));
         await Promise.all([page.waitForURL(u => !u.pathname.endsWith('/index'), { timeout: 30000 }), page.click('#btnConsole')]);
         await page.goto(BASE + '/security');
-        await page.waitForLoadState('networkidle');
+        // The Security page's opening asks fail2ban about every jail from several cards, one Python each: with the
+        // panel just started, as every live test starts, it takes up to 30 s on the VM's four processors.
+        await page.waitForLoadState('networkidle', { timeout: 90000 });
         const said = (what, answer, want) => check(what + ': "' + answer.message + '"', answer.message === want && !want.startsWith('?'));
         r = await post('/api/fail2ban', { action: 'ban', jail: jail, ip: BANNED_IT });
         said('a ban', r, tr('it', 'server.f2bm.banned', { ip: BANNED_IT, j: jail }));

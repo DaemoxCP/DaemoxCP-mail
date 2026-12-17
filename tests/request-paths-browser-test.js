@@ -83,7 +83,9 @@ function raw(path, session) {
         await page.fill('#consoleCode', code(remote('cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null')));
         await Promise.all([page.waitForURL(u => !u.pathname.endsWith('/index'), { timeout: 30000 }), page.click('#btnConsole')]);
         await page.goto(BASE + '/security');
-        await page.waitForLoadState('networkidle');
+        // The Security page's opening asks fail2ban about every jail from several cards, one Python each: with the
+        // panel just started, as every live test starts, it takes up to 30 s on the VM's four processors.
+        await page.waitForLoadState('networkidle', { timeout: 90000 });
         const cookie = { cookie: (await context.cookies(BASE)).map(c => c.name + '=' + c.value).join('; '),
             agent: await page.evaluate(() => navigator.userAgent) };
 
