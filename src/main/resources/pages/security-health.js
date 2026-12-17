@@ -413,7 +413,8 @@
         // First populates the selector with all the active jails, then loads the config
         populateJailSelect(() => loadJailConfig());
         loadFail2banHealth();
-        loadJailLiveState();
+        // With the jail selector's request, which has just started: one live state for both
+        loadJailLiveState(true);
         paliasLoad();
         loadClamavHealth();
         loadUnboundHealth();
