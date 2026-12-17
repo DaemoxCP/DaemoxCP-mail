@@ -229,10 +229,10 @@ public class Fail2banManager {
     }
 
     /**
-     * The status of a jail; with the ban command, also its actions and the command each one bans with (two more
-     * fail2ban-client or more), which only the status card shows.
+     * The status of a jail; full, also its actions, the command each one bans with and its log (three more
+     * fail2ban-client or more), which only the status card shows. Without, one fail2ban-client: the banned list.
      */
-    public JailStatus getJailStatus(String jailName, boolean withBanCommand) {
+    public JailStatus getJailStatus(String jailName, boolean full) {
         JailStatus jail = new JailStatus();
         jail.name = jailName;
 
@@ -252,7 +252,7 @@ public class Fail2banManager {
             jail.exists = true;
             jail.enabled = true;
 
-            if (withBanCommand) readBanCommand(jail, jailName);
+            if (full) readBanCommand(jail, jailName);
 
             // Parse currently banned
             Pattern currentPattern = Pattern.compile("Currently banned:\\s*(\\d+)");
@@ -294,7 +294,7 @@ public class Fail2banManager {
 
             // The watched log: the same function the filter check uses, so the
             // two cannot contradict each other as happened with roundcube-auth.
-            java.util.List<String> lp = logPathOf(jailName);
+            java.util.List<String> lp = full ? logPathOf(jailName) : java.util.List.of();
             if (!lp.isEmpty()) jail.logFile = String.join(", ", lp);
 
         } catch (Exception e) {
