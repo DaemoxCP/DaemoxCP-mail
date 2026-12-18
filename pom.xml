@@ -25,6 +25,36 @@
         <maven.build.timestamp.format>yyyy-MM-dd'T'HH:mm:ss'Z'</maven.build.timestamp.format>
     </properties>
 
+    <!-- 18/12/2026: the WebAuthn library (com.yubico, webauthn-server-parent 2.5.0) asks for these by ranges,
+         cbor [4.5.1,5) and httpclient5 [5.0.0,6), and Maven puts a pre-release before the release it leads to, so the
+         jar got cbor 5.0.0-alpha2, httpclient5 5.7-beta1 and httpcore5 5.5-beta4. A release ships only stable
+         versions, the same ones from the same sources: the newest stable ones inside those ranges, pinned here
+         (ThirdPartyNoticesTest checks that the jar holds no alpha, beta or rc). -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.upokecenter</groupId>
+                <artifactId>cbor</artifactId>
+                <version>4.5.6</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.client5</groupId>
+                <artifactId>httpclient5</artifactId>
+                <version>5.6.6</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.core5</groupId>
+                <artifactId>httpcore5</artifactId>
+                <version>5.4.4</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.core5</groupId>
+                <artifactId>httpcore5-h2</artifactId>
+                <version>5.4.4</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
         <dependency>
             <groupId>com.mysql</groupId>
@@ -84,6 +114,22 @@
                 <directory>src/main/build-info</directory>
                 <filtering>true</filtering>
             </resource>
+            <!-- The licences go with every copy (18/12/2026): the panel's own (AGPL-3.0) as META-INF/LICENSE, the
+                 list of the third-party software, the trademark notices, and every third-party licence text and NOTICE
+                 under META-INF/licenses (THIRD-PARTY-NOTICES.md; ThirdPartyNoticesTest checks the jar). -->
+            <resource>
+                <directory>${project.basedir}</directory>
+                <targetPath>META-INF</targetPath>
+                <includes>
+                    <include>LICENSE</include>
+                    <include>THIRD-PARTY-NOTICES.md</include>
+                    <include>TRADEMARKS.md</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>licenses</directory>
+                <targetPath>META-INF/licenses</targetPath>
+            </resource>
         </resources>
         <plugins>
             <plugin>
@@ -117,6 +163,56 @@
                                  The file is loaded only by CookieSpecSupport and HttpsSupport, that is, the HTTP
                                  clients. -->
                             <filters>
+                                <!-- The libraries' own LICENSE, NOTICE and COPYING files: each would overwrite the
+                                     other's at the same path in the one jar (and the root LICENSE was MySQL
+                                     Connector/J's). Their texts are kept, each under META-INF/licenses/java/<library>;
+                                     META-INF/LICENSE is the panel's own. -->
+                                <filter>
+                                    <artifact>com.*:*</artifact>
+                                    <excludes>
+                                        <exclude>LICENSE</exclude>
+                                        <exclude>COPYING</exclude>
+                                        <exclude>META-INF/LICENSE</exclude>
+                                        <exclude>META-INF/LICENSE.txt</exclude>
+                                        <exclude>META-INF/NOTICE</exclude>
+                                        <exclude>META-INF/NOTICE.txt</exclude>
+                                        <exclude>META-INF/*-LICENSE</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>net.*:*</artifact>
+                                    <excludes>
+                                        <exclude>LICENSE</exclude>
+                                        <exclude>META-INF/LICENSE*</exclude>
+                                        <exclude>META-INF/NOTICE*</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>org.apache.*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/LICENSE*</exclude>
+                                        <exclude>META-INF/NOTICE*</exclude>
+                                        <exclude>META-INF/DEPENDENCIES</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>org.checkerframework:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/LICENSE*</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>org.slf4j:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/LICENSE*</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>org.xerial:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/maven/org.xerial/sqlite-jdbc/LICENSE*</exclude>
+                                    </excludes>
+                                </filter>
                                 <filter>
                                     <artifact>org.apache.httpcomponents.client5:httpclient5</artifact>
                                     <excludes>
