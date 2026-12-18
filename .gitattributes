@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# The licence texts stay byte for byte as their authors ship them (some with CRLF line ends): the jar carries them
+# as they are (ThirdPartyNoticesTest)
+licenses/** -text

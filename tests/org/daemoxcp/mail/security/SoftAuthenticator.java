@@ -57,14 +57,16 @@ public final class SoftAuthenticator {
         return out;
     }
 
+    // CBORObject.FromObject(byte[]): the CBOR library is the stable 4.5 the WebAuthn library asks for (pom.xml, 18/12/2026);
+    // FromByteArray came with the 5.0 pre-releases the version range had pulled in
     byte[] thingsKey() {
         ECPublicKey pub = (ECPublicKey) keys.getPublic();
         CBORObject m = CBORObject.NewMap();
         m.Add(1, 2);      // kty: EC2
         m.Add(3, -7);     // alg: ES256
         m.Add(-1, 1);     // crv: P-256
-        m.Add(-2, CBORObject.FromByteArray(fixed32(pub.getW().getAffineX())));
-        m.Add(-3, CBORObject.FromByteArray(fixed32(pub.getW().getAffineY())));
+        m.Add(-2, CBORObject.FromObject(fixed32(pub.getW().getAffineX())));
+        m.Add(-3, CBORObject.FromObject(fixed32(pub.getW().getAffineY())));
         return m.EncodeToBytes();
     }
 
@@ -92,7 +94,7 @@ public final class SoftAuthenticator {
         CBORObject ao = CBORObject.NewMap();
         ao.Add("fmt", "none");
         ao.Add("attStmt", CBORObject.NewMap());
-        ao.Add("authData", CBORObject.FromByteArray(authData(rpId, flags, counter, acd.toByteArray())));
+        ao.Add("authData", CBORObject.FromObject(authData(rpId, flags, counter, acd.toByteArray())));
         return ao.EncodeToBytes();
     }
 

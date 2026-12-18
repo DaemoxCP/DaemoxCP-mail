@@ -7,13 +7,15 @@
   </picture>
 </h1>
 
-**Un server di posta completo e nativo, con il suo pannello di controllo — per FreeBSD.**
+**Un server di posta completo e nativo, con il suo pannello di controllo — per il sistema operativo [FreeBSD](https://www.freebsd.org)®.**
 
-Postfix · Dovecot · Rspamd · ClamAV · Redis · MySQL · Roundcube · nginx · fail2ban · pf
+Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx · fail2ban · pf
+
+<sub>FreeBSD is a registered trademark of The FreeBSD Foundation. Gli altri nomi appartengono ai loro titolari: [TRADEMARKS.md](TRADEMARKS.md).</sub>
 
 `solo FreeBSD 15.1+` · `amd64 o arm64, provato solo su arm64` · `Java 25` · `AGPL-3.0` · `niente Docker, niente strato Linux` · `accesso senza password`
 
-<a href="https://buymeacoffee.com/pietrogdamico"><img alt="Offrimi un caffè" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black" /></a>
+<a href="https://buymeacoffee.com/pietrogdamico"><img alt="Offrimi un caffè" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00" /></a>
 <a href="https://www.paypal.com/paypalme/pietrogdamico28"><img alt="Dona con PayPal" src="https://img.shields.io/badge/PayPal-donate-00457C?logo=paypal&logoColor=white" /></a>
 
 [English](README.md) · **Italiano**
@@ -1042,7 +1044,16 @@ DaemoxCP Mail è software libero, distribuito con la **GNU Affero General Public
 la fai usare ad altri attraverso la rete, devi dare loro il suo codice sorgente con la stessa licenza, insieme a
 questa nota di copyright.
 
-FreeBSD è un marchio registrato della FreeBSD Foundation; DaemoxCP non è affiliato alla FreeBSD Foundation né approvato da essa. Il 😈 è
+Le note che i titolari dei marchi chiedono, parola per parola:
+
+FreeBSD is a registered trademark of The FreeBSD Foundation. Redis is a registered trademark of Redis Ltd. Any rights therein are reserved
+to Redis Ltd. Cloudflare, the Cloudflare logo, and Cloudflare Workers are trademarks and/or registered trademarks of
+Cloudflare, Inc. in the United States and other jurisdictions. Linux® is the registered trademark of Linus Torvalds
+in the U.S. and other countries.
+
+Le note di tutti gli altri titolari sono in [TRADEMARKS.md](TRADEMARKS.md): DaemoxCP non è affiliato a nessuno
+di loro, né sponsorizzato o approvato da loro, e non mostra nessuno dei loro loghi. Le librerie che il pannello
+contiene mantengono le loro licenze, elencate con i loro testi in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Il 😈 è
 una semplice emoji, un omaggio al BSD Daemon: il disegno ufficiale del BSD Daemon è © Marshall Kirk McKusick e qui
 non è incluso. Tutti gli altri programmi che DaemoxCP Mail installa appartengono ai loro autori, con la loro
 licenza.

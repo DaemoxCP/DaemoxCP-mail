@@ -5,3 +5,6 @@
  */
 .footer-links a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.5rem; }
 .footer-links a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+/* The trademark notices the owners ask for (FreeBSD, Cloudflare, Redis: TRADEMARKS.md), on every page: small but in
+   the footer's own colour, never faded, and wrapped within the line's width on a narrow screen. */
+.footer-notice { font-size: 0.8rem; max-width: 60rem; margin-left: auto; margin-right: auto; }

@@ -2934,24 +2934,38 @@ its own); after the panel's start, the server's own list and pf.conf. Parts 4 an
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AddressCheckTest   (VM, as root)
 
 **ProjectLinksTest** — the project's and its author's links (the panel's repository, the DaemoxCP organisation, the
-author's website, "Buy me a coffee") on every page, the sign-in page included since 18/12/2026: one part
-(`footer-links.html`, with its style `footer-links.css`) used by the footer of the pages after the sign-in and by the
-sign-in page's own footer; exactly those four, https, each in a new tab with `rel="noopener noreferrer"` (the panel's
-address stays private), the new tab said to a screen reader, the icon decorative, inside a named navigation landmark;
-their texts in every language file; no other file writes one of the links. The line after the copyright sign names
-its holder first, in every language: until 18/12/2026 it read "© 2026 FreeBSD 15 · ...", as if the copyright were
-FreeBSD's. Reads the sources; anywhere.
+author's website, "Buy me a coffee", and since 18/12/2026 the FreeBSD website and the trademark notices) on every page,
+the sign-in page included: one part (`footer-links.html`, with its style `footer-links.css`) used by the footer of the
+pages after the sign-in and by the sign-in page's own footer; exactly those six, https, each in a new tab with
+`rel="noopener noreferrer"` (the panel's address stays private), the new tab said to a screen reader, the icon
+decorative, inside a named navigation landmark; their texts in every language file; no other file writes one of the
+links. The line after the copyright sign names its holder first, in every language: until 18/12/2026 it read
+"© 2026 FreeBSD 15 · ...", as if the copyright were FreeBSD's; now "for the FreeBSD® 15 operating system", the form
+the FreeBSD Foundation's trademark terms ask for. The notices the trademark owners ask for (FreeBSD, Cloudflare,
+Redis, and that DaemoxCP is not affiliated with any of them) word for word, in English, under the links on every page.
+Reads the sources; anywhere.
 
-**FontAwesomeCopyTest** — the panel's copy of Font Awesome Free 7.3.1 (src/main/resources/fa), the same as the web
-panel's since 18/12/2026, guarded: all.min.css keeps Font Awesome's own header (the attribution its licence asks for)
-and has no rule for U+E861, the brand icon of an AI product taken out on 21/11/2026; each of the five files is the one
-checked by its SHA-256 (the CSS and fa-brands-400.woff2 without that icon, the other fonts stock; a new copy of Font
-Awesome goes through the same removal and writes its hashes here); every Font Awesome class the panel names (186
-today) has its rule in the copy, so a page asking for the removed icon, or for an icon misspelled, is found; nothing
-asks for U+E861 by its code. Planted: the stock CSS, the stock brands font, a page asking for the removed icon, a
-misspelled icon, each caught.
+**FontAwesomeCopyTest** — the panel's copy of Font Awesome Free 7.3.1 (src/main/resources/fa), guarded: the fonts are
+the stock ones byte for byte (SIL OFL 1.1: a changed font could not keep the Reserved Font Name "Font Awesome"), with
+Font Awesome's LICENSE.txt beside them; all.min.css keeps Font Awesome's own header (the attribution its licence asks
+for) and has no rule for U+E861, the brand icon of an AI product, so no class draws it; each of the six files is the
+one checked by its SHA-256; every Font Awesome class the panel names has its rule in the copy, so a misspelled icon is
+found; nothing asks for U+E861 by its code. The only brand icon in the pages is GitHub's, on the link to the panel's
+own repository: no other company's logo (FreeBSD, Apple, Microsoft, Android, Java) without its owner's permission.
+Planted: the stock CSS, a changed font, a page asking for the removed icon, a misspelled icon, a brand icon, each
+caught.
 
-**font-awesome-copy-browser-test.js** — the same font in Chromium: U+E861 comes out exactly as a code without an icon
-(U+E862), while GitHub (U+F09B) is drawn by the font. With the stock font it fails (U+E861 64 px wide, not 48).
+**font-awesome-copy-browser-test.js** — the same copy in Chromium: the style sheet's rules read one by one, no class
+gives U+E861, GitHub's class gives U+F09B and the brands font draws it (unlike a code without an icon). With the stock
+style sheet it fails.
 
+**ThirdPartyNoticesTest** — THIRD-PARTY-NOTICES.md against what the jar really holds (18/12/2026): every library
+inside, with the version the jar has, and no row for one it lacks; no alpha, beta, release candidate or snapshot (the
+WebAuthn library's version ranges had brought in cbor 5.0.0-alpha2 and httpclient5 5.7-beta1; pom.xml pins the stable
+ones); every class outside the panel belongs to a listed library, so a new dependency cannot come in without its
+notice; every licence text linked is in licenses/, the jar carries licenses/ byte for byte under META-INF/licenses,
+META-INF/LICENSE is the panel's AGPL-3.0, and no library's LICENSE, NOTICE or COPYING lies elsewhere in the jar; the
+pages' files (Bootstrap, Chart.js, Font Awesome) listed, their headers intact. Reads the sources and the jar; anywhere.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.ThirdPartyNoticesTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.ProjectLinksTest

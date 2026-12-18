@@ -35,8 +35,20 @@ public class ProjectLinksTest {
     }
 
     static final List<String> URLS = List.of("https://github.com/DaemoxCP/DaemoxCP-mail", "https://github.com/DaemoxCP",
-            "https://www.pietrogdamico.com", "https://buymeacoffee.com/pietrogdamico");
-    static final List<String> KEYS = List.of("footer.links", "footer.repo", "footer.org", "footer.author", "footer.coffee", "footer.newTab");
+            "https://www.pietrogdamico.com", "https://buymeacoffee.com/pietrogdamico", "https://www.freebsd.org",
+            "https://github.com/DaemoxCP/DaemoxCP-mail/blob/main/TRADEMARKS.md");
+    static final List<String> KEYS = List.of("footer.links", "footer.repo", "footer.org", "footer.author", "footer.coffee", "footer.newTab",
+            "footer.freebsd", "footer.trademarks");
+    /**
+     * The sentences the owners ask for on the pages that name them (TRADEMARKS.md, read on their own pages 18/12/2026):
+     * the FreeBSD Foundation's with the first use of its mark, Cloudflare's at the bottom of the first page that names
+     * it, Redis's on each page that names it. Word for word, in English in every language.
+     */
+    static final List<String> NOTICES = List.of(
+            "FreeBSD is a registered trademark of The FreeBSD Foundation.",
+            "Cloudflare, the Cloudflare logo, and Cloudflare Workers are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions.",
+            "Redis is a registered trademark of Redis Ltd. Any rights therein are reserved to Redis Ltd.",
+            "DaemoxCP is not affiliated with, sponsored or endorsed by any of them.");
 
     public static void main(String[] args) throws Exception {
         Path pages = Path.of("src/main/resources/pages");
@@ -52,7 +64,7 @@ public class ProjectLinksTest {
             found.add(href.find() ? href.group(1) : "?");
             allSafe &= tag.contains("target=\"_blank\"") && tag.contains("rel=\"noopener noreferrer\"");
         }
-        check("the four links, in this order: " + found, found.equals(URLS));
+        check("the six links, in this order: " + found, found.equals(URLS));
         check("each in a new tab, without telling where the click came from (noopener noreferrer)", allSafe);
         Matcher item = Pattern.compile("<a [^>]*>(.*?)</a>").matcher(footer);
         boolean told = true, iconsQuiet = true;
@@ -63,7 +75,7 @@ public class ProjectLinksTest {
             Matcher icon = Pattern.compile("<i [^>]*>").matcher(item.group(1));
             while (icon.find()) iconsQuiet &= icon.group().contains("aria-hidden=\"true\"");
         }
-        check("a screen reader hears that each opens a new tab (" + items + " links)", items == 4 && told);
+        check("a screen reader hears that each opens a new tab (" + items + " links)", items == 6 && told);
         check("the icons are decorative (aria-hidden)", iconsQuiet);
         check("inside a navigation landmark with its name", footer.contains("<nav class=\"footer-links\" aria-label=\"{{t:footer.links}}\">"));
 
@@ -84,6 +96,17 @@ public class ProjectLinksTest {
         boolean holder = true;
         for (JSONObject t : List.of(en, it)) holder &= t.optString("footer.text").startsWith("Pietro Giuseppe D'Amico");
         check("after the copyright sign, its holder first, in both languages", holder);
+        // The FreeBSD Foundation: its mark as an adjective before the generic noun, with the ® at its first use.
+        check("the copyright line says \"the FreeBSD® 15 operating system\" (English) and \"il sistema operativo FreeBSD® 15\"",
+                en.optString("footer.text").endsWith(", for the FreeBSD® 15 operating system")
+                        && it.optString("footer.text").endsWith(", per il sistema operativo FreeBSD® 15"));
+        check("the link to the FreeBSD site says the FreeBSD® operating system", en.optString("footer.freebsd").equals("The FreeBSD® operating system")
+                && it.optString("footer.freebsd").equals("Il sistema operativo FreeBSD®"));
+        boolean notices = true;
+        for (JSONObject t : List.of(en, it)) for (String n : NOTICES) notices &= t.optString("footer.notice").contains(n);
+        check("the owners' notices word for word, in English, in both languages", notices);
+        check("  right after the links, on every page that has them, marked as English", footer.contains(
+                "</nav>\n            <p class=\"footer-notice mb-2\" lang=\"en\">{{t:footer.notice}}</p>"));
 
         System.out.println("== 3. The pages ==");
         List<String> without = new ArrayList<>();
