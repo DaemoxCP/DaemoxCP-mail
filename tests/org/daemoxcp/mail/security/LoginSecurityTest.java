@@ -125,7 +125,7 @@ public class LoginSecurityTest {
         try (PreparedStatement p = db().prepareStatement(
                 "INSERT INTO admin_passkeys (admin_id, credential_id, public_key_cose, name) VALUES (1, ?, ?, 'Old phone')")) {
             p.setBytes(1, oldKey.credentialId);
-            p.setBytes(2, oldKey.thingsKey());
+            p.setBytes(2, oldKey.coseKey());
             p.executeUpdate();
         }
         db.schema.createSchema();
