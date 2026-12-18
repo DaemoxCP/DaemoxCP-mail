@@ -1,5 +1,6 @@
 package org.daemoxcp.mail;
 
+import java.nio.file.FileVisitOption;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -166,7 +167,7 @@ public class ThirdPartyNoticesTest {
             while (named.find()) for (String f : named.group(2).split(", ")) if (!Files.isRegularFile(Path.of(named.group(1), f))) missing.add(named.group(1) + "/" + f);
             check(links + " licence texts linked, every one in the repository" + (missing.isEmpty() ? "" : ": not " + missing), links > 30 && missing.isEmpty());
             List<String> repoTexts = new ArrayList<>();
-            try (Stream<Path> s = Files.walk(Path.of("licenses"))) {
+            try (Stream<Path> s = Files.walk(Path.of("licenses"), FileVisitOption.FOLLOW_LINKS)) {   // licenses/ may be a link (the kit's bench)
                 s.filter(Files::isRegularFile).forEach(p -> repoTexts.add(p.toString().replace('\\', '/')));
             }
             repoTexts.sort(null);
