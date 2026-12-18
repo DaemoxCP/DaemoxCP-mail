@@ -117,8 +117,8 @@
                 + escHtml(t(c.title)) + ' <span class="small fw-normal">(' + escHtml(word) + ')</span></div>'
                 + '<div class="small">' + escHtml(v[1] || '') + '</div></div>';
             const b = v[2];
-            if (b && b.href) h += '<a class="btn btn-sm btn-primary" href="' + escHtml(b.href) + '">' + escHtml(b.label) + '</a>';
-            else if (b) h += '<button type="button" class="btn btn-sm btn-primary" data-on-click="' + escHtml(b.action) + '">' + escHtml(b.label) + '</button>';
+            if (b && b.href) h += '<a class="btn btn-sm btn-primary" href="' + escHtml(b.href) + '"><i class="fas fa-arrow-right me-1" aria-hidden="true"></i>' + escHtml(b.label) + '</a>';
+            else if (b) h += '<button type="button" class="btn btn-sm btn-primary" data-on-click="' + escHtml(b.action) + '"><i class="fas fa-arrow-right me-1" aria-hidden="true"></i>' + escHtml(b.label) + '</button>';
             li.innerHTML = h;
             return li;
         }

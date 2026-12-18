@@ -12,10 +12,10 @@
                                     <label class="form-label small mb-1" for="cfgMaxRetry">{{t:jc.maxRetry}}</label>
                                     <input type="number" class="form-control form-control-sm" id="cfgMaxRetry" min="1" max="100" value="5" aria-describedby="cfgMaxRetryHelp">
                                     <div class="mt-1 d-flex gap-1 flex-wrap">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',2)">2 <span class="text-success" aria-hidden="true">★</span><span class="visually-hidden">{{t:jc.recommendedValue}}</span></button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',3)">3</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',5)">5</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',10)">10</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',2)"><i class="fas fa-rotate-right me-1" aria-hidden="true"></i>2 <i class="fas fa-star text-success ms-1" aria-hidden="true"></i><span class="visually-hidden">{{t:jc.recommendedValue}}</span></button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',3)"><i class="fas fa-rotate-right me-1" aria-hidden="true"></i>3</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',5)"><i class="fas fa-rotate-right me-1" aria-hidden="true"></i>5</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgMaxRetry',10)"><i class="fas fa-rotate-right me-1" aria-hidden="true"></i>10</button>
                                     </div>
                                     <div class="form-text small mt-1" id="cfgMaxRetryHelp">{{t:jc.maxRetryHint.html}}</div>
                                 </div>
@@ -23,13 +23,13 @@
                                     <label class="form-label small mb-1" for="cfgFindTime">{{t:jc.findTime}}</label>
                                     <input type="number" class="form-control form-control-sm" id="cfgFindTime" min="30" max="86400" value="600" aria-describedby="cfgFindTimeHelp">
                                     <div class="mt-1 d-flex gap-1 flex-wrap">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',300)">5 min</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',1200)">20 min</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',1800)">30 min</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',3600)">1 h <span class="text-success" aria-hidden="true">★</span><span class="visually-hidden">{{t:jc.recommendedValue}}</span></button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',10800)">3 h</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',21600)">6 h</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',86400)">24 h</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',300)"><i class="fas fa-clock me-1" aria-hidden="true"></i>5 min</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',1200)"><i class="fas fa-clock me-1" aria-hidden="true"></i>20 min</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',1800)"><i class="fas fa-clock me-1" aria-hidden="true"></i>30 min</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',3600)"><i class="fas fa-clock me-1" aria-hidden="true"></i>1 h <i class="fas fa-star text-success ms-1" aria-hidden="true"></i><span class="visually-hidden">{{t:jc.recommendedValue}}</span></button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',10800)"><i class="fas fa-clock me-1" aria-hidden="true"></i>3 h</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',21600)"><i class="fas fa-clock me-1" aria-hidden="true"></i>6 h</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgFindTime',86400)"><i class="fas fa-clock me-1" aria-hidden="true"></i>24 h</button>
                                     </div>
                                     <div class="form-text small mt-1" id="cfgFindTimeHelp">{{t:jc.findTimeHint.html}}</div>
                                 </div>
@@ -37,13 +37,13 @@
                                     <label class="form-label small mb-1" for="cfgBanTime">{{t:jc.banTime}}</label>
                                     <input type="number" class="form-control form-control-sm" id="cfgBanTime" min="60" max="31536000" value="3600" aria-describedby="cfgBanTimeHelp">
                                     <div class="mt-1 d-flex gap-1 flex-wrap">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',600)">10 min</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',3600)">1 h</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',21600)">6 h</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',86400)">24 h <span class="text-success" aria-hidden="true">★</span><span class="visually-hidden">{{t:jc.recommendedValue}}</span></button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',604800)">{{t:jc.week}}</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',2592000)">{{t:jc.days30}}</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',-1)">{{t:jc.permanent}}</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',600)"><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i>10 min</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',3600)"><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i>1 h</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',21600)"><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i>6 h</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',86400)"><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i>24 h <i class="fas fa-star text-success ms-1" aria-hidden="true"></i><span class="visually-hidden">{{t:jc.recommendedValue}}</span></button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',604800)"><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i>{{t:jc.week}}</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',2592000)"><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i>{{t:jc.days30}}</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-style="font-size:.7rem" data-on-click="setCfg('cfgBanTime',-1)"><i class="fas fa-infinity me-1" aria-hidden="true"></i>{{t:jc.permanent}}</button>
                                     </div>
                                     <div class="form-text small mt-1" id="cfgBanTimeHelp">{{t:jc.banTimeHint.html}}</div>
                                 </div>
@@ -52,13 +52,13 @@
                                 <i class="fas fa-shield-alt me-1" aria-hidden="true"></i>
                                 {{t:jc.presetTitle.html}}
                                 <button type="button" class="btn btn-success btn-sm py-0 px-2 ms-2" data-style="font-size:.75rem" data-on-click="setCfg('cfgMaxRetry',2);setCfg('cfgFindTime',3600);setCfg('cfgBanTime',86400)">
-                                    <i class="fas fa-magic me-1" aria-hidden="true"></i>{{t:jc.aggressive}}
+                                    <i class="fas fa-wand-magic-sparkles me-1" aria-hidden="true"></i>{{t:jc.aggressive}}
                                 </button>
                                 <button type="button" class="btn btn-outline-success btn-sm py-0 px-2 ms-1" data-style="font-size:.75rem" data-on-click="setCfg('cfgMaxRetry',3);setCfg('cfgFindTime',1800);setCfg('cfgBanTime',21600)">
-                                    {{t:jc.balanced}}
+                                    <i class="fas fa-scale-balanced me-1" aria-hidden="true"></i>{{t:jc.balanced}}
                                 </button>
                                 <button type="button" class="btn btn-outline-success btn-sm py-0 px-2 ms-1" data-style="font-size:.75rem" data-on-click="setCfg('cfgMaxRetry',5);setCfg('cfgFindTime',600);setCfg('cfgBanTime',3600)">
-                                    {{t:jc.permissive}}
+                                    <i class="fas fa-feather me-1" aria-hidden="true"></i>{{t:jc.permissive}}
                                 </button>
                                 <div class="text-muted mt-1" data-style="font-size:.75rem">{{t:jc.presetHint}}</div>
                             </div>

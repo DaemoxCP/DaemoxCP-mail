@@ -75,7 +75,7 @@
                         box.innerHTML = (s.job.status === 'completed'
                                 ? '<i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + escHtml(t('ams.done', { s: s.job.elapsedSeconds }))
                                 : '<i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>' + escHtml(t('ams.stopped', { error: s.job.errorMessage })))
-                            + ' <button class="btn btn-sm btn-outline-primary ms-2" data-on-click="amsPlan()">'
+                            + ' <button class="btn btn-sm btn-outline-primary ms-2" data-on-click="amsPlan()"><i class="fas fa-rotate-right me-1" aria-hidden="true"></i>'
                             + escHtml(t('ams.refresh')) + '</button>';
                     }
                     return;

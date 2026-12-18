@@ -234,7 +234,7 @@
                     }
 
                     const reqClass = r.required ? 'required' : 'optional';
-                    const badge = r.required ? '<span class="badge bg-danger">' + escHtml(t('dns.required')) + '</span>' : '<span class="badge bg-secondary">' + escHtml(t('dns.optionalBadge')) + '</span>';
+                    const badge = r.required ? '<span class="badge bg-danger">' + escHtml(t('dns.required')) + '</span>' : '<span class="badge bg-secondary"><i class="fas fa-circle-minus me-1" aria-hidden="true"></i>' + escHtml(t('dns.optionalBadge')) + '</span>';
                     // Unique ID based on name+type for matching with the check
                     const recordKey = (r.name + '|' + r.type).replace(/[^a-zA-Z0-9_|.\-]/g, '_');
                     html += '<div class="dns-record ' + reqClass + '" data-record-key="' + recordKey + '" data-record-name="' + escHtml(r.name) + '" data-record-type="' + escHtml(r.type) + '" data-check-type="' + escHtml(r.checkType || '') + '" data-record-zone="' + escHtml(r.dnsZone || '') + '">';

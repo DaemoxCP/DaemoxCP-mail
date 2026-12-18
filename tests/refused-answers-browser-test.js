@@ -110,7 +110,7 @@ async function serve(route) {
         await page.evaluate(() => { const s = document.getElementById('domainSelect'); s.add(new Option('example.test', 'example.test'));
             s.value = 'example.test'; });
         one('refused: one red notice', await answer('/api/dns verify', { success: false, error: 'DNS refused A' }, 'verifyDns'),
-            '✗ DNS refused A');
+            'DNS refused A');
         check('  the results stay hidden', await hidden('verificationResults'));
         none('accepted: no notice', await answer('/api/dns verify', { success: true, domain: 'example.test', all_passed: true,
             score: 100, checks: [{ type: 'MX', name: 'example.test', passed: true, message: 'MX found' }] }, 'verifyDns'));
@@ -124,7 +124,7 @@ async function serve(route) {
             ['/api/unbound_health', 'runUbFixAll', 'ubFixAllReport', 'Unbound'],
             ['/api/clamav_health', 'runCavFixAll', 'cavFixAllReport', 'ClamAV']]) {
             one(name + ' refused: one red notice', await answer(api + ' fix_all', { success: false, error: name + ' refused B' }, fn),
-                '✗ ' + name + ' refused B');
+                name + ' refused B');
             check('  the report stays hidden', await hidden(report));
             none(name + ' with a step failed: no notice', await answer(api + ' fix_all', { success: false, steps: steps }, fn));
             check('  the report shown, with the step', !await hidden(report)
@@ -138,7 +138,7 @@ async function serve(route) {
         await page.fill('#newHostnameInput', 'mail.example.test');
         await page.evaluate(() => { for (const k of ['1', '2', '3']) document.getElementById('hostnameStep' + k).style.display = k === '1' ? 'block' : 'none'; });
         one('the mail hostname refused: one red notice in its window', await answer('/api/hostname change',
-            { success: false, error: 'Hostname refused C' }, 'executeHostnameChange'), '✗ Hostname refused C', 'changeHostnameModal');
+            { success: false, error: 'Hostname refused C' }, 'executeHostnameChange'), 'Hostname refused C', 'changeHostnameModal');
         check('  the form back (step 1 only)', await onlyStep('hostname', '1'));
         await page.evaluate(() => document.querySelectorAll('.panel-dialog-notices .alert').forEach(n => n.remove()));
         none('with steps: no notice', await answer('/api/hostname change', { success: false, steps: steps }, 'executeHostnameChange'));
@@ -151,13 +151,13 @@ async function serve(route) {
         await rcForm();
         await page.fill('#newRcDomainInput', 'webmail.example.test');
         one('the webmail\'s name refused: one red notice in its window', await answer('/api/roundcube-domain change',
-            { success: false, error: 'Webmail refused D' }, 'executeRcDomainChange'), '✗ Webmail refused D', 'changeRcDomainModal');
+            { success: false, error: 'Webmail refused D' }, 'executeRcDomainChange'), 'Webmail refused D', 'changeRcDomainModal');
         check('  the form back (step 1 only)', await onlyStep('rcDomain', '1'));
         await rcForm();
         await page.fill('#rcSslCertInput', '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----');
         await page.fill('#rcSslKeyInput', '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----');
         one('the webmail\'s certificate refused: one red notice in its window', await answer('/api/roundcube-domain update_ssl',
-            { success: false, error: 'Certificate refused E' }, 'executeRcSslChange'), '✗ Certificate refused E', 'changeRcDomainModal');
+            { success: false, error: 'Certificate refused E' }, 'executeRcSslChange'), 'Certificate refused E', 'changeRcDomainModal');
         check('  the form back (step 1 only), the certificate still in its field', await onlyStep('rcDomain', '1')
             && (await page.inputValue('#rcSslCertInput')).includes('BEGIN CERTIFICATE'));
         none('the certificate with steps: no notice', await answer('/api/roundcube-domain update_ssl', { success: false, steps: steps },

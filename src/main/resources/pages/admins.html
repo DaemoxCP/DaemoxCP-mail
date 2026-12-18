@@ -97,8 +97,8 @@
                     </form>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
-                    <button type="button" class="btn btn-primary" data-on-click="createAdmin()">{{t:adm.create}}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-primary" data-on-click="createAdmin()"><i class="fas fa-user-plus me-1" aria-hidden="true"></i>{{t:adm.create}}</button>
                 </div>
             </div>
         </div>
@@ -134,8 +134,8 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
-                    <button type="button" class="btn btn-primary" data-on-click="updateAdmin()">{{t:common.save}}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-primary" data-on-click="updateAdmin()"><i class="fas fa-floppy-disk me-1" aria-hidden="true"></i>{{t:common.save}}</button>
                 </div>
             </div>
         </div>
@@ -176,7 +176,7 @@
                         <tr>
                             <td data-label="${escHtml(t('adm.username'))}" class="text-long">
                                 <i class="fas fa-user me-1" aria-hidden="true"></i>${escHtml(admin.username)}
-                                ${admin.is_current ? '<span class="badge bg-info ms-1">' + escHtml(t('adm.you')) + '</span>' : ''}
+                                ${admin.is_current ? '<span class="badge bg-info ms-1"><i class="fas fa-user me-1" aria-hidden="true"></i>' + escHtml(t('adm.you')) + '</span>' : ''}
                             </td>
                             <td data-label="${escHtml(t('adm.role'))}"><span class="badge role-badge ${escHtml(admin.role)}">${escHtml(admRoleLabel(admin.role))}</span></td>
                             <td data-label="${escHtml(t('adm.email'))}" class="text-long"><small>${admin.email ? escHtml(admin.email) : '<span class="text-warning">' + escHtml(t('acc.noEmail')) + '</span>'}</small></td>

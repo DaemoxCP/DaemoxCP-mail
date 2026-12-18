@@ -126,8 +126,8 @@
                     <div id="limitErr" class="text-danger small" role="alert"></div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
-                    <button type="button" class="btn btn-primary" data-on-click="saveLimit()">{{t:common.save}}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-primary" data-on-click="saveLimit()"><i class="fas fa-floppy-disk me-1" aria-hidden="true"></i>{{t:common.save}}</button>
                 </div>
             </div>
         </div>
@@ -231,7 +231,7 @@
                 const b = document.createElement('button');
                 b.type = 'button';
                 b.className = 'btn btn-sm btn-outline-danger ms-1';
-                b.textContent = own ? t('rl.editOf', { mailbox: u }) : t('rl.giveLimit', { mailbox: u });
+                panelIconText(b, own ? 'fa-pen' : 'fa-plus', own ? t('rl.editOf', { mailbox: u }) : t('rl.giveLimit', { mailbox: u }));
                 b.addEventListener('click', () => own ? openLimitModal(own) : openLimitModal(null, u));
                 li.append(b);
                 list.append(li);

@@ -417,20 +417,20 @@ final class ClamavHandlers {
             //   2 = error
             if (exit == 1 && out.contains("FOUND") && (out.contains("EICAR") || out.contains("Eicar"))) {
                 r.put("success", true);
-                r.put("message", "✅ " + I18n.tr("server.clam.eicarOk"));
+                r.put("message", I18n.tr("server.clam.eicarOk"));
                 r.put("scan_output", out.trim());
                 r.put("detected", true);
             } else if (exit == 2) {
                 r.put("success", false);
-                r.put("message", "❌ " + I18n.tr("server.clam.eicarError"));
+                r.put("message", I18n.tr("server.clam.eicarError"));
                 r.put("scan_output", out.trim());
             } else if (exit == 0) {
                 r.put("success", false);
-                r.put("message", "⚠️ " + I18n.tr("server.clam.eicarMissed"));
+                r.put("message", I18n.tr("server.clam.eicarMissed"));
                 r.put("scan_output", out.trim());
             } else {
                 r.put("success", false);
-                r.put("message", "❓ " + I18n.tr("server.clam.eicarUnexpected", Map.of("exit", exit)));
+                r.put("message", I18n.tr("server.clam.eicarUnexpected", Map.of("exit", exit)));
                 r.put("scan_output", out.trim());
             }
         } catch (Exception e) {

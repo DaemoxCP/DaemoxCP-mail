@@ -84,7 +84,7 @@
                 { title: t('osu.s3.title'), text: t('osu.s3.text') },
                 { title: t('osu.s4.title'), text: t('osu.s4.text') },
             ];
-            let h = '<h3 class="h6 mb-3">' + escHtml(t('osu.moveTitle', { target: target })) + '</h3>';
+            let h = '<h3 class="h6 mb-3"><i class="fas fa-circle-up me-1" aria-hidden="true"></i>' + escHtml(t('osu.moveTitle', { target: target })) + '</h3>';
             steps.forEach((s, i) => {
                 const n = i + 1, state = n < now ? 'done' : (n === now ? 'now' : 'later');
                 const icon = { done: 'fa-circle-check text-success', now: 'fa-circle-right text-primary', later: 'fa-circle text-muted' }[state];
@@ -113,7 +113,7 @@
                     + '<button type="button" class="btn btn-outline-secondary" data-on-click="osRelCopy()"><i class="fas fa-copy me-1" aria-hidden="true"></i>' + escHtml(t('osu.s2.copy')) + '</button>'
                     + '<button type="button" class="btn btn-primary" data-on-click="osRelFetched()"><i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('osu.s2.done')) + '</button>'
                     + '<span class="small align-self-center" id="os-cmd-copied" role="status"></span>'
-                    + '</div><p class="small mt-3 mb-0"><button type="button" class="btn btn-link btn-sm p-0" data-on-click="osRelCancel()">' + escHtml(t('osu.cancel')) + '</button></p>';
+                    + '</div><p class="small mt-3 mb-0"><button type="button" class="btn btn-link btn-sm p-0" data-on-click="osRelCancel()"><i class="fas fa-xmark me-1" aria-hidden="true"></i>' + escHtml(t('osu.cancel')) + '</button></p>';
             }
             if (n === 3) {
                 if (os.restartNeeded)
@@ -219,7 +219,7 @@
                    // without the alarm color.
                    + '<td><span class="badge ' + (j.settled ? 'upd-badge-info' : (badge[j.status] || 'upd-badge-info')) + '">' + escHtml(outcome[j.status] || j.status) + '</span>'
                    + (j.settled ? '<div class="small text-muted mt-1">' + escHtml(t('jr.settled')) + '</div>' : '') + '</td>'
-                   + '<td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary" data-name="' + escHtml(j.name) + '" data-on-click="jrShow(this.dataset.name)">'
+                   + '<td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary" data-name="' + escHtml(j.name) + '" data-on-click="jrShow(this.dataset.name)"><i class="fas fa-eye me-1" aria-hidden="true"></i>'
                    + escHtml(t('jr.view')) + '</button></td></tr>';
             });
             box.innerHTML = h + '</tbody></table></div><p class="small text-muted mb-0">' + escHtml(t('jr.where', { dir: r.dir })) + '</p>';

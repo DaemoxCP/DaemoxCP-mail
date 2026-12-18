@@ -332,20 +332,20 @@
                     let headerClass, badge;
                     if (report.listed_count > 0) {
                         headerClass = 'bg-danger text-white';
-                        badge = '<span class="badge bg-light text-danger ms-2">⚠ ' + escHtml(tn('dns.blListedN', report.listed_count)) + '</span>';
+                        badge = '<span class="badge bg-light text-danger ms-2"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>' + escHtml(tn('dns.blListedN', report.listed_count)) + '</span>';
                     } else if (report.error_count > report.clean_count / 2) {
                         headerClass = 'bg-warning text-dark';
                         badge = '<span class="badge bg-secondary ms-2">' + escHtml(tn('dns.blErrors', report.error_count)) + '</span>';
                     } else {
                         headerClass = 'bg-success text-white';
-                        let txt = '✓ ' + tn('dns.blClean', report.clean_count);
+                        let txt = tn('dns.blClean', report.clean_count);
                         if (report.web_only_count) txt += ' + ' + tn('dns.blWeb', report.web_only_count);
-                        badge = '<span class="badge bg-light text-success ms-2">' + escHtml(txt) + '</span>';
+                        badge = '<span class="badge bg-light text-success ms-2"><i class="fas fa-circle-check me-1" aria-hidden="true"></i>' + escHtml(txt) + '</span>';
                     }
 
                     html += '<div class="card mb-3">';
                     html += '<div class="card-header ' + headerClass + ' d-flex justify-content-between align-items-center">';
-                    html += '<h3 class="card-heading"><strong>' + escHtml(labelType) + ':</strong> <code class="ms-1" data-style="background:rgba(255,255,255,0.2);padding:2px 6px;border-radius:3px;color:inherit">' + escHtml(report.target) + '</code>' + badge + '</h3>';
+                    html += '<h3 class="card-heading"><i class="fas fa-key me-1" aria-hidden="true"></i><strong>' + escHtml(labelType) + ':</strong> <code class="ms-1" data-style="background:rgba(255,255,255,0.2);padding:2px 6px;border-radius:3px;color:inherit">' + escHtml(report.target) + '</code>' + badge + '</h3>';
                     html += '<small class="opacity-75">' + escHtml(report.elapsed_ms) + ' ms</small>';
                     html += '</div>';
                     html += '<div class="card-body p-2"><div class="table-responsive"><table class="table table-sm mb-0"><caption class="visually-hidden">' + escHtml(t('dns.tableBlacklists')) + '</caption>';
@@ -424,7 +424,7 @@
                 container.classList.remove('d-none');
 
                 let html = '<div class="d-flex justify-content-between align-items-center mb-3">';
-                html += '<h3 class="h5">' + escHtml(t('dns.domainIs', { domain: data.domain })) + '</h3>';
+                html += '<h3 class="h5"><i class="fas fa-globe me-1" aria-hidden="true"></i>' + escHtml(t('dns.domainIs', { domain: data.domain })) + '</h3>';
                 html += '<span class="score-badge badge ' + (data.all_passed ? 'bg-success' : 'bg-warning') + '">' + escHtml(data.score) + '%</span>';
                 html += '</div>';
 

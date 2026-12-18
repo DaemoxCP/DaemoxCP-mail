@@ -101,35 +101,35 @@ async function serve(route) {
 
         console.log('== 1. The automatic sync ==');
         one('refused: one red notice, the server\'s error', await answer('set_auto_sync', { success: false, error: 'Auto-sync refused A' },
-            'fwSaveAutoSync'), 'danger', '✗ Auto-sync refused A');
+            'fwSaveAutoSync'), 'danger', 'Auto-sync refused A');
         one('accepted: one green notice', await answer('set_auto_sync', { success: true, message: 'Auto-sync saved B' },
-            'fwSaveAutoSync'), 'success', '✓ Auto-sync saved B');
+            'fwSaveAutoSync'), 'success', 'Auto-sync saved B');
 
         console.log('\n== 2. An address to the whitelist ==');
         await page.fill('#fwWlInput', '192.0.2.7');
         one('refused: one red notice, in the server\'s words', await answer('add_cidr_wl', { success: false, message: 'Address refused C' },
-            'fwAddCidr', 'wl'), 'danger', '✗ Address refused C');
+            'fwAddCidr', 'wl'), 'danger', 'Address refused C');
         check('the address still in its field', await page.inputValue('#fwWlInput') === '192.0.2.7');
         let n = await answer('add_cidr_wl', { success: true }, 'fwAddCidr', 'wl');
         check('accepted: no notice, the field empty (' + n.length + ' notices)', n.length === 0 && await page.inputValue('#fwWlInput') === '');
 
         console.log('\n== 3. The sync of every country ==');
         one('refused: one red notice with the error', await answer('sync_geo_all', { success: false, error: 'Sync refused D' },
-            'fwSyncAll'), 'danger', '✗ Sync refused D');
+            'fwSyncAll'), 'danger', 'Sync refused D');
         one('accepted: one green notice with each country', await answer('sync_geo_all', { success: true, message: 'Synced E',
-            results: [{ country: 'it', success: true, message: '12 ranges' }] }, 'fwSyncAll'), 'success', '✓ Synced E', 'it: 12 ranges');
+            results: [{ country: 'it', success: true, message: '12 ranges' }] }, 'fwSyncAll'), 'success', 'Synced E', 'it: 12 ranges');
 
         console.log('\n== 4. The apply ==');
         one('refused: one red notice with the error', await answer('apply', { success: false, error: 'Apply refused F' },
-            'fwApply'), 'danger', '✗ Apply refused F');
+            'fwApply'), 'danger', 'Apply refused F');
         one('accepted: one green notice with the backup', await answer('apply', { success: true, message: 'Applied G',
-            backup_path: '/etc/pf.conf.bak.1' }, 'fwApply'), 'success', '✓ Applied G', '/etc/pf.conf.bak.1');
+            backup_path: '/etc/pf.conf.bak.1' }, 'fwApply'), 'success', 'Applied G', '/etc/pf.conf.bak.1');
 
         console.log('\n== 5. A mode, a preset group ==');
         one('a mode refused: one red notice', await answer('set_mode', { success: false, error: 'Mode refused H' },
-            'fwSetMode', 'GEO_WHITELIST'), 'danger', '✗ Mode refused H');
+            'fwSetMode', 'GEO_WHITELIST'), 'danger', 'Mode refused H');
         one('a preset group refused: one red notice', await answer('apply_preset_group', { success: false, error: 'Group refused I' },
-            'fwPost', { action: 'apply_preset_group', group: 'no-such-group' }), 'danger', '✗ Group refused I');
+            'fwPost', { action: 'apply_preset_group', group: 'no-such-group' }), 'danger', 'Group refused I');
     } catch (e) {
         check('the test went to the end (' + e.message.split('\n')[0] + ')', false);
     } finally {

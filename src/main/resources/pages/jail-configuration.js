@@ -43,7 +43,7 @@
                 { value: 'postfix-sasl', label: t('jc.fSafe'), badge: t('jc.bNoScanner'), catches: t('jc.pfSaslCatches'), misses: t('jc.pfSaslMisses') },
                 { value: 'postfix[mode=more]', label: t('jc.fMedium'), badge: '', catches: t('jc.pfMoreCatches'), misses: t('jc.pfMoreMisses') },
                 { value: 'postfix[mode=aggressive]', label: t('jc.fAggressive'), badge: t('jc.bAntiBot'), catches: t('jc.pfAggCatches'), misses: t('jc.pfAggMisses') },
-                { value: 'postfix[mode=ddos]', label: 'DDoS', badge: t('jc.bVolume'), catches: t('jc.pfDdosCatches'), misses: t('jc.pfDdosMisses') }
+                { value: 'postfix[mode=ddos]', label: 'DDoS', badge: t('jc.bVolume'), badgeIcon: 'fa-bolt', catches: t('jc.pfDdosCatches'), misses: t('jc.pfDdosMisses') }
             ],
             dovecot: [
                 { value: 'dovecot', label: t('jc.fSafe'), badge: t('jc.bNoScanner'), catches: t('jc.dvCatches'), misses: t('jc.dvMisses') },
@@ -108,7 +108,7 @@
             container.innerHTML = presets.map(p => {
                 const isActive = (p.value === activeValue);
                 const badgeHtml = p.badge
-                    ? '<span class="badge bg-success ms-2" data-style="font-size:.65rem">' + escHtml(p.badge) + '</span>'
+                    ? '<span class="badge bg-success ms-2" data-style="font-size:.65rem"><i class="fas ' + (p.badgeIcon || 'fa-star') + ' me-1" aria-hidden="true"></i>' + escHtml(p.badge) + '</span>'
                     : '';
                 const inUseBadge = isActive
                     ? '<span class="badge bg-primary ms-2" data-style="font-size:.65rem"><i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('jc.inUse')) + '</span>'

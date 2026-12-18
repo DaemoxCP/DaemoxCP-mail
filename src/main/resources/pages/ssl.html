@@ -38,7 +38,7 @@
                                     <tr><th scope="col" data-style="width:120px">{{t:ssl.days}}</th><th scope="col">{{t:ssl.whenToUse}}</th><th scope="col">{{t:dns.colNotes}}</th></tr>
                                 </thead>
                                 <tbody>
-                                    <tr class="table-success"><td><strong>30</strong> ✅</td><td><strong>{{t:ssl.defaultRecommended}}</strong></td><td>{{t:ssl.recommendedBy}}</td></tr>
+                                    <tr class="table-success"><td><strong>30</strong> <i class="fas fa-circle-check text-success ms-1" aria-hidden="true"></i></td><td><strong>{{t:ssl.defaultRecommended}}</strong></td><td>{{t:ssl.recommendedBy}}</td></tr>
                                     <tr><td>14–29</td><td>{{t:ssl.aggressive}}</td><td>{{t:ssl.aggressiveNote}}</td></tr>
                                     <tr class="table-danger"><td>&lt; 14</td><td>{{t:ssl.risky}}</td><td>{{t:ssl.riskyNote}}</td></tr>
                                     <tr><td>31–60</td><td>{{t:ssl.conservative}}</td><td>{{t:ssl.conservativeNote}}</td></tr>
@@ -259,7 +259,7 @@
 
                     <!-- Step 1: Hostname display -->
                     <div id="dns01Step1">
-                        <h3 class="h5"><span class="step-number">1</span>{{t:ssl.step1}}</h3>
+                        <h3 class="h5"><span class="step-number">1</span><i class="fas fa-server me-1" aria-hidden="true"></i>{{t:ssl.step1}}</h3>
                         <div class="mb-3">
                             <div class="form-control bg-light">
                                 <strong>{{MAIL_HOSTNAME}}</strong>
@@ -293,7 +293,7 @@
 
                     <!-- Step 2: Add DNS record -->
                     <div id="dns01Step2" class="d-none">
-                        <h3 class="h5"><span class="step-number">2</span>{{t:ssl.recordsToAdd}}</h3>
+                        <h3 class="h5"><span class="step-number">2</span><i class="fas fa-list me-1" aria-hidden="true"></i>{{t:ssl.recordsToAdd}}</h3>
                         <div id="dnsRecords"></div>
                         <div class="alert alert-warning">
                             <i class="fas fa-clock me-2" aria-hidden="true"></i>
@@ -303,7 +303,7 @@
 
                     <!-- Step 3: Verify and generate -->
                     <div id="dns01Step3" class="d-none">
-                        <h3 class="h5"><span class="step-number">3</span>{{t:ssl.step3}}</h3>
+                        <h3 class="h5"><span class="step-number">3</span><i class="fas fa-certificate me-1" aria-hidden="true"></i>{{t:ssl.step3}}</h3>
                         <p>{{t:ssl.step3Hint}}</p>
                         <button class="btn btn-success" data-on-click="verifyDnsAndGenerate()">
                             <i class="fas fa-check-circle me-1" aria-hidden="true"></i>{{t:ssl.verifyGenerate}}

@@ -46,7 +46,7 @@
             categories.forEach(cat => {
                 if (!cat.entries || cat.entries.length === 0) return;
                 html += '<div class="card mb-3">';
-                html += '<div class="card-header bg-dark text-white"><h2 class="card-heading"><strong>' + escHtml(cat.name) + '</strong> <span class="badge bg-secondary ms-2">' + cat.entries.length + '</span></h2></div>';
+                html += '<div class="card-header bg-dark text-white"><h2 class="card-heading"><i class="fas fa-folder-open me-1" aria-hidden="true"></i><strong>' + escHtml(cat.name) + '</strong> <span class="badge bg-secondary ms-2">' + cat.entries.length + '</span></h2></div>';
                 html += '<div class="card-body">';
                 cat.entries.forEach(entry => {
                     totalEntries++;

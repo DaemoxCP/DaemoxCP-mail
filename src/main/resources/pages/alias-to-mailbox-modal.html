@@ -2,7 +2,7 @@
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h2 class="modal-title h5 text-long" id="aMailboxTitle">{{t:ac.title}}</h2>
+                    <h2 class="modal-title h5 text-long" id="aMailboxTitle"><i class="fas fa-inbox me-1" aria-hidden="true"></i>{{t:ac.title}}</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
                 </div>
                 <div class="modal-body">
@@ -48,7 +48,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:common.cancel}}</button>
                     <button type="button" class="btn btn-mail" id="acVia" data-on-click="transformToMailbox()" disabled><i class="fas fa-inbox me-1" aria-hidden="true"></i>{{t:ac.title}}</button>
                 </div>
             </div>

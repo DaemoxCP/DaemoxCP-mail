@@ -19,7 +19,7 @@
     <div class="modal fade" id="addAliasModal" tabindex="-1" aria-labelledby="addAliasTitle">
         <div class="modal-dialog">
             <div class="modal-content">
-                <div class="modal-header"><h2 class="modal-title h5" id="addAliasTitle">{{t:al.add}}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button></div>
+                <div class="modal-header"><h2 class="modal-title h5" id="addAliasTitle"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:al.add}}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button></div>
                 <div class="modal-body">
                     <form id="addAliasForm" data-on-submit="addAlias(); return false;">
                         <label class="form-label" for="alLocal">{{t:al.source}}</label>
@@ -46,8 +46,8 @@
                     </form>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
-                    <button type="button" class="btn btn-mail" data-on-click="addAlias()">{{t:al.create}}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-mail" data-on-click="addAlias()"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:al.create}}</button>
                 </div>
             </div>
         </div>
@@ -57,7 +57,7 @@
     <div class="modal fade" id="editAliasModal" tabindex="-1" aria-labelledby="editAliasTitle">
         <div class="modal-dialog">
             <div class="modal-content">
-                <div class="modal-header"><h2 class="modal-title h5" id="editAliasTitle">{{t:al.edit}}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button></div>
+                <div class="modal-header"><h2 class="modal-title h5" id="editAliasTitle"><i class="fas fa-pen me-1" aria-hidden="true"></i>{{t:al.edit}}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button></div>
                 <div class="modal-body">
                     <form id="editAliasForm" data-on-submit="saveAlias(); return false;">
                         <input type="hidden" id="edAliasId">
@@ -71,8 +71,8 @@
                     </form>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
-                    <button type="button" class="btn btn-mail" data-on-click="saveAlias()">{{t:common.save}}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:common.cancel}}</button>
+                    <button type="button" class="btn btn-mail" data-on-click="saveAlias()"><i class="fas fa-floppy-disk me-1" aria-hidden="true"></i>{{t:common.save}}</button>
                 </div>
             </div>
         </div>
@@ -122,12 +122,12 @@
                         + '</td><td class="text-long">' + escHtml(a.destination)
                         + (a.active ? '' : ' <span class="badge bg-secondary ms-1">' + escHtml(t('mbx.inactive')) + '</span>') + '</td>'
                         + '<td class="text-nowrap">'
-                        + '<button type="button" class="btn btn-sm btn-outline-primary me-1" data-on-click="openEditAlias(' + id + ')" aria-label="' + escHtml(t('al.editOf')) + ' ' + whoText + '">' + escHtml(t('common.edit')) + '</button>'
+                        + '<button type="button" class="btn btn-sm btn-outline-primary me-1" data-on-click="openEditAlias(' + id + ')" aria-label="' + escHtml(t('al.editOf')) + ' ' + whoText + '"><i class="fas fa-pen me-1" aria-hidden="true"></i>' + escHtml(t('common.edit')) + '</button>'
                         + (a.source.startsWith('@') ? '' : '<button type="button" class="btn btn-sm btn-outline-success me-1" data-on-click="openToMailbox(' + id + ')"'
-                            + ' title="' + escHtml(t('al.toMailboxHint')) + '" aria-label="' + escHtml(t('al.toMailboxOf', { source: a.source })) + '">' + escHtml(t('al.toMailboxShort')) + '</button>')
+                            + ' title="' + escHtml(t('al.toMailboxHint')) + '" aria-label="' + escHtml(t('al.toMailboxOf', { source: a.source })) + '"><i class="fas fa-inbox me-1" aria-hidden="true"></i>' + escHtml(t('al.toMailboxShort')) + '</button>')
                         + '<button type="button" class="btn btn-sm btn-outline-secondary me-1" data-on-click="toggleAlias(' + id + ', ' + (a.active ? 'false' : 'true') + ')"'
-                        + ' aria-label="' + escHtml(a.active ? t('al.disableOf') : t('al.enableOf')) + ' ' + whoText + '">' + escHtml(a.active ? t('al.disable') : t('al.enable')) + '</button>'
-                        + '<button type="button" class="btn btn-sm btn-danger" data-on-click="deleteAlias(' + id + ')" aria-label="' + escHtml(t('al.deleteOf')) + ' ' + whoText + '">' + escHtml(t('common.delete')) + '</button>'
+                        + ' aria-label="' + escHtml(a.active ? t('al.disableOf') : t('al.enableOf')) + ' ' + whoText + '"><i class="fas ' + (a.active ? 'fa-pause' : 'fa-play') + ' me-1" aria-hidden="true"></i>' + escHtml(a.active ? t('al.disable') : t('al.enable')) + '</button>'
+                        + '<button type="button" class="btn btn-sm btn-danger" data-on-click="deleteAlias(' + id + ')" aria-label="' + escHtml(t('al.deleteOf')) + ' ' + whoText + '"><i class="fas fa-trash me-1" aria-hidden="true"></i>' + escHtml(t('common.delete')) + '</button>'
                         + '</td></tr>';
                 }).join('');
             });

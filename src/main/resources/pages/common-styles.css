@@ -243,4 +243,4 @@ body:has(.modal.show) .panel-notices { z-index: 1040; }
 /* Scheduled restart: the page in read-only mode (panel-reboot.js). The strip and the notice say so too. */
 body.panel-restart-locked #main .btn:not(.btn-close):not([data-bs-toggle]):not([data-bs-dismiss]) { opacity: .55; cursor: not-allowed; }
 body.panel-restart-locked #panelRebootBanner .btn { opacity: 1; cursor: pointer; }
-{{part:readable-colors-css}}{{part:touch-and-motion-css}}{{part:footer-links-css}}
+{{part:readable-colors-css}}{{part:touch-and-motion-css}}{{part:footer-links-css}}{{part:state-icons-css}}

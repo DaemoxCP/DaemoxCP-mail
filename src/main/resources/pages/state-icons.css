@@ -1,0 +1,32 @@
+/*
+ * Icons that say what a notice or a badge is, as well as its colour (r9: the colour is never the only carrier). Every
+ * page has it: the signed-in pages (common-styles.css), the sign-in and the first-run page. Each icon is decorative:
+ * its alternative text is empty, the words say what it is (icons-browser-test.js). The first content is for a browser
+ * that does not know the alternative text.
+ *
+ * Every notice (.alert), the ones a script writes too, at the start of its first line. A notice that brings its own
+ * icon (not the one of a button or link inside it) keeps only that one.
+ */
+.alert::before { float: left; margin-right: .5rem; font: var(--fa-font-solid); line-height: inherit; }
+.alert-danger::before { content: "\f06a"; content: "\f06a" / ""; }
+.alert-warning::before { content: "\f071"; content: "\f071" / ""; }
+.alert-success::before { content: "\f058"; content: "\f058" / ""; }
+.alert-info::before, .alert-primary::before, .alert-secondary::before, .alert-light::before, .alert-dark::before { content: "\f05a"; content: "\f05a" / ""; }
+.alert:has(i[class*="fa-"]:not(button i, a i))::before { content: none; }
+/*
+ * A badge coloured for good, bad or watch out (green, red, yellow), the ones a script colours later too (a service that
+ * runs, then stops). A badge with its own icon keeps only that one; a grey or blue badge (a number, a version, a name)
+ * gets none from its colour. Every role has its own: crown, shield, gear, eye.
+ */
+.badge:is(.bg-success, .text-bg-success, .bg-danger, .text-bg-danger, .bg-warning, .text-bg-warning)::before { font: var(--fa-font-solid); margin-right: .3em; }
+.badge:is(.bg-success, .text-bg-success)::before { content: "\f058"; content: "\f058" / ""; }
+.badge:is(.bg-danger, .text-bg-danger)::before { content: "\f06a"; content: "\f06a" / ""; }
+.badge:is(.bg-warning, .text-bg-warning)::before { content: "\f071"; content: "\f071" / ""; }
+.badge:has(i[class*="fa-"])::before { content: none; }
+.role-badge::before { font: var(--fa-font-solid); margin-right: .3em; }
+.role-badge.superadmin::before { content: "\f521"; content: "\f521" / ""; }
+.role-badge.admin::before { content: "\f505"; content: "\f505" / ""; }
+.role-badge.operator::before { content: "\f4fe"; content: "\f4fe" / ""; }
+.role-badge.viewer::before { content: "\f06e"; content: "\f06e" / ""; }
+/* The language switch: the icon names the group (its buttons' words are the languages' codes, IT and EN). */
+.lang-switch { display: inline-flex; align-items: center; gap: .4rem; }

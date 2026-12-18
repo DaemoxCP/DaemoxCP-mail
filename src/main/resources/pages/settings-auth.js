@@ -44,7 +44,7 @@
             if (badge) {
                 const b = document.createElement('span');
                 b.className = 'badge bg-info ms-2';
-                b.textContent = badge;
+                panelIconText(b, 'fa-location-dot', badge);
                 info.append(b);
             }
             const small = document.createElement('small');

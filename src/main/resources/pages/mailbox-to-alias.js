@@ -38,7 +38,7 @@
                 }
                 aaInfo.address = d.address;
                 aaInfo.fingerprint = d.fingerprint;
-                document.getElementById('aAliasTitle').textContent = t('aa.titleFor', { address: d.address });
+                panelIconText(document.getElementById('aAliasTitle'), 'fa-at', t('aa.titleFor', { address: d.address }));
                 document.getElementById('aaAddress').textContent = d.address;
                 document.getElementById('aaAddressConfirm').textContent = d.address;
                 const p = d.losses;

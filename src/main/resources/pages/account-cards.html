@@ -12,14 +12,14 @@
                             <div class="input-group mb-2">
                                 <input type="email" class="form-control" id="accEmailNew" maxlength="254" autocomplete="email"
                                        inputmode="email" autocapitalize="off" spellcheck="false">
-                                <button class="btn btn-outline-primary" type="button" id="accEmailSend" data-on-click="accEmailRequest()">{{t:login.sendCode}}</button>
+                                <button class="btn btn-outline-primary" type="button" id="accEmailSend" data-on-click="accEmailRequest()"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>{{t:login.sendCode}}</button>
                             </div>
                             <div id="accEmailCodeBox" class="d-none">
                                 <label class="form-label" for="accEmailCode">{{t:acc.emailCode}}</label>
                                 <div class="input-group">
                                     <input type="text" class="form-control" id="accEmailCode" maxlength="6" inputmode="numeric"
                                            autocomplete="one-time-code" placeholder="000000">
-                                    <button class="btn btn-primary" type="button" data-on-click="accEmailConfirm()">{{t:acc.confirm}}</button>
+                                    <button class="btn btn-primary" type="button" data-on-click="accEmailConfirm()"><i class="fas fa-check me-1" aria-hidden="true"></i>{{t:acc.confirm}}</button>
                                 </div>
                             </div>
                             <div id="accEmailMsg" class="small mt-2" role="status" aria-live="polite"></div>

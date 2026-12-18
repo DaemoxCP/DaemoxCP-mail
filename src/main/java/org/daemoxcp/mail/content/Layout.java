@@ -124,7 +124,7 @@ public final class Layout {
      * two choices they are the fastest and take little space. With three or more a menu (a native select,
      * accessible with the keyboard and by screen readers, narrow even at 375 px), with each language written in
      * the language itself. The name of the language (title and options) is always in its own language, with
-     * lang= so that the screen reader pronounces it right.
+     * lang= so that the screen reader pronounces it right. Either comes after the icon that names it (state-icons.css).
      */
     public static String languageSwitch(String lang, java.util.List<String> languages) {
         if (languages.size() <= 2) {
@@ -136,15 +136,17 @@ public final class Layout {
                        .append(current).append("\" title=\"").append(text(I18n.nativeName(l))).append("\">")
                        .append(l.toUpperCase(java.util.Locale.ROOT)).append("</button>");
             }
-            return "<div class=\"btn-group btn-group-sm\" role=\"group\" aria-label=\"{{t:layout.language}}\">" + buttons + "</div>";
+            return "<div class=\"lang-switch\"><i class=\"fas fa-language\" aria-hidden=\"true\"></i>"
+                    + "<div class=\"btn-group btn-group-sm\" role=\"group\" aria-label=\"{{t:layout.language}}\">" + buttons + "</div></div>";
         }
         StringBuilder options = new StringBuilder();
         for (String l : languages) {
             options.append("<option value=\"").append(l).append("\" lang=\"").append(l).append("\"")
                    .append(l.equals(lang) ? " selected" : "").append(">").append(text(I18n.nativeName(l))).append("</option>");
         }
-        return "<label class=\"visually-hidden\" for=\"languageSelect\">{{t:layout.language}}</label>"
-                + "<select id=\"languageSelect\" class=\"form-select form-select-sm w-auto\" data-set-lang-select>" + options + "</select>";
+        return "<div class=\"lang-switch\"><i class=\"fas fa-language\" aria-hidden=\"true\"></i>"
+                + "<label class=\"visually-hidden\" for=\"languageSelect\">{{t:layout.language}}</label>"
+                + "<select id=\"languageSelect\" class=\"form-select form-select-sm w-auto\" data-set-lang-select>" + options + "</select></div>";
     }
 
     /**
@@ -288,20 +290,20 @@ document.querySelectorAll('[data-set-lang-select]').forEach(function (select) {
                     <p class="small text-muted mb-2" id="panelConfirmConsoleHint">{{t:confirm.consoleHint}} <code id="panelConfirmConsoleCommand"></code></p>
                     <div class="input-group">
                         <input type="text" class="form-control" id="panelConfirmConsoleCode" maxlength="9" minlength="8" inputmode="numeric" autocomplete="off" placeholder="0000 0000" required aria-describedby="panelConfirmConsoleHint">
-                        <button type="button" class="btn btn-primary" data-confirm="console-verify">{{t:login.verify}}</button>
+                        <button type="button" class="btn btn-primary" data-confirm="console-verify"><i class="fas fa-check me-1" aria-hidden="true"></i>{{t:login.verify}}</button>
                     </div>
                 </div>
                 <div class="mt-3" data-confirm="code" hidden>
                     <label class="form-label" for="panelConfirmCode">{{t:login.codeLabel}}</label>
                     <div class="input-group">
                         <input type="text" class="form-control" id="panelConfirmCode" maxlength="6" minlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code" required aria-describedby="panelConfirmMsg">
-                        <button type="button" class="btn btn-primary" data-confirm="verify">{{t:login.verify}}</button>
+                        <button type="button" class="btn btn-primary" data-confirm="verify"><i class="fas fa-check me-1" aria-hidden="true"></i>{{t:login.verify}}</button>
                     </div>
                 </div>
                 <div id="panelConfirmMsg" class="small mt-2" role="status" aria-live="polite"></div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:common.cancel}}</button>
             </div>
         </div>
     </div>
@@ -380,7 +382,7 @@ document.querySelectorAll('[data-set-lang-select]').forEach(function (select) {
                 </fieldset>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{t:common.close}}</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:common.close}}</button>
                 <button type="button" class="btn btn-danger" id="panelRebootGo" data-on-click="panelRebootGo()"><i class="fas fa-rotate-right me-1" aria-hidden="true"></i>{{t:rb.go}}</button>
             </div>
         </div>
@@ -395,7 +397,7 @@ document.querySelectorAll('[data-set-lang-select]').forEach(function (select) {
             </div>
             <div class="modal-body" id="panelAskBody"></div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{t:common.cancel}}</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:common.cancel}}</button>
                 <button type="button" class="btn btn-primary" id="panelAskGo" data-on-click="panelAskYes()"></button>
             </div>
         </div>

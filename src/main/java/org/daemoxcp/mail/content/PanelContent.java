@@ -172,13 +172,18 @@ public class PanelContent {
      */
     private static final String FOOTER_LINKS = resource("pages/footer-links.html");
     private static final String FOOTER_LINKS_CSS = resource("pages/footer-links.css");
+    /**
+     * The icon of a notice's kind, of a green, red or yellow badge, of a role and of the language switch (18/12/2026):
+     * the same rules in the signed-in pages, the sign-in and the first-run page.
+     */
+    private static final String STATE_ICONS_CSS = resource("pages/state-icons.css");
 
     /**
      * Common CSS styles used across all pages
      */
     private static String getCommonStyles() {
         return fill("pages/common-styles.css", "readable-colors-css", ReadableColors.CSS, "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
-                "footer-links-css", FOOTER_LINKS_CSS);
+                "footer-links-css", FOOTER_LINKS_CSS, "state-icons-css", STATE_ICONS_CSS);
     }
 
     /**
@@ -243,6 +248,7 @@ public class PanelContent {
                 "readable-colors-css", ReadableColors.CSS,
                 "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
                 "footer-links-css", FOOTER_LINKS_CSS,
+                "state-icons-css", STATE_ICONS_CSS,
                 "footer-links", FOOTER_LINKS,
                 "web-authn-script", getWebAuthnScript()).replace("{{YEAR}}", String.valueOf(year));
     }
@@ -257,7 +263,8 @@ public class PanelContent {
         return fill("pages/setup.html",
                 "page-assets-actions", PageAssets.ACTIONS,
                 "readable-colors-css", ReadableColors.CSS,
-                "touch-and-motion-css", TOUCH_AND_MOTION_CSS);
+                "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
+                "state-icons-css", STATE_ICONS_CSS);
     }
 
     // ============== HOME.HTML ==============

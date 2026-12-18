@@ -216,7 +216,8 @@
             if (last) box.append(last);
             if (!release || !release.newest) return;
             if (u.canInstall) {
-                const button = relEl('button', 'btn btn-primary', t('rel.upd.install', { version: release.newest.version }));
+                const button = relEl('button', 'btn btn-primary');
+                panelIconText(button, 'fa-download', t('rel.upd.install', { version: release.newest.version }));
                 button.type = 'button';
                 button.id = 'relInstallButton';
                 button.addEventListener('click', () => relInstall(release.newest.version, release.current));

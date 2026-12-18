@@ -138,8 +138,8 @@ public class DnsRecordsGenerator {
         record.required = true;
         record.explanation = zone(parentDomain)
             + table(row("Type:", "A"), row("Name:", code(subdomain)), row("IPv4 address:", code(ip)),
-                    row("Proxy status:", "<span class=\"text-danger\">⚠️ " + tx("a.proxy") + "</span>"), row("TTL:", "Auto"))
-            + "<div class=\"alert alert-warning mt-2 mb-0\">\n⚠️ " + th("a.warn") + "\n</div>\n";
+                    row("Proxy status:", "<span class=\"text-danger\"><i class=\"fas fa-triangle-exclamation me-1\" aria-hidden=\"true\"></i>" + tx("a.proxy") + "</span>"), row("TTL:", "Auto"))
+            + "<div class=\"alert alert-warning mt-2 mb-0\">\n<i class=\"fas fa-triangle-exclamation me-1\" aria-hidden=\"true\"></i>" + th("a.warn") + "\n</div>\n";
         return record;
     }
 
@@ -328,8 +328,8 @@ public class DnsRecordsGenerator {
         record.description = I18n.tr("server.dnsg.descSts");
         record.checkType = "MTA-STS";
         record.required = false;
-        record.explanation = "<div class=\"alert alert-secondary mb-2\">\n<strong>ℹ️ " + tx("sts.optional") + "</strong>\n</div>\n"
-            + "<div class=\"alert alert-primary mb-2\">\n<strong>📍 " + tx("sts.zone", "zone", domain) + "</strong>\n</div>\n"
+        record.explanation = "<div class=\"alert alert-secondary mb-2\">\n<strong><i class=\"fas fa-circle-info me-1\" aria-hidden=\"true\"></i>" + tx("sts.optional") + "</strong>\n</div>\n"
+            + "<div class=\"alert alert-primary mb-2\">\n<strong><i class=\"fas fa-location-dot me-1\" aria-hidden=\"true\"></i>" + tx("sts.zone", "zone", domain) + "</strong>\n</div>\n"
             + table(row("Type:", "TXT"), row("Name:", "<code>_mta-sts</code>"), row("Content:", code(mtaStsValue)), row("TTL:", "Auto"))
             + "<small class=\"text-muted\">\n" + th("sts.note", "domain", domain) + "\n</small>\n";
         return record;
@@ -388,7 +388,7 @@ public class DnsRecordsGenerator {
     }
 
     private static String zone(String domain) {
-        return "<div class=\"alert alert-primary mb-2\">\n<strong>📍 " + tx("zone", "zone", domain) + "</strong>\n</div>\n";
+        return "<div class=\"alert alert-primary mb-2\">\n<strong><i class=\"fas fa-location-dot me-1\" aria-hidden=\"true\"></i>" + tx("zone", "zone", domain) + "</strong>\n</div>\n";
     }
 
     private static String link(String url, String label) {
@@ -405,8 +405,8 @@ public class DnsRecordsGenerator {
 
     /** DKIM not generated yet: what to do, with the page and button names that are really shown. */
     private static String dkimPlaceholderExplanation(String domain) {
-        return "<div class=\"alert alert-warning mb-2\">\n<strong>⚠️ " + tx("dkimTodo.title") + "</strong>\n</div>\n"
-            + "<div class=\"alert alert-primary mb-2\">\n<strong>📍 " + tx("dkimTodo.zone", "zone", domain) + "</strong>\n</div>\n"
+        return "<div class=\"alert alert-warning mb-2\">\n<strong><i class=\"fas fa-triangle-exclamation me-1\" aria-hidden=\"true\"></i>" + tx("dkimTodo.title") + "</strong>\n</div>\n"
+            + "<div class=\"alert alert-primary mb-2\">\n<strong><i class=\"fas fa-location-dot me-1\" aria-hidden=\"true\"></i>" + tx("dkimTodo.zone", "zone", domain) + "</strong>\n</div>\n"
             + "<strong>" + tx("dkimTodo.how") + "</strong>\n<ol>\n"
             + li(th("dkimTodo.1", "page", I18n.tr("nav.domains")))
             + li(th("dkimTodo.2", "domain", domain))
@@ -417,15 +417,15 @@ public class DnsRecordsGenerator {
 
     /** PTR is not configured on Cloudflare: the guide for the most common providers. */
     private static String ptrExplanation(String ip, String hostname) {
-        return "<div class=\"alert alert-danger mb-3\">\n⚠️ " + th("ptr.notCf") + "<br>\n<small>" + tx("ptr.onlyHost") + "</small>\n</div>\n\n"
-            + "<div class=\"alert alert-dark mb-3\">\n<strong>🎯 " + tx("ptr.what") + "</strong>\n"
+        return "<div class=\"alert alert-danger mb-3\">\n<i class=\"fas fa-triangle-exclamation me-1\" aria-hidden=\"true\"></i>" + th("ptr.notCf") + "<br>\n<small>" + tx("ptr.onlyHost") + "</small>\n</div>\n\n"
+            + "<div class=\"alert alert-dark mb-3\">\n<strong><i class=\"fas fa-bullseye me-1\" aria-hidden=\"true\"></i>" + tx("ptr.what") + "</strong>\n"
             + "<table class=\"table table-sm table-bordered mt-2 mb-0 bg-white\">\n"
             + "<caption class=\"visually-hidden\">" + tx("ptrTable") + "</caption>\n"
             + "<tr><th scope=\"row\" width=\"120\"><strong>IP Address:</strong></th><td>" + code(ip) + "</td></tr>\n"
             + "<tr><th scope=\"row\"><strong>Hostname:</strong></th><td>" + code(hostname) + "</td></tr>\n"
             + "</table>\n</div>\n\n<hr>\n\n"
             + "<div class=\"accordion\" id=\"ptrAccordion\">\n"
-            + guide("hetznerGuide", "🟠 " + tx("ptr.hetzner.title"), "<ol>\n"
+            + guide("hetznerGuide", "<i class=\"fas fa-book me-1\" aria-hidden=\"true\"></i>" + tx("ptr.hetzner.title"), "<ol>\n"
                 + li(thLink("ptr.goTo", link("https://console.hetzner.cloud", "console.hetzner.cloud")))
                 + li(th("ptr.hetzner.2")) + li(th("ptr.hetzner.3")) + li(tx("ptr.hetzner.4")) + li(th("ptr.hetzner.5"))
                 + "<li>" + th("ptr.hetzner.6") + "\n<ul>\n"
@@ -435,8 +435,8 @@ public class DnsRecordsGenerator {
                 + li(th("ptr.hetzner.7")) + li(th("ptr.hetzner.8")) + li(th("ptr.hetzner.9", "host", hostname)) + li(th("ptr.hetzner.10"))
                 + "</ol>\n"
                 + "<div class=\"alert alert-info mb-2\">\n<small>" + th("ptr.hetzner.note") + "</small>\n</div>\n"
-                + "<div class=\"alert alert-success mb-0\">\n<small>✅ " + tx("ptr.hetzner.prop") + "</small>\n</div>\n")
-            + guide("ovhGuide", "🔵 " + tx("ptr.ovh.title"), "<ol>\n"
+                + "<div class=\"alert alert-success mb-0\">\n<small><i class=\"fas fa-circle-check me-1\" aria-hidden=\"true\"></i>" + tx("ptr.hetzner.prop") + "</small>\n</div>\n")
+            + guide("ovhGuide", "<i class=\"fas fa-book me-1\" aria-hidden=\"true\"></i>" + tx("ptr.ovh.title"), "<ol>\n"
                 + li(thLink("ptr.goTo", link("https://www.ovh.com/manager/", "www.ovh.com/manager")))
                 + li(tx("ptr.ovh.2")) + li(th("ptr.ovh.3"))
                 + "<li>" + th("ptr.ovh.vps") + "\n<ul>\n"
@@ -450,14 +450,14 @@ public class DnsRecordsGenerator {
                 + li(th("ptr.ovh.7", "host", hostname))
                 + li(th("ptr.ovh.click", "label", I18n.tr("server.dnsx.ptr.ovh.confirmLabel")))
                 + "</ol>\n"
-                + "<div class=\"alert alert-warning mb-0\">\n<small>⏱️ " + tx("ptr.ovh.prop") + "</small>\n</div>\n")
-            + guide("doGuide", "🔷 " + tx("ptr.do.title"),
+                + "<div class=\"alert alert-warning mb-0\">\n<small><i class=\"fas fa-stopwatch me-1\" aria-hidden=\"true\"></i>" + tx("ptr.ovh.prop") + "</small>\n</div>\n")
+            + guide("doGuide", "<i class=\"fas fa-book me-1\" aria-hidden=\"true\"></i>" + tx("ptr.do.title"),
                 "<div class=\"alert alert-info mb-2\">\n" + th("ptr.do.note") + "\n</div>\n<ol>\n"
                 + li(thLink("ptr.goTo", link("https://cloud.digitalocean.com", "cloud.digitalocean.com")))
                 + li(th("ptr.do.2")) + li(th("ptr.do.3")) + li(th("ptr.do.4", "host", hostname)) + li(th("ptr.do.5"))
                 + "</ol>\n"
-                + "<div class=\"alert alert-success mb-0\">\n<small>✅ " + tx("ptr.do.prop") + "</small>\n</div>\n")
-            + guide("otherGuide", "⚪ " + tx("ptr.other.title"),
+                + "<div class=\"alert alert-success mb-0\">\n<small><i class=\"fas fa-circle-check me-1\" aria-hidden=\"true\"></i>" + tx("ptr.do.prop") + "</small>\n</div>\n")
+            + guide("otherGuide", "<i class=\"fas fa-book me-1\" aria-hidden=\"true\"></i>" + tx("ptr.other.title"),
                 "<strong>" + tx("ptr.other.generic") + "</strong>\n<ol>\n"
                 + li(tx("ptr.other.1"))
                 + "<li>" + tx("ptr.other.2") + "\n<ul>\n"
@@ -466,12 +466,12 @@ public class DnsRecordsGenerator {
                 + "</ul>\n</li>\n"
                 + li(th("ptr.other.3", "ip", ip, "host", hostname)) + li(tx("ptr.other.4"))
                 + "</ol>\n"
-                + "<div class=\"alert alert-secondary mb-0\">\n<small>💡 " + tx("ptr.other.help") + "</small>\n</div>\n")
+                + "<div class=\"alert alert-secondary mb-0\">\n<small><i class=\"fas fa-lightbulb me-1\" aria-hidden=\"true\"></i>" + tx("ptr.other.help") + "</small>\n</div>\n")
             + "</div>\n\n<hr>\n\n"
-            + "<div class=\"alert alert-warning mb-2\">\n<strong>🔍 " + tx("ptr.verify.title") + "</strong><br>\n"
+            + "<div class=\"alert alert-warning mb-2\">\n<strong><i class=\"fas fa-magnifying-glass me-1\" aria-hidden=\"true\"></i>" + tx("ptr.verify.title") + "</strong><br>\n"
             + tx("ptr.verify.run") + "\n<pre class=\"bg-dark text-light p-2 rounded mt-2 mb-0\">dig -x " + I18n.escapeHtml(ip) + " +short</pre>\n"
             + "<small>" + th("ptr.verify.expect", "host", hostname) + "</small>\n</div>\n\n"
-            + "<div class=\"alert alert-danger mb-0\">\n<strong>⚠️ " + tx("ptr.why.title") + "</strong>\n<ul class=\"mb-0 mt-2\">\n"
+            + "<div class=\"alert alert-danger mb-0\">\n<strong><i class=\"fas fa-triangle-exclamation me-1\" aria-hidden=\"true\"></i>" + tx("ptr.why.title") + "</strong>\n<ul class=\"mb-0 mt-2\">\n"
             + li(th("ptr.why.1")) + li(tx("ptr.why.2")) + li(th("ptr.why.3", "host", hostname)) + li(tx("ptr.why.4"))
             + "</ul>\n</div>\n";
     }

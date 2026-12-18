@@ -26,11 +26,15 @@
             branchData = r;
             const head = branchEl('p', 'mb-1');
             if (r.branch === 'quarterly' || r.branch === 'latest') {
-                head.append(...tNodes('up.branchFrom', { branch: branchEl('span', 'badge ' + (r.branch === 'latest' ? 'bg-info text-dark' : 'bg-secondary') + ' fs-6', r.branch) }));
+                const named = branchEl('span', 'badge ' + (r.branch === 'latest' ? 'bg-info text-dark' : 'bg-secondary') + ' fs-6');
+                panelIconText(named, 'fa-code-branch', r.branch);
+                head.append(...tNodes('up.branchFrom', { branch: named }));
             } else if (r.branch === 'mixed') {
                 head.appendChild(branchEl('span', 'badge bg-warning text-dark fs-6', t('up.mixedBranches')));
             } else {
-                head.appendChild(branchEl('span', 'badge bg-secondary fs-6', t('up.noOfficialBranch')));
+                const none = branchEl('span', 'badge bg-secondary fs-6');
+                panelIconText(none, 'fa-code-branch', t('up.noOfficialBranch'));
+                head.appendChild(none);
             }
             box.appendChild(head);
             box.appendChild(branchEl('p', 'small mb-2', r.explanation));
@@ -78,7 +82,8 @@
             }
             const actionItems = branchEl('div', 'd-flex flex-wrap gap-2');
             (r.destination || []).forEach(v => {
-                const b = branchEl('button', 'btn btn-sm btn-outline-warning', t('up.switchTo', { branch: v }));
+                const b = branchEl('button', 'btn btn-sm btn-outline-warning');
+                panelIconText(b, 'fa-code-branch', t('up.switchTo', { branch: v }));
                 b.type = 'button';
                 b.addEventListener('click', () => branchPreview(v));
                 actionItems.appendChild(b);
@@ -123,13 +128,15 @@
             inp.style.maxWidth = '14rem';
             inp.autocomplete = 'off';
             inp.spellcheck = false;
-            const via = branchEl('button', 'btn btn-sm btn-danger', t('up.changeBranch'));
+            const via = branchEl('button', 'btn btn-sm btn-danger');
+            panelIconText(via, 'fa-triangle-exclamation', t('up.changeBranch'));
             via.type = 'button';
             via.id = 'branch-go';
             via.disabled = true;
             inp.addEventListener('input', () => { via.disabled = inp.value.trim() !== destination; });
             via.addEventListener('click', branchChange);
-            const cancel = branchEl('button', 'btn btn-sm btn-secondary', t('common.cancel'));
+            const cancel = branchEl('button', 'btn btn-sm btn-secondary');
+            panelIconText(cancel, 'fa-xmark', t('common.cancel'));
             cancel.type = 'button';
             cancel.addEventListener('click', () => { box.textContent = ''; });
             line.append(inp, via, cancel);
@@ -177,7 +184,8 @@
                     // The next step (finding 187): the new catalog changes what there is to update, and the card
                     // at the top reads it again and says so, with its buttons.
                     if (ok && typeof ucShow === 'function') {
-                        const next = branchEl('button', 'btn btn-sm btn-outline-primary ms-2', t('uc.afterBranch'));
+                        const next = branchEl('button', 'btn btn-sm btn-outline-primary ms-2');
+                        panelIconText(next, 'fa-list-check', t('uc.afterBranch'));
                         next.type = 'button';
                         next.setAttribute('data-on-click', 'ucShow()');
                         done.appendChild(next);
