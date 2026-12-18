@@ -2942,4 +2942,16 @@ their texts in every language file; no other file writes one of the links. The l
 its holder first, in every language: until 18/12/2026 it read "© 2026 FreeBSD 15 · ...", as if the copyright were
 FreeBSD's. Reads the sources; anywhere.
 
+**FontAwesomeCopyTest** — the panel's copy of Font Awesome Free 7.3.1 (src/main/resources/fa), the same as the web
+panel's since 18/12/2026, guarded: all.min.css keeps Font Awesome's own header (the attribution its licence asks for)
+and has no rule for U+E861, the brand icon of an AI product taken out on 21/11/2026; each of the five files is the one
+checked by its SHA-256 (the CSS and fa-brands-400.woff2 without that icon, the other fonts stock; a new copy of Font
+Awesome goes through the same removal and writes its hashes here); every Font Awesome class the panel names (186
+today) has its rule in the copy, so a page asking for the removed icon, or for an icon misspelled, is found; nothing
+asks for U+E861 by its code. Planted: the stock CSS, the stock brands font, a page asking for the removed icon, a
+misspelled icon, each caught.
+
+**font-awesome-copy-browser-test.js** — the same font in Chromium: U+E861 comes out exactly as a code without an icon
+(U+E862), while GitHub (U+F09B) is drawn by the font. With the stock font it fails (U+E861 64 px wide, not 48).
+
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.ProjectLinksTest
