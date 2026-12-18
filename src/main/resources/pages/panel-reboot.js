@@ -28,6 +28,14 @@ function panelRebootEl(tag, className, text) {
     return el;
 }
 
+// The words of a button or a title written by a script, after a decorative icon (icons everywhere, 18/12/2026):
+// in place of textContent, which would take the icon away with the old words.
+function panelIconText(el, icon, text) {
+    var i = panelRebootEl('i', 'fas ' + icon + ' me-1');
+    i.setAttribute('aria-hidden', 'true');
+    el.replaceChildren(i, document.createTextNode(String(text)));
+}
+
 function panelRebootButton(className, icon, label, action) {
     var b = panelRebootEl('button', className);
     b.type = 'button';
@@ -228,13 +236,13 @@ function panelRebootWatch() {
 function panelAsk(options) {
     var modal = document.getElementById('panelAskModal');
     if (!modal) return Promise.resolve(window.confirm(options.text || ''));
-    document.getElementById('panelAskTitle').textContent = options.title || '';
+    panelIconText(document.getElementById('panelAskTitle'), options.danger ? 'fa-triangle-exclamation' : 'fa-circle-question', options.title || '');
     var body = document.getElementById('panelAskBody');
     body.replaceChildren();
     String(options.text || '').split('\n').forEach(function (line) { if (line.trim()) body.append(panelRebootEl('p', '', line)); });
     var go = document.getElementById('panelAskGo');
     go.className = 'btn ' + (options.danger ? 'btn-danger' : 'btn-primary');
-    go.textContent = options.confirm || t('common.confirm');
+    panelIconText(go, options.danger ? 'fa-triangle-exclamation' : 'fa-check', options.confirm || t('common.confirm'));
     return new Promise(function (resolve) {
         var answered = false;
         panelAsk.resolve = function (value) { if (!answered) { answered = true; resolve(value); } };
@@ -262,7 +270,10 @@ function panelScrollBehavior() {
 function panelSay(kind, text) {
     var s = String(text === undefined || text === null ? '' : text);
     var k = { success: 1, danger: 1, warning: 1, info: 1 }[kind] ? kind : 'info';
-    if (/^\u2713/.test(s)) k = 'success'; else if (/^\u2717/.test(s)) k = 'danger'; else if (/^\u26a0/.test(s)) k = 'warning';
+    // A text that starts with a mark says its kind with it (the panel's answers, written for alert() before): the kind
+    // is taken from the mark, which then goes, because the notice's icon says it (state-icons.css).
+    var mark = /^([\u2713\u2717\u26a0])\ufe0f?\s*/.exec(s);
+    if (mark) { k = { '\u2713': 'success', '\u2717': 'danger', '\u26a0': 'warning' }[mark[1]]; s = s.slice(mark[0].length); }
     var box = panelNoticeBox();
     var n = panelRebootEl('div', 'alert alert-' + k + ' alert-dismissible shadow-sm mb-2');
     n.setAttribute('role', k === 'danger' || k === 'warning' ? 'alert' : 'status');

@@ -283,13 +283,11 @@ public final class CountryCatalog {
     // ================================================================
     // PRESET GROUPS -- quick selection of common sets
     // ================================================================
-    public record CountryGroup(String id, String label, String icon, List<String> codes,
-                                String description) {
+    public record CountryGroup(String id, String label, List<String> codes, String description) {
         public org.json.JSONObject toJson() {
             return new org.json.JSONObject()
                 .put("id", id)
                 .put("label", I18n.tr(label))
-                .put("icon", icon)
                 .put("description", I18n.tr(description))
                 .put("codes", new org.json.JSONArray(codes));
         }
@@ -330,19 +328,19 @@ public final class CountryCatalog {
     private static final List<String> ITALY_ONLY = List.of("it");
 
     private static final List<CountryGroup> GROUPS = List.of(
-        new CountryGroup("italy",    "server.cgroup.italy.label",        "🇮🇹", ITALY_ONLY,
+        new CountryGroup("italy",    "server.cgroup.italy.label", ITALY_ONLY,
             "server.cgroup.italy.desc"),
-        new CountryGroup("eu27",     "server.cgroup.eu27.label", "🇪🇺", EU27,
+        new CountryGroup("eu27",     "server.cgroup.eu27.label", EU27,
             "server.cgroup.eu27.desc"),
-        new CountryGroup("eu_efta",  "server.cgroup.eu_efta.label", "🇪🇺", EU_PLUS_EFTA,
+        new CountryGroup("eu_efta",  "server.cgroup.eu_efta.label", EU_PLUS_EFTA,
             "server.cgroup.eu_efta.desc"),
-        new CountryGroup("g7",       "server.cgroup.g7.label",                 "🌐", G7,
+        new CountryGroup("g7",       "server.cgroup.g7.label", G7,
             "server.cgroup.g7.desc"),
-        new CountryGroup("nato",     "server.cgroup.nato.label",          "🛡", NATO,
+        new CountryGroup("nato",     "server.cgroup.nato.label", NATO,
             "server.cgroup.nato.desc"),
-        new CountryGroup("usa",      "server.cgroup.usa.label",        "🇺🇸", USA_ONLY,
+        new CountryGroup("usa",      "server.cgroup.usa.label", USA_ONLY,
             "server.cgroup.usa.desc"),
-        new CountryGroup("north_am", "server.cgroup.north_am.label",       "🌎", NORTH_AMERICA,
+        new CountryGroup("north_am", "server.cgroup.north_am.label", NORTH_AMERICA,
             "server.cgroup.north_am.desc")
     );
 

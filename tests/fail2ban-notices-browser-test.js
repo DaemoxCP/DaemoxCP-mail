@@ -100,9 +100,9 @@ async function serve(route) {
         for (const [action, fn, title] of steps) {
             console.log((i ? '\n' : '') + '== ' + (++i) + '. ' + title + ' ==');
             one('failed: one red notice with the message and the output', await answer(action, { success: false,
-                message: 'Failed ' + i, output: 'ERROR output ' + i }, fn), 'danger', '✗ Failed ' + i, 'ERROR output ' + i);
+                message: 'Failed ' + i, output: 'ERROR output ' + i }, fn), 'danger', 'Failed ' + i, 'ERROR output ' + i);
             one('done: one green notice', await answer(action, { success: true, message: 'Done ' + i }, fn),
-                'success', '✓ Done ' + i);
+                'success', 'Done ' + i);
         }
     } catch (e) {
         check('the test went to the end (' + e.message.split('\n')[0] + ')', false);

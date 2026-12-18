@@ -167,7 +167,8 @@
         }
 
         function addrButton(label, action, danger) {
-            const b = addrEl('button', 'btn btn-sm ' + (danger ? 'btn-danger' : 'btn-primary'), label);
+            const b = addrEl('button', 'btn btn-sm ' + (danger ? 'btn-danger' : 'btn-primary'));
+            panelIconText(b, action === 'addrRecheck()' ? 'fa-rotate-right' : danger ? 'fa-triangle-exclamation' : 'fa-play', label);
             b.type = 'button';
             b.setAttribute('data-on-click', action);
             return b;
@@ -195,7 +196,8 @@
         function addrCopyRow(label, value) {
             const row = addrEl('div', 'd-flex flex-wrap align-items-center gap-2 mb-2');
             const code = addrEl('code', 'text-break', value);
-            const b = addrEl('button', 'btn btn-outline-secondary btn-sm', t('addr.copy'));
+            const b = addrEl('button', 'btn btn-outline-secondary btn-sm');
+            panelIconText(b, 'fa-copy', t('addr.copy'));
             b.type = 'button';
             b.dataset.copy = value;
             b.setAttribute('aria-label', t('addr.copy') + ': ' + label);
@@ -206,7 +208,7 @@
 
         function addrCopy(btn) {
             const value = btn.dataset.copy || '';
-            const done = () => { btn.textContent = t('addr.copied'); setTimeout(() => { btn.textContent = t('addr.copy'); }, 2000); };
+            const done = () => { panelIconText(btn, 'fa-check', t('addr.copied')); setTimeout(() => { panelIconText(btn, 'fa-copy', t('addr.copy')); }, 2000); };
             if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(done).catch(() => {});
         }
 
@@ -337,6 +339,8 @@
                 const head = addrEl('div', 'd-flex flex-wrap gap-2 align-items-baseline');
                 const badge = addrEl('span', 'badge ' + (s.status === 'done' ? 'bg-success' : s.status === 'now' ? 'bg-primary'
                         : s.status === 'blocked' ? 'bg-warning text-dark' : 'bg-secondary'), (i + 1) + '. ' + addrStatusText(s.status));
+                // Done and blocked have the icon of their colour (state-icons.css); now and next their own.
+                if (s.status === 'now' || s.status === 'next') panelIconText(badge, s.status === 'now' ? 'fa-play' : 'fa-forward', (i + 1) + '. ' + addrStatusText(s.status));
                 head.append(badge, addrEl('span', s.status === 'now' || s.status === 'blocked' ? 'fw-semibold' : '', addrStepTitle(s.id)),
                         addrEl('span', 'small text-muted', addrWhoText(s.who)));
                 li.append(head);

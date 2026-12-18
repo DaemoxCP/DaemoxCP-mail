@@ -697,6 +697,19 @@ cards' layout taken away (7), a row's header without its column's name (1). The 
 when the check read only the attribute: it reads the rows and the name shown now, and so it found the domains' row
 header that had stayed a table cell.
 
+`icons-browser-test.js` (Playwright and Node, VM): a free Font Awesome icon on everything that has one (18/12/2026,
+the owner's wish), signed in, on the sign-in page and the 19 pages of the menu (the first domain chosen on DNS), after
+their scripts have run, hidden parts too: every button, button-looking link, tab, menu entry and dropdown item with
+words has an icon beside them; the language switch's buttons (IT, EN) are named by the icon before the group; every
+heading h1 to h4 has an icon, or says that its icon is the one drawn right above it (data-icon-above) and that one is
+there; every notice shows an icon, its own or the one state-icons.css draws for its kind; every green, red or yellow
+badge shows an icon for its colour and every role's badge the role's icon; every icon is decorative (aria-hidden) or an
+image with a name (role="img" and aria-label: the home page's DNS ticks). At least 750 controls, 230 headings and 60
+badges, or the test fails. On the test VM's panel with a domain, a mailbox and an alias: ALL OK (865 controls, 271
+headings, 73 badges, 79 notices). With the code before: 78 FAILED (138 buttons, 39 headings, 30 notices and 68 badges
+without an icon, and the language switch without its name). Planted, each red: a page's button without its icon, the
+notices' icons taken away, the superadmin's role without its icon.
+
 `session-idle-browser-test.js` (Playwright and Node, VM): the half hour without activity and its warning, signed in,
 with the browser's clock in the test's hands. Every page of the menu left alone for ten minutes: every request it makes
 by itself carries X-Panel-Background, so the server does not count it as activity (until 14/12/2026 logs, queue,
@@ -2010,6 +2023,22 @@ measures them. On 14/12/2026 only the 50 buttons given touch-target by hand had 
 listened to less motion, and six scrolls were smooth for everyone. Falsified with the code before: 5 FAILED.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.TouchAndMotionTest
+
+**IconsKeptTest** — the panel's icons as the sources keep them: what a page does later, when a script writes a
+button's or a heading's words, and the rules shared by all pages (icons-browser-test.js measures the pages as they
+open). No script sets textContent or innerText of a button, a button-looking link or a heading that has an icon in its
+page, or is empty there for a script to fill (by its id, written out or kept in a variable): it calls
+panelIconText(element, icon, words) (panel-reboot.js), which puts a decorative icon before the words as text. Every
+icon written in a page, the frame or a script is decorative (aria-hidden="true"), or an image with a name. state-icons.css
+gives every notice the icon of its kind (danger, warning, success, info) with an empty alternative text, every green,
+red and yellow badge the icon of its colour, every role's badge the role's icon, and a notice or badge with its own icon
+keeps only that one; it is in every page (common-styles.css, the sign-in and the first-run page). The language switch
+(the IT/EN buttons, or the menu with three languages or more) has the icon that names it. Planted, each red: a dialog's
+title rewritten with textContent by its id, the shared dialog's button through a variable, an empty title filled with
+textContent, an icon read aloud, the warning notices without their icon, the language switch without its icon, the
+first-run page without state-icons.css, the viewer's role without its icon.
+
+    java -cp tests org.daemoxcp.mail.content.IconsKeptTest
 
 **I18nTest** — the interface's languages (I18n) and the pages' frame (Layout). The panel's languages
 are the files in lang/, each named with its ISO 639-1 code. Italian and English are complete, with

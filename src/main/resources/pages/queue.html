@@ -58,7 +58,7 @@
 
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="card-heading" id="queueTableTitle">{{t:que.messages}}</h2>
+                    <h2 class="card-heading" id="queueTableTitle"><i class="fas fa-envelope me-1" aria-hidden="true"></i>{{t:que.messages}}</h2>
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-on-click="refreshQueue()">
                         <i class="fas fa-sync" aria-hidden="true"></i> {{t:common.refresh}}
                     </button>
@@ -92,7 +92,7 @@
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h2 class="modal-title h5" id="messageModalTitle">{{t:que.details}}</h2>
+                    <h2 class="modal-title h5" id="messageModalTitle"><i class="fas fa-envelope-open-text me-1" aria-hidden="true"></i>{{t:que.details}}</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t:common.close}}"></button>
                 </div>
                 <div class="modal-body">
@@ -222,7 +222,7 @@
                 .then(msg => {
                     const row = (label, value) => '<dt class="col-sm-4">' + escHtml(label) + '</dt><dd class="col-sm-8 text-break">' + escHtml(value || '-') + '</dd>';
                     let html = '<div class="row"><div class="col-md-6">';
-                    html += '<h3 class="h6">' + escHtml(t('que.headers')) + '</h3>';
+                    html += '<h3 class="h6"><i class="fas fa-list me-1" aria-hidden="true"></i>' + escHtml(t('que.headers')) + '</h3>';
                     if (msg.success) {
                         html += '<dl class="row small">' + row(t('que.hFrom'), msg.from) + row(t('que.hTo'), msg.to)
                             + row(t('que.hSubject'), msg.subject) + row(t('que.hDate'), msg.date) + '</dl>';
@@ -230,7 +230,7 @@
                         html += '<p class="small text-danger">' + escHtml(msg.error || t('common.unknownErrorCap')) + '</p>';
                     }
                     html += '</div><div class="col-md-6">';
-                    html += '<h3 class="h6">' + escHtml(t('que.envelope')) + '</h3>';
+                    html += '<h3 class="h6"><i class="fas fa-envelope me-1" aria-hidden="true"></i>' + escHtml(t('que.envelope')) + '</h3>';
                     html += '<dl class="row small">' + row(t('que.colId'), env.id || id)
                         + row(t('que.colState'), QUEUE_STATES[env.state] || '')
                         + row(t('que.colFrom'), env.sender || t('que.nullSender'))
@@ -239,13 +239,13 @@
                     html += '</div></div>';
                     const recipients = env.recipients || [];
                     if (recipients.length) {
-                        html += '<h3 class="h6">' + escHtml(t('que.recipients')) + '</h3><ul class="queue-recipients small mb-3">';
+                        html += '<h3 class="h6"><i class="fas fa-users me-1" aria-hidden="true"></i>' + escHtml(t('que.recipients')) + '</h3><ul class="queue-recipients small mb-3">';
                         html += recipients.map(r => '<li class="mb-1"><code>' + escHtml(r.address) + '</code>'
                             + (r.reason ? '<br><span class="text-danger">' + escHtml(r.reason) + '</span>' : '') + '</li>').join('');
                         html += '</ul>';
                     }
                     if (msg.success && msg.body_preview) {
-                        html += '<h3 class="h6">' + escHtml(t('que.bodyPreview')) + (msg.body_truncated ? ' <small class="text-muted">' + escHtml(t('que.truncated')) + '</small>' : '') + '</h3>';
+                        html += '<h3 class="h6"><i class="fas fa-file-lines me-1" aria-hidden="true"></i>' + escHtml(t('que.bodyPreview')) + (msg.body_truncated ? ' <small class="text-muted">' + escHtml(t('que.truncated')) + '</small>' : '') + '</h3>';
                         html += '<pre class="bg-light p-2 border rounded small queue-preview">' + escHtml(msg.body_preview) + '</pre>';
                     }
                     document.getElementById('messageDetails').innerHTML = html;

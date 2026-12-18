@@ -1379,7 +1379,7 @@
   "jc.appliedTo.other": "Done: applied to {n} jails.",
   "jc.applyAll": "Apply to ALL active jails",
   "jc.applying": "Applying to every jail...",
-  "jc.bAntiBot": "★ RECOMMENDED AGAINST BOTS",
+  "jc.bAntiBot": "RECOMMENDED AGAINST BOTS",
   "jc.bNoScanner": "RECOMMENDED IF YOU HAVE NO SCANNERS",
   "jc.bVolume": "FOR HIGH-VOLUME ATTACKS",
   "jc.balanced": "Balanced (3 / 30m / 6h)",

@@ -10,12 +10,15 @@
 
         // Available modes (name + description, in the language of the page)
         const FW_MODES = [
-            { value: 'CIDR_ONLY',     label: t('fw.mCidr'),  desc: t('fw.mCidrDesc') },
-            { value: 'GEO_WHITELIST', label: t('fw.mGeoWl'), desc: t('fw.mGeoWlDesc'), recommended: true },
-            { value: 'GEO_BLACKLIST', label: t('fw.mGeoBl'), desc: t('fw.mGeoBlDesc') },
-            { value: 'DISABLED',      label: t('fw.mOff'),   desc: t('fw.mOffDesc') }
+            { value: 'CIDR_ONLY',     label: t('fw.mCidr'),  desc: t('fw.mCidrDesc'), icon: 'fa-network-wired' },
+            { value: 'GEO_WHITELIST', label: t('fw.mGeoWl'), desc: t('fw.mGeoWlDesc'), icon: 'fa-earth-europe', recommended: true },
+            { value: 'GEO_BLACKLIST', label: t('fw.mGeoBl'), desc: t('fw.mGeoBlDesc'), icon: 'fa-ban' },
+            { value: 'DISABLED',      label: t('fw.mOff'),   desc: t('fw.mOffDesc'), icon: 'fa-power-off' }
         ];
 
+        // The presets' icons (Font Awesome: a flag emoji is drawn as two letters on some systems).
+        const FW_GROUP_ICON = { italy: 'fa-flag', eu27: 'fa-earth-europe', eu_efta: 'fa-earth-europe', g7: 'fa-globe',
+            nato: 'fa-shield-halved', usa: 'fa-flag', north_am: 'fa-earth-americas' };
         // The presets arrive from the server with name and description in Italian: here the page's ones.
         const FW_GROUP_TEXT = {
             italy:    { label: t('fw.gItaly'),   desc: t('fw.gItalyDesc') },
@@ -74,9 +77,9 @@
             const ts = s.table_sizes || {};
             const enabledBadge = s.enabled
                 ? '<span class="badge bg-success">' + escHtml(t('fw.on')) + '</span>'
-                : '<span class="badge bg-secondary">' + escHtml(t('fw.off')) + '</span>';
+                : '<span class="badge bg-secondary"><i class="fas fa-power-off me-1" aria-hidden="true"></i>' + escHtml(t('fw.off')) + '</span>';
             const mode = FW_MODES.find(m => m.value === s.mode);
-            const modeBadge = '<span class="badge bg-primary">' + escHtml(mode ? mode.label : s.mode) + '</span>';
+            const modeBadge = '<span class="badge bg-primary"><i class="fas ' + (mode ? mode.icon : 'fa-shield-halved') + ' me-1" aria-hidden="true"></i>' + escHtml(mode ? mode.label : s.mode) + '</span>';
             const item = (label, value) => '<div><strong>' + escHtml(label) + '</strong> ' + value + '</div>';
             document.getElementById('fwStatusBody').innerHTML =
                 '<div class="d-flex flex-wrap gap-3 align-items-center">' +
@@ -94,11 +97,11 @@
             container.innerHTML = FW_MODES.map(m => {
                 const active = (m.value === __fwState.mode);
                 const recommended = m.recommended
-                    ? '<span class="badge bg-success ms-1" data-style="font-size:.65rem"><span aria-hidden="true">★ </span>' + escHtml(t('fw.recommended')) + '</span>' : '';
+                    ? '<span class="badge bg-success ms-1" data-style="font-size:.65rem"><i class="fas fa-star me-1" aria-hidden="true"></i>' + escHtml(t('fw.recommended')) + '</span>' : '';
                 return '<div class="col-md-6">' +
                     '<button type="button" class="fw-mode-card' + (active ? ' active' : '') + '" aria-pressed="' + active + '"'
                     + ' data-mode="' + escHtml(m.value) + '" data-on-click="fwSetMode(this.dataset.mode)">' +
-                    '<span class="d-block"><strong>' + escHtml(m.label) + '</strong>' + recommended + '</span>' +
+                    '<span class="d-block"><strong><i class="fas ' + m.icon + ' me-1" aria-hidden="true"></i>' + escHtml(m.label) + '</strong>' + recommended + '</span>' +
                     '<span class="d-block small text-muted mt-1">' + escHtml(m.desc) + '</span>' +
                     '</button></div>';
             }).join('');
@@ -297,19 +300,19 @@
 
         function renderFreshnessBadge(freshness, cidrCount, agoSec) {
             if (!freshness || freshness === 'NEVER') {
-                return '<span class="text-danger">⚠ ' + escHtml(t('fw.neverSynced')) + '</span>';
+                return '<span class="text-danger"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>' + escHtml(t('fw.neverSynced')) + '</span>';
             }
             const ago = escHtml(fmtAgo(agoSec));
             if (freshness === 'FRESH') {
-                return '<span class="text-success">✓ ' + cidrCount + ' CIDR · ' + ago + '</span>';
+                return '<span class="text-success"><i class="fas fa-circle-check me-1" aria-hidden="true"></i>' + cidrCount + ' CIDR · ' + ago + '</span>';
             }
             if (freshness === 'AGING') {
-                return '<span class="text-warning">⏰ ' + cidrCount + ' CIDR · ' + ago + '</span>';
+                return '<span class="text-warning"><i class="fas fa-clock me-1" aria-hidden="true"></i>' + cidrCount + ' CIDR · ' + ago + '</span>';
             }
             if (freshness === 'STALE') {
-                return '<span class="text-warning">⚠ ' + escHtml(t('fw.old')) + ' · ' + ago + '</span>';
+                return '<span class="text-warning"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>' + escHtml(t('fw.old')) + ' · ' + ago + '</span>';
             }
-            return '<span class="text-danger">⚠⚠ ' + escHtml(t('fw.obsolete')) + ' · ' + ago + '</span>';
+            return '<span class="text-danger"><i class="fas fa-circle-exclamation me-1" aria-hidden="true"></i>' + escHtml(t('fw.obsolete')) + ' · ' + ago + '</span>';
         }
 
         // ===== Auto-sync GeoIP =====
@@ -327,7 +330,7 @@
             if (statusEl) {
                 statusEl.innerHTML = a.enabled
                     ? '<span class="badge bg-success ms-2">' + escHtml(tn('fw.autoEvery', a.interval_days || 7)) + '</span>'
-                    : '<span class="badge bg-secondary ms-2">' + escHtml(t('fw.off')) + '</span>';
+                    : '<span class="badge bg-secondary ms-2"><i class="fas fa-power-off me-1" aria-hidden="true"></i>' + escHtml(t('fw.off')) + '</span>';
             }
 
             // Summary
@@ -398,7 +401,7 @@
                 return '<button type="button" class="btn btn-sm ' + cls + '" '
                      + 'data-group="' + escHtml(g.id) + '" data-on-click="fwApplyPresetGroup(this.dataset.group)" '
                      + 'title="' + escHtml(fwGroupDesc(g)) + '">'
-                     + '<span aria-hidden="true">' + escHtml(g.icon || '') + '</span> ' + escHtml(fwGroupLabel(g)) + badge
+                     + '<i class="fas ' + (FW_GROUP_ICON[g.id] || 'fa-globe') + ' me-1" aria-hidden="true"></i>' + escHtml(fwGroupLabel(g)) + badge
                      + '</button>';
             }).join('');
         }

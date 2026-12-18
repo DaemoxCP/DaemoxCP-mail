@@ -7,7 +7,7 @@
             const a = currentAliases.find(x => parseInt(x.id) === id);
             if (!a) return;
             acInfo = { address: a.source, fingerprint: '', mail: false };
-            document.getElementById('aMailboxTitle').textContent = t('ac.titleFor', { address: a.source });
+            panelIconText(document.getElementById('aMailboxTitle'), 'fa-inbox', t('ac.titleFor', { address: a.source }));
             document.getElementById('acErr').textContent = '';
             acShow('acLoading', true);
             acShow('acNo', false);

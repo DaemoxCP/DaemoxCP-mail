@@ -21,8 +21,8 @@ const resources = path.join(__dirname, '..', 'src', 'main', 'resources');
 // The Italian page is checked against the texts of it.json, never written here.
 const IT = JSON.parse(fs.readFileSync(path.join(resources, 'lang', 'it.json'), 'utf8'));
 const EN = JSON.parse(fs.readFileSync(path.join(resources, 'lang', 'en.json'), 'utf8'));
-// The two-button switch of the frame, replaced on /home3 by the menu for three languages
-const BUTTONS = /<div class="btn-group btn-group-sm" role="group" aria-label="[^"]*">(?:<button [^>]*data-set-lang="[a-z]{2}"[^>]*>[A-Z]{2}<\/button>)+<\/div>/g;
+// The two-button switch of the frame, after its icon, replaced on /home3 by the menu for three languages
+const BUTTONS = /<div class="lang-switch"><i class="fas fa-language" aria-hidden="true"><\/i><div class="btn-group btn-group-sm" role="group" aria-label="[^"]*">(?:<button [^>]*data-set-lang="[a-z]{2}"[^>]*>[A-Z]{2}<\/button>)+<\/div><\/div>/g;
 let menuSwaps = 0;
 const BASE = 'http://panel.test';
 let failed = 0;
@@ -122,7 +122,7 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
         && JSON.stringify(await page.$$eval('.sidebar-section-title', e => e.map(x => x.textContent.trim()))) === JSON.stringify(['Mail', 'DNS and certificates', 'Security', 'System'])
         && await text(page, '.topbar-title') === 'DNS and certificates › DNS' && await text(page, '#logoutButton') === 'Log out');
     check('EN pressed, the title and the footer in English', await page.getAttribute('[data-set-lang="en"]', 'aria-pressed') === 'true'
-        && (await page.title()) === 'DNS - DaemoxCP Mail' && (await text(page, 'footer')).includes('DaemoxCP Mail, for FreeBSD 15'));
+        && (await page.title()) === 'DNS - DaemoxCP Mail' && (await text(page, 'footer')).includes(EN['footer.text']));
     check('the script dictionary is the English one', await page.evaluate(() => window.I18N_LANG === 'en' && t('nav.updates') === 'Updates'));
     if (shots) await page.screenshot({ path: path.join(shots, 'frame-english.png') });
     await page.click('[data-set-lang="en"]');

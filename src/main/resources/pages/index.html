@@ -107,7 +107,7 @@
     .login-actions .btn-group { background: var(--bg-card); border-radius: .25rem; }
     .theme-toggle-login { cursor: pointer; padding: 10px 14px; border-radius: 50%; background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-primary); font-size: 1.2rem; box-shadow: 0 2px 10px var(--shadow-color); z-index: 1000; }
     .theme-toggle-login:hover { background: var(--bg-input); }
-{{part:readable-colors-css}}{{part:touch-and-motion-css}}{{part:footer-links-css}}    </style>
+{{part:readable-colors-css}}{{part:touch-and-motion-css}}{{part:footer-links-css}}{{part:state-icons-css}}    </style>
     <script>
         // Theme management for login page (uses localStorage before login)
         (function() {
@@ -152,7 +152,7 @@
         <div class="container">
             <div class="login-container">
                 <div class="login-logo"><img src="/vendor/mark.svg" alt="" class="brand-mark" width="72" height="72"></div>
-                <h1 class="h2 text-center mb-4">{{t:brand.name}}</h1>
+                <h1 class="h2 text-center mb-4" data-icon-above>{{t:brand.name}}</h1>
                 <div class="alert alert-success d-none" id="successAlert" role="status" aria-live="polite">{{t:login.success}}</div>
                 <div class="alert alert-danger d-none" id="errorAlert" role="alert">
                     <span id="errorMessage">{{t:login.error}}</span>
@@ -163,7 +163,7 @@
                 <div id="step-start" class="step active">
                     <div class="passkey-prompt">
                         <div class="passkey-badge"><i class="fas fa-fingerprint" aria-hidden="true"></i></div>
-                        <h2 class="h5">{{t:login.usePasskeyTitle}}</h2>
+                        <h2 class="h5" data-icon-above>{{t:login.usePasskeyTitle}}</h2>
                         <p class="text-muted mb-3">{{t:login.passkeyHint}}</p>
                         <button type="button" class="btn btn-passkey w-100" id="btnPasskey">
                             <i class="fas fa-right-to-bracket" aria-hidden="true"></i><span>{{t:login.usePasskey}}</span>
@@ -184,7 +184,7 @@
                             </button>
                         </div>
                     </form>
-                    <p class="text-center mt-3 mb-0 small"><button type="button" class="btn btn-link p-0 login-link" id="linkConsole">{{t:login.consoleLink}}</button></p>
+                    <p class="text-center mt-3 mb-0 small"><button type="button" class="btn btn-link p-0 login-link" id="linkConsole"><i class="fas fa-terminal me-1" aria-hidden="true"></i>{{t:login.consoleLink}}</button></p>
                 </div>
 
                 <!-- The code that arrived by email -->
@@ -195,10 +195,10 @@
                         <input type="text" class="form-control text-center code-input" id="emailCode" maxlength="6"
                                inputmode="numeric" autocomplete="one-time-code" placeholder="000000">
                         <div class="d-grid mt-3">
-                            <button type="submit" class="btn btn-mail btn-lg text-white" id="btnVerifyCode">{{t:login.verify}}</button>
+                            <button type="submit" class="btn btn-mail btn-lg text-white" id="btnVerifyCode"><i class="fas fa-check me-1" aria-hidden="true"></i>{{t:login.verify}}</button>
                         </div>
                     </form>
-                    <div class="login-links"><button type="button" class="btn btn-link p-0 login-link" data-back>{{t:login.back}}</button><button type="button" class="btn btn-link p-0 login-link" id="linkResend">{{t:login.resend}}</button></div>
+                    <div class="login-links"><button type="button" class="btn btn-link p-0 login-link" data-back><i class="fas fa-arrow-left me-1" aria-hidden="true"></i>{{t:login.back}}</button><button type="button" class="btn btn-link p-0 login-link" id="linkResend"><i class="fas fa-rotate-right me-1" aria-hidden="true"></i>{{t:login.resend}}</button></div>
                 </div>
 
                 <!-- The code generated on the server console -->
@@ -209,10 +209,10 @@
                         <input type="text" class="form-control text-center code-input" id="consoleCode" maxlength="9"
                                inputmode="numeric" autocomplete="one-time-code" placeholder="0000 0000">
                         <div class="d-grid mt-3">
-                            <button type="submit" class="btn btn-mail btn-lg text-white" id="btnConsole">{{t:login.submit}}</button>
+                            <button type="submit" class="btn btn-mail btn-lg text-white" id="btnConsole"><i class="fas fa-right-to-bracket me-1" aria-hidden="true"></i>{{t:login.submit}}</button>
                         </div>
                     </form>
-                    <div class="login-links"><button type="button" class="btn btn-link p-0 login-link" data-back>{{t:login.back}}</button></div>
+                    <div class="login-links"><button type="button" class="btn btn-link p-0 login-link" data-back><i class="fas fa-arrow-left me-1" aria-hidden="true"></i>{{t:login.back}}</button></div>
                 </div>
             </div>
         </div>

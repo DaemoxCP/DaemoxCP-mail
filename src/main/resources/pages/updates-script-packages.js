@@ -73,7 +73,7 @@ function pkRender(r) {
           + '<span class="badge ' + (s.updates ? 'bg-primary' : 'bg-success') + '">' + escHtml(tn('pkgs.sum.updates', s.updates || 0)) + '</span>'
           + '<span class="badge ' + (s.vulnerable ? 'bg-danger' : 'bg-success') + '">' + escHtml(tn('pkgs.sum.vulnerable', s.vulnerable || 0)) + '</span>'
           + (s.fixable ? '<span class="badge bg-warning text-dark">' + escHtml(tn('pkgs.sum.fixable', s.fixable)) + '</span>' : '')
-          + '<span class="badge bg-secondary">' + escHtml(tn('pkgs.sum.locked', s.locked || 0)) + '</span></div>';
+          + '<span class="badge bg-secondary"><i class="fas fa-lock me-1" aria-hidden="true"></i>' + escHtml(tn('pkgs.sum.locked', s.locked || 0)) + '</span></div>';
     if (s.panelRestart) h += '<div class="alert alert-warning py-2 small"><i class="fas fa-rotate me-1" aria-hidden="true"></i>' + escHtml(t('pkgs.panelRestart')) + '</div>';
     if (r.catalogError) h += '<div class="alert alert-danger py-2 small">' + escHtml(t('pkgs.catalogError', { error: r.catalogError })) + '</div>';
     if (r.vulnError) h += '<div class="alert alert-secondary py-2 small">' + escHtml(t('pkgs.vulnError', { error: r.vulnError })) + '</div>';
@@ -108,7 +108,7 @@ function pkRender(r) {
                 + (p.majorJump ? ' <span class="badge bg-danger">' + escHtml(t('pkgs.majorJump')) + '</span>' : '')
                 : '<span class="text-muted">' + escHtml(t('pkgs.upToDate')) + '</span>') + '</td>'
            + '<td data-label="' + escHtml(t('pkgs.colSecurity')) + '">' + pkVulnBadge(p.vuln)
-           + (detailInfo ? ' <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" aria-expanded="false" aria-controls="pk-det-' + i + '" data-on-click="pkDetail(this, ' + i + ')">' + escHtml(t('pkgs.details')) + '</button>' : '') + '</td>'
+           + (detailInfo ? ' <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" aria-expanded="false" aria-controls="pk-det-' + i + '" data-on-click="pkDetail(this, ' + i + ')"><i class="fas fa-circle-info me-1" aria-hidden="true"></i>' + escHtml(t('pkgs.details')) + '</button>' : '') + '</td>'
            + '<td data-label="' + escHtml(t('pkgs.colLock')) + '"><span class="badge ' + (p.locked ? 'bg-success' : 'bg-warning text-dark') + '"><i class="fas '
            + (p.locked ? 'fa-lock' : 'fa-lock-open') + ' me-1" aria-hidden="true"></i>' + escHtml(p.locked ? t('pkgs.locked') : t('pkgs.unlocked')) + '</span></td>'
            + '<td data-label="' + escHtml(t('up.colAction')) + '" class="text-end">' + actionItems + '</td></tr>';
@@ -155,7 +155,7 @@ function pkUpdModal() { return bootstrap.Modal.getOrCreateInstance(document.getE
 
 async function pkUpdOpen(name) {
     pkUpd = { name: name, signature: '', job: '' };
-    document.getElementById('pkUpdTitle').textContent = t('pkgs.m.title', { name: name });
+    panelIconText(document.getElementById('pkUpdTitle'), 'fa-box', t('pkgs.m.title', { name: name }));
     const body = document.getElementById('pkUpdBody');
     body.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('pkgs.m.planning'));
     ['pkUpdConfirm', 'pkUpdProgress', 'pkUpdLog'].forEach(id => document.getElementById(id).hidden = true);
@@ -176,14 +176,14 @@ async function pkUpdOpen(name) {
            + blocks.map(c => '<li><strong>' + escHtml(c.label) + ':</strong> ' + escHtml(c.detail) + '</li>').join('') + '</ul></div>';
     }
     const unlockedList = (r.plan && r.plan.unlockedPackages) || [];
-    h += '<h3 class="h6 mt-3">' + escHtml(t('pkgs.m.steps')) + '</h3><ol class="small">'
+    h += '<h3 class="h6 mt-3"><i class="fas fa-list-ol me-1" aria-hidden="true"></i>' + escHtml(t('pkgs.m.steps')) + '</h3><ol class="small">'
        + '<li>' + escHtml(unlockedList.length ? t('pkgs.m.stepUnlock', { list: unlockedList.join(', ') }) : t('pkgs.m.stepNoUnlock')) + '</li>'
        + '<li>' + escHtml(t('pkgs.m.stepUpgrade')) + '</li>'
        + '<li>' + escHtml(services.length ? t('pkgs.m.stepRestart', { list: services.join(', ') }) : t('pkgs.m.stepNoRestart')) + '</li>'
        + '<li>' + escHtml(unlockedList.length ? t('pkgs.m.stepRelock') : t('pkgs.m.stepCheck')) + '</li></ol>'
        + updPlanHtml(r.plan, r.signature);
     if (warnings.length) {
-        h += '<h3 class="h6 mt-3">' + escHtml(t('pkgs.m.warnings')) + '</h3><ul class="small">'
+        h += '<h3 class="h6 mt-3"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>' + escHtml(t('pkgs.m.warnings')) + '</h3><ul class="small">'
            + warnings.map(c => '<li><strong>' + escHtml(c.label) + ':</strong> ' + escHtml(c.detail) + '</li>').join('') + '</ul>';
     }
     body.innerHTML = h;

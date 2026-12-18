@@ -52,7 +52,7 @@
             if (!s.success) { el.innerHTML = '<span class="text-danger">' + escHtml(s.error) + '</span>'; return; }
 
             // --- the panel's identity ---
-            let h = '<h3 class="h6 mb-1">' + escHtml(t('rep.identity')) + '</h3>';
+            let h = '<h3 class="h6 mb-1"><i class="fas fa-id-card me-1" aria-hidden="true"></i>' + escHtml(t('rep.identity')) + '</h3>';
             if (!id.success) {
                 h += '<div class="alert alert-warning py-2 small mb-2">' + escHtml(id.error) + '</div>';
             } else {
@@ -79,7 +79,7 @@
             // The values remain the server's; the name is shown in the page's language.
             const freq = [['daily', t('rep.daily')], ['weekly', t('rep.weekly')], ['monthly', t('rep.monthly')]];
             h += '<div id="rep-outcome-identity"></div>'
-               + '<hr><h3 class="h6 mb-2">' + escHtml(t('rep.whenWho')) + '</h3>'
+               + '<hr><h3 class="h6 mb-2"><i class="fas fa-clock me-1" aria-hidden="true"></i>' + escHtml(t('rep.whenWho')) + '</h3>'
                + '<div class="row g-2 align-items-end">'
                + '<div class="col-md-4"><label class="form-label small mb-1" for="repFrom">' + escHtml(t('rep.from')) + '</label>'
                + chosenSender(s, id) + '</div>'

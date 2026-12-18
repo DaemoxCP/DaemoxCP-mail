@@ -146,13 +146,13 @@
                                     <label class="form-check-label" for="ipfV6">{{t:set.ipfV6}}</label>
                                 </div>
                             </fieldset>
-                            <button type="button" class="btn btn-primary btn-sm mb-2" id="ipfApply" data-on-click="ipfApply(false)" disabled>{{t:set.ipfApply}}</button>
+                            <button type="button" class="btn btn-primary btn-sm mb-2" id="ipfApply" data-on-click="ipfApply(false)" disabled><i class="fas fa-check me-1" aria-hidden="true"></i>{{t:set.ipfApply}}</button>
                             <div id="ipfStatus" class="small mb-2" aria-live="polite"></div>
                             <div id="ipfWarnings" class="alert alert-warning d-none" role="alert">
                                 <p class="fw-semibold mb-2">{{t:set.ipfConfirmTitle}}</p>
                                 <ul id="ipfWarningList" class="mb-3"></ul>
-                                <button type="button" class="btn btn-warning btn-sm me-2" data-on-click="ipfApply(true)">{{t:set.ipfConfirm}}</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm" data-on-click="ipfCancel()">{{t:set.ipfCancel}}</button>
+                                <button type="button" class="btn btn-warning btn-sm me-2" data-on-click="ipfApply(true)"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>{{t:set.ipfConfirm}}</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-on-click="ipfCancel()"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:set.ipfCancel}}</button>
                             </div>
                             <small class="text-muted" id="ipfHint"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>{{t:set.ipfHint}}</small>
                         </div>
@@ -240,7 +240,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.close}}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:common.close}}</button>
                 </div>
             </div>
         </div>
@@ -327,7 +327,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{t:common.close}}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:common.close}}</button>
                 </div>
             </div>
         </div>

@@ -180,7 +180,7 @@ async function serve(route) {
         await hidden('editMailboxModal');
         n = await notices();
         check('the notice is on the page, not lost in the closed window',
-            n.some(x => x.where === 'page' && x.text === '✓ Said before closing' && x.role === 'status')
+            n.some(x => x.where === 'page' && x.text === 'Said before closing' && x.role === 'status')
             && await page.locator('#editMailboxModal .panel-dialog-notices').count() === 0);
 
         console.log('\n== 6. Two windows open ==');
