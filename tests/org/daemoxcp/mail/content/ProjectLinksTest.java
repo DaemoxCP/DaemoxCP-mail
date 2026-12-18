@@ -105,6 +105,8 @@ public class ProjectLinksTest {
         boolean notices = true;
         for (JSONObject t : List.of(en, it)) for (String n : NOTICES) notices &= t.optString("footer.notice").contains(n);
         check("the owners' notices word for word, in English, in both languages", notices);
+        check("GitHub's icon in white only, as GitHub's logo terms ask", Files.readString(pages.resolve("footer-links.css"))
+                .contains(".footer-links .fa-github { color: #fff; }"));
         check("  right after the links, on every page that has them, marked as English", footer.contains(
                 "</nav>\n            <p class=\"footer-notice mb-2\" lang=\"en\">{{t:footer.notice}}</p>"));
 
