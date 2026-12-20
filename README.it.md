@@ -11,7 +11,7 @@
 
 Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx · fail2ban · pf
 
-<sub>FreeBSD is a registered trademark of The FreeBSD Foundation. Gli altri nomi appartengono ai loro titolari: [TRADEMARKS.md](TRADEMARKS.md).</sub>
+<sub>FreeBSD is a registered trademark of The FreeBSD Foundation. DaemoxCP non è affiliato alla FreeBSD Foundation, né da essa sponsorizzato o approvato. Gli altri nomi appartengono ai loro titolari: [TRADEMARKS.md](TRADEMARKS.md).</sub>
 
 `solo FreeBSD 15.1+` · `amd64 o arm64, provato solo su arm64` · `Java 25` · `AGPL-3.0` · `niente Docker, niente strato Linux` · `accesso senza password`
 
@@ -1046,10 +1046,10 @@ questa nota di copyright.
 
 Le note che i titolari dei marchi chiedono, parola per parola:
 
-FreeBSD is a registered trademark of The FreeBSD Foundation. Redis is a registered trademark of Redis Ltd. Any rights therein are reserved
-to Redis Ltd. Cloudflare, the Cloudflare logo, and Cloudflare Workers are trademarks and/or registered trademarks of
-Cloudflare, Inc. in the United States and other jurisdictions. Linux® is the registered trademark of Linus Torvalds
-in the U.S. and other countries.
+FreeBSD is a registered trademark of The FreeBSD Foundation. Redis is a registered trademark of Redis Ltd. Any rights
+therein are reserved to Redis Ltd. Cloudflare, the Cloudflare logo, and Cloudflare Workers are trademarks and/or
+registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions. Linux® is the registered
+trademark of Linus Torvalds in the U.S. and other countries.
 
 Le note di tutti gli altri titolari sono in [TRADEMARKS.md](TRADEMARKS.md): DaemoxCP non è affiliato a nessuno
 di loro, né sponsorizzato o approvato da loro, e non mostra nessuno dei loro loghi. Le librerie che il pannello

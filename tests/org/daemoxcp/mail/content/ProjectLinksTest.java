@@ -21,6 +21,8 @@ import java.util.regex.Pattern;
  *     starts with its holder.
  *  3. Every page of the panel after the sign-in has the shared footer, and the shared footer has the shared links; the
  *     sign-in page has them in its own footer, the same part, with their style; no page writes a link of its own.
+ *  4. No text the project ships (the READMEs, TRADEMARKS.md, the panel's resources) claims a permission or a licence
+ *     from a trademark owner: DaemoxCP has none (20/12/2026: the FreeBSD notice claimed one, and was wrong).
  *
  * Anywhere (it reads the sources):
  *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.ProjectLinksTest
@@ -41,7 +43,8 @@ public class ProjectLinksTest {
             "footer.freebsd", "footer.trademarks");
     /**
      * The sentences the owners ask for on the pages that name them (TRADEMARKS.md, read on their own pages 18/12/2026):
-     * the FreeBSD Foundation's with the first use of its mark, Cloudflare's at the bottom of the first page that names
+     * the FreeBSD Foundation's mark notice with the first use of its mark (never the sentence its trademark page gives to
+     * those it has given permission: DaemoxCP has none, from any owner, section 4), Cloudflare's at the bottom of the first page that names
      * it, Redis's on each page that names it. Word for word, in English in every language.
      */
     static final List<String> NOTICES = List.of(
@@ -147,6 +150,35 @@ public class ProjectLinksTest {
             }
         }
         check("no other file writes one of the links (one part, never a copy)" + (ownLinks.isEmpty() ? "" : ": " + ownLinks), ownLinks.isEmpty());
+
+        System.out.println("\n== 4. No permission claimed ==");
+        // 20/12/2026: the README, TRADEMARKS.md and the panel's footer said that The FreeBSD Foundation had given its
+        // permission for the mark, the sentence the Foundation gives only to those it has given permission. DaemoxCP has
+        // no permission, licence or endorsement from any owner: it only installs and configures their software. No text
+        // the project ships may say otherwise.
+        Pattern claim = Pattern.compile("(?i)with (the )?permission of|used with (the )?permission|is used by [^.]{0,80}"
+                + " with|under (a )?licen[cs]e from|licensed by (the )?(FreeBSD|Cloudflare|Apache|Redis|Oracle|F5)");
+        List<Path> shipped = new ArrayList<>();
+        for (String f : List.of("README.md", "README.it.md", "TRADEMARKS.md", "THIRD-PARTY-NOTICES.md"))
+            if (Files.isRegularFile(Path.of(f))) shipped.add(Path.of(f));
+        try (java.util.stream.Stream<Path> w = Files.walk(Path.of("src/main/resources"))) {
+            w.filter(Files::isRegularFile).filter(f -> f.toString().matches(".*\\.(json|html|js|css|txt|md|properties)"))
+                    .forEach(shipped::add);
+        }
+        List<String> claims = new ArrayList<>();
+        for (Path f : shipped) {
+            String text = String.join(" ", Files.readString(f).split("\\s+"));
+            Matcher c = claim.matcher(text);
+            while (c.find()) claims.add(f + ": ..." + text.substring(Math.max(0, c.start() - 40), Math.min(text.length(), c.end() + 40)));
+        }
+        check("no shipped text claims a permission or a licence from a trademark owner (" + shipped.size() + " files): "
+                + claims, claims.isEmpty() && shipped.size() > 10);
+        String readme = Files.readString(Path.of("README.md")), marks = Files.readString(Path.of("TRADEMARKS.md"));
+        check("the README says under its title that DaemoxCP is not affiliated with The FreeBSD Foundation", readme.contains(
+                "FreeBSD is a registered trademark of The FreeBSD Foundation. DaemoxCP is not affiliated with, sponsored or"
+                + " endorsed by The FreeBSD Foundation."));
+        check("TRADEMARKS.md says it holds no permission, licence or endorsement from any owner",
+                String.join(" ", marks.split("\\s+")).contains("It holds no permission, licence or endorsement from any of these owners"));
 
         System.out.println(failed == 0 ? "\nALL PASSED" : "\nFAILED: " + failed);
         System.exit(failed == 0 ? 0 : 1);

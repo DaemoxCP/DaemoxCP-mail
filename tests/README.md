@@ -2998,3 +2998,10 @@ pages' files (Bootstrap, Chart.js, Font Awesome) listed, their headers intact. R
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.ThirdPartyNoticesTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.ProjectLinksTest
+
+**No permission claimed** (20/12/2026). The FreeBSD notice in the READMEs, TRADEMARKS.md and the panel's footer
+said that The FreeBSD Foundation had given its permission for the mark: the sentence the Foundation gives only to
+those it has given permission, and DaemoxCP has none, from any owner. It now reads "FreeBSD is a
+registered trademark of The FreeBSD Foundation", with DaemoxCP not affiliated with, sponsored or endorsed by it.
+**ProjectLinksTest** now fails when any text the project ships (the READMEs, TRADEMARKS.md, THIRD-PARTY-NOTICES.md,
+the panel's resources) claims a permission or a licence from a trademark owner.

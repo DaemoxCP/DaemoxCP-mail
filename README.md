@@ -11,7 +11,7 @@
 
 Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx · fail2ban · pf
 
-<sub>FreeBSD is a registered trademark of The FreeBSD Foundation. Other names belong to their owners: [TRADEMARKS.md](TRADEMARKS.md).</sub>
+<sub>FreeBSD is a registered trademark of The FreeBSD Foundation. DaemoxCP is not affiliated with, sponsored or endorsed by The FreeBSD Foundation. Other names belong to their owners: [TRADEMARKS.md](TRADEMARKS.md).</sub>
 
 `FreeBSD 15.1+ only` · `amd64 or arm64, tested on arm64 only` · `Java 25` · `AGPL-3.0` · `no Docker, no Linux layer` · `passwordless sign-in`
 
@@ -1028,13 +1028,12 @@ DaemoxCP Mail is free software, licensed under the **GNU Affero General Public L
 ([LICENSE](LICENSE)). You may use, study, modify and share it. If you distribute a modified version, or let others
 use it over a network, you must give them its source under the same license, with this copyright notice.
 
-FreeBSD is a registered trademark of The FreeBSD Foundation. Redis is a registered trademark of Redis Ltd. Any rights therein are reserved
-to Redis Ltd. Cloudflare, the Cloudflare logo, and Cloudflare Workers are trademarks and/or registered trademarks of
-Cloudflare, Inc. in the United States and other jurisdictions. Linux® is the registered trademark of Linus Torvalds
-in the U.S. and other countries.
-Every other owner's notice is in [TRADEMARKS.md](TRADEMARKS.md): DaemoxCP is not affiliated with, sponsored or
-endorsed by any of them, and shows none of their logos. The libraries the panel ships keep their own licences, listed
-with their texts in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-The 😈 is a plain emoji, used as a nod to the BSD Daemon: the official BSD Daemon artwork is
-© Marshall Kirk McKusick and is not included here. All the other software DaemoxCP Mail installs belongs to
-its authors, under its own license.
+FreeBSD is a registered trademark of The FreeBSD Foundation. Redis is a registered trademark of Redis Ltd. Any rights
+therein are reserved to Redis Ltd. Cloudflare, the Cloudflare logo, and Cloudflare Workers are trademarks and/or
+registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions. Linux® is the registered
+trademark of Linus Torvalds in the U.S. and other countries. Every other owner's notice is in
+[TRADEMARKS.md](TRADEMARKS.md): DaemoxCP is not affiliated with, sponsored or endorsed by any of them, and shows none of
+their logos. The libraries the panel ships keep their own licences, listed with their texts in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The 😈 is a plain emoji, used as a nod to the BSD Daemon: the official
+BSD Daemon artwork is © Marshall Kirk McKusick and is not included here. All the other software DaemoxCP Mail installs
+belongs to its authors, under its own license.
