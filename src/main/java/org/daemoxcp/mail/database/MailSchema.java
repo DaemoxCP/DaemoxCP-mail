@@ -175,6 +175,23 @@ public final class MailSchema {
         ensureDkimRotationHistoryTable();
         // The messages Rspamd learns from the users' moves are counted with no administrator
         ensureTrainingFromMoves();
+        // A mailbox without any sending limit, the administrator's choice (20/12/2026)
+        ensureRateLimitNoLimitColumn();
+    }
+
+    /**
+     * rate_limits.no_limit, for earlier installations: a mailbox without any sending limit, chosen on the page with its
+     * risk said. FALSE for every row already there: what applies to each mailbox does not change.
+     */
+    public void ensureRateLimitNoLimitColumn() {
+        try (Connection c = db.ownConnection(); Statement st = c.createStatement()) {
+            if (columnType(c, "rate_limits", "no_limit") == null) {
+                st.executeUpdate(SqlCatalog.MAIL_ADD_RATE_LIMIT_NO_LIMIT);
+                MailDatabase.LOGGER.info("Added the no_limit column to rate_limits: a mailbox may be left without a sending limit");
+            }
+        } catch (SQLException e) {
+            MailDatabase.LOGGER.log(Level.WARNING, "Cannot add the no_limit column to rate_limits", e);
+        }
     }
 
     /**

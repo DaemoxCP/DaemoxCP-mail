@@ -16,8 +16,13 @@
 //   8. The panel stopped: Postfix gets no answer and lets the mail pass (default_action=DUNNO). Started again, the
 //      counts are back from the disk, the refusals too, and a refusal right after does not send a second notice.
 //   9. Global limits the sender went over, once its own limit is gone: the page says so before saving, and Cancel
-//      saves nothing; confirmed, they are saved (and removed again).
-//  10. Everything removed: the limit, mailboxes, domain, mail folder, the report's settings as they were.
+//      saves nothing; confirmed, they are saved.
+//  10. A mailbox left without any limit (the third choice, 20/12/2026), from the page's window: the risk said there
+//      first, saved only when confirmed; it then sends past the global limits and nothing is refused, the report's
+//      recipient told once that it went over its count; put back to the global limit from the same window, the next
+//      message is refused.
+//  11. Everything removed: the limits, mailboxes, domain, mail folder, the report's settings and the global limit as
+//      they were (a fresh installation has one since 20/12/2026; the run takes it away and puts it back).
 //
 // ONLY on the test machine: it stops and starts the panel. Usage:
 //   HOST=<panel name> CHROMIUM=<chrome binary> REMOTE=root@<test machine> REMOTE_KEY=<ssh key> \
@@ -111,7 +116,7 @@ const READER_FILE = HELPERS + '/read.py';
     for (let i = 0; i < 40 && !(await portOpen(PORT)); i++) await sleep(250);
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--host-resolver-rules=MAP ' + HOST + ' 127.0.0.1'] });
     const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-GB' });
-    const made = { mailboxes: [], domain: 0, folder: '', limit: 0, report: null, globalBefore: null };
+    const made = { mailboxes: [], domain: 0, folder: '', limit: 0, freeLimit: false, report: null, globalBefore: null, globalRow: '' };
     let page;
     const api = (path, method, body) => page.evaluate(({ path, method, body }) => fetch(path, {
         method, headers: { 'Content-Type': 'application/json' },
@@ -133,7 +138,7 @@ const READER_FILE = HELPERS + '/read.py';
         .map(l => l.split('\t')).filter(x => x.length === 3 && x[0].includes('/rcv-' + TOKEN + '/') && pattern('mail.limitStop.subject', { mailbox: SENDER }).test(x[1]));
     const setLimit = async (hourly) => {
         const box = ((await api('/api/mailboxes', 'GET')).mailboxes || []).find(b => b.email === SENDER);
-        return api('/api/ratelimits', 'POST', { action: 'save_mailbox', mailbox_id: box.id, hourly: hourly, daily: 100, enabled: true });
+        return api('/api/ratelimits', 'POST', { action: 'save_mailbox', mailbox_id: box.id, mode: 'own', hourly: hourly, daily: 100, recipients: 50 });
     };
     try {
         remote('cat > ' + HELPER_FILE, HELPER);
@@ -159,8 +164,13 @@ const READER_FILE = HELPERS + '/read.py';
             remote('postconf -h smtpd_data_restrictions').includes('private/daemoxcp-sending-limits'));
 
         console.log('\n== 2. A limit of 3 per hour, and the report on to the receiver ==');
+        // The global limit as it was (a fresh installation has 50 per hour since 20/12/2026), taken away for the run
+        // through the panel, which reads the limits again at once; put back at the end
         made.globalBefore = (await api('/api/ratelimits', 'GET')).global || {};
-        check('no global limit on the test machine before the run (the mailbox without a limit has none)', made.globalBefore.notSet === true);
+        made.globalRow = SQL("SELECT max_per_hour, max_per_day, max_recipients, enabled, no_limit FROM rate_limits WHERE target_type = 'global';").trim();
+        const globalId = SQL("SELECT id FROM rate_limits WHERE target_type = 'global';").trim();
+        if (/^\d+$/.test(globalId)) await api('/api/ratelimits', 'POST', { action: 'delete', id: Number(globalId) });
+        check('no global limit for the run (before: ' + (made.globalRow || 'none') + ')', ((await api('/api/ratelimits', 'GET')).global || {}).notSet === true);
         made.report = SQL("SELECT setting_key, HEX(setting_value) FROM panel_settings WHERE setting_key LIKE 'report%' ORDER BY setting_key;");
         SQL("INSERT INTO panel_settings (setting_key, setting_value) VALUES ('report_enabled', '0'), ('report_to', '" + RCV + "'), ('report_lang', 'en')"
             + " ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value);");
@@ -197,7 +207,9 @@ const READER_FILE = HELPERS + '/read.py';
         const enf = (await page.locator('#rlEnforcement').innerText()).trim();
         check('"Applied" (' + enf.slice(0, 60) + '...)', /^Applied/.test(enf) && /alert-success/.test(await page.locator('#rlEnforcement').getAttribute('class')));
         const row = page.locator('#limitsBody tr', { hasText: SENDER });
-        const sentCell = (await row.locator('td').nth(4).innerText()).trim().split('\n').map(x => x.trim());
+        const sentCell = (await row.locator('td').nth(2).innerText()).trim().split('\n').map(x => x.trim());
+        check('the column that says which limit applies: its own, 3 per hour (' + (await row.locator('td').nth(1).innerText()).trim() + ')',
+            (await row.locator('td').nth(1).innerText()).trim() === fill('rl.appliesOwn', { hour: 3, day: 100, recipients: 50 }));
         check('the sender\'s row: 3 in the hour, 3 in the day, and 1 refused (' + sentCell.join(' | ') + ')',
             sentCell[0] === '3 / 3' && sentCell[1] === fill('rl.refusedCell', { n: 1 }));
         await page.waitForSelector('#rlRefused:not([hidden])', { timeout: 10000 });
@@ -305,19 +317,77 @@ const READER_FILE = HELPERS + '/read.py';
         await page.waitForFunction(t => document.getElementById('rlGlobalState').textContent === t, EN['rl.globalSet'], { timeout: 15000 }).catch(() => {});
         check('and the page reads the state again: "' + (await page.locator('#rlGlobalState').innerText()).trim().slice(0, 50) + '..."',
             (await page.locator('#rlGlobalState').innerText()).trim() === EN['rl.globalSet']);
+
+        console.log('\n== 10. A mailbox without any limit ==');
+        const freeBox = ((await api('/api/mailboxes', 'GET')).mailboxes || []).find(b => b.email === FREE);
+        await page.click('[data-on-click="newLimit()"]');
+        await page.waitForSelector('#addLimitModal.show', { timeout: 10000 });
+        await page.selectOption('#limitMailbox', String(freeBox.id));
+        await page.check('#limitModeNone');
+        check('"No limit": the warning in the window, and the notice goes to the report\'s recipient',
+            (await page.locator('#limitNoneFields .alert-warning').innerText()).trim() === EN['rl.noLimitWarn']
+            && (await page.locator('#limitTellAboveHint').innerText()).trim() === EN['rl.tellAboveHint']);
+        await page.fill('#limitTellAbove', '3');
+        await page.click('#limitSave');
+        await page.waitForSelector('#limitRisk:not([hidden])', { timeout: 15000 });
+        check('the server\'s risk in the window, with the address (' + (await page.locator('#limitRisk').innerText()).trim().slice(0, 70) + '...)',
+            (await page.locator('#limitRisk').innerText()).trim() === fill('server.rl.noLimitRisk', { mailbox: FREE })
+            && (await page.locator('#limitSave').innerText()).trim() === EN['rl.confirmNoLimit']);
+        check('not saved yet', !((await api('/api/ratelimits', 'GET')).limits || []).some(l => l.email === FREE));
+        await page.click('#limitSave');
+        await page.waitForSelector('#addLimitModal', { state: 'hidden', timeout: 15000 });
+        made.freeLimit = true;
+        const freeRow = ((await api('/api/ratelimits', 'GET')).limits || []).find(l => l.email === FREE) || {};
+        check('confirmed: saved as no limit, told above 3 (' + JSON.stringify(freeRow) + ')', freeRow.mode === 'none' && freeRow.tell_above === 3);
+        const freeCell = page.locator('#limitsBody tr', { hasText: FREE }).locator('td').nth(1);
+        await freeCell.waitFor({ timeout: 10000 });
+        // What a screen reader reads: the badge, a pause, the sentence ("No limit: never stopped; ...")
+        const freeText = (await freeCell.textContent()).replace(/\s+/g, ' ').trim();
+        check('its row says "No limit" in words (' + freeText + ')', freeText === EN['rl.badgeNone'] + ': ' + fill('rl.appliesNone', { n: 3 }));
+        const many = [2, 3, 4, 5].map(i => submit(FREE, RCV, 'F' + i + TOKEN));
+        check('four more with the global limit at 2 per hour: every one goes (' + many.join(', ') + ')', many.every(x => x === '250'));
+        const busyNotices = () => remote('/usr/local/bin/python3.12 ' + READER_FILE + ' "' + made.folder + '" 2>/dev/null || true').split('\n')
+            .map(l => l.split('\t')).filter(x => x.length === 3 && x[0].includes('/rcv-' + TOKEN + '/')
+                && pattern('mail.limitBusy.subject', { mailbox: FREE }).test(x[1]));
+        let busy = [];
+        for (let i = 0; i < 60 && !busy.length; i++) { busy = busyNotices(); if (!busy.length) await sleep(1000); }
+        check('the report\'s recipient told that it went over 3 in the hour (' + (busy[0] || [])[1] + ')', busy.length === 1);
+        check('it says nothing was refused, and what to do if it is not the site', (busy[0] || ['', '', ''])[2].includes('Nothing was refused')
+            && (busy[0] || ['', '', ''])[2].includes(fill('mail.limitBusy.todo', { mailbox: FREE })));
+        check('one more: it goes, and no second notice', submit(FREE, RCV, 'F6' + TOKEN) === '250' && (await sleep(8000), busyNotices().length === 1));
+        const freeRefused = ((((await api('/api/ratelimits', 'GET')).enforcement || {}).refused || {})[FREE] || {}).day || 0;
+        check('never refused (' + freeRefused + ')', freeRefused === 0);
+        await page.click('[data-limit-edit="' + freeRow.id + '"]');
+        await page.waitForSelector('#addLimitModal.show', { timeout: 10000 });
+        check('edit: "No limit" chosen, 3 filled in', await page.isChecked('#limitModeNone') && (await page.inputValue('#limitTellAbove')) === '3');
+        await page.check('#limitModeGlobal');
+        await page.click('#limitSave');
+        await page.waitForSelector('#addLimitModal', { state: 'hidden', timeout: 15000 });
+        check('back to the global limit: its row gone', !((await api('/api/ratelimits', 'GET')).limits || []).some(l => l.email === FREE));
+        made.freeLimit = false;
+        const stoppedNow = submit(FREE, RCV, 'F7' + TOKEN);
+        check('and the next message is refused by the global limit (' + stoppedNow + ')', /^450 4\.7\.1 .*2 messages per hour/.test(stoppedNow));
         check('no script errors (' + errors.join(' | ').slice(0, 160) + ')', errors.length === 0);
     } catch (e) {
         check('the run went to the end (' + e.message.split('\n')[0] + ')', false);
     } finally {
-        console.log('\n== 10. Everything removed ==');
+        console.log('\n== 11. Everything removed ==');
         try {
             if (made.limit) await api('/api/ratelimits', 'POST', { action: 'delete', id: made.limit });
-            // A global limit saved by this run (confirmed, or saved without asking by a fault), removed through the panel,
-            // which reads the limits again at once
-            if (made.globalBefore && made.globalBefore.notSet && !((await api('/api/ratelimits', 'GET')).global || {}).notSet) {
-                const id = SQL("SELECT id FROM rate_limits WHERE target_type = 'global';").trim();
-                if (/^\d+$/.test(id)) await api('/api/ratelimits', 'POST', { action: 'delete', id: Number(id) });
+            if (made.freeLimit) {
+                const fb = ((await api('/api/mailboxes', 'GET')).mailboxes || []).find(b => b.email === FREE);
+                if (fb) await api('/api/ratelimits', 'POST', { action: 'save_mailbox', mailbox_id: fb.id, mode: 'global' });
             }
+            // The global limit as it was: removed through the panel (which reads the limits again at once), then saved
+            // again with its values if there was one (max_size_mb left out: Postfix's size is not touched)
+            const gid = SQL("SELECT id FROM rate_limits WHERE target_type = 'global';").trim();
+            if (/^\d+$/.test(gid)) await api('/api/ratelimits', 'POST', { action: 'delete', id: Number(gid) });
+            if (made.globalRow) {
+                const [h, d, rc] = made.globalRow.split('\t').map(Number);
+                await api('/api/ratelimits', 'POST', { action: 'save_global', hourly: h, daily: d, recipients: rc, confirmed: true });
+            }
+            check('the global limit as it was (' + (made.globalRow || 'none') + ')', SQL("SELECT max_per_hour, max_per_day, max_recipients,"
+                + " enabled, no_limit FROM rate_limits WHERE target_type = 'global';").trim() === made.globalRow);
             // The report's settings as they were: the same keys with the same bytes, the others removed
             if (made.report !== null) {
                 const rows = made.report.split('\n').filter(Boolean).map(l => l.split('\t'));
@@ -325,7 +395,6 @@ const READER_FILE = HELPERS + '/read.py';
                     + rows.map(x => "UPDATE panel_settings SET setting_value = UNHEX('" + x[1] + "') WHERE setting_key = '" + x[0] + "';").join(''));
                 check('the report\'s settings as they were', SQL("SELECT setting_key, HEX(setting_value) FROM panel_settings WHERE setting_key LIKE 'report%' ORDER BY setting_key;") === made.report);
             }
-            check('no global limit left of this run', !made.globalBefore || !made.globalBefore.notSet || ((await api('/api/ratelimits', 'GET')).global || {}).notSet === true);
             for (const id of made.mailboxes) await api('/api/mailboxes?id=' + id, 'DELETE', {});
             if (made.domain) await api('/api/domains?id=' + made.domain, 'DELETE', {});
             if (made.folder.includes(TOKEN)) remote('rm -rf -- "' + made.folder + '"');

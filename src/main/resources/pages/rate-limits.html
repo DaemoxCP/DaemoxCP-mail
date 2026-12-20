@@ -30,20 +30,31 @@
                     <h2 class="card-heading"><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:rl.global}}</h2>
                 </div>
                 <div class="card-body">
+                    <!-- Nobody has a limit while the global limits are not saved: said in a notice, not in small grey
+                         type under the button (20/12/2026: a server ran without any limit and nothing said so clearly). -->
+                    <div class="alert alert-warning small" id="rlGlobalWarning" role="status" hidden>
+                        <i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>{{t:rl.globalNotSet}}
+                    </div>
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-6 col-xl-3">
                             <div class="mb-3">
                                 <label class="form-label" for="globalHourly">{{t:rl.hourlyPerMailbox}}</label>
                                 <input type="number" class="form-control" id="globalHourly" min="1" max="1000000" value="50">
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6 col-xl-3">
                             <div class="mb-3">
                                 <label class="form-label" for="globalDaily">{{t:rl.dailyPerMailbox}}</label>
                                 <input type="number" class="form-control" id="globalDaily" min="1" max="10000000" value="500">
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6 col-xl-3">
+                            <div class="mb-3">
+                                <label class="form-label" for="globalRecipients">{{t:rl.recipients}}</label>
+                                <input type="number" class="form-control" id="globalRecipients" min="1" max="10000" value="50">
+                            </div>
+                        </div>
+                        <div class="col-md-6 col-xl-3">
                             <div class="mb-3">
                                 <label class="form-label" for="globalMaxSize">{{t:rl.maxSize}}</label>
                                 <input type="number" class="form-control" id="globalMaxSize" min="1" max="1024" value="25" aria-describedby="globalMaxSizeHint">
@@ -71,16 +82,13 @@
                             <thead>
                                 <tr>
                                     <th scope="col">{{t:rl.colMailbox}}</th>
-                                    <th scope="col" class="text-center">{{t:rl.colHourly}}</th>
-                                    <th scope="col" class="text-center">{{t:rl.colDaily}}</th>
-                                    <th scope="col" class="text-center">{{t:rl.colRecipients}}</th>
+                                    <th scope="col">{{t:rl.colApplies}}</th>
                                     <th scope="col" class="text-center">{{t:rl.colSent}}</th>
-                                    <th scope="col" class="text-center">{{t:que.colState}}</th>
                                     <th scope="col">{{t:home.colActions}}</th>
                                 </tr>
                             </thead>
                             <tbody id="limitsBody">
-                                <tr><td colspan="7" class="text-center text-muted">{{t:common.loading}}</td></tr>
+                                <tr><td colspan="4" class="text-center text-muted">{{t:common.loading}}</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -110,24 +118,58 @@
                             <option value="">{{t:rl.chooseMailbox}}</option>
                         </select>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label" for="limitHourly">{{t:rl.hourly}}</label>
-                        <input type="number" class="form-control" id="limitHourly" min="1" max="1000000" value="50" aria-describedby="limitSitesHint">
-                        <div class="form-text" id="limitSitesHint">{{t:rl.sitesHint}}</div>
+                    <!-- Which limit (20/12/2026, the owner's choice): the global one, one of its own, or none at all.
+                         Before, a "Limit enabled" box: unticked it looked like "no limit" and meant "the global one". -->
+                    <fieldset class="mb-3">
+                        <legend class="form-label fs-6 mb-2">{{t:rl.which}}</legend>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="radio" name="limitMode" id="limitModeGlobal" value="global" aria-describedby="limitModeGlobalHint">
+                            <label class="form-check-label" for="limitModeGlobal">{{t:rl.modeGlobal}}</label>
+                            <div class="form-text mt-0" id="limitModeGlobalHint">{{t:rl.modeGlobalHint}}</div>
+                        </div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="radio" name="limitMode" id="limitModeOwn" value="own" aria-describedby="limitModeOwnHint" checked>
+                            <label class="form-check-label" for="limitModeOwn">{{t:rl.modeOwn}}</label>
+                            <div class="form-text mt-0" id="limitModeOwnHint">{{t:rl.sitesHint}}</div>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="limitMode" id="limitModeNone" value="none" aria-describedby="limitModeNoneHint">
+                            <label class="form-check-label" for="limitModeNone">{{t:rl.modeNone}}</label>
+                            <div class="form-text mt-0" id="limitModeNoneHint">{{t:rl.modeNoneHint}}</div>
+                        </div>
+                    </fieldset>
+                    <div id="limitOwnFields">
+                        <div class="mb-3">
+                            <label class="form-label" for="limitHourly">{{t:rl.hourly}}</label>
+                            <input type="number" class="form-control" id="limitHourly" min="1" max="1000000" value="50">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="limitDaily">{{t:rl.daily}}</label>
+                            <input type="number" class="form-control" id="limitDaily" min="1" max="10000000" value="500">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="limitRecipients">{{t:rl.recipients}}</label>
+                            <input type="number" class="form-control" id="limitRecipients" min="1" max="10000" value="50">
+                        </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label" for="limitDaily">{{t:rl.daily}}</label>
-                        <input type="number" class="form-control" id="limitDaily" min="1" max="10000000" value="500">
+                    <div id="limitNoneFields" hidden>
+                        <div class="alert alert-warning small" role="note">
+                            <i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>{{t:rl.noLimitWarn}}
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="limitTellAbove">{{t:rl.tellAbove}}</label>
+                            <input type="number" class="form-control" id="limitTellAbove" min="0" max="1000000" value="500" aria-describedby="limitTellAboveHint">
+                            <div class="form-text" id="limitTellAboveHint"></div>
+                        </div>
                     </div>
-                    <div class="form-check mb-3">
-                        <input type="checkbox" class="form-check-input" id="limitEnabled" checked>
-                        <label class="form-check-label" for="limitEnabled">{{t:rl.enabled}}</label>
-                    </div>
+                    <!-- The server's risk for "No limit", said in this window (one window at a time: Bootstrap does not
+                         stack them); the save button then says what it does, in red. -->
+                    <div class="alert alert-danger small" id="limitRisk" role="alert" hidden></div>
                     <div id="limitErr" class="text-danger small" role="alert"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:common.cancel}}</button>
-                    <button type="button" class="btn btn-primary" data-on-click="saveLimit()"><i class="fas fa-floppy-disk me-1" aria-hidden="true"></i>{{t:common.save}}</button>
+                    <button type="button" class="btn btn-primary" id="limitSave" data-on-click="saveLimit()"><i class="fas fa-floppy-disk me-1" aria-hidden="true"></i>{{t:common.save}}</button>
                 </div>
             </div>
         </div>
@@ -135,6 +177,9 @@
 {{part:footer-section}}    <script>
         const csrfToken = document.getElementById('csrf_token').value;
         let currentLimits = [];
+        // What the last read said: whether the global limits are saved, whether anybody is told by email.
+        let globalNotSet = false;
+        let alertsOn = false;
 
         function rlMsg(text, kind) {
             document.getElementById('rlMsg').innerHTML = text
@@ -157,7 +202,7 @@
                 .then(data => {
                     const tbody = document.getElementById('limitsBody');
                     if (!data.success) {
-                        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">' + escHtml(data.error || t('common.unknownErrorCap')) + '</td></tr>';
+                        tbody.innerHTML = '<tr><td colspan="4" class="text-center text-danger">' + escHtml(data.error || t('common.unknownErrorCap')) + '</td></tr>';
                         return;
                     }
                     // Whether they apply, or why not; and who sent the most in the last 24 hours.
@@ -167,7 +212,10 @@
                     box.className = 'alert small ' + (enf.applied ? 'alert-success' : 'alert-warning');
                     box.textContent = enf.applied ? t('rl.applied') : t('rl.notApplied', { reason: enf.reason || '?' });
                     box.hidden = false;
-                    document.getElementById('rlGlobalState').textContent = (data.global || {}).notSet ? t('rl.globalNotSet') : t('rl.globalSet');
+                    globalNotSet = !!(data.global || {}).notSet;
+                    alertsOn = !!enf.alerts;
+                    document.getElementById('rlGlobalWarning').hidden = !globalNotSet;
+                    document.getElementById('rlGlobalState').textContent = globalNotSet ? '' : t('rl.globalSet');
                     const top = Object.keys(usage).sort((a, b) => usage[b].day - usage[a].day).slice(0, 5);
                     document.getElementById('rlTopSenders').textContent = top.length
                         ? t('rl.topSenders', { list: top.map(u => u + ' (' + usage[u].day + ')').join(', ') }) : t('rl.noSending');
@@ -175,30 +223,26 @@
                     const g = data.global || {};
                     document.getElementById('globalHourly').value = g.hourly || 50;
                     document.getElementById('globalDaily').value = g.daily || 500;
+                    document.getElementById('globalRecipients').value = g.max_recipients || 50;
                     if (g.max_size_mb !== null && g.max_size_mb !== undefined) document.getElementById('globalMaxSize').value = g.max_size_mb;
                     if (g.max_size_note) rlMsg(g.max_size_note, 'warning');
                     currentLimits = data.limits || [];
                     if (!currentLimits.length) {
-                        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">' + escHtml(t('rl.none')) + '</td></tr>';
+                        tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">' + escHtml(t('rl.none')) + '</td></tr>';
                         return;
                     }
-                    // The "Usage Today" column showed a count that nobody computes: the panel
-                    // does not keep track of the sends per mailbox. In its place there is a figure
-                    // that really exists, the maximum number of recipients.
+                    // One column says which limit applies to the mailbox, in words and with an icon (the colour is
+                    // never the only sign): its own, none at all, or the global one because its own is switched off.
                     tbody.innerHTML = currentLimits.map(limit => {
                         const who = escHtml(limit.email);
-                        return `<tr class="${limit.enabled ? '' : 'limit-disabled'}">
+                        const key = String(limit.email).toLowerCase();
+                        const used = usage[key] || {};
+                        return `<tr>
                             <td data-label="${escHtml(t('rl.colMailbox'))}" class="text-long"><i class="fas fa-envelope me-1" aria-hidden="true"></i>${who}</td>
-                            <td data-label="${escHtml(t('rl.colHourly'))}" class="text-center">${escHtml(limit.hourly_limit)}</td>
-                            <td data-label="${escHtml(t('rl.colDaily'))}" class="text-center">${escHtml(limit.daily_limit)}</td>
-                            <td data-label="${escHtml(t('rl.colRecipients'))}" class="text-center">${escHtml(limit.max_recipients)}</td>
-                            <td data-label="${escHtml(t('rl.colSent'))}" class="text-center">${escHtml(t('rl.sentLine', {
-                                hour: (usage[String(limit.email).toLowerCase()] || {}).hour || 0, day: (usage[String(limit.email).toLowerCase()] || {}).day || 0 }))}${
-                                ((enf.refused || {})[String(limit.email).toLowerCase()] || {}).day
-                                    ? '<div class="small text-danger">' + escHtml(t('rl.refusedCell', { n: enf.refused[String(limit.email).toLowerCase()].day })) + '</div>' : ''}</td>
-                            <td data-label="${escHtml(t('que.colState'))}" class="text-center">${limit.enabled
-                                ? '<span class="badge bg-success">' + escHtml(t('rl.active')) + '</span>'
-                                : '<span class="badge bg-secondary">' + escHtml(t('mbx.inactive')) + '</span>'}</td>
+                            <td data-label="${escHtml(t('rl.colApplies'))}">${appliesCell(limit)}</td>
+                            <td data-label="${escHtml(t('rl.colSent'))}" class="text-center">${escHtml(t('rl.sentLine', { hour: used.hour || 0, day: used.day || 0 }))}${
+                                ((enf.refused || {})[key] || {}).day
+                                    ? '<div class="small text-danger">' + escHtml(t('rl.refusedCell', { n: enf.refused[key].day })) + '</div>' : ''}</td>
                             <td data-label="${escHtml(t('home.colActions'))}" class="text-nowrap">
                                 <button type="button" class="btn btn-sm btn-outline-primary" data-limit-edit="${escHtml(limit.id)}" aria-label="${escHtml(t('rl.editOf', { mailbox: limit.email }))}" title="${escHtml(t('common.edit'))}">
                                     <i class="fas fa-edit" aria-hidden="true"></i>
@@ -212,6 +256,23 @@
                 })
                 .catch(() => rlMsg(t('common.noAnswer'), 'danger'));
             loadMailboxes();
+        }
+
+        // Which limit applies to a mailbox of the list: an icon and the words (the icon is decorative, the words say it).
+        // Between the badge and its sentence a pause only screen readers hear: "No limit: never stopped" and not
+        // "No limitnever stopped" (measured on the VM, 21/12/2026).
+        function appliesCell(limit) {
+            if (limit.mode === 'none') {
+                return '<span class="badge bg-warning text-dark me-1"><i class="fas fa-infinity me-1" aria-hidden="true"></i>'
+                    + escHtml(t('rl.badgeNone')) + '</span><span class="visually-hidden">: </span><span class="small">' + escHtml(limit.tell_above > 0
+                        ? t('rl.appliesNone', { n: limit.tell_above }) : t('rl.appliesNoneSilent')) + '</span>';
+            }
+            if (limit.mode === 'off') {
+                return '<i class="fas fa-globe me-1" aria-hidden="true"></i><span class="small">' + escHtml(globalNotSet
+                    ? t('rl.appliesOffNoGlobal') : t('rl.appliesOff', { hour: limit.hourly_limit, day: limit.daily_limit })) + '</span>';
+            }
+            return '<i class="fas fa-gauge me-1" aria-hidden="true"></i><span class="small">' + escHtml(t('rl.appliesOwn',
+                { hour: limit.hourly_limit, day: limit.daily_limit, recipients: limit.max_recipients })) + '</span>';
         }
 
         // The mailboxes stopped in the last 24 hours, each with the button that gives it a limit of its own (or opens
@@ -270,6 +331,7 @@
                 action: 'save_global',
                 hourly: parseInt(document.getElementById('globalHourly').value, 10) || 0,
                 daily: parseInt(document.getElementById('globalDaily').value, 10) || 0,
+                recipients: parseInt(document.getElementById('globalRecipients').value, 10) || 0,
                 max_size_mb: parseInt(document.getElementById('globalMaxSize').value, 10) || 0,
                 confirmed: confirmed === true
             }).then(async data => {
@@ -292,15 +354,51 @@
             }
             // The limit is tied to the mailbox: for another mailbox a new one is created
             select.disabled = !!limit;
-            document.getElementById('limitHourly').value = limit ? limit.hourly_limit : 50;
-            document.getElementById('limitDaily').value = limit ? limit.daily_limit : 500;
-            document.getElementById('limitEnabled').checked = limit ? !!limit.enabled : true;
+            // The choice that applies now: for a limit switched off (saved before the three choices) that is the global
+            // one, with its numbers ready under "A limit of its own".
+            const mode = !limit ? 'own' : limit.mode === 'none' ? 'none' : limit.mode === 'off' ? 'global' : 'own';
+            document.getElementById('limitMode' + mode.charAt(0).toUpperCase() + mode.slice(1)).checked = true;
+            const own = limit && limit.mode !== 'none';
+            document.getElementById('limitHourly').value = own ? limit.hourly_limit : 50;
+            document.getElementById('limitDaily').value = own ? limit.daily_limit : 500;
+            document.getElementById('limitRecipients').value = own && limit.max_recipients > 0 ? limit.max_recipients : 50;
+            document.getElementById('limitTellAbove').value = limit && limit.mode === 'none' ? limit.tell_above : 500;
+            document.getElementById('limitTellAboveHint').textContent = alertsOn ? t('rl.tellAboveHint') : t('rl.tellAboveNoReport');
+            showModeFields();
             document.getElementById('limitErr').textContent = '';
             bootstrap.Modal.getOrCreateInstance(document.getElementById('addLimitModal')).show();
         }
 
         function newLimit() {
             openLimitModal(null);
+        }
+
+        function chosenMode() {
+            const c = document.querySelector('input[name="limitMode"]:checked');
+            return c ? c.value : 'own';
+        }
+
+        // Only the fields of the choice made: the numbers for a limit of its own, the risk and the notice for none.
+        // Any change takes back a risk already said: it is said again for what is saved.
+        function showModeFields() {
+            const mode = chosenMode();
+            document.getElementById('limitOwnFields').hidden = mode !== 'own';
+            document.getElementById('limitNoneFields').hidden = mode !== 'none';
+            showRisk(null);
+        }
+        document.querySelectorAll('input[name="limitMode"]').forEach(r => r.addEventListener('change', showModeFields));
+        document.getElementById('limitTellAbove').addEventListener('input', () => showRisk(null));
+
+        // The server's risk shown, and the save button turned into "Leave it without a limit" (red); null takes it back.
+        let riskShown = false;
+        function showRisk(text) {
+            riskShown = !!text;
+            const box = document.getElementById('limitRisk');
+            box.textContent = text || '';
+            box.hidden = !text;
+            const save = document.getElementById('limitSave');
+            save.className = 'btn ' + (text ? 'btn-danger' : 'btn-primary');
+            panelIconText(save, text ? 'fa-triangle-exclamation' : 'fa-floppy-disk', t(text ? 'rl.confirmNoLimit' : 'common.save'));
         }
 
         document.getElementById('limitsBody').addEventListener('click', e => {
@@ -313,6 +411,8 @@
             else deleteLimit(limit);
         });
 
+        // Saved with the choice made. "No limit": the server says the risk first, shown in this window, and saves only
+        // when the button, now "Leave it without a limit", is pressed again with nothing changed.
         function saveLimit() {
             const mailboxId = parseInt(document.getElementById('limitMailbox').value, 10);
             const err = document.getElementById('limitErr');
@@ -320,13 +420,22 @@
                 err.textContent = t('rl.chooseMailboxFirst');
                 return;
             }
-            rlPost({
-                action: 'save_mailbox',
-                mailbox_id: mailboxId,
-                hourly: parseInt(document.getElementById('limitHourly').value, 10) || 0,
-                daily: parseInt(document.getElementById('limitDaily').value, 10) || 0,
-                enabled: document.getElementById('limitEnabled').checked
-            }).then(data => {
+            const mode = chosenMode();
+            const body = { action: 'save_mailbox', mailbox_id: mailboxId, mode: mode, confirmed: mode === 'none' && riskShown };
+            if (mode === 'own') {
+                body.hourly = parseInt(document.getElementById('limitHourly').value, 10) || 0;
+                body.daily = parseInt(document.getElementById('limitDaily').value, 10) || 0;
+                body.recipients = parseInt(document.getElementById('limitRecipients').value, 10) || 0;
+            } else if (mode === 'none') {
+                const n = parseInt(document.getElementById('limitTellAbove').value, 10);
+                body.tell_above = Number.isNaN(n) ? -1 : n;
+            }
+            err.textContent = '';
+            rlPost(body).then(data => {
+                if (!data.success && data.confirm) {
+                    showRisk(data.confirm);
+                    return;
+                }
                 if (data.success) {
                     bootstrap.Modal.getInstance(document.getElementById('addLimitModal')).hide();
                     rlMsg(data.message || t('common.done'), 'success');

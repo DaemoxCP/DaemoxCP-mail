@@ -3,7 +3,6 @@ package org.daemoxcp.mail.webserver;
 import org.daemoxcp.mail.TestSql;
 
 import com.sun.net.httpserver.HttpsServer;
-import org.json.JSONArray;
 import org.json.JSONObject;
 import org.daemoxcp.mail.Main;
 import org.daemoxcp.mail.database.MailDatabase;
@@ -33,9 +32,12 @@ import java.util.concurrent.Executors;
  * Checked: without a session 401; every POST without the CSRF token 403; zero and a daily limit
  * below the hourly one refused with the reason; saving the global limits again UPDATES the one
  * global row (with target_id NULL, MySQL's UNIQUE index let every save add a row) and removes the
- * NULL rows left from before; a mailbox limit created, updated in place and deleted with the
- * action names and fields the page sends (it used to send create/update/id, which the server
- * did not know: no mailbox limit could be created or deleted); everything in the audit log.
+ * NULL rows left from before, with the recipients per message from the form; a mailbox's three
+ * choices (20/12/2026): its own limit (created, then updated in place), no limit at all (refused
+ * without the confirmation, the risk said by the server and nothing saved; then saved with the
+ * count above which the administrator is told), the global one (its row removed); a limit switched
+ * off before the three choices read as "off"; the no_limit column added to a table of before;
+ * deleted with the action names the page sends; everything in the audit log.
  *
  * Usage (with the test MySQL of README.md):
  *   java -Dmysql.port=33062 -Dmysql.user=daemoxcp_mail -Dmysql.password=... -Dmysql.database=daemoxcp_mail_test \
@@ -161,35 +163,123 @@ public class RateLimitsApiTest {
             JSONObject low = post("{\"action\":\"save_global\",\"hourly\":100,\"daily\":50" + tok, en);
             check("daily below hourly refused: " + low.optString("error"), !low.optBoolean("success") && low.optString("error").contains("(50)"));
             JSONObject g1 = post("{\"action\":\"save_global\",\"hourly\":20,\"daily\":200" + tok, en);
-            check("saved: " + g1.optString("message"), g1.optBoolean("success") && g1.optString("message").equals("Global limits saved: 20 per hour, 200 per day."));
-            JSONObject g2 = post("{\"action\":\"save_global\",\"hourly\":30,\"daily\":300" + tok, en);
-            check("saved again", g2.optBoolean("success"));
+            check("saved without recipients (the recipients kept): " + g1.optString("message"), g1.optBoolean("success")
+                    && g1.optString("message").startsWith("Global limits saved: 20 per hour, 200 per day, "));
+            for (int bad : new int[]{0, 10_001}) {
+                JSONObject r = post("{\"action\":\"save_global\",\"hourly\":30,\"daily\":300,\"recipients\":" + bad + tok, en);
+                check(bad + " recipients refused: " + r.optString("error"), !r.optBoolean("success")
+                        && r.optString("error").equals("The recipients per message must be from 1 to 10,000."));
+            }
+            JSONObject g2 = post("{\"action\":\"save_global\",\"hourly\":30,\"daily\":300,\"recipients\":25" + tok, en);
+            check("saved again with 25 recipients: " + g2.optString("message"), g2.optBoolean("success")
+                    && g2.optString("message").equals("Global limits saved: 30 per hour, 300 per day, 25 recipients per message."));
             check("ONE global row, target_id 0, with the new values; the NULL rows gone",
                     count(c, "SELECT COUNT(*) FROM rate_limits WHERE target_type='global'") == 1
-                    && count(c, "SELECT COUNT(*) FROM rate_limits WHERE target_type='global' AND target_id=0 AND max_per_hour=30 AND max_per_day=300") == 1);
+                    && count(c, "SELECT COUNT(*) FROM rate_limits WHERE target_type='global' AND target_id=0 AND max_per_hour=30"
+                            + " AND max_per_day=300 AND max_recipients=25 AND no_limit=0") == 1);
             JSONObject read = new JSONObject(send("GET", "/api/ratelimits", null, en).body());
-            check("read back: 30 and 300", read.getJSONObject("global").getInt("hourly") == 30 && read.getJSONObject("global").getInt("daily") == 300);
+            check("read back: 30, 300 and 25", read.getJSONObject("global").getInt("hourly") == 30
+                    && read.getJSONObject("global").getInt("daily") == 300 && read.getJSONObject("global").getInt("max_recipients") == 25);
             check("in the audit log: RATELIMIT_GLOBAL", waitForLine(audit, "RATELIMIT_GLOBAL"));
 
-            System.out.println("\n== A mailbox limit ==");
-            JSONObject none = post("{\"action\":\"save_mailbox\",\"mailbox_id\":0,\"hourly\":5,\"daily\":50" + tok, en);
+            System.out.println("\n== A mailbox: a limit of its own ==");
+            String mb = "{\"action\":\"save_mailbox\",\"mailbox_id\":" + mailboxId;
+            JSONObject none = post("{\"action\":\"save_mailbox\",\"mailbox_id\":0,\"mode\":\"own\",\"hourly\":5,\"daily\":50" + tok, en);
             check("no mailbox: " + none.optString("error"), !none.optBoolean("success") && none.optString("error").equals("Choose a mailbox."));
-            JSONObject m1 = post("{\"action\":\"save_mailbox\",\"mailbox_id\":" + mailboxId + ",\"hourly\":5,\"daily\":50,\"enabled\":true" + tok, en);
-            check("created: " + m1.optString("message"), m1.optBoolean("success"));
-            JSONObject m2 = post("{\"action\":\"save_mailbox\",\"mailbox_id\":" + mailboxId + ",\"hourly\":7,\"daily\":70,\"enabled\":false" + tok, en);
-            check("saved again: updated in place, one row", m2.optBoolean("success")
+            JSONObject ghost = post("{\"action\":\"save_mailbox\",\"mailbox_id\":999999,\"mode\":\"none\",\"tell_above\":5" + tok, en);
+            check("a mailbox that does not exist: the same", !ghost.optBoolean("success") && ghost.optString("error").equals("Choose a mailbox."));
+            JSONObject noRcpt = post(mb + ",\"mode\":\"own\",\"hourly\":5,\"daily\":50,\"recipients\":0" + tok, en);
+            check("0 recipients refused: " + noRcpt.optString("error"), !noRcpt.optBoolean("success")
+                    && noRcpt.optString("error").equals("The recipients per message must be from 1 to 10,000."));
+            JSONObject lowDay = post(mb + ",\"mode\":\"own\",\"hourly\":50,\"daily\":5,\"recipients\":3" + tok, en);
+            check("daily below hourly refused", !lowDay.optBoolean("success") && lowDay.optString("error").contains("(5)"));
+            check("nothing saved for it", count(c, "SELECT COUNT(*) FROM rate_limits WHERE target_type='mailbox'") == 0);
+            JSONObject m1 = post(mb + ",\"mode\":\"own\",\"hourly\":5,\"daily\":50,\"recipients\":3" + tok, en);
+            check("created: " + m1.optString("message"), m1.optBoolean("success") && m1.optString("message").equals("Mailbox limit saved."));
+            JSONObject m2 = post(mb + ",\"mode\":\"own\",\"hourly\":7,\"daily\":70,\"recipients\":4" + tok, en);
+            check("saved again: updated in place, one row, on and with a limit", m2.optBoolean("success")
                     && count(c, "SELECT COUNT(*) FROM rate_limits WHERE target_type='mailbox' AND target_id=" + mailboxId) == 1
-                    && count(c, "SELECT COUNT(*) FROM rate_limits WHERE target_type='mailbox' AND max_per_hour=7 AND max_per_day=70 AND enabled=0") == 1);
-            JSONArray limits = new JSONObject(send("GET", "/api/ratelimits", null, en).body()).getJSONArray("limits");
-            JSONObject row = limits.getJSONObject(0);
-            check("the list shows it with the mailbox address", limits.length() == 1 && row.getString("email").equals("box@ratelimits.example")
-                    && row.getInt("hourly_limit") == 7 && !row.getBoolean("enabled") && row.getInt("target_id") == mailboxId);
-            check("in the audit log: RATELIMIT_MAILBOX", waitForLine(audit, "RATELIMIT_MAILBOX"));
+                    && count(c, "SELECT COUNT(*) FROM rate_limits WHERE target_type='mailbox' AND max_per_hour=7 AND max_per_day=70"
+                            + " AND max_recipients=4 AND enabled=1 AND no_limit=0") == 1);
+            JSONObject row = new JSONObject(send("GET", "/api/ratelimits", null, en).body()).getJSONArray("limits").getJSONObject(0);
+            check("the list: its address, mode own, its numbers", row.getString("email").equals("box@ratelimits.example")
+                    && row.getString("mode").equals("own") && row.getInt("hourly_limit") == 7 && row.getInt("max_recipients") == 4
+                    && row.getInt("tell_above") == 0 && row.getInt("target_id") == mailboxId);
+            check("in the audit log: its own limit", waitForLine(audit, "Mailbox " + mailboxId + ": its own limit, 7 per hour, 70 per day, 4 recipients"));
+
+            System.out.println("\n== A mailbox: no limit at all ==");
+            JSONObject badCount = post(mb + ",\"mode\":\"none\",\"tell_above\":-1,\"confirmed\":true" + tok, en);
+            check("a count below 0 refused: " + badCount.optString("error"), !badCount.optBoolean("success")
+                    && badCount.optString("error").startsWith("The count for the notice must be from 0"));
+            JSONObject ask = post(mb + ",\"mode\":\"none\",\"tell_above\":200" + tok, en);
+            check("without the confirmation: not saved, the risk said with the address (" + ask.optString("confirm").substring(0,
+                    Math.min(70, ask.optString("confirm").length())) + "...)", !ask.optBoolean("success")
+                    && ask.optString("confirm").startsWith("box@ratelimits.example will have NO sending limit")
+                    && ask.optString("confirm").contains("blacklists") && ask.optString("error").isEmpty());
+            check("and nothing changed: still its own limit", count(c, "SELECT COUNT(*) FROM rate_limits WHERE target_type='mailbox'"
+                    + " AND max_per_hour=7 AND no_limit=0") == 1);
+            String it = "__Host-DaemoxCPMail=" + session + "; __Host-lang=it";
+            JSONObject askIt = post(mb + ",\"mode\":\"none\",\"tell_above\":200" + tok, it);
+            check("in Italian: the Italian text", askIt.optString("confirm").equals(org.daemoxcp.mail.i18n.I18n.t("it",
+                    "server.rl.noLimitRisk", java.util.Map.of("mailbox", "box@ratelimits.example"))));
+            JSONObject free = post(mb + ",\"mode\":\"none\",\"tell_above\":200,\"confirmed\":true" + tok, en);
+            check("confirmed: saved (" + free.optString("message") + ")", free.optBoolean("success")
+                    && free.optString("message").equals("Saved: this mailbox has no sending limit. You will be told by email when it sends more than 200 messages in an hour."));
+            check("the row: on, no limit, the count in max_per_hour, nothing else", count(c, "SELECT COUNT(*) FROM rate_limits WHERE"
+                    + " target_type='mailbox' AND target_id=" + mailboxId + " AND enabled=1 AND no_limit=1 AND max_per_hour=200"
+                    + " AND max_per_day=0 AND max_recipients=0") == 1);
+            row = new JSONObject(send("GET", "/api/ratelimits", null, en).body()).getJSONArray("limits").getJSONObject(0);
+            check("the list: mode none, told above 200", row.getString("mode").equals("none") && row.getInt("tell_above") == 200);
+            check("in the audit log: NO sending limit", waitForLine(audit, "Mailbox " + mailboxId + ": NO sending limit, told above 200 per hour"));
+            JSONObject silent = post(mb + ",\"mode\":\"none\",\"tell_above\":0,\"confirmed\":true" + tok, en);
+            check("count 0: saved, and the message says nobody is told", silent.optBoolean("success")
+                    && silent.optString("message").equals("Saved: this mailbox has no sending limit, and nobody is told how much it sends."));
+            JSONObject back = post(mb + ",\"mode\":\"own\",\"hourly\":9,\"daily\":90" + tok, en);
+            check("back to its own without recipients: 50, not the 0 of no limit", back.optBoolean("success")
+                    && count(c, "SELECT COUNT(*) FROM rate_limits WHERE target_type='mailbox' AND max_per_hour=9 AND max_recipients=50 AND no_limit=0") == 1);
+
+            System.out.println("\n== A limit switched off before the three choices ==");
+            try (Statement st = c.createStatement()) {
+                st.executeUpdate("UPDATE rate_limits SET enabled=0 WHERE target_type='mailbox'");
+            }
+            row = new JSONObject(send("GET", "/api/ratelimits", null, en).body()).getJSONArray("limits").getJSONObject(0);
+            check("read as off (the global one applies), not as no limit", row.getString("mode").equals("off") && !row.getBoolean("enabled"));
+
+            System.out.println("\n== A mailbox: the global limit ==");
+            JSONObject global = post(mb + ",\"mode\":\"global\"" + tok, en);
+            check("its row removed: " + global.optString("message"), global.optBoolean("success")
+                    && global.optString("message").equals("The global limit applies to this mailbox.")
+                    && count(c, "SELECT COUNT(*) FROM rate_limits WHERE target_type='mailbox'") == 0);
+            check("in the audit log: the global limit applies", waitForLine(audit, "Mailbox " + mailboxId + ": the global limit applies"));
+            JSONObject globalAgain = post(mb + ",\"mode\":\"global\"" + tok, en);
+            check("again, with no row: the same answer", globalAgain.optBoolean("success"));
+            JSONObject odd = post(mb + ",\"mode\":\"unlimited\",\"confirmed\":true" + tok, en);
+            check("an unknown choice: refused, nothing saved", !odd.optBoolean("success") && odd.optString("error").equals("Unknown action.")
+                    && count(c, "SELECT COUNT(*) FROM rate_limits WHERE target_type='mailbox'") == 0);
+
+            System.out.println("\n== Deleted ==");
+            post(mb + ",\"mode\":\"own\",\"hourly\":5,\"daily\":50" + tok, en);
+            row = new JSONObject(send("GET", "/api/ratelimits", null, en).body()).getJSONArray("limits").getJSONObject(0);
             JSONObject del = post("{\"action\":\"delete\",\"id\":" + row.getInt("id") + tok, en);
             check("deleted", del.optBoolean("success") && count(c, "SELECT COUNT(*) FROM rate_limits WHERE target_type='mailbox'") == 0);
             JSONObject again = post("{\"action\":\"delete\",\"id\":" + row.getInt("id") + tok, en);
             check("deleted again: an error that says why", !again.optBoolean("success") && again.optString("error").startsWith("Could not delete the limit"));
             check("in the audit log: RATELIMIT_DELETE", waitForLine(audit, "RATELIMIT_DELETE"));
+
+            System.out.println("\n== The no_limit column on a table of before ==");
+            try (Statement st = c.createStatement()) {
+                st.executeUpdate("ALTER TABLE rate_limits DROP COLUMN no_limit");
+            }
+            check("without the column", count(c, "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()"
+                    + " AND TABLE_NAME = 'rate_limits' AND COLUMN_NAME = 'no_limit'") == 0);
+            db.schema.ensureColumnUpgrades();
+            check("the start adds it, after enabled, false for every row", count(c, "SELECT COUNT(*) FROM information_schema.COLUMNS"
+                    + " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'rate_limits' AND COLUMN_NAME = 'no_limit'"
+                    + " AND IS_NULLABLE = 'NO' AND COLUMN_DEFAULT = '0'") == 1
+                    && count(c, "SELECT COUNT(*) FROM rate_limits WHERE no_limit <> 0") == 0);
+            db.schema.ensureColumnUpgrades();
+            check("a second start: nothing to do, the global row still there",
+                    count(c, "SELECT COUNT(*) FROM rate_limits WHERE target_type='global' AND max_recipients=25") == 1);
             JSONObject unknown = post("{\"action\":\"create\",\"mailbox_id\":" + mailboxId + tok, en);
             check("an old action name: refused", !unknown.optBoolean("success") && unknown.optString("error").equals("Unknown action."));
         } finally {

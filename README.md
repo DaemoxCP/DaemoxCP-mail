@@ -110,10 +110,12 @@ It is **careful**. The panel never changes anything it cannot check, and it says
 - Outgoing mail checks DANE (RFC 7672): where the destination publishes DNSSEC-signed TLSA records, Postfix requires
   TLS and a matching certificate; elsewhere TLS stays opportunistic. The local resolver (local_unbound) validates
   DNSSEC.
-- Sending limits per mailbox: messages per hour, per day and recipients per message, global or for one mailbox.
-  Before each message a mailbox sends after signing in, Postfix asks the panel. Each recipient counts as one message.
-  Over a limit the sender gets a temporary refusal (`450 4.7.1`) that says why. Incoming mail is not counted, and with
-  the panel stopped mail passes.
+- Sending limits per mailbox: messages per hour, per day and recipients per message. A new installation starts with
+  global limits (50 per hour, 500 per day). Each mailbox has the global limit, a limit of its own, or no limit at all,
+  which the panel saves only after saying the risk; you can be told by email when such a mailbox sends more than a
+  count you choose. Before each message a mailbox sends after signing in, Postfix asks the panel. Each recipient
+  counts as one message. Over a limit the sender gets a temporary refusal (`450 4.7.1`) that says why. Incoming mail
+  is not counted, and with the panel stopped mail passes.
 - Statistics: mail sent and received per day and per domain, spam and viruses Rspamd refused, bounces. The panel
   counts them from Postfix's log every minute (days in UTC, only its own mailboxes, kept 400 days); spam training
   and Rspamd's own figures too.

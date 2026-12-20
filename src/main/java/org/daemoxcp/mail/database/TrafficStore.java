@@ -33,6 +33,7 @@ public final class TrafficStore {
                 rl.maxPerDay = rs.getInt("max_per_day");
                 rl.maxRecipients = rs.getInt("max_recipients");
                 rl.enabled = rs.getBoolean("enabled");
+                rl.noLimit = rs.getBoolean("no_limit");
                 limits.add(rl);
             }
         } catch (SQLException e) {
@@ -50,6 +51,15 @@ public final class TrafficStore {
      * in the same transaction.
      */
     public boolean saveRateLimit(String targetType, Integer targetId, int maxPerHour, int maxPerDay, int maxRecipients, boolean enabled) {
+        return saveRateLimit(targetType, targetId, maxPerHour, maxPerDay, maxRecipients, enabled, false);
+    }
+
+    /**
+     * The same, for a mailbox without any limit too (noLimit: maxPerHour is then the hourly count above which the
+     * administrator is told, maxPerDay is not used).
+     */
+    public boolean saveRateLimit(String targetType, Integer targetId, int maxPerHour, int maxPerDay, int maxRecipients, boolean enabled,
+                                 boolean noLimit) {
         boolean global = "global".equals(targetType);
         if (!global && targetId == null) return false;
         try (Connection c = db.ownConnection()) {
@@ -62,6 +72,7 @@ public final class TrafficStore {
                     stmt.setInt(4, maxPerDay);
                     stmt.setInt(5, maxRecipients);
                     stmt.setBoolean(6, enabled);
+                    stmt.setBoolean(7, noLimit && !global);
                     stmt.executeUpdate();
                 }
                 if (global) {

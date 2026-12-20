@@ -192,9 +192,15 @@ CREATE TABLE rate_limits (
     max_per_day INT DEFAULT 1000,
     max_recipients INT DEFAULT 50,
     enabled BOOLEAN DEFAULT TRUE,
+    no_limit BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY unique_target (target_type, target_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- The global sending limits, saved from the first start: a new server never sends without a limit. The page changes
+-- them; a mailbox gets a limit of its own, or none, from the same page.
+INSERT INTO rate_limits (target_type, target_id, max_per_hour, max_per_day, max_recipients, enabled, no_limit)
+VALUES ('global', 0, 50, 500, 50, TRUE, FALSE);
 
 -- Auto-responders
 CREATE TABLE auto_responders (

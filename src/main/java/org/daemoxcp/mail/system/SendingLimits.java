@@ -56,6 +56,10 @@ import java.util.regex.Pattern;
  * </ul>
  * Incoming mail (without authentication) is not counted and passes. A mailbox's limit is its own, if it exists and
  * is active; otherwise the global one, if it has been saved; otherwise none (its messages are counted all the same).
+ * A mailbox the administrator left without any limit (no_limit, 20/12/2026: a site's no-reply address, say) is never
+ * refused; its messages are counted, and the administrator is told by email when its last hour goes above the count
+ * chosen for it (at most once every {@value #ALERT_EVERY} seconds): a stolen password would otherwise send without
+ * end, unseen.
  * With the panel stopped Postfix gets no answer and lets the mail through (default_action=DUNNO): the limits come
  * back with the panel.
  *
@@ -95,10 +99,27 @@ public final class SendingLimits {
 
     // ===================== the decision: tested without Postfix =====================
 
-    /** The limit of a mailbox. maxRecipients 0 = no per-message maximum. */
-    public record Limit(int perHour, int perDay, int maxRecipients) {}
+    /**
+     * The limit of a mailbox. maxRecipients 0 = no per-message maximum. none: no limit at all, never refused;
+     * tellAbove is then the count of the last hour above which the administrator is told (0: never).
+     */
+    public record Limit(int perHour, int perDay, int maxRecipients, boolean none, int tellAbove) {
+        /** A limit of its own or the global one. */
+        public Limit(int perHour, int perDay, int maxRecipients) {
+            this(perHour, perDay, maxRecipients, false, 0);
+        }
 
-    /** A message refused: whose, which limit ("hour", "day", "recipients"), that limit, its recipients. */
+        /** No limit at all: never refused, the administrator told above tellAbove in an hour (0: never). */
+        public static Limit noLimit(int tellAbove) {
+            return new Limit(0, 0, 0, true, Math.max(0, tellAbove));
+        }
+    }
+
+    /**
+     * A message refused: whose, which limit ("hour", "day", "recipients"), that limit, its recipients. Also, with the
+     * kind "busy", a mailbox without a limit that went above its count in the last hour: max is that count, count
+     * how many it sent in that hour; nothing was refused.
+     */
     public record Refusal(String user, String kind, int max, int count) {}
 
     /**
@@ -173,13 +194,19 @@ public final class SendingLimits {
         return decide(a, limits, counter, null, now);
     }
 
+    static String decide(Map<String, String> a, Function<String, Limit> limits, Counter counter, Consumer<Refusal> refused,
+                         long now) {
+        return decide(a, limits, counter, refused, null, now);
+    }
+
     /**
      * The answer to a Postfix request (the attributes already read): the part after "action=". It counts the
      * recipients when it answers DUNNO to a message from a mailbox, with a limit or without; a refusal goes to refused
-     * (if not null).
+     * (if not null); a mailbox without any limit that goes above its count in the last hour goes to busy (if not null),
+     * and passes.
      */
     static String decide(Map<String, String> a, Function<String, Limit> limits, Counter counter, Consumer<Refusal> refused,
-                         long now) {
+                         Consumer<Refusal> busy, long now) {
         if (!"smtpd_access_policy".equals(a.get("request"))) return "DUNNO";
         if (!"DATA".equals(a.get("protocol_state"))) return "DUNNO";
         String user = a.getOrDefault("sasl_username", "").trim().toLowerCase(Locale.ROOT);
@@ -195,6 +222,16 @@ public final class SendingLimits {
         // limit is saved the panel can say which mailboxes it would stop (a site's no-reply address, say).
         if (l == null) {
             counter.add(user, now, n);
+            return "DUNNO";
+        }
+        // No limit, the administrator's choice: it always passes, counted; above its count the administrator is told.
+        if (l.none()) {
+            int hour;
+            synchronized (counter) {
+                counter.add(user, now, n);
+                hour = counter.since(user, now - 3_600);
+            }
+            if (l.tellAbove() > 0 && hour > l.tellAbove()) tell(busy, new Refusal(user, "busy", l.tellAbove(), hour));
             return "DUNNO";
         }
         if (l.maxRecipients() > 0 && n > l.maxRecipients()) {
@@ -267,7 +304,7 @@ public final class SendingLimits {
             Limit l = new Limit(r.maxPerHour, r.maxPerDay, Math.max(0, r.maxRecipients));
             if ("global".equalsIgnoreCase(r.targetType)) global = l;
             else if ("mailbox".equalsIgnoreCase(r.targetType) && r.enabled && r.targetName != null)
-                own.put(r.targetName.trim().toLowerCase(Locale.ROOT), l);
+                own.put(r.targetName.trim().toLowerCase(Locale.ROOT), r.noLimit ? Limit.noLimit(r.maxPerHour) : l);
         }
         final Limit g = global;
         return user -> own.getOrDefault(user, g);
@@ -309,6 +346,8 @@ public final class SendingLimits {
     private static final Counter COUNTER = new Counter();
     private static final Counter REFUSED = new Counter();
     private static final Map<String, Long> ALERTED = new ConcurrentHashMap<>();
+    /** The mailboxes without a limit the administrator was told about, and when (their own map: not a refusal). */
+    private static final Map<String, Long> BUSY_ALERTED = new ConcurrentHashMap<>();
     /** Who tells the administrator that a mailbox was stopped: the panel's own mail (replaced by the tests). */
     static volatile Consumer<Refusal> alerter = SendingLimits::alertByMail;
     private static volatile Function<String, Limit> limits = u -> null;
@@ -393,7 +432,7 @@ public final class SendingLimits {
             Map<String, String> a;
             while ((a = read(in)) != null) {
                 long now = Instant.now().getEpochSecond();
-                String action = decide(a, currentLimits(), COUNTER, r -> refused(r, now), now);
+                String action = decide(a, currentLimits(), COUNTER, r -> refused(r, now), r -> busy(r, now), now);
                 if (!action.equals("DUNNO"))
                     LOGGER.info("[SendingLimits] " + a.getOrDefault("sasl_username", "") + ": " + action);
                 out.write(("action=" + action + "\n\n").getBytes(StandardCharsets.US_ASCII));
@@ -402,6 +441,22 @@ public final class SendingLimits {
         } catch (IOException ignored) {
             // Postfix closed: close here too
         }
+    }
+
+    /**
+     * A mailbox without a limit above its count in the last hour: nothing refused, nothing counted as refused; the
+     * administrator told, the first time and then at most once every ALERT_EVERY for that mailbox.
+     */
+    static void busy(Refusal r, long now) {
+        if (!alertDue(BUSY_ALERTED, r.user(), now)) return;
+        Consumer<Refusal> a = alerter;
+        Thread.ofVirtual().name("sending-limits-alert").start(() -> {
+            try {
+                a.accept(r);
+            } catch (RuntimeException e) {
+                LOGGER.warning("[SendingLimits] the notice of a busy mailbox without a limit did not go out: " + e.getMessage());
+            }
+        });
     }
 
     /** A refusal: counted, and the administrator told if it is the first in a while for that mailbox. */
@@ -421,21 +476,26 @@ public final class SendingLimits {
     /** The notice by email, to the report's recipient; nobody while the report is off. */
     static void alertByMail(Refusal r) {
         String to = PeriodicReport.alertRecipient();
+        String what = "busy".equals(r.kind()) ? " sent " + r.count() + " in the last hour, without a limit (told above " + r.max() + ")"
+                : " stopped (" + r.kind() + ")";
         if (to.isEmpty()) {
-            LOGGER.info("[SendingLimits] " + r.user() + " stopped (" + r.kind() + "): the report is off, nobody told by email");
+            LOGGER.info("[SendingLimits] " + r.user() + what + ": the report is off, nobody told by email");
             return;
         }
         boolean sent = PeriodicReport.sendPanelMessage(to, alertMessage(PeriodicReport.reportLanguage(), PanelMail.serverName(), r));
-        LOGGER.info("[SendingLimits] " + r.user() + " stopped (" + r.kind() + "): the report's recipient "
+        LOGGER.info("[SendingLimits] " + r.user() + what + ": the report's recipient "
                 + (sent ? "told by email" : "NOT told, Postfix did not take the message"));
     }
 
     /** The notice: what happened, what it means for a site, what to do, why it arrives. */
     static PanelMail.Message alertMessage(String lang, String server, Refusal r) {
-        Map<String, Object> v = Map.of("server", server, "mailbox", r.user(), "n", r.max());
-        String subject = I18n.t(lang, "mail.limitStop.subject", v);
-        List<String> parts = List.of(I18n.t(lang, "mail.limitStop.what." + r.kind(), v), I18n.t(lang, "mail.limitStop.sites", v),
-                I18n.t(lang, "mail.limitStop.todo", v), I18n.t(lang, "mail.limitStop.why", v));
+        Map<String, Object> v = Map.of("server", server, "mailbox", r.user(), "n", r.max(), "count", r.count());
+        boolean busy = "busy".equals(r.kind());
+        String subject = I18n.t(lang, busy ? "mail.limitBusy.subject" : "mail.limitStop.subject", v);
+        List<String> parts = busy
+                ? List.of(I18n.t(lang, "mail.limitBusy.what", v), I18n.t(lang, "mail.limitBusy.todo", v), I18n.t(lang, "mail.limitBusy.why", v))
+                : List.of(I18n.t(lang, "mail.limitStop.what." + r.kind(), v), I18n.t(lang, "mail.limitStop.sites", v),
+                          I18n.t(lang, "mail.limitStop.todo", v), I18n.t(lang, "mail.limitStop.why", v));
         StringBuilder html = new StringBuilder();
         for (String p : parts) html.append("<p>").append(PanelMail.esc(p)).append("</p>\n");
         return new PanelMail.Message(subject, String.join("\n\n", parts) + "\n", html.toString(), lang);

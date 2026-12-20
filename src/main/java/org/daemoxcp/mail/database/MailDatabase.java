@@ -808,6 +808,12 @@ public class MailDatabase {
         public int maxPerDay;
         public int maxRecipients;
         public boolean enabled;
+        /**
+         * A mailbox without any sending limit (the administrator's choice, said with its risk on the page). Its
+         * maxPerHour is then the count of the last hour above which the administrator is told by email (0: never),
+         * and maxPerDay is not used.
+         */
+        public boolean noLimit;
     }
 
     // ========== EMAIL STATISTICS ==========
