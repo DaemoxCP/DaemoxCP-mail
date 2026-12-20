@@ -22,7 +22,7 @@
                             <div class="mb-2">
                                 <label class="form-label small fw-bold mb-1" for="cfgPasswordField">Password</label>
                                 <div class="input-group input-group-sm">
-                                    <input type="password" class="form-control font-monospace" id="cfgPasswordField" value="" placeholder="{{t:cfg.passNone}}" readonly>
+                                    <input type="password" class="form-control font-monospace" id="cfgPasswordField" value="" placeholder="{{t:cfg.passHidden}}" readonly>
                                     <button class="btn btn-outline-secondary" type="button" id="cfgPasswordToggleBtn" data-on-click="toggleCfgPasswordVisibility()" title="{{t:cfg.showHide}}" aria-label="{{t:pw.showHide}}" disabled><i class="fas fa-eye" aria-hidden="true"></i></button>
                                     <button class="btn btn-outline-secondary" type="button" id="cfgPasswordCopyBtn" data-on-click="copyInputValue('cfgPasswordField')" title="{{t:common.copy}}" aria-label="{{t:pw.copy}}" disabled><i class="fas fa-copy" aria-hidden="true"></i></button>
                                     <button class="btn btn-warning" type="button" id="cfgPasswordRevealBtn" data-on-click="revealCfgPassword()" title="{{t:cfg.fromVault}}"><i class="fas fa-unlock me-1" aria-hidden="true"></i>{{t:mbx.reveal}}</button>
