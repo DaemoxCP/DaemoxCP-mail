@@ -327,7 +327,10 @@ LMTP and the bounce says the quota; IMAP's GETQUOTAROOT gives 1024 KB; the Mailb
 100 %; the limit taken away from the panel, the recipient is accepted again at once.
 
 `SendingLimitsTest` (anywhere) is the panel as Postfix's policy service for the sending limits, without Postfix: which
-limit applies (the mailbox's own if active, else the global one, else none); what is not counted (another request,
+limit applies (the mailbox's own if active, none at all if it was left without one, else the global one, else none);
+a mailbox left without any limit: far past the global limits nothing is refused, everything counted, the administrator
+told once it goes over its count and never with a count of 0, and not among those global limits would stop; what is not
+counted (another request,
 another stage, incoming mail without sasl_username); recipients per message (550), per hour and per day (450), with
 the windows moving; the counts saved and read back after a restart; the limits on a request (line length, attribute
 names and number); the question first in smtpd_data_restrictions; a mailbox without any limit counted all the same;
@@ -344,7 +347,11 @@ only; with the panel stopped Postfix lets the mail pass, and started again the c
 With the periodic report turned on for the run (its settings put back byte for byte at the end) the receiver gets the
 panel's notice that the sender was stopped, and only one, even after a restart; a mailbox without a limit is counted;
 the page lists the stopped mailboxes with when, what it means for a site and the button to their limit; and global
-limits the sender went over are said before saving: Cancel saves nothing, confirmed they are saved, then removed.
+limits the sender went over are said before saving: Cancel saves nothing, confirmed they are saved. Then a mailbox left
+without any limit from the page's window: the server's risk said there first and nothing saved until it is confirmed;
+past the global limits its messages go and none is refused, the report's recipient is told once that it went over its
+count; put back to the global limit from the same window, the next message is refused. The global limit the machine
+had (a fresh installation has one) is taken away for the run and put back exactly at the end.
 
 `MailLogStatsTest` (anywhere; the .bz2 part where bzip2 is) is the sent and received counts read from Postfix's log,
 without the real log: a message a mailbox sent (received by the local mailbox, sent once per recipient, outside too),
@@ -2347,14 +2354,22 @@ on the phone.
 **RateLimitsApiTest** — /api/ratelimits on the real server, with the test MySQL: without a session
 401; every POST without a CSRF token 403; zero and a daily limit below the hourly one refused with
 the reason; saving the global limits again UPDATES the single global row (with target_id NULL
-MySQL's UNIQUE index let a row be added at every save) and removes the NULL rows left; a mailbox's
-limit created, updated in place and deleted with the names and fields the page sends (before it
-sent create/update/id, which the server did not know); everything in the audit log.
+MySQL's UNIQUE index let a row be added at every save) and removes the NULL rows left, with the
+recipients per message from 1 to 10,000; a mailbox's three choices: its own limit (refused with the
+reason, created, updated in place), no limit at all (refused without the confirmation, the risk
+said by the server in the page's language with the address and nothing saved; confirmed, saved
+with the count for the notice), the global one (its row removed); a limit switched off before the
+three choices read as "off"; the no_limit column added by the start to a table of before, once;
+deleted with the names the page sends; everything in the audit log.
 
 **limits-statistics-browser-test.js** — Sending limits and Statistics in Chromium, in Italian and
 in English. Limits: the warning that the hourly and daily limits are saved but not applied, the
-global limits saved with the CSRF token, a mailbox's limit created (save_mailbox), edited without
-changing mailbox and deleted after the confirmation, an address with HTML inside that stays text.
+global limits saved with the recipients and the CSRF token, the warning when they are not saved;
+the column that says in words which limit applies; a mailbox's three choices in one group with its
+legend: its own limit created (save_mailbox) and edited without changing mailbox, no limit at all
+with its warning (the server's risk shown in the same window, a changed count asks again, saved
+only when confirmed), the global one; deleted after the confirmation; an address with HTML inside
+that stays text.
 Statistics: the warning that the sending and receiving counts are not collected, the cards from
 "totals" and the table from "domains", Rspamd's numbers read where the server puts them (before it
 looked for them under "stats": always "-"), the period sent as days, numbers and dates in the page's

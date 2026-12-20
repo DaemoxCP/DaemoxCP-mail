@@ -211,6 +211,7 @@ public final class SqlCatalog {
             + "    max_per_day INT DEFAULT 1000,\n"
             + "    max_recipients INT DEFAULT 50,\n"
             + "    enabled BOOLEAN DEFAULT TRUE,\n"
+            + "    no_limit BOOLEAN NOT NULL DEFAULT FALSE,\n"
             + "    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,\n"
             + "    UNIQUE KEY unique_target (target_type, target_id)\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
@@ -307,6 +308,9 @@ public final class SqlCatalog {
 
     /** MailSchema.columnType */
     public static final String MAIL_COLUMN_TYPE = "SELECT DATA_TYPE FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?";
+
+    /** MailSchema.ensureRateLimitNoLimitColumn */
+    public static final String MAIL_ADD_RATE_LIMIT_NO_LIMIT = "ALTER TABLE rate_limits ADD COLUMN no_limit BOOLEAN NOT NULL DEFAULT FALSE AFTER enabled";
 
     /** MailSchema.ensureTrainingFromMoves */
     public static final String MAIL_TRAINING_BY_NULLABLE = "SELECT IS_NULLABLE FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'rspamd_training' AND column_name = 'trained_by'";
@@ -728,10 +732,11 @@ public final class SqlCatalog {
             + "ORDER BY rl.target_type, rl.target_id\n";
 
     /** TrafficStore.saveRateLimit */
-    public static final String MAIL_SAVE_RATE_LIMIT = "INSERT INTO rate_limits (target_type, target_id, max_per_hour, max_per_day, max_recipients, enabled)\n"
-            + "VALUES (?, ?, ?, ?, ?, ?)\n"
+    public static final String MAIL_SAVE_RATE_LIMIT = "INSERT INTO rate_limits (target_type, target_id, max_per_hour, max_per_day, max_recipients, enabled,\n"
+            + "                         no_limit)\n"
+            + "VALUES (?, ?, ?, ?, ?, ?, ?)\n"
             + "ON DUPLICATE KEY UPDATE max_per_hour = VALUES(max_per_hour), max_per_day = VALUES(max_per_day),\n"
-            + "                        max_recipients = VALUES(max_recipients), enabled = VALUES(enabled)\n";
+            + "                        max_recipients = VALUES(max_recipients), enabled = VALUES(enabled), no_limit = VALUES(no_limit)\n";
 
     /** TrafficStore.saveRateLimit */
     public static final String MAIL_SAVE_RATE_LIMIT_2 = "DELETE FROM rate_limits WHERE target_type = 'global' AND target_id IS NULL";

@@ -112,10 +112,12 @@ servizio è il pacchetto di FreeBSD, gira sotto `rc.d`, con la configurazione do
 - La posta in uscita controlla DANE (RFC 7672): dove il dominio di destinazione pubblica record TLSA firmati DNSSEC,
   Postfix pretende TLS e un certificato che corrisponda; altrove il TLS resta opportunistico. Il risolutore locale
   (local_unbound) convalida DNSSEC.
-- Limiti d'invio per casella: messaggi all'ora, al giorno e destinatari per messaggio, globali o di una casella. Prima
-  di ogni messaggio che una casella manda dopo essersi autenticata, Postfix chiede al pannello. Ogni destinatario conta
-  come un messaggio. Oltre un limite chi manda riceve un rifiuto temporaneo (`450 4.7.1`) che dice il perché. La posta
-  in arrivo non si conta, e col pannello fermo la posta passa.
+- Limiti d'invio per casella: messaggi all'ora, al giorno e destinatari per messaggio. Un'installazione nuova parte
+  con i limiti globali (50 all'ora, 500 al giorno). Ogni casella ha il limite globale, un limite suo, oppure nessun
+  limite, che il pannello salva solo dopo averne detto il rischio; puoi ricevere un avviso per email quando una casella
+  così manda più di un numero che scegli tu. Prima di ogni messaggio che una casella manda dopo essersi autenticata,
+  Postfix chiede al pannello. Ogni destinatario conta come un messaggio. Oltre un limite chi manda riceve un rifiuto
+  temporaneo (`450 4.7.1`) che dice il perché. La posta in arrivo non si conta, e col pannello fermo la posta passa.
 - Statistiche: posta mandata e ricevuta per giorno e per dominio, spam e virus rifiutati da Rspamd, rimbalzi. Il
   pannello le conta dal registro di Postfix ogni minuto (giorni in UTC, solo le sue caselle, tenute 400 giorni); anche
   l'addestramento antispam e i numeri di Rspamd.

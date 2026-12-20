@@ -1,1 +1,2 @@
-.limit-disabled td { opacity: 0.6; }
+/* A limit switched off was drawn faded (opacity): its text under 4.5:1. Since 20/12/2026 the column "Limit that
+   applies" says it in words, at full contrast. */

@@ -472,7 +472,11 @@ final class MailRuleHandlers {
                                 .put("hourly_limit", rl.maxPerHour)
                                 .put("daily_limit", rl.maxPerDay)
                                 .put("max_recipients", rl.maxRecipients)
-                                .put("enabled", rl.enabled));
+                                .put("enabled", rl.enabled)
+                                // Which limit applies (20/12/2026): its own, none at all, or the global one because its
+                                // own is switched off (saved before the three choices; "Inactive" read as "no limit").
+                                .put("mode", !rl.enabled ? "off" : rl.noLimit ? "none" : "own")
+                                .put("tell_above", rl.noLimit ? rl.maxPerHour : 0));
                     }
                     if (global == null)
                         global = new JSONObject().put("hourly", 50).put("daily", 500)
@@ -513,30 +517,80 @@ final class MailRuleHandlers {
 
                     switch (action) {
                         case "save_mailbox" -> {
-                            // A limit for a mailbox: the row (mailbox, id) is unique, so
-                            // saving the same mailbox again updates it instead of duplicating it.
+                            // Which limit a mailbox has (20/12/2026, the owner's choice): "global" (the row goes, the
+                            // global limit applies), "own" (its hourly, daily and per-message maximums), or "none" (no
+                            // limit at all, the administrator told above a count of the last hour; saved only once the
+                            // risk has been said and confirmed). The row (mailbox, id) is unique: saving the same
+                            // mailbox again updates it.
                             int mailboxId = req.optInt("mailbox_id", 0);
-                            int hourly = req.optInt("hourly", 0);
-                            int daily = req.optInt("daily", 0);
-                            String problem = mailboxId < 1 ? I18n.tr("server.rl.chooseMailbox") : rateLimitProblem(hourly, daily);
-                            if (problem != null) {
-                                response.put("success", false).put("error", problem);
+                            String mode = req.optString("mode", "own");
+                            MailDatabase.RateLimit row = null;
+                            for (MailDatabase.RateLimit rl : Main.mailDatabase.trafficStore.getRateLimits())
+                                if ("mailbox".equalsIgnoreCase(rl.targetType) && rl.targetId != null && rl.targetId == mailboxId) row = rl;
+                            MailDatabase.Mailbox box = mailboxId < 1 ? null : Main.mailDatabase.mailboxStore.getMailboxById(mailboxId);
+                            if (box == null) {
+                                response.put("success", false).put("error", I18n.tr("server.rl.chooseMailbox"));
                                 break;
                             }
-                            int recipients = 50;
-                            for (MailDatabase.RateLimit rl : Main.mailDatabase.trafficStore.getRateLimits())
-                                if ("mailbox".equalsIgnoreCase(rl.targetType) && rl.targetId != null && rl.targetId == mailboxId)
-                                    recipients = rl.maxRecipients;
-                            boolean ok = Main.mailDatabase.trafficStore.saveRateLimit("mailbox", mailboxId, hourly, daily, recipients,
-                                    req.optBoolean("enabled", true));
-                            org.daemoxcp.mail.system.SendingLimits.invalidate();
-                            response.put("success", ok);
-                            if (ok) {
-                                response.put("message", I18n.tr("server.rl.mailboxSaved"));
-                                server.audit.logAudit("RATELIMIT_MAILBOX", server.getClientIp(exchange), "Mailbox " + mailboxId
-                                        + ": " + hourly + " per hour, " + daily + " per day");
-                            } else {
-                                response.put("error", I18n.tr("server.rl.saveFailed"));
+                            switch (mode) {
+                                case "global" -> {
+                                    boolean ok = row == null || Main.mailDatabase.trafficStore.deleteRateLimit(row.id);
+                                    org.daemoxcp.mail.system.SendingLimits.invalidate();
+                                    response.put("success", ok);
+                                    if (ok) {
+                                        response.put("message", I18n.tr("server.rl.mailboxGlobal"));
+                                        if (row != null) server.audit.logAudit("RATELIMIT_MAILBOX", server.getClientIp(exchange),
+                                                "Mailbox " + mailboxId + ": the global limit applies (its own removed)");
+                                    } else {
+                                        response.put("error", I18n.tr("server.rl.deleteFailed"));
+                                    }
+                                }
+                                case "own" -> {
+                                    int hourly = req.optInt("hourly", 0);
+                                    int daily = req.optInt("daily", 0);
+                                    int recipients = req.optInt("recipients", row != null && row.maxRecipients > 0 ? row.maxRecipients : 50);
+                                    String problem = rateLimitProblem(hourly, daily);
+                                    if (problem == null) problem = recipientsProblem(recipients);
+                                    if (problem != null) {
+                                        response.put("success", false).put("error", problem);
+                                        break;
+                                    }
+                                    boolean ok = Main.mailDatabase.trafficStore.saveRateLimit("mailbox", mailboxId, hourly, daily, recipients, true, false);
+                                    org.daemoxcp.mail.system.SendingLimits.invalidate();
+                                    response.put("success", ok);
+                                    if (ok) {
+                                        response.put("message", I18n.tr("server.rl.mailboxSaved"));
+                                        server.audit.logAudit("RATELIMIT_MAILBOX", server.getClientIp(exchange), "Mailbox " + mailboxId
+                                                + ": its own limit, " + hourly + " per hour, " + daily + " per day, " + recipients + " recipients per message");
+                                    } else {
+                                        response.put("error", I18n.tr("server.rl.saveFailed"));
+                                    }
+                                }
+                                case "none" -> {
+                                    int tellAbove = req.optInt("tell_above", -1);
+                                    if (tellAbove < 0 || tellAbove > 1_000_000) {
+                                        response.put("success", false).put("error", I18n.tr("server.rl.tellAboveRange"));
+                                        break;
+                                    }
+                                    // The risk said before saving, by the server: the page shows it and sends again
+                                    // with confirmed only after the administrator has read it and said yes.
+                                    if (!req.optBoolean("confirmed", false)) {
+                                        response.put("success", false).put("confirm", I18n.tr("server.rl.noLimitRisk", Map.of("mailbox", box.email)));
+                                        break;
+                                    }
+                                    boolean ok = Main.mailDatabase.trafficStore.saveRateLimit("mailbox", mailboxId, tellAbove, 0, 0, true, true);
+                                    org.daemoxcp.mail.system.SendingLimits.invalidate();
+                                    response.put("success", ok);
+                                    if (ok) {
+                                        response.put("message", I18n.tr(tellAbove > 0 ? "server.rl.noLimitSaved" : "server.rl.noLimitSavedNoNotice",
+                                                Map.of("n", tellAbove)));
+                                        server.audit.logAudit("RATELIMIT_MAILBOX", server.getClientIp(exchange), "Mailbox " + mailboxId
+                                                + ": NO sending limit" + (tellAbove > 0 ? ", told above " + tellAbove + " per hour" : ", never told"));
+                                    } else {
+                                        response.put("error", I18n.tr("server.rl.saveFailed"));
+                                    }
+                                }
+                                default -> response.put("success", false).put("error", I18n.tr("server.queue.unknownAction"));
                             }
                         }
                         case "save_global" -> {
@@ -544,6 +598,7 @@ final class MailRuleHandlers {
                             int daily = req.optInt("daily", 0);
                             int maxSize = req.optInt("max_size_mb", 0);
                             String problem = rateLimitProblem(hourly, daily);
+                            if (problem == null && req.has("recipients")) problem = recipientsProblem(req.optInt("recipients", 0));
                             if (problem != null) {
                                 response.put("success", false).put("error", problem);
                                 break;
@@ -562,11 +617,12 @@ final class MailRuleHandlers {
                                     break;
                                 }
                             }
-                            // The count of recipients per message is not in this form:
-                            // the one already saved is kept instead of being silently reset.
+                            // The recipients per message, from the form since 20/12/2026; without it the one already
+                            // saved is kept instead of being silently reset.
                             int recipients = 50;
                             for (MailDatabase.RateLimit rl : Main.mailDatabase.trafficStore.getRateLimits())
                                 if ("global".equalsIgnoreCase(rl.targetType)) recipients = rl.maxRecipients;
+                            if (req.has("recipients")) recipients = req.optInt("recipients", recipients);
 
                             boolean okDb = Main.mailDatabase.trafficStore.saveRateLimit("global", null, hourly, daily, recipients, true);
                             org.daemoxcp.mail.system.SendingLimits.invalidate();
@@ -575,7 +631,7 @@ final class MailRuleHandlers {
                                 response.put("error", I18n.tr("server.rl.saveFailed"));
                                 break;
                             }
-                            String note = I18n.tr("server.rl.globalSaved", Map.of("hourly", hourly, "daily", daily));
+                            String note = I18n.tr("server.rl.globalSaved", Map.of("hourly", hourly, "daily", daily, "recipients", recipients));
                             if (maxSize > 0) {
                                 JSONObject dim = org.daemoxcp.mail.system.MessageSizeLimit.set(maxSize);
                                 response.put("size", dim);
@@ -592,7 +648,8 @@ final class MailRuleHandlers {
                             }
                             response.put("message", note);
                             server.audit.logAudit("RATELIMIT_GLOBAL", server.getClientIp(exchange), "Global limits: " + hourly
-                                    + " per hour, " + daily + " per day" + (maxSize > 0 ? ", max size " + maxSize + " MB" : ""));
+                                    + " per hour, " + daily + " per day, " + recipients + " recipients per message"
+                                    + (maxSize > 0 ? ", max size " + maxSize + " MB" : ""));
                         }
                         case "delete" -> {
                             int limitId = req.optInt("id", 0);
@@ -627,5 +684,10 @@ final class MailRuleHandlers {
         if (hourly < 1 || daily < 1 || hourly > 1_000_000 || daily > 10_000_000) return I18n.tr("server.rl.atLeastOne");
         if (daily < hourly) return I18n.tr("server.rl.dailyBelowHourly", Map.of("hourly", hourly, "daily", daily));
         return null;
+    }
+
+    /** What is wrong with a maximum of recipients per message, or null: from 1 to 10,000. */
+    static String recipientsProblem(int recipients) {
+        return recipients < 1 || recipients > 10_000 ? I18n.tr("server.rl.recipientsRange") : null;
     }
 }

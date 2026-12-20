@@ -21,7 +21,7 @@ import java.util.function.Function;
 
 /**
  * The sending limits (SendingLimits): the panel as Postfix's policy service. Without Postfix: the decision and its
- * counting, which limit applies to a mailbox, the reading of a request, the counts kept across a restart, the place in
+ * counting, which limit applies to a mailbox (its own, none at all, the global one), the reading of a request, the counts kept across a restart, the place in
  * smtpd_data_restrictions; and a real Unix socket with several requests on one connection, as Postfix sends them. The
  * real mail is in sending-limits-browser-test.js, on the test machine.
  *
@@ -125,6 +125,39 @@ public class SendingLimitsTest {
         refusals.add("a@example.test", t - 5, 2);
         check("the latest refusal of a mailbox, 0 for one never refused", refusals.last("a@example.test") == t - 5 && refusals.last("b@example.test") == 0);
 
+        System.out.println("\n== A mailbox left without any limit (no_limit, 20/12/2026) ==");
+        MailDatabase.RateLimit free1 = row("mailbox", "NoReply@Site.test", 100, 0, 0, true);
+        free1.noLimit = true;
+        MailDatabase.RateLimit freeOff = row("mailbox", "old@site.test", 7, 0, 0, false);
+        freeOff.noLimit = true;
+        Function<String, SendingLimits.Limit> mixed = SendingLimits.limitsOf(List.of(row("global", "Global", 2, 3, 1, true), free1, freeOff));
+        check("its limit is none, told above its count (any case)", SendingLimits.Limit.noLimit(100).equals(mixed.apply("noreply@site.test")));
+        check("switched off: the global one, not none", new SendingLimits.Limit(2, 3, 1).equals(mixed.apply("old@site.test")));
+        check("the others: the global one", new SendingLimits.Limit(2, 3, 1).equals(mixed.apply("x@site.test")));
+        SendingLimits.Counter nl = new SendingLimits.Counter();
+        List<SendingLimits.Refusal> refusedNl = new java.util.ArrayList<>(), busyNl = new java.util.ArrayList<>();
+        boolean allPass = true;
+        // 99 messages of 1 recipient, one of 5: far over the global 2 per hour, 3 per day and 1 recipient per message
+        for (int i = 0; i < 99; i++)
+            allPass &= "DUNNO".equals(SendingLimits.decide(req("noreply@site.test", 1, "DATA"), mixed, nl, refusedNl::add, busyNl::add, t + i));
+        check("99 messages in the hour, the global limit 2: every one passes, none refused, nobody told yet (99 of 100)",
+                allPass && refusedNl.isEmpty() && busyNl.isEmpty() && nl.since("noreply@site.test", 0) == 99);
+        check("5 recipients in one message (the global maximum 1): passes, counted",
+                "DUNNO".equals(SendingLimits.decide(req("noreply@site.test", 5, "DATA"), mixed, nl, refusedNl::add, busyNl::add, t + 100))
+                        && nl.since("noreply@site.test", 0) == 104);
+        check("over its count: still passes, never a refusal, and the administrator told (" + busyNl + ")",
+                refusedNl.isEmpty() && busyNl.equals(List.of(new SendingLimits.Refusal("noreply@site.test", "busy", 100, 104))));
+        check("the global limit still stops the others", "DUNNO".equals(SendingLimits.decide(req("x@site.test", 1, "DATA"), mixed, nl, t))
+                && "DUNNO".equals(SendingLimits.decide(req("x@site.test", 1, "DATA"), mixed, nl, t + 1))
+                && SendingLimits.decide(req("x@site.test", 1, "DATA"), mixed, nl, t + 2).startsWith("450"));
+        SendingLimits.Counter noLimitCount = new SendingLimits.Counter();
+        List<SendingLimits.Refusal> quietBusy = new java.util.ArrayList<>();
+        for (int i = 0; i < 300; i++)
+            SendingLimits.decide(req("quiet@site.test", 1, "DATA"), u -> SendingLimits.Limit.noLimit(0), noLimitCount, null, quietBusy::add, t + i);
+        check("count 0: never told, 300 messages counted", quietBusy.isEmpty() && noLimitCount.since("quiet@site.test", 0) == 300);
+        check("a mailbox without a limit is not among those the global limits would stop",
+                SendingLimits.wouldStop(List.of(free1), Map.of("noreply@site.test", new int[]{500, 5000}), 2, 3).isEmpty());
+
         System.out.println("\n== The administrator told once in a while ==");
         Map<String, Long> alerted = new java.util.HashMap<>();
         check("the first time a mailbox is stopped: told", SendingLimits.alertDue(alerted, "a@example.test", t));
@@ -174,6 +207,21 @@ public class SendingLimitsTest {
                 && en.text().contains("A site usually does not"));
         check("the recipients' limit: said as a refusal of that message",
                 SendingLimits.alertMessage("en", "s", new SendingLimits.Refusal("a@b.test", "recipients", 2, 3)).text().contains("2 per message"));
+        for (String lang : List.of("en", "it")) {
+            Map<String, Object> v = Map.of("server", "mail.example.test", "mailbox", "noreply@site.test", "n", 100, "count", 104);
+            org.daemoxcp.mail.system.PanelMail.Message b = SendingLimits.alertMessage(lang, "mail.example.test",
+                    new SendingLimits.Refusal("noreply@site.test", "busy", 100, 104));
+            check(lang + ": the notice of a busy mailbox without a limit: its own subject and words, the counts in it",
+                    b.subject().equals(org.daemoxcp.mail.i18n.I18n.t(lang, "mail.limitBusy.subject", v)) && b.subject().contains("104")
+                    && b.text().contains(org.daemoxcp.mail.i18n.I18n.t(lang, "mail.limitBusy.what", v))
+                    && b.text().contains(org.daemoxcp.mail.i18n.I18n.t(lang, "mail.limitBusy.todo", v))
+                    && b.text().contains(org.daemoxcp.mail.i18n.I18n.t(lang, "mail.limitBusy.why", v))
+                    && !b.text().contains(org.daemoxcp.mail.i18n.I18n.t(lang, "mail.limitStop.sites", v)));
+        }
+        check("in English: nothing was refused, and what to do if it is not the site",
+                SendingLimits.alertMessage("en", "s", new SendingLimits.Refusal("a@b.test", "busy", 100, 104)).text()
+                        .contains("Nothing was refused") && SendingLimits.alertMessage("en", "s",
+                        new SendingLimits.Refusal("a@b.test", "busy", 100, 104)).text().contains("change the password at once"));
         org.daemoxcp.mail.system.PanelMail.Message odd = SendingLimits.alertMessage("en", "mail.example.test",
                 new SendingLimits.Refusal("a<b>@site.test", "hour", 5, 1));
         check("in the HTML a name is text, not markup", odd.html().contains("a&lt;b&gt;@site.test") && !odd.html().contains("<b>"));
