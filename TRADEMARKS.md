@@ -4,10 +4,13 @@ DaemoxCP Mail names other products only to say what it installs, configures or w
 with, sponsored or endorsed by any of their owners, and it shows none of their logos: the only brand icon in the panel
 is GitHub's, on the link to this repository, as GitHub's brand guidelines allow.
 
-The sentences below are the ones each owner asks for, taken from its own trademark page.
+DaemoxCP Mail is only a panel: the work is done by the software it installs from FreeBSD's packages, each
+under its own licence. It holds no permission, licence or endorsement from any of these owners, and none of the
+notices below claims one: each follows its owner's trademark page.
 
-- **FreeBSD** is a registered trademark of The FreeBSD Foundation. DaemoxCP Mail is a control panel for the FreeBSD® operating system
-  ([www.freebsd.org](https://www.freebsd.org)).
+- **FreeBSD** is a registered trademark of The FreeBSD Foundation. DaemoxCP Mail is a control panel for the
+  FreeBSD® operating system ([www.freebsd.org](https://www.freebsd.org)): it names FreeBSD only to say which operating
+  system it runs on, and is not affiliated with, sponsored or endorsed by The FreeBSD Foundation.
 - **Cloudflare**, the Cloudflare logo, and Cloudflare Workers are trademarks and/or registered trademarks of
   Cloudflare, Inc. in the United States and other jurisdictions.
 - **Redis** is a registered trademark of Redis Ltd. Any rights therein are reserved to Redis Ltd. DaemoxCP Mail is not
