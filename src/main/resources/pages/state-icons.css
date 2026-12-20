@@ -30,3 +30,12 @@
 .role-badge.viewer::before { content: "\f06e"; content: "\f06e" / ""; }
 /* The language switch: the icon names the group (its buttons' words are the languages' codes, IT and EN). */
 .lang-switch { display: inline-flex; align-items: center; gap: .4rem; }
+/* Before signing in (the sign-in and setup pages) the pressed language is the panel's red under white text (5.5:1),
+   as on DaemoxCP Web's sign-in page; Bootstrap's pressed outline button is grey. */
+.login-actions .lang-switch .btn-outline-secondary {
+    background: var(--bg-card); color: var(--text-primary); border-color: var(--border-color);
+}
+.login-actions .lang-switch .btn-outline-secondary.active,
+.setup-lang .lang-switch .btn-outline-secondary.active {
+    background: var(--accent-bg); border-color: var(--accent-bg); color: #fff;
+}

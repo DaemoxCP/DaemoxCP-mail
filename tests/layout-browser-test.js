@@ -187,9 +187,27 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
     await Promise.all([page.waitForNavigation(), page.click('[data-set-lang="en"]')]);
     check('it switches with the login page token', changes.length === beforeLogin + 1 && changes[beforeLogin].csrf_token === 'csrf-test'
         && await page.getAttribute('html', 'lang') === 'en');
+    // The pressed language before signing in: the panel's red under white text, as on DaemoxCP Web's sign-in page
+    // (until 20/12/2026 Bootstrap's grey); the other button not red. In both themes on the sign-in page.
+    const pressed = () => page.evaluate(() => {
+        const look = el => { const c = getComputedStyle(el); return c.backgroundColor + '|' + c.color; };
+        return { on: look(document.querySelector('[data-set-lang][aria-pressed="true"]')),
+                 off: look(document.querySelector('[data-set-lang][aria-pressed="false"]')) };
+    });
+    const RED = 'rgb(196, 45, 71)|rgb(255, 255, 255)';
+    let seen = await pressed();
+    check('sign-in page, light theme: the pressed language is red, the other is not (' + seen.on + ')',
+        seen.on === RED && !seen.off.startsWith('rgb(196, 45, 71)'));
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    seen = await pressed();
+    check('sign-in page, dark theme: the pressed language is red, the other is not (' + seen.on + ')',
+        seen.on === RED && !seen.off.startsWith('rgb(196, 45, 71)'));
     await page.goto(BASE + '/setup');
     check('the setup page has the switch too', await page.isVisible('[data-set-lang="it"]')
         && await page.getAttribute('[data-set-lang="en"]', 'aria-pressed') === 'true');
+    seen = await pressed();
+    check('setup page: the pressed language is red, the other is not (' + seen.on + ')',
+        seen.on === RED && !seen.off.startsWith('rgb(196, 45, 71)'));
     language = 'it';
 
     console.log('\n== On a phone ==');
