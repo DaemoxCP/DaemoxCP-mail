@@ -100,11 +100,16 @@ public class ProjectLinksTest {
         for (JSONObject t : List.of(en, it)) holder &= t.optString("footer.text").startsWith("Pietro Giuseppe D'Amico");
         check("after the copyright sign, its holder first, in both languages", holder);
         // The FreeBSD Foundation: its mark as an adjective before the generic noun, with the ® at its first use.
-        check("the copyright line says \"the FreeBSD® 15 operating system\" (English) and \"il sistema operativo FreeBSD® 15\"",
+        // Italian puts the generic noun first, so there the mark ends the text; only the English words are written here
+        // (no Italian in the tests: it.json is read by key).
+        check("the copyright line names \"the FreeBSD® 15 operating system\" in English, and ends with the mark in Italian",
                 en.optString("footer.text").endsWith(", for the FreeBSD® 15 operating system")
-                        && it.optString("footer.text").endsWith(", per il sistema operativo FreeBSD® 15"));
-        check("the link to the FreeBSD site says the FreeBSD® operating system", en.optString("footer.freebsd").equals("The FreeBSD® operating system")
-                && it.optString("footer.freebsd").equals("Il sistema operativo FreeBSD®"));
+                        && it.optString("footer.text").endsWith(" FreeBSD® 15")
+                        && !it.optString("footer.text").equals(en.optString("footer.text")));
+        check("the link to the FreeBSD site says the FreeBSD® operating system, the mark last in Italian",
+                en.optString("footer.freebsd").equals("The FreeBSD® operating system")
+                        && it.optString("footer.freebsd").endsWith(" FreeBSD®")
+                        && !it.optString("footer.freebsd").equals(en.optString("footer.freebsd")));
         boolean notices = true;
         for (JSONObject t : List.of(en, it)) for (String n : NOTICES) notices &= t.optString("footer.notice").contains(n);
         check("the owners' notices word for word, in English, in both languages", notices);
