@@ -71,6 +71,7 @@ STATUS_FILE=$STATE_DIR/panel-update.status
 LOCK=${DAEMOXCP_MAIL_UPDATE_LOCK:-/var/run/daemoxcp-mail-update.lock}
 OPENSSL=/usr/bin/openssl
 KEEP=3
+RC_DIR=/usr/local/etc/rc.d
 
 # The project's release signing key, public half (Ed25519). The private half never leaves its owner's computer.
 PUBLIC_KEY='-----BEGIN PUBLIC KEY-----
@@ -739,10 +740,21 @@ say "Panel upgrade from $FROM to $TARGET: everything I see goes into $WORK"
 
 # The services of the packages enabled in rc.conf: those of "service -e", with the same computation, but without
 # checkyesno, which writes "WARNING: $..._enable is not set properly" in the system log for the scripts that give
-# their default only inside themselves (measured on 2026-11-20).
+# their default only inside themselves (measured on 2026-11-20). The scripts are the ones rc runs, chosen by rc.subr
+# as service -e chooses them (find_local_scripts_new: a "# PROVIDE:" line, executable, not *.sample or *.pkgsave;
+# rcorder -s nostart), less the backup and scratch names run_rc_script ignores. Every file of rc.d was read before:
+# an old script a package upgrade leaves as NAME.pkgsave (same name= and rcvar, never run) was said DOWN and stopped
+# the update of a real server of DaemoxCP Web where nothing was wrong (20/12/2026).
 enabled_local() (
+    # rc.subr reads variables that are not set: with set -u the subshell could stop there and list no service at all.
+    set +u
     . /etc/rc.subr
-    for file in /usr/local/etc/rc.d/*; do
+    local_startup=$RC_DIR
+    local_rc=
+    find_local_scripts_new
+    [ -n "$local_rc" ] || return 0
+    for file in $(rcorder -s nostart $local_rc 2>/dev/null); do
+        case ${file##*/} in *[~#]|*.OLD|*.bak|*.orig|*,v) continue ;; esac
         [ -f "$file" ] && grep -q '^rcvar' "$file" || continue
         name=; rcvar=
         eval "$(grep '^name=' "$file")"
