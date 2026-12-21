@@ -3817,6 +3817,7 @@
   "server.turn.listExists": "{file} already exists, the list of an interrupted job that was not closed: the panel protects those packages again by itself as soon as pkg has finished; if this message stays, restart the panel, and try again",
   "server.turn.javaRunning": "The panel's Java is being updated: the panel stops and starts again by itself in a few minutes, and protects its packages again. Wait for it, then sign in again and start this again.",
   "server.turn.openList": "There is {file}, the list of packages unlocked by a job that did not finish: they may still be unprotected, and this job would touch them. The panel protects them again by itself as soon as pkg has finished (it retries every 30 seconds); if this message stays, restart the panel.",
+  "server.turn.interruptedPending": "The panel is completing a package job that was interrupted, within a minute: try again then.",
   "server.turn.running.one": "running for 1 minute",
   "server.turn.running.other": "running for {n} minutes",
   "server.turn.otherProcess": "another panel process is working on the packages: {who}",

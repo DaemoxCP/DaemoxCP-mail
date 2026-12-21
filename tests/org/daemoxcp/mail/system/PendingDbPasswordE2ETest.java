@@ -185,6 +185,12 @@ public class PendingDbPasswordE2ETest {
         p = pending(d);
         PackageQueue.list = d.resolve("maintenance-locks");
         PackageQueue.turnLock = d.resolve("package-turn.lock");
+        // The killed installation left its trace: a real job waits until the panel has completed it
+        // (InterruptedJobRecovery, within a minute), it does not write its own over it.
+        check("the killed installation left its trace", "reinstall".equals(PackageQueue.runningRecord().optString("id")));
+        check("so a real job waits, and says why",
+                org.daemoxcp.mail.i18n.I18n.tr("server.turn.interruptedPending").equals(PackageQueue.take("e2e-holder", "test installation")));
+        PackageQueue.deleteRunning();   // what InterruptedJobRecovery does once it has completed the job
         check("here I take the turn (like an installation in progress)", PackageQueue.take("e2e-holder", "test installation") == null);
         r = child(d, "startup");
         check("the start decides nothing and touches nothing", r.out.contains("OUTCOME NOT_NOW") && c.equals(current(d)) && p.equals(pending(d)));

@@ -269,17 +269,26 @@ public class InterruptedJobRecoveryTest {
 
         System.out.println("== 4. When it waits");
         clean();
-        writeTrace(trace("guid-11", before(), servicesBefore()).put("pid", ProcessHandle.current().pid()));
+        // The live job's turn first (with a trace on disk no real job takes it: case 4b), then its trace.
         PackageQueue.take("guid-11-live", "a live job of this process");
+        writeTrace(trace("guid-11", before(), servicesBefore()).put("pid", ProcessHandle.current().pid()));
         f = upgradedNginx();
         check("a job of this process still running: nothing", InterruptedJobRecovery.completeIfInterrupted(f).isEmpty() && f.restarted.isEmpty());
         PackageQueue.release("guid-11-live");
 
         clean();
         Process live = new ProcessBuilder("sleep", "30").start();
-        writeTrace(trace("guid-12", before(), servicesBefore()).put("pid", live.pid()));
+        Thread.sleep(1100);     // its trace written after it started, as a job's is
+        writeTrace(trace("guid-12", before(), servicesBefore()).put("pid", live.pid()).put("startedEpoch", System.currentTimeMillis() / 1000));
         f = upgradedNginx();
         check("a job of another live process: nothing", InterruptedJobRecovery.completeIfInterrupted(f).isEmpty() && Files.exists(PackageQueue.running()));
+        // After a restart of the server the dead job's pid can be another process's, started after the trace: not the
+        // writer, the job is completed (otherwise it would stay "running" for ever).
+        writeTrace(trace("guid-16", before(), servicesBefore()).put("pid", live.pid()).put("startedEpoch", System.currentTimeMillis() / 1000 - 3600));
+        f = upgradedNginx();
+        String reused = InterruptedJobRecovery.completeIfInterrupted(f);
+        check("its pid used again by a process started after the trace: completed (" + reused + ")",
+                reused.contains("all verified") && !Files.exists(PackageQueue.running()));
         live.destroy();
 
         clean();
@@ -302,6 +311,29 @@ public class InterruptedJobRecoveryTest {
         check("then it completes, removes the trace and gives the turn back (" + done + ")",
                 done.contains("all verified") && !Files.exists(PackageQueue.running()) && PackageQueue.holder() == null
                         && f.restarted.equals(List.of("nginx")));
+
+        System.out.println("== 4b. No real job over the trace of a dead one");
+        clean();
+        writeTrace(trace("guid-15", before(), servicesBefore()));
+        String notTaken = PackageQueue.take("catalog-1", "catalog refresh");
+        check("a real job does not take the turn while the dead job waits to be completed, and says so (" + notTaken + ")",
+                notTaken != null && notTaken.equals(I18n.tr("server.turn.interruptedPending")) && PackageQueue.holder() == null);
+        check("  the dead job's trace is still the dead job's", "guid-15".equals(PackageQueue.runningRecord().optString("id")));
+        check("  the locks can still be put back meanwhile", PackageQueue.takeForLocks("relock-4b", "relock") == null
+                && "guid-15".equals(PackageQueue.runningRecord().optString("id")));
+        PackageQueue.release("relock-4b");
+        check("  released, the trace stays", "guid-15".equals(PackageQueue.runningRecord().optString("id")));
+        f = upgradedNginx();
+        String completed4b = InterruptedJobRecovery.completeIfInterrupted(f);
+        check("  the recovery completes it (" + completed4b + "), then a real job takes the turn",
+                completed4b.contains("all verified") && PackageQueue.take("catalog-2", "catalog refresh") == null);
+        PackageQueue.release("catalog-2");
+        check("  and its own trace goes with it", !Files.exists(PackageQueue.running()));
+        // The Java upgrade's trace, left on purpose for its restart: its process gone, a real job removes it and starts.
+        writeTrace(trace("guid-17", before(), servicesBefore()).put("expectsRestart", true));
+        check("the Java upgrade's trace, its process gone: a real job takes the turn", PackageQueue.take("catalog-3", "catalog refresh") == null
+                && "catalog-3".equals(PackageQueue.runningRecord().optString("id")));
+        PackageQueue.release("catalog-3");
 
         clean();
         System.out.println(failed == 0 ? "ALL OK" : failed + " FAILED");
