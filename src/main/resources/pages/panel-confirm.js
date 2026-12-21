@@ -45,35 +45,60 @@ function dialog() {
         window.bootstrap.Modal.getOrCreateInstance(modal).hide();
         if (f) f(true);
     };
+    // One confirmation at a time, as the sign-in page's buttons: until its answer the window's buttons are disabled
+    // and a click, or Enter, sends nothing. Before 21/12/2026 a second click while the first was on its way sent a
+    // second passkey, or a second code: the server, taking two passkeys in the other order, saw a counter that went
+    // back, and every code asked counted towards the limit; both are failed sign-ins for fail2ban, which then blocked
+    // the administrator's own address (measured on DaemoxCP Web's test machine).
+    var working = false;
+    var once = function (job) {
+        if (working) return;
+        working = true;
+        var buttons = ['passkey', 'email', 'verify', 'console-verify'].map(part);
+        buttons.forEach(function (b) { b.disabled = true; });
+        modal.setAttribute('aria-busy', 'true');
+        Promise.resolve().then(job).catch(function (e) { say(msg, 'danger', tr('common.networkError', { message: e.message })); }).then(function () {
+            working = false;
+            buttons.forEach(function (b) { b.disabled = false; });
+            modal.removeAttribute('aria-busy');
+        });
+    };
     part('passkey').addEventListener('click', function () {
-        say(msg, '', '');
-        confirmPost('stepup_options').then(function (o) {
-            if (!o.success) { say(msg, 'danger', o.error || tr('common.failed')); return; }
-            return navigator.credentials.get(webauthnGetOptions(o.options)).then(function (cred) {
-                return confirmPost('stepup_verify', { request: o.request, credential: webauthnCredentialJson(cred) }).then(function (r) {
-                    if (r.success) done(); else say(msg, 'danger', r.error || tr('login.passkeyFailed'));
+        once(function () {
+            say(msg, '', '');
+            return confirmPost('stepup_options').then(function (o) {
+                if (!o.success) { say(msg, 'danger', o.error || tr('common.failed')); return; }
+                return navigator.credentials.get(webauthnGetOptions(o.options)).then(function (cred) {
+                    return confirmPost('stepup_verify', { request: o.request, credential: webauthnCredentialJson(cred) }).then(function (r) {
+                        if (r.success) done(); else say(msg, 'danger', r.error || tr('login.passkeyFailed'));
+                    });
+                }, function (err) {
+                    say(msg, 'danger', err && err.name === 'NotAllowedError' ? tr('login.cancelled')
+                        : tr('login.passkeyError', { message: err && err.message ? err.message : String(err) }));
                 });
-            }, function (err) {
-                say(msg, 'danger', err && err.name === 'NotAllowedError' ? tr('login.cancelled')
-                    : tr('login.passkeyError', { message: err && err.message ? err.message : String(err) }));
             });
-        }).catch(function (e) { say(msg, 'danger', tr('common.networkError', { message: e.message })); });
+        });
     });
     part('email').addEventListener('click', function () {
-        say(msg, '', '');
-        confirmPost('stepup_code_request').then(function (r) {
-            if (!r.success) { say(msg, 'danger', r.error || tr('common.failed')); return; }
-            part('code').hidden = false;
-            say(msg, 'success', r.message || '');
-            code.focus();
-        }).catch(function (e) { say(msg, 'danger', tr('common.networkError', { message: e.message })); });
+        once(function () {
+            say(msg, '', '');
+            return confirmPost('stepup_code_request').then(function (r) {
+                if (!r.success) { say(msg, 'danger', r.error || tr('common.failed')); return; }
+                part('code').hidden = false;
+                say(msg, 'success', r.message || '');
+                code.focus();
+            });
+        });
     });
     var verify = function () {
+        if (working) return;
         var value = code.value.trim();
         if (!/^[0-9]{6}$/.test(value)) { say(msg, 'danger', tr('login.enterOtp')); code.focus(); return; }
-        confirmPost('stepup_code_verify', { code: value }).then(function (r) {
-            if (r.success) done(); else say(msg, 'danger', r.error || tr('common.failed'));
-        }).catch(function (e) { say(msg, 'danger', tr('common.networkError', { message: e.message })); });
+        once(function () {
+            return confirmPost('stepup_code_verify', { code: value }).then(function (r) {
+                if (r.success) done(); else say(msg, 'danger', r.error || tr('common.failed'));
+            });
+        });
     };
     part('verify').addEventListener('click', verify);
     code.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); verify(); } });
@@ -87,11 +112,14 @@ function dialog() {
         consoleCode.focus();
     });
     var verifyConsole = function () {
+        if (working) return;
         var value = consoleCode.value.replace(/[ -]/g, '');
         if (!/^[0-9]{8}$/.test(value)) { say(msg, 'danger', tr('login.consoleEnterValid')); consoleCode.focus(); return; }
-        confirmPost('stepup_console_verify', { code: value }).then(function (r) {
-            if (r.success) done(); else say(msg, 'danger', r.error || tr('common.failed'));
-        }).catch(function (e) { say(msg, 'danger', tr('common.networkError', { message: e.message })); });
+        once(function () {
+            return confirmPost('stepup_console_verify', { code: value }).then(function (r) {
+                if (r.success) done(); else say(msg, 'danger', r.error || tr('common.failed'));
+            });
+        });
     };
     part('console-verify').addEventListener('click', verifyConsole);
     consoleCode.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); verifyConsole(); } });
