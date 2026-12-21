@@ -25,8 +25,9 @@ import java.util.Map;
  *   - does not take it, and knows who holds it;
  *   - at start leaves that job's list alone (restoreLocksAfterCrash);
  *   - does not apply the locks rule while the other works, and says so (applyLockPolicy);
- * that, with the other killed by kill -9, the turn is free again and the list left is locked again
- * with the notice naming the interrupted job; that lockf and the panel exclude each other in both
+ * that, with the other killed by kill -9, the turn is free again for the locks, the list left is locked again
+ * with the notice naming the interrupted job, and a real job waits until the killed job is completed from its
+ * trace; that lockf and the panel exclude each other in both
  * directions (finding 153); and that the turn part of the real script (taken from the text the
  * panel writes, up to the checks on the protected packages, before stopping anything) starts only
  * when it should.
@@ -93,7 +94,15 @@ public class PackageTurnAcrossProcessesTest {
                 restore.contains("Interrupted") && !Files.exists(list));
         JSONObject notice = PackageRecovery.notice();
         check("and the notice names the interrupted job", "test reinstallation".equals(notice.optString("description")));
-        check("and the turn is free", PackageQueue.take("here", "maintenance") == null);
+        // Its job's trace stays for the panel in service, which completes the job from it (InterruptedJobRecovery):
+        // the turn is free for the protections, and a real job waits until then (DaemoxCP Web, 21/12/2026).
+        check("and the turn is free for the protections", PackageQueue.takeForLocks("here", "protection") == null);
+        PackageQueue.release("here");
+        check("  a real job waits until the killed job is completed, and says so",
+                org.daemoxcp.mail.i18n.I18n.tr("server.turn.interruptedPending").equals(PackageQueue.take("here", "maintenance"))
+                && PackageQueue.runningRecord().optLong("pid") == h.pid);
+        Files.deleteIfExists(PackageQueue.running());
+        check("  completed (its trace gone): a real job takes the turn", PackageQueue.take("here", "maintenance") == null);
         PackageQueue.release("here");
         Files.deleteIfExists(PackageRecovery.notice);
 

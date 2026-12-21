@@ -118,7 +118,7 @@ public final class InterruptedJobRecovery {
         if (rec.isEmpty()) return "";
         long pid = rec.optLong("pid", 0), self = ProcessHandle.current().pid();
         if (pid == self && PackageQueue.holder() != null) return "";           // a job of this process
-        if (pid > 0 && pid != self && ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false)) return "";
+        if (PackageQueue.otherWriterAlive(rec)) return "";
         if (rec.optBoolean("expectsRestart")) {
             PackageQueue.deleteRunning();
             return "";
@@ -132,7 +132,17 @@ public final class InterruptedJobRecovery {
             // Re-read with the package turn held: another process may already have closed it.
             rec = PackageQueue.runningRecord();
             if (rec.isEmpty()) return "";
-            JSONObject outcome = complete(m, rec);
+            JSONObject outcome;
+            try {
+                outcome = complete(m, rec);
+            } catch (RuntimeException e) {
+                // The trace stops every real job (PackageQueue.take): one that cannot be completed must not stop them
+                // for ever. The notice keeps saying to check by hand.
+                LOGGER.log(java.util.logging.Level.WARNING, "[InterruptedJobRecovery] job "
+                        + rec.optString("id") + " could not be completed; its trace is removed, the notice stays", e);
+                PackageQueue.deleteRunning();
+                return "";
+            }
             PackageQueue.deleteRunning();
             return outcome == null ? "" : outcome.optString("summary");
         } finally {

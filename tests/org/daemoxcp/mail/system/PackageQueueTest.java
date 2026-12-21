@@ -106,6 +106,23 @@ public class PackageQueueTest {
         real("list closed: the update starts", PackageQueue.take("upd", "update") == null);
         PackageQueue.release("upd");
 
+        // The trace of a job that died (DaemoxCP Web, UPDATES-LIKE-MAIL.md stage 6): the panel in service completes
+        // the job from it, so no real job overwrites it; putting the protections back still goes.
+        Files.writeString(PackageQueue.running(), new org.json.JSONObject().put("id", "dead-job").put("pid", 999_999_999L)
+                .put("startedEpoch", 1L).toString());
+        String e4 = PackageQueue.take("upd2", "update");
+        real("a dead job's trace: an update does not start, and says why (" + e4 + ")",
+            e4 != null && e4.equals(org.daemoxcp.mail.i18n.I18n.tr("server.turn.interruptedPending")));
+        real("a dead job's trace: the turn does not stay taken, the trace stays the dead job's",
+            PackageQueue.holder() == null && "dead-job".equals(PackageQueue.runningRecord().optString("id")));
+        real("a dead job's trace: the protections can be put back", PackageQueue.takeForLocks("lock2", "package protection") == null);
+        PackageQueue.release("lock2");
+        real("a dead job's trace: still there after that", "dead-job".equals(PackageQueue.runningRecord().optString("id")));
+        real("its writer is not alive", !PackageQueue.otherWriterAlive(PackageQueue.runningRecord()));
+        PackageQueue.deleteRunning();
+        real("the trace completed and gone: the update starts", PackageQueue.take("upd3", "update") == null);
+        PackageQueue.release("upd3");
+
         // The update of the panel's Java (finding 210): its list is there by design while its script works outside the
         // panel. On the real server a job asked meanwhile said "a job that did not finish ... restart the panel".
         real("the Java's list is written", PackageQueue.writeStateForRestart(List.of("openjdk25")) == null);

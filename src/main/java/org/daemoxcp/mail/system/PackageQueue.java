@@ -139,9 +139,39 @@ public final class PackageQueue {
             if (jobRecord().optBoolean("expectsRestart")) return I18n.tr("server.turn.javaRunning");
             return I18n.tr("server.turn.openList", java.util.Map.of("file", String.valueOf(list)));
         }
-        // A real job (not the restoring of the locks) leaves its trace as long as it holds the turn.
-        if (notWithOpenList) writeRunning(fresh);
+        // A real job (not the restoring of the locks) leaves its trace as long as it holds the turn. A trace already on
+        // disk while this process holds the cross-process turn is a job that died: the panel in service completes the
+        // job from it (InterruptedJobRecovery, within its watch's round), so it is not overwritten and no real job
+        // starts until then. (Measured in DaemoxCP Web on 21/12/2026, UPDATES-LIKE-MAIL.md stage 6: after a crash, the
+        // Updates page's catalog refresh took the turn 13 s after the start; its trace replaced the dead job's, which
+        // was never completed. The same refresh runs here when the packages' overview is read.)
+        if (notWithOpenList) {
+            JSONObject dead = runningRecord();
+            if (!dead.isEmpty()) {
+                if (dead.optBoolean("expectsRestart") && !otherWriterAlive(dead)) {
+                    // The Java upgrade's restart, by design: nothing to complete (InterruptedJobRecovery removes it too).
+                    deleteRunning();
+                } else {
+                    release(id);
+                    return I18n.tr("server.turn.interruptedPending");
+                }
+            }
+            writeRunning(fresh);
+        }
         return null;
+    }
+
+    /**
+     * Is the trace's writer another process still running? Its pid alive, and started no later than the trace: after
+     * a restart of the server the pid of a killed job can belong to another process, which would keep the job
+     * "running" for ever and never completed. A process whose start cannot be read counts as the writer.
+     */
+    public static boolean otherWriterAlive(JSONObject rec) {
+        long pid = rec.optLong("pid", 0), started = rec.optLong("startedEpoch", 0);
+        if (pid <= 0 || pid == ProcessHandle.current().pid()) return false;
+        return ProcessHandle.of(pid).filter(ProcessHandle::isAlive)
+                .map(h -> h.info().startInstant().map(s -> started <= 0 || s.getEpochSecond() <= started).orElse(true))
+                .orElse(false);
     }
 
     private static void writeRunning(Turn t) {

@@ -3817,6 +3817,7 @@
   "server.turn.listExists": "esiste già {file}, l'elenco di un lavoro interrotto che non è stato chiuso: il pannello riprotegge da solo quei pacchetti appena pkg ha finito; se questo messaggio resta, riavvia il pannello, e riprova",
   "server.turn.javaRunning": "La Java del pannello si sta aggiornando: il pannello si ferma e riparte da solo fra pochi minuti, e protegge di nuovo i suoi pacchetti. Aspetta, poi rientra e riprova.",
   "server.turn.openList": "C'è {file}, l'elenco dei pacchetti sbloccati da un lavoro che non si è chiuso: potrebbero essere ancora senza protezione, e questo lavoro li toccherebbe. Il pannello li riprotegge da solo appena pkg ha finito (riprova ogni 30 secondi); se questo messaggio resta, riavvia il pannello.",
+  "server.turn.interruptedPending": "Il pannello sta completando un lavoro sui pacchetti che era stato interrotto, entro un minuto: riprova fra poco.",
   "server.turn.running.one": "in corso da 1 minuto",
   "server.turn.running.other": "in corso da {n} minuti",
   "server.turn.otherProcess": "un altro processo del pannello sta lavorando sui pacchetti: {who}",
