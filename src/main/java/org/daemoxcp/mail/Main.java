@@ -367,6 +367,8 @@ public class Main {
     }
 
     public static void main(String[] args) throws InterruptedException, IOException {
+        // The log lines in English in every process, whatever the terminal's language (EnglishLogFormat).
+        org.daemoxcp.mail.util.EnglishLogFormat.install();
         // The web part of the separated panel: the root part starts it with
         // daemon(8) and the daemoxcp_mail user (PanelSeparation). None of what follows: migrations, scripts,
         // content and SQLite writes are the root's job, and it has already done them.

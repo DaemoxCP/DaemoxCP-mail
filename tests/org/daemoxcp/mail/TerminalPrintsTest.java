@@ -47,7 +47,12 @@ public class TerminalPrintsTest {
     static final java.util.Map<String, List<String>> KEPT = java.util.Map.of("org/daemoxcp/mail/database/MailDatabase.java",
             List.of("System.err.println(unavailableMessage(", "System.err.println(\"Cannot connect as root: \""));
 
-    static final Pattern PRINT = Pattern.compile("System\\s*\\.\\s*(out|err)\\s*\\.\\s*(print|println|printf|format)\\s*\\(|\\.printStackTrace\\s*\\(");
+    /**
+     * A print to the terminal: System.out or System.err, and a stack trace printed there (printStackTrace() or
+     * printStackTrace(System.err)). A stack trace written into a PrintWriter of the code's own is not a print: the log
+     * format writes an exception's trace that way into its line (EnglishLogFormat, 21/12/2026).
+     */
+    static final Pattern PRINT = Pattern.compile("System\\s*\\.\\s*(out|err)\\s*\\.\\s*(print|println|printf|format)\\s*\\(|\\.printStackTrace\\s*\\(\\s*(\\)|System\\s*\\.)");
 
     /** The lines of a source that print, each as "line: text". */
     static List<String> prints(String source) {
@@ -74,6 +79,9 @@ public class TerminalPrintsTest {
                 prints("class A {\n  void f() {\n    System.out.println(\"x\");\n  }\n}\n").equals(List.of("3: System.out.println(\"x\");")));
         check("System.err.print, printf and a stack trace: found", prints("class A {\nSystem.err.print(1);\n"
                 + "System.out.printf(\"%s\", 1);\ne.printStackTrace();\n}\n").size() == 3);
+        check("a stack trace printed to System.err: found; one written into a writer of the code's own: not a print",
+                prints("class A {\ne.printStackTrace(System.err);\ne.printStackTrace( System.out );\ne.printStackTrace(out);\n}\n")
+                        .equals(List.of("2: e.printStackTrace(System.err);", "3: e.printStackTrace( System.out );")));
         check("in a comment: not a print", prints("class A {\n// System.out.println(1);\n * System.err.println(2);\n}\n").isEmpty());
         check("the terminal's classes are only those", terminal(Path.of("src/main/java/org/daemoxcp/mail/Main.java"))
                 && terminal(Path.of("src/main/java/org/daemoxcp/mail/gui/ModifyData.java"))
