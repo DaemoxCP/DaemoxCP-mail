@@ -129,7 +129,7 @@ else
   flat | grep -qF "https://${WEBMAIL}:8443" && ok "  ${WEBMAIL}, port 8443" || no "  the webmail's address"
   keys Enter; sees "Next step: option 4" "the line at the top goes on to the installation"
   echo "== Option 4: the mail server's name, without installing"
-  keys Home Down Down Down Enter; sees "DELETED" "what it deletes, first" 60
+  keys Home Down Down Down Enter; sees "No mail is on this server yet" "what it installs, first, and that there is no mail to lose" 60
   keys Tab Enter; sees "The mail server's name" "the question"
   wipe; typed "${PANEL}"; keys Enter Enter; sees "is the panel's name" "the panel's name given to the mail"; keys Enter
   v "echo '${CF} ${MAIL}' >> /etc/hosts"
