@@ -264,7 +264,10 @@ public class InstallCheckTest {
             System.out.println("\n== The real reading, on this server ==");
             InstallCheck.Facts real = new InstallCheck.Facts();
             List<String> now = InstallCheck.beforeInstalling();
-            check("a server that runs the tests may install: nothing stops it " + now, now.isEmpty());
+            // The suite runs in root's own folder: that is said, and is the only thing in the way.
+            boolean inRoot = java.nio.file.Path.of(System.getProperty("java.class.path").split(":")[0]).toAbsolutePath().startsWith("/root");
+            check("a server that runs the tests may install: nothing stops it" + (inRoot ? ", but the folder the jar is in " : " ") + now,
+                    inRoot ? now.size() == 1 && now.get(0).contains("/root") : now.isEmpty());
             check("the facts start as not known (" + real.freeMb + ")", real.freeMb == -1);
         } else System.out.println("\n  (the real reading: only on FreeBSD, as root)");
 
