@@ -148,7 +148,9 @@ public class CommandTimeLimitTest {
             t0 = System.currentTimeMillis();
             r = Shell.runShellWith(Duration.ofSeconds(1), "\"$1\" upgrade -F -y -U", pkg.toString());
             ms = System.currentTimeMillis() - t0;
-            check("a slow download: stopped at its limit (" + ms + " ms)", ms < 2500 && r.timedOut() && r.exitCode() == -1);
+            // Not the milliseconds: after the stop, the last lines are waited for up to two seconds (its sleep keeps them open).
+            check("a slow download: stopped at its limit (" + ms + " ms), before its last line", r.timedOut() && r.exitCode() == -1
+                    && r.output().contains("begins") && !r.output().contains("installed"));
             t0 = System.currentTimeMillis();
             r = Shell.runShellWith(Duration.ofSeconds(1), "\"$1\" install -y x; sleep 30", pkg.toString());
             ms = System.currentTimeMillis() - t0;
