@@ -1,0 +1,424 @@
+package org.daemoxcp.mail.gui;
+
+import com.googlecode.lanterna.TerminalSize;
+import com.googlecode.lanterna.gui2.DefaultWindowManager;
+import com.googlecode.lanterna.gui2.EmptySpace;
+import com.googlecode.lanterna.gui2.MultiWindowTextGUI;
+import com.googlecode.lanterna.input.KeyStroke;
+import com.googlecode.lanterna.input.KeyType;
+import com.googlecode.lanterna.screen.TerminalScreen;
+import com.googlecode.lanterna.terminal.virtual.DefaultVirtualTerminal;
+import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.sqli.dataBaseManager;
+import org.daemoxcp.mail.system.OutsideCheck;
+
+import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Menu options 2 and 3 one question at a time, and the mail's name before option 4 (GuidedSetup), driven key by key on a terminal that is not there, of 80 x 24: the
+ * smallest a person can have. Every window is read as it is drawn: its text, its field and its buttons all inside the
+ * screen, in both languages. The mistakes of a first installation, one after the other: an address for the name, a name
+ * that is not in the DNS, the key pasted for the certificate, a certificate for another name, a key of another
+ * certificate. Then what is saved, read back from the panel's database.
+ *
+ * From a folder that links src/, with a database/ folder of its own, where openssl is:
+ *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.GuidedSetupTest
+ */
+public class GuidedSetupTest {
+
+    static int failed = 0;
+    static final PrintStream OUT = System.out;
+    static int COLUMNS = 80, ROWS = 24;
+    /** The terminal the README asks for the whole form. */
+    static final int FORM_COLUMNS = 110, FORM_ROWS = 36;
+    static final String NAME = "mail1.example.net", WEBMAIL = "webmail.example.org", MAIL = "mail.example.org";
+    static dataBaseManager db;
+
+    /** A certificate made here for a name, and its key. */
+    record Pair(String certificate, String key) {}
+
+    static Pair generate(String name) throws Exception {
+        Path d = Files.createTempDirectory(Path.of("").toAbsolutePath(), "pair");
+        Process p = new ProcessBuilder("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "30",
+                "-subj", "/CN=" + name, "-addext", "subjectAltName=DNS:" + name, "-keyout", "k.pem", "-out", "c.pem").directory(d.toFile()).redirectErrorStream(true).start();
+        String said = new String(p.getInputStream().readAllBytes());
+        if (p.waitFor() != 0) throw new IllegalStateException(said);
+        return new Pair(Files.readString(d.resolve("c.pem")), Files.readString(d.resolve("k.pem")));
+    }
+
+    /** What a window does, opened in the menu's thread. */
+    interface Opened { void on(MultiWindowTextGUI gui) throws Exception; }
+
+    static void check(String what, boolean ok) {
+        OUT.println((ok ? "  OK     " : "  FAILED ") + what);
+        if (!ok) failed++;
+    }
+
+    static DefaultVirtualTerminal terminal;
+    static Thread menu;
+    static volatile Throwable broken;
+
+    /** The screen as it is drawn now. */
+    static String screen() {
+        StringBuilder b = new StringBuilder();
+        for (int r = 0; r < ROWS; r++) {
+            for (int c = 0; c < COLUMNS; c++) b.append(terminal.getCharacter(c, r).getCharacterString());
+            b.append('\n');
+        }
+        return b.toString();
+    }
+
+    /** The words of the screen in one line, without the frames: a text can be looked for however it is wrapped. */
+    static String words(String s) {
+        return s.replaceAll("[\\u2500-\\u257F]", " ").replaceAll("\\s+", " ");
+    }
+
+    /** Waits until the screen has the text (however wrapped), at most ten seconds; the screen. */
+    static String until(String text) throws InterruptedException {
+        String wanted = words(text).trim(), s = "";
+        for (int i = 0; i < 200 && broken == null; i++) {
+            s = screen();
+            if (words(s).contains(wanted)) { Thread.sleep(60); return screen(); }
+            Thread.sleep(50);
+        }
+        return s;
+    }
+
+    static boolean shows(String text) throws InterruptedException {
+        boolean yes = words(until(text)).contains(words(text).trim());
+        if (!yes) OUT.println(screen());
+        return yes;
+    }
+
+    static void key(KeyType... keys) {
+        for (KeyType k : keys) terminal.addInput(new KeyStroke(k));
+    }
+
+    static void type(String text) {
+        for (char c : text.toCharArray()) terminal.addInput(c == '\n' ? new KeyStroke(KeyType.Enter) : new KeyStroke(c, false, false));
+    }
+
+    /** The first line of a text of the language: enough to know which window is open. */
+    static String t(String key, String... v) {
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        for (int i = 0; i < v.length; i += 2) m.put(v[i], v[i + 1]);
+        return I18n.t(lang, key, m);
+    }
+
+    static String lang = "en";
+
+    static void open() throws Exception { open(gui -> new ModifyData(db).open(gui)); }
+
+    static void open(Opened what) throws Exception {
+        terminal = new DefaultVirtualTerminal(new TerminalSize(COLUMNS, ROWS));
+        TerminalScreen screen = new TerminalScreen(terminal);
+        screen.startScreen();
+        String l = lang;
+        menu = new Thread(() -> {
+            try {
+                I18n.setCurrent(l);
+                what.on(new MultiWindowTextGUI(screen, new DefaultWindowManager(), new EmptySpace()));
+            } catch (Throwable e) {
+                broken = e;
+            }
+        }, "menu");
+        menu.setDaemon(true);
+        menu.start();
+    }
+
+    /** A step's window: its title, its whole text and its buttons, all on the screen. */
+    static void step(String title, String text, String... buttons) throws InterruptedException {
+        String s = until(buttons[buttons.length - 1]);
+        boolean whole = shows(title) && shows(text);
+        StringBuilder missing = new StringBuilder();
+        for (String b : buttons) if (!words(screen()).contains(b)) missing.append(" [").append(b).append(']');
+        check(lang + ": \"" + title + "\" fits in " + COLUMNS + " x " + ROWS + ", text and buttons" + missing, whole && missing.isEmpty());
+        if (!whole || !missing.isEmpty()) OUT.println(s);
+    }
+
+    static String saved(String column) throws Exception {
+        try (var r = db.get_data_config()) { r.next(); return String.valueOf(r.getString(column)); }
+    }
+
+    static void clear() {
+        for (int i = 0; i < 40; i++) key(KeyType.Backspace);
+    }
+
+    /** Option 3: the webmail's name and certificate, with the panel's names already given. */
+    static void webmail() throws Exception {
+        Pair own = generate(WEBMAIL);
+        for (String l : new String[]{"en", "it"}) {
+            lang = l;
+            I18n.setCurrent(l);
+            OUT.println("\n== " + l + ": option 3, the webmail ==");
+            db.updateRoundcubeConfig("webmail.example.com", "8443", "", "", "");
+            List<OutsideCheck.Answer> dns = new java.util.concurrent.CopyOnWriteArrayList<>(List.of(OutsideCheck.Answer.NOT_FOUND, OutsideCheck.Answer.DNS_ONLY));
+            GuidedSetup.lookUp = (n, p) -> dns.isEmpty() ? null : new OutsideCheck.Result(dns.remove(0), n, p, 0, "198.51.100.7, 2001:db8:1:2::7");
+            open(gui -> new RoundcubeConfig(db).open(gui));
+            step(t("console.rc.title"), t("console.guide.choose"), t("console.guide.stepByStep"), t("console.guide.allTogether"), t("console.cancel"));
+            key(KeyType.Enter);
+            step(t("console.guide.webmail.name.title"), t("console.guide.webmail.name.text"), t("console.guide.next"), t("console.cancel"));
+            type(NAME);
+            key(KeyType.Enter, KeyType.Enter);
+            check("  the panel's name: refused, saying why", shows(t("console.guide.name.taken.panel", "name", NAME)));
+            key(KeyType.Enter);
+            until(t("console.guide.webmail.name.text"));
+            key(KeyType.End);
+            clear();
+            type(WEBMAIL);
+            key(KeyType.Enter, KeyType.Enter);
+            step(t("console.guide.webmail.name.title"), t("server.outside.notFound.fix", "name", WEBMAIL, "addresses", "198.51.100.7, 2001:db8:1:2::7"),
+                    t("console.guide.again"), t("console.guide.back"), t("console.guide.goOn"));
+            key(KeyType.Enter);
+            step(t("console.guide.webmail.name.title"), t("server.installCheck.webmailDirect.fix", "name", WEBMAIL), t("console.guide.again"), t("console.guide.goOn"));
+            key(KeyType.Enter);
+            step(t("console.guide.webmail.cert.title"), t("console.guide.webmail.cert.text", "name", WEBMAIL),
+                    t("console.guide.next"), t("console.guide.back"), t("console.clear"), t("console.cancel"));
+            key(KeyType.Tab, KeyType.Enter);
+            check("  left empty while the panel's does not cover it: said", shows(t("console.guide.webmail.cert.panels")) && words(screen()).contains(NAME));
+            key(KeyType.Enter);
+            until(t("console.clear"));
+            type(own.certificate());
+            key(KeyType.Tab, KeyType.Enter);
+            step(t("console.guide.webmail.key.title"), t("console.guide.key.text"), t("console.guide.next"), t("console.guide.back"), t("console.clear"), t("console.cancel"));
+            type(own.key());
+            key(KeyType.Tab, KeyType.Enter);
+            step(t("console.confirmTitle"), t("console.rc.confirmSave"), WEBMAIL);
+            key(KeyType.Tab, KeyType.Enter);
+            if ("root".equals(System.getProperty("user.name"))) {
+                check("  saved, with the address it will open at", shows(t("console.guide.webmail.saved", "url", "https://" + WEBMAIL + ":8443")));
+                key(KeyType.Enter);
+                menu.join(10_000);
+                check("  the name and the panel's own copies", saved("roundcube_domain").equals(WEBMAIL) && saved("roundcube_ssl_cert").equals(folder + "/fullchain.pem")
+                        && saved("roundcube_ssl_key").equals(folder + "/privkey.pem"));
+                check("  the certificate and its key written there", Files.readString(folder.resolve("fullchain.pem")).strip().equals(own.certificate().strip())
+                        && Files.readString(folder.resolve("privkey.pem")).strip().equals(own.key().strip()));
+                check("  the key readable by root only", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(folder.resolve("privkey.pem"))).equals("rw-------"));
+            } else {
+                check("  not root: the certificate cannot be written, and it is said", shows(t("console.errorTitle")) && words(screen()).contains(folder.getFileName().toString()));
+                check("  nothing saved", saved("roundcube_domain").equals("webmail.example.com"));
+                key(KeyType.Enter);
+                until(t("console.guide.webmail.key.title"));
+                key(KeyType.Escape);
+                menu.join(10_000);
+            }
+            check("  the menu again", !menu.isAlive() && broken == null);
+        }
+    }
+
+    /** What option 4 asks before it starts: the mail server's name. */
+    static void mail() throws Exception {
+        for (String l : new String[]{"en", "it"}) {
+            lang = l;
+            I18n.setCurrent(l);
+            OUT.println("\n== " + l + ": option 4, the mail server's name ==");
+            List<String> dns = new java.util.concurrent.CopyOnWriteArrayList<>();
+            Map<String, String> v = Map.of("name", MAIL, "addresses", "198.51.100.7, 2001:db8:1:2::7");
+            dns.add(I18n.tr("server.installCheck.mailProxied.text", v) + "\n\n" + I18n.tr("server.installCheck.mailProxied.fix", v));
+            MailName.lookUp = n -> dns.isEmpty() ? null : dns.remove(0);
+            String[] given = {"nothing yet"};
+            open(gui -> given[0] = MailName.ask(gui, "mail.example.com", NAME, WEBMAIL));
+            step(t("console.guide.mail.name.title"), t("console.guide.mail.name.text"), t("console.guide.next"), t("console.cancel"));
+            type("mail");
+            key(KeyType.Enter, KeyType.Enter);
+            check("  a word that is not a name: refused", shows(t("console.guide.mail.name.notName", "name", "mail")));
+            key(KeyType.Enter);
+            until(t("console.guide.mail.name.text"));
+            key(KeyType.End);
+            clear();
+            type(WEBMAIL);
+            key(KeyType.Enter, KeyType.Enter);
+            check("  the webmail's name: refused, saying why", shows(t("console.guide.name.taken.webmail", "name", WEBMAIL)));
+            key(KeyType.Enter);
+            until(t("console.guide.mail.name.text"));
+            key(KeyType.End);
+            clear();
+            type(MAIL);
+            key(KeyType.Enter, KeyType.Enter);
+            step(t("console.guide.mail.name.title"), t("server.installCheck.mailProxied.fix", "name", MAIL), t("console.guide.again"), t("console.guide.back"), t("console.guide.goOn"));
+            key(KeyType.Enter);
+            menu.join(10_000);
+            check("  right at the second look: given (" + given[0] + ")", MAIL.equals(given[0]));
+            open(gui -> given[0] = MailName.ask(gui, MAIL, NAME, WEBMAIL));
+            until(t("console.guide.mail.name.title"));
+            check("  a reinstallation proposes the name of before", until(MAIL).contains(MAIL));
+            key(KeyType.Escape);
+            menu.join(10_000);
+            check("  Esc: no name, no installation", given[0] == null);
+        }
+    }
+
+    /** Where the webmail's certificate is written in this test. */
+    static Path folder;
+
+    public static void main(String[] args) throws Exception {
+        // Its own folder for the secrets, before anything reads where they are.
+        System.setProperty("daemoxcp.mail.secrets.dir", Path.of("secrets").toAbsolutePath().toString());
+        db = new dataBaseManager();
+        db.prepareAtStartup();
+        folder = org.daemoxcp.mail.security.TestHooks.webmailCertificateIn(Path.of("roundcube-ssl").toAbsolutePath());
+        Pair right = generate(NAME), other = generate("mail2.example.net");
+
+        OUT.println("== The checks by themselves ==");
+        I18n.setCurrent("en");
+        for (String bad : new String[]{"127.0.0.1", "2001:db8::1", "localhost", "https://mail1.example.net", "mail1.example.net:2096", "", "*.example.net"})
+            check("\"" + bad + "\" is not a panel's name", GuidedSetup.nameProblem("panel", bad, Map.of()) != null);
+        check("a good name", GuidedSetup.nameProblem("panel", NAME, Map.of("mail", MAIL, "webmail", WEBMAIL)) == null);
+        check("  the other names not given yet: no reason to stop", GuidedSetup.nameProblem("panel", NAME, Map.of("mail", "", "webmail", "")) == null);
+        for (String o : new String[]{"mail", "webmail"})
+            check("the " + o + "'s name for the panel: refused, saying whose it is", I18n.tr("console.guide.name.taken." + o, Map.of("name", MAIL))
+                    .equals(GuidedSetup.nameProblem("panel", MAIL.toUpperCase(), Map.of(o, MAIL)).replace(MAIL.toUpperCase(), MAIL)));
+        check("the panel's name for the webmail or the mail: refused", GuidedSetup.nameProblem("webmail", NAME, Map.of("panel", NAME)) != null
+                && GuidedSetup.nameProblem("mail", NAME, Map.of("panel", NAME)) != null);
+        check("the webmail's example is not a name", I18n.tr("console.rc.domainExample").equals(GuidedSetup.nameProblem("webmail", "webmail.example.com", Map.of())));
+        check("an example, or an address, is not proposed", GuidedSetup.proposed("mail.example.com").isEmpty() && GuidedSetup.proposed("0.0.0.0").isEmpty()
+                && GuidedSetup.proposed(null).isEmpty() && GuidedSetup.proposed(NAME).equals(NAME));
+        Instant now = Instant.now();
+        check("the right certificate", GuidedSetup.certificateProblem("panel", NAME, right.certificate(), now) == null);
+        check("the key in the certificate's place: said", I18n.tr("console.guide.cert.isKey").equals(GuidedSetup.certificateProblem("panel", NAME, right.key(), now)));
+        check("a certificate for another name: said, with both", String.valueOf(GuidedSetup.certificateProblem("panel", NAME, other.certificate(), now)).contains("mail2.example.net"));
+        check("  for the webmail in the webmail's words", String.valueOf(GuidedSetup.certificateProblem("webmail", WEBMAIL, other.certificate(), now)).contains("the webmail name " + WEBMAIL));
+        check("an expired one: said", String.valueOf(GuidedSetup.certificateProblem("panel", NAME, right.certificate(), now.plusSeconds(40L * 86400))).contains("expired"));
+        check("a file that is not there: said, with its path", String.valueOf(GuidedSetup.certificateProblem("panel", NAME, "/root/not-here.pem", now)).contains("/root/not-here.pem"));
+        check("the right key", GuidedSetup.keyProblem("panel", NAME, right.certificate(), right.key(), now) == null);
+        check("the certificate in the key's place: said", I18n.tr("console.guide.key.isCert").equals(GuidedSetup.keyProblem("panel", NAME, right.certificate(), right.certificate(), now)));
+        check("another certificate's key: said", String.valueOf(GuidedSetup.keyProblem("panel", NAME, right.certificate(), other.key(), now)).contains("not the certificate's"));
+        check("no key: said", I18n.tr("console.guide.key.empty").equals(GuidedSetup.keyProblem("panel", NAME, right.certificate(), "", now)));
+
+        // The DNS of the test: first not there, then without the proxy, then right.
+        List<OutsideCheck.Answer> dns = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<String> looked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        GuidedSetup.lookUp = (n, p) -> {
+            looked.add(n + ":" + p);
+            return dns.isEmpty() ? null : new OutsideCheck.Result(dns.remove(0), n, p, 0, "198.51.100.7, 2001:db8:1:2::7");
+        };
+
+        for (String l : new String[]{"en", "it"}) {
+            lang = l;
+            I18n.setCurrent(l);
+            looked.clear();
+            OUT.println("\n== " + l + ": from the first question to the last, with every mistake ==");
+            db.update_panel_config("0.0.0.0", "2096", "", "", "", "dxcp-");
+            open();
+            String[] nameButtons = {t("console.guide.next"), t("console.cancel")};
+            String[] pemButtons = {t("console.guide.next"), t("console.guide.back"), t("console.clear"), t("console.cancel")};
+            step(t("console.cfg.title"), t("console.guide.choose"), t("console.guide.stepByStep"), t("console.guide.allTogether"), t("console.cancel"));
+            key(KeyType.Enter);
+            step(t("console.guide.name.title"), t("console.guide.name.text"), nameButtons);
+            check("  the field is empty: 0.0.0.0 is not proposed as a name", !screen().contains("0.0.0.0"));
+            type("127.0.0.1");
+            key(KeyType.Enter, KeyType.Enter);
+            check("  an address: refused, saying how a name is made", shows(t("console.guide.name.notName", "name", "127.0.0.1")));
+            key(KeyType.Enter);
+            until(t("console.guide.name.text"));
+            for (int i = 0; i < 9; i++) key(KeyType.Backspace);
+            key(KeyType.End);
+            for (int i = 0; i < 9; i++) key(KeyType.Backspace);
+            type("Mail1.example.net");
+            dns.add(OutsideCheck.Answer.NOT_FOUND);
+            dns.add(OutsideCheck.Answer.DNS_ONLY);
+            key(KeyType.Enter, KeyType.Enter);
+            step(t("console.guide.name.title"), t("server.outside.notFound.fix", "name", NAME, "addresses", "198.51.100.7, 2001:db8:1:2::7"),
+                    t("console.guide.again"), t("console.guide.back"), t("console.guide.goOn"));
+            key(KeyType.Enter);
+            step(t("console.guide.name.title"), t("server.outside.dnsOnly.fix", "name", NAME),
+                    t("console.guide.again"), t("console.guide.back"), t("console.guide.goOn"));
+            key(KeyType.Enter);
+            step(t("console.guide.cert.title"), t("console.guide.cert.text", "name", NAME), pemButtons);
+            check("  the DNS asked again each time, with the name in small letters and the panel's port " + looked,
+                    looked.equals(List.of(NAME + ":2096", NAME + ":2096", NAME + ":2096")));
+            type(right.key());
+            key(KeyType.Tab, KeyType.Enter);
+            check("  the key pasted for the certificate: said", shows(t("console.guide.cert.isKey")));
+            key(KeyType.Enter);
+            until(t("console.clear"));
+            // Tab to Next, Back, Clear: the box is emptied and has the focus again.
+            key(KeyType.Tab, KeyType.Tab, KeyType.Tab, KeyType.Enter);
+            Thread.sleep(200);
+            type(other.certificate());
+            key(KeyType.Tab, KeyType.Enter);
+            check("  a certificate for another name: said, with both names",
+                    until("mail2.example.net").contains("mail2.example.net") && words(screen()).contains(NAME));
+            key(KeyType.Enter);
+            until(t("console.clear"));
+            key(KeyType.Tab, KeyType.Tab, KeyType.Tab, KeyType.Enter);
+            Thread.sleep(200);
+            type(right.certificate());
+            key(KeyType.Tab, KeyType.Enter);
+            step(t("console.guide.key.title"), t("console.guide.key.text"), pemButtons);
+            type(other.key());
+            key(KeyType.Tab, KeyType.Enter);
+            check("  another certificate's key: said", shows(t("console.tls.keyOther")));
+            key(KeyType.Enter);
+            until(t("console.clear"));
+            key(KeyType.Tab, KeyType.Tab, KeyType.Tab, KeyType.Enter);
+            Thread.sleep(200);
+            type(right.key());
+            key(KeyType.Tab, KeyType.Enter);
+            check("  nothing saved before the last yes", saved("panel_host").equals("0.0.0.0"));
+            step(t("console.confirmTitle"), t("console.confirmSave"), NAME);
+            // Cancel has the focus: Tab to OK.
+            key(KeyType.Tab, KeyType.Enter);
+            check("  saved, and what to do if the panel is running", shows(t("console.guide.saved", "service", "daemoxcp_mail")));
+            key(KeyType.Enter);
+            menu.join(10_000);
+            check("  the menu again", !menu.isAlive() && broken == null);
+            check("  the name saved in small letters (" + saved("panel_host") + ")", saved("panel_host").equals(NAME));
+            check("  the certificate and its key", saved("panel_ssl_cert").strip().equals(right.certificate().strip())
+                    && db.panelTlsKey().strip().equals(right.key().strip()));
+            check("  the port and the prefix as they were", saved("panel_port").equals("2096") && saved("panel_sessions_prefix").equals("dxcp-"));
+
+            OUT.println("\n== " + l + ": leaving halfway, and going back ==");
+            open();
+            until(t("console.guide.stepByStep"));
+            key(KeyType.Enter);
+            check("the name of before proposed", shows(t("console.guide.name.title")) && until(NAME).contains(NAME));
+            key(KeyType.Enter, KeyType.Enter);
+            until(t("console.guide.cert.title"));
+            key(KeyType.Tab, KeyType.Tab, KeyType.Enter);
+            check("Back: the name's question again", shows(t("console.guide.name.title")));
+            key(KeyType.Escape);
+            menu.join(10_000);
+            check("Esc: out, nothing changed", !menu.isAlive() && saved("panel_host").equals(NAME));
+        }
+
+        webmail();
+        mail();
+
+        OUT.println("\n== The whole form, in the terminal the README asks for ==");
+        COLUMNS = 200;
+        ROWS = 80;
+        for (String l : new String[]{"en", "it"}) {
+            lang = l;
+            I18n.setCurrent(l);
+            for (String form : new String[]{"panel", "webmail"}) {
+            boolean panel = form.equals("panel");
+            open(gui -> { if (panel) new ModifyData(db).open(gui); else new RoundcubeConfig(db).open(gui); });
+            until(t("console.guide.allTogether"));
+            key(KeyType.ArrowDown, KeyType.Enter);
+            until(t(panel ? "console.allowedChars" : "console.examples"));
+            List<String> rows = screen().lines().map(String::stripTrailing).toList();
+            int first = COLUMNS, last = 0;
+            for (String r : rows) if (!r.isBlank()) { first = Math.min(first, r.length() - r.stripLeading().length()); last = Math.max(last, r.length()); }
+            int wide = last - first, tall = (int) rows.stream().filter(r -> !r.isBlank()).count();
+            // The shadow of a window takes two columns and one row more.
+            check(l + ", " + form + ": " + wide + " x " + tall + ", within " + FORM_COLUMNS + " x " + FORM_ROWS, wide > 60 && tall >= 18 && wide <= FORM_COLUMNS && tall <= FORM_ROWS);
+            for (String readme : new String[]{"README.md", "README.it.md"}) {
+                Path p = Path.of("src").toRealPath().getParent().resolve(readme);
+                check("  " + readme + " asks for that terminal", Files.readString(p).contains(FORM_COLUMNS + " × " + FORM_ROWS));
+            }
+            key(KeyType.Escape);
+            menu.interrupt();
+            }
+        }
+
+        if (broken != null) broken.printStackTrace(OUT);
+        OUT.println(failed == 0 && broken == null ? "\n  ALL OK" : "\n  " + failed + " FAILED");
+        System.exit(failed == 0 && broken == null ? 0 : 1);
+    }
+}

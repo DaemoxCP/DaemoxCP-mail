@@ -528,7 +528,7 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
    | `example.com` | `webmail.example.com` | `webmail-origin.pem` e `webmail-origin.key` |
 
    Con pannello e webmail nello stesso dominio basta un certificato con tutti e due i nomi: salvane una seconda copia
-   con i nomi dei file della webmail, perché al passo 5 servono tutte e due le coppie.
+   con i nomi dei file della webmail, perché il passo 6 chiede tutte e due le coppie.
 4. **Un token API per il pannello.** *My Profile*, *API Tokens*, *Create Token*, modello *Edit zone DNS*. Ha già
    **Zone › DNS › Edit**: aggiungi **Zone › Zone › Read**, e in *Zone Resources* › *Include* › *Specific zone*
    scegli ogni dominio di posta. Mai la Global API Key. Lo inserisci nel pannello al passo 7.
@@ -536,6 +536,11 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
    nessun altro ha bisogno di vedere nemmeno la sua pagina di accesso. Una regola personalizzata di Cloudflare blocca
    ogni richiesta al pannello che non viene dai tuoi indirizzi, prima che arrivi al server. Il piano Free lo permette:
    5 regole personalizzate e un elenco.
+
+   Quando il pannello gira, *Impostazioni* › *Chi può aprire questo pannello* scrive questa regola per te: conosce
+   l'indirizzo da cui sei, aggiungi gli altri, copi la regola e la incolli su Cloudflare. «Controlla da fuori», nello
+   stesso riquadro, dice che cosa trovano tutti gli altri. A mano, o prima di installare il pannello:
+
    1. **L'elenco dei tuoi indirizzi.** Nell'account, *Configurations* › *Lists* › *Create new list* (ci porta anche
       il link *Gestisci elenchi* accanto al valore di una regola; i nomi cambiano con la lingua della dashboard):
       tipo di contenuto **IP**, un nome come `panel_admins` (solo lettere minuscole, cifre e `_`), e i tuoi
@@ -562,7 +567,7 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
       la webmail, i nomi della posta o dei siti, limitala al nome del pannello (*Modifica espressione*):
 
       ```
-      (http.host eq "panel.example.com" and not ip.src in $panel_admins)
+      (http.host in {"panel.example.com" "panel.example.com:2096"} and not ip.src in $panel_admins)
       ```
 
       Non metterci il nome della webmail, a meno che la webmail la usi solo tu: i proprietari delle caselle ci
@@ -584,7 +589,9 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
    | Il pannello si apre anche dal telefono | La regola è in un altro dominio, o non è attiva, oppure il record del pannello è **Solo DNS**: mettilo **Proxy** |
    | Errore 521 o 522 | Cloudflare non raggiunge il server: il pannello è fermo, oppure il firewall del fornitore non fa entrare gli indirizzi di Cloudflare sulla 2096 |
    | Errore 525 o 526 | Il certificato che hai dato al pannello (passo 6, opzione 2) non è per il nome del pannello, o è scaduto: fanne uno d'origine per `mail1.example.net` |
+   | «Misdirected request: this server does not answer to this name» | Il pannello risponde solo al suo nome. Dagli il nome che hai aperto nell'opzione 2 del menu, oppure correggi il record DNS: porta a un altro server |
    | Il pannello risponde con l'indirizzo del server | Il firewall del fornitore fa entrare tutti sulla 2096: devono entrare solo gli indirizzi di Cloudflare |
+   | Non sai quale di queste cose sia | *Impostazioni* › *Chi può aprire questo pannello* › *Controlla da fuori* lo dice, e che cosa fare |
 
    La regola tiene solo insieme al firewall
    del fornitore del passo 1, dove la 2096 accetta solo gli indirizzi di Cloudflare: senza, chi conosce l'indirizzo
@@ -665,82 +672,96 @@ mount | grep -q ' on /proc ' || mount /proc; java -version
    ```bash
    scp target/daemoxcp-mail.jar root@203.0.113.10:/home/panel/
    ```
-3. **Copia i certificati d'origine.** La coppia del pannello può stare dove vuoi: il pannello la legge una volta e
-   se la tiene. Quella della webmail deve restare dove la metti, perché nginx la legge da lì: usa
-   `/usr/local/etc/ssl/webmail/`, mai `/usr/local/etc/ssl/mail/`, che l'installazione svuota.
+3. **I certificati d'origine.** Al passo 6 li incolli nel menu, direttamente dalla pagina di Cloudflare: non c'è niente
+   da copiare. Se preferisci dei file, mettili in una cartella che apre solo root; il pannello se ne fa una copia sua e
+   dopo non gli servono più. Dal tuo computer:
 
    ```bash
-   install -d -m 700 /root/certs /usr/local/etc/ssl/webmail
-   ```
-
-   Dal tuo computer:
-
-   ```bash
-   scp panel-origin.pem panel-origin.key root@203.0.113.10:/root/certs/
+   ssh root@203.0.113.10 'install -d -m 700 /root/certs'
    ```
 
    ```bash
-   scp webmail-origin.pem webmail-origin.key root@203.0.113.10:/usr/local/etc/ssl/webmail/
-   ```
-
-   Sul server, le chiavi private leggibili solo da root:
-
-   ```bash
-   chmod 600 /root/certs/*.key /usr/local/etc/ssl/webmail/*.key
+   scp panel-origin.pem panel-origin.key webmail-origin.pem webmail-origin.key root@203.0.113.10:/root/certs/
    ```
 
 ### Passo 6 — Il menu nel terminale
 
-Apri il menu dalla cartella del pannello, in un terminale di almeno 120 × 40 caratteri (dal tuo computer:
-`ssh -t root@203.0.113.10`):
+Apri il menu dalla cartella del pannello (dal tuo computer: `ssh -t root@203.0.113.10`). Basta una finestra normale di
+80 × 24 caratteri; solo i moduli interi delle opzioni 2 e 3, *Tutto in una pagina*, ne vogliono 110 × 36.
 
 ```bash
-cd /home/panel && java -jar daemoxcp-mail.jar
+cd /home/panel && java -jar daemoxcp-mail.jar --lang it
 ```
 
-Come ci si muove:
+**Segui la riga in alto**: dice sempre il prossimo passo ancora da fare, nell'ordine qui sotto. E prima che
+l'installazione parta, il menu guarda che cosa la fermerebbe a metà (niente rete, disco pieno, un FreeBSD sbagliato, una
+cartella che l'utente del pannello non può aprire): in quel caso lo dice, con che cosa fare, e non tocca niente.
 
-- Frecce per muoverti, Invio per scegliere, Tab per passare da un campo o da un pulsante al successivo.
-- Le opzioni da 1 a 4, la 6 e l'ultima voce chiedono prima una conferma, con *Cancel* selezionato: premi Tab per
-  arrivare a *OK*, poi Invio.
-- In una finestra con un solo campo, Invio conferma quello che hai scritto.
-- In un modulo (opzioni 2 e 3) alcuni campi hanno già un valore: un esempio o quello attuale. Il pulsante *Clear*
-  accanto a un campo lo svuota. *Save* mostra cosa ha trovato il pannello, con *Cancel* e *OK*: Tab fino a *OK* e
-  Invio. *Exit* (nell'opzione 3, *Cancel*) chiede di confermare, perché le modifiche non salvate si perdono.
+Come ci si muove: frecce per muoverti, Invio per scegliere, Tab per passare al campo o al pulsante successivo, Esc per
+uscire senza cambiare niente. In una finestra con un campo solo, Invio conferma ciò che hai scritto. Quando qualcosa
+sta per cambiare è selezionato *Annulla*: Tab fino a *OK*, poi Invio.
 
-Su un server nuovo il menu è di solito in inglese; in italiano si apre con `--lang it` (vedi [Lingue](#lingue)): le voci qui sotto hanno il nome
-inglese. Segui le opzioni in quest'ordine:
+Segui le opzioni in quest'ordine:
 
-1. **1) Time zone, clock (NTP) and DNS resolver.** Scrivi il fuso orario del server come nome IANA (per esempio
+1. **1) Fuso orario, orologio (NTP) e risolutore DNS.** Scrivi il fuso orario del server come nome IANA (per esempio
    `Europe/Rome` o `UTC`): i nomi che non esistono vengono rifiutati. Il campo ha già il fuso attuale del server.
    Accende anche NTP e imposta i DNS di Cloudflare (1.1.1.1 e 1.0.0.1); poi l'opzione 4 dà al server il suo
    risolutore locale.
-2. **2) Edit Panel Configuration.**
-   - *PANEL PORT*: `2096` (c'è già);
-   - *PANEL HOST*: il nome del pannello, `mail1.example.net`, al posto del `127.0.0.1` che c'è già (non un indirizzo
-     IP: passkey e Cloudflare vogliono un nome);
-   - *SSL CERTIFICATE* e *SSL PRIVATE KEY*: `/root/certs/panel-origin.pem` e `/root/certs/panel-origin.key`
-     (funziona anche incollare il testo PEM).
-
-   Prima di salvare il pannello controlla che il certificato si legga, sia valido adesso, copra il nome del
-   pannello e che la chiave sia la sua, e mostra cosa copre e quando scade. Certificato e chiave li tiene nella sua
-   configurazione: dopo il salvataggio torna il menu, e il modulo riaperto mostra il testo PEM invece del percorso.
-3. **3) Edit Roundcube Configuration.** *DOMAIN* `webmail.example.com` (al posto dell'esempio che c'è già),
-   *PORT* `8443`, *SSL CERT PATH* e *SSL KEY PATH* `/usr/local/etc/ssl/webmail/webmail-origin.pem` e
-   `…/webmail-origin.key`. Stessi controlli; dopo il salvataggio mostra l'indirizzo della webmail.
-4. **4) Install/Reinstall Mail Server.** Chiede il nome della posta: al posto dell'esempio `mail.example.com`
-   scrivi il tuo. Controlla i tre nomi, poi installa e configura MySQL, Postfix, Dovecot, Rspamd, ClamAV, Redis,
-   nginx, PHP e Roundcube, fail2ban e il firewall. Ci vogliono pochi minuti e va avanti anche se il terminale si
-   chiude; il suo registro è in `/var/log/daemoxcp-mail/`. Prima di cominciare tiene il server com'era in un boot
-   environment. **Cancella ogni configurazione di posta, casella e account del pannello già presente**: su un
-   server nuovo non c'è niente da perdere. Alla fine dice «Mail server installed successfully!»: premi Invio.
-5. **5) Emergency access code.** Non c'è ancora un amministratore: chiede un nome e un'email (senza conferma
+2. **2) Modifica la configurazione del pannello** — *Una domanda alla volta*: il nome del pannello
+   (`mail1.example.net`), il suo certificato, la chiave. Ogni risposta è controllata prima della domanda dopo. Il nome viene cercato nel DNS: se non c'è, o non è su *Proxy*,
+   ti dice quale record creare, con l'indirizzo di questo server, e riprova quando sei pronto. Per il certificato e la
+   chiave incolla ciò che mostra Cloudflare, oppure scrivi i percorsi `/root/certs/panel-origin.pem` e
+   `/root/certs/panel-origin.key`: un certificato per un altro nome, o una chiave che non è la sua, è rifiutato subito.
+   *Tutto in una pagina* ha anche la porta (`2096`).
+3. **3) Modifica la configurazione di Roundcube** — le stesse tre domande per la webmail: `webmail.example.com`,
+   il suo certificato, la chiave (`/root/certs/webmail-origin.pem` e `/root/certs/webmail-origin.key`). Alla fine mostra l'indirizzo a cui si aprirà la
+   webmail, sulla porta `8443`.
+4. **4) Installa/Reinstalla il server di posta.** Chiede il nome della posta, `mail.example.com` in questa guida, e
+   cerca nel DNS anche quello: deve portare a questo server, *Solo DNS*. Poi installa e configura MySQL, Postfix,
+   Dovecot, Rspamd, ClamAV, Redis, nginx, PHP e Roundcube, fail2ban e il firewall. Ci vogliono pochi minuti e va
+   avanti anche se il terminale si chiude; il suo registro è in `/var/log/daemoxcp-mail/`. Prima di cominciare tiene
+   il server com'era in un boot environment. **Cancella ogni configurazione di posta, casella e account del pannello
+   già presente**: su un server nuovo non c'è niente da perdere. Alla fine dice «Mail server installed successfully!»:
+   premi Invio.
+5. **5) Codice di accesso di emergenza.** Non c'è ancora un amministratore: chiede un nome e un'email (senza conferma
    prima), crea il primo amministratore e mostra un **codice di 12 cifre**, valido 15 minuti, una volta sola.
    Scrivitelo. Se scade o lo perdi, uno nuovo te lo dà `java -jar daemoxcp-mail.jar --access-code` (da
    `/home/panel`, in un secondo terminale).
-6. **>>> Start the DaemoxCP Mail web server <<<**, l'ultima voce (la 6, che torna a prima dell'ultima
+6. **>>> Avvia il server web di DaemoxCP Mail <<<** (la 6, che torna a prima dell'ultima
    reinstallazione, adesso non serve). Il pannello parte e scrive nel terminale quello che fa; per adesso
    lascialo aperto.
+
+**Se qualcosa non funziona, adesso o più avanti: 7), Controlla l'installazione.** Ripassa tutto dall'inizio, non cambia
+niente, e per ogni cosa che non è come dovrebbe dice perché e che cosa fare. Chiede il pannello col suo nome, passando da
+Cloudflare, come farebbe un estraneo: così ti dice anche se altri vedono la tua pagina di accesso. Guarda anche la posta:
+se il suo nome porta qui, il DNS inverso, se la porta 25 in uscita è aperta. Lo stesso senza il menu, col pannello acceso
+o spento, e nel pannello in *Diagnostica*:
+
+```bash
+cd /home/panel && java -jar daemoxcp-mail.jar --check --lang it
+```
+
+```
+ [OK      ] Sistema: FreeBSD 15.1-RELEASE-p8 (aarch64).
+ [OK      ] Il nome del pannello: mail1.example.net
+ [GUARDA  ] Il certificato del pannello: È quello che il pannello si è fatto
+            da solo: il browser avvisa, e Cloudflare in modalità Full (strict)
+            lo rifiuta (errore 526).
+            -> Su Cloudflare, SSL/TLS, Origin Server, Create Certificate
+               per mail1.example.net; poi menu del terminale, opzione 2.
+ [OK      ] Il nome del server di posta: mail.example.com porta a questo
+            server.
+ [SISTEMA ] DNS inverso: 203.0.113.10: L'indirizzo non ha un DNS inverso.
+            Molti server di posta rifiutano la posta di un indirizzo che non
+            restituisce il nome del server.
+            -> Nel pannello del fornitore imposta il DNS inverso di
+               203.0.113.10 su mail.example.com (su Hetzner Cloud: il server,
+               Networking).
+```
+
+Un'installazione fermata a metà (la rete mancata, il server riavviato) si rifà partire dall'opzione 4. Svuota le
+caselle: su un server che riceve già la posta usa prima *Controlla l'installazione*. Un terminale che si chiude non la
+ferma.
 
 ### Passo 7 — Il primo accesso, e la configurazione dal pannello
 
@@ -916,7 +937,8 @@ README: come, in [`tests/README.md`](tests/README.md).
 
 | Comando (da `/home/panel`) | Cosa fa |
 |---|---|
-| `java -jar daemoxcp-mail.jar` | il menu nel terminale; il server web parte dalla sua ultima voce |
+| `java -jar daemoxcp-mail.jar` | il menu nel terminale; il server web parte dalla sua voce «>>> Avvia» |
+| `java -jar daemoxcp-mail.jar --check` | tutta l'installazione guardata, con che cosa fare per ciò che non va (da root; non cambia niente) |
 | `java -jar daemoxcp-mail.jar --web` | solo il server web, senza menu (quello che esegue il servizio) |
 | `java -jar daemoxcp-mail.jar --access-code [nome]` | un codice di accesso monouso di 12 cifre per un amministratore |
 | `java -jar daemoxcp-mail.jar --create-admin <nome> <email>` | il primo amministratore, quando non ce n'è nessuno |
@@ -934,21 +956,21 @@ Il jar si chiama `daemoxcp-mail.jar`, senza la versione: la versione è dentro, 
 ### Il menu nel terminale
 
 ```
-╔═══════════════════════════════════════════════════════════════╗
-║             DaemoxCP Mail - Select an option                  ║
-╠═══════════════════════════════════════════════════════════════╣
-║  1) Time zone, clock (NTP) and DNS resolver                   ║
-║  2) Edit Panel Configuration                                  ║
-║  3) Edit Roundcube Configuration                              ║
-║  4) Install/Reinstall Mail Server                             ║
-║  5) Emergency access code                                     ║
-║  6) Go back to the server before the last reinstallation      ║
-║  >>> Start the DaemoxCP Mail web server <<<                   ║
-║  Exit                                                         ║
-╚═══════════════════════════════════════════════════════════════╝
+Prossimo passo: opzione 2, il nome del pannello e il suo certificato.
+
+  1) Fuso orario, orologio (NTP) e risolutore DNS
+  2) Modifica la configurazione del pannello
+  3) Modifica la configurazione di Roundcube
+  4) Installa/Reinstalla il server di posta
+  5) Codice di accesso di emergenza
+  6) Torna al server di prima dell'ultima reinstallazione
+  >>> Avvia il server web di DaemoxCP Mail <<<
+  7) Controlla l'installazione
+  < Esci >
 ```
 
-L'opzione 6 riporta il boot environment preso prima dell'ultima installazione, e riavvia dopo aver chiesto.
+La riga in alto c'è finché l'installazione non è finita. L'opzione 6 riporta il boot environment preso prima dell'ultima
+installazione, e riavvia dopo aver chiesto. La 7 legge soltanto.
 
 ### In caso di emergenza, dal terminale del server
 
@@ -958,6 +980,7 @@ non chiude mai SSH, né nel pf né altrove, quindi il terminale è sempre la via
 
 | Cosa è successo | Cosa fare |
 |---|---|
+| **Non sai che cosa non va** | `cd /home/panel && java -jar daemoxcp-mail.jar --check` guarda tutto, dal server a ciò che vede un estraneo passando da Cloudflare, e dice che cosa fare |
 | **Il pannello non si apre, e il suo nome passa da Cloudflare**: il nome è cambiato, il proxy di Cloudflare è stato spento, o Cloudflare non funziona, quindi il pf, che fa entrare la porta del pannello solo da Cloudflare, ti tiene fuori | `cd /home/panel && java -jar daemoxcp-mail.jar --panel-port everyone` fa entrare subito ogni indirizzo. Sistema quello che serve dal pannello, poi riaccendila: `java -jar daemoxcp-mail.jar --panel-port cloudflare` (o l'interruttore in *Diagnostica*). Con MySQL fermo si salva solo la scelta, e il comando dice come aprire la porta nel frattempo |
 | **Cloudflare mostra la sua pagina di blocco**: il tuo indirizzo è cambiato e non è più nel tuo elenco su Cloudflare | non sul server: aggiungi l'indirizzo nuovo all'elenco nella dashboard di Cloudflare (*Configurations* › *Lists*), che raggiungi da ovunque |
 | **Non riesci a entrare**: la passkey è persa, il codice per email non arriva | `cd /home/panel && java -jar daemoxcp-mail.jar --access-code` (o `--access-code <nome>` per un amministratore preciso): un codice monouso per la pagina di accesso, *Codice dalla console del server*. Lo stesso comando dà il codice quando un'azione pericolosa chiede di confermare chi sei |
@@ -1055,7 +1078,8 @@ risposta del server o in una finestra della console la fa fallire.
 ## Se qualcosa non va
 
 Comincia da **Diagnostica › Controlla tutto**: legge l'intero server e dice cosa non va e cosa fare, in ordine di
-importanza. Poi:
+importanza. Se il pannello non si apre, `java -jar daemoxcp-mail.jar --check` da `/home/panel` guarda l'installazione dal
+terminale, passo per passo. Poi:
 
 | Sintomo | Dove guardare |
 |---|---|
@@ -1066,7 +1090,7 @@ importanza. Poi:
 | la webmail o il pannello non si aprono | il nome è in **Proxy** su Cloudflare, SSL/TLS è **Full (strict)**, e il firewall del fornitore lascia arrivare gli indirizzi di Cloudflare sulla 2096 e sulla 8443 |
 | il pannello non si apre dopo che il suo nome è cambiato, o dopo aver spento il proxy di Cloudflare | da root, da `/home/panel`: `java -jar daemoxcp-mail.jar --panel-port everyone`, poi `--panel-port cloudflare` quando è a posto ([In caso di emergenza](#in-caso-di-emergenza-dal-terminale-del-server)) |
 | il pannello non risponde | `service daemoxcp_mail status`, poi `/var/db/daemoxcp-mail/panel.log` |
-| `421 Misdirected Request` | il pannello è stato chiamato per IP o con un altro nome: usa il suo nome |
+| «Misdirected request» (421) | il pannello è stato chiamato per IP o con un altro nome: usa il suo nome |
 | il codice di 12 cifre è scaduto, o si è perso | uno nuovo, da `/home/panel`: `java -jar daemoxcp-mail.jar --access-code [nome]` (il nome quando gli amministratori sono più d'uno) |
 | il codice via email non arriva | il server non riesce ancora a spedire (porta 25 in uscita): entra con una passkey o con un codice dalla console |
 | sono usciti tutti dal pannello | il pannello è ripartito (un aggiornamento, un riavvio): chiude tutte le sessioni, apposta |

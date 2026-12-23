@@ -242,7 +242,7 @@ public class SSLMailServer {
         "mtasts_plan", "watch", "watch_changes", "openssl_expiry", "port465_status",
         "python_preflight", "python_leftovers", "java_preflight", "java_status", "roundcube_preflight",
         "roundcube_diag", "roundcube_nginx_preview", "package_preflight", "job_status", "interruption_status",
-        "journal_list", "journal_read", "package_turn", "provider_firewall", "smtp_out");
+        "journal_list", "journal_read", "package_turn", "provider_firewall", "smtp_out", "install_check");
 
     /** The declared routes, with their access: the tests check that they are all there. */
     final Map<String, Access> routes = new java.util.LinkedHashMap<>();
@@ -383,6 +383,7 @@ public class SSLMailServer {
         // IPv4, IPv6 or both: Postfix, Dovecot, nginx and pf (IpFamily). SSH never follows the choice.
         context("/api/ip-family", Access.api(SETTINGS), settingsHandlers::handleApiIpFamily);
         // The server's addresses and the guide between IPv4 and IPv6, in both directions (ServerAddresses).
+        context("/api/panel-door", Access.api(SETTINGS).reading("check"), new PanelDoorHandler(this)::handle);
         context("/api/server-addresses", Access.api(SETTINGS), settingsHandlers::handleApiServerAddresses);
     }
 

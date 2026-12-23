@@ -36,7 +36,7 @@ after 1500
 send "\t"
 send "\r"
 expect {
-    -re "Mail Server Hostname" { puts "  FAILED cancelled: the reinstallation started instead"; exit 1 }
+    -re "The mail server's name" { puts "  FAILED cancelled: the reinstallation started instead"; exit 1 }
     eof { puts "  OK   cancelled: the menu again, and Tab+Enter leaves it" }
     timeout { puts "  FAILED the menu did not exit"; exit 1 }
 }

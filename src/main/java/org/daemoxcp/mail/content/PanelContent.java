@@ -558,6 +558,7 @@ public class PanelContent {
     public static String getSettingsHtml() {
         return fill("pages/settings.html",
                 "head", getHead("nav.settings", "settings", ""),
+                "panel-door-card", resource("pages/panel-door-card.html"),
                 "report-card", resource("pages/report-card.html"),
                 "vault-management-card", getVaultManagementCard(),
                 "root-ssh-keys-card", getRootSshKeysCard(),
@@ -569,7 +570,9 @@ public class PanelContent {
                 "report", resource("pages/report.js"),
                 "upd-api", resource("pages/upd-api.js"),
                 "port465", resource("pages/port465.js"),
-                "server-addresses", resource("pages/server-addresses.js"));
+                "server-addresses", resource("pages/server-addresses.js"),
+                "check-notice", resource("pages/check-notice.js"),
+                "panel-door", resource("pages/panel-door.js"));
     }
 
     /** JS of the Settings page for changing the hostname and the Roundcube domain. */
@@ -780,7 +783,7 @@ public class PanelContent {
                         "service-users", resource("pages/service-users.js"),
                         "cf-ranges", resource("pages/cf-ranges.js"))
                 + getUpdatesScriptPackages() + resource("pages/branch.js") + resource("pages/os-update.js") + resource("pages/guided.js")
-                + resource("pages/update-center.js") + resource("pages/diag-all.js") + resource("pages/panel-release.js");
+                + resource("pages/update-center.js") + resource("pages/diag-all.js") + resource("pages/check-notice.js") + resource("pages/install-check.js") + resource("pages/panel-release.js");
     }
 
     /** The packages table and the update window of a package. */

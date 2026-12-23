@@ -557,11 +557,6 @@ place of the folder or the policy left as they are); the Cloudflare account chec
 domain's own that sees the zone; the only one of the panel that sees it, assigned; none in the panel, none that sees
 it, several, no answer: refused with what to do). Falsified with planted copies of the old behaviour: 13 FAILED.
 
-`menu-guided-install.exp` drives the real terminal menu on the VM from the Mac (expect through `ssh -tt`) on a copy of
-the panel folder: option 1 refuses a made-up time zone in a dialog; option 2 refuses a certificate given as a path
-that does not cover the panel name, and shows the right one in the confirmation (its key, the self-signed warning);
-Cancel saves nothing. The header says how to prepare the copy and how to read the log.
-
 `real-ip-browser-test.js` (Playwright, VM): whose address the panel believes and which names it answers to (r18),
 reaching the panel directly from this computer's address in the VM's private network, the case that used to be trusted
 like Cloudflare: another name with Cloudflare's headers gets 421, the panel's own name answers, and a sign-in with a
@@ -3030,3 +3025,38 @@ those it has given permission, and DaemoxCP has none, from any owner. It now rea
 registered trademark of The FreeBSD Foundation", with DaemoxCP not affiliated with, sponsored or endorsed by it.
 **ProjectLinksTest** now fails when any text the project ships (the READMEs, TRADEMARKS.md, THIRD-PARTY-NOTICES.md,
 the panel's resources) claims a permission or a licence from a trademark owner.
+
+### An installation that forgives mistakes (23/12/2026)
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.GuidedSetupTest       # openssl, a database/ folder of its own
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.MenuTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InstallCheckTest   # as root on FreeBSD the real reading too
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.OutsideCheckTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.ZoneDnsTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.webserver.PanelDoorTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.WelcomeTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.ConsoleFormsTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.PemTlsTest        # openssl
+    NODE_PATH=$(npm root -g) node tests/panel-door-browser-test.js <folder of the pages> [<folder for screenshots>]
+    zsh tests/menu-mistakes.zsh mail <ssh key> <host> <panel folder> <jar's name> <server's address>
+
+**GuidedSetupTest** — menu options 2 and 3 one question at a time, and option 4's question about the mail's name, on a terminal of 80 x 24 that is not there, key by
+key, in both languages: every window whole on the screen, every mistake of a first installation refused with its own
+words, then what is saved read back from the database. **MenuTest** — the menu in that same terminal: the next step at the
+top, every entry, the way out. **InstallCheckTest** — "Check the installation" and `--check`: a good installation says
+everything is in order, and each mistake is found by itself with what to do; what stops an installation before it starts.
+**OutsideCheckTest** — what a stranger gets from the panel's name, each answer told apart. **ZoneDnsTest** — the name asked
+of its own zone's name servers, with a DNS made by the test: who has just added a record and presses "Try again" hears the
+new answer, not the one the server's resolver remembers. **PanelDoorTest** — when "Who can open this panel"
+proposes the rule for the panel's name only. **WelcomeTest**, **ConsoleFormsTest**, **PemTlsTest** — the console's message
+window, the fields read as they were typed, the certificates read as the TLS server reads them.
+
+**panel-door-browser-test.js** — in Chromium, with the server simulated: "Who can open this panel" on the Settings page
+step by step (this computer's address, the rule to copy, the look from outside with each answer) and "Check the
+installation", on a wide screen and on a phone 320 px wide.
+
+**menu-mistakes.zsh** — the real menu in a real terminal on a server just installed (tmux, 80 x 24), with every mistake
+made on purpose: an address with https://, a name not in the DNS, a name without the proxy that is put right while the
+window waits, the key in the certificate's place and the other way round, a file that is not there, a certificate for
+another name, one that has ended, another certificate's key; the panel's name given to the webmail and to the mail. Nothing is saved before the last answer; then "Check the
+installation" changes nothing on the server. It writes the panel's configuration: a test server only.

@@ -5,7 +5,7 @@
             </div>
             <p class="page-lead">{{t:set.intro}}</p>
 
-            <!-- Port 465: it was in the updates page, it belongs with the mail settings (finding 193). -->
+{{part:panel-door-card}}            <!-- Port 465: it was in the updates page, it belongs with the mail settings (finding 193). -->
             <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="card-heading"><i class="fas fa-lock me-2" aria-hidden="true"></i>{{t:up.p465}}
@@ -337,7 +337,8 @@
 
 {{part:account-modals}}{{part:footer-section}}    <script>
 {{part:web-authn-script}}{{part:settings-auth-js}}{{part:settings-hostname-js}}        // Load on page load
-{{part:report}}{{part:upd-api}}{{part:port465}}{{part:server-addresses}}        checkHostnameConsistency();
+{{part:report}}{{part:upd-api}}{{part:port465}}{{part:server-addresses}}{{part:check-notice}}{{part:panel-door}}        doorLoad();
+        checkHostnameConsistency();
         checkRcDomainDnsStatus();
         repLoad();
         pop3Load();

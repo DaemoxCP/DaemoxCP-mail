@@ -5,6 +5,19 @@
             </div>
             <p class="page-lead">{{t:diag.intro}}</p>
 
+            <!-- The installation from its beginning to its end (InstallCheck), also from the terminal with check. -->
+            <section class="card mb-4" aria-labelledby="installCheckTitle">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h2 class="card-heading" id="installCheckTitle"><i class="fas fa-clipboard-check me-2" aria-hidden="true"></i>{{t:installCheck.title}}</h2>
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-on-click="installCheck()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:installCheck.run}}</button>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted">{{t:installCheck.intro.html}}</p>
+                    <div id="install-check-summary" role="status" aria-live="polite"></div>
+                    <div id="install-check-list"></div>
+                </div>
+            </section>
+
             <!-- Check everything (finding 199): one button, the checks reading one after the other, and the list with
                  first what needs looking at, each with its next step. The cards below remain for the details. -->
             <section class="card mb-4" id="diag-all" aria-labelledby="diagAllTitle">

@@ -1,7 +1,6 @@
 package org.daemoxcp.mail;
 
 import com.googlecode.lanterna.gui2.*;
-import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
 
 /**
  * What the server's terminal does without the web: the first administrator, the one-time access code (from the
@@ -152,8 +151,48 @@ public final class ConsoleCommands {
     }
 
     private static void message(MultiWindowTextGUI gui, String title, String text) {
-        new com.googlecode.lanterna.gui2.dialogs.MessageDialogBuilder().setTitle(title).setText(text)
-                .addButton(MessageDialogButton.OK).build().showDialog(gui);
+        new org.daemoxcp.mail.gui.Welcome(title, text).show(gui);
+    }
+
+    /** The check's lines fit in any terminal. */
+    static final int CHECK_WIDTH = 78;
+
+    /**
+     * java -jar daemoxcp-mail.jar --check: the installation looked at from beginning to end, from the server's terminal,
+     * where it is needed when the panel does not open (InstallCheck). As root, from the panel's folder, with the service
+     * running or not; it changes nothing. 0 when nothing is wrong, 1 when something is.
+     */
+    static int check() {
+        if (!"root".equals(System.getProperty("user.name"))) {
+            System.err.println(org.daemoxcp.mail.i18n.I18n.tr("console.check.asRoot"));
+            return 77;
+        }
+        Main.connectIfInstalled();
+        return org.daemoxcp.mail.system.InstallCheck.console(System.out, CHECK_WIDTH);
+    }
+
+    /**
+     * Before an installation from the menu touches anything: what would stop it halfway (no network, no space), said with
+     * what to do. False when it must not start.
+     */
+    static boolean mayInstall(MultiWindowTextGUI gui) {
+        com.googlecode.lanterna.gui2.BasicWindow w = new com.googlecode.lanterna.gui2.BasicWindow(org.daemoxcp.mail.i18n.I18n.tr("console.menu.installTitle"));
+        w.setComponent(new com.googlecode.lanterna.gui2.Label(org.daemoxcp.mail.i18n.I18n.tr("console.stop.looking")));
+        w.setHints(java.util.List.of(com.googlecode.lanterna.gui2.Window.Hint.CENTERED));
+        gui.addWindow(w);
+        java.util.List<String> stops;
+        try {
+            gui.updateScreen();
+            stops = org.daemoxcp.mail.system.InstallCheck.beforeInstalling();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        } finally {
+            w.close();
+        }
+        if (stops.isEmpty()) return true;
+        message(gui, org.daemoxcp.mail.i18n.I18n.tr("console.stop.title"),
+                org.daemoxcp.mail.i18n.I18n.tr("console.stop.text") + "\n\n- " + String.join("\n\n- ", stops));
+        return false;
     }
 
     /**

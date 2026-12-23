@@ -1,0 +1,61 @@
+            <!-- Who can open this panel: the Cloudflare rule for the administrator's addresses, and the check from outside. -->
+            <section class="card mb-4" aria-labelledby="door-title">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h2 class="card-heading" id="door-title"><i class="fas fa-door-open me-2" aria-hidden="true"></i>{{t:door.title}}</h2>
+                    <button class="btn btn-sm btn-outline-primary" data-on-click="doorCheck()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:door.check}}</button>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted">{{t:door.intro}}</p>
+                    <div id="door-result" role="status" aria-live="polite"></div>
+                    <p id="door-no-name" class="alert alert-warning" hidden>{{t:door.noName}}</p>
+                    <div id="door-body" hidden>
+                        <section class="mb-4" aria-labelledby="door-step1">
+                            <h3 class="h6" id="door-step1"><i class="fas fa-location-dot me-2" aria-hidden="true"></i>{{t:door.step1}}</h3>
+                            <p class="small text-muted mb-2">{{t:door.step1.hint}}</p>
+                            <ul id="door-list" class="list-unstyled mb-2" aria-labelledby="door-step1"></ul>
+                            <p id="door-without-you" class="alert alert-warning py-2" role="alert" hidden>{{t:door.withoutYou}}</p>
+                            <label class="form-label" for="door-address">{{t:door.add.label}}</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                <input type="text" class="form-control w-auto flex-grow-1 door-address" id="door-address" data-on-keydown="doorKey(event)" maxlength="50" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="door-address-hint door-address-error">
+                                <button type="button" class="btn btn-outline-primary" data-on-click="doorAdd()"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:door.add}}</button>
+                            </div>
+                            <small class="d-block text-muted" id="door-address-hint">{{t:door.add.hint}}</small>
+                            <div class="text-danger" id="door-address-error" role="alert"></div>
+                        </section>
+                        <fieldset class="mb-4">
+                            <legend class="h6"><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:door.step2}}</legend>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="door-scope" id="door-scope-domain" value="domain" data-on-change="doorDraw()">
+                                <label class="form-check-label" for="door-scope-domain">{{t:door.scope.domain}}</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="door-scope" id="door-scope-name" value="name" data-on-change="doorDraw()">
+                                <label class="form-check-label" for="door-scope-name" id="door-scope-name-label"></label>
+                            </div>
+                            <p id="door-shared" class="small mt-2 mb-0" hidden>{{t:door.shared}}</p>
+                        </fieldset>
+                        <section class="mb-4" aria-labelledby="door-step3">
+                            <h3 class="h6" id="door-step3"><i class="fas fa-clipboard-list me-2" aria-hidden="true"></i>{{t:door.step3}}</h3>
+                            <pre class="border rounded p-2 mb-2 pre-wrap text-break"><code id="door-rule"></code></pre>
+                            <button type="button" class="btn btn-sm btn-primary" id="door-copy" data-on-click="doorCopy()"><i class="fas fa-copy me-1" aria-hidden="true"></i>{{t:door.copy}}</button>
+                            <span id="door-copied" class="small ms-2" role="status" aria-live="polite"></span>
+                            <ol class="mt-3 mb-0">
+                                <li>{{t:door.where1.html}}</li>
+                                <li>{{t:door.where2.html}}</li>
+                                <li>{{t:door.where3.html}}</li>
+                            </ol>
+                            <p class="small text-muted mt-2 mb-0">{{t:door.where.note}}</p>
+                        </section>
+                        <section aria-labelledby="door-step4">
+                            <h3 class="h6" id="door-step4"><i class="fas fa-magnifying-glass me-2" aria-hidden="true"></i>{{t:door.step4}}</h3>
+                            <ol class="mb-2">
+                                <li>{{t:door.last1}}</li>
+                                <li>{{t:door.last2}}</li>
+                                <li id="door-direct">{{t:door.last3}}<pre class="border rounded p-2 my-2 pre-wrap text-break"><code id="door-direct-command"></code></pre></li>
+                            </ol>
+                            <p class="small text-muted mb-0">{{t:door.lockedOut}}</p>
+                        </section>
+                    </div>
+                </div>
+            </section>
+

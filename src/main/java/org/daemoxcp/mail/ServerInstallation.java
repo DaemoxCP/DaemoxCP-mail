@@ -123,34 +123,30 @@ public final class ServerInstallation {
      * Install/Reinstall the complete mail server
      */
     static void installMailServer(Screen screen, MultiWindowTextGUI gui) {
-        // Always ask for hostname (pre-fill with saved value if exists)
-        String savedHostname = Main.dbManager.getMailHostname();
-        String defaultValue = (savedHostname != null && !savedHostname.trim().isEmpty())
-                ? savedHostname : "mail.example.com";
+        // What would stop it halfway is looked at before anything is asked (23/12/2026).
+        if (!ConsoleCommands.mayInstall(gui)) return;
 
-        String mailHostname = Main.showTextInputDialogWithDefault(gui, org.daemoxcp.mail.i18n.I18n.tr("console.install.hostTitle"),
-                org.daemoxcp.mail.i18n.I18n.tr("console.install.hostAsk"), defaultValue);
-
-        if (mailHostname == null || mailHostname.trim().isEmpty()) {
-            Welcome cancelled = new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.install.cancelledTitle"), org.daemoxcp.mail.i18n.I18n.tr("console.install.cancelled"));
-            cancelled.show(gui);
+        // The mail server's name, asked and looked up in the DNS like the panel's and the webmail's.
+        String mailHostname = org.daemoxcp.mail.gui.MailName.ask(gui, Main.dbManager.getMailHostname(), savedPanelHost(),
+                Main.dbManager.getRoundcubeDomain());
+        if (mailHostname == null) {
+            new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.install.cancelledTitle"), org.daemoxcp.mail.i18n.I18n.tr("console.install.cancelled")).show(gui);
             return;
         }
 
         // The three names before starting (finding 244): the webmail no longer the example one, mail and web on
         // different names (mail stays outside Cloudflare's proxy). The warnings let you choose.
         org.daemoxcp.mail.system.InstallNames.Result names = org.daemoxcp.mail.system.InstallNames.check(
-                mailHostname.trim(), Main.dbManager.getRoundcubeDomain(), savedPanelHost());
+                mailHostname, Main.dbManager.getRoundcubeDomain(), savedPanelHost());
         if (!names.problems().isEmpty()) {
-            new com.googlecode.lanterna.gui2.dialogs.MessageDialogBuilder().setTitle(org.daemoxcp.mail.i18n.I18n.tr("console.install.beforeTitle"))
-                    .setText(org.daemoxcp.mail.i18n.I18n.tr("console.install.notStarting") + "\n\n- " + String.join("\n- ", names.problems()))
-                    .addButton(MessageDialogButton.OK).build().showDialog(gui);
+            new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.install.beforeTitle"),
+                    org.daemoxcp.mail.i18n.I18n.tr("console.install.notStarting") + "\n\n- " + String.join("\n- ", names.problems())).show(gui);
             return;
         }
         if (!names.warnings().isEmpty()) {
-            MessageDialogButton go = new com.googlecode.lanterna.gui2.dialogs.MessageDialogBuilder().setTitle(org.daemoxcp.mail.i18n.I18n.tr("console.install.beforeTitle"))
-                    .setText("- " + String.join("\n- ", names.warnings()) + "\n\n" + org.daemoxcp.mail.i18n.I18n.tr("console.install.anyway"))
-                    .addButton(MessageDialogButton.Cancel).addButton(MessageDialogButton.OK).build().showDialog(gui);
+            MessageDialogButton go = new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.install.beforeTitle"),
+                    "- " + String.join("\n- ", names.warnings()) + "\n\n" + org.daemoxcp.mail.i18n.I18n.tr("console.install.anyway"),
+                    MessageDialogButton.Cancel, MessageDialogButton.OK).show(gui);
             if (go != MessageDialogButton.OK) return;
         }
 
@@ -162,7 +158,7 @@ public final class ServerInstallation {
 
         // Detached from the menu (ReinstallJob): the menu launches it and follows it. If this terminal
         // closes, the reinstallation goes on by itself to the end.
-        org.daemoxcp.mail.system.ReinstallJob.runFromMenu(mailHostname.trim(), System.out);
+        org.daemoxcp.mail.system.ReinstallJob.runFromMenu(mailHostname, System.out);
 
         // A single wait, at the end: after re-locking the packages, not before. With the wait
         // inside executeScript, whoever closed the terminal in front of "Press ENTER" killed the

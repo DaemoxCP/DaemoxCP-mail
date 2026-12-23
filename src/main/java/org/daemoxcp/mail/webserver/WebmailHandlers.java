@@ -7,7 +7,7 @@ import java.util.*;
 import org.daemoxcp.mail.Main;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.integration.RoundcubeSsoManager;
-import org.daemoxcp.mail.security.ServiceFolderFile;
+import org.daemoxcp.mail.security.WebmailCertificate;
 import org.daemoxcp.mail.util.ErrorText;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -323,7 +323,6 @@ final class WebmailHandlers {
                     JSONArray steps = new JSONArray();
 
                     // Determine file paths
-                    String sslDir = "/usr/local/etc/ssl/roundcube";
                     String certPath, keyPath, chainPath;
 
                     if (certContent.isEmpty() && keyContent.isEmpty()) {
@@ -336,30 +335,15 @@ final class WebmailHandlers {
                                 .put("success", true)
                                 .put("detail", I18n.tr("server.rcdomain.mailCertFiles")));
                     } else {
-                        // Save PEM content to /usr/local/etc/ssl/roundcube/
-                        certPath = sslDir + "/fullchain.pem";
-                        keyPath = sslDir + "/privkey.pem";
-                        chainPath = chainContent.isEmpty() ? "" : sslDir + "/chain.pem";
+                        // In the folder the panel keeps for the webmail's certificate (WebmailCertificate).
+                        certPath = WebmailCertificate.fullchain().toString();
+                        keyPath = WebmailCertificate.key().toString();
+                        chainPath = chainContent.isEmpty() ? "" : WebmailCertificate.chain().toString();
 
                         try {
-                            Files.createDirectories(Path.of(sslDir));
+                            WebmailCertificate.save(certContent, keyContent, chainContent);
 
-                            // If chain provided, concatenate cert + chain into fullchain.pem
-                            // This is how fullchain works: cert first, then intermediate CA(s)
-                            String fullchainContent = certContent;
-                            if (!chainContent.isEmpty()) {
-                                fullchainContent = certContent + "\n" + chainContent;
-                                // Also save chain separately for reference
-                                ServiceFolderFile.put(Path.of(chainPath), chainContent, "root", "wheel", "644", null);
-                            }
-
-                            // Each file put whole, with its owner and mode from the first byte (install -S). The key was
-                            // written with the panel's umask and closed to 600 afterwards: readable by everyone in between,
-                            // and half written while nginx could read it.
-                            ServiceFolderFile.put(Path.of(certPath), fullchainContent, "root", "wheel", "644", null);
-                            ServiceFolderFile.put(Path.of(keyPath), keyContent, "root", "wheel", "600", null);
-
-                            String detail = I18n.tr("server.rcdomain.savedIn", Map.of("dir", sslDir + "/"));
+                            String detail = I18n.tr("server.rcdomain.savedIn", Map.of("dir", WebmailCertificate.folder() + "/"));
                             if (!chainContent.isEmpty()) {
                                 detail += " " + I18n.tr("server.rcdomain.chainIncluded");
                             }

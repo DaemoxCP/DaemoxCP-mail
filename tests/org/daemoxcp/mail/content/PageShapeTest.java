@@ -87,7 +87,8 @@ public class PageShapeTest {
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (Map.Entry<String, String> page : pages.entrySet()) {
             String html = I18n.render(Layout.expand(page.getValue(), "en", PageGenerator.SUPERADMIN), "en");
-            for (String b : broken(page.getKey(), html)) if (!b.endsWith(RULES.get(RULES.size() - 1).name())) drawn.add(b);
+            // Without its style sheets: they name the class to give it a readable colour, wherever Bootstrap uses it.
+            for (String b : broken(page.getKey(), html.replaceAll("(?s)<style\\b.*?</style>", ""))) if (!b.endsWith(RULES.get(RULES.size() - 1).name())) drawn.add(b);
             Matcher m = TITLE.matcher(html);
             if (!m.find() || html.indexOf("page-title", m.end()) >= 0) {
                 noTitle.add(page.getKey());

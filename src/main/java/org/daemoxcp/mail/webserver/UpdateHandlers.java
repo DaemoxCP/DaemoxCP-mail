@@ -186,6 +186,8 @@ final class UpdateHandlers {
                 case "provider_firewall" -> response = org.daemoxcp.mail.security.ProviderFirewall.state();
                 // Outbound port 25 (finding 246): only the greeting of a big mail server is read.
                 case "smtp_out" -> response = org.daemoxcp.mail.system.OutboundSmtp.check();
+                // The installation from its beginning to its end; it also asks for the panel through Cloudflare.
+                case "install_check" -> response = org.daemoxcp.mail.system.InstallCheck.report();
                 case "provider_firewall_ack" -> {
                     if (!"UPDATED".equals(req.optString("confirm", ""))) {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
