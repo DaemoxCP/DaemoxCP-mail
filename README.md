@@ -17,6 +17,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 <a href="https://buymeacoffee.com/pietrogdamico"><img alt="Buy me a coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00" /></a>
 <a href="https://www.paypal.com/paypalme/pietrogdamico28"><img alt="Donate with PayPal" src="https://img.shields.io/badge/PayPal-donate-00457C" /></a>
+<a href="https://www.patreon.com/cw/pietrogdamico"><img alt="Donate with Patreon" src="https://img.shields.io/badge/Patreon-donate-000000" /></a>
 
 **English** · [Italiano](README.it.md)
 
@@ -1013,6 +1014,7 @@ I accept donations, through these links:
 
 - [Buy me a coffee](https://buymeacoffee.com/pietrogdamico)
 - [PayPal](https://www.paypal.com/paypalme/pietrogdamico28)
+- [Patreon](https://www.patreon.com/cw/pietrogdamico)
 
 **Bugs and requests** go in this repository's [Issues](../../issues).
 

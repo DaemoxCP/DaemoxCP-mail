@@ -34,7 +34,7 @@ notices below claims one: each follows its owner's trademark page.
 - **Font Awesome** is a trademark of Fonticons, Inc.
 
 All other product and company names (among them Postfix, Rspamd, ClamAV, Roundcube, fail2ban, PHP, SQLite, ZFS,
-acme.sh, Certbot, Hetzner, PayPal, Buy Me a Coffee) are trademarks or registered trademarks of their respective holders.
+acme.sh, Certbot, Hetzner, PayPal, Buy Me a Coffee, Patreon) are trademarks or registered trademarks of their respective holders.
 Their use here does not imply any affiliation with or endorsement by them.
 
 The 😈 in the panel is a plain emoji. The official BSD Daemon artwork is © Marshall Kirk McKusick and is not included.
