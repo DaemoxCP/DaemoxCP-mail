@@ -40,6 +40,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 - [Requisiti](#requisiti)
 - [I servizi della posta](#i-servizi-della-posta)
 - [Sicurezza: chi gira da root, e perché](#sicurezza-chi-gira-da-root-e-perché)
+- [Che cosa cambia sul tuo server, e come toglierlo](#che-cosa-cambia-sul-tuo-server-e-come-toglierlo)
 - [Installazione](#installazione)
 - [L'uso di tutti i giorni](#luso-di-tutti-i-giorni)
 - [I programmi di posta](#i-programmi-di-posta)
@@ -410,6 +411,63 @@ Ognuno può fare esattamente il suo lavoro, e niente di più.
 ### Segnalare una vulnerabilità
 
 In privato, mai in una issue pubblica: come, in [SECURITY.it.md](SECURITY.it.md).
+
+---
+
+## Che cosa cambia sul tuo server, e come toglierlo
+
+### Che cosa cambia
+
+Il pannello usa i pacchetti di FreeBSD e ne scrive la configurazione. Qui c'è tutto quello che tocca, e quando. Vuole un
+server tutto suo: su uno che fa già qualcos'altro, leggi qui prima di installare.
+
+| Quando | Che cosa cambia |
+|---|---|
+| **Parte il menu del terminale o il pannello**, dalla prima volta | un utente senza password e senza shell, `daemoxcp_mail`; le cartelle `/var/db/daemoxcp-mail/`, `/usr/local/etc/daemoxcp-mail/` (le password e le chiavi) e `/var/log/daemoxcp-mail/`; il programma degli aggiornamenti `/usr/local/sbin/daemoxcp-mail-update` |
+| **Menu, 1)** | il fuso orario, la sincronizzazione dell'orologio, i server DNS (`/etc/resolv.conf`, `/etc/dhclient.conf`) |
+| **Menu, 2) e 3)** | solo le impostazioni del pannello: il suo nome e il suo certificato, e quelli della webmail |
+| **Menu, 4)** | il server di posta. **Quello che c'era viene cancellato**: la configurazione di Postfix, Dovecot e Rspamd, le caselle in `/var/vmail/`; prima, su ZFS, viene fatta una copia di tutto il sistema, e l'opzione 6 torna a quella. I pacchetti postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban, bind-tools e acme.sh, con la loro configurazione. Il sendmail di FreeBSD viene spento, e i messaggi del sistema passano da Postfix. Il server ha un suo risolutore DNS, `local_unbound`. Il firewall `pf`, solo se sul server non c'è un `/etc/pf.conf`: SSH resta aperto com'era, poi la posta, la 80, la 443, la webmail e il pannello; un `pf.conf` tuo non viene mai toccato |
+| ***Impostazioni***, il servizio | il servizio `/usr/local/etc/rc.d/daemoxcp_mail` |
+| **Ogni casella** | la sua cartella in `/var/vmail/`; nessun utente del sistema |
+
+In `/etc/rc.conf` aggiunge solo le righe che fanno partire questi servizi con il server, e quelle che tengono spento
+sendmail.
+
+**Non tocca mai** SSH (la porta, le chiavi, chi entra), gli altri utenti e le loro cartelle, un `pf.conf` che non è il
+suo, e i pacchetti e i servizi che non sono in questa tabella.
+
+### Togliere il pannello e tenere la posta
+
+La posta non passa dal pannello: Postfix, Dovecot, Rspamd e la webmail vanno avanti senza, anche dopo un riavvio. Si
+ferma quello che faceva il pannello: i limiti su quanto spedisce ogni casella, il filtro antispam che impara da ciò che
+le persone spostano in *Junk*, il cambio della password dalla webmail, la configurazione automatica dei programmi di
+posta, la regola MTA-STS, i rapporti. E **nessuno rinnova più i certificati di Let's Encrypt**: prima che scadano,
+rinnovali in un altro modo.
+
+Da root:
+
+```bash
+service daemoxcp_mail stop
+sysrc -x daemoxcp_mail_enable
+rm /usr/local/etc/rc.d/daemoxcp_mail /usr/local/sbin/daemoxcp-mail-update
+rm -f /usr/local/etc/newsyslog.conf.d/daemoxcp-mail-auth.conf   # il suo utente sparisce qui sotto, e newsyslog si fermerebbe lì
+postconf -e "smtpd_data_restrictions = $(postconf -h smtpd_data_restrictions | sed 's/check_policy_service { unix:private.daemoxcp-sending-limits[^}]*}[, ]*//')"
+rm -f /usr/local/etc/dovecot/conf.d/16-learn-from-users.conf   # nessuno svuoterebbe la cartella che riempie
+service postfix reload && service dovecot reload
+rm -rf /var/spool/daemoxcp-learn
+pw userdel daemoxcp_mail
+chown -R root:wheel /usr/local/etc/daemoxcp-mail && chmod -R go-rwx /usr/local/etc/daemoxcp-mail
+cd /home/panel && rm -r daemoxcp-mail.jar database install_scripts
+```
+
+- `/usr/local/etc/daemoxcp-mail/` resta, solo per root: contiene le password di MySQL (`root-secrets.properties`).
+- `/var/db/daemoxcp-mail/` e `/usr/local/libexec/daemoxcp-mail/` restano: lì `pf`, fail2ban, PHP e la webmail leggono i
+  loro elenchi e le loro chiavi. Resta anche il database di MySQL: ci sono i domini, le caselle e gli alias.
+- Se avevi acceso MTA-STS, cancella dal DNS il record `_mta-sts` di ogni dominio: la regola che annuncia non risponde più.
+- `/etc/pf.conf` resta e continua a proteggere il server: da adesso è tuo.
+
+Per togliere tutto, posta compresa, salva quello che ti serve e riparti da un server nuovo: è più veloce e più sicuro che
+disfare una cosa alla volta.
 
 ---
 
