@@ -70,9 +70,10 @@ public final class SystemChecks {
                 String ready = UpdateManager.sh("freebsd-update updatesready 2>&1", 60).trim();
                 r.put("alreadyReady", ready);
                 // Left halfway: no new patch arrives until it is finished ("Update everything" does it).
-                boolean halfway = FreebsdHalfway.left(kernel, uname) != FreebsdHalfway.Left.NOTHING;
+                FreebsdHalfway.Left left = FreebsdHalfway.left(kernel, uname);
+                boolean halfway = left != FreebsdHalfway.Left.NOTHING;
                 boolean readyExist = halfway || !ready.toLowerCase().contains("no updates are available");
-                r.put("readyExist", readyExist).put("halfway", halfway);
+                r.put("readyExist", readyExist).put("halfway", halfway).put("beforeRestart", left.beforeRestart());
                 // What they would bring, if installed: the version (from the tag file) and whether the kernel
                 // is included, that is whether a restart will be needed afterwards (finding 185).
                 if (readyExist && !halfway) {

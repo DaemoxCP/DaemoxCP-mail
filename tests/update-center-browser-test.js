@@ -41,6 +41,7 @@ const pages = process.argv[2];
 const shots = process.argv[3];
 const resources = path.join(__dirname, '..', 'src', 'main', 'resources');
 const IT = JSON.parse(fs.readFileSync(path.join(resources, 'lang', 'it.json'), 'utf8'));
+const EN = JSON.parse(fs.readFileSync(path.join(resources, 'lang', 'en.json'), 'utf8'));
 const fill = (text, values) => text.replace(/\{([A-Za-z0-9_]+)\}/g, (all, k) => (k in values ? String(values[k]) : all));
 const BASE = 'https://panel.test';
 let failed = 0;
@@ -57,7 +58,9 @@ const PLAN = { measured: true, command: 'pkg upgrade -n', changes: [
 // st is the server's state for one page: what the actions so far have changed.
 function replies(o, st) {
     return {
-        os_status: st.patched || st.allDone
+        os_status: o.os ? Object.assign({ success: true, installedKernel: '15.1-RELEASE-p6', uname: '15.1-RELEASE', userland: '15.1-RELEASE', arch: 'arm64 GENERIC',
+                restartNeeded: true, series: '15.1', updatableWithFreebsdUpdate: true, readyExist: true }, o.os)
+            : st.patched || st.allDone
             ? { success: true, installedKernel: '15.1-RELEASE-p5', uname: '15.1-RELEASE', userland: '15.1-RELEASE-p6', arch: 'arm64 GENERIC',
                 restartNeeded: true, series: '15.1', updatableWithFreebsdUpdate: true, readyExist: false }
             : { success: true, installedKernel: '15.1-RELEASE', uname: '15.1-RELEASE', userland: '15.1-RELEASE', arch: 'arm64 GENERIC',
@@ -324,6 +327,27 @@ const allErrors = [], allDialogs = [];
     check('  and nothing left to update', /All 4 steps done|Nothing to update/.test(await page.innerText('#uc-all .uc-head'))
         && await page.$('#uc-all .uc-head button[data-on-click="ucEverything()"]') === null);
     if (shots) await page.locator('#update-center').screenshot({ path: path.join(shots, 'update-everything-done.png') });
+
+    console.log('\n== 4a. An update of FreeBSD left halfway ==');
+    const osShows = async os => {
+        const h = await open(ctx, 'updates', 'en', { os, reboot: 'needed' });
+        allErrors.push(h.errors); allDialogs.push(h.dialogs);
+        await centerReady(h.page);
+        const shown = { row: await h.page.innerText('#uc-os .uc-head'), restart: await h.page.locator('#uc-os .uc-head button[data-on-click="panelRebootOpen()"]').count(),
+            steps: (await h.page.$$eval('#uc-all ol li', l => l.map(x => x.textContent))).filter(s => /^FreeBSD/.test(s)) };
+        await h.page.close();
+        return shown;
+    };
+    // On 23/12/2026 the first of these said "one step left: restart the server": found on the VM, by cutting one.
+    let half = await osShows({ halfway: true, beforeRestart: true });
+    check('stopped after its kernel: left halfway, and "Update everything" finishes it, before any restart', half.row.includes(EN['uc.osHalfway']) && half.restart === 0
+        && half.steps.join() === EN['uc.allOsHalfway'], JSON.stringify(half));
+    half = await osShows({ halfway: true, beforeRestart: false, installedKernel: '15.2-RELEASE' });
+    check('a new release\'s kernel not running yet: the restart first, said to be halfway, and no step that could not go on',
+        half.row.includes(EN['uc.osHalfwayRestart'].replace('{kernel}', '15.2-RELEASE')) && half.restart === 1 && half.steps.length === 0, JSON.stringify(half));
+    half = await osShows({ readyExist: false });
+    check('patches installed whole: only the restart, not called halfway', /restart the server, so that the new kernel \(15\.1-RELEASE-p6\) starts/.test(half.row)
+        && half.restart === 1 && half.steps.length === 0, JSON.stringify(half));
 
     console.log('\n== 4b. A new FreeBSD release, one step at a time ==');
     const mv = await open(ctx, 'updates', 'en', { targets: true, noPatches: true, reboot: 'none' });

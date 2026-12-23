@@ -42,7 +42,18 @@ public final class FreebsdHalfway {
     private FreebsdHalfway() {}
 
     /** What is left of an update: nothing, a restart before going on, the system's files, or only the old libraries. */
-    public enum Left { NOTHING, RESTART, WORLD, LIBRARIES }
+    public enum Left {
+        NOTHING, RESTART, WORLD, LIBRARIES;
+
+        /**
+         * Is it to be finished before any restart? Patches stopped after their kernel leave a new kernel not running yet and
+         * the old files: "restart the server" would be only half of what is missing, and not the first half (the page said
+         * so until 23/12/2026). Only a new release's kernel starts first.
+         */
+        public boolean beforeRestart() {
+            return this == WORLD || this == LIBRARIES;
+        }
+    }
 
     /**
      * The name freebsd-update gives this system's updates: the SHA-256 of its base folder, "/" and a line end. A jail's

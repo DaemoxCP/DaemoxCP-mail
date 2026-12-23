@@ -314,7 +314,8 @@ public final class OsPatchSteps {
             Shell.Result ready = Shell.runShellWith(Duration.ofSeconds(60), "PAGER=cat \"$1\" updatesready 2>&1", freebsdUpdate);
             boolean exist = ready.exitCode() == 0 && !OsPatch.nothingToInstall(ready.output());
             FreebsdHalfway.Left left = FreebsdHalfway.left(kernel, running);
-            r.put("readyExist", exist || left != FreebsdHalfway.Left.NOTHING).put("halfway", left != FreebsdHalfway.Left.NOTHING);
+            r.put("readyExist", exist || left != FreebsdHalfway.Left.NOTHING).put("halfway", left != FreebsdHalfway.Left.NOTHING)
+                    .put("beforeRestart", left.beforeRestart());
             if (exist && left == FreebsdHalfway.Left.NOTHING) r.put("readyTarget", OsPatch.target(read(workDir.resolve("tag")))).put("readyKernel", kernelInside());
         }
         return r.put("success", true);

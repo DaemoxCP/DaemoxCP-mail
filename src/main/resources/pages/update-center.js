@@ -175,10 +175,12 @@
             else if (moving) {
                 ucHead('os', 'todo', t('uc.os'), t('osu.moving', { target: osRelTarget(), n: osRelStep() }),
                     osOpen ? [] : [ucButton('btn-primary', 'fa-list-check', t('osu.openMove'), 'ucRelease()')]);
+            } else if (os.beforeRestart) {
+                ucHead('os', 'todo', t('uc.os'), t('uc.osHalfway'));
             } else if (os.restartNeeded) {
-                ucHead('os', 'todo', t('uc.os'), t('osu.patchRestartRow', { now: os.userland, kernel: os.installedKernel }), restart());
+                ucHead('os', 'todo', t('uc.os'), os.halfway ? t('uc.osHalfwayRestart', { kernel: os.installedKernel })
+                    : t('osu.patchRestartRow', { now: os.userland, kernel: os.installedKernel }), restart());
             } else if (!os.updatableWithFreebsdUpdate) ucHead('os', 'info', t('uc.os'), os.updatesNote || '');
-            else if (os.halfway) ucHead('os', 'todo', t('uc.os'), t('uc.osHalfway'));
             else if (os.readyExist) {
                 ucHead('os', 'todo', t('uc.os'), t('uc.osReady', { now: os.userland, target: os.readyTarget || '?' })
                     + (os.readyKernel ? ' ' + t('osp.readyKernel') : ''));
@@ -424,7 +426,7 @@
             const os = uc.os || {}, pk = uc.pk || {}, proc = pk.procedures || {}, rows = pk.packages || [], sum = pk.summary || {};
             const own = p => p.javaFlow || (proc.roundcube && p.name === proc.roundcubePackage);
             const out = [];
-            if (os.success && os.updatableWithFreebsdUpdate && os.readyExist && !os.restartNeeded && !osMoving())
+            if (os.success && os.updatableWithFreebsdUpdate && os.readyExist && (!os.restartNeeded || os.beforeRestart) && !osMoving())
                 out.push({ kind: 'os', label: os.halfway ? t('uc.allOsHalfway') : t('uc.allOs', { target: os.readyTarget || '?' }) });
             if (!pk.success || pk.catalogError) return out;
             const plain = (sum.updates || 0) - rows.filter(p => p.update && p.locked).length;

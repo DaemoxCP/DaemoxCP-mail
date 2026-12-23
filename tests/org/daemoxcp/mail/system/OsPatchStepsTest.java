@@ -298,6 +298,7 @@ public class OsPatchStepsTest {
         JSONObject ready = OsPatchSteps.readiness();
         check("the page: a step to make, said to be halfway, with no target to promise", ready.optBoolean("readyExist") && ready.optBoolean("halfway")
                 && !ready.has("readyTarget"));
+        check("  and to be finished before any restart", ready.optBoolean("beforeRestart"));
         UpdateManager.Job search = new UpdateManager.Job("os-half-search", "updates_search");
         check("the search does not fail and does not download: it says who finishes it", OsPatchSteps.fetchOnly(search) == null
                 && !get("calls").contains(" fetch") && log(search).contains("\u00abUpdate everything\u00bb finishes it"));

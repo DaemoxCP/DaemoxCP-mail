@@ -7626,6 +7626,7 @@
   "uc.dovecotTodo": "Dovecot 2.4 is in the repository as a separate package: the move rewrites the configuration and replaces the packages, with the mail tested before and after, and puts 2.3 back if a test fails.",
   "uc.allOsHalfway": "FreeBSD: the update left halfway is finished, then its patches are installed",
   "uc.osHalfway": "An update of FreeBSD was left halfway, and no new patch arrives until it is finished: «Update everything» finishes it.",
+  "uc.osHalfwayRestart": "An update of FreeBSD was left halfway: its kernel ({kernel}) is installed and the server still runs the old one. Restart the server first, then what is missing is finished from this page.",
   "up.dc24Intro.html": "2.4 is a <strong>separate package</strong> (dovecot24): no update gets there, and 2.3 still receives the critical security fixes. 2.4 <strong>does not read the configuration of 2.3</strong>: packages and configuration change together, with Dovecot stopped for about a minute.",
   "up.dc24Checks": "Running checks: packages, repository, configuration, mail tests, plan...",
   "up.dc24Already": "Dovecot 2.4 is already installed.",

@@ -104,6 +104,8 @@ public class FreebsdHalfwayTest {
         marks("kerneldone");
         check("patches interrupted after the kernel: the system's files, without waiting for a restart",
                 FreebsdHalfway.left("15.1-RELEASE-p8", "15.1-RELEASE-p3") == FreebsdHalfway.Left.WORLD);
+        check("what is finished before any restart: the files and the libraries, never a new release's kernel", FreebsdHalfway.Left.WORLD.beforeRestart()
+                && FreebsdHalfway.Left.LIBRARIES.beforeRestart() && !FreebsdHalfway.Left.RESTART.beforeRestart() && !FreebsdHalfway.Left.NOTHING.beforeRestart());
         marks("kernelfirst", "kerneldone", "worlddone");
         check("only the last run missing: the old libraries, whatever kernel runs", FreebsdHalfway.left("15.1-RELEASE-p3", "15.1-RELEASE-p3") == FreebsdHalfway.Left.LIBRARIES
                 && FreebsdHalfway.left("15.1-RELEASE-p8", "15.1-RELEASE-p3") == FreebsdHalfway.Left.LIBRARIES);
