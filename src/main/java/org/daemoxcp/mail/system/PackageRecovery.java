@@ -188,7 +188,7 @@ public final class PackageRecovery {
         JSONObject r = new JSONObject().put("success", true);
         JSONObject n = notice();
         r.put("notice", n.isEmpty() ? JSONObject.NULL : n.put("text", text(n)).put("completed", completed(n)));
-        if (PackageQueue.statePresent()) {
+        if (PackageQueue.statePresent() && !PackageQueue.listAtWork()) {
             r.put("stillUnprotected", new JSONArray(statePackages()));
             r.put("retrying", retry != null && retry.isAlive());
         }

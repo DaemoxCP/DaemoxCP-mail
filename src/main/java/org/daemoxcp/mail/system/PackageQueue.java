@@ -431,6 +431,7 @@ public final class PackageQueue {
                 .put("turnId", t == null ? "" : t.id())
                 .put("startedUtc", java.time.Instant.ofEpochMilli(t == null ? System.currentTimeMillis() : t.start())
                         .truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString())
+                .put("startedEpoch", (t == null ? System.currentTimeMillis() : t.start()) / 1000)
                 .put("pid", ProcessHandle.current().pid())
                 .put("expectsRestart", expectsRestart)
                 .put("packages", new JSONArray(packages));
@@ -448,6 +449,19 @@ public final class PackageQueue {
     public static JSONObject jobRecord() {
         try { return new JSONObject(Files.readString(jobRecordPath())); }
         catch (Exception e) { return new JSONObject(); }
+    }
+
+    /**
+     * Does the list on disk belong to a job that is still at work, in this process or in another one? Its packages are
+     * unprotected because it needs them so: nothing was interrupted, and nobody is to be told so (until 23/12/2026 the
+     * Updates page read while a job worked said "Packages without protection after an interrupted job").
+     */
+    static boolean listAtWork() {
+        if (!statePresent()) return false;
+        JSONObject job = jobRecord();
+        // The panel's own Java is updated by a program of its own, which outlives the panel.
+        if (job.optBoolean("expectsRestart")) return javaScript.get() == JavaUpdate.Script.WORKING;
+        return job.optLong("pid", 0) == ProcessHandle.current().pid() ? holder() != null : otherWriterAlive(job);
     }
 
     static String writeState(Path f, List<String> packages) {

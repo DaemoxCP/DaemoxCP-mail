@@ -113,7 +113,7 @@ public class JavaUpdateScriptTest {
         check("the way back is named in the report", r.log.contains("way back: " + r.dir.resolve("backup/openjdk25-25.0.4.pkg")));
         check("the backup folder is named in the report", r.log.contains("The way back stays in " + r.dir.resolve("backup")));
         check("no placeholder in the report", !Pattern.compile("\\{[A-Za-z_]+\\}").matcher(r.log).find());
-        int create = at(r, "create -o " + r.dir.resolve("backup") + " openjdk25"), unlockJdk = at(r, "unlock -y openjdk25"),
+        int create = at(r, "create -l fast -o " + r.dir.resolve("backup") + " openjdk25"), unlockJdk = at(r, "unlock -y openjdk25"),
                 unlockLib = at(r, "unlock -y libX11"), fetch = at(r, "upgrade -F -y openjdk25"),
                 upgrade = at(r, "upgrade -y openjdk25"), lockJdk = at(r, "lock -y openjdk25"), lockLib = at(r, "lock -y libX11");
         check("pkg: way back, unlock both, download, upgrade, lock both", create >= 0 && unlockJdk > create && unlockLib > create
@@ -124,6 +124,10 @@ public class JavaUpdateScriptTest {
         check("the panel was started again", Files.exists(r.dir.resolve("started")));
         check("it checked who holds the port", r.log.contains("the panel answers on port 2096"));
         check("every date in UTC", r.log.contains(" UTC ==="));
+        check("one copy, the fast one: the update does not stand halfway while it is compressed", r.calls.lines().filter(l -> l.startsWith("create ")).count() == 1);
+        r = execute(root.resolve("fast"), "daemoxcp_mail", "fast");
+        check("a pkg that refuses the fast compression: the usual copy, and it goes on", at(r, "create -o " + r.dir.resolve("backup") + " openjdk25") > 0
+                && r.log.contains("=== OUTCOME: SUCCEEDED"));
     }
 
     static void fetchFails(Path root) throws Exception {
@@ -173,7 +177,7 @@ public class JavaUpdateScriptTest {
         return r.calls().lines().toList().indexOf(call);
     }
 
-    /** Generates the script as the panel does and runs it with the fakes; fail is "", "create", "fetch" or "java". */
+    /** Generates the script as the panel does and runs it with the fakes; fail is "", "create", "fast", "fetch" or "java". */
     static Run execute(Path dir, String listener, String fail) throws Exception {
         Files.createDirectories(dir.resolve("bin"));
         Files.createDirectories(dir.resolve("jdk/bin"));
@@ -182,7 +186,7 @@ public class JavaUpdateScriptTest {
         Files.writeString(calls, "");
         fake(dir.resolve("bin/pkg"), "echo \"$*\" >> '" + calls + "'\n"
                 + "case \"$1\" in\n"
-                + "  create) [ '" + fail + "' = create ] && exit 1; touch \"$3/$4-25.0.4.pkg\" ;;\n"
+                + "  create) [ '" + fail + "' = create ] && exit 1; [ \"$2\" = -l ] && { [ '" + fail + "' = fast ] && exit 1; shift 2; }; touch \"$3/$4-25.0.4.pkg\" ;;\n"
                 + "  upgrade) [ \"$2\" = -F ] && [ '" + fail + "' = fetch ] && exit 1 ;;\n"
                 + "esac\nexit 0\n");
         fake(dir.resolve("bin/sockstat"), "echo 'USER COMMAND PID FD PROTO LOCAL ADDRESS FOREIGN ADDRESS'\n"

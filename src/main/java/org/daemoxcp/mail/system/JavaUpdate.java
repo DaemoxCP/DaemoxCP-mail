@@ -541,7 +541,9 @@ public final class JavaUpdate {
         line.accept("}");
         line.accept("");
         line.accept(echo(I18n.tr("server.um.jvs.s1")));
-        line.accept("if pkg create -o \"$BACKUP_DIR\" \"$PKG\"; then");
+        line.accept("# The fast compression: the usual one took over nine minutes for this package on a slow machine, instead of");
+        line.accept("# seven seconds, with the update standing halfway all that time.");
+        line.accept("if pkg create -l fast -o \"$BACKUP_DIR\" \"$PKG\" || pkg create -o \"$BACKUP_DIR\" \"$PKG\"; then");
         line.accept("  # pkg create makes .pkg on recent versions and .txz on older ones: the way back is not");
         line.accept("  # tied to an extension, otherwise it would disappear for no reason.");
         line.accept("  WAY_BACK=$(ls -1 \"$BACKUP_DIR\"/\"$PKG\"-* 2>/dev/null | head -1)");

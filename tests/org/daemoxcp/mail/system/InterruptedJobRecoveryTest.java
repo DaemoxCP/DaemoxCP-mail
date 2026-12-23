@@ -222,6 +222,34 @@ public class InterruptedJobRecoveryTest {
                     done.optBoolean("ok") == (c[2] == 1) && done.getJSONArray("problems").toString().contains("without its data") == (c[2] == 0));
         }
 
+        System.out.println("== 2c. The unprotected packages: of a job at work, or of one that was interrupted");
+        clean();
+        check("a job at work unprotects nginx-probe", PackageQueue.take("list-1", "guided update of nginx-probe") == null
+                && PackageQueue.writeState(List.of("nginx-probe")) == null);
+        check("  nobody is told that something was interrupted", PackageQueue.listAtWork() && !PackageRecovery.status().has("stillUnprotected"));
+        PackageQueue.release("list-1");
+        check("  the job gone and its list still there: said", !PackageQueue.listAtWork()
+                && PackageRecovery.status().getJSONArray("stillUnprotected").toList().equals(List.of("nginx-probe")));
+        Path record = PackageQueue.jobRecordPath();
+        JSONObject wrote = PackageQueue.jobRecord();
+        check("  the list's record says when its job began, to know its pid again after a restart",
+                Math.abs(wrote.optLong("startedEpoch") - System.currentTimeMillis() / 1000) < 600);
+        long init = 1;
+        Files.writeString(record, wrote.put("pid", init).toString());
+        check("  written by another panel still at work: not said", PackageQueue.listAtWork());
+        Files.writeString(record, wrote.put("startedEpoch", 1000).toString());
+        check("  its pid now another program's (the server restarted): said", !PackageQueue.listAtWork());
+        PackageQueue.deleteState();
+        check("  handed to the program of the panel's Java", PackageQueue.take("list-2", "the panel's Java") == null
+                && PackageQueue.writeStateForRestart(List.of("openjdk25")) == null);
+        PackageQueue.release("list-2");
+        PackageQueue.javaScript = () -> JavaUpdate.Script.WORKING;
+        check("    while it works: not said", !PackageRecovery.status().has("stillUnprotected"));
+        PackageQueue.javaScript = () -> JavaUpdate.Script.CUT;
+        check("    cut: said", PackageRecovery.status().has("stillUnprotected"));
+        PackageQueue.javaScript = () -> JavaUpdate.Script.ENDED;
+        PackageQueue.deleteState();
+
         System.out.println("== 3. The completion");
         clean();
         Fake f = upgradedNginx();

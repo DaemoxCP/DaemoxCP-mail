@@ -106,12 +106,7 @@ public final class LockRecovery {
 
     private static String relockOnce() {
         if (!PackageQueue.statePresent()) return "";
-        JSONObject job = PackageQueue.jobRecord();
-        if (job.optBoolean("expectsRestart")) return "";
-        long pid = job.optLong("pid", 0);
-        long self = ProcessHandle.current().pid();
-        if (pid == self && PackageQueue.holder() != null) return "";     // a job of this process
-        if (pid > 0 && pid != self && ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false)) return "";
+        if (PackageQueue.jobRecord().optBoolean("expectsRestart") || PackageQueue.listAtWork()) return "";
         return restoreLocksAfterCrash(I18n.tr("server.recovery.turnWatch"));
     }
 
