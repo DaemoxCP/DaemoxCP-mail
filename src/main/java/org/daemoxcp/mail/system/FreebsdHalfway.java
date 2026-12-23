@@ -10,7 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -117,13 +116,15 @@ public final class FreebsdHalfway {
      * and "nobody uses it" would then be a guess. find may miss what goes away while it looks (its code 1), and nothing
      * else. Its list goes straight to grep and never through a file: on a full disk find cuts it and says nothing
      * (measured, 23/12/2026). A group of files grep could not read whole is read again one by one, and only what is gone
-     * is passed over. A variable only for the tests.
+     * is passed over. The names are a value of grep's own (one per line), no file to leave behind.
      */
-    static String search = "set -o pipefail; list=$1; shift; "
+    static final String SEARCH = "set -o pipefail; [ -z \"$1\" ] || PATH=$1:$PATH; export PATH; names=$2; shift 2; "
             + "{ find -H \"$@\" -type f \\( -perm +111 -o -name '*.so*' \\) -print0 2>/dev/null; [ $? -le 1 ] || exit 3; } | "
-            + "xargs -0 sh -c 'grep -lsF -f \"$0\" -- \"$@\"; [ $? -le 1 ] && exit 0; "
-            + "for f do [ -e \"$f\" ] || continue; grep -lsF -f \"$0\" -- \"$f\"; [ $? -le 1 ] || [ ! -e \"$f\" ] || exit 255; done; exit 0' "
-            + "\"$list\" 2>/dev/null";
+            + "xargs -0 sh -c 'grep -lsF -e \"$0\" -- \"$@\"; [ $? -le 1 ] && exit 0; "
+            + "for f do [ -e \"$f\" ] || continue; grep -lsF -e \"$0\" -- \"$f\"; [ $? -le 1 ] || [ ! -e \"$f\" ] || exit 255; done; exit 0' "
+            + "\"$names\" 2>/dev/null";
+    /** A folder of programs the search looks in before the system's. A variable only for the tests. */
+    static String toolsFirst = "";
 
     /**
      * The programs and libraries under those folders that name one of these libraries: a program linked to a library
@@ -134,21 +135,12 @@ public final class FreebsdHalfway {
         List<Path> here = folders.stream().filter(Files::isDirectory).toList();
         if (names.isEmpty() || here.isEmpty()) return List.of();
         for (String n : names) if (!NAME.matcher(n).matches()) throw new IllegalStateException("a library's name of another shape");
-        Path list = null;
-        try {
-            list = Files.createTempFile("old-libraries", ".txt", PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-            Files.write(list, names);
-            List<String> values = new ArrayList<>(List.of(list.toString()));
-            for (Path f : here) values.add(f.toString());
-            Shell.Result r = Shell.runShellWith(Duration.ofMinutes(15), search, values.toArray(new String[0]));
-            if (r.timedOut()) throw new IllegalStateException("the search for who uses the old libraries did not end in time");
-            if (!r.success()) throw new IllegalStateException("the search for who uses the old libraries stopped halfway (exit " + r.exitCode() + ")");
-            return r.output().lines().map(String::trim).filter(l -> l.startsWith("/")).distinct().map(Path::of).filter(FreebsdHalfway::binary).toList();
-        } catch (IOException e) {
-            throw new IllegalStateException("the search for who uses the old libraries could not start", e);
-        } finally {
-            if (list != null) try { Files.deleteIfExists(list); } catch (IOException ignored) { }
-        }
+        List<String> values = new ArrayList<>(List.of(toolsFirst, String.join("\n", names)));
+        for (Path f : here) values.add(f.toString());
+        Shell.Result r = Shell.runShellWith(Duration.ofMinutes(15), SEARCH, values.toArray(new String[0]));
+        if (r.timedOut()) throw new IllegalStateException("the search for who uses the old libraries did not end in time");
+        if (!r.success()) throw new IllegalStateException("the search for who uses the old libraries stopped halfway (exit " + r.exitCode() + ")");
+        return r.output().lines().map(String::trim).filter(l -> l.startsWith("/")).distinct().map(Path::of).filter(FreebsdHalfway::binary).toList();
     }
 
     private static boolean binary(Path f) {

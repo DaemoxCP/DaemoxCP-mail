@@ -60,11 +60,9 @@ public class FreebsdHalfwayTest {
 
     /** The panel's own search for libz.so.6 with other tools before the system's: its exit code. */
     private static int searched(Path tools) throws Exception {
-        Path list = Files.writeString(d.resolve("list.txt"), "libz.so.6\n");
-        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.runShellWith(java.time.Duration.ofSeconds(60), "PATH=$1:$PATH; export PATH; shift; " + FreebsdHalfway.search,
-                tools.toString(), list.toString(), d.resolve("local").toString());
+        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.runShellWith(java.time.Duration.ofSeconds(60), FreebsdHalfway.SEARCH,
+                tools.toString(), "libother.so.9\nlibz.so.6", d.resolve("local").toString());
         found = r.output();
-        Files.delete(list);
         return r.exitCode();
     }
 
@@ -164,13 +162,15 @@ public class FreebsdHalfwayTest {
         Files.setPosixFilePermissions(cut, PosixFilePermissions.fromString("rwxr-xr-x"));
         int stopped = searched(tools);
         check("find stopped before the end of its list: not believed (exit " + stopped + ")", stopped == 3);
-        check("  and that list never on the disk, where a full disk cuts it in silence", !FreebsdHalfway.search.replace("2>/dev/null", "").contains(">"));
-        clean(tools);
-        String whole = FreebsdHalfway.search;
-        FreebsdHalfway.search = "echo /usr/local/bin/pkg; exit 3";
+        check("  and that list never on the disk, where a full disk cuts it in silence", !FreebsdHalfway.SEARCH.replace("2>/dev/null", "").contains(">"));
+        Files.delete(cut);
+        Files.writeString(fake, "#!/bin/sh\necho /usr/local/bin/pkg\nkill -KILL $$\n");
+        Files.setPosixFilePermissions(fake, PosixFilePermissions.fromString("rwxr-xr-x"));
+        FreebsdHalfway.toolsFirst = tools.toString();
         String halfway = "";
         try { FreebsdHalfway.users(List.of(d.resolve("local")), Set.of("libz.so.6")); } catch (IllegalStateException e) { halfway = e.getMessage(); }
-        FreebsdHalfway.search = whole;
+        FreebsdHalfway.toolsFirst = "";
+        clean(tools);
         check("  and one that stopped is an error, whatever it had found (" + halfway + ")", halfway.contains("stopped halfway"));
         Files.delete(d.resolve("fu/" + FreebsdHalfway.HOST + "-install/INDEX-NEW"));
         why = FreebsdHalfway.keepWanted(log::add);
