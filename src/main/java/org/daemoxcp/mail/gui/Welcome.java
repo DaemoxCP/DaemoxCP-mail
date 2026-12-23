@@ -49,6 +49,7 @@ public class Welcome {
         return Math.max(30, Math.min(WIDTH, columns - 8));
     }
 
+    /** The button pressed; null for Esc, which is never a yes. */
     public MessageDialogButton show(WindowBasedTextGUI textGUI) {
         MessageDialogBuilder builder = new MessageDialogBuilder()
                 .setTitle(title)
@@ -58,7 +59,9 @@ public class Welcome {
             builder.addButton(button);
         }
 
-        return builder.build().showDialog(textGUI);
+        com.googlecode.lanterna.gui2.dialogs.MessageDialog dialog = builder.build();
+        dialog.setCloseWindowWithEscape(true);
+        return dialog.showDialog(textGUI);
     }
 
 }

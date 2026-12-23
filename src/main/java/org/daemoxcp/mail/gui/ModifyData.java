@@ -163,6 +163,15 @@ public class ModifyData implements GuidedSetup.Form {
         window.setComponent(mainPanel.withBorder(Borders.doubleLine()));
         window.setHints(Arrays.asList(Window.Hint.CENTERED));
         this.gui = gui;
+        // Esc does what "Exit" does: the form asks before it leaves what was typed.
+        window.addWindowListener(new WindowListenerAdapter() {
+            @Override
+            public void onUnhandledInput(Window w, com.googlecode.lanterna.input.KeyStroke key, java.util.concurrent.atomic.AtomicBoolean handled) {
+                if (key.getKeyType() != com.googlecode.lanterna.input.KeyType.Escape) return;
+                handled.set(true);
+                onExit();
+            }
+        });
         gui.addWindowAndWait(window);
     }
 

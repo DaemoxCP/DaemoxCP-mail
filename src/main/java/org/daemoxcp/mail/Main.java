@@ -204,6 +204,7 @@ public class Main {
         }));
 
         window.setComponent(panel);
+        window.setCloseWindowWithEscape(true);
         gui.addWindowAndWait(window);
 
         return result[0];
