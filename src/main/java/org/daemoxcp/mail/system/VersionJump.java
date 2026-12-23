@@ -23,9 +23,19 @@ public final class VersionJump {
     static java.nio.file.Path jumpState = Paths.get("/var/db/daemoxcp-mail/system/version-jump.json");
 
     /** The phases of a jump that stopped halfway. */
-    private static final java.util.Set<String> JUMP_HALF_WAY = java.util.Set.of("installing", "awaiting-restart", "too-many-rounds", "error");
+    static final java.util.Set<String> JUMP_HALF_WAY = java.util.Set.of("installing", "awaiting-restart", "too-many-rounds", "error");
     /** At most this many times a jump goes on by itself: one that never ends waits for a person. */
     static final int BY_ITSELF = 3;
+    /** The phases from which a jump goes on by itself: the others wait for a person, or for nothing. */
+    private static final java.util.Set<String> GOES_ON = java.util.Set.of("awaiting-restart", "installing");
+
+    /**
+     * True while a jump is halfway (at work, its restart, too many rounds): the panel's update waits for it, since a boot
+     * environment made then would hold a system between two versions. It only reads.
+     */
+    static boolean halfWay() {
+        return JUMP_HALF_WAY.contains(readJumpState().optString("phase", ""));
+    }
 
     /**
      * What freebsd-update says to do, read by whoever runs it instead of by the user.
@@ -153,9 +163,15 @@ public final class VersionJump {
 
     /** Starts the jump's next part, holding the package turn: no package job, and no patches, meanwhile. */
     public static JSONObject startResumeVersionJump(String target) {
+        return startResumeVersionJump(target, false);
+    }
+
+    private static JSONObject startResumeVersionJump(String target, boolean byItself) {
         String id = "jump-" + System.currentTimeMillis();
         String busy = PackageQueue.take(id, I18n.tr("server.um.jump.turn"));
         if (busy != null) return new JSONObject().put("success", false).put("error", busy);
+        // Counted once the turn is held: a turn refused is not a try.
+        if (byItself) countByItself();
         UpdateManager.Job j = new UpdateManager.Job(id, "jump");
         UpdateManager.JOBS.put(id, j);
         final String b = target == null || target.isEmpty()
@@ -169,19 +185,77 @@ public final class VersionJump {
      * installed: a server between two versions gets no patches, and nobody may come back to press "Continue" (the owner's
      * rule, 23/12/2026).
      */
-    static boolean goesOnByItself(JSONObject st, java.util.function.BooleanSupplier restartNeeded) {
-        String phase = st.optString("phase", "");
-        if (!"awaiting-restart".equals(phase) && !"installing".equals(phase)) return false;
-        return st.optInt("byItself", 0) < BY_ITSELF && !restartNeeded.getAsBoolean();
+    static boolean goesOnByItself() {
+        return goesOnByItself(readJumpState(), JobResume.bootEnvironment, VersionJump::begun,
+                () -> SystemChecks.operatingSystem().optBoolean("restartNeeded"));
+    }
+
+    /**
+     * The decision, from the state on the disk; the system is asked only when it matters. Never on another boot environment
+     * than the one the jump was changing: freebsd-update makes one of its own before it installs, with this state inside,
+     * and whoever goes back to it does not want the new release. A state that does not say which one (older panels) waits
+     * for a person.
+     *
+     * @param begun is that release really there to be finished? The phase alone does not say it: a jump finished at the
+     *              terminal leaves it as it was, and the patches downloaded since would be installed unasked
+     */
+    static boolean goesOnByItself(JSONObject st, java.util.function.Supplier<String> booted,
+                                  java.util.function.Predicate<String> begun, java.util.function.BooleanSupplier restartNeeded) {
+        return GOES_ON.contains(st.optString("phase", "")) && st.optInt("byItself", 0) < BY_ITSELF
+                && st.has("runsIn") && st.optString("runsIn").equals(booted.get())
+                && !restartNeeded.getAsBoolean() && begun.test(st.optString("target"));
+    }
+
+    /** Is an upgrade to that release begun here: halfway, or stopped before its kernel was whole ("kernelfirst")? */
+    static boolean begun(String target) {
+        if (OsPatchSteps.halfway() != FreebsdHalfway.Left.NOTHING) return true;
+        String ready = readyRelease();
+        return java.nio.file.Files.exists(FreebsdHalfway.pending().resolve("kernelfirst")) && !ready.isEmpty() && ready.equals(release(target));
+    }
+
+    /** The release freebsd-update has downloaded ("15.2"), "" if it does not say. */
+    private static String readyRelease() {
+        return release(OsPatch.target(OsPatchSteps.read(OsPatchSteps.workDir.resolve("tag"))));
+    }
+
+    private static String release(String version) {
+        return version == null ? "" : version.replaceAll("-RELEASE.*$", "");
+    }
+
+    /**
+     * Someone went back to another boot environment, and in it the jump has not begun: its state, copied when that
+     * environment was made, says "half way" of what is not. It goes back to a jump only prepared, so that it stops neither
+     * the patches nor the panel's own updates.
+     */
+    private static void forgetIfWentBack() {
+        JSONObject st = readJumpState();
+        if (!wentBack(st, JobResume.bootEnvironment, () -> OsPatchSteps.halfway() != FreebsdHalfway.Left.NOTHING)) return;
+        UpdateManager.LOGGER.info("[VersionJump] the jump was changing the boot environment " + st.optString("runsIn")
+                + ", the server now runs another one, where it has not begun: it does not go on");
+        // As "Prepare the jump" left it, if it was made from the page: its way back is still there.
+        if (st.optString("bootEnvironment").isEmpty()) st.remove("phase"); else st.put("phase", "prepared");
+        writeJumpState(st);
+    }
+
+    /** The decision: the system is asked only when the state says a jump goes on by itself. */
+    static boolean wentBack(JSONObject st, java.util.function.Supplier<String> booted, java.util.function.BooleanSupplier halfway) {
+        if (!GOES_ON.contains(st.optString("phase", "")) || st.optString("runsIn").isEmpty()) return false;
+        String now = booted.get();
+        return !now.isEmpty() && !now.equals(st.optString("runsIn")) && !halfway.getAsBoolean();
+    }
+
+    /** One more time by itself, written before it starts. */
+    private static void countByItself() {
+        JSONObject st = readJumpState();
+        writeJumpState(st.put("byItself", st.optInt("byItself", 0) + 1));
     }
 
     /** At a round of the panel's watch: the jump goes on, each time counted before it starts. "" when there is nothing to go on with. */
     static String continueByItself() {
         if (PackageQueue.holder() != null || !PackageQueue.runningRecord().isEmpty()) return "";
-        JSONObject st = readJumpState();
-        if (!goesOnByItself(st, () -> SystemChecks.operatingSystem().optBoolean("restartNeeded"))) return "";
-        writeJumpState(st.put("byItself", st.optInt("byItself", 0) + 1));
-        JSONObject r = I18n.inLanguage(st.optString("language", I18n.current()), () -> startResumeVersionJump(""));
+        forgetIfWentBack();
+        if (!goesOnByItself()) return "";
+        JSONObject r = I18n.inLanguage(readJumpState().optString("language", I18n.current()), () -> startResumeVersionJump("", true));
         if (!r.optBoolean("success")) return "";
         if (org.daemoxcp.mail.Main.mailDatabase != null)
             org.daemoxcp.mail.Main.mailDatabase.logAuditEvent("RELEASE_JUMP_CONTINUED_BY_ITSELF", "", r.optString("jobId"), "");
@@ -197,8 +271,8 @@ public final class VersionJump {
     static void goOnAfterRestart(String target) {
         JSONObject st = readJumpState();
         if (!JUMP_HALF_WAY.contains(st.optString("phase", ""))) st = new JSONObject().put("steps", new JSONArray());
-        writeJumpState(st.put("phase", "awaiting-restart").put("byItself", 0).put("target", target.replaceAll("-RELEASE.*$", ""))
-                .put("language", I18n.current()));
+        writeJumpState(st.put("phase", "awaiting-restart").put("byItself", 0).put("target", release(target))
+                .put("runsIn", JobResume.bootEnvironment.get()).put("language", I18n.current()));
     }
 
     /** The jump that waited was finished by the patches' step (FreebsdHalfway): nothing waits any more. */
@@ -240,8 +314,10 @@ public final class VersionJump {
             }
 
             // Interrupted from here on, it goes on by itself (goesOnByItself); a new jump counts from the beginning.
-            if (!java.util.Set.of("installing", "awaiting-restart").contains(st.optString("phase"))) st.put("byItself", 0);
-            st.put("phase", "installing").put("steps", steps).put("language", I18n.current());
+            if (!GOES_ON.contains(st.optString("phase"))) st.put("byItself", 0);
+            if (st.optString("target").isEmpty()) st.put("target", readyRelease());
+            st.put("phase", "installing").put("steps", steps).put("language", I18n.current())
+                    .put("runsIn", JobResume.bootEnvironment.get());
             writeJumpState(st);
             for (int round = 1; round <= 6; round++) {
                 job.advance(round, 6);

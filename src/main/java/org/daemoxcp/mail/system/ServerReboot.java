@@ -25,6 +25,8 @@ public final class ServerReboot {
     public static String runningWork() {
         String holder = PackageQueue.holder();
         if (holder != null) return holder;
+        String left = interrupted();
+        if (left != null) return left;
         // Until the end is written the job is running, even with the outcome already set (visibleStatus). One
         // stuck for more than six hours is not a job, it is a defect: it must not prevent the restart forever,
         // which is often the cure.
@@ -35,6 +37,16 @@ public final class ServerReboot {
                 return j.type + " (" + j.id + ")";
         }
         return null;
+    }
+
+    /**
+     * A job that was interrupted: within half a minute the panel puts back in order what it had changed, and goes on with
+     * it (LockRecovery.watchOnce). A restart scheduled meanwhile would cut it a second time, and then it waits for a person.
+     */
+    static String interrupted() {
+        for (JSONObject job : java.util.List.of(PackageQueue.runningRecord(), JobResume.left()))
+            if (!job.isEmpty()) return job.optString("description") + " (" + job.optString("id") + ")";
+        return VersionJump.goesOnByItself() ? I18n.tr("server.um.jump.turn") : null;
     }
 
     /**

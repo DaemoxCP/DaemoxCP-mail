@@ -60,15 +60,27 @@ public final class RestartLock {
     /** A few seconds: a page that saves three things in a row does not launch three pgrep. */
     private static final long TTL_MS = 3000;
 
+    /** How the status is read. A variable only for the tests. */
+    static volatile java.util.function.LongFunction<State> reader = RestartLock::read;
+
     /** The status now (root only). */
     public static State current() {
         long now = System.currentTimeMillis();
         State c = cached;
         if (c != null && now - cachedAt < TTL_MS) return c;
-        State s = read(now);
+        State s = reader.apply(now);
         cached = s;
         cachedAt = now;
         return s;
+    }
+
+    /**
+     * Is a restart scheduled, or not known? Then the panel starts nothing by itself until it has happened: it would be cut
+     * halfway. What waits goes on after it.
+     */
+    public static boolean ahead() {
+        State r = current();
+        return !r.known() || r.scheduled();
     }
 
     /** After scheduling or cancelling it: the next request reads it again. */

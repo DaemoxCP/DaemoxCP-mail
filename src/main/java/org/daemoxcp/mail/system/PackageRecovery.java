@@ -58,15 +58,15 @@ public final class PackageRecovery {
     }
 
     /**
-     * What installs on this server, as pgrep -x reads a whole command line: pkg, and freebsd-update (a script of
-     * /bin/sh). They outlive a panel that dies: a job that went on meanwhile would run a second freebsd-update over the
+     * What installs on this server, as pgrep -x reads a whole command line: root's pkg, by its name or by its path, and
+     * freebsd-update (a script of /bin/sh). They outlive a panel that dies: a job that went on meanwhile would run a second freebsd-update over the
      * first. A variable only for the tests.
      */
-    static String installers = "(pkg(-static)?|/bin/sh /usr/sbin/freebsd-update) .*";
+    static String installers = "((/usr/(local/)?sbin/)?pkg(-static)?|/bin/sh /usr/sbin/freebsd-update) .*";
 
     /** The pkg or freebsd-update working right now ("pid name arguments"), or "" if none. */
     static String installing() {
-        return Shell.runShellWith(Duration.ofSeconds(15), "pgrep -lfx \"$1\" 2>/dev/null", installers).outputTrim();
+        return Shell.runShellWith(Duration.ofSeconds(15), "pgrep -U 0 -lfx \"$1\" 2>/dev/null", installers).outputTrim();
     }
 
     private static String now() {

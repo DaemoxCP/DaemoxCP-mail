@@ -49,10 +49,7 @@ public final class EverythingUpdate {
         java.util.List<EverythingStep> list = new ArrayList<>(steps);
         Map<String, String> ok = new java.util.HashMap<>(approved);
         JSONObject r = UpdateManager.startResumable(id, j, I18n.tr("server.um.everything.job", java.util.Map.of("n", String.valueOf(list.size()))),
-                "update-everything", JobResume.of(kept(list), new JSONObject(ok), attempt), () -> {
-                    try { runEverything(j, list, ok, attempt > 0); }
-                    finally { atTheEnd.accept(j); }
-                });
+                "update-everything", JobResume.of(kept(list), new JSONObject(ok), attempt), () -> runEverything(j, list, ok, attempt > 0), atTheEnd);
         // Whatever an older interruption had left, this one covers it: the page plans it on the server as it is now.
         if (r.optBoolean("success")) JobResume.forget();
         return r;

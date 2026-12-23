@@ -716,6 +716,14 @@ FREE_KB=$(( $(zfs get -Hp -o value available "$POOL") / 1024 ))
 [ "$FREE_KB" -ge "$MIN_FREE_KB" ] || fail "the pool $POOL has $FREE_KB KiB left, at least $MIN_FREE_KB are needed"
 pgrep -x pkg >/dev/null 2>&1 && fail "a pkg is running: wait for it to finish"
 pgrep -x pkg-static >/dev/null 2>&1 && fail "a pkg-static is running: wait for it to finish"
+pgrep -f -- '/usr/sbin/freebsd-update( |$)' >/dev/null 2>&1 && fail "freebsd-update is running: wait for it to finish"
+# A version jump at work, or waiting for its restart: a boot environment made now would hold a system half way between
+# two versions.
+JUMP_STATE=/var/db/daemoxcp-mail/system/version-jump.json
+HALF_WAY='"phase"[[:space:]]*:[[:space:]]*"(installing|awaiting-restart|too-many-rounds|error)"'
+if [ -f "$JUMP_STATE" ] && [ ! -L "$JUMP_STATE" ] && grep -Eq "$HALF_WAY" "$JUMP_STATE"; then
+    fail "a FreeBSD version jump is half done ($JUMP_STATE): finish it from the Updates page first"
+fi
 
 # The folder of the job next to the panel's: on the same dataset, outside the boot environment if the panel is in
 # /home as on the server.

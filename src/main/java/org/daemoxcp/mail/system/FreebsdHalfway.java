@@ -113,6 +113,18 @@ public final class FreebsdHalfway {
     }
 
     /**
+     * The search, whole or not believed: a grep that was stopped (no memory left, for example) leaves files not searched,
+     * and "nobody uses it" would then be a guess. find may miss what goes away while it looks (its code 1), and nothing
+     * else; a group of files grep could not read whole is read again one by one, and only what is gone is passed over. A variable only for the tests.
+     */
+    static String search = "list=$1; files=$2; shift 2; "
+            + "find -H \"$@\" -type f \\( -perm +111 -o -name '*.so*' \\) -print0 > \"$files\" 2>/dev/null; "
+            + "[ $? -le 1 ] || exit 3; "
+            + "xargs -0 sh -c 'grep -lsF -f \"$0\" -- \"$@\"; [ $? -le 1 ] && exit 0; "
+            + "for f do [ -e \"$f\" ] || continue; grep -lsF -f \"$0\" -- \"$f\"; [ $? -le 1 ] || [ ! -e \"$f\" ] || exit 255; done; exit 0' "
+            + "\"$list\" < \"$files\" 2>/dev/null";
+
+    /**
      * The programs and libraries under those folders that name one of these libraries: a program linked to a library
      * holds its name as it is, and so does one that opens it by itself. Only binaries: a text that speaks of it is not
      * a user.
@@ -121,21 +133,22 @@ public final class FreebsdHalfway {
         List<Path> here = folders.stream().filter(Files::isDirectory).toList();
         if (names.isEmpty() || here.isEmpty()) return List.of();
         for (String n : names) if (!NAME.matcher(n).matches()) throw new IllegalStateException("a library's name of another shape");
-        Path list = null;
+        Path list = null, files = null;
         try {
             list = Files.createTempFile("old-libraries", ".txt", PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
             Files.write(list, names);
-            List<String> values = new ArrayList<>(List.of(list.toString()));
+            files = Files.createTempFile("old-libraries", ".files", PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+            List<String> values = new ArrayList<>(List.of(list.toString(), files.toString()));
             for (Path f : here) values.add(f.toString());
-            Shell.Result r = Shell.runShellWith(Duration.ofMinutes(15), "list=$1; shift; "
-                    + "find -H \"$@\" -type f \\( -perm +111 -o -name '*.so*' \\) -print0 2>/dev/null"
-                    + " | xargs -0 grep -lF -f \"$list\" -- 2>/dev/null; true", values.toArray(new String[0]));
+            Shell.Result r = Shell.runShellWith(Duration.ofMinutes(15), search, values.toArray(new String[0]));
             if (r.timedOut()) throw new IllegalStateException("the search for who uses the old libraries did not end in time");
-            return r.output().lines().map(String::trim).filter(l -> l.startsWith("/")).map(Path::of).filter(FreebsdHalfway::binary).toList();
+            if (!r.success()) throw new IllegalStateException("the search for who uses the old libraries stopped halfway (exit " + r.exitCode() + ")");
+            return r.output().lines().map(String::trim).filter(l -> l.startsWith("/")).distinct().map(Path::of).filter(FreebsdHalfway::binary).toList();
         } catch (IOException e) {
             throw new IllegalStateException("the search for who uses the old libraries could not start", e);
         } finally {
-            if (list != null) try { Files.deleteIfExists(list); } catch (IOException ignored) { }
+            for (Path f : new Path[]{list, files})
+                if (f != null) try { Files.deleteIfExists(f); } catch (IOException ignored) { }
         }
     }
 

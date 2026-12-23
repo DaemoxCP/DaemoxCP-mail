@@ -1369,6 +1369,7 @@
   "rel.upd.no.not_installed": "The update program is not installed yet: the panel installs it at its next start.",
   "rel.upd.no.no_daemon": "daemon(8) is missing: the update can only be started from the server's terminal (daemoxcp-mail-update upgrade).",
   "rel.upd.no.package_job": "A package job is running: the update can start when it has finished.",
+  "rel.upd.no.jump": "A FreeBSD version jump is half way: finish it first, then update the panel.",
   "rel.upd.no.not_newest": "That version is not the newest the panel found: check again.",
   "rel.upd.no.bad_version": "That is not a version.",
   "rel.upd.no.cannot_start": "The update could not be started: the panel's log says why.",

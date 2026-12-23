@@ -126,6 +126,7 @@
                 case 'not_installed': return t('rel.upd.no.not_installed');
                 case 'no_daemon': return t('rel.upd.no.no_daemon');
                 case 'package_job': return t('rel.upd.no.package_job');
+                case 'jump': return t('rel.upd.no.jump');
                 case 'not_newest': return t('rel.upd.no.not_newest');
                 case 'bad_version': return t('rel.upd.no.bad_version');
                 case 'cannot_start': return t('rel.upd.no.cannot_start');

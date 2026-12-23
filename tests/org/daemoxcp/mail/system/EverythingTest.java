@@ -156,6 +156,8 @@ public class EverythingTest {
                 && System.currentTimeMillis() - t1 < 4000);
         int[] once = {0};
         check("only a look, for one that is down: asked once", !ServiceChecks.waitUp(() -> { once[0]++; return false; }, () -> false, 0, 60, 50) && once[0] == 1);
+        check("MySQL's programs are starting while they are young: one at work for longer is not waited for",
+                ServiceChecks.young("  700\n   12\n", 600) && !ServiceChecks.young("  700\n 86400\n", 600) && !ServiceChecks.young("", 600) && !ServiceChecks.young(null, 600));
 
         System.out.println("\n== FreeBSD left halfway: the order, and going on after an interruption ==");
         List<EverythingUpdate.EverythingStep> asks = List.of(step("os", "", ""), step("plain", "", SIG), step("package", "nginx", SIG), step("java", "", SIG));

@@ -1369,6 +1369,7 @@
   "rel.upd.no.not_installed": "Il programma di aggiornamento non è ancora installato: il pannello lo installa al suo prossimo avvio.",
   "rel.upd.no.no_daemon": "Manca daemon(8): l'aggiornamento si può avviare solo dal terminale del server (daemoxcp-mail-update upgrade).",
   "rel.upd.no.package_job": "C'è un lavoro sui pacchetti in corso: l'aggiornamento può partire quando sarà finito.",
+  "rel.upd.no.jump": "Un salto di versione di FreeBSD è a metà: prima finiscilo, poi aggiorna il pannello.",
   "rel.upd.no.not_newest": "Quella versione non è la più nuova trovata dal pannello: controlla di nuovo.",
   "rel.upd.no.bad_version": "Quella non è una versione.",
   "rel.upd.no.cannot_start": "Non è stato possibile avviare l'aggiornamento: il registro del pannello dice perché.",

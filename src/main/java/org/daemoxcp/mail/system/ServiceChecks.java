@@ -78,7 +78,7 @@ final class ServiceChecks {
      * @param secondsWhenDown how long to wait for one with no sign of starting: some after a restart, 0 to only look
      */
     static boolean cameUp(String service, int secondsWhenDown) {
-        return waitUp(() -> UpdateManager.ok("service \"$1\" status", 20, service), () -> starting(service), secondsWhenDown, RESTART_SECONDS, 2000);
+        return waitUp(() -> isActive(service), () -> starting(service), secondsWhenDown, RESTART_SECONDS, 2000);
     }
 
     /** True as soon as it is up; false when it is down after secondsWhenDown, or still starting after secondsStarting. */
@@ -98,10 +98,44 @@ final class ServiceChecks {
         }
     }
 
-    /** MySQL's own programs at work while its service does not say it is running: it is starting. False for the others. */
+    /** MySQL's own programs, as pgrep -f reads their command lines. */
+    private static final String MYSQL_PROGRAMS = "^(/bin/sh )?/usr/local/(bin/mysqld_safe|libexec/mysqld)( |$)";
+
+    /** The processes of a service at work, whatever its status says; only MySQL's are known. */
+    private static String processes(String service) {
+        if (!"mysql-server".equals(service)) return "";
+        Shell.Result r = Shell.run(java.time.Duration.ofSeconds(20), "pgrep", "-j", "none", "-d", ",", "-f", MYSQL_PROGRAMS);
+        return r.success() ? r.outputTrim() : "";
+    }
+
+    /** Its program is at work and its service does not say so: a second start would only disturb it. */
+    static boolean atWork(String service) {
+        return !processes(service).isEmpty();
+    }
+
+    /**
+     * MySQL's own programs at work since less than {@link #RESTART_SECONDS} while its service does not say it is running:
+     * it is starting. One at work for longer has another reason (a pid file that is no longer its own), and nobody waits
+     * for it. False for the other services.
+     */
     static boolean starting(String service) {
-        return "mysql-server".equals(service) && Shell.run(java.time.Duration.ofSeconds(20), "pgrep", "-j", "none", "-f",
-                "^(/bin/sh )?/usr/local/(bin/mysqld_safe|libexec/mysqld)( |$)").success();
+        String pids = processes(service);
+        if (!pids.matches("[0-9]{1,7}(,[0-9]{1,7})*")) return false;
+        return young(Shell.run(java.time.Duration.ofSeconds(20), "ps", "-o", "etimes=", "-p", pids).output(), RESTART_SECONDS);
+    }
+
+    /** Among the ages ps wrote, in seconds, is one under the limit? Pure. */
+    static boolean young(String ages, int limit) {
+        return ages != null && ages.lines().map(String::trim).anyMatch(l -> l.matches("[0-9]{1,9}") && Integer.parseInt(l) < limit);
+    }
+
+    /** One look, without waiting: it runs, or it is starting. For a page, and for what is noted before a job. */
+    static boolean runsOrStarts(String service) {
+        return isActive(service) || starting(service);
+    }
+
+    private static boolean isActive(String service) {
+        return UpdateManager.ok("service \"$1\" status", 20, service);
     }
 
     /** Has the service restarted? It is asked several times, not once. */

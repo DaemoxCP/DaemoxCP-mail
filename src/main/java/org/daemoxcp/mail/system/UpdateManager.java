@@ -191,7 +191,7 @@ public final class UpdateManager {
      * @return true if at least one service that was running is no longer running now
      */
     static boolean fallenServices(Job job, Map<String, Boolean> before) {
-        return fallenServices(job, before, servicesState());
+        return fallenServices(job, before, servicesAfter());
     }
 
     /** The comparison itself, without asking the system anything: that way it can be tested. */
@@ -214,8 +214,17 @@ public final class UpdateManager {
         return fallen;
     }
 
-    /** Which services run, for a job that compares them with before: MySQL, if it is starting, is given its time. */
-    static Map<String, Boolean> servicesState() { return servicesState(s -> ServiceChecks.cameUp(s, 0)); }
+    /**
+     * Which services run, noted before a job. One look, since a page's request asks for it too (the job's trace): a MySQL
+     * still starting counts as running, and nobody waits for it here.
+     */
+    static Map<String, Boolean> servicesState() { return servicesState(ServiceChecks::runsOrStarts); }
+
+    /**
+     * Which services run after a job, to compare with before: a MySQL that is starting is given the time it needs
+     * (ServiceChecks.cameUp). For the job's own thread, never for a page.
+     */
+    static Map<String, Boolean> servicesAfter() { return servicesState(s -> ServiceChecks.cameUp(s, 0)); }
 
     /** Which services are running now, for a page: nothing is waited for. */
     static Map<String, Boolean> servicesNow() { return servicesState(s -> ok("service \"$1\" status", 15, s)); }
@@ -716,6 +725,16 @@ public final class UpdateManager {
         };
     }
 
+    private static Runnable endedAfter(Job j, Runnable work, java.util.function.Consumer<Job> ended) {
+        return () -> {
+            try { work.run(); }
+            finally {
+                try { ended.accept(j); }
+                catch (RuntimeException e) { LOGGER.log(java.util.logging.Level.WARNING, "Package job " + j.id + ": what follows its end failed", e); }
+            }
+        };
+    }
+
     /**
      * The job with its way back (PackageWayBack): the boot environment before, and the cleanup
      * after (it is removed if no package changed, otherwise the oldest ones are). If the boot
@@ -751,6 +770,12 @@ public final class UpdateManager {
 
     /** Like {@link #startOnTurn}, for a job the panel resumes by itself if it is interrupted (JobResume.of); null: not resumed. */
     static JSONObject startResumable(String id, Job j, String description, String threadName, JSONObject resume, Runnable work) {
+        return startResumable(id, j, description, threadName, resume, work, null);
+    }
+
+    /** @param ended run once at the job's end, however it went: also when its boot environment could not be made and nothing ran */
+    static JSONObject startResumable(String id, Job j, String description, String threadName, JSONObject resume, Runnable work,
+                                     java.util.function.Consumer<Job> ended) {
         String refusal = PackageQueue.take(id, description);
         if (refusal != null) return new JSONObject().put("success", false).put("error", refusal);
         if (resume != null) PackageQueue.addToTrace(id, "resume", resume);
@@ -761,7 +786,7 @@ public final class UpdateManager {
         work = PackageLocks.withLockTrace(work);
         work = withWebmailOwnership(work);
         JOBS.put(id, j);
-        PackageQueue.start(id, threadName, withEndMarked(j, work));
+        PackageQueue.start(id, threadName, withEndMarked(j, ended == null ? work : endedAfter(j, work, ended)));
         return new JSONObject().put("success", true).put("jobId", id).put("async", true);
     }
 

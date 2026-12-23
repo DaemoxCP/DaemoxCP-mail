@@ -253,6 +253,8 @@ public final class PanelUpdate {
         if (!Files.isExecutable(script)) return "not_installed";
         if (!new File(daemon).canExecute()) return "no_daemon";
         if (PackageQueue.planNotNow() != null) return "package_job";
+        if (VersionJump.halfWay()) return "jump";
+        if (ServerReboot.interrupted() != null) return "package_job";
         return null;
     }
 

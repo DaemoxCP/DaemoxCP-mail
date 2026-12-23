@@ -377,7 +377,7 @@ public final class OsPatchSteps {
         }
     }
 
-    private static String read(Path p) {
+    static String read(Path p) {
         try {
             return Files.readString(p, StandardCharsets.UTF_8);
         } catch (Exception e) {

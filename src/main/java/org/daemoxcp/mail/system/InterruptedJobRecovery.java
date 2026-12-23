@@ -75,7 +75,7 @@ public final class InterruptedJobRecovery {
         boolean running(String service);
         /** After its start: is it running, given the time it needs? */
         default boolean cameUp(String service) { return running(service); }
-        /** Its program is at work and the service does not say yet that it runs: a second start would only disturb it. */
+        /** Its program is at work and the service does not say that it runs: a second start would only disturb it. */
         default boolean starting(String service) { return false; }
         /**
          * After the restart: did the service find its data again? null if there is no test, otherwise the reason
@@ -300,8 +300,9 @@ public final class InterruptedJobRecovery {
                     services.put(o);
                     continue;
                 }
+                // Still at work after the time running() gives it: neither a second start nor another wait would help.
                 boolean done = a == Action.RESTART ? m.restart(s) : !m.starting(s) && m.start(s);
-                String pidAfter = m.cameUp(s) ? m.pid(s) : "";
+                String pidAfter = (done || a == Action.RESTART) && m.cameUp(s) ? m.pid(s) : "";
                 o.put("pidBefore", pidBefore).put("pidAfter", pidAfter);
                 if (!done || pidAfter.isEmpty()) {
                     o.put("ok", false).put("why", problem(problems, problemsLog, "server.recovery.complete.notRunning", Map.of("s", s)));
@@ -326,10 +327,11 @@ public final class InterruptedJobRecovery {
         }
         r.put("services", services);
 
-        // 3. The check: the services running at the start are running, and mail finds the mailboxes.
+        // 3. The check: the services running at the start are running, and mail finds the mailboxes. servicesState counts
+        //    one still starting: those not put back in service above, which gave them their time, are given it here.
         Map<String, Boolean> after = m.servicesState();
         for (Map.Entry<String, Boolean> e : servicesBefore.entrySet())
-            if (e.getValue() && !Boolean.TRUE.equals(after.get(e.getKey())))
+            if (e.getValue() && !(Boolean.TRUE.equals(after.get(e.getKey())) && (newestFor.containsKey(e.getKey()) || m.cameUp(e.getKey()))))
                 problem(problems, problemsLog, "server.recovery.complete.notRunning", Map.of("s", e.getKey()));
         String lookups = m.mailLookups();
         if (lookups != null) problem(problems, problemsLog, "server.recovery.complete.lookups", Map.of("why", lookups));

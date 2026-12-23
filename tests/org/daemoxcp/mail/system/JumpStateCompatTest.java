@@ -20,7 +20,7 @@ public class JumpStateCompatTest {
         return o.isEmpty() ? current : o.get(0);
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         check("the data file has the four sections of the jump state",
               !LegacyNames.pairs("jumpKeys").isEmpty() && !LegacyNames.pairs("jumpStepKeys").isEmpty()
               && !LegacyNames.pairs("jumpAsks").isEmpty() && !LegacyNames.pairs("jumpPhases").isEmpty());
@@ -78,17 +78,55 @@ public class JumpStateCompatTest {
         check("with both keys the new one wins", "finished".equals(both.optString("phase")));
 
         // What goes on by itself, and what waits for a person (23/12/2026).
-        java.util.function.BiFunction<String, Integer, JSONObject> state = (phase, times) -> new JSONObject().put("phase", phase).put("byItself", times);
-        check("after its restart the jump goes on by itself", VersionJump.goesOnByItself(state.apply("awaiting-restart", 0), () -> false));
-        check("  and so does one interrupted while it installed", VersionJump.goesOnByItself(state.apply("installing", 0), () -> false));
-        check("  not before the restart it asks for", !VersionJump.goesOnByItself(state.apply("awaiting-restart", 0), () -> true));
+        java.util.function.BiFunction<String, Integer, JSONObject> state = (phase, times) -> new JSONObject().put("phase", phase).put("byItself", times)
+                .put("runsIn", "default").put("target", "15.2");
+        java.util.function.Supplier<String> here = () -> "default";
+        java.util.function.Predicate<String> begun = t -> true;
+        check("after its restart the jump goes on by itself", VersionJump.goesOnByItself(state.apply("awaiting-restart", 0), here, begun, () -> false));
+        check("  and so does one interrupted while it installed", VersionJump.goesOnByItself(state.apply("installing", 0), here, begun, () -> false));
+        check("  not before the restart it asks for", !VersionJump.goesOnByItself(state.apply("awaiting-restart", 0), here, begun, () -> true));
         check("  three times at most: one that never ends waits for a person",
-                VersionJump.goesOnByItself(state.apply("installing", 2), () -> false) && !VersionJump.goesOnByItself(state.apply("installing", 3), () -> false));
+                VersionJump.goesOnByItself(state.apply("installing", 2), here, begun, () -> false) && !VersionJump.goesOnByItself(state.apply("installing", 3), here, begun, () -> false));
         boolean[] asked = new boolean[1];
         boolean others = false;
-        for (String phase : new String[]{"", "prepared", "finished", "needs-rebuild", "too-many-rounds", "error"})
-            others |= VersionJump.goesOnByItself(state.apply(phase, 0), () -> { asked[0] = true; return false; });
+        for (String phase : new String[]{"", "prepared", "finished", "too-many-rounds", "error", "awaiting-final-restart"})
+            others |= VersionJump.goesOnByItself(state.apply(phase, 0), () -> { asked[0] = true; return "default"; }, x -> asked[0] = true, () -> { asked[0] = true; return false; });
         check("  every other phase stays where it is, and the system is not even asked", !others && !asked[0]);
+        check("  never on another boot environment: whoever went back to it does not want the new release",
+                !VersionJump.goesOnByItself(state.apply("installing", 0), () -> "15.1-RELEASE_2026-12-23_020000", begun, () -> false));
+        JSONObject older = state.apply("awaiting-restart", 0);
+        older.remove("runsIn");
+        check("  nor when the state does not say which one it was (written by an older panel)", !VersionJump.goesOnByItself(older, here, begun, () -> false)
+                && !VersionJump.goesOnByItself(older, () -> "", begun, () -> false));
+        check("  nor when freebsd-update has nothing of that release to finish: only patches, that nobody approved",
+                !VersionJump.goesOnByItself(state.apply("awaiting-restart", 0), here, t -> !t.equals("15.2"), () -> false));
+
+        // Gone back: the state copied into that boot environment is not a jump half way.
+        check("gone back to a boot environment where the jump has not begun: its state is no longer half way",
+                VersionJump.wentBack(state.apply("installing", 0), () -> "before", () -> false));
+        check("  not where the jump runs, nor where freebsd-update is really half way, nor when the boot environment is not known",
+                !VersionJump.wentBack(state.apply("installing", 0), here, () -> false) && !VersionJump.wentBack(state.apply("installing", 0), () -> "before", () -> true)
+                        && !VersionJump.wentBack(state.apply("installing", 0), () -> "", () -> false) && !VersionJump.wentBack(older, () -> "before", () -> false));
+        check("  and the phases that wait for a person stay", !VersionJump.wentBack(state.apply("error", 0), () -> "before", () -> false)
+                && !VersionJump.wentBack(state.apply("finished", 0), () -> "before", () -> false));
+
+        // Is there an upgrade to that release to finish? Only one freebsd-update began.
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("jump-begun"), wasDir = OsPatchSteps.workDir;
+        OsPatchSteps.workDir = dir;
+        try {
+            java.nio.file.Path pending = java.nio.file.Files.createDirectories(FreebsdHalfway.pending());
+            java.nio.file.Files.writeString(dir.resolve("tag"), "freebsd-update|arm64|15.2-RELEASE|1|abc|1790000000\n");
+            check("patches downloaded, no release begun: nothing to finish", !VersionJump.begun("15.2"));
+            java.nio.file.Files.createFile(pending.resolve("kernelfirst"));
+            check("stopped before its kernel was whole: to finish, if it is that release", VersionJump.begun("15.2") && VersionJump.begun("15.2-RELEASE") && !VersionJump.begun("15.3") && !VersionJump.begun(""));
+            java.nio.file.Files.createFile(pending.resolve("kerneldone"));
+            check("its kernel installed: to finish", VersionJump.begun("15.2") && VersionJump.begun(""));
+        } finally {
+            OsPatchSteps.workDir = wasDir;
+            try (var files = java.nio.file.Files.walk(dir)) {
+                for (java.nio.file.Path f : files.sorted(java.util.Comparator.reverseOrder()).toList()) java.nio.file.Files.delete(f);
+            }
+        }
 
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " CHECKS FAILED");
         if (failures > 0) System.exit(1);

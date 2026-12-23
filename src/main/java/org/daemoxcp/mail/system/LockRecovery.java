@@ -82,10 +82,16 @@ public final class LockRecovery {
      * One round of the watchdog. The startup restore only if the list is there, it is not the one left
      * on purpose by the JVM update (the restart that the update itself performs closes it), and whoever
      * wrote it is gone. The turn is then checked by the restore: if someone else holds it, it does not
-     * touch anything. "" if there was nothing to do.
+     * touch anything. "" if there was nothing to do. With a restart of the server scheduled only the locks are put back:
+     * the rest would be cut halfway once more, and goes on after it.
      */
     static String watchOnce() {
-        return repairOnce() + (PackageRecovery.installing().isEmpty() ? goOn() : "");
+        String relock = relockOnce();
+        if (RestartLock.ahead()) return relock;
+        // Then, with the packages locked and pkg stopped, the interrupted job is completed: services put back in
+        // service and checked (InterruptedJobRecovery). Only here, in the panel in service: not in the console menu.
+        String completed = InterruptedJobRecovery.completeIfInterrupted(new RecoveryMachine());
+        return relock + completed + (PackageRecovery.installing().isEmpty() ? goOn() : "");
     }
 
     /**
@@ -95,14 +101,6 @@ public final class LockRecovery {
      */
     private static String goOn() {
         return JobResume.once(EverythingUpdate::resume) + VersionJump.continueByItself();
-    }
-
-    private static String repairOnce() {
-        String relock = relockOnce();
-        // Then, with the packages locked and pkg stopped, the interrupted job is completed: services put back in
-        // service and checked (InterruptedJobRecovery). Only here, in the panel in service: not in the console menu.
-        String completed = InterruptedJobRecovery.completeIfInterrupted(new RecoveryMachine());
-        return relock + completed;
     }
 
     private static String relockOnce() {
@@ -152,7 +150,7 @@ public final class LockRecovery {
         @Override public boolean start(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service \"$1\" start", ServiceChecks.RESTART_SECONDS, service); }
         @Override public boolean running(String service) { return UpdateManager.isValidName(service) && ServiceChecks.cameUp(service, 0); }
         @Override public boolean cameUp(String service) { return UpdateManager.isValidName(service) && ServiceChecks.cameUp(service); }
-        @Override public boolean starting(String service) { return ServiceChecks.starting(service); }
+        @Override public boolean starting(String service) { return ServiceChecks.atWork(service); }
         @Override public String dataCheck(String service) {
             String label = ServiceChecks.dataLabel(service);
             if (label == null) return null;

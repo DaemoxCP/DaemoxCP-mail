@@ -271,6 +271,18 @@ public class PanelUpdateTest {
         check("no daemon(8): not now (no_daemon)", "no_daemon".equals(PanelUpdate.notNow(false, newest)));
         PanelUpdate.daemon = daemon;
         check("otherwise: it can start", PanelUpdate.notNow(false, newest) == null || "package_job".equals(PanelUpdate.notNow(false, newest)));
+        String program = new String(PanelUpdate.carried(), java.nio.charset.StandardCharsets.UTF_8);
+        java.util.regex.Matcher half = java.util.regex.Pattern.compile("\\nHALF_WAY=.*\\(([a-z|-]+)\\)\"'\\n").matcher(program);
+        check("the program run from the terminal waits for the same jump: its state file and its phases half way", program.contains("\nJUMP_STATE=" + VersionJump.jumpState + "\n")
+                && half.find() && java.util.Set.of(half.group(1).split("\\|")).equals(VersionJump.JUMP_HALF_WAY));
+        java.nio.file.Path wasJump = VersionJump.jumpState;
+        VersionJump.jumpState = java.nio.file.Files.createTempFile("version-jump", ".json");
+        java.nio.file.Files.writeString(VersionJump.jumpState, "{\"phase\": \"awaiting-restart\"}");
+        check("a version jump half way: not now (jump)", List.of("jump", "package_job").contains(String.valueOf(PanelUpdate.notNow(false, newest))) && VersionJump.halfWay());
+        java.nio.file.Files.writeString(VersionJump.jumpState, "{\"phase\": \"finished\"}");
+        check("  finished: it can", !"jump".equals(PanelUpdate.notNow(false, newest)));
+        java.nio.file.Files.delete(VersionJump.jumpState);
+        VersionJump.jumpState = wasJump;
 
         boolean refused = true;
         for (String bad : new String[]{"", "latest", "1.0", "1.0.3; touch /tmp/x", "1.0.3 --source /tmp", "--source", "../../1.0.3",

@@ -94,6 +94,25 @@ public class JobResumeTest {
                 && state().equals("running") && !PackageRecovery.completed(PackageRecovery.notice())
                 && PackageRecovery.text(PackageRecovery.notice()).contains("is going on with what was left"));
         check("  once only", JobResume.once(starts).isEmpty() && asked.size() == 1);
+        // A job that ends before its start has even been noted (its boot environment could not be made): how it ended stays.
+        clean();
+        PackageQueue.writeJson(PackageQueue.running(), trace("all-1", kept));
+        watch(m, x -> {
+            JobResume.ended(x, false, "no space for the way back.");
+            return new JSONObject().put("success", true).put("jobId", "all-3");
+        });
+        check("a resumed job that ends at once: its end is not covered by \"it is going on\"", state().equals("failed")
+                && PackageRecovery.text(PackageRecovery.notice()).contains("no space for the way back."));
+        clean();
+        PackageQueue.writeJson(PackageQueue.running(), trace("all-1", kept));
+        watch(m, x -> new JSONObject().put("success", false).put("error", "another job holds the turn"));
+        check("one that cannot start only now: it still waits, and what is left is kept", state().equals("waiting") && Files.exists(JobResume.file())
+                && !JobResume.left().isEmpty() && String.valueOf(ServerReboot.runningWork()).contains("(all-1)"));
+        JobResume.forget();
+        check("  with nothing left, no restart of the server waits for it", JobResume.left().isEmpty() && ServerReboot.runningWork() == null);
+        PackageQueue.writeJson(PackageQueue.running(), trace("all-1", kept));
+        check("  and one waits for a job just interrupted, before the panel has looked at it", String.valueOf(ServerReboot.runningWork()).contains("(all-1)"));
+        PackageQueue.deleteRunning();
         JSONObject left = asked.get(0);
         left.put("services", new JSONObject());
         JobResume.ended(left, true, "");
@@ -144,12 +163,33 @@ public class JobResumeTest {
         check("a file that cannot be read is removed", JobResume.once(starts).isEmpty() && !Files.exists(JobResume.file()));
 
         clean();
+        String pattern = PackageRecovery.installers;
         PackageRecovery.installers = "sleep 4711";
         Process outlives = new ProcessBuilder("sleep", "4711").start();
         for (int i = 0; i < 50 && PackageRecovery.installing().isEmpty(); i++) Thread.sleep(100);
         check("a freebsd-update that outlived the panel still installs, and is seen", !PackageRecovery.installing().isEmpty());
         outlives.destroyForcibly().waitFor();
         check("  once it has ended, no more", PackageRecovery.installing().isEmpty());
+        // What a round of the watch goes on with: here a file it only has to remove, to see whether it looked at it.
+        VersionJump.jumpState = JobResume.file().resolveSibling("no-jump.json");
+        boolean[] looked = new boolean[3];
+        RestartLock.State[] restarts = {new RestartLock.State(true, System.currentTimeMillis() + 60_000, true), RestartLock.State.UNKNOWN, RestartLock.State.NONE};
+        for (int i = 0; i < 3; i++) {
+            RestartLock.State s = restarts[i];
+            Files.writeString(JobResume.file(), "{ broken");
+            RestartLock.reader = now -> s;
+            RestartLock.forget();
+            LockRecovery.watchOnce();
+            looked[i] = !Files.exists(JobResume.file());
+        }
+        check("nothing goes on with a restart of the server scheduled: it would be cut once more", !looked[0]);
+        check("  nor when nobody can say whether one is", !looked[1]);
+        check("  without one it does", looked[2]);
+        PackageRecovery.installers = pattern;
+        java.util.regex.Pattern whole = java.util.regex.Pattern.compile(pattern);
+        check("what installs: pkg by name and by path, and freebsd-update", List.of("pkg upgrade -y -U", "/usr/sbin/pkg upgrade -y",
+                "/usr/local/sbin/pkg-static add x", "/bin/sh /usr/sbin/freebsd-update install").stream().allMatch(c -> whole.matcher(c).matches())
+                && List.of("vi pkg notes", "/home/someone/pkg upgrade", "pkgsearch x").stream().noneMatch(c -> whole.matcher(c).matches()));
 
         System.out.println("== 5. The notice ==");
         clean();

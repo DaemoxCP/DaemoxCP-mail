@@ -56,6 +56,19 @@ public class FreebsdHalfwayTest {
         }
     }
 
+    private static String found = "";
+
+    /** The panel's own search for libz.so.6 with other tools before the system's: its exit code. */
+    private static int searched(Path tools) throws Exception {
+        Path list = Files.writeString(d.resolve("list.txt"), "libz.so.6\n"), files = d.resolve("files.txt");
+        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.runShellWith(java.time.Duration.ofSeconds(60), "PATH=$1:$PATH; export PATH; shift; " + FreebsdHalfway.search,
+                tools.toString(), list.toString(), files.toString(), d.resolve("local").toString());
+        found = r.output();
+        Files.delete(list);
+        Files.deleteIfExists(files);
+        return r.exitCode();
+    }
+
     public static void main(String[] args) throws Exception {
         I18n.setProcessLanguage("en");
         d = Files.createTempDirectory("freebsd-halfway");
@@ -134,6 +147,25 @@ public class FreebsdHalfwayTest {
         check("a search that does not find even the C library's users is not believed", why != null && why.contains("could not be checked")
                 && !Files.exists(FreebsdHalfway.keptIn));
         program("known/pkg", "libc.so.7");
+        // A grep that is stopped, or that cannot read a file, leaves files not searched: that is not "nobody".
+        Path tools = Files.createDirectories(d.resolve("tools"));
+        String real = org.daemoxcp.mail.util.Shell.runShell("command -v grep").outputTrim();
+        Path fake = tools.resolve("grep");
+        String[][] cases = {{"a grep that is killed", "kill -KILL $$"}, {"a grep with no memory left", "echo 'memory exhausted' >&2; exit 2"}};
+        for (String[] c : cases) {
+            Files.writeString(fake, "#!/bin/sh\n" + c[1] + "\n");
+            Files.setPosixFilePermissions(fake, PosixFilePermissions.fromString("rwxr-xr-x"));
+            check("the search with " + c[0] + ": not believed (exit " + searched(tools) + ")", searched(tools) != 0);
+        }
+        Files.writeString(fake, "#!/bin/sh\n[ $# -gt 5 ] && exit 2\nexec " + real + " \"$@\"\n");
+        check("  a group of files it could not read whole is read again one by one: believed", searched(tools) == 0 && found.contains("local/bin/modern"));
+        clean(tools);
+        String whole = FreebsdHalfway.search;
+        FreebsdHalfway.search = "echo /usr/local/bin/pkg; exit 3";
+        String halfway = "";
+        try { FreebsdHalfway.users(List.of(d.resolve("local")), Set.of("libz.so.6")); } catch (IllegalStateException e) { halfway = e.getMessage(); }
+        FreebsdHalfway.search = whole;
+        check("  and one that stopped is an error, whatever it had found (" + halfway + ")", halfway.contains("stopped halfway"));
         Files.delete(d.resolve("fu/" + FreebsdHalfway.HOST + "-install/INDEX-NEW"));
         why = FreebsdHalfway.keepWanted(log::add);
         check("freebsd-update's list missing: not known, so nothing is removed", why != null && why.contains("could not be checked"));

@@ -87,6 +87,15 @@ public final class JobResume {
         PackageRecovery.recordResume(trace, "waiting", "");
     }
 
+    /** What waits to be gone on with, empty if nothing does. */
+    static JSONObject left() {
+        try {
+            return Files.exists(file()) ? new JSONObject(Files.readString(file())) : new JSONObject();
+        } catch (Exception e) {
+            return new JSONObject();      // the next round removes it (once)
+        }
+    }
+
     /** Another "Update everything" was started: nothing is left to resume. */
     public static void forget() {
         try {
@@ -113,11 +122,12 @@ public final class JobResume {
             return "";
         }
         JSONObject r = left.optJSONObject("resume");
+        // Said before it starts: a job that ends at once writes how it went (ended), and this must not cover it.
+        PackageRecovery.recordResume(left, "running", "");
         JSONObject started = r == null ? new JSONObject().put("never", true)
                 : I18n.inLanguage(I18n.normalize(r.optString("language")), () -> starter.apply(left));
         if (started.optBoolean("success")) {
             forget();
-            PackageRecovery.recordResume(left, "running", "");
             String line = "job " + left.optString("id") + " goes on as " + started.optString("jobId");
             LOGGER.info("[JobResume] " + line);
             return line;
@@ -126,6 +136,8 @@ public final class JobResume {
             forget();
             PackageRecovery.recordResume(left, "failed", started.optString("error"));
             LOGGER.warning("[JobResume] job " + left.optString("id") + " cannot be resumed");
+        } else {
+            PackageRecovery.recordResume(left, "waiting", "");
         }
         return "";
     }
@@ -138,7 +150,7 @@ public final class JobResume {
         List<String> stopped = new ArrayList<>();
         JSONObject before = left.optJSONObject("services");
         if (before != null && well) {
-            Map<String, Boolean> now = UpdateManager.servicesState();
+            Map<String, Boolean> now = UpdateManager.servicesAfter();
             for (String s : before.keySet()) if (before.optBoolean(s) && !Boolean.TRUE.equals(now.get(s))) stopped.add(s);
         }
         List<String> missing = well ? InterruptedJobRecovery.missing(left, inventory.get()) : List.of();
