@@ -352,13 +352,16 @@
             const el = document.getElementById('ucRunningNow');
             if (!el) return;
             const lines = String(text).split('\n').map(l => l.replace(/^\[\d{2}:\d{2}:\d{2}\]\s*/, '').replace(/^\d{4}-\d{2}-\d{2}T[\d:]+Z\s*/, '').trim());
-            let chain = '', step = '';
+            let chain = '', step = '', detail = '';
+            // pkg counts its packages the same way: inside a script's step its line comes after the step, never in its place.
+            const pkg = /^\[\d+\/\d+\] (Fetching|Extracting|Installing|Upgrading|Downgrading|Reinstalling|Deinstalling|Deleting) /;
             lines.forEach(l => {
                 const c = l.match(/^=== (.+ \d+ .+ \d+: .+) ===$/);
-                if (c && /\d+/.test(c[1]) && !/^(end|job)\b/.test(c[1])) { chain = c[1]; step = ''; }
-                if (/^\[\d+\/\d+\] /.test(l)) step = l;
+                if (c && /\d+/.test(c[1]) && !/^(end|job)\b/.test(c[1])) { chain = c[1]; step = detail = ''; }
+                if (pkg.test(l)) detail = l;
+                else if (/^\[\d+\/\d+\] /.test(l)) { step = l; detail = ''; }
             });
-            const now = [chain, step].filter(Boolean).join(' — ');
+            const now = [chain, step, detail].filter(Boolean).join(' — ');
             el.textContent = now ? t('uc.runningNow', { step: now }) : '';
             el.hidden = !now;
         }
