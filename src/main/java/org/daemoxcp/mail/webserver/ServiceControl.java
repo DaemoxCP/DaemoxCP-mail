@@ -30,7 +30,6 @@ final class ServiceControl {
      * PackageQueue): one at a time. If another job is changing the packages, or the list
      * of one that never closed is still there, it does not start and the response says why.
      */
-
     static JSONObject onPackageTurn(String description, java.util.function.Supplier<JSONObject> work) {
         String id = "install-" + System.nanoTime();
         String refusal = org.daemoxcp.mail.system.PackageQueue.take(id, description);
