@@ -541,7 +541,7 @@ public final class GuidedUpdate {
                     }
                     job.write(I18n.tr("server.um.runGuidedUpdate.24", java.util.Map.of("s", String.valueOf(s))));
                 }
-                boolean r1 = UpdateManager.ok("service \"$1\" restart", 120, s);
+                boolean r1 = UpdateManager.ok("service \"$1\" restart", ServiceChecks.RESTART_SECONDS, s);
                 boolean active = ServiceChecks.cameUp(s);
                 String pidAfter = ServiceChecks.servicePid(s);
                 String pidP = pidBefore.getOrDefault(s, "");

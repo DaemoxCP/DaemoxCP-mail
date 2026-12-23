@@ -143,12 +143,19 @@ public class EverythingTest {
                 && alone.toJson().getString("consoleLog").contains("install lmdb0"));
 
         System.out.println("\n== A service that takes a while to start ==");
-        // MySQL 8.4.11 -> 8.4.13 on the VM: «not running» right after the restart, running a few seconds later.
+        // MySQL 8.4.11 -> 8.4.13 on the VM: "not running" for 24 seconds after the restart, while it updates its data.
         int[] asked = {0};
+        check("up at the third look: it is up (asked 3 times)", ServiceChecks.waitUp(() -> ++asked[0] >= 3, () -> false, 5, 5, 50) && asked[0] == 3);
         long t0 = System.currentTimeMillis();
-        check("up at the third look: it is up (asked 3 times)", ServiceChecks.waitUntil(5, 50, () -> ++asked[0] >= 3) && asked[0] == 3);
-        check("never up: no, after the time given and not long after", !ServiceChecks.waitUntil(1, 100, () -> false)
+        check("down, with no sign of starting: no, after the short time", !ServiceChecks.waitUp(() -> false, () -> false, 1, 60, 100)
                 && System.currentTimeMillis() - t0 < 4000);
+        int[] looks = {0};
+        check("starting: waited for past the short time", ServiceChecks.waitUp(() -> ++looks[0] >= 4, () -> true, 0, 60, 50) && looks[0] == 4);
+        long t1 = System.currentTimeMillis();
+        check("starting for ever: no, after the long time", !ServiceChecks.waitUp(() -> false, () -> true, 0, 1, 100)
+                && System.currentTimeMillis() - t1 < 4000);
+        int[] once = {0};
+        check("only a look, for one that is down: asked once", !ServiceChecks.waitUp(() -> { once[0]++; return false; }, () -> false, 0, 60, 50) && once[0] == 1);
 
         System.out.println("\n== FreeBSD left halfway: the order, and going on after an interruption ==");
         List<EverythingUpdate.EverythingStep> asks = List.of(step("os", "", ""), step("plain", "", SIG), step("package", "nginx", SIG), step("java", "", SIG));

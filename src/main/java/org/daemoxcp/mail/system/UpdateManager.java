@@ -214,8 +214,14 @@ public final class UpdateManager {
         return fallen;
     }
 
-    /** Which services are running now. Only those actually present on the system. */
-    static Map<String, Boolean> servicesState() {
+    /** Which services run, for a job that compares them with before: MySQL, if it is starting, is given its time. */
+    static Map<String, Boolean> servicesState() { return servicesState(s -> ServiceChecks.cameUp(s, 0)); }
+
+    /** Which services are running now, for a page: nothing is waited for. */
+    static Map<String, Boolean> servicesNow() { return servicesState(s -> ok("service \"$1\" status", 15, s)); }
+
+    /** Only those actually present on the system. */
+    private static Map<String, Boolean> servicesState(java.util.function.Predicate<String> running) {
         Map<String, Boolean> m = new LinkedHashMap<>();
         for (String[] candidates : SERVICES) {
             // A service that is not installed has not "crashed": it must be told apart, otherwise
@@ -225,7 +231,7 @@ public final class UpdateManager {
             for (String s : candidates) {
                 if (!isValidName(s)) continue;
                 if (!ok("test -f /usr/local/etc/rc.d/\"$1\" -o -f /etc/rc.d/\"$1\"", 10, s)) continue;
-                m.put(s, ok("service \"$1\" status", 15, s));
+                m.put(s, running.test(s));
                 break;   // found the right name: the others are the same service
             }
         }

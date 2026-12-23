@@ -148,9 +148,11 @@ public final class LockRecovery {
         @Override public Shell.Result configTest(String service) {
             return ServiceChecks.configTest(service);
         }
-        @Override public boolean restart(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service \"$1\" restart", 120, service); }
-        @Override public boolean start(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service \"$1\" start", 120, service); }
-        @Override public boolean running(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service \"$1\" status", 20, service); }
+        @Override public boolean restart(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service \"$1\" restart", ServiceChecks.RESTART_SECONDS, service); }
+        @Override public boolean start(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service \"$1\" start", ServiceChecks.RESTART_SECONDS, service); }
+        @Override public boolean running(String service) { return UpdateManager.isValidName(service) && ServiceChecks.cameUp(service, 0); }
+        @Override public boolean cameUp(String service) { return UpdateManager.isValidName(service) && ServiceChecks.cameUp(service); }
+        @Override public boolean starting(String service) { return ServiceChecks.starting(service); }
         @Override public String dataCheck(String service) {
             String label = ServiceChecks.dataLabel(service);
             if (label == null) return null;

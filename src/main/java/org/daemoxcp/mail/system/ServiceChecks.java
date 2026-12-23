@@ -1,5 +1,7 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.Shell;
+
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -27,13 +29,13 @@ final class ServiceChecks {
      * Each script is written here whole, as fixed text: until 16/12/2026 it was a table read by name, which the check
      * of SHELL-VALUES.md cannot tell from a value.
      */
-    static org.daemoxcp.mail.util.Shell.Result configTest(String service) {
+    static Shell.Result configTest(String service) {
         return switch (service == null ? "" : service) {
-            case "nginx" -> org.daemoxcp.mail.util.Shell.runShell(CONFIG_TEST_TIME, "nginx -t 2>&1");
-            case "postfix" -> org.daemoxcp.mail.util.Shell.runShell(CONFIG_TEST_TIME, "postfix check 2>&1");
-            case "dovecot" -> org.daemoxcp.mail.util.Shell.runShell(CONFIG_TEST_TIME, "doveconf -n >/dev/null 2>&1");
-            case "rspamd" -> org.daemoxcp.mail.util.Shell.runShell(CONFIG_TEST_TIME, "rspamadm configtest 2>&1");
-            case "mysql-server" -> org.daemoxcp.mail.util.Shell.runShell(CONFIG_TEST_TIME, "su -m mysql -c "
+            case "nginx" -> Shell.runShell(CONFIG_TEST_TIME, "nginx -t 2>&1");
+            case "postfix" -> Shell.runShell(CONFIG_TEST_TIME, "postfix check 2>&1");
+            case "dovecot" -> Shell.runShell(CONFIG_TEST_TIME, "doveconf -n >/dev/null 2>&1");
+            case "rspamd" -> Shell.runShell(CONFIG_TEST_TIME, "rspamadm configtest 2>&1");
+            case "mysql-server" -> Shell.runShell(CONFIG_TEST_TIME, "su -m mysql -c "
                     + "'$(which mysqld 2>/dev/null || echo /usr/local/libexec/mysqld) --validate-config' 2>&1");
             default -> null;
         };
@@ -65,26 +67,28 @@ final class ServiceChecks {
                 + " 2>/dev/null", 30, RedisSocket.SOCKET).trim();
     }
 
-    /**
-     * Has the service restarted? It is asked several times, not once: MySQL 8.4 upgrades its data at startup, and
-     * going from 8.4.11 to 8.4.13 on the VM "service mysql-server status" said it was not running right after the
-     * restart, and it was running a few seconds later. A single look took it for down, and "Update all" stopped
-     * with the service still starting (finding 207). Up to five minutes for MySQL, thirty seconds for the others.
-     */
-    static boolean cameUp(String service) {
-        return waitUntil("mysql-server".equals(service) ? 300 : 30, 2000,
-                () -> UpdateManager.ok("service \"$1\" status", 20, service));
-    }
+    /** How long a service may take to stop and start: a big MySQL writes its memory out first, and cut there it stays stopped. */
+    static final int RESTART_SECONDS = 600;
 
     /**
-     * True as soon as check answers yes, false if it does not within seconds seconds; pauseMs between one attempt
-     * and the next.
+     * Is it running, given the time it needs to start? MySQL updates its own data at its first start with a new version,
+     * and until it has finished "service mysql-server status" says it is not running (24 seconds on the VM on 23/12/2026,
+     * from 8.4.11 to 8.4.13): a single look took it for stopped, and "Update everything" ended there.
+     *
+     * @param secondsWhenDown how long to wait for one with no sign of starting: some after a restart, 0 to only look
      */
-    static boolean waitUntil(int seconds, long pauseMs, java.util.function.BooleanSupplier check) {
-        long until = System.currentTimeMillis() + seconds * 1000L;
+    static boolean cameUp(String service, int secondsWhenDown) {
+        return waitUp(() -> UpdateManager.ok("service \"$1\" status", 20, service), () -> starting(service), secondsWhenDown, RESTART_SECONDS, 2000);
+    }
+
+    /** True as soon as it is up; false when it is down after secondsWhenDown, or still starting after secondsStarting. */
+    static boolean waitUp(java.util.function.BooleanSupplier up, java.util.function.BooleanSupplier starting,
+                          int secondsWhenDown, int secondsStarting, long pauseMs) {
+        long from = System.currentTimeMillis();
         while (true) {
-            if (check.getAsBoolean()) return true;
-            if (System.currentTimeMillis() >= until) return false;
+            if (up.getAsBoolean()) return true;
+            long waited = System.currentTimeMillis() - from;
+            if (waited >= secondsStarting * 1000L || (waited >= secondsWhenDown * 1000L && !starting.getAsBoolean())) return false;
             try {
                 Thread.sleep(pauseMs);
             } catch (InterruptedException e) {
@@ -93,6 +97,15 @@ final class ServiceChecks {
             }
         }
     }
+
+    /** MySQL's own programs at work while its service does not say it is running: it is starting. False for the others. */
+    static boolean starting(String service) {
+        return "mysql-server".equals(service) && Shell.run(java.time.Duration.ofSeconds(20), "pgrep", "-j", "none", "-f",
+                "^(/bin/sh )?/usr/local/(bin/mysqld_safe|libexec/mysqld)( |$)").success();
+    }
+
+    /** Has the service restarted? It is asked several times, not once. */
+    static boolean cameUp(String service) { return cameUp(service, 30); }
 
     /** The pid of a service, or an empty string. Comparing it before and after proves that it really restarted. */
     static String servicePid(String service) {

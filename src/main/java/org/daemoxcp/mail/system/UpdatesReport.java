@@ -384,10 +384,10 @@ final class UpdatesReport {
         return out;
     }
 
-    /** servicesState() as a JSON list, for the tabs that show it. */
+    /** servicesNow() as a JSON list, for the tabs that show it. */
     static JSONArray servicesJson() {
         JSONArray a = new JSONArray();
-        for (var e : UpdateManager.servicesState().entrySet())
+        for (var e : UpdateManager.servicesNow().entrySet())
             a.put(new JSONObject().put("name", e.getKey()).put("active", e.getValue()));
         return a;
     }

@@ -73,6 +73,10 @@ public final class InterruptedJobRecovery {
         boolean restart(String service);
         boolean start(String service);
         boolean running(String service);
+        /** After its start: is it running, given the time it needs? */
+        default boolean cameUp(String service) { return running(service); }
+        /** Its program is at work and the service does not say yet that it runs: a second start would only disturb it. */
+        default boolean starting(String service) { return false; }
         /**
          * After the restart: did the service find its data again? null if there is no test, otherwise the reason
          * why not ("" = yes).
@@ -296,8 +300,8 @@ public final class InterruptedJobRecovery {
                     services.put(o);
                     continue;
                 }
-                boolean done = a == Action.RESTART ? m.restart(s) : m.start(s);
-                String pidAfter = m.running(s) ? m.pid(s) : "";
+                boolean done = a == Action.RESTART ? m.restart(s) : !m.starting(s) && m.start(s);
+                String pidAfter = m.cameUp(s) ? m.pid(s) : "";
                 o.put("pidBefore", pidBefore).put("pidAfter", pidAfter);
                 if (!done || pidAfter.isEmpty()) {
                     o.put("ok", false).put("why", problem(problems, problemsLog, "server.recovery.complete.notRunning", Map.of("s", s)));

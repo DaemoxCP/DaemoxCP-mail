@@ -93,6 +93,7 @@ public class InterruptedJobRecoveryTest {
             if (cannotStart.contains(s)) { running.put(s, false); return false; }
             if (!samePid.contains(s)) pid.put(s, ++pids);
             started.put(s, now);
+            if (slow.contains(s)) running.put(s, false);
             return true;
         }
         @Override public boolean start(String s) {
@@ -104,6 +105,13 @@ public class InterruptedJobRecoveryTest {
             return true;
         }
         @Override public boolean running(String s) { return running.getOrDefault(s, false); }
+        /** Up only once it is given its time: MySQL updating its data at its first start with a new version. */
+        java.util.Set<String> slow = new java.util.TreeSet<>(), starting = new java.util.TreeSet<>();
+        @Override public boolean cameUp(String s) {
+            if (slow.remove(s)) running.put(s, true);
+            return running(s);
+        }
+        @Override public boolean starting(String s) { return starting.contains(s); }
         @Override public String dataCheck(String s) { return null; }
         @Override public List<String> checksumFailures(Collection<String> pkgs) {
             List<String> out = new ArrayList<>();
@@ -246,6 +254,20 @@ public class InterruptedJobRecoveryTest {
         r = InterruptedJobRecovery.complete(f, trace("guid-6", before(), servicesBefore()));
         check("a service on at the start and off now is started again", f.startedAgain.equals(List.of("postfix")) && r.optBoolean("ok"));
         check("unbound, off at the start, stays off", !f.startedAgain.contains("unbound") && !f.restarted.contains("unbound"));
+
+        clean();
+        f = upgradedNginx();
+        f.slow.add("nginx");
+        r = InterruptedJobRecovery.complete(f, trace("guid-12", before(), servicesBefore()));
+        check("a service that takes its time to start is waited for, not said stopped", r.optBoolean("ok") && f.restarted.contains("nginx"));
+
+        clean();
+        f = upgradedNginx();
+        f.running.put("postfix", false);
+        f.starting.add("postfix");
+        r = InterruptedJobRecovery.complete(f, trace("guid-13", before(), servicesBefore()));
+        check("a service whose program is at work already is not started a second time, and it is said",
+                f.startedAgain.isEmpty() && !r.optBoolean("ok") && r.getJSONArray("problems").toString().contains("postfix is not running"));
 
         clean();
         f = upgradedNginx();
