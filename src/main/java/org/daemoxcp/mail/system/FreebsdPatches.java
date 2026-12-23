@@ -186,6 +186,8 @@ public final class FreebsdPatches {
                 String why = OsPatchSteps.fetchOnly(j);
                 if (why != null) throw org.daemoxcp.mail.util.ShownException.translated(why);
             }
+            // Which releases there are: a page that does not answer leaves the list of before, and is no reason to fail
+            j.write("    " + FreebsdSupport.refreshSaid());
             j.write("");
             j.outcome = I18n.tr("server.search.done");
             j.write(j.outcome);

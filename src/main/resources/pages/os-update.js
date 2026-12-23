@@ -57,7 +57,7 @@
             const jp = osJump();
             if (jp.inProgress && jp.target) return jp.target;
             const v = (uc.targets && uc.targets.versions) || [];
-            return v.length ? v[v.length - 1].version : '';
+            return v.length ? v[0].version : '';
         }
 
         // Which step we are at, from the state the server keeps on disk and from what freebsd-update has
@@ -78,7 +78,7 @@
 
         function ucRelease() {
             const v = (uc.targets && uc.targets.versions) || [], jp = uc.jump || {};
-            osOver = jp.phase === 'finished' && v.length && v[v.length - 1].version !== jp.target ? jp.target : '';
+            osOver = jp.phase === 'finished' && v.length && v[0].version !== jp.target ? jp.target : '';
             ucOpen('os');
             osShow('release');
             osReleaseRender();

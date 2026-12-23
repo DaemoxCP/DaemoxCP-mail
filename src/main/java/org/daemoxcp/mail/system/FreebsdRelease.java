@@ -44,9 +44,8 @@ public final class FreebsdRelease {
      * Which versions it makes sense to go to, starting from the installed one.
      *
      * A free text field let one write 16.0 (major jump, all packages to be
-     * rebuilt), 15.9 (does not exist), or 14.4 (backwards). The panel knows which releases are
-     * supported and knows where it starts from: it can offer only the sensible choices instead of
-     * accepting anything and then complaining about it.
+     * rebuilt), 15.9 (does not exist), or 14.4 (backwards). The choices are the releases on
+     * FreeBSD's own list (FreebsdSupport), the newest first.
      */
     public static JSONObject targetVersions() {
         try {
@@ -56,22 +55,16 @@ public final class FreebsdRelease {
             if (!m.find())
                 return new JSONObject().put("success", false)
                         .put("error", I18n.tr("server.um.targetVersions.1", java.util.Map.of("series", String.valueOf(series))));
-            int majorExpected = Integer.parseInt(m.group(1)), minorExpected = Integer.parseInt(m.group(2));
+            int majorExpected = Integer.parseInt(m.group(1));
             JSONArray outside = new JSONArray();
-            for (String[] e : UpdateManager.END_OF_SUPPORT) {
-                Matcher m2 = Pattern.compile("^([0-9]+)\\.([0-9]+)$").matcher(e[0]);
-                if (!m2.find()) continue;
-                int ma = Integer.parseInt(m2.group(1)), mi = Integer.parseInt(m2.group(2));
-                if (ma != majorExpected) continue;          // major jumps do not go through here
-                if (mi <= minorExpected) continue;          // if same or backward: it is not an update
-                outside.put(new JSONObject().put("version", e[0])
-                        .put("endOfSupport", e[1]).put("note", I18n.tr(e[2])));
-            }
+            for (FreebsdSupport.Release e : FreebsdSupport.targets(series))
+                outside.put(new JSONObject().put("version", e.series()).put("endOfSupport", e.endShown())
+                        .put("note", I18n.tr("server.freebsdSupport.released", java.util.Map.of("date", e.releasedShown()))));
             return new JSONObject().put("success", true).put("current", series)
                     .put("versions", outside)
-                    .put("source", I18n.tr(UpdateManager.SUPPORT_SOURCE))
+                    .put("source", FreebsdSupport.sourceShown())
                     .put("note", outside.length() == 0
-                        ? I18n.tr("server.um.targetVersions.2", java.util.Map.of("series", String.valueOf(series)))
+                        ? I18n.tr("server.um.targetVersions.2", java.util.Map.of("series", String.valueOf(series), "source", FreebsdSupport.SOURCE, "date", FreebsdSupport.readOn()))
                         : I18n.tr("server.um.targetVersions.3", java.util.Map.of("majorNow", String.valueOf(majorExpected), "p", String.valueOf((majorExpected + 1)))));
         } catch (Exception e) {
             return new JSONObject().put("success", false).put("error", ErrorText.forPage("targetVersions", e));
@@ -147,12 +140,13 @@ public final class FreebsdRelease {
 
             // End of support of the target version: moving to something that expires soon
             // solves nothing.
-            String eolNew = "", noteNew = "";
-            for (String[] e : UpdateManager.END_OF_SUPPORT) if (e[0].equals(targetVersion)) { eolNew = e[1]; noteNew = I18n.tr(e[2]); }
+            FreebsdSupport.Release to = FreebsdSupport.of(targetVersion);
+            String eolNew = to == null ? "" : to.endShown();
+            String noteNew = to == null ? "" : I18n.tr("server.freebsdSupport.released", java.util.Map.of("date", to.releasedShown()));
             r.put("targetEndOfSupport", eolNew);
             UpdateManager.addCheck(checks, "eol", I18n.tr("server.um.systemUpgradePreflight.12"), eolNew.isEmpty() ? "wait" : "ok",
                     eolNew.isEmpty()
-                    ? I18n.tr("server.um.systemUpgradePreflight.13", java.util.Map.of("target", String.valueOf(targetVersion)))
+                    ? I18n.tr("server.um.systemUpgradePreflight.13", java.util.Map.of("target", String.valueOf(targetVersion), "source", FreebsdSupport.SOURCE, "date", FreebsdSupport.readOn()))
                     : I18n.tr("server.um.x.supportedUntil", java.util.Map.of("target", String.valueOf(target), "eol", String.valueOf(eolNew), "note", String.valueOf(noteNew), "series", String.valueOf(os.optString("series")), "end", String.valueOf(os.optString("endOfSupport")))));
 
             // Custom kernel: the Handbook warns that it is not updated.

@@ -186,7 +186,7 @@
             // A new release: one more row with its button, only when there is one and nothing else is in progress.
             const tv = (uc.targets && uc.targets.success && uc.targets.versions) || [];
             if (uc.os && os.success && !moving && !os.restartNeeded && tv.length) {
-                const v = tv[tv.length - 1];
+                const v = tv[0];
                 const line = ucEl('div', 'd-flex flex-wrap align-items-center gap-2 mt-2 small');
                 line.append(ucEl('span', '', t('osu.newRelease', { version: v.version, date: v.endOfSupport })),
                     ucButton('btn-outline-primary', 'fa-forward', t('osu.moveTo', { version: v.version }), 'ucRelease()'));

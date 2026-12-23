@@ -928,22 +928,6 @@ public final class UpdateManager {
         };
     }
 
-    /**
-     * End of support of the FreeBSD releases, from the official security page.
-     *
-     * A dated snapshot like DEFAULTS, for the same reason: the panel does not go on the internet.
-     * Source: https://www.FreeBSD.org/security/ - read on 2026-08-31.
-     * To be reread when a new release comes out: a wrong end-of-support date is worse
-     * than no date, because it reassures instead of prompting a check.
-     */
-    static final String[][] END_OF_SUPPORT = {
-        {"15.1", "31/03/2027", "server.um.mysqlClientDiagnostics.7"},
-        {"15.0", "30/09/2026", "server.um.mysqlClientDiagnostics.8"},
-        {"14.4", "31/12/2026", "server.um.mysqlClientDiagnostics.9"},
-    };
-    static final String SUPPORT_SOURCE =
-        "server.um.mysqlClientDiagnostics.10";
-
     /** For how many days a file has not been touched. -1 if it does not exist or cannot be read. */
     static long daysSince(String path) {
         try {
