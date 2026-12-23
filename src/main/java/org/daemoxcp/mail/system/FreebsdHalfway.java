@@ -115,11 +115,12 @@ public final class FreebsdHalfway {
     /**
      * The search, whole or not believed: a grep that was stopped (no memory left, for example) leaves files not searched,
      * and "nobody uses it" would then be a guess. find may miss what goes away while it looks (its code 1), and nothing
-     * else; a group of files grep could not read whole is read again one by one, and only what is gone is passed over. A variable only for the tests.
+     * else; on a full disk it says nothing at all (measured, 23/12/2026), so the list must end with its last line; a group of files grep could not read whole is read again one by one, and only what is gone is passed over. A variable only for the tests.
      */
     static String search = "list=$1; files=$2; shift 2; "
             + "find -H \"$@\" -type f \\( -perm +111 -o -name '*.so*' \\) -print0 > \"$files\" 2>/dev/null; "
-            + "[ $? -le 1 ] || exit 3; "
+            + "[ $? -le 1 ] || exit 3; printf '/dev/null\\0' >> \"$files\" 2>/dev/null; "
+            + "[ \"$(tail -c 10 \"$files\" | tr -d '\\0')\" = /dev/null ] || exit 4; "
             + "xargs -0 sh -c 'grep -lsF -f \"$0\" -- \"$@\"; [ $? -le 1 ] && exit 0; "
             + "for f do [ -e \"$f\" ] || continue; grep -lsF -f \"$0\" -- \"$f\"; [ $? -le 1 ] || [ ! -e \"$f\" ] || exit 255; done; exit 0' "
             + "\"$list\" < \"$files\" 2>/dev/null";

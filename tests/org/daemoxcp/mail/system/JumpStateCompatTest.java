@@ -110,17 +110,27 @@ public class JumpStateCompatTest {
         check("  and the phases that wait for a person stay", !VersionJump.wentBack(state.apply("error", 0), () -> "before", () -> false)
                 && !VersionJump.wentBack(state.apply("finished", 0), () -> "before", () -> false));
 
-        // Finished at the terminal: the state left behind is not a jump half way.
+        // The state says half way, the system otherwise: from every phase, or the panel's own updates would wait for ever.
         java.util.function.BiFunction<String, Boolean, java.util.function.Supplier<JSONObject>> runs = (userland, restart) ->
-                () -> new JSONObject().put("userland", userland).put("restartNeeded", restart);
+                () -> new JSONObject().put("userland", userland).put("kernel", userland).put("restartNeeded", restart);
         java.util.function.Predicate<String> nothing = t -> false;
-        check("finished at the terminal: on that release, no restart needed, nothing left: finished",
-                VersionJump.finishedOutside(state.apply("awaiting-restart", 0), nothing, runs.apply("15.2-RELEASE-p1", false)));
-        check("  not on the old release, nor before the restart, nor while freebsd-update has something of it left",
-                !VersionJump.finishedOutside(state.apply("awaiting-restart", 0), nothing, runs.apply("15.1-RELEASE-p8", false))
-                        && !VersionJump.finishedOutside(state.apply("awaiting-restart", 0), nothing, runs.apply("15.2-RELEASE", true))
-                        && !VersionJump.finishedOutside(state.apply("installing", 0), begun, runs.apply("15.2-RELEASE", false))
-                        && !VersionJump.finishedOutside(state.apply("installing", 0), nothing, JSONObject::new));
+        boolean closed = true, stopped = true;
+        for (String phase : new String[]{"installing", "awaiting-restart", "too-many-rounds", "error"}) {
+            closed &= VersionJump.outside(state.apply(phase, 0), nothing, runs.apply("15.2-RELEASE-p1", false)).equals("finished");
+            stopped &= VersionJump.outside(state.apply(phase, 0), nothing, runs.apply("15.1-RELEASE-p8", false)).equals("not-begun");
+        }
+        check("finished at the terminal, from every phase: on that release, no restart needed, nothing left", closed);
+        check("  on a newer one too", VersionJump.outside(state.apply("installing", 0), nothing, runs.apply("15.3-RELEASE", false)).equals("finished"));
+        check("  and an old state that does not say which release", VersionJump.outside(new JSONObject().put("phase", "too-many-rounds"), nothing, runs.apply("15.2-RELEASE", false)).equals("finished"));
+        check("still whole on the old release, and freebsd-update holds something else: not begun", stopped);
+        check("  not before the restart, nor while freebsd-update has something of it left, nor when the system cannot be read",
+                VersionJump.outside(state.apply("awaiting-restart", 0), nothing, runs.apply("15.2-RELEASE", true)).isEmpty()
+                        && VersionJump.outside(state.apply("installing", 0), begun, runs.apply("15.2-RELEASE", false)).isEmpty()
+                        && VersionJump.outside(state.apply("installing", 0), nothing, JSONObject::new).isEmpty());
+        check("  nor with a new kernel under the old programs: that is half way", VersionJump.outside(state.apply("installing", 0), nothing,
+                () -> new JSONObject().put("userland", "15.1-RELEASE-p8").put("kernel", "15.2-RELEASE").put("restartNeeded", false)).isEmpty());
+        check("  and nobody asks the system for a jump that is finished, or only prepared", VersionJump.outside(state.apply("finished", 0), nothing, () -> { throw new IllegalStateException(); }).isEmpty()
+                && VersionJump.outside(state.apply("prepared", 0), nothing, () -> { throw new IllegalStateException(); }).isEmpty());
 
         // Is there an upgrade to that release to finish? Only one freebsd-update began.
         java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("jump-begun"), wasDir = OsPatchSteps.workDir;
@@ -131,6 +141,9 @@ public class JumpStateCompatTest {
             check("patches downloaded, no release begun: nothing to finish", !VersionJump.begun("15.2"));
             java.nio.file.Files.createFile(pending.resolve("kernelfirst"));
             check("stopped before its kernel was whole: to finish, if it is that release", VersionJump.begun("15.2") && VersionJump.begun("15.2-RELEASE") && !VersionJump.begun("15.3") && !VersionJump.begun(""));
+            check("  the kernel stopped halfway is finished before any restart, whatever the phase", VersionJump.kernelHalfway(state.apply("installing", 0))
+                    && VersionJump.kernelHalfway(state.apply("error", 0)) && !VersionJump.kernelHalfway(state.apply("awaiting-restart", 0))
+                    && !VersionJump.kernelHalfway(state.apply("prepared", 0)) && !VersionJump.kernelHalfway(new JSONObject()));
             java.nio.file.Files.createFile(pending.resolve("kerneldone"));
             check("its kernel installed: to finish", VersionJump.begun("15.2") && VersionJump.begun(""));
         } finally {

@@ -64,7 +64,7 @@ function replies(o, st) {
                 restartNeeded: false, endOfSupport: '2027-03-31', supportNotes: '', supportSource: 'freebsd.org', series: '15.1',
                 updatableWithFreebsdUpdate: true, readyExist: !o.noPatches, readyTarget: '15.1-RELEASE-p6', readyKernel: true },
         os_upgrade_targets: { success: true, current: '15.1', versions: o.targets ? [{ version: '15.2', endOfSupport: '30/06/2027', note: '' }] : [] },
-        jump_state: { success: true, inProgress: !!st.phase, phase: st.phase || '', target: st.phase ? '15.2' : '', upgradeFetched: !!st.fetched,
+        jump_state: { success: true, inProgress: !!st.phase, phase: st.phase || '', target: st.phase ? (st.target || '15.2') : '', upgradeFetched: !!st.fetched,
             steps: [], restartNeeded: false, bootEnvironment: 'before-upgrade-15.2' },
         os_upgrade_preflight: o.blocked
             ? { success: true, blocked: true, checks: [{ label: 'Restart pending', level: 'block', detail: 'Restart the server first.' },
@@ -195,7 +195,7 @@ async function open(ctx, name, lang, o = {}) {
             if (body.action === 'package_turn') st.turnCalls = (st.turnCalls || 0) + 1;
             const r = replies(o, st)[body.action] || { success: false, error: 'mock' };
             if (body.action === 'os_patch_install') st.patched = true;
-            if (body.action === 'os_upgrade_prepare') st.phase = 'prepared';
+            if (body.action === 'os_upgrade_prepare') { st.phase = 'prepared'; st.target = ''; }
             if (body.action === 'jump_continue') st.phase = 'finished';
             if (body.action === 'jump_cancel') st.phase = '';
             if (body.action === 'roundcube_update') st.rcDone = true;
@@ -372,6 +372,26 @@ const allErrors = [], allDialogs = [];
     check('the final check runs by itself, once', mv.calls.filter(c => c.action === 'os_upgrade_verify').length === 1);
     check('  and no button left to press', (await actions()).filter(x => !/Delete/.test(x)).length === 0);
     await mv.page.close();
+
+    console.log('\n== 4b2. The next release, after a move that is finished ==');
+    const nx = await open(ctx, 'updates', 'en', { targets: true, noPatches: true, reboot: 'none' });
+    allErrors.push(nx.errors); allDialogs.push(nx.dialogs);
+    nx.st.phase = 'finished'; nx.st.target = '15.1';
+    await nx.page.reload();
+    await centerReady(nx.page);
+    await nx.page.click('#uc-os button[data-on-click="ucRelease()"]');
+    const nxSteps = () => nx.page.$$eval('#os-steps > li', lis => lis.map(li => li.querySelector('.fw-semibold').innerText.replace(/\s+/g, ' ')));
+    check('the move to 15.1 is finished, 15.2 is asked for: its first step, with its button', /\(now\)/.test((await nxSteps())[0])
+        && /15\.2/.test(await nx.page.innerText('#os-release')) && await nx.page.$('#os-release button[data-on-click="osRelPrepare()"]') !== null);
+    await nx.page.click('#os-release button[data-on-click="osRelPrepare()"]');
+    await nx.page.waitForSelector('#panelAskModal.show');
+    await nx.page.click('#panelAskGo');
+    await nx.page.waitForFunction(() => document.querySelector('#os-steps pre'), null, { timeout: 10000 });
+    check('  prepared: its second step, for 15.2', /\(now\)/.test((await nxSteps())[1]) && /-r 15\.2-RELEASE/.test(await nx.page.innerText('#os-cmd')));
+    nx.st.phase = 'finished'; nx.st.target = '15.2';
+    await nx.page.evaluate(async () => { await ucLoad(true); osReleaseRender(); });
+    check('  and when it is finished, its last step', /\(now\)/.test((await nxSteps())[3]));
+    await nx.page.close();
 
     console.log('\n== 4c. The checks stop the preparation ==');
     const bl = await open(ctx, 'updates', 'en', { targets: true, noPatches: true, blocked: true, reboot: 'none' });

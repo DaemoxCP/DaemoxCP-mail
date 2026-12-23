@@ -33,10 +33,24 @@ public final class ServerReboot {
         long now = System.currentTimeMillis();
         for (UpdateManager.Job j : UpdateManager.JOBS.values()) {
             String v = j.visibleStatus();
-            if (("running".equals(v) || "pending".equals(v)) && now - j.startedAt < 6 * 3_600_000L)
+            if (("running".equals(v) || "pending".equals(v)) && now - j.startedAt < STUCK_MS)
                 return j.type + " (" + j.id + ")";
         }
         return null;
+    }
+
+    static final long STUCK_MS = 6 * 3_600_000L;
+
+    /**
+     * Started less than six hours ago? What is left of an older one has not been put in order in all that time: it must not
+     * prevent the restart for ever. A restart scheduled then is waited for: what is left goes on after it.
+     */
+    static boolean recent(JSONObject job, long now) {
+        try {
+            return now - java.time.Instant.parse(job.optString("startedUtc")).toEpochMilli() < STUCK_MS;
+        } catch (java.time.format.DateTimeParseException e) {
+            return false;
+        }
     }
 
     /**
@@ -45,7 +59,7 @@ public final class ServerReboot {
      */
     static String interrupted() {
         for (JSONObject job : java.util.List.of(PackageQueue.runningRecord(), JobResume.left()))
-            if (!job.isEmpty()) return job.optString("description") + " (" + job.optString("id") + ")";
+            if (recent(job, System.currentTimeMillis())) return job.optString("description") + " (" + job.optString("id") + ")";
         return VersionJump.goesOnByItself() ? I18n.tr("server.um.jump.turn") : null;
     }
 

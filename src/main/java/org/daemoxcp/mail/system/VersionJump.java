@@ -133,7 +133,7 @@ public final class VersionJump {
                 .put("installedKernel", os.optString("installedKernel"))
                 .put("runningKernel", os.optString("uname"))
                 .put("userland", os.optString("userland"))
-                .put("restartNeeded", os.optBoolean("restartNeeded"))
+                .put("restartNeeded", restartFirst(st, os))
                 .put("bootEnvironment", st.optString("bootEnvironment", ""))
                 // SSH step done: freebsd-update has downloaded the chosen release and awaits installation.
                 .put("upgradeFetched", !st.optString("target", "").isEmpty() && os.optBoolean("readyExist")
@@ -186,8 +186,36 @@ public final class VersionJump {
      * rule, 23/12/2026).
      */
     static boolean goesOnByItself() {
-        return goesOnByItself(readJumpState(), JobResume.bootEnvironment, VersionJump::begun,
-                () -> SystemChecks.operatingSystem().optBoolean("restartNeeded"));
+        JSONObject st = readJumpState();
+        return goesOnByItself(st, JobResume.bootEnvironment, VersionJump::begun, () -> restartFirst(st, version()));
+    }
+
+    /**
+     * Must the server restart before anything else is installed? Yes when the installed kernel is not the running one, except
+     * when that kernel was stopped while it was being installed: freebsd-update compares every file again and finishes it,
+     * and a restart now would start a kernel with only part of its modules.
+     */
+    private static boolean restartFirst(JSONObject st, JSONObject version) {
+        return version.optBoolean("restartNeeded") && !kernelHalfway(st);
+    }
+
+    /** The jump had begun ("half way", and not waiting for its restart) and freebsd-update has not finished the new kernel. */
+    static boolean kernelHalfway(JSONObject st) {
+        String phase = st.optString("phase", "");
+        return JUMP_HALF_WAY.contains(phase) && !"awaiting-restart".equals(phase) && releaseBegun()
+                && !java.nio.file.Files.exists(FreebsdHalfway.pending().resolve("kerneldone"));
+    }
+
+    /** Is what freebsd-update has downloaded a new release, not patches? */
+    private static boolean releaseBegun() {
+        return java.nio.file.Files.exists(FreebsdHalfway.pending().resolve("kernelfirst"));
+    }
+
+    /** The three versions, light: this is asked at every round of the watch while a jump waits. */
+    private static JSONObject version() {
+        String kernel = UpdateManager.sh("freebsd-version -k 2>/dev/null", 15).trim(), running = UpdateManager.sh("uname -r 2>/dev/null", 15).trim();
+        return new JSONObject().put("userland", UpdateManager.sh("freebsd-version -u 2>/dev/null", 15).trim()).put("kernel", kernel)
+                .put("restartNeeded", kernel.isEmpty() || running.isEmpty() || !kernel.equals(running));
     }
 
     /**
@@ -210,7 +238,7 @@ public final class VersionJump {
     static boolean begun(String target) {
         if (OsPatchSteps.halfway() != FreebsdHalfway.Left.NOTHING) return true;
         String ready = readyRelease();
-        return java.nio.file.Files.exists(FreebsdHalfway.pending().resolve("kernelfirst")) && !ready.isEmpty() && ready.equals(release(target));
+        return releaseBegun() && !ready.isEmpty() && ready.equals(release(target));
     }
 
     /** The release freebsd-update has downloaded ("15.2"), "" if it does not say. */
@@ -223,31 +251,44 @@ public final class VersionJump {
     }
 
     /**
-     * The state says "half way" and the system says otherwise. Someone went back to another boot environment, where the
-     * jump has not begun, and the state is the copy that environment was made with: a jump only prepared. Or someone
-     * finished it at the terminal: finished. Left as it was it would stop the panel's own updates, and "Continue" would
-     * install whatever has been downloaded since.
+     * The state says "half way" and the system says otherwise: someone went back to another boot environment, where the jump
+     * has not begun and the state is the copy that environment was made with; or finished the jump at the terminal; or has
+     * freebsd-update hold something else by now. Left as it was, the state would stop the panel's own updates for ever, and
+     * "Continue" would install whatever has been downloaded since.
      */
     private static void settle() {
-        JSONObject st = readJumpState();
-        if (finishedOutside(st, VersionJump::begun, () -> SystemChecks.operatingSystem())) {
-            finishedElsewhere();
-            return;
+        JSONObject st = readJumpState(), before = new JSONObject(st.toString());
+        String now = outside(st, VersionJump::begun, VersionJump::version);
+        if (now.isEmpty() && wentBack(st, JobResume.bootEnvironment, () -> OsPatchSteps.halfway() != FreebsdHalfway.Left.NOTHING)) now = "not-begun";
+        if (now.isEmpty()) return;
+        if (now.equals("finished")) st.put("phase", "finished");
+        else {
+            // As "Prepare the jump" left it, if it was made from the page: its way back is still there.
+            if (st.optString("bootEnvironment").isEmpty()) st.remove("phase"); else st.put("phase", "prepared");
         }
-        if (!wentBack(st, JobResume.bootEnvironment, () -> OsPatchSteps.halfway() != FreebsdHalfway.Left.NOTHING)) return;
-        UpdateManager.LOGGER.info("[VersionJump] the jump was changing the boot environment " + st.optString("runsIn")
-                + ", the server now runs another one, where it has not begun: it does not go on");
-        // As "Prepare the jump" left it, if it was made from the page: its way back is still there.
-        if (st.optString("bootEnvironment").isEmpty()) st.remove("phase"); else st.put("phase", "prepared");
+        // The system was asked for some seconds: if someone has pressed "Continue" meanwhile, that state is the true one.
+        if (!readJumpState().similar(before)) return;
+        UpdateManager.LOGGER.info("[VersionJump] the state said \"" + before.optString("phase") + "\" (" + before.optString("target") + ", boot environment "
+                + before.optString("runsIn", "not said") + "), the system says: " + now);
         writeJumpState(st);
     }
 
-    /** Finished without the panel: the system is on that release, no restart is needed and freebsd-update has nothing of it left. */
-    static boolean finishedOutside(JSONObject st, java.util.function.Predicate<String> begun, java.util.function.Supplier<JSONObject> version) {
+    /**
+     * What the system says of a jump whose state says "half way": "finished" (the server is on that release or a newer one),
+     * "not-begun" (still on the old one, kernel included, and freebsd-update has nothing of the new one), or "": it is half
+     * way, or it cannot be said.
+     */
+    static String outside(JSONObject st, java.util.function.Predicate<String> begun, java.util.function.Supplier<JSONObject> version) {
         String target = release(st.optString("target"));
-        if (!GOES_ON.contains(st.optString("phase", "")) || target.isEmpty()) return false;
+        if (!JUMP_HALF_WAY.contains(st.optString("phase", "")) || begun.test(target)) return "";
         JSONObject now = version.get();
-        return release(now.optString("userland")).equals(target) && !now.optBoolean("restartNeeded", true) && !begun.test(target);
+        String userland = release(now.optString("userland"));
+        if (now.optBoolean("restartNeeded", true) || userland.isEmpty() || !userland.equals(release(now.optString("kernel")))) return "";
+        return switch (FreebsdRelease.updateDirection(userland, target)) {
+            case "same", "backward" -> "finished";
+            case "minor", "major" -> "not-begun";
+            default -> target.isEmpty() ? "finished" : "";      // an old state that does not say which release: nothing is half way
+        };
     }
 
     /** The decision: the system is asked only when the state says a jump goes on by itself. */
@@ -309,17 +350,22 @@ public final class VersionJump {
             boolean rebuildRequested = false;
             JSONObject st = readJumpState();
             JSONArray steps = st.optJSONArray("steps") == null ? new JSONArray() : st.getJSONArray("steps");
-            if (!target.isEmpty()) st.put("target", target);
+            // What freebsd-update holds says which release it is; the page's choice only before that.
+            String ready = releaseBegun() ? readyRelease() : "";
+            if (!ready.isEmpty()) st.put("target", ready);
+            else if (!target.isEmpty()) st.put("target", target);
 
             job.write(I18n.tr("server.um.runJumpContinuation.1"));
             JSONObject before = SystemChecks.operatingSystem();
             job.write(I18n.tr("server.um.x.kernelLine", java.util.Map.of("k", String.valueOf(before.optString("installedKernel")), "u", String.valueOf(before.optString("uname")), "l", String.valueOf(before.optString("userland")))));
             job.write("");
 
-            if (before.optBoolean("restartNeeded")) {
+            if (restartFirst(st, before)) {
                 job.write(I18n.tr("server.um.runJumpContinuation.2"));
                 job.write(I18n.tr("server.um.runJumpContinuation.3"));
-                st.put("phase", "awaiting-restart").put("steps", steps);
+                // After it the jump goes on by itself, as the words above say.
+                st.put("phase", "awaiting-restart").put("steps", steps).put("byItself", 0).put("language", I18n.current())
+                        .put("runsIn", JobResume.bootEnvironment.get());
                 writeJumpState(st);
                 job.status = "error";
                 job.errorMessage = I18n.tr("server.um.runJumpContinuation.4");

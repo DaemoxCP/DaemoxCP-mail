@@ -30,7 +30,7 @@ public class JobResumeTest {
     static JSONObject trace(String id, JSONObject resume) throws Exception {
         Process p = new ProcessBuilder("true").start();
         p.waitFor();
-        JSONObject t = new JSONObject().put("id", id).put("description", "update everything").put("startedUtc", "2026-12-23T00:00:00Z")
+        JSONObject t = new JSONObject().put("id", id).put("description", "update everything").put("startedUtc", java.time.Instant.now().toString())
                 .put("startedEpoch", 1_000_000).put("pid", p.pid()).put("inventory", new JSONObject().put("nginx", "1.28"))
                 .put("services", new JSONObject().put("nginx", true));
         return resume == null ? t : t.put("resume", resume);
@@ -112,6 +112,8 @@ public class JobResumeTest {
         check("  with nothing left, no restart of the server waits for it", JobResume.left().isEmpty() && ServerReboot.runningWork() == null);
         PackageQueue.writeJson(PackageQueue.running(), trace("all-1", kept));
         check("  and one waits for a job just interrupted, before the panel has looked at it", String.valueOf(ServerReboot.runningWork()).contains("(all-1)"));
+        PackageQueue.writeJson(PackageQueue.running(), trace("all-1", kept).put("startedUtc", java.time.Instant.now().minusSeconds(7 * 3600).toString()));
+        check("    not for ever: after six hours the restart is often the cure", ServerReboot.runningWork() == null);
         PackageQueue.deleteRunning();
         JSONObject left = asked.get(0);
         left.put("services", new JSONObject());

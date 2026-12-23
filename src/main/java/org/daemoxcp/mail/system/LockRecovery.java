@@ -91,7 +91,8 @@ public final class LockRecovery {
         // Then, with the packages locked and pkg stopped, the interrupted job is completed: services put back in
         // service and checked (InterruptedJobRecovery). Only here, in the panel in service: not in the console menu.
         String completed = InterruptedJobRecovery.completeIfInterrupted(new RecoveryMachine());
-        return relock + completed + (PackageRecovery.installing().isEmpty() ? goOn() : "");
+        // Asked again: completing may take minutes, and a restart scheduled meanwhile would cut what goes on.
+        return relock + completed + (PackageRecovery.installing().isEmpty() && !RestartLock.ahead() ? goOn() : "");
     }
 
     /**
