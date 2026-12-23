@@ -8008,6 +8008,7 @@
   "server.installCheck.certificate": "The panel's certificate",
   "server.installCheck.certificate.ok": "It covers {name} and its key is the right one.",
   "server.installCheck.certificate.fix": "On Cloudflare, SSL/TLS, Origin Server, Create Certificate for {name}; then terminal menu, option 2.",
+  "server.installCheck.certificate.nameFirst": "First the panel's name, then a certificate for that name: terminal menu, option 2.",
   "server.installCheck.certificateNone.text": "None given: at its start the panel makes one by itself. The browser warns, and Cloudflare in Full (strict) mode refuses it (error 526).",
   "server.installCheck.certificateNone.fix": "On Cloudflare, SSL/TLS, Origin Server, Create Certificate for {name}; then terminal menu, option 2.",
   "server.installCheck.certificateOwn.text": "It is the one the panel made by itself: the browser warns, and Cloudflare in Full (strict) mode refuses it (error 526).",

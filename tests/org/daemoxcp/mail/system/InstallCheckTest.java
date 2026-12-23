@@ -174,6 +174,10 @@ public class InstallCheckTest {
             }
             List<InstallCheck.Item> noName = with(f -> { f.host = "127.0.0.1"; f.throughCloudflare = null; f.outside = null; f.onlyFromCloudflare = false; });
             check("no name yet: said once, and nothing about Cloudflare or pf " + notGood(noName), notGood(noName).equals(List.of("name WRONG")));
+            List<InstallCheck.Item> neither = with(f -> { f.host = "127.0.0.1"; f.throughCloudflare = null; f.outside = null; f.onlyFromCloudflare = false; f.certificate = false; });
+            String certificateFix = neither.stream().filter(i -> i.id().equals("certificateNone")).map(InstallCheck.Item::fix).findFirst().orElse("missing");
+            check("neither a name nor a certificate: the name first, never a certificate for 127.0.0.1 (" + certificateFix + ")",
+                    certificateFix.equals(I18n.tr("server.installCheck.certificate.nameFirst")) && !certificateFix.contains("127.0.0.1"));
 
             List<InstallCheck.Item> before = with(f -> { f.host = "0.0.0.0"; f.certificate = false; f.throughCloudflare = null; f.outside = null; f.listener = ""; f.panelListens = false;
                 f.pf = f.onlyFromCloudflare = false; f.mail = f.webmail = ""; f.webmailThroughCloudflare = null; f.webmailCertificate = false; f.installed = false;

@@ -73,7 +73,7 @@ public final class InstallCheck {
         Boolean zfs = true, proc = true, procAtBoot = true, clock = true, dns = true;
         /** In MB; below zero when not known. */
         long freeMb = -1, memoryMb = -1;
-        /** The panel's folder, when the web part's user cannot read the jar in it. */
+        /** The panel's folder, when only root can enter it. */
         String folder = "";
         String host = "";
         int port = 2096;
@@ -160,13 +160,18 @@ public final class InstallCheck {
         else out.add(ok("name", v));
     }
 
+    /** A certificate is made for a name: without one, what to do is the name first. */
+    private static Item named(Facts f, Item i) {
+        return PemTls.dnsName(f.host) ? i : new Item(i.id(), i.state(), i.title(), i.text(), I18n.tr("server.installCheck.certificate.nameFirst"));
+    }
+
     private static void certificate(Facts f, List<Item> out) {
         Map<String, String> v = Map.of("name", f.host.isEmpty() ? "-" : f.host);
-        if (!f.certificate) out.add(look("certificateNone", v));
+        if (!f.certificate) out.add(named(f, look("certificateNone", v)));
         else if (!f.certificateErrors.isEmpty())
             out.add(new Item("certificate", OutsideCheck.State.WRONG, I18n.tr("server.installCheck.certificate"),
                     String.join(" ", f.certificateErrors), I18n.tr("server.installCheck.certificate.fix", v)));
-        else out.add(f.selfSigned ? look("certificateOwn", v) : ok("certificate", v));
+        else out.add(f.selfSigned ? named(f, look("certificateOwn", v)) : ok("certificate", v));
     }
 
     /** The port on the server, then the panel as a stranger finds it, then pf. */
@@ -411,9 +416,9 @@ public final class InstallCheck {
         f.release = run(10, "/bin/freebsd-version", "-u").outputTrim();
         f.machine = run(10, "/usr/bin/uname", "-p").outputTrim();
         f.zfs = run(15, "/sbin/zfs", "list", "-H", "-o", "name", "/").success();
-        // The web part runs with a user of its own: any user must be able to read the jar (README, step 5).
+        // The web part runs with a user of its own: any user must be able to enter the folder (README, step 5).
         String jar = PanelSeparation.jarPath();
-        if (f.root && jar != null && !run(15, RunAs.line("nobody", "nobody", "/bin/test", "-r", jar)).success())
+        if (f.root && jar != null && !run(15, RunAs.line("nobody", "nobody", "/bin/test", "-x", String.valueOf(Path.of(jar).getParent()))).success())
             f.folder = String.valueOf(Path.of(jar).getParent());
         Shell.Result mounts = run(10, "/sbin/mount", "-p");
         if (mounts.success()) f.proc = mounts.output().lines().anyMatch(l -> l.matches("\\S+\\s+/proc\\s.*"));

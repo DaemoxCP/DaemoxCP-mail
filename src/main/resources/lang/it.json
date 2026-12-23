@@ -8008,6 +8008,7 @@
   "server.installCheck.certificate": "Il certificato del pannello",
   "server.installCheck.certificate.ok": "Copre {name} e la sua chiave è quella giusta.",
   "server.installCheck.certificate.fix": "Su Cloudflare, SSL/TLS, Origin Server, Create Certificate per {name}; poi menu del terminale, opzione 2.",
+  "server.installCheck.certificate.nameFirst": "Prima il nome del pannello, poi un certificato per quel nome: menu del terminale, opzione 2.",
   "server.installCheck.certificateNone.text": "Non ne hai dato uno: all'avvio il pannello se lo fa da solo. Il browser avvisa, e Cloudflare in modalità Full (strict) lo rifiuta (errore 526).",
   "server.installCheck.certificateNone.fix": "Su Cloudflare, SSL/TLS, Origin Server, Create Certificate per {name}; poi menu del terminale, opzione 2.",
   "server.installCheck.certificateOwn.text": "È quello che il pannello si è fatto da solo: il browser avvisa, e Cloudflare in modalità Full (strict) lo rifiuta (errore 526).",
