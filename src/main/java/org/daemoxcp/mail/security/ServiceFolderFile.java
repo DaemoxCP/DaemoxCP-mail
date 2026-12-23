@@ -52,6 +52,7 @@ public final class ServiceFolderFile {
             throw new IOException("not a user or group name: " + owner + ":" + group);
         if (!MODE.matcher(mode).matches()) throw new IOException("not a mode: " + mode);
         if (flags != null && !FLAGS.matcher(flags).matches()) throw new IOException("not file flags: " + flags);
+        ready(staging);
         Path tmp = Files.createTempFile(staging, "service-file-", ".tmp",
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         try {
@@ -64,6 +65,17 @@ public final class ServiceFolderFile {
         } finally {
             Files.deleteIfExists(tmp);
         }
+    }
+
+    /**
+     * The panel's folder, made if it is not there yet, 755 as on every server whatever the umask: on a new server the
+     * terminal menu puts the webmail's certificate in place before anything else has written in it (24/12/2026, seen
+     * installing from zero: "The certificate could not be written").
+     */
+    private static void ready(Path folder) throws IOException {
+        if (Files.isDirectory(folder)) return;
+        Files.createDirectories(folder);
+        Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwxr-xr-x"));
     }
 
     /** Like {@link #put(Path, byte[], String, String, String, String)} with UTF-8 text. */
