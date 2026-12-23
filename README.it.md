@@ -801,7 +801,12 @@ telefono) con queste impostazioni:
 
 - **FreeBSD e i programmi della posta**: la pagina *Aggiornamenti*. Dice cosa c'è di nuovo e fa ogni passo in
   ordine, coi suoi controlli. I pacchetti della posta sono bloccati contro un semplice `pkg upgrade`: li aggiorna il
-  pannello, uno alla volta, dopo aver controllato che la versione nuova non rompa la posta.
+  pannello, uno alla volta, dopo aver controllato che la versione nuova non rompa la posta. Nessun aggiornamento
+  resta a metà: se va via la corrente o il pannello si ferma nel mezzo, al riavvio il pannello rimette in ordine
+  pacchetti e servizi, poi prosegue da solo con i cambiamenti che hai confermato e nient'altro, una volta, e dice
+  com'è finita. Un aggiornamento di FreeBSD lasciato a metà da qualcuno viene finito per primo: finché resta così,
+  `freebsd-update` rifiuta ogni patch nuova. I passaggi grossi non vengono ripresi, perché ognuno ha la sua copia e la
+  sua strada per tornare indietro: Dovecot alla 2.4, MySQL da 8.0 a 8.4 e il cambio di ramo dei pacchetti.
 - **Il pannello stesso**: un pulsante. Quando esce una versione nuova, il pannello te lo dice. Una volta al giorno
   legge l'elenco delle release di [DaemoxCP/DaemoxCP-mail](https://github.com/DaemoxCP/DaemoxCP-mail/releases) su
   GitHub. Se una è più nuova del pannello, lo dice, col link alla pagina della release:
