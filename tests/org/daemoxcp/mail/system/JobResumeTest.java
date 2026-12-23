@@ -173,11 +173,24 @@ public class JobResumeTest {
         clean();
         Files.writeString(JobResume.file(), "{ broken");
         check("a file that cannot be read is removed", JobResume.once(starts).isEmpty() && !Files.exists(JobResume.file()));
+        clean();
+        PackageQueue.writeJson(PackageQueue.running(), trace("all-9", new JSONObject(kept.toString()).put("language", "it")));
+        String[] spoken = {""};
+        watch(m, x -> { spoken[0] = I18n.current(); return new JSONObject().put("success", false); });
+        check("what goes on speaks the language of who started it", spoken[0].equals("it") && I18n.current().equals("en"));
+        asked.clear();
+        PackageQueue.take("other-1", "another job");
+        PackageQueue.deleteRunning();      // its trace could not be written: the turn alone says it
+        check("not while another job holds the turn", JobResume.once(starts).isEmpty() && asked.isEmpty() && Files.exists(JobResume.file()));
+        PackageQueue.release("other-1");
+        check("  then it goes on", !JobResume.once(starts).isEmpty() && asked.size() == 1);
 
         clean();
+        // Each run its own number: two runs of this test at once must not see each other's.
+        String number = String.valueOf(100_000 + ProcessHandle.current().pid());
         String pattern = PackageRecovery.installers;
-        PackageRecovery.installers = "sleep 4711";
-        Process outlives = new ProcessBuilder("sleep", "4711").start();
+        PackageRecovery.installers = "sleep " + number;
+        Process outlives = new ProcessBuilder("sleep", number).start();
         for (int i = 0; i < 50 && PackageRecovery.installing().isEmpty(); i++) Thread.sleep(100);
         check("a freebsd-update that outlived the panel still installs, and is seen", !PackageRecovery.installing().isEmpty());
         outlives.destroyForcibly().waitFor();
@@ -194,6 +207,20 @@ public class JobResumeTest {
             LockRecovery.watchOnce();
             looked[i] = !Files.exists(JobResume.file());
         }
+        RestartLock.reader = now -> restarts[0];
+        RestartLock.forget();
+        PackageQueue.writeJson(PackageQueue.running(), trace("guided-2", null).put("inventory", new JSONObject()).put("services", new JSONObject()));
+        LockRecovery.watchOnce();
+        boolean untouched = !PackageQueue.runningRecord().isEmpty();
+        PackageQueue.deleteRunning();
+        int[] times = {0};
+        RestartLock.ttlMs = 0;
+        RestartLock.reader = now -> restarts[times[0]++ == 0 ? 2 : 0];
+        Files.writeString(JobResume.file(), "{ broken");
+        LockRecovery.watchOnce();
+        boolean late = Files.exists(JobResume.file()) && times[0] == 2;
+        check("with a restart of the server scheduled the interrupted job is completed after it, not before", untouched);
+        check("  and nothing goes on when it was scheduled while the interrupted job was being completed", late);
         check("nothing goes on with a restart of the server scheduled: it would be cut once more", !looked[0]);
         check("  nor when nobody can say whether one is", !looked[1]);
         check("  without one it does", looked[2]);
