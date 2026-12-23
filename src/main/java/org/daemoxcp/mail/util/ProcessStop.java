@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.util;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Level;
@@ -38,6 +39,27 @@ public final class ProcessStop {
         List<ProcessHandle> under = p.descendants().toList();
         force(p);
         under.forEach(ProcessHandle::destroyForcibly);
+    }
+
+    /**
+     * With what it started: asked to end first, by force what is still there after {@code patience}. The process first here
+     * too; what it started is remembered, because once the process is gone nobody knows any more whose it was.
+     */
+    public static void stopTree(Process p, Duration patience) {
+        List<ProcessHandle> under = p.descendants().toList();
+        ask(p);
+        under.forEach(ProcessHandle::destroy);
+        long until = System.nanoTime() + patience.toNanos();
+        while (System.nanoTime() < until && (p.isAlive() || under.stream().anyMatch(ProcessHandle::isAlive))) {
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        if (p.isAlive()) force(p);
+        under.stream().filter(ProcessHandle::isAlive).forEach(ProcessHandle::destroyForcibly);
     }
 
     private static void signal(Process p, boolean force) {

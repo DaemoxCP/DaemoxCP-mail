@@ -478,15 +478,20 @@ public final class PkgBranch {
                 } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
             });
             StringBuilder out = new StringBuilder();
+            IOException broken = null;
             try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 String l;
                 while ((l = br.readLine()) != null) {
                     if (out.length() < 262144) out.append(l).append('\n');
                     if (log != null) log.line("      " + l);
                 }
+            } catch (IOException e) {
+                // Stopped at its limit: what is read here closes. What arrived is kept, and the exit code says how it ended.
+                broken = e;
             }
             int code = p.waitFor();
             guard.interrupt();
+            if (broken != null && code == 0) throw broken;
             return new Outcome(code, out.toString());
         } catch (Exception e) {
             return new Outcome(-1, String.valueOf(e.getMessage()));

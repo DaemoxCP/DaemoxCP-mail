@@ -28,7 +28,7 @@ public class ProcessStopTest {
     }
 
     /** The handles of a process number, taken a moment before: they have the time as it is now. */
-    static final Map<String, Integer> KEPT = Map.of("UpdateManager.java", 2);
+    static final Map<String, Integer> KEPT = Map.of();
 
     static final Pattern STOPS = Pattern.compile("[.:](destroy|destroyForcibly)\\b");
 
@@ -50,6 +50,12 @@ public class ProcessStopTest {
         List<ProcessHandle> under = p.descendants().toList();
         ProcessStop.forceTree(p);
         check("with what it started (" + under.size() + "), and the shell does not go on with its next command", ended(p) && under.size() == 1 && gone(under.get(0)) && !next());
+
+        p = new ProcessBuilder("/bin/sh", "-c", "/bin/sh -c \"trap '' TERM; while :; do /bin/sleep 1; done\" & wait").start();
+        for (int i = 0; i < 100 && p.descendants().count() < 2; i++) Thread.sleep(20);
+        under = p.descendants().toList();
+        ProcessStop.stopTree(p, java.time.Duration.ofSeconds(1));
+        check("asked first, then by force what does not listen (" + under.size() + ")", ended(p) && under.size() == 2 && gone(under.get(0)) && gone(under.get(1)));
 
         Process again = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "--add-opens", "java.base/java.lang=ALL-UNNAMED",
                 "-cp", System.getProperty("java.class.path"), ProcessStopTest.class.getName(), "moved").inheritIO().start();
