@@ -109,6 +109,7 @@ public class ReinstallJobTest {
 
             System.out.println("\n== J2. The menu's terminal closes: SIGHUP to its process group ==");
             Path menuPid = base.resolve("menu-j2.pid");
+            remember();
             sh("cd " + panel + " && /usr/sbin/daemon -o " + base.resolve("menu-j2.out") + " -p " + menuPid + " " + String.join(" ", menuCommand()));
             job = waitJobStep(3);
             long menuJ2 = Long.parseLong(Files.readString(menuPid).trim());
@@ -158,6 +159,7 @@ public class ReinstallJobTest {
             job = waitJobStep(3);
             check("during J1-J3 and J5 the guardian touched nothing", !Files.exists(notice)
                     && !Files.readString(serviceOut).contains("Interrupted package job detected"));
+            if (job <= 1) throw new IllegalStateException("no reinstallation at step 3: nothing to kill");
             sh("kill -9 " + job);
             out = new String(menu.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             code = menu.waitFor();
@@ -239,14 +241,29 @@ public class ReinstallJobTest {
         try (var f = Files.list(logs)) { return f.filter(p -> p.toString().endsWith(".log")).count(); }
     }
 
-    /** Waits until the most recent reinstallation is at step n of the script; its pid, or 0. */
+    /** The logs there were before the last menu was opened: its reinstallation is not one of those. */
+    static java.util.Set<String> earlier = java.util.Set.of();
+
+    static void remember() throws Exception {
+        if (!Files.isDirectory(logs)) return;
+        try (var f = Files.list(logs)) {
+            earlier = f.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".log")).collect(java.util.stream.Collectors.toSet());
+        }
+    }
+
+    /**
+     * Waits until the reinstallation of the last menu opened is at step n of the script; its pid, or 0. The most recent
+     * log alone was the one before, already at that step, until the new menu had written its own: the test then killed a
+     * menu that had started nothing, and with no pid at all "kill -9 0" killed the test itself (23/12/2026).
+     */
     static long waitJobStep(int n) throws Exception {
         for (int i = 0; i < 240; i++) {
             Thread.sleep(500);
             if (!Files.isDirectory(logs)) continue;
             Path log;
             try (var f = Files.list(logs)) {
-                log = f.filter(p -> p.getFileName().toString().matches("reinstall-[0-9-]+\\.log")).sorted().reduce((a, b) -> b).orElse(null);
+                log = f.filter(p -> p.getFileName().toString().matches("reinstall-[0-9-]+\\.log"))
+                        .filter(p -> !earlier.contains(p.getFileName().toString())).sorted().reduce((a, b) -> b).orElse(null);
             }
             if (log == null || !Files.readString(log).contains("step " + n)) continue;
             Path pid = Path.of(log.toString().replace(".log", ".pid"));
@@ -278,6 +295,7 @@ public class ReinstallJobTest {
     }
 
     static Process startMenu(String name) throws Exception {
+        remember();
         return new ProcessBuilder(menuCommand()).directory(panel.toFile()).redirectErrorStream(true)
                 .redirectInput(ProcessBuilder.Redirect.from(new java.io.File("/dev/null"))).start();
     }

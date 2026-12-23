@@ -138,17 +138,21 @@ public class CommandTimeLimitTest {
         try {
             // A pkg of the test's own, slow: three seconds, then its last line.
             Path pkg = dir.resolve("pkg");
-            Files.writeString(pkg, "#!/bin/sh\necho begins\nsleep 3\necho installed\nexit 0\n");
+            String slow = "#!/bin/sh\necho begins\nsleep 3\necho installed\nexit 0\n";
+            Files.writeString(pkg, slow);
             Files.setPosixFilePermissions(pkg, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
             long t0 = System.currentTimeMillis();
             Shell.Result r = Shell.runShellWith(Duration.ofSeconds(1), "\"$1\" install -y x", pkg.toString());
             long ms = System.currentTimeMillis() - t0;
             check("a slow installation: waited for to its end (" + ms + " ms), its own code, not out of time",
                     ms >= 2500 && r.exitCode() == 0 && !r.timedOut() && r.output().contains("installed"));
+            // Not the milliseconds: after the stop, the last lines are waited for up to two seconds, and its sleep keeps
+            // them open. Two seconds of it, not three: those ended together with the wait, and the lines were lost at times.
+            Files.writeString(pkg, slow.replace("sleep 3", "sleep 2"));
             t0 = System.currentTimeMillis();
             r = Shell.runShellWith(Duration.ofSeconds(1), "\"$1\" upgrade -F -y -U", pkg.toString());
             ms = System.currentTimeMillis() - t0;
-            // Not the milliseconds: after the stop, the last lines are waited for up to two seconds (its sleep keeps them open).
+            Files.writeString(pkg, slow);
             check("a slow download: stopped at its limit (" + ms + " ms), before its last line", r.timedOut() && r.exitCode() == -1
                     && r.output().contains("begins") && !r.output().contains("installed"));
             t0 = System.currentTimeMillis();
