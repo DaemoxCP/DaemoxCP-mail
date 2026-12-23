@@ -3,6 +3,7 @@ package org.daemoxcp.mail.security;
 import java.nio.file.*;
 import java.util.regex.*;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.WholeFile;
 
 /**
  * A jail's settings from the panel (ban time, find time, retries, filter) and the addresses never banned, written
@@ -188,7 +189,7 @@ public final class Fail2banJailSettings {
                 updated = setOrAddKey(updated, "bantime",  String.valueOf(banTime));
 
                 String newContent = content.substring(0, sectionStart) + updated + content.substring(sectionEnd);
-                java.nio.file.Files.writeString(path, newContent, java.nio.charset.StandardCharsets.UTF_8);
+                WholeFile.write(path, newContent);
 
                 reloadFail2banQuiet();
                 return true;
@@ -216,7 +217,7 @@ public final class Fail2banJailSettings {
             appended.append("maxretry = ").append(maxRetry).append("\n");
             appended.append("findtime = ").append(findTime).append("\n");
             appended.append("bantime  = ").append(banTime).append("\n");
-            java.nio.file.Files.writeString(jailLocal, appended.toString(), java.nio.charset.StandardCharsets.UTF_8);
+            WholeFile.write(jailLocal, appended.toString());
             reloadFail2banQuiet();
             return true;
         } catch (Exception e) {
@@ -287,7 +288,7 @@ public final class Fail2banJailSettings {
                     manager.backupCopy(path));
 
                 String newContent = content.substring(0, sectionStart) + updated + content.substring(sectionEnd);
-                java.nio.file.Files.writeString(path, newContent, java.nio.charset.StandardCharsets.UTF_8);
+                WholeFile.write(path, newContent);
 
                 reloadFail2banQuiet();
                 r.success = true;
@@ -430,7 +431,7 @@ public final class Fail2banJailSettings {
             java.nio.file.Files.copy(path,
                 manager.backupCopy(path));
             String newContent = content.substring(0, sectionStart) + updated + content.substring(sectionEnd);
-            java.nio.file.Files.writeString(path, newContent, java.nio.charset.StandardCharsets.UTF_8);
+            WholeFile.write(path, newContent);
         } catch (Exception ignored) {}
     }
 
@@ -464,7 +465,7 @@ public final class Fail2banJailSettings {
             java.nio.file.Files.copy(path,
                 manager.backupCopy(path));
             String newContent = content.substring(0, sectionStart) + updated + content.substring(sectionEnd);
-            java.nio.file.Files.writeString(path, newContent, java.nio.charset.StandardCharsets.UTF_8);
+            WholeFile.write(path, newContent);
         } catch (Exception ignored) {}
     }
 

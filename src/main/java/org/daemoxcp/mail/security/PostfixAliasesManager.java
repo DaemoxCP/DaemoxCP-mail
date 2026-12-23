@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.security;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.WholeFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -249,8 +250,7 @@ public class PostfixAliasesManager {
                 r.log.append("✓ ").append(I18n.tr("server.aliases.rootAdded", java.util.Map.of("file", String.valueOf(s.aliasFile)))).append("\n");
             }
 
-            Files.writeString(src, newContent, StandardCharsets.UTF_8,
-                StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+            WholeFile.write(src, newContent);
 
             // Recompile + reload
             CommandResult pc = runCommand(POSTALIAS, s.aliasFile);

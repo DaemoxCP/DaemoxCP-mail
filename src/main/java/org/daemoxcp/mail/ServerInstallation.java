@@ -8,6 +8,7 @@ import java.sql.ResultSet;
 import org.daemoxcp.mail.gui.Welcome;
 import org.daemoxcp.mail.scripts.*;
 import org.daemoxcp.mail.system.InstallLocks;
+import org.daemoxcp.mail.util.WholeFile;
 
 /**
  * The mail server's installation from the menu and from a full reinstallation (ReinstallJob): the scripts written
@@ -350,7 +351,7 @@ public final class ServerInstallation {
                             String panelKeyPath = panelSslDir + "/privkey.pem";
                             String panelChainPath = panelSslDir + "/chain.pem";
 
-                            java.nio.file.Files.writeString(java.nio.file.Paths.get(panelCertPath), panelCert);
+                            WholeFile.write(java.nio.file.Paths.get(panelCertPath), panelCert);
                             // The key goes to a temporary file, which Java creates 600 whatever the umask, renamed over
                             // the target. Written in place and then chmod-ed, a new key was 644 (readable by every
                             // user) until the chmod, and stayed so if the chmod failed, since its exit was not read
@@ -369,7 +370,7 @@ public final class ServerInstallation {
                             roundcubeSslKey = panelKeyPath;
 
                             if (panelChain != null && !panelChain.isEmpty()) {
-                                java.nio.file.Files.writeString(java.nio.file.Paths.get(panelChainPath), panelChain);
+                                WholeFile.write(java.nio.file.Paths.get(panelChainPath), panelChain);
                                 roundcubeSslChain = panelChainPath;
                             }
 

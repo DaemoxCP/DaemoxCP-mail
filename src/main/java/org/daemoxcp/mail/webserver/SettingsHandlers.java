@@ -10,6 +10,7 @@ import org.daemoxcp.mail.security.AcmeManager;
 import org.daemoxcp.mail.security.AuthStore;
 import org.daemoxcp.mail.security.DnsRecordsGenerator;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -820,7 +821,7 @@ final class SettingsHandlers {
                 updated.add("mydomain = " + newHostname);
             }
 
-            Files.write(mainCf, updated);
+            WholeFile.write(mainCf, updated);
             return true;
         } catch (Exception e) {
             SSLMailServer.LOGGER.warning("Could not update Postfix hostname: " + e.getMessage());

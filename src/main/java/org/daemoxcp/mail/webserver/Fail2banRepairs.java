@@ -5,6 +5,7 @@ import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.Fail2banManager;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -94,10 +95,8 @@ final class Fail2banRepairs {
                     String content = java.nio.file.Files.exists(loaderConf)
                         ? java.nio.file.Files.readString(loaderConf) : "";
                     if (!content.contains("pf_load=")) {
-                        java.nio.file.Files.writeString(loaderConf,
-                            content + (content.endsWith("\n") || content.isEmpty() ? "" : "\n") + "pf_load=\"YES\"\n",
-                            java.nio.file.StandardOpenOption.CREATE,
-                            java.nio.file.StandardOpenOption.WRITE);
+                        WholeFile.write(loaderConf,
+                            content + (content.endsWith("\n") || content.isEmpty() ? "" : "\n") + "pf_load=\"YES\"\n");
                     }
                 } catch (Exception ignored) {}
             }

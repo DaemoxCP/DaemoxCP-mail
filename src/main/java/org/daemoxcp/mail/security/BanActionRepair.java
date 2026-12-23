@@ -4,6 +4,7 @@ import org.json.JSONArray;
 import org.daemoxcp.mail.i18n.I18n;
 import org.json.JSONObject;
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -114,7 +115,7 @@ public final class BanActionRepair {
                     toReviewByHand = true;
                 } else if (!before.equals(after)) {
                     copies.add(copy(pub));
-                    Files.writeString(pub, after, StandardCharsets.UTF_8);
+                    WholeFile.write(pub, after);
                     touched = true;
                     steps.put(step(PUBLIC_NAME, true,
                         I18n.tr("server.banfix.rewritten", java.util.Map.of("file", String.valueOf(PUBLIC_JAIL), "line", String.valueOf(actionLineOf(after))))));
@@ -142,7 +143,7 @@ public final class BanActionRepair {
                     }
                     case MODIFIED -> {
                         copies.add(copy(loc));
-                        Files.writeString(loc, e.content, StandardCharsets.UTF_8);
+                        WholeFile.write(loc, e.content);
                         touched = true;
                         steps.put(step("daemoxcp-mail-auth", true,
                             I18n.tr("server.banfix.lineUpdated", java.util.Map.of("file", String.valueOf(JAIL_LOCAL), "line", String.valueOf(actionLineOf(e.content))))));

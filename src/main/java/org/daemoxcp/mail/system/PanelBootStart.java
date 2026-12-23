@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONObject;
 
 /**
@@ -206,7 +207,7 @@ public final class PanelBootStart {
                         .put("error", I18n.tr("server.um.panelRcScript.3", java.util.Map.of("syntax", String.valueOf(syntaxCheck))));
             }
             if (exists) UpdateManager.ok("cp -p \"$1\" \"$2\"/\"$3\".rc.previous", 20, path, DataFolderRename.NEW, UpdateManager.RC_NAME);
-            Files.writeString(Paths.get(path), text);
+            WholeFile.write(Paths.get(path), text);
             UpdateManager.ok("chmod 755 \"$1\"", 15, path);
             UpdateManager.ok("rm -f \"$1\"", 15, tmp);
             boolean sysrc = UpdateManager.ok("sysrc \"$1\"_enable=YES", 30, UpdateManager.RC_NAME);

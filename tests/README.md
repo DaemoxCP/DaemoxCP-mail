@@ -3071,3 +3071,9 @@ holds everything: if it cannot, it says that what is deleted is lost. MenuTest s
 its buttons, on a terminal of 80 x 24.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InstallQuestionTest
+
+**WholeFileTest** — how the panel writes a service's configuration file: whole, in one move, with the owner, the group and
+the permissions it had; a link stays a link. As root on FreeBSD also with another owner, and with a disk that is really
+full (a memory disk of 4 MB): said, and the file of before is whole.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.util.WholeFileTest

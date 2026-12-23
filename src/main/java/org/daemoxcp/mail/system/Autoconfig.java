@@ -5,6 +5,7 @@ import org.daemoxcp.mail.i18n.I18n;
 import org.json.JSONObject;
 import org.daemoxcp.mail.Main;
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -406,19 +407,19 @@ public class Autoconfig {
                 fresh = fresh.substring(0, i) + broken + fresh.substring(i);
             }
 
-            Files.writeString(p, fresh);
+            WholeFile.write(p, fresh);
 
             // 3. the validation. This is where we decide whether to go ahead or go back.
             Outcome test = run("nginx", "-t");
             if (test.code != 0) {
-                Files.writeString(p, text);
+                WholeFile.write(p, text);
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.autoconf.nginxRejected", java.util.Map.of("out", String.valueOf(test.output.trim()))));
             }
 
             Outcome reloadOutcome = run("service", "nginx", "reload");
             if (reloadOutcome.code != 0) {
-                Files.writeString(p, text);
+                WholeFile.write(p, text);
                 run("service", "nginx", "reload");
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.autoconf.reloadFailed", java.util.Map.of("out", String.valueOf(reloadOutcome.output.trim()))));
@@ -433,7 +434,7 @@ public class Autoconfig {
             List<String> lost = new ArrayList<>(policiesBefore);
             lost.removeAll(policiesAfter);
             if (!lost.isEmpty()) {
-                Files.writeString(p, text);
+                WholeFile.write(p, text);
                 run("service", "nginx", "reload");
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.autoconf.stsLost", java.util.Map.of("list", String.valueOf(String.join(", ", lost)))));
@@ -442,7 +443,7 @@ public class Autoconfig {
             JSONObject after = state();
             r.put("stateAfter", after);
             if (!after.optBoolean("ready", false)) {
-                Files.writeString(p, text);
+                WholeFile.write(p, text);
                 run("service", "nginx", "reload");
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.autoconf.stillNotArriving", java.util.Map.of("why", String.valueOf(after.optString("why", "")), "copy", String.valueOf(copy))));

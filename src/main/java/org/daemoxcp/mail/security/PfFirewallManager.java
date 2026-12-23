@@ -2,6 +2,7 @@ package org.daemoxcp.mail.security;
 
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.WholeFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -458,7 +459,7 @@ public class PfFirewallManager {
             int lines4 = countCidr(v4[0]), lines6 = v6[0] == null ? 0 : countCidr(v6[0]);
             String body = v4[0].endsWith("\n") ? v4[0] : v4[0] + "\n";
             if (v6[0] != null) body += "# IPv6\n" + v6[0];
-            Files.writeString(target, body, StandardCharsets.UTF_8);
+            WholeFile.write(target, body);
             synchronized (this) {
                 state.geoLastSync.put(code, System.currentTimeMillis());
                 saveState();
@@ -701,7 +702,7 @@ public class PfFirewallManager {
             if (Files.exists(sysctl)) {
                 org.daemoxcp.mail.system.ConfigBackups.copy(sysctl);
             }
-            Files.writeString(sysctl, cleanedStr, StandardCharsets.UTF_8);
+            WholeFile.write(sysctl, cleanedStr);
             LOGGER.info("net.pf.request_maxcount raised to " + target + " (was " + current + ")");
         } catch (Exception e) {
             LOGGER.warning("ensurePfRequestMaxcount failed: " + e.getMessage());

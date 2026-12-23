@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -258,7 +259,7 @@ __HEADERS__
             }
             String check = reloadAndCheck(domain, port.trim());
             if (check != null) {
-                Files.writeString(conf, current, StandardCharsets.UTF_8);
+                WholeFile.write(conf, current);
                 Shell.run(Duration.ofSeconds(30), "service", "nginx", "reload");
                 LOGGER.warning("[NginxMain] ROLLED_BACK: " + check + "; nginx.conf put back as it was");
                 return;

@@ -47,7 +47,9 @@ public class TerminalPrintsTest {
     static final java.util.Map<String, List<String>> KEPT = java.util.Map.of("org/daemoxcp/mail/database/MailDatabase.java",
             List.of("System.err.println(unavailableMessage(", "System.err.println(\"Cannot connect as root: \""),
             // The small program that asks for the panel from outside: its one line is its answer to root.
-            "org/daemoxcp/mail/system/OutsideCheck.java", List.of("System.out.println(askFor("));
+            "org/daemoxcp/mail/system/OutsideCheck.java", List.of("System.out.println(askFor("),
+            // The menu's log not writable: the lines go to the terminal, or nowhere.
+            "org/daemoxcp/mail/util/MenuLog.java", List.of("if (record.getLevel().intValue() < Level.WARNING.intValue()) System.err.print(text)"));
 
     /**
      * A print to the terminal: System.out or System.err, and a stack trace printed there (printStackTrace() or
