@@ -444,10 +444,9 @@ public final class Fail2banAutoSetup {
                     LOGGER.info("[Fail2banAutoSetup] " + parent + " does not exist — Fail2ban not installed? Skipping jail.");
                     return false;
                 }
-                Files.writeString(jailPath, JAIL_BLOCK, StandardCharsets.UTF_8);
+                WholeFile.write(jailPath, JAIL_BLOCK);
             } else {
-                Files.writeString(jailPath, toAppend, StandardCharsets.UTF_8,
-                    StandardOpenOption.APPEND);
+                WholeFile.write(jailPath, existing + toAppend);
             }
             try { Files.setPosixFilePermissions(jailPath, PosixFilePermissions.fromString("rw-r--r--")); } catch (Exception ignored) {}
             LOGGER.info("[Fail2banAutoSetup] Added jail [daemoxcp-mail-auth] to " + JAIL_LOCAL);
