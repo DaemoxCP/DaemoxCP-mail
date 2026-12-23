@@ -341,7 +341,7 @@ Each user can do exactly its job, and no more.
 
 - **No passwords for administrators.** They sign in with a **passkey** (WebAuthn, user verification
   required), with a **6-digit code** sent by email (valid 10 minutes, 5 attempts, only its HMAC is stored),
-  or with an **8-digit code** from the server console.
+  or with a **12-digit code** from the server console.
 - **No account enumeration.** Asking for a code gives the same answer whether the address exists or not.
 - **Sessions** are kept in MySQL as an HMAC-SHA256 of their token, with a key that exists only in the panel's
   memory. The cookie is `__Host-` prefixed, `Secure`, `HttpOnly`, `SameSite=Strict`. A session expires after 30
@@ -725,7 +725,7 @@ Go through the options in this order:
    environment. **It erases any existing mail configuration, mailboxes and panel accounts**: on a new server
    there is nothing to lose. At the end it says "Mail server installed successfully!": press Enter.
 5. **5) Emergency access code.** There is no administrator yet: it asks for a name and an email (no
-   confirmation first), creates the first administrator, and shows an **8-digit code**, valid for 15 minutes,
+   confirmation first), creates the first administrator, and shows a **12-digit code**, valid for 15 minutes,
    once. Write it down. If it expires or you lose it, a new one comes from
    `java -jar daemoxcp-mail.jar --access-code` (from `/home/panel`, in a second terminal).
 6. **>>> Start the DaemoxCP Mail web server <<<**, the last item (option 6, going back to before the last
@@ -735,7 +735,7 @@ Go through the options in this order:
 ### Step 7 — The first sign-in, and the panel's own set-up
 
 1. Open `https://mail1.example.net:2096`. On the sign-in page choose **Code from the server console** and type
-   the 8-digit code. The panel takes you to *Account*.
+   the 12-digit code. The panel takes you to *Account*.
 2. **Passkeys.** In *Account*, register a passkey (fingerprint, face, device PIN or a hardware key), better two
    on two different devices. From now on you sign in with a passkey, or with a 6-digit code sent to your email.
    The code by email needs the server to send mail (outgoing port 25, step 1); until then, a passkey or a code
@@ -901,7 +901,7 @@ in [`tests/README.md`](tests/README.md).
 |---|---|
 | `java -jar daemoxcp-mail.jar` | the terminal menu; the web server starts from its last entry |
 | `java -jar daemoxcp-mail.jar --web` | only the web server, no menu (what the service runs) |
-| `java -jar daemoxcp-mail.jar --access-code [name]` | a one-time 8-digit sign-in code for an administrator |
+| `java -jar daemoxcp-mail.jar --access-code [name]` | a one-time 12-digit sign-in code for an administrator |
 | `java -jar daemoxcp-mail.jar --create-admin <name> <email>` | the first administrator, when there is none |
 | `java -jar daemoxcp-mail.jar --ip-family both\|ipv4\|ipv6\|ipv6out` | IPv4, IPv6, both, or both with mail over IPv6 only going out, as in *Settings*, as root: the way back when a choice cut you off from the panel |
 | `java -jar daemoxcp-mail.jar --addresses show\|ipv6-off\|ipv4-dhcp` | the server's addresses, as root: show them, remove the IPv6 the panel added (the previous `rc.conf` lines come back), or take IPv4 again by DHCP |
@@ -1050,7 +1050,7 @@ next, in order of importance. Then:
 | the panel does not open after its name changed, or after Cloudflare's proxy was turned off | as root, from `/home/panel`: `java -jar daemoxcp-mail.jar --panel-port everyone`, then `--panel-port cloudflare` when it is set right ([In an emergency](#in-an-emergency-from-the-servers-terminal)) |
 | the panel does not answer | `service daemoxcp_mail status`, then `/var/db/daemoxcp-mail/panel.log` |
 | `421 Misdirected Request` | the panel was reached by IP or by another name: use its own name |
-| the 8-digit code expired, or was lost | a new one, from `/home/panel`: `java -jar daemoxcp-mail.jar --access-code [name]` (the name when there are several administrators) |
+| the 12-digit code expired, or was lost | a new one, from `/home/panel`: `java -jar daemoxcp-mail.jar --access-code [name]` (the name when there are several administrators) |
 | the code by email does not arrive | the server cannot send mail yet (outgoing port 25): sign in with a passkey or a code from the console |
 | everyone was signed out | the panel was restarted (an upgrade, a reboot): it ends every session, by design |
 | no administrator can sign in | `java -jar daemoxcp-mail.jar --access-code [name]` from `/home/panel` |

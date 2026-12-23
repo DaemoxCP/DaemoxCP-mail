@@ -68,7 +68,7 @@ const tr = (key, values) => (EN[key] || key).replace(/\{(\w+)\}/g, (m, k) => (va
         const visible = sel => page.isVisible(sel);
 
         const code = vm('cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null')
-            .match(/([0-9]{4} [0-9]{4})/)[1];
+            .match(/([0-9]{4} [0-9]{4} [0-9]{4})/)[1];
         await page.goto(BASE + '/index');
         await page.click('#linkConsole');
         await page.fill('#consoleCode', code);
@@ -215,4 +215,4 @@ const tr = (key, values) => (EN[key] || key).replace(/\{(\w+)\}/g, (m, k) => (va
     }
     console.log(failed ? '\n' + failed + ' FAILED' : '\nALL OK');
     process.exit(failed ? 1 : 0);
-})().catch(e => { console.error(String(e).replace(/[0-9]{4} [0-9]{4}/g, '<code hidden>')); process.exit(2); });
+})().catch(e => { console.error(String(e).replace(/[0-9]{4} [0-9]{4} [0-9]{4}/g, '<code hidden>')); process.exit(2); });

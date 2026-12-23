@@ -68,7 +68,7 @@ function portOpen(port) {
 
         console.log('== 1. Sign-in ==');
         const out = remote('cd ' + PANEL_DIR + ' && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code');
-        const m = out.match(/One-time access code for [^:]*: (\d{4} \d{4})/);
+        const m = out.match(/One-time access code for [^:]*: (\d{4} \d{4} \d{4})/);
         check('a one-time code from the console', !!m);
         await page.goto(BASE + '/index');
         await page.click('#linkConsole');

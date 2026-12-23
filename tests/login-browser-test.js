@@ -151,12 +151,12 @@ async function shot(page, name) {
         await page.goto(BASE + '/index');
         check('the login page is not reachable yet', new URL(page.url()).pathname === '/setup');
         const created = console_('--create-admin', 'Admin', 'first@example.org');
-        const first = created.out.match(/One-time access code for Admin: (\d{4} \d{4})/);
-        check('--create-admin creates the administrator and prints an eight-digit code', created.status === 0 && !!first);
+        const first = created.out.match(/One-time access code for Admin: (\d{4} \d{4} \d{4})/);
+        check('--create-admin creates the administrator and prints a twelve-digit code', created.status === 0 && !!first);
         const again = console_('--create-admin', 'Other', 'other@example.org');
         check('a second time it refuses: there is already an administrator', again.status === 2 && /already an administrator/.test(again.err));
         const access = console_('--access-code');
-        const m = access.out.match(/One-time access code for Admin: (\d{4} \d{4})/);
+        const m = access.out.match(/One-time access code for Admin: (\d{4} \d{4} \d{4})/);
         check('--access-code prints a new code for the only admin', access.status === 0 && !!m);
         await Promise.all([page.waitForURL('**/index'), page.click('#setupDone')]);
         check('"Done": the running panel noticed the administrator, here is the login page', new URL(page.url()).pathname === '/index');
@@ -167,7 +167,7 @@ async function shot(page, name) {
         await page.click('#linkConsole');
         check('"Code from the server console" shows the command to run',
             await page.locator('#step-console').isVisible() && (await page.locator('#step-console').innerText()).includes('--access-code'));
-        await page.fill('#consoleCode', first ? first[1] : '0000 0000');
+        await page.fill('#consoleCode', first ? first[1] : '0000 0000 0000');
         await page.click('#btnConsole');
         await page.waitForSelector('#errorAlert:not(.d-none)');
         check('the code replaced by a newer one: an error, still on the login page', new URL(page.url()).pathname === '/index');

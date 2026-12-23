@@ -200,7 +200,7 @@ async function measureHover(page) {
             report('  the sign-in page, what lights up under the pointer', await measureHover(page));
 
             const code = vm('cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null')
-                .match(/([0-9]{4} [0-9]{4})/)[1];
+                .match(/([0-9]{4} [0-9]{4} [0-9]{4})/)[1];
             await page.click('#linkConsole');
             await page.fill('#consoleCode', code);
             await page.click('#btnConsole');

@@ -35,7 +35,7 @@ const check = (what, ok) => { console.log((ok ? '  OK     ' : '  FAILED ') + wha
 
 (async () => {
     const code = execSync(VM + " 'cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null'")
-        .toString().match(/([0-9]{4} [0-9]{4})/)[1];
+        .toString().match(/([0-9]{4} [0-9]{4} [0-9]{4})/)[1];
     const browser = await chromium.launch({ headless: true, channel: 'chrome', args: HOST === '127.0.0.1' ? [] : ['--host-resolver-rules=MAP ' + HOST + ' 127.0.0.1'] })   // the Chrome installed on the Mac, with an empty profile;
     const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1400, height: 1000 }, locale: 'en-US' });
     const page = await context.newPage();

@@ -119,6 +119,15 @@ public final class LoginCodes {
 
     public static synchronized void resetLimits() { HITS.clear(); }
 
+    /**
+     * Who knocks, for the limits "per address": the IPv4 address, or the /64 of an IPv6 one. Whoever has one IPv6
+     * address has its whole /64 and can take a new one at every attempt: counted one by one, those limits started
+     * again at every address. Literal addresses only, never a DNS query.
+     */
+    static String client(String ip) {
+        return InputValidator.isValidIp(ip) && ip.indexOf(':') >= 0 ? subnet(ip) : "a:" + ip;
+    }
+
     /** The subnet of an address: /24 for IPv4, /64 for IPv6. */
     static String subnet(String ip) {
         try {
@@ -174,10 +183,12 @@ public final class LoginCodes {
     public static void requestEmailLogin(String email, String ip) {
         if (!validEmail(email)) return;
         String index = DataCrypto.emailIndex(email);
-        boolean ok = allow("email-req-ip:" + ip, 5, 15 * MIN)
-                & allow("email-req-net:" + subnet(ip), 20, HOUR)
-                & allow("email-req-to:" + index, 3, 15 * MIN)
-                & allow("email-req-to-day:" + index, 10, DAY);
+        // Who asks first, and stop there: a request its own limits refuse never uses up the address's. With "&" every
+        // counter took the hit, and refused requests from a few addresses silenced an administrator's codes for a day.
+        boolean ok = allow("email-req-ip:" + client(ip), 5, 15 * MIN)
+                && allow("email-req-net:" + subnet(ip), 20, HOUR)
+                && allow("email-req-to:" + index, 3, 15 * MIN)
+                && allow("email-req-to-day:" + index, 10, DAY);
         if (!ok) {
             LOGGER.info("Login code request over the limit from " + ip);
             return;
@@ -193,7 +204,7 @@ public final class LoginCodes {
     /** The administrator, if the code is correct, valid and not used yet. */
     public static Optional<AuthStore.Admin> verifyEmailLogin(String email, String code, String ip) {
         String c = clean(code, 6);
-        if (!allow("email-verify-ip:" + ip, 10, 15 * MIN) || c == null || !validEmail(email)) return Optional.empty();
+        if (!allow("email-verify-ip:" + client(ip), 10, 15 * MIN) || c == null || !validEmail(email)) return Optional.empty();
         Optional<AuthStore.Admin> admin = AuthStore.adminByEmail(email);
         if (admin.isEmpty()) {
             // The same work as a real comparison, so as not to answer sooner.
@@ -205,9 +216,24 @@ public final class LoginCodes {
 
     // ----- login from the server console -----
 
-    /** An eight-digit code to log in without email or passkey: whoever has access to the server generates it. */
+    /**
+     * Digits of a console code: twelve, as in the web panel (eight until version 1.0.6). A wrong code does not use up
+     * the valid ones (see verifyConsoleCode), so the length alone keeps them from being guessed. With the limits per
+     * address and per network, a whole IPv6 /48 tries about 330,000 codes in a code's 15 minutes: one chance in three
+     * million against 10^12 codes, where against 10^8 it was one in three hundred.
+     */
+    public static final int CONSOLE_DIGITS = 12;
+
+    /** A console code as people read it: groups of four digits. */
+    public static String grouped(String code) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < code.length(); i += 4) b.append(i == 0 ? "" : " ").append(code, i, Math.min(code.length(), i + 4));
+        return b.toString();
+    }
+
+    /** A twelve-digit code to log in without email or passkey: whoever has access to the server generates it. */
     public static String issueConsoleCode(AuthStore.Admin admin) {
-        String code = digits(8);
+        String code = digits(CONSOLE_DIGITS);
         if (!AuthStore.saveCode(AuthStore.CodeFlow.CONSOLE_LOGIN, admin.id(),
                 DataCrypto.codeHash("console_login", admin.id(), code), in(CONSOLE_TTL_S), null, null))
             throw new IllegalStateException("Console code not saved");
@@ -215,10 +241,13 @@ public final class LoginCodes {
     }
 
     public static Optional<AuthStore.Admin> verifyConsoleCode(String code, String ip) {
-        String c = clean(code, 8);
-        if (!allow("console-verify-ip:" + ip, 10, 15 * MIN) || c == null) return Optional.empty();
-        List<AuthStore.CodeRow> rows = AuthStore.activeCodes(AuthStore.CodeFlow.CONSOLE_LOGIN, -1);
-        for (AuthStore.CodeRow row : rows) {
+        String c = clean(code, CONSOLE_DIGITS);
+        // The tries count against who makes them, by address and by network, never against the codes: until version
+        // 1.0.6 a wrong code from anyone used up one attempt of every valid code, and five anonymous requests a minute
+        // shut every administrator out of the console sign-in. Twelve digits keep the codes from being guessed.
+        if (!(allow("console-verify-ip:" + client(ip), 10, 15 * MIN) && allow("console-verify-net:" + subnet(ip), 30, HOUR))
+                || c == null) return Optional.empty();
+        for (AuthStore.CodeRow row : AuthStore.activeCodes(AuthStore.CodeFlow.CONSOLE_LOGIN, -1)) {
             if (row.attempts() >= MAX_ATTEMPTS) continue;
             if (DataCrypto.sameHash(row.codeHash(), DataCrypto.codeHash("console_login", row.adminId(), c))) {
                 AuthStore.codeAttempt(AuthStore.CodeFlow.CONSOLE_LOGIN, row.id());
@@ -226,8 +255,6 @@ public final class LoginCodes {
                         ? AuthStore.adminById(row.adminId()) : Optional.empty();
             }
         }
-        // A wrong code consumes an attempt of every valid code: you cannot try all the numbers.
-        for (AuthStore.CodeRow row : rows) AuthStore.codeAttempt(AuthStore.CodeFlow.CONSOLE_LOGIN, row.id());
         return Optional.empty();
     }
 
@@ -237,18 +264,9 @@ public final class LoginCodes {
      * not pass and is not consumed. Same per-address limit and same attempts as logging in with that code.
      */
     public static boolean verifyConsoleStepUp(AuthStore.Admin admin, String code, String ip) {
-        String c = clean(code, 8);
-        if (!allow("console-verify-ip:" + ip, 10, 15 * MIN) || c == null) return false;
-        List<AuthStore.CodeRow> rows = AuthStore.activeCodes(AuthStore.CodeFlow.CONSOLE_LOGIN, admin.id());
-        for (AuthStore.CodeRow row : rows) {
-            if (row.attempts() >= MAX_ATTEMPTS) continue;
-            if (DataCrypto.sameHash(row.codeHash(), DataCrypto.codeHash("console_login", row.adminId(), c))) {
-                AuthStore.codeAttempt(AuthStore.CodeFlow.CONSOLE_LOGIN, row.id());
-                return AuthStore.consumeCode(AuthStore.CodeFlow.CONSOLE_LOGIN, row.id(), MAX_ATTEMPTS);
-            }
-        }
-        for (AuthStore.CodeRow row : rows) AuthStore.codeAttempt(AuthStore.CodeFlow.CONSOLE_LOGIN, row.id());
-        return false;
+        String c = clean(code, CONSOLE_DIGITS);
+        if (!allow("console-verify-ip:" + client(ip), 10, 15 * MIN) || c == null) return false;
+        return check(AuthStore.CodeFlow.CONSOLE_LOGIN, "console_login", admin.id(), c);
     }
 
     // ----- confirmation of a sensitive operation (for those without a passkey) -----
@@ -256,7 +274,7 @@ public final class LoginCodes {
     /** Sends a code to the email of the logged-in administrator. False if they have no email or are over the limit. */
     public static boolean requestStepUp(AuthStore.Admin admin, String ip) {
         if (!admin.hasEmail()) return false;
-        if (!(allow("stepup:" + admin.id(), 3, 15 * MIN) & allow("stepup-ip:" + ip, 5, 15 * MIN))) return false;
+        if (!(allow("stepup-ip:" + client(ip), 5, 15 * MIN) && allow("stepup:" + admin.id(), 3, 15 * MIN))) return false;
         String code = digits(6);
         if (!AuthStore.saveCode(AuthStore.CodeFlow.STEP_UP, admin.id(),
                 DataCrypto.codeHash("step_up", admin.id(), code), in(STEP_UP_TTL_S), null, null)) return false;
@@ -276,10 +294,12 @@ public final class LoginCodes {
     /** Sends a code to the new address: the email changes only when that code comes back. */
     public static ChangeResult requestEmailChange(AuthStore.Admin admin, String newEmail, String ip) {
         if (!validEmail(newEmail)) return ChangeResult.INVALID;
+        // The limits before the answer "taken": that answer says the address is another administrator's sign-in, and
+        // without a limit in front it could be asked of any number of addresses.
+        if (!(allow("email-change-ip:" + client(ip), 5, 15 * MIN) && allow("email-change:" + admin.id(), 3, 15 * MIN)))
+            return ChangeResult.LIMIT;
         Optional<AuthStore.Admin> owner = AuthStore.adminByEmail(newEmail);
         if (owner.isPresent() && owner.get().id() != admin.id()) return ChangeResult.TAKEN;
-        if (!(allow("email-change:" + admin.id(), 3, 15 * MIN) & allow("email-change-ip:" + ip, 5, 15 * MIN)))
-            return ChangeResult.LIMIT;
         String code = digits(6);
         if (!AuthStore.saveCode(AuthStore.CodeFlow.EMAIL_CHANGE, admin.id(),
                 DataCrypto.codeHash("email_change", admin.id(), code), in(EMAIL_CHANGE_TTL_S),

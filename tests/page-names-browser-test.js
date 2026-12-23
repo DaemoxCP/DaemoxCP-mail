@@ -20,7 +20,7 @@ const PAGES = ['/home', '/account', '/domains', '/mailboxes', '/aliases', '/queu
 const KEYWORDS = new Set(('if for while switch catch function return typeof new await async do else try finally throw '
     + 'delete void in of instanceof yield super this class import export case with').split(' '));
 function remote(cmd) { return execFileSync('ssh', SSH.concat([REMOTE, cmd]), { encoding: 'utf8' }); }
-function code(out) { const m = out.match(/One-time access code for [^:]*: (\d{4} \d{4})/); return m ? m[1] : ''; }
+function code(out) { const m = out.match(/One-time access code for [^:]*: (\d{4} \d{4} \d{4})/); return m ? m[1] : ''; }
 function portOpen(port) {
     return new Promise(resolve => { const s = net.connect(port, '127.0.0.1', () => { s.destroy(); resolve(true); }); s.on('error', () => resolve(false)); });
 }

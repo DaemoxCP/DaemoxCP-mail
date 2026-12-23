@@ -289,7 +289,7 @@ document.querySelectorAll('[data-set-lang-select]').forEach(function (select) {
                     <label class="form-label" for="panelConfirmConsoleCode">{{t:login.consoleLabel}}</label>
                     <p class="small text-muted mb-2" id="panelConfirmConsoleHint">{{t:confirm.consoleHint}} <code id="panelConfirmConsoleCommand"></code></p>
                     <div class="input-group">
-                        <input type="text" class="form-control" id="panelConfirmConsoleCode" maxlength="9" minlength="8" inputmode="numeric" autocomplete="off" placeholder="0000 0000" required aria-describedby="panelConfirmConsoleHint">
+                        <input type="text" class="form-control" id="panelConfirmConsoleCode" maxlength="14" minlength="12" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000" required aria-describedby="panelConfirmConsoleHint">
                         <button type="button" class="btn btn-primary" data-confirm="console-verify"><i class="fas fa-check me-1" aria-hidden="true"></i>{{t:login.verify}}</button>
                     </div>
                 </div>

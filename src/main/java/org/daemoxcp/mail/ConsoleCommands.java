@@ -63,7 +63,7 @@ public final class ConsoleCommands {
                 org.daemoxcp.mail.security.AuthStore.adminById(created.id()).orElseThrow();
         String code = org.daemoxcp.mail.security.LoginCodes.issueConsoleCode(admin);
         out.println(org.daemoxcp.mail.i18n.I18n.tr("console.admin.created", java.util.Map.of("name", username, "email", email)));
-        out.println(org.daemoxcp.mail.i18n.I18n.tr("console.code.line", java.util.Map.of("name", username, "code", code.substring(0, 4) + " " + code.substring(4))));
+        out.println(org.daemoxcp.mail.i18n.I18n.tr("console.code.line", java.util.Map.of("name", username, "code", org.daemoxcp.mail.security.LoginCodes.grouped(code))));
         out.println(org.daemoxcp.mail.i18n.I18n.tr("console.code.useFirst", java.util.Map.of("link", org.daemoxcp.mail.i18n.I18n.tr("login.consoleLink"))));
         return 0;
     }
@@ -105,7 +105,7 @@ public final class ConsoleCommands {
                     : org.daemoxcp.mail.i18n.I18n.tr("console.code.whichAdmin", java.util.Map.of("cmd", "--access-code <name>", "names", String.join(", ", admins.stream().map(org.daemoxcp.mail.security.AuthStore.Admin::username).toList()))));
         }
         String code = org.daemoxcp.mail.security.LoginCodes.issueConsoleCode(admin.get());
-        return new ConsoleResult(true, org.daemoxcp.mail.i18n.I18n.tr("console.code.line", java.util.Map.of("name", admin.get().username(), "code", code.substring(0, 4) + " " + code.substring(4))) + "\n"
+        return new ConsoleResult(true, org.daemoxcp.mail.i18n.I18n.tr("console.code.line", java.util.Map.of("name", admin.get().username(), "code", org.daemoxcp.mail.security.LoginCodes.grouped(code))) + "\n"
                 + org.daemoxcp.mail.i18n.I18n.tr("console.code.use", java.util.Map.of("link", org.daemoxcp.mail.i18n.I18n.tr("login.consoleLink"))));
     }
 
