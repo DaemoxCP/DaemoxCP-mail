@@ -124,6 +124,7 @@ public final class VersionJump {
     public static JSONObject versionJumpStatus() {
         JSONObject st = readJumpState();
         JSONObject os = SystemChecks.operatingSystem();
+        if (falseEnd(st, os.optString("userland"))) st.remove("phase");
         JSONObject r = new JSONObject()
                 .put("success", true)
                 .put("inProgress", st.has("phase"))
@@ -185,6 +186,11 @@ public final class VersionJump {
     /** Is a server on that userland still behind the release it was to move to? Not known: no. */
     static boolean behind(String userland, String target) {
         return java.util.Set.of("minor", "major").contains(FreebsdRelease.updateDirection(release(userland), release(target)));
+    }
+
+    /** "Finished", written by a panel before 1.0.6 with nothing downloaded: the server is still on the release of before. */
+    static boolean falseEnd(JSONObject st, String userland) {
+        return "finished".equals(st.optString("phase", "")) && behind(userland, st.optString("target"));
     }
 
     /** The words for a move that cannot go on because its release is not here. */

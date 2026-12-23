@@ -149,6 +149,9 @@ public class JumpStateCompatTest {
                         && VersionJump.nothingToInstall(none, "15.2", () -> false, () -> "15.2-RELEASE") == null);
         check("the end is only on the new release", VersionJump.behind("15.1-RELEASE-p8", "15.2") && VersionJump.behind("14.4-RELEASE", "15.1-RELEASE")
                 && !VersionJump.behind("15.2-RELEASE", "15.2") && !VersionJump.behind("15.3-RELEASE", "15.2") && !VersionJump.behind("", "15.2") && !VersionJump.behind("15.1-RELEASE", ""));
+        check("a \"finished\" of a panel of before, with the server still on the old release, is not the end",
+                VersionJump.falseEnd(state.apply("finished", 0), "15.1-RELEASE-p8") && !VersionJump.falseEnd(state.apply("finished", 0), "15.2-RELEASE")
+                        && !VersionJump.falseEnd(state.apply("finished", 0), "") && !VersionJump.falseEnd(state.apply("installing", 0), "15.1-RELEASE-p8"));
 
         // Is there an upgrade to that release to finish? Only one freebsd-update began.
         java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("jump-begun"), wasDir = OsPatchSteps.workDir;
