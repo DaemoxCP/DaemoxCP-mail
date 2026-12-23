@@ -138,7 +138,7 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
     console.log('\n== Sending limits, in Italian ==');
     await page.goto(BASE + '/ratelimits');
     await page.waitForSelector('#limitsBody [data-limit-edit]');
-    check('title, and the limits applied, in green', (await text(page, 'h1')) === IT['rl.title']
+    check('title, and the limits applied, in green', (await text(page, 'h1')) === IT['nav.rateLimits']
         && (await text(page, '#rlEnforcement')) === IT['rl.applied']
         && await page.evaluate(() => document.getElementById('rlEnforcement').classList.contains('alert-success')));
     check('who sent the most in the last 24 hours, and the global limits apply',
@@ -301,7 +301,7 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
     await page.waitForFunction(() => document.getElementById('totalSent').textContent !== '-');
     const itNumber = await page.evaluate(() => (5678).toLocaleString('it', { notation: 'compact', maximumFractionDigits: 1 }));
     check('title in Italian, numbers formatted the Italian way (' + itNumber + ')',
-        (await text(page, 'h1')) === IT['st.title'] && (await text(page, '#totalReceived')) === itNumber
+        (await text(page, 'h1')) === IT['nav.statistics'] && (await text(page, '#totalReceived')) === itNumber
         && (await text(page, '#rspamdShare')) === '7,5%');
 
     console.log('\n== On a phone ==');

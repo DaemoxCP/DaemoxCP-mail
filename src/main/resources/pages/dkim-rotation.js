@@ -349,7 +349,7 @@
                     html += '<small class="opacity-75">' + escHtml(report.elapsed_ms) + ' ms</small>';
                     html += '</div>';
                     html += '<div class="card-body p-2"><div class="table-responsive"><table class="table table-sm mb-0"><caption class="visually-hidden">' + escHtml(t('dns.tableBlacklists')) + '</caption>';
-                    html += '<thead><tr><th scope="col">Blacklist</th><th scope="col">' + escHtml(t('que.colState')) + '</th><th scope="col">' + escHtml(t('dns.blDetails')) + '</th><th scope="col">' + escHtml(t('dns.blLookup')) + '</th></tr></thead><tbody>';
+                    html += '<thead class="table-light"><tr><th scope="col">Blacklist</th><th scope="col">' + escHtml(t('que.colState')) + '</th><th scope="col">' + escHtml(t('dns.blDetails')) + '</th><th scope="col">' + escHtml(t('dns.blLookup')) + '</th></tr></thead><tbody>';
                     (report.results || []).forEach(res => {
                         let stateBadge;
                         if (res.listed) {
@@ -428,7 +428,7 @@
                 html += '<span class="score-badge badge ' + (data.all_passed ? 'bg-success' : 'bg-warning') + '">' + escHtml(data.score) + '%</span>';
                 html += '</div>';
 
-                html += '<table class="table table-sm table-bordered"><caption class="visually-hidden">' + escHtml(t('dns.tableDomainRecords')) + '</caption><thead><tr><th scope="col" width="80">Record</th><th scope="col" width="50">' + escHtml(t('que.colState')) + '</th><th scope="col">' + escHtml(t('dns.colCheck')) + '</th></tr></thead><tbody>';
+                html += '<table class="table table-sm table-bordered"><caption class="visually-hidden">' + escHtml(t('dns.tableDomainRecords')) + '</caption><thead class="table-light"><tr><th scope="col" width="80">Record</th><th scope="col" width="50">' + escHtml(t('que.colState')) + '</th><th scope="col">' + escHtml(t('dns.colCheck')) + '</th></tr></thead><tbody>';
                 data.checks.forEach(c => {
                     const icon = c.passed ? '<i class="fas fa-check-circle text-success" title="' + escHtml(t('dns.succeeded')) + '" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('dns.succeeded')) + '</span>' : '<i class="fas fa-times-circle text-danger" title="' + escHtml(t('dns.failed')) + '" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('dns.failed')) + '</span>';
                     const rowClass = c.passed ? '' : 'table-danger';

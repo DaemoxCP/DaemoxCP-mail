@@ -9,8 +9,8 @@
                 <div class="modal-body">
 
                     <!-- Credentials box with copy-paste everywhere -->
-                    <div class="card mb-3 border-primary">
-                        <div class="card-header bg-primary text-white"><h3 class="card-heading"><i class="fas fa-key me-2" aria-hidden="true"></i>{{t:cfg.credentials}}</h3></div>
+                    <div class="card mb-3">
+                        <div class="card-header"><h3 class="card-heading"><i class="fas fa-key me-2" aria-hidden="true"></i>{{t:cfg.credentials}}</h3></div>
                         <div class="card-body">
                             <div class="mb-2">
                                 <label class="form-label small fw-bold mb-1" for="cfgEmailField">{{t:cfg.username}}</label>
@@ -117,12 +117,12 @@
                             <h3 class="h6"><i class="fas fa-mobile-screen-button me-2" aria-hidden="true"></i>iPhone / iPad / Mac</h3>
                             <!-- The mailbox's configuration profile: the simplest way, hence first, here
                                  where the mailbox is configured and not in a separate tab at the bottom of the page. -->
-                            <div class="card mt-3 mb-3 border-success">
+                            <div class="card mt-3 mb-3">
                                 <div class="card-body">
                                     <p class="fw-bold mb-1">{{t:cfg.apProfile}}</p>
                                     <p class="small text-muted mb-2">{{t:pa.intro2.html}}</p>
                                     <div class="d-flex gap-2 flex-wrap mb-2">
-                                        <button type="button" class="btn btn-sm btn-mail" id="cfgAppleProfileBtn" data-on-click="cfgAppleProfile()" disabled><i class="fas fa-download me-1" aria-hidden="true"></i>{{t:pa.download}}</button>
+                                        <button type="button" class="btn btn-sm btn-primary" id="cfgAppleProfileBtn" data-on-click="cfgAppleProfile()" disabled><i class="fas fa-download me-1" aria-hidden="true"></i>{{t:pa.download}}</button>
                                         <button type="button" class="btn btn-sm btn-outline-secondary" id="cfgAppleProfileLookBtn" data-on-click="cfgAppleProfilePreview()" disabled><i class="fas fa-eye me-1" aria-hidden="true"></i>{{t:pa.look}}</button>
                                     </div>
                                     <div class="small text-muted mb-2" id="cfgAppleProfileSets"></div>

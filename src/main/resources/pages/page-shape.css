@@ -1,0 +1,22 @@
+/*
+ * The shape of every page, THE SAME FILE in DaemoxCP Web (assets/page-shape.css) and DaemoxCP Mail (pages/page-shape.css):
+ * who knows one panel finds everything in the same place in the other (23/12/2026). The rules:
+ *   - .page-head: the title (Layout writes it: the menu's own name and icon) and, beside it, what the page does;
+ *   - .page-lead: one sentence under the title, what the page is for;
+ *   - .section-title: a part of the page outside a card; .section-head when it has a button beside it;
+ *   - a card's header has one look. Red is only for what deletes, stops or cannot be undone;
+ *   - .welcome-banner: Home only, the panel's name and the server it is on.
+ */
+.page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; margin-bottom: 1rem; }
+.page-title { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.page-head + :not(.page-lead) { margin-top: 1.5rem; }
+.page-lead, [data-theme="dark"] .page-lead { color: var(--text-secondary); margin-bottom: 1.5rem; }
+.section-title { font-size: 1.5rem; margin: 2rem 0 .75rem; }
+.section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; margin: 2rem 0 .75rem; }
+.section-head .section-title { margin: 0; }
+.welcome-banner { background: linear-gradient(135deg, var(--accent-bg) 0%, #0f3460 100%); color: #ffffff; padding: 20px; border-radius: 10px; margin-bottom: 1.5rem; }
+.welcome-banner .server-line { margin: .5rem 0 0; overflow-wrap: anywhere; }
+[data-theme="dark"] .welcome-banner .page-title { color: #ffffff; }
+.stat-card, [data-theme="dark"] .stat-card { border-left: 4px solid #e94560; }
+.action-btn { padding: 0.25rem 0.5rem; font-size: 0.875rem; line-height: 1.5; border-radius: 0.2rem; margin-right: 5px; }

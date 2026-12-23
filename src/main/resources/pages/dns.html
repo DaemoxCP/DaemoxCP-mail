@@ -1,16 +1,19 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
-            <h1 class="h2 mb-3"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:dns.title}}</h1>
+            <div class="page-head">
+                {{TITLE}}
+            </div>
+            <p class="page-lead">{{t:dns.lead}}</p>
 
             <!-- BANNER: current domain always visible, with a switcher -->
-            <div class="card text-white mb-3" data-style="background:linear-gradient(135deg,#c42d47 0%,#a52a45 100%)">
+            <div class="card mb-3">
                 <div class="card-body py-3">
                     <div class="row align-items-center g-3">
                         <div class="col-md-7">
-                            <div class="small text-uppercase mb-1" data-style="letter-spacing:1px">{{t:dns.managing}}</div>
+                            <div class="small text-muted mb-1">{{t:dns.managing}}</div>
                             <h2 class="h3 mb-0">
                                 <i class="fas fa-globe me-2" aria-hidden="true"></i>
-                                <span id="currentDomainBanner" data-style="font-family:monospace">{{t:dns.noDomain}}</span>
+                                <span id="currentDomainBanner">{{t:dns.noDomain}}</span>
                             </h2>
                         </div>
                         <div class="col-md-5">
@@ -25,10 +28,10 @@
 
             <!-- Global actions (always visible, but they act only if a domain is selected) -->
             <div class="mb-3 d-flex gap-2 flex-wrap">
-                <button class="btn btn-outline-primary" id="reloadDnsBtn" data-on-click="loadDnsRecords()" disabled>
+                <button class="btn btn-outline-secondary" id="reloadDnsBtn" data-on-click="loadDnsRecords()" disabled>
                     <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:dns.reload}}
                 </button>
-                <button class="btn btn-success" id="verifyDnsBtn" data-on-click="verifyDns()" disabled>
+                <button class="btn btn-primary" id="verifyDnsBtn" data-on-click="verifyDns()" disabled>
                     <i class="fas fa-check me-1" aria-hidden="true"></i>{{t:dns.verify}}
                 </button>
             </div>
@@ -42,7 +45,7 @@
             <div id="verificationResults" class="d-none mb-4">
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-heading"><i class="fas fa-clipboard-check me-2" aria-hidden="true"></i><strong>{{t:dns.results}}</strong></h2>
+                        <h2 class="card-heading"><i class="fas fa-clipboard-check me-2" aria-hidden="true"></i>{{t:dns.results}}</h2>
                     </div>
                     <div class="card-body" id="verificationBody">
                     </div>
@@ -57,9 +60,9 @@
 
             <!-- Turning on MTA-STS for the whole server: it was in the updates page (finding 193). Outside the
                  results of the chosen domain, which stay hidden until one is chosen. -->
-            <div class="card mb-4 border-success">
+            <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="card-heading"><i class="fas fa-wand-magic-sparkles me-2" aria-hidden="true"></i><strong>{{t:up.ams}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-wand-magic-sparkles me-2" aria-hidden="true"></i>{{t:up.ams}}
                         <span class="small text-muted ms-2">{{t:up.amsSub}}</span></h2>
                     <button class="btn btn-sm btn-outline-primary" data-on-click="amsPlan()"><i class="fas fa-list-check me-1" aria-hidden="true"></i>{{t:up.state}}</button>
                 </div>
@@ -135,7 +138,7 @@
 
 {{part:dkim-summary-card}}            <!-- DKIM Section -->
             <div class="card mt-4">
-                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="card-heading"><i class="fas fa-key me-2" aria-hidden="true"></i>{{t:dns.dkimTitle}}</h2>
                     <small id="dkimRotationBadge"></small>
                 </div>
@@ -194,7 +197,7 @@
                         <button class="btn btn-outline-primary" id="rotateDkimBtn" data-on-click="rotateDkimStart()" disabled>
                             <i class="fas fa-sync-alt me-1" aria-hidden="true"></i>{{t:dns.startRotation}}
                         </button>
-                        <button class="btn btn-outline-success" id="verifyActiveDkimBtn" data-on-click="verifyActiveDkim()" disabled>
+                        <button class="btn btn-outline-primary" id="verifyActiveDkimBtn" data-on-click="verifyActiveDkim()" disabled>
                             <i class="fas fa-search me-1" aria-hidden="true"></i>{{t:dns.verifyActive}}
                         </button>
                     </div>
@@ -243,7 +246,7 @@
 {{part:dns-rotate-mode-chooser-modal}}            <!-- Blacklist Check -->
             <div class="card mt-4">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h2 class="card-heading"><i class="fas fa-ban me-2" aria-hidden="true"></i><strong>{{t:dns.blTitle}}</strong> <small class="ms-2" id="blOverallStatus"></small></h2>
+                    <h2 class="card-heading"><i class="fas fa-ban me-2" aria-hidden="true"></i>{{t:dns.blTitle}} <small class="ms-2" id="blOverallStatus"></small></h2>
                     <button class="btn btn-sm btn-outline-secondary" id="btnBlCheck" data-on-click="runBlacklistCheck()">
                         <i class="fas fa-search me-1" aria-hidden="true"></i>{{t:dns.blCheck}}
                     </button>

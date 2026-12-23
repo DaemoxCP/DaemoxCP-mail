@@ -550,12 +550,12 @@
             __fwOnlySelected = !__fwOnlySelected;
             const btn = document.getElementById('fwToggleOnlySelected');
             if (__fwOnlySelected) {
-                btn.classList.remove('btn-outline-info');
-                btn.classList.add('btn-info');
+                btn.classList.remove('btn-outline-secondary');
+                btn.classList.add('btn-secondary');
                 btn.innerHTML = '<i class="fas fa-filter me-1" aria-hidden="true"></i>' + escHtml(t('fw.showAll'));
             } else {
-                btn.classList.add('btn-outline-info');
-                btn.classList.remove('btn-info');
+                btn.classList.add('btn-outline-secondary');
+                btn.classList.remove('btn-secondary');
                 btn.innerHTML = '<i class="fas fa-filter me-1" aria-hidden="true"></i>' + escHtml(t('fw.onlySelected'));
             }
             btn.setAttribute('aria-pressed', String(__fwOnlySelected));

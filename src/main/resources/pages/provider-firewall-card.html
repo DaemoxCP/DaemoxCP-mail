@@ -2,7 +2,7 @@
                  the webmail (finding 245) -->
             <div class="card mb-4" id="provider-firewall" tabindex="-1">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h2 class="card-heading"><i class="fas fa-shield-halved me-2" aria-hidden="true"></i><strong>{{t:pfw.title}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-shield-halved me-2" aria-hidden="true"></i>{{t:pfw.title}}
                         <span class="small text-muted ms-2">{{t:pfw.sub}}</span></h2>
                     <button type="button" class="btn btn-sm btn-outline-primary" data-on-click="pfwLoad()">
                         <i class="fas fa-rotate me-1" aria-hidden="true"></i>{{t:pfw.reload}}</button>
@@ -13,7 +13,7 @@
                     <div class="table-responsive">
                         <table class="table table-sm mb-2">
                             <caption class="small">{{t:pfw.rulesCaption}}</caption>
-                            <thead><tr><th scope="col">{{t:pfw.colWhat}}</th><th scope="col">{{t:pfw.colPorts}}</th>
+                            <thead class="table-light"><tr><th scope="col">{{t:pfw.colWhat}}</th><th scope="col">{{t:pfw.colPorts}}</th>
                                 <th scope="col">{{t:pfw.colSources}}</th></tr></thead>
                             <tbody id="pfw-rules"></tbody>
                         </table>

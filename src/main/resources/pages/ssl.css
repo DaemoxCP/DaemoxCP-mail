@@ -24,6 +24,3 @@ button.option-card { color: inherit; font: inherit; padding: 0; }
 [data-theme="dark"] .form-control.bg-light, [data-theme="dark"] .bg-light { background-color: var(--table-stripe) !important; color: var(--text-primary) !important; }
 [data-theme="dark"] .card-body { color: var(--text-primary); }
 [data-theme="dark"] .text-muted { color: var(--text-muted) !important; }
-[data-theme="dark"] .card-header.bg-success { background-color: #198754 !important; }
-[data-theme="dark"] .card-header.bg-primary { background-color: #0d6efd !important; }
-[data-theme="dark"] .card-header.bg-warning { background-color: #ffc107 !important; color: #000 !important; }

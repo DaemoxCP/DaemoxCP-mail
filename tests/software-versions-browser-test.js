@@ -1,4 +1,4 @@
-// The Home in Chromium: the Version column of "Mail services" (with MySQL and Redis), the "Other
+// The Home in Chromium: the Version column of "Services" (with MySQL and Redis), the "Other
 // software" table, the "needs a restart" notes, the red emergency notice at the top of the page with a red button
 // for each program to restart (18/12/2026), the confirmations before stopping a service and the
 // CSRF token sent to /api/service. The server is simulated: the real reads are tested by
@@ -100,7 +100,7 @@ async function served(route) {
     csp.watch(page, errorList);
     page.on('console', m => { if (m.type() === 'error') errorList.push(m.text()); });
 
-    console.log('\n== Mail services: the Version column ==');
+    console.log('\n== Services: the Version column ==');
     await page.goto(BASE + '/');
     await page.waitForFunction(prefix => document.getElementById('versionsState').textContent.startsWith(prefix), IT['ver.readAt'].split(' ')[0]);
     const lineItems = await page.$$eval(SERVICES_TABLE + ' tbody tr', tr => tr.map(r => r.cells[0].textContent.trim()));

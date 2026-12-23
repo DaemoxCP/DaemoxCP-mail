@@ -136,7 +136,7 @@ const tr = (key, values) => (EN[key] || key).replace(/\{(\w+)\}/g, (m, k) => (va
         answer('verify_dns_and_issue', { success: false, message: notYet, output: 'the records looked up on every name server\nns2: no answer' });
         await clearNotices();
         sent.length = 0;
-        await page.click('#dns01Step3 button.btn-success');
+        await page.click('#dns01Step3 button.btn-primary');
         await page.waitForFunction(() => document.querySelector('#panelNotices .alert-danger'), null, { timeout: 10000 });
         const pre = await page.textContent('#dns01Output pre');
         check('the request names the host of the order', sent.length === 1 && sent[0].action === 'verify_dns_and_issue' && sent[0].hostname === host);
@@ -148,7 +148,7 @@ const tr = (key, values) => (EN[key] || key).replace(/\{(\w+)\}/g, (m, k) => (va
             && await page.$$eval('#dnsRecords > div', e => e.length) === 3);
         answer('verify_dns_and_issue', { success: true, message: 'Certificate issued with 3 names and installed.', output: 'installed' });
         await clearNotices();
-        await page.click('#dns01Step3 button.btn-success');
+        await page.click('#dns01Step3 button.btn-primary');
         await page.waitForSelector('#dns01Step1:not(.d-none)', { timeout: 10000 });
         check('issued: a notice, back to step 1', (await notices()).some(n => /alert-success/.test(n.cls) && n.text.includes(tr('ssl.generated')))
             && !await visible('#dns01Step2') && !await visible('#dns01Output'));
@@ -161,7 +161,7 @@ const tr = (key, values) => (EN[key] || key).replace(/\{(\w+)\}/g, (m, k) => (va
         answer('deploy_existing_cert', { success: true, message: 'deployed', output: 'Dovecot on 993: the new certificate' });
         await clearNotices();
         sent.length = 0;
-        await page.click('#dns01CertExists button.btn-success');
+        await page.click('#dns01CertExists button.btn-primary');
         await page.waitForSelector('#dns01Step1:not(.d-none)', { timeout: 10000 });
         check('installed with one button (the host sent), said, back to step 1', sent[0]?.action === 'deploy_existing_cert' && sent[0].hostname === host
             && (await notices()).some(n => n.text.includes(tr('ssl.deployed'))) && !await visible('#dns01CertExists'));

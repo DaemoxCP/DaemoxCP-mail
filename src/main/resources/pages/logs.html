@@ -1,37 +1,37 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
-        <!-- Statistics -->
-        <div class="row mb-4">
-            <div class="col-md-6">
-                <div class="card stat-card"><div class="card-body text-center">
-                    <div class="stat-number" id="statSpam">-</div>
-                    <div>{{t:lg.spamFound}}</div>
-                </div></div>
-            </div>
-            <div class="col-md-6">
-                <div class="card stat-card"><div class="card-body text-center">
-                    <div class="stat-number" id="statMailboxes">-</div>
-                    <div>{{t:lg.activeMailboxes}}</div>
-                </div></div>
-            </div>
-        </div>
-
         <div class="content-container">
-            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                <h1 class="h2 mb-0"><i class="fas fa-file-alt me-2" aria-hidden="true"></i>{{t:lg.title}}</h1>
-                <div class="d-flex gap-2 align-items-center flex-wrap">
+            <div class="page-head">
+                {{TITLE}}
+                <div class="page-actions">
                     <select class="form-select form-select-sm w-auto" id="logSelect" aria-label="{{t:lg.whichLog}}" data-on-change="loadLogs()">
                         <option value="">{{t:common.loading}}</option>
                     </select>
                     <input type="text" class="form-control form-control-sm w-auto" id="logFilter" maxlength="200" placeholder="{{t:lg.filterPlaceholder}}" aria-label="{{t:lg.filter}}" data-on-keyup="loadLogsOnEnter(event)">
-                    <button class="btn btn-sm btn-mail" data-on-click="loadLogs()" title="{{t:lg.reload}}" aria-label="{{t:lg.reload}}"><i class="fas fa-sync" aria-hidden="true"></i></button>
+                    <button class="btn btn-sm btn-outline-secondary" data-on-click="loadLogs()" title="{{t:lg.reload}}" aria-label="{{t:lg.reload}}"><i class="fas fa-sync" aria-hidden="true"></i></button>
+                </div>
+            </div>
+            <p class="page-lead">{{t:lg.lead}}</p>
+            <!-- Statistics -->
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <div class="card stat-card"><div class="card-body text-center">
+                        <div class="stat-number" id="statSpam">-</div>
+                        <div>{{t:lg.spamFound}}</div>
+                    </div></div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card stat-card"><div class="card-body text-center">
+                        <div class="stat-number" id="statMailboxes">-</div>
+                        <div>{{t:lg.activeMailboxes}}</div>
+                    </div></div>
                 </div>
             </div>
 
             <!-- Quick filters -->
-            <div class="card mb-3 border-info">
-                <div class="card-header bg-info text-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h2 class="card-heading"><i class="fas fa-filter me-2" aria-hidden="true"></i><strong>{{t:lg.quickFilters}}</strong> <small class="text-white-50 ms-2">{{t:lg.quickFiltersHint}}</small></h2>
-                    <button class="btn btn-sm btn-light" data-on-click="applyPreset('all', this)" title="{{t:lg.allDesc}}"><i class="fas fa-eye me-1" aria-hidden="true"></i>{{t:lg.showAll}}</button>
+            <div class="card mb-3">
+                <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h2 class="card-heading"><i class="fas fa-filter me-2" aria-hidden="true"></i>{{t:lg.quickFilters}} <small class="text-muted ms-2">{{t:lg.quickFiltersHint}}</small></h2>
+                    <button class="btn btn-sm btn-outline-secondary" data-on-click="applyPreset('all', this)" title="{{t:lg.allDesc}}"><i class="fas fa-eye me-1" aria-hidden="true"></i>{{t:lg.showAll}}</button>
                 </div>
                 <div class="card-body py-2">
                     <div class="log-preset-group mb-2" role="group" aria-labelledby="lgCat0">

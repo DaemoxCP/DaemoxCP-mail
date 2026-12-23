@@ -88,7 +88,7 @@ function userdb(user) {
         await panel.selectOption('#editMbJunkDays', '30');
         await panel.selectOption('#editMbTrashDays', '14');
         const saved = panel.waitForResponse(r => r.url().endsWith('/api/mailboxes') && r.request().method() === 'PUT');
-        await panel.locator('#editMailboxModal .modal-footer .btn-mail').click();
+        await panel.locator('#editMailboxModal .modal-footer .btn-primary').click();
         check('saved', (await (await saved).json()).success === true);
         await panel.waitForFunction(() => !document.getElementById('editMailboxModal').classList.contains('show'), null, { timeout: 15000 });
         await panel.evaluate(id => editMailbox(id), made.mailbox);

@@ -127,7 +127,7 @@ async function newFilter(page, name, value, folder) {
     await act.locator('select').selectOption('move');
     await act.locator('input[type=text]').fill(folder);
     await act.locator('input[type=text]').press('Tab');
-    await page.click('#sieveEditor button.btn-success');
+    await page.click('#sieveEditor button[data-on-click="saveSieveFilter()"]');
 }
 
 function listed(page, name) {
@@ -218,7 +218,7 @@ function unlisted(page, selector, text) {
         check('"Delete filter" is there for an existing filter', await page.isVisible('#svDelete'));
         await cond.locator('input[type=text]').fill('bolletta-224');
         await cond.locator('input[type=text]').press('Tab');
-        await page.click('#sieveEditor button.btn-success');
+        await page.click('#sieveEditor button[data-on-click="saveSieveFilter()"]');
         await soon(page.waitForSelector('#sieveEditor', { state: 'hidden', timeout: 5000 }));
         await page.waitForTimeout(500);
         n = await notices(page);

@@ -62,7 +62,7 @@
             // On phone and tablet the rows become cards (table-cards, the layout's): every cell says its column.
             const lab = k => ' data-label="' + escHtml(t(k)) + '"';
             h += '<div class="table-responsive"><table class="table table-sm align-middle mb-3 table-cards">'
-               + '<caption class="small">' + escHtml(t('su.caption')) + '</caption><thead><tr>'
+               + '<caption class="small">' + escHtml(t('su.caption')) + '</caption><thead class="table-light"><tr>'
                + '<th scope="col">' + escHtml(t('su.colService')) + '</th><th scope="col">' + escHtml(t('su.colRoot'))
                + '</th><th scope="col">' + escHtml(t('su.colUsers'))
                + '</th><th scope="col">' + escHtml(t('up.colResult')) + '</th></tr></thead><tbody>';
@@ -81,7 +81,7 @@
 
             if ((r.pools || []).length) {
                 h += '<div class="table-responsive"><table class="table table-sm align-middle mb-0 table-cards">'
-                   + '<caption class="small">' + escHtml(t('su.poolsCaption')) + '</caption><thead><tr>'
+                   + '<caption class="small">' + escHtml(t('su.poolsCaption')) + '</caption><thead class="table-light"><tr>'
                    + '<th scope="col">' + escHtml(t('su.colPool')) + '</th><th scope="col">' + escHtml(t('su.colUser'))
                    + '</th><th scope="col">' + escHtml(t('su.colFile')) + '</th></tr></thead><tbody>';
                 r.pools.forEach(p => {

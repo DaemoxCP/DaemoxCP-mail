@@ -8,8 +8,8 @@
 //      the switch goes back; confirmed with a console code, it goes off. The page and a reload agree, and each change
 //      is in the audit log.
 //   4. A newer release (the page's API answer replaced in the browser, since the real repository has none yet): the
-//      card and the Dashboard say it, with the link to the release page; a link that is not a GitHub release page is
-//      not shown. Without a newer release the Dashboard says nothing.
+//      card and the Home say it, with the link to the release page; a link that is not a GitHub release page is
+//      not shown. Without a newer release the Home says nothing.
 //   5. The Install button (PanelUpdate), with the server's answers given by the test, so nothing is installed: no
 //      button without a newer release; with one, the button, the confirmation (Esc sends nothing), the refusal said
 //      in words; the steps of an update running, each said in words too; the panel down while it restarts, and back
@@ -156,13 +156,13 @@ const NEWER = { version: '1.1.0', tag: 'v1.1.0', url: 'https://github.com/Daemox
         await page.goto(BASE + '/home');
         await page.waitForFunction(() => document.getElementById('panelInfoUptime').textContent.trim() !== '–', null, { timeout: 30000 });
         check('no newer release: the server sends none (' + JSON.stringify(realUptime.release) + ')', !realUptime.release);
-        check('and the Dashboard shows nothing', await page.locator('#panelReleaseNotice').isHidden());
+        check('and the Home shows nothing', await page.locator('#panelReleaseNotice').isHidden());
         await page.route('**/api/panel_info?action=uptime', route => route.fulfill({ status: 200, contentType: 'application/json',
             body: JSON.stringify(Object.assign({}, realUptime, { release: Object.assign({ current: realStatus.current }, NEWER) })) }));
         await page.reload();
         await page.waitForSelector('#panelReleaseNotice:not([hidden])', { timeout: 30000 });
         const notice = (await page.locator('#panelReleaseNotice').innerText()).trim();
-        check('with one, the Dashboard says it (' + notice.replace(/\s+/g, ' ') + ')',
+        check('with one, the Home says it (' + notice.replace(/\s+/g, ' ') + ')',
             notice.includes('DaemoxCP Mail ' + NEWER.version + ' is out: this panel runs ' + realStatus.current + '.'));
         check('and links the release page', await page.locator('#panelReleaseLink').getAttribute('href') === NEWER.url);
         // The link and the text against the notice, in both themes: at least 4.5:1 (WCAG 1.4.3).

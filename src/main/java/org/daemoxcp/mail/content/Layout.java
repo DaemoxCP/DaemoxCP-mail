@@ -79,6 +79,8 @@ public final class Layout {
         new Item("forbidden", "/home", "fas fa-ban", "access.title", null, null));
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{LAYOUT:([a-z_]{0,40})\\}\\}");
+    /** A page's title: {{TITLE}}, or {{TITLE:key|icon}} for a page the menu does not have (see titles). */
+    private static final Pattern TITLE = Pattern.compile("\\{\\{TITLE(?::([A-Za-z0-9.]{1,60})\\|([a-z -]{1,60}))?\\}\\}");
     /** The pages without a frame (login and installation) put only the language buttons here. */
     public static final String LANGUAGE_SWITCH = "{{LANGUAGE_SWITCH}}";
 
@@ -106,7 +108,32 @@ public final class Layout {
         Matcher m = PLACEHOLDER.matcher(html);
         if (!m.find()) return html;
         String frame = sidebar(m.group(1), viewer) + topbar(m.group(1), lang, viewer);
-        return html.substring(0, m.start()) + frame + html.substring(m.end());
+        return html.substring(0, m.start()) + frame + titles(html.substring(m.end()), m.group(1));
+    }
+
+    /** The menu's item, or one of the other pages', for a page; null when there is none. */
+    private static Item item(String page) {
+        for (Section s : MENU) for (Item i : s.items()) if (i.page().equals(page)) return i;
+        for (Item i : OTHER_PAGES) if (i.page().equals(page)) return i;
+        return null;
+    }
+
+    /**
+     * The page's title, made here and not in each page, as in DaemoxCP Web (23/12/2026: the same page had one name in
+     * the menu and another as its title, and a different icon). {{TITLE}} is the menu's own name and icon for the page
+     * the frame is for; {{TITLE:key|icon}} names a page the menu does not have, or Home, whose title is the panel's.
+     */
+    static String titles(String html, String page) {
+        Matcher m = TITLE.matcher(html);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            Item item = item(page);
+            if (m.group(1) == null && item == null) throw new IllegalStateException("no title for the page " + page);
+            m.appendReplacement(out, Matcher.quoteReplacement("<h1 class=\"h2 page-title\"><i class=\""
+                    + (m.group(1) == null ? item.icon() : m.group(2)) + " me-2\" aria-hidden=\"true\"></i>{{t:"
+                    + (m.group(1) == null ? item.key() : m.group(1)) + "}}</h1>"));
+        }
+        return m.appendTail(out).toString();
     }
 
     /** A text in the HTML: no tags and no {{ that the language step would read as a key. */

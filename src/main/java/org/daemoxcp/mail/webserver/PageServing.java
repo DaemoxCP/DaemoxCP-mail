@@ -155,6 +155,10 @@ final class PageServing {
             String notConfigured = I18n.tr("server.notConfigured");
             String mailHostname = Main.dbManager != null ? Main.dbManager.getMailHostname() : null;
             html = html.replace("{{MAIL_HOSTNAME}}", I18n.escapeHtml(mailHostname != null && !mailHostname.isEmpty() ? mailHostname : notConfigured));
+            // The Home's second line, as in DaemoxCP Web: the server's name, when it has one, and the system. No command.
+            String system = (System.getProperty("os.name", "") + " " + System.getProperty("os.version", "")).trim();
+            html = html.replace("{{SERVER_LINE}}", I18n.escapeHtml(mailHostname != null && !mailHostname.isEmpty()
+                    ? mailHostname + " \u00b7 " + system : system));
             String rcDomain = Main.dbManager != null ? Main.dbManager.getRoundcubeDomain() : "";
             html = html.replace("{{ROUNDCUBE_DOMAIN}}", I18n.escapeHtml(rcDomain != null && !rcDomain.isEmpty() ? rcDomain : notConfigured));
             sendHtml(exchange, renderPage(exchange, html, csrfToken));

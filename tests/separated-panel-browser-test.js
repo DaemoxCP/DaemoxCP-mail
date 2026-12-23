@@ -74,9 +74,9 @@ function portOpen(port) {
         await page.click('#linkConsole');
         await page.fill('#consoleCode', m ? m[1] : '');
         await Promise.all([page.waitForURL(u => !u.pathname.endsWith('/index'), { timeout: 30000 }).catch(() => {}), page.click('#btnConsole')]);
-        // Account to register a passkey when the administrator has none yet, the Dashboard once they have one (the
+        // Account to register a passkey when the administrator has none yet, the Home once they have one (the
         // installation of step 7 of the README registers it).
-        check('signed in: on Account or the Dashboard (' + new URL(page.url()).pathname + ')', ['/account', '/home'].includes(new URL(page.url()).pathname));
+        check('signed in: on Account or the Home (' + new URL(page.url()).pathname + ')', ['/account', '/home'].includes(new URL(page.url()).pathname));
 
         console.log('\n== 2. Every page ==');
         for (const p of PAGES) {

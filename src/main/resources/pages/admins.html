@@ -1,11 +1,14 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h1 class="h2"><i class="fas fa-users-cog me-2" aria-hidden="true"></i>{{t:adm.title}}</h1>
-                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addAdminModal">
+            <div class="page-head">
+                {{TITLE}}
+                <div class="page-actions">
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addAdminModal">
                     <i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:adm.new}}
                 </button>
+                </div>
             </div>
+            <p class="page-lead">{{t:adm.lead}}</p>
 
             <!-- Roles Info -->
             <div class="alert alert-info mb-4">

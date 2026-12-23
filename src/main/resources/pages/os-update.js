@@ -222,7 +222,7 @@
             const outcome = { completed: t('jr.ok'), error: t('jr.error'), unfinished: t('jr.unfinished'), ended: t('jr.ended') };
             const badge = { completed: 'upd-badge-ok', error: 'upd-badge-warn', unfinished: 'upd-badge-warn', ended: 'upd-badge-info' };
             let h = '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('jr.title')) + '</caption>'
-                + '<thead><tr><th scope="col">' + escHtml(t('jr.colWhen')) + '</th><th scope="col">' + escHtml(t('jr.colWhat')) + '</th>'
+                + '<thead class="table-light"><tr><th scope="col">' + escHtml(t('jr.colWhen')) + '</th><th scope="col">' + escHtml(t('jr.colWhat')) + '</th>'
                 + '<th scope="col">' + escHtml(t('jr.colOutcome')) + '</th><th scope="col"><span class="visually-hidden">' + escHtml(t('jr.view')) + '</span></th></tr></thead><tbody>';
             list.forEach(j => {
                 const when = new Date(j.startedUtc);

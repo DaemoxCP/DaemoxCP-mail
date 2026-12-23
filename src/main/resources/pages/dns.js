@@ -26,7 +26,7 @@
                     list.innerHTML = '<div class="alert alert-secondary py-2 mb-0 small"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>' + escHtml(t('dns.cfNone')) + '</div>';
                 } else {
                     let html = '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">' + escHtml(t('cf.tableAccounts')) + '</caption>';
-                    html += '<thead><tr><th scope="col">' + escHtml(t('dns.cfLabel')) + '</th><th scope="col">' + escHtml(t('dns.cfEmail')) + '</th><th scope="col">Token</th><th scope="col">' + escHtml(t('dns.cfLinked')) + '</th><th scope="col" class="text-end">' + escHtml(t('home.colActions')) + '</th></tr></thead><tbody>';
+                    html += '<thead class="table-light"><tr><th scope="col">' + escHtml(t('dns.cfLabel')) + '</th><th scope="col">' + escHtml(t('dns.cfEmail')) + '</th><th scope="col">Token</th><th scope="col">' + escHtml(t('dns.cfLinked')) + '</th><th scope="col" class="text-end">' + escHtml(t('home.colActions')) + '</th></tr></thead><tbody>';
                     cfAccounts.forEach(a => {
                         const linkedDomains = cfDomainsCf.filter(d => d.cloudflare_account_id === a.id).map(d => d.domain);
                         // Display row
@@ -64,7 +64,7 @@
                     assign.innerHTML = '<div class="text-muted small">' + escHtml(t('dns.cfAddDomainFirst')) + '</div>';
                 } else {
                     let html = '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">' + escHtml(t('dns.tableRotationMode')) + '</caption>';
-                    html += '<thead><tr><th scope="col">' + escHtml(t('st.colDomain')) + '</th><th scope="col">' + escHtml(t('dns.rotationMode')) + '</th></tr></thead><tbody>';
+                    html += '<thead class="table-light"><tr><th scope="col">' + escHtml(t('st.colDomain')) + '</th><th scope="col">' + escHtml(t('dns.rotationMode')) + '</th></tr></thead><tbody>';
                     cfDomainsCf.forEach(d => {
                         html += '<tr>';
                         html += '<td><code>' + escHtml(d.domain) + '</code></td>';
@@ -840,7 +840,7 @@
             }
             let h = '<div class="alert alert-' + cls + ' py-2 small mb-2">' + escHtml(textValue) + '</div>';
 
-            h += '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('dns.tableDkimSummary')) + '</caption><thead><tr>'
+            h += '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('dns.tableDkimSummary')) + '</caption><thead class="table-light"><tr>'
                + '<th scope="col">' + escHtml(t('st.colDomain')) + '</th><th scope="col">' + escHtml(t('dns.colSelector')) + '</th><th scope="col">' + escHtml(t('dns.colVerifies')) + '</th>'
                + '<th scope="col">' + escHtml(t('dns.colKeyAge')) + '</th><th scope="col">' + escHtml(t('dns.colRotation')) + '</th></tr></thead><tbody>';
             lines.forEach(d => {

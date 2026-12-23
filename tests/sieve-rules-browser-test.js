@@ -95,7 +95,7 @@ async function menuOf(page, address, item) {
         await menuOf(page, alice, IT['mbx.forwarding']);
         await shown(page, 'forwardingModal');
         await page.fill('#fwDestination', 'far@elsewhere.example');
-        await page.click('#forwardingModal button.btn-success');
+        await page.click('#forwardingModal button[data-on-click="addForwarding()"]');
         await soon(page.waitForSelector('#panelNotices .alert-danger, .panel-dialog-notices .alert-danger', { timeout: 5000 }));
         await soon(page.waitForFunction(() => document.getElementById('forwardingRules').textContent.includes('far@elsewhere.example'),
             null, { timeout: 5000 }));
@@ -157,7 +157,7 @@ async function menuOf(page, address, item) {
         await menuOf(page, alice, IT['mbx.forwarding']);
         await shown(page, 'forwardingModal');
         await page.fill('#fwDestination', 'near@elsewhere.example');
-        await page.click('#forwardingModal button.btn-success');
+        await page.click('#forwardingModal button[data-on-click="addForwarding()"]');
         await page.waitForFunction(() => document.getElementById('forwardingRules').textContent.includes('near@elsewhere.example'));
         await page.waitForTimeout(1000);
         const n = await notices(page);

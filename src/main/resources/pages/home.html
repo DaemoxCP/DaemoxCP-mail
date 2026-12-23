@@ -1,8 +1,8 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
             <div class="welcome-banner">
-                <h1 class="h2"><i class="fas fa-envelope-open-text me-2" aria-hidden="true"></i>{{t:home.dashTitle}}</h1>
-                <p class="mb-0">{{t:home.subtitle}}</p>
+                {{TITLE:brand.name|fas fa-envelope-open-text}}
+                <p class="server-line">{{SERVER_LINE}}</p>
             </div>
 
             <!-- A program still running the code from before its update: its fixes, security ones included, do not apply
@@ -63,7 +63,7 @@
                     </div>
                     <div id="dnsVerificationResults" data-style="display:none;">
                         <table class="table table-sm mb-2"><caption class="visually-hidden">{{t:home.tableDns}}</caption>
-                            <thead><tr><th scope="col">Record</th><th scope="col">{{t:home.colName}}</th><th scope="col">{{t:home.colCurrent}}</th><th scope="col">{{t:home.colExpected}}</th><th scope="col">{{t:home.colState}}</th></tr></thead>
+                            <thead class="table-light"><tr><th scope="col">Record</th><th scope="col">{{t:home.colName}}</th><th scope="col">{{t:home.colCurrent}}</th><th scope="col">{{t:home.colExpected}}</th><th scope="col">{{t:home.colState}}</th></tr></thead>
                             <tbody id="dnsVerificationBody"></tbody>
                         </table>
                         <div id="dnsVerificationSummary"></div>
@@ -74,7 +74,7 @@
                 </div>
             </div>
 
-{{part:home-panel-card}}            <h2 class="h3"><i class="fas fa-chart-line me-2" aria-hidden="true"></i>{{t:home.overview}}</h2>
+{{part:home-panel-card}}            <h2 class="section-title"><i class="fas fa-chart-line me-2" aria-hidden="true"></i>{{t:home.overview}}</h2>
             <div class="row">
                 <div class="col-md-4 mb-3">
                     <div class="card stat-card"><div class="card-body"><h3 class="h5 card-title"><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:nav.domains}}</h3><p class="card-text" id="domainCount">{{t:home.total}} -</p></div></div>
@@ -87,8 +87,8 @@
                 </div>
             </div>
 
-            <div class="d-flex justify-content-between align-items-center mt-4 mb-1">
-                <h2 class="h3 mb-0"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:home.services}}</h2>
+            <div class="section-head">
+                <h2 class="section-title"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:home.services}}</h2>
                 <button type="button" class="btn btn-outline-secondary btn-sm" id="versionsReread" data-on-click="loadVersions(true)"><i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:home.rereadVersions}}</button>
             </div>
             <p class="small text-muted mb-2" id="versionsState" role="status">{{t:home.readingVersions}}</p>
@@ -100,7 +100,7 @@
                 </table>
             </div>
 
-            <h2 class="h3 mt-4"><i class="fas fa-cubes me-2" aria-hidden="true"></i>{{t:home.otherSoftware}}</h2>
+            <h2 class="section-title"><i class="fas fa-cubes me-2" aria-hidden="true"></i>{{t:home.otherSoftware}}</h2>
             <div class="table-responsive">
                 <table class="table table-hover table-cards" aria-label="{{t:home.otherTable}}">
                     <thead class="table-light"><tr><th scope="col">Software</th><th scope="col">{{t:home.colPurpose}}</th><th scope="col">{{t:home.colVersion}}</th></tr></thead>
@@ -144,9 +144,10 @@
                 ['postfix','dovecot','mysql','rspamd','redis','clamav','roundcube'].forEach(svc => {
                     const el = document.getElementById(svc + '-status');
                     if (!el) return;
-                    const running = data[svc];
-                    el.textContent = running ? t('home.running') : t('home.stopped');
-                    el.className = 'badge ' + (running ? 'bg-success' : 'bg-danger');
+                    // "Stopped" only when the panel said so: a state it could not read is "Not known", as in DaemoxCP Web.
+                    const known = typeof data[svc] === 'boolean', running = data[svc] === true;
+                    el.textContent = t(!known ? 'home.unknown' : running ? 'home.running' : 'home.stopped');
+                    el.className = 'badge ' + (!known ? 'bg-secondary' : running ? 'bg-success' : 'bg-danger');
                 });
 
                 // Stats
@@ -254,15 +255,15 @@
 
                 if (data.all_passed) {
                     if (noticeText) noticeText.style.display = 'none';
-                    header.className = 'card-header bg-success text-white';
-                    header.innerHTML = '<i class="fas fa-check-circle me-2" aria-hidden="true"></i>' + escHtml(t('home.dnsOk'));
+                    header.className = 'card-header text-success';
+                    header.innerHTML = '<h2 class="card-heading"><i class="fas fa-check-circle me-2" aria-hidden="true"></i>' + escHtml(t('home.dnsOk')) + '</h2>';
                     summary.innerHTML = '<div class="alert alert-success mb-0 py-2">' +
                         '<i class="fas fa-check-circle me-2" aria-hidden="true"></i>' + escHtml(t('home.dnsAllOk')) + '<br>' +
                         '<small class="mt-1 d-block"><i class="fas fa-arrow-right me-1" aria-hidden="true"></i>' + escHtml(t('home.dnsFullRecords')) + ' ' +
                         '<a href="/dns" class="fw-bold">DNS</a></small></div>';
                 } else {
-                    header.className = 'card-header bg-danger text-white';
-                    header.innerHTML = '<i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>' + escHtml(t('home.dnsToFix'));
+                    header.className = 'card-header text-danger';
+                    header.innerHTML = '<h2 class="card-heading"><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>' + escHtml(t('home.dnsToFix')) + '</h2>';
                     const failed = data.checks.filter(c => !c.passed);
                     // The instructions for the A record are shown when it is the A record that is
                     // missing, not every time any optional record is absent.
@@ -375,11 +376,11 @@
                             '<small class="text-muted"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>' + t('home.cfPathRecord.html', { domain: escHtml(rcBaseDomain) }) + '</small>' +
                             '</div></div>';
 
-                        // Update header to danger if not already
+                        // The header says it too, if it did not already
                         const header = document.getElementById('dnsVerificationHeader');
-                        if (!header.className.includes('bg-danger')) {
-                            header.className = 'card-header bg-danger text-white';
-                            header.innerHTML = '<i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>' + escHtml(t('home.dnsToFix'));
+                        if (!header.className.includes('text-danger')) {
+                            header.className = 'card-header text-danger';
+                            header.innerHTML = '<h2 class="card-heading"><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>' + escHtml(t('home.dnsToFix')) + '</h2>';
                         }
                     }
                 })
