@@ -226,7 +226,7 @@ public class PanelUpdateTest {
                 + "boot_environment=before-panel-upgrade-x\npid=" + alive.pid() + "\nupdated=" + now + "\nmessage=start\n";
         // The copy of the release the program had no time to remove, beside what is not to be touched.
         PanelUpdate.temporary = Files.createTempDirectory("copies");
-        java.nio.file.attribute.FileTime before = java.nio.file.attribute.FileTime.from(java.time.Instant.now().minusSeconds(7200));
+        java.nio.file.attribute.FileTime before = java.nio.file.attribute.FileTime.from(java.time.Instant.now().minusSeconds(600));
         Map<String, Boolean> goes = new java.util.LinkedHashMap<>();
         goes.put("daemoxcp-mail-update.Ab12Cd", true);
         goes.put("panel-upgrade.Zz90Aa", true);
@@ -285,15 +285,26 @@ public class PanelUpdateTest {
             PanelUpdate.settleInterrupted(c[1]);
             check("  left as it is: " + c[2], Files.readString(file).equals(c[0]));
         }
+        // An update cut and begun again at once: the state is the second's, and the first one's copy has nobody but the start.
+        Path old = PanelUpdate.temporary.resolve("daemoxcp-mail-update.Old001"), fresh = PanelUpdate.temporary.resolve("daemoxcp-mail-update.New001");
+        for (Path d : List.of(old, fresh)) {
+            Files.createDirectories(d);
+            Files.writeString(d.resolve("daemoxcp-mail.jar"), "x");
+            Files.setLastModifiedTime(d, java.nio.file.attribute.FileTime.from(java.time.Instant.now().minusSeconds(d == old ? 7200 : 1800)));
+        }
         Process still = new ProcessBuilder("/bin/sh", fake.toString()).start();
         try {
             String live = cut.replace("STEP", "first_start").replaceAll("pid=[0-9]+", "pid=" + still.pid());
             Files.writeString(file, live);
             PanelUpdate.settleInterrupted("1.0.6");
             check("  the first start the program itself makes: its state is its own", Files.readString(file).equals(live));
+            check("  and the copies of an earlier one stay while it works", Files.isDirectory(old) && Files.isDirectory(fresh));
         } finally {
             still.destroyForcibly().waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
         }
+        Files.writeString(file, cut.replace("STEP", "done").replace("state=running", "state=done"));
+        PanelUpdate.settleInterrupted("1.0.6");
+        check("  nothing at work: at any start the copies of an hour ago go, those of now stay", !Files.exists(old) && Files.isDirectory(fresh));
     }
 
     // ---------------------------------------------------------------------------------------------------------------

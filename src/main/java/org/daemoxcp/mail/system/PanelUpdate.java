@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -64,7 +65,7 @@ public final class PanelUpdate {
      * How long a start written by the panel counts as running without the script's pid: the script writes its own
      * state within a second of its start; if it has not after this, it did not start.
      */
-    static final java.time.Duration STARTING = java.time.Duration.ofSeconds(60);
+    static final Duration STARTING = Duration.ofSeconds(60);
 
     /** daemon(8) of the base system. */
     static String daemon = "/usr/sbin/daemon";
@@ -117,6 +118,9 @@ public final class PanelUpdate {
     static void settleInterrupted(String current) {
         Path file = stateDir.resolve(STATUS_NAME);
         Map<String, String> st = readStatus(file);
+        // The copies of an update that was cut and begun again at once, before the panel said how the first had ended. An
+        // hour old: not those of somebody who checks a release at the terminal now.
+        if (!running(st, Instant.now())) removeCopies(Duration.ofHours(1));
         String pid = st.getOrDefault("pid", ""), step = st.getOrDefault("step", "");
         if (!"running".equals(st.get("state")) || !"upgrade".equals(st.get("command")) || "rollback".equals(step)
                 || pid.isEmpty() || alive(pid)) return;
@@ -131,7 +135,7 @@ public final class PanelUpdate {
         st.put("message", message);
         StringBuilder text = new StringBuilder();
         for (String k : KEYS) text.append(k).append('=').append(st.getOrDefault(k, "")).append('\n');
-        removeCopies();
+        removeCopies(Duration.ZERO);
         try {
             replaceStatus(text.toString());
             LOGGER.info("[PanelUpdate] DONE: the update to " + st.get("version") + ", " + message);
@@ -146,13 +150,13 @@ public final class PanelUpdate {
 
     /**
      * The release's copy that the interrupted program had no time to remove, 30 MB each time (23/12/2026): only a folder
-     * with that program's name, of this user, of before this start, and only the files in it. Anything else in it stays,
-     * and the folder with it.
+     * with that program's name, of this user, {@code older} than this start, and only the files in it. Anything else in it
+     * stays, and the folder with it.
      */
-    private static void removeCopies() {
+    private static void removeCopies(Duration older) {
         // Asked of a new handle: the clock is set right at a boot, FreeBSD then moves every process's start with it, and the
         // JVM's own handle, which remembers the one from before, answers nothing any more (measured on 23/12/2026).
-        Instant start = ProcessHandle.of(ProcessHandle.current().pid()).flatMap(h -> h.info().startInstant()).orElse(Instant.EPOCH);
+        Instant start = ProcessHandle.of(ProcessHandle.current().pid()).flatMap(h -> h.info().startInstant()).orElse(Instant.EPOCH).minus(older);
         try (java.nio.file.DirectoryStream<Path> all = Files.newDirectoryStream(temporary, f -> COPY.matcher(f.getFileName().toString()).matches())) {
             for (Path folder : all) {
                 try {
