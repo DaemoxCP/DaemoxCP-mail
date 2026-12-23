@@ -725,7 +725,7 @@ public final class UpdateManager {
         };
     }
 
-    private static Runnable endedAfter(Job j, Runnable work, java.util.function.Consumer<Job> ended) {
+    static Runnable endedAfter(Job j, Runnable work, java.util.function.Consumer<Job> ended) {
         return () -> {
             try { work.run(); }
             finally {

@@ -82,6 +82,16 @@ public class JobResumeTest {
         check("  when it ends by itself, well or not, nothing is left to resume", PackageQueue.runningRecord().isEmpty()
                 && JobResume.once(starts).isEmpty() && asked.isEmpty());
 
+        // What follows a job's end is told how it ended, also when the job breaks, and cannot break the job's end.
+        String[] told = {"", ""};
+        UpdateManager.Job well = new UpdateManager.Job("all-1", "everything"), broken = new UpdateManager.Job("all-2", "everything");
+        UpdateManager.endedAfter(well, () -> well.status = "completed", x -> told[0] = x.id + " " + x.status).run();
+        boolean thrown = false;
+        try { UpdateManager.endedAfter(broken, () -> { broken.status = "error"; throw new IllegalStateException("broken"); }, x -> told[1] = x.id + " " + x.status).run(); }
+        catch (IllegalStateException e) { thrown = true; }
+        UpdateManager.endedAfter(well, () -> { }, x -> { throw new IllegalStateException("what follows is broken"); }).run();
+        check("  and what follows its end was told how it ended, also when it broke", told[0].equals("all-1 completed") && told[1].equals("all-2 error") && thrown);
+
         System.out.println("== 2. Interrupted ==");
         clean();
         PackageQueue.writeJson(PackageQueue.running(), trace("all-1", kept));
