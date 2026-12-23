@@ -150,7 +150,9 @@ public final class PanelUpdate {
      * and the folder with it.
      */
     private static void removeCopies() {
-        Instant start = ProcessHandle.current().info().startInstant().orElse(Instant.EPOCH);
+        // Asked of a new handle: the clock is set right at a boot, FreeBSD then moves every process's start with it, and the
+        // JVM's own handle, which remembers the one from before, answers nothing any more (measured on 23/12/2026).
+        Instant start = ProcessHandle.of(ProcessHandle.current().pid()).flatMap(h -> h.info().startInstant()).orElse(Instant.EPOCH);
         try (java.nio.file.DirectoryStream<Path> all = Files.newDirectoryStream(temporary, f -> COPY.matcher(f.getFileName().toString()).matches())) {
             for (Path folder : all) {
                 try {

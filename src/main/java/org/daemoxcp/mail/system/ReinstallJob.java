@@ -294,8 +294,8 @@ public final class ReinstallJob {
     }
 
     private static String java() {
-        return ProcessHandle.current().info().command()
-                .orElse(Path.of(System.getProperty("java.home"), "bin", "java").toString());
+        String java = PanelSeparation.javaPath();
+        return java != null ? java : Path.of(System.getProperty("java.home"), "bin", "java").toString();
     }
 
     private static void setPermissions(Path p, String perms) {

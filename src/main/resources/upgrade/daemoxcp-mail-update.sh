@@ -884,7 +884,23 @@ mailbox_state() {
     rm -rf "$t"
 }
 
+# A server just switched on: rc starts the services one after the other (clamd alone takes over a minute), and one not
+# running yet is not down. rc is the /etc/rc that init started, the leader of its session (an "s" in the state): what a
+# script of its leaves in the background keeps the same command and leads nothing. ps's lines on the standard input.
+rc_at_work() {
+    grep -Eq '^ *1 +[A-Za-z][^ ]*s[^ ]* .* /etc/rc autoboot$'
+}
+
+wait_for_services() {
+    ps -axww -o ppid= -o stat= -o command= | rc_at_work || return 0
+    say "The server is still starting its services: I wait for them, fifteen minutes at most"
+    status running snapshot "the server is still starting its services"
+    i=0
+    while [ $i -lt 450 ] && ps -axww -o ppid= -o stat= -o command= | rc_at_work; do sleep 2; i=$((i + 1)); done
+}
+
 STEP=snapshot
+wait_for_services
 status running snapshot "the state before"
 # In subshells, like every function whose output goes to a file: the shell handles a signal (Ctrl-C, kill) once
 # the command it waits for ends, and inside a function called with "> file" its own output would still be the

@@ -260,6 +260,14 @@ public class PanelUpdateTest {
                 goes.entrySet().stream().allMatch(e -> Files.exists(PanelUpdate.temporary.resolve(e.getKey()).resolve("daemoxcp-mail.jar")) != e.getValue())
                         && goes.entrySet().stream().allMatch(e -> Files.exists(PanelUpdate.temporary.resolve(e.getKey())) != e.getValue())
                         && Files.exists(aimed.resolve("kept")) && deep.stream().allMatch(d -> Files.exists(d.resolve("inside/kept"))));
+        // At a boot the clock is set right, and the JVM's own handle does not know its start any more: nobody asks it.
+        Path sources = Path.of("src/main/java");
+        List<String> asked = new java.util.ArrayList<>();
+        if (Files.isDirectory(sources)) try (var all = Files.walk(sources)) {
+            for (Path f : all.filter(x -> x.toString().endsWith(".java")).toList())
+                if (Files.readString(f).contains("ProcessHandle.current().info()")) asked.add(f.getFileName().toString());
+        }
+        check("  no class asks the JVM's own handle when it started: " + asked, asked.isEmpty());
         check("the new version is in place and has just started: done, and where it was interrupted is said", last != null && "done".equals(last.optString("state"))
                 && last.optString("message").contains("interrupted at first_start"));
         check("  what is needed to go back stays named", last != null && "before-panel-upgrade-x".equals(last.optString("bootEnvironment"))
