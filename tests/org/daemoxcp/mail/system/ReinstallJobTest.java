@@ -147,7 +147,7 @@ public class ReinstallJobTest {
             String insideOut = new String(inside.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             int insideCode = inside.waitFor();
             echo(insideOut);
-            check("the menu says it runs it inside itself", insideOut.contains("is not here: the reinstallation runs inside this menu"));
+            check("the menu says it runs it inside itself", insideOut.contains("is not here: the installation runs inside this menu"));
             check("and it runs it to the end, succeeded", insideCode == 0 && insideOut.contains("step 12") && insideOut.contains("MENU RESULT true"));
             check("with its jar's script, not the old one", !insideOut.contains("stale script ran") && Files.exists(panel.resolve("script-done")));
             check("locked again, no list, the turn free", locked() == lockedBefore && !PackageQueue.statePresent() && takeAndRelease());
