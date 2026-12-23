@@ -1019,14 +1019,12 @@ next, in order of importance. Then:
 
 ## Support the project
 
-DaemoxCP Mail is free software, with no ads and no paid tier. Donations pay for the FreeBSD servers and test machines it is
-built and tested on, and for the time it takes to maintain it.
+I accept donations, through these links:
 
 - [Buy me a coffee](https://buymeacoffee.com/pietrogdamico)
 - [PayPal](https://www.paypal.com/paypalme/pietrogdamico28)
 
-Either way, a star helps the next person trust it. **Bugs and requests** go in this repository's
-[Issues](../../issues).
+**Bugs and requests** go in this repository's [Issues](../../issues).
 
 ---
 
