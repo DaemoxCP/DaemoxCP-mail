@@ -428,18 +428,32 @@ minutes. Opening outgoing port 25 (step 1) depends on your provider and can take
   |---|---|---|
   | `mail.example.com` | the mail server: MX, SMTP, IMAP, the server's reverse DNS | **DNS only** (grey cloud) |
   | `webmail.example.com` | the webmail (Roundcube), on port **8443** | **Proxied** (orange cloud) |
-  | `panel.example.com` | this panel, on port **2096** | **Proxied** (orange cloud) |
+  | `mail1.example.net` | this panel, on port **2096**, in a domain kept only for your panels | **Proxied** (orange cloud) |
 
   The webmail and the panel are two names because each has its own certificate, its own configuration in the
-  menu (options 3 and 2) and its own port. They can be in the same domain or in two domains, as long as both
-  are on Cloudflare. The mail name must be different from both: mail (25, 465, 587, 993) does not go through
+  menu (options 3 and 2) and its own port. The mail name must be different from both: mail (25, 465, 587, 993) does not go through
   Cloudflare's proxy, the two web names do. Cloudflare proxies HTTPS on 443, 2053, 2083, 2087, **2096** and
   **8443**: that is why the panel and the webmail use those two ports.
 
-  **Best: a domain only for your panels.** Give the panel a name in a domain that serves nothing else, for example
-  `mail1.example.net` in a domain `example.net` kept for the panels of your servers, each server with its own name
-  and address. At least, give it a name that only the panel uses. Then the Cloudflare rule of step 2 can block every
-  address but yours on the whole domain, without touching the webmail, the mail names or anything else.
+The three names live in two domains, both on Cloudflare:
+
+| Domain (example) | What it is for | Who can open it |
+|---|---|---|
+| `example.net` | **only the panels**: `mail1.example.net` for this server, and `web1.example.net` if you also run [DaemoxCP Web](https://github.com/DaemoxCP/DaemoxCP-web) on another one | **only your addresses** |
+| `example.com`, and your other mail domains | the mail: `mail.example.com`, `webmail.example.com`, the mailboxes | everyone |
+
+**Why a domain only for the panels.** One rule at Cloudflare then closes the whole domain to everyone but you, with no
+exception to get right: a site or a webmail added later can never be closed by mistake, and a panel can never be left
+open by mistake. The domain needs nothing else: no site, no mail. One is enough for all your servers.
+
+```
+you, from an address in your list ──► Cloudflare ──► your provider's firewall ──► the panel (2096)
+anyone else, by the panel's name  ──► Cloudflare: blocked, not even the sign-in page
+anyone, by the server's address   ──► your provider's firewall: no answer
+```
+
+Each server has its own name in the panels' domain. If you have no domain to keep for the panels, use at least a name
+that only the panel uses, for example `panel.example.com`: step 2 says how the rule changes.
 
 ### Step 1 — At your provider (example: Hetzner Cloud)
 
@@ -481,29 +495,33 @@ minutes. Opening outgoing port 25 (step 1) depends on your provider and can take
 
 ### Step 2 — At Cloudflare
 
-1. **DNS records** (in each zone):
+1. **DNS records**:
 
-   | Type | Name | Content | Proxy status |
-   |---|---|---|---|
-   | A | `mail` | `203.0.113.10` (the server's IPv4) | **DNS only** |
-   | AAAA | `mail` | `2001:db8::10`, if the server has IPv6 | **DNS only** |
-   | MX | `@` | `mail.example.com`, priority 10 | — |
-   | A | `webmail` | `203.0.113.10` | **Proxied** |
-   | A | `panel` | `203.0.113.10` | **Proxied** |
+   | Domain | Type | Name | Content | Proxy status |
+   |---|---|---|---|---|
+   | `example.com` | A | `mail` | `203.0.113.10` (the server's IPv4) | **DNS only** |
+   | `example.com` | AAAA | `mail` | `2001:db8::10`, if the server has IPv6 | **DNS only** |
+   | `example.com` | MX | `@` | `mail.example.com`, priority 10 | — |
+   | `example.com` | A | `webmail` | `203.0.113.10` | **Proxied** |
+   | `example.net` | A | `mail1` | `203.0.113.10` | **Proxied** |
 
-   With IPv6 only, `mail`, `webmail` and `panel` are AAAA records with the server's IPv6, and there is no A record.
+   With IPv6 only, `mail`, `webmail` and `mail1` are AAAA records with the server's IPv6, and there is no A record.
 
    Repeat the MX record in every domain whose mail this server receives. SPF, DKIM, DMARC, MTA-STS, autoconfig
    and the SRV records are written later by the panel itself (step 7): you do not type them.
-2. **SSL/TLS encryption mode: Full (strict).** Cloudflare then talks to the server over HTTPS and checks its
+2. **SSL/TLS encryption mode: Full (strict)**, in both domains. Cloudflare then talks to the server over HTTPS and checks its
    certificate.
-3. **Origin certificates.** *SSL/TLS*, *Origin Server*, *Create Certificate*: key type RSA (2048), the host
-   names (for example `panel.example.com` and `webmail.example.com`, or `*.example.com` and `example.com`),
-   validity up to 15 years. Cloudflare shows the certificate and the private key once: save them as two files,
-   `panel-origin.pem` and `panel-origin.key`. Step 5 also needs the webmail's pair, `webmail-origin.pem` and
-   `webmail-origin.key`: if the same certificate covers the webmail too, save a second copy of it with those two
-   names. An origin certificate covers the names of one zone only: if the panel and the webmail are in two domains,
-   create one in each.
+3. **Two origin certificates**, one in each domain, because an origin certificate covers the names of one domain only.
+   *SSL/TLS*, *Origin Server*, *Create Certificate*: key type RSA (2048), validity up to 15 years. Cloudflare shows the
+   certificate and the private key once: save them at once, each as two files.
+
+   | In the domain | Host name | Save it as |
+   |---|---|---|
+   | `example.net` | `mail1.example.net` | `panel-origin.pem` and `panel-origin.key` |
+   | `example.com` | `webmail.example.com` | `webmail-origin.pem` and `webmail-origin.key` |
+
+   With the panel and the webmail in the same domain, one certificate with both names is enough: save a second copy of
+   it with the webmail's file names, because step 5 needs both pairs.
 4. **An API token for the panel.** *My Profile*, *API Tokens*, *Create Token*, template *Edit zone DNS*. It
    already has **Zone › DNS › Edit**: add **Zone › Zone › Read**, and in *Zone Resources* › *Include* › *Specific
    zone* choose each mail domain. Never the Global API Key. You enter it in the panel in step 7.
@@ -514,6 +532,15 @@ minutes. Opening outgoing port 25 (step 1) depends on your provider and can take
       lists* link next to a rule's value leads there too): content type **IP**, a name such as `panel_admins` (only
       lowercase letters, digits and `_`), and your addresses: your IPv4 and, if you have one, your IPv6 network as a
       `/64`, because a home IPv6 address usually changes inside its `/64`.
+
+      The Free plan gives one list for the whole account. If Cloudflare says that you reached the limit of your lists
+      and the one you have is not a list of your own addresses, you need no list: write the addresses in the rule
+      itself, separated by a space (the rule of point 2, with *Edit expression*):
+
+      ```
+      (not ip.src in {198.51.100.7 2001:db8:1:2::/64})
+      ```
+
    2. **The rule.** In the panel's zone, *Security rules* › *Create rule* › *Custom rules*: field **IP Source
       Address**, operator **is not in list**, value `panel_admins`, action **Block**. The expression it makes:
 
@@ -530,11 +557,25 @@ minutes. Opening outgoing port 25 (step 1) depends on your provider and can take
 
       Do not put the webmail's name in it unless only you use the webmail: the owners of the mailboxes sign in to
       it from anywhere.
-   3. **Check it.** From your address the panel opens; from another one, a phone on mobile data for example,
-      Cloudflare shows its block page.
+   3. **Check it, once the panel runs.** From your address the panel opens; from another one, a phone on mobile data
+      for example, Cloudflare shows its block page. By the server's address nobody gets an answer, you included:
 
-   When your address changes, add the new one to the list from Cloudflare's dashboard, which you reach from
-   anywhere: until then the panel stays closed to everyone else, you included. The rule holds only together with
+      ```bash
+      curl -sk -m 8 -o /dev/null https://203.0.113.10:2096/ && echo "OPEN: look at your provider's firewall" || echo "closed, as it should be"
+      ```
+
+   If something is not as it should be:
+
+   | What you see | Why, and what to do |
+   |---|---|
+   | Cloudflare's block page, from your own address | The page shows the address you come from: it is not in the list. Often it is the IPv6 one, because a browser uses IPv6 when it can: add its `/64` |
+   | It worked, and now you are blocked | Your address changed: add the new one to the list from Cloudflare's dashboard, which you reach from anywhere |
+   | The panel opens from the phone too | The rule is in another domain, or not deployed, or the panel's record is **DNS only**: make it **Proxied** |
+   | Error 521 or 522 | Cloudflare does not reach the server: the panel is not running, or your provider's firewall does not let Cloudflare's addresses in on 2096 |
+   | Error 525 or 526 | The certificate you gave the panel (step 6, option 2) is not for the panel's name, or has ended: make an origin certificate for `mail1.example.net` |
+   | The panel answers by the server's address | Your provider's firewall lets everyone in on 2096: only Cloudflare's addresses must |
+
+   The rule holds only together with
    the provider's firewall of step 1, where 2096 accepts only Cloudflare's addresses: without it, whoever knows the
    server's address could reach 2096 directly, skipping Cloudflare and the list.
 
@@ -665,7 +706,7 @@ Go through the options in this order:
    server its own local resolver.
 2. **2) Edit Panel Configuration.**
    - *PANEL PORT*: `2096` (already there);
-   - *PANEL HOST*: the panel's name, `panel.example.com`, in place of the `127.0.0.1` already there (not an IP
+   - *PANEL HOST*: the panel's name, `mail1.example.net`, in place of the `127.0.0.1` already there (not an IP
      address: passkeys and Cloudflare need a name);
    - *SSL CERTIFICATE* and *SSL PRIVATE KEY*: `/root/certs/panel-origin.pem` and
      `/root/certs/panel-origin.key` (pasting the PEM text works too).
@@ -693,7 +734,7 @@ Go through the options in this order:
 
 ### Step 7 — The first sign-in, and the panel's own set-up
 
-1. Open `https://panel.example.com:2096`. On the sign-in page choose **Code from the server console** and type
+1. Open `https://mail1.example.net:2096`. On the sign-in page choose **Code from the server console** and type
    the 8-digit code. The panel takes you to *Account*.
 2. **Passkeys.** In *Account*, register a passkey (fingerprint, face, device PIN or a hardware key), better two
    on two different devices. From now on you sign in with a passkey, or with a 6-digit code sent to your email.

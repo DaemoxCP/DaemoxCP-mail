@@ -434,19 +434,33 @@ minuti. L'apertura della porta 25 in uscita (passo 1) dipende dal fornitore e pu
   |---|---|---|
   | `mail.example.com` | il server di posta: MX, SMTP, IMAP, il DNS inverso del server | **Solo DNS** (nuvola grigia) |
   | `webmail.example.com` | la webmail (Roundcube), sulla porta **8443** | **Proxy** (nuvola arancione) |
-  | `panel.example.com` | questo pannello, sulla porta **2096** | **Proxy** (nuvola arancione) |
+  | `mail1.example.net` | questo pannello, sulla porta **2096**, in un dominio tenuto solo per i pannelli | **Proxy** (nuvola arancione) |
 
   Webmail e pannello hanno due nomi perché ognuno ha il suo certificato, la sua configurazione nel menu (opzioni
-  3 e 2) e la sua porta. Possono stare nello stesso dominio o in due domini, purché entrambi su Cloudflare. Il nome
-  della posta deve essere diverso da tutti e due: la posta (25, 465, 587, 993) non passa dal proxy di Cloudflare,
+  3 e 2) e la sua porta. Il nome della posta deve essere diverso da tutti e due: la posta (25, 465, 587, 993) non passa dal proxy di Cloudflare,
   i due nomi web sì. Cloudflare fa da proxy HTTPS sulle porte 443, 2053, 2083, 2087, **2096** e **8443**: per
   questo pannello e webmail usano quelle due.
 
-  **Meglio: un dominio solo per i tuoi pannelli.** Dai al pannello un nome in un dominio che non serve a
-  nient'altro, per esempio `mail1.example.net` in un dominio `example.net` tenuto per i pannelli dei tuoi server,
-  ogni server col suo nome e il suo indirizzo. Almeno, dagli un nome che usa solo il pannello. Così la regola di
-  Cloudflare del passo 2 può bloccare ogni indirizzo tranne i tuoi su tutto il dominio, senza toccare la webmail, i
-  nomi della posta o altro.
+I tre nomi stanno in due domini, tutti e due su Cloudflare:
+
+| Dominio (esempio) | A che cosa serve | Chi può aprirlo |
+|---|---|---|
+| `example.net` | **solo i pannelli**: `mail1.example.net` per questo server, e `web1.example.net` se usi anche [DaemoxCP Web](https://github.com/DaemoxCP/DaemoxCP-web) su un altro | **solo i tuoi indirizzi** |
+| `example.com`, e gli altri tuoi domini di posta | la posta: `mail.example.com`, `webmail.example.com`, le caselle | tutti |
+
+**Perché un dominio solo per i pannelli.** Così una sola regola di Cloudflare chiude tutto il dominio a chiunque non sia
+tu, senza eccezioni da azzeccare: un sito o una webmail aggiunti dopo non possono restare chiusi per sbaglio, e un
+pannello non può restare aperto per sbaglio. A quel dominio non serve altro: né siti, né posta. Ne basta uno per tutti i
+tuoi server.
+
+```
+tu, da un indirizzo del tuo elenco       ──► Cloudflare ──► firewall del fornitore ──► il pannello (2096)
+chiunque altro, col nome del pannello    ──► Cloudflare: bloccato, non vede nemmeno la pagina di accesso
+chiunque, con l'indirizzo del server     ──► firewall del fornitore: nessuna risposta
+```
+
+Ogni server ha il suo nome nel dominio dei pannelli. Se non hai un dominio da tenere per i pannelli, usa almeno un nome
+che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come cambia la regola.
 
 ### Passo 1 — Dal fornitore (esempio: Hetzner Cloud)
 
@@ -488,29 +502,33 @@ minuti. L'apertura della porta 25 in uscita (passo 1) dipende dal fornitore e pu
 
 ### Passo 2 — Su Cloudflare
 
-1. **Record DNS** (in ogni zona):
+1. **Record DNS**:
 
-   | Tipo | Nome | Contenuto | Stato del proxy |
-   |---|---|---|---|
-   | A | `mail` | `203.0.113.10` (l'IPv4 del server) | **Solo DNS** |
-   | AAAA | `mail` | `2001:db8::10`, se il server ha IPv6 | **Solo DNS** |
-   | MX | `@` | `mail.example.com`, priorità 10 | — |
-   | A | `webmail` | `203.0.113.10` | **Proxy** |
-   | A | `panel` | `203.0.113.10` | **Proxy** |
+   | Dominio | Tipo | Nome | Contenuto | Stato del proxy |
+   |---|---|---|---|---|
+   | `example.com` | A | `mail` | `203.0.113.10` (l'IPv4 del server) | **Solo DNS** |
+   | `example.com` | AAAA | `mail` | `2001:db8::10`, se il server ha IPv6 | **Solo DNS** |
+   | `example.com` | MX | `@` | `mail.example.com`, priorità 10 | — |
+   | `example.com` | A | `webmail` | `203.0.113.10` | **Proxy** |
+   | `example.net` | A | `mail1` | `203.0.113.10` | **Proxy** |
 
-   Con solo IPv6, `mail`, `webmail` e `panel` sono record AAAA con l'IPv6 del server, e non c'è nessun record A.
+   Con solo IPv6, `mail`, `webmail` e `mail1` sono record AAAA con l'IPv6 del server, e non c'è nessun record A.
 
    Ripeti il record MX in ogni dominio di cui questo server riceve la posta. SPF, DKIM, DMARC, MTA-STS, autoconfig
    e i record SRV li scrive dopo il pannello stesso (passo 7): non li scrivi tu.
-2. **Modalità di cifratura SSL/TLS: Full (strict).** Cloudflare parla al server in HTTPS e ne controlla il
+2. **Modalità di cifratura SSL/TLS: Full (strict)**, in tutti e due i domini. Cloudflare parla al server in HTTPS e ne controlla il
    certificato.
-3. **Certificati d'origine.** *SSL/TLS*, *Origin Server*, *Create Certificate*: tipo di chiave RSA (2048), i nomi
-   (per esempio `panel.example.com` e `webmail.example.com`, oppure `*.example.com` ed `example.com`), validità fino
-   a 15 anni. Cloudflare mostra certificato e chiave privata una volta sola: salvali in due file,
-   `panel-origin.pem` e `panel-origin.key`. Al passo 5 serve anche la coppia della webmail, `webmail-origin.pem` e
-   `webmail-origin.key`: se lo stesso certificato copre anche la webmail, salvane una seconda copia con quei due
-   nomi. Un certificato d'origine copre i nomi di una sola zona: se pannello e webmail stanno in due domini, creane
-   uno in ciascuno.
+3. **Due certificati d'origine**, uno in ogni dominio, perché un certificato d'origine copre i nomi di un dominio solo.
+   *SSL/TLS*, *Origin Server*, *Create Certificate*: tipo di chiave RSA (2048), validità fino a 15 anni. Cloudflare
+   mostra certificato e chiave privata una volta sola: salvali subito, ognuno in due file.
+
+   | Nel dominio | Nome | Salvalo come |
+   |---|---|---|
+   | `example.net` | `mail1.example.net` | `panel-origin.pem` e `panel-origin.key` |
+   | `example.com` | `webmail.example.com` | `webmail-origin.pem` e `webmail-origin.key` |
+
+   Con pannello e webmail nello stesso dominio basta un certificato con tutti e due i nomi: salvane una seconda copia
+   con i nomi dei file della webmail, perché al passo 5 servono tutte e due le coppie.
 4. **Un token API per il pannello.** *My Profile*, *API Tokens*, *Create Token*, modello *Edit zone DNS*. Ha già
    **Zone › DNS › Edit**: aggiungi **Zone › Zone › Read**, e in *Zone Resources* › *Include* › *Specific zone*
    scegli ogni dominio di posta. Mai la Global API Key. Lo inserisci nel pannello al passo 7.
@@ -523,6 +541,15 @@ minuti. L'apertura della porta 25 in uscita (passo 1) dipende dal fornitore e pu
       tipo di contenuto **IP**, un nome come `panel_admins` (solo lettere minuscole, cifre e `_`), e i tuoi
       indirizzi: il tuo IPv4 e, se ce l'hai, la tua rete IPv6 come `/64`, perché l'indirizzo IPv6 di casa di solito
       cambia dentro il suo `/64`.
+
+      Il piano Free dà un elenco solo per tutto l'account. Se Cloudflare dice che hai raggiunto il limite dei tuoi
+      elenchi e quello che hai non è un elenco di indirizzi tuoi, l'elenco non serve: scrivi gli indirizzi dentro la
+      regola, separati da uno spazio (la regola del punto 2, con *Modifica espressione*):
+
+      ```
+      (not ip.src in {198.51.100.7 2001:db8:1:2::/64})
+      ```
+
    2. **La regola.** Nella zona del pannello, *Regole di sicurezza* › *Crea regola* › *Regole personalizzate*:
       campo **Indirizzo IP di origine**, operatore **non è nell'elenco**, valore `panel_admins`, azione **Blocca**.
       L'espressione che ne viene fuori:
@@ -540,11 +567,26 @@ minuti. L'apertura della porta 25 in uscita (passo 1) dipende dal fornitore e pu
 
       Non metterci il nome della webmail, a meno che la webmail la usi solo tu: i proprietari delle caselle ci
       entrano da ovunque.
-   3. **Controlla.** Dal tuo indirizzo il pannello si apre; da un altro, per esempio un telefono sulla rete
-      mobile, Cloudflare mostra la sua pagina di blocco.
+   3. **Controlla, quando il pannello è partito.** Dal tuo indirizzo il pannello si apre; da un altro, per esempio un
+      telefono sulla rete mobile, Cloudflare mostra la sua pagina di blocco. Con l'indirizzo del server non risponde a
+      nessuno, nemmeno a te:
 
-   Quando il tuo indirizzo cambia, aggiungi quello nuovo all'elenco dalla dashboard di Cloudflare, che raggiungi da
-   ovunque: fino ad allora il pannello resta chiuso a tutti, anche a te. La regola tiene solo insieme al firewall
+      ```bash
+      curl -sk -m 8 -o /dev/null https://203.0.113.10:2096/ && echo "APERTO: guarda il firewall del fornitore" || echo "chiuso, come deve essere"
+      ```
+
+   Se qualcosa non va:
+
+   | Che cosa vedi | Perché, e che cosa fare |
+   |---|---|
+   | La pagina di blocco di Cloudflare, dal tuo indirizzo | La pagina mostra l'indirizzo da cui arrivi: non è nell'elenco. Spesso è quello IPv6, perché il browser usa IPv6 quando può: aggiungi il suo `/64` |
+   | Funzionava, e adesso sei bloccato | Il tuo indirizzo è cambiato: aggiungi quello nuovo all'elenco dalla dashboard di Cloudflare, che raggiungi da ovunque |
+   | Il pannello si apre anche dal telefono | La regola è in un altro dominio, o non è attiva, oppure il record del pannello è **Solo DNS**: mettilo **Proxy** |
+   | Errore 521 o 522 | Cloudflare non raggiunge il server: il pannello è fermo, oppure il firewall del fornitore non fa entrare gli indirizzi di Cloudflare sulla 2096 |
+   | Errore 525 o 526 | Il certificato che hai dato al pannello (passo 6, opzione 2) non è per il nome del pannello, o è scaduto: fanne uno d'origine per `mail1.example.net` |
+   | Il pannello risponde con l'indirizzo del server | Il firewall del fornitore fa entrare tutti sulla 2096: devono entrare solo gli indirizzi di Cloudflare |
+
+   La regola tiene solo insieme al firewall
    del fornitore del passo 1, dove la 2096 accetta solo gli indirizzi di Cloudflare: senza, chi conosce l'indirizzo
    del server potrebbe arrivare alla 2096 direttamente, saltando Cloudflare e l'elenco.
 
@@ -675,7 +717,7 @@ inglese. Segui le opzioni in quest'ordine:
    risolutore locale.
 2. **2) Edit Panel Configuration.**
    - *PANEL PORT*: `2096` (c'è già);
-   - *PANEL HOST*: il nome del pannello, `panel.example.com`, al posto del `127.0.0.1` che c'è già (non un indirizzo
+   - *PANEL HOST*: il nome del pannello, `mail1.example.net`, al posto del `127.0.0.1` che c'è già (non un indirizzo
      IP: passkey e Cloudflare vogliono un nome);
    - *SSL CERTIFICATE* e *SSL PRIVATE KEY*: `/root/certs/panel-origin.pem` e `/root/certs/panel-origin.key`
      (funziona anche incollare il testo PEM).
@@ -702,7 +744,7 @@ inglese. Segui le opzioni in quest'ordine:
 
 ### Passo 7 — Il primo accesso, e la configurazione dal pannello
 
-1. Apri `https://panel.example.com:2096`. Nella pagina di accesso scegli **Codice dalla console del server** e
+1. Apri `https://mail1.example.net:2096`. Nella pagina di accesso scegli **Codice dalla console del server** e
    scrivi il codice di 8 cifre. Il pannello ti porta in *Account*.
 2. **Passkey.** In *Account* registra una passkey (impronta, volto, PIN del dispositivo o una chiave hardware),
    meglio due su due dispositivi diversi. Da qui in poi entri con una passkey, o con un codice di 6 cifre via email.
