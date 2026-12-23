@@ -807,6 +807,12 @@ telefono) con queste impostazioni:
   com'è finita. Un aggiornamento di FreeBSD lasciato a metà da qualcuno viene finito per primo: finché resta così,
   `freebsd-update` rifiuta ogni patch nuova. I passaggi grossi non vengono ripresi, perché ognuno ha la sua copia e la
   sua strada per tornare indietro: Dovecot alla 2.4, MySQL da 8.0 a 8.4 e il cambio di ramo dei pacchetti.
+- **Una nuova versione di FreeBSD** (la 15.2 dopo la 15.1): il pannello legge quali versioni ci sono, e fino a quando
+  ognuna è supportata, sulla [pagina di FreeBSD](https://www.freebsd.org/security/), una volta al giorno e con *Cerca
+  aggiornamenti*. La pagina *Aggiornamenti* propone poi il passaggio, dentro la stessa versione maggiore, e ti
+  guida: lo scaricamento della versione nuova è un comando da terminale, il resto è sulla pagina. Una volta partito,
+  né un riavvio né la corrente che va via lo lasciano a metà: il server prosegue da solo. La richiesta non dice niente del tuo server (FreeBSD ne vede
+  l'indirizzo, come con ogni aggiornamento).
 - **Il pannello stesso**: un pulsante. Quando esce una versione nuova, il pannello te lo dice. Una volta al giorno
   legge l'elenco delle release di [DaemoxCP/DaemoxCP-mail](https://github.com/DaemoxCP/DaemoxCP-mail/releases) su
   GitHub. Se una è più nuova del pannello, lo dice, col link alla pagina della release:

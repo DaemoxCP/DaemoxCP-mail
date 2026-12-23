@@ -794,6 +794,11 @@ settings:
   FreeBSD that somebody left halfway is finished first: until it is, `freebsd-update` refuses every new patch. The
   big moves are not resumed, because each has its own copy and its own way back: Dovecot to 2.4, MySQL 8.0 to 8.4,
   and the change of package branch.
+- **A new FreeBSD release** (15.2 after 15.1): the panel reads which releases there are, and until when each is
+  supported, on [FreeBSD's own page](https://www.freebsd.org/security/), once a day and with *Check for updates*. The
+  *Updates* page then offers the move, within the same major version, and guides you through it: the download of the new
+  release is one command at the terminal, the rest is on the page. Once it has started, neither a restart nor a power
+  cut leaves it halfway: the server goes on by itself. The request says nothing about your server (FreeBSD sees its address, as with every update).
 - **The panel itself**: one button. When a new version is out, the panel tells you. Once a day it reads the list
   of releases of [DaemoxCP/DaemoxCP-mail](https://github.com/DaemoxCP/DaemoxCP-mail/releases) on GitHub. If one is
   newer than the panel, it says so, with the link to the release page:
