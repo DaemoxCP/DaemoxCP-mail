@@ -257,7 +257,10 @@ public final class PackageQueue {
     private static final java.util.regex.Pattern LOCK_PID = java.util.regex.Pattern.compile("^pid ([0-9]{1,10}),");
 
     /** The pid written in the lock file by whoever took it last ("pid N, ...", takeFileLock); 0 if it cannot be read. */
-    static long lockPid() {
+    static synchronized long lockPid() {
+        // Never while this process holds the turn: closing any opening of a file drops the process's locks on it. The turn
+        // of this process comes before its lock, and both this and the taking hold the class's monitor.
+        if (IN_PROGRESS.get() != null) return 0;
         try {
             java.util.regex.Matcher m = LOCK_PID.matcher(new String(Files.readAllBytes(turnLock), StandardCharsets.UTF_8).trim());
             return m.find() ? Long.parseLong(m.group(1)) : 0;
@@ -283,7 +286,7 @@ public final class PackageQueue {
      * the message for whoever finds it taken (or for whoever cannot even open the file: without the
      * lock we do not start, because a turn that does not hold across processes is the one that broke).
      */
-    private static String takeFileLock(Turn t) {
+    private static synchronized String takeFileLock(Turn t) {
         FileChannel c = null;
         try {
             Files.createDirectories(turnLock.getParent());
