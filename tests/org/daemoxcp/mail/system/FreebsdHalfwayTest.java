@@ -60,16 +60,11 @@ public class FreebsdHalfwayTest {
 
     /** The panel's own search for libz.so.6 with other tools before the system's: its exit code. */
     private static int searched(Path tools) throws Exception {
-        return searched(tools, d.resolve("files.txt"));
-    }
-
-    private static int searched(Path tools, Path files) throws Exception {
         Path list = Files.writeString(d.resolve("list.txt"), "libz.so.6\n");
         org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.runShellWith(java.time.Duration.ofSeconds(60), "PATH=$1:$PATH; export PATH; shift; " + FreebsdHalfway.search,
-                tools.toString(), list.toString(), files.toString(), d.resolve("local").toString());
+                tools.toString(), list.toString(), d.resolve("local").toString());
         found = r.output();
         Files.delete(list);
-        if (files.startsWith(d)) Files.deleteIfExists(files);
         return r.exitCode();
     }
 
@@ -163,8 +158,13 @@ public class FreebsdHalfwayTest {
         }
         Files.writeString(fake, "#!/bin/sh\n[ $# -gt 5 ] && exit 2\nexec " + real + " \"$@\"\n");
         check("  a group of files it could not read whole is read again one by one: believed", searched(tools) == 0 && found.contains("local/bin/modern"));
-        int full = searched(tools, Path.of("/dev/full"));
-        check("the list of the files cut by a full disk, of which find says nothing: not believed (exit " + full + ")", full == 4);
+        Files.delete(fake);
+        Path cut = tools.resolve("find");
+        Files.writeString(cut, "#!/bin/sh\n/usr/bin/find \"$@\" | head -c 40\nkill -KILL $$\n");
+        Files.setPosixFilePermissions(cut, PosixFilePermissions.fromString("rwxr-xr-x"));
+        int stopped = searched(tools);
+        check("find stopped before the end of its list: not believed (exit " + stopped + ")", stopped == 3);
+        check("  and that list never on the disk, where a full disk cuts it in silence", !FreebsdHalfway.search.replace("2>/dev/null", "").contains(">"));
         clean(tools);
         String whole = FreebsdHalfway.search;
         FreebsdHalfway.search = "echo /usr/local/bin/pkg; exit 3";

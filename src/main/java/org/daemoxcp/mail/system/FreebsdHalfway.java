@@ -115,15 +115,15 @@ public final class FreebsdHalfway {
     /**
      * The search, whole or not believed: a grep that was stopped (no memory left, for example) leaves files not searched,
      * and "nobody uses it" would then be a guess. find may miss what goes away while it looks (its code 1), and nothing
-     * else; on a full disk it says nothing at all (measured, 23/12/2026), so the list must end with its last line; a group of files grep could not read whole is read again one by one, and only what is gone is passed over. A variable only for the tests.
+     * else. Its list goes straight to grep and never through a file: on a full disk find cuts it and says nothing
+     * (measured, 23/12/2026). A group of files grep could not read whole is read again one by one, and only what is gone
+     * is passed over. A variable only for the tests.
      */
-    static String search = "list=$1; files=$2; shift 2; "
-            + "find -H \"$@\" -type f \\( -perm +111 -o -name '*.so*' \\) -print0 > \"$files\" 2>/dev/null; "
-            + "[ $? -le 1 ] || exit 3; printf '/dev/null\\0' >> \"$files\" 2>/dev/null; "
-            + "[ \"$(tail -c 10 \"$files\" | tr -d '\\0')\" = /dev/null ] || exit 4; "
+    static String search = "set -o pipefail; list=$1; shift; "
+            + "{ find -H \"$@\" -type f \\( -perm +111 -o -name '*.so*' \\) -print0 2>/dev/null; [ $? -le 1 ] || exit 3; } | "
             + "xargs -0 sh -c 'grep -lsF -f \"$0\" -- \"$@\"; [ $? -le 1 ] && exit 0; "
             + "for f do [ -e \"$f\" ] || continue; grep -lsF -f \"$0\" -- \"$f\"; [ $? -le 1 ] || [ ! -e \"$f\" ] || exit 255; done; exit 0' "
-            + "\"$list\" < \"$files\" 2>/dev/null";
+            + "\"$list\" 2>/dev/null";
 
     /**
      * The programs and libraries under those folders that name one of these libraries: a program linked to a library
@@ -134,12 +134,11 @@ public final class FreebsdHalfway {
         List<Path> here = folders.stream().filter(Files::isDirectory).toList();
         if (names.isEmpty() || here.isEmpty()) return List.of();
         for (String n : names) if (!NAME.matcher(n).matches()) throw new IllegalStateException("a library's name of another shape");
-        Path list = null, files = null;
+        Path list = null;
         try {
             list = Files.createTempFile("old-libraries", ".txt", PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
             Files.write(list, names);
-            files = Files.createTempFile("old-libraries", ".files", PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-            List<String> values = new ArrayList<>(List.of(list.toString(), files.toString()));
+            List<String> values = new ArrayList<>(List.of(list.toString()));
             for (Path f : here) values.add(f.toString());
             Shell.Result r = Shell.runShellWith(Duration.ofMinutes(15), search, values.toArray(new String[0]));
             if (r.timedOut()) throw new IllegalStateException("the search for who uses the old libraries did not end in time");
@@ -148,8 +147,7 @@ public final class FreebsdHalfway {
         } catch (IOException e) {
             throw new IllegalStateException("the search for who uses the old libraries could not start", e);
         } finally {
-            for (Path f : new Path[]{list, files})
-                if (f != null) try { Files.deleteIfExists(f); } catch (IOException ignored) { }
+            if (list != null) try { Files.deleteIfExists(list); } catch (IOException ignored) { }
         }
     }
 
