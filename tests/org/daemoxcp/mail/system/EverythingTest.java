@@ -143,12 +143,37 @@ public class EverythingTest {
                 && alone.toJson().getString("consoleLog").contains("install lmdb0"));
 
         System.out.println("\n== A service that takes a while to start ==");
-        // MySQL 8.4.11 -> 8.4.13 on the VM: «not running» right after the restart, running a few seconds later.
+        // MySQL 8.4.11 -> 8.4.13 on the VM: "not running" for 24 seconds after the restart, while it updates its data.
         int[] asked = {0};
+        check("up at the third look: it is up (asked 3 times)", ServiceChecks.waitUp(() -> ++asked[0] >= 3, () -> false, 5, 5, 50) && asked[0] == 3);
         long t0 = System.currentTimeMillis();
-        check("up at the third look: it is up (asked 3 times)", ServiceChecks.waitUntil(5, 50, () -> ++asked[0] >= 3) && asked[0] == 3);
-        check("never up: no, after the time given and not long after", !ServiceChecks.waitUntil(1, 100, () -> false)
+        check("down, with no sign of starting: no, after the short time", !ServiceChecks.waitUp(() -> false, () -> false, 1, 60, 100)
                 && System.currentTimeMillis() - t0 < 4000);
+        int[] looks = {0};
+        check("starting: waited for past the short time", ServiceChecks.waitUp(() -> ++looks[0] >= 4, () -> true, 0, 60, 50) && looks[0] == 4);
+        long t1 = System.currentTimeMillis();
+        check("starting for ever: no, after the long time", !ServiceChecks.waitUp(() -> false, () -> true, 0, 1, 100)
+                && System.currentTimeMillis() - t1 < 4000);
+        int[] once = {0};
+        check("only a look, for one that is down: asked once", !ServiceChecks.waitUp(() -> { once[0]++; return false; }, () -> false, 0, 60, 50) && once[0] == 1);
+        check("MySQL's programs are starting while they are young: one at work for longer is not waited for",
+                ServiceChecks.young("  700\n   12\n", 600) && !ServiceChecks.young("  700\n 86400\n", 600) && !ServiceChecks.young("", 600) && !ServiceChecks.young(null, 600));
+
+        System.out.println("\n== FreeBSD left halfway: the order, and going on after an interruption ==");
+        List<EverythingUpdate.EverythingStep> asks = List.of(step("os", "", ""), step("plain", "", SIG), step("package", "nginx", SIG), step("java", "", SIG));
+        EverythingUpdate.oldLibrariesInUse = () -> false;
+        check("FreeBSD first, as always", EverythingUpdate.packagesFirst(asks).equals(asks));
+        EverythingUpdate.oldLibrariesInUse = () -> true;
+        check("a package still asks for an old library: the packages, then FreeBSD, then Java, which stops the panel", EverythingUpdate.packagesFirst(asks).stream()
+                .map(EverythingUpdate.EverythingStep::kind).toList().equals(List.of("plain", "package", "os", "java")));
+        check("  with no package to update the order does not change",
+                EverythingUpdate.packagesFirst(List.of(step("os", "", ""), step("java", "", SIG))).get(0).kind().equals("os"));
+        EverythingUpdate.oldLibrariesInUse = () -> false;
+        JSONObject never = EverythingUpdate.resume(new JSONObject().put("resume", new JSONObject().put("approved", new JSONObject())
+                .put("steps", new org.json.JSONArray().put(new JSONObject().put("kind", "something").put("name", "x").put("signature", "")))));
+        check("going on with something that is not a step: refused for good, with the reason", never.optBoolean("never") && !never.optBoolean("success")
+                && !never.optString("error").isEmpty());
+        check("  and so is what has no steps", EverythingUpdate.resume(new JSONObject()).optBoolean("never"));
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);

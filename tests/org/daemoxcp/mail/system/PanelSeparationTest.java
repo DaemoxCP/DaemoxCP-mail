@@ -62,6 +62,24 @@ public class PanelSeparationTest {
         }
 
         System.out.println("\n== 2. The daemon(8) line ==");
+        // The JVM's java: at a boot the clock is set right, and the JVM's own handle answers nothing any more (23/12/2026).
+        var keepHome = PanelSeparation.javaHome;
+        var keepCommand = PanelSeparation.processCommand;
+        String own = java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        check("java's own path, asked of a new handle", PanelSeparation.processCommand.get().filter(c -> c.endsWith("java")).isPresent());
+        PanelSeparation.processCommand = java.util.Optional::empty;
+        check("java found from the JVM's own java.home, though there is no path for the process", own.equals(PanelSeparation.javaPath()));
+        PanelSeparation.javaHome = () -> "/nonexistent";
+        PanelSeparation.processCommand = () -> java.util.Optional.of(own);
+        check("  java.home without a java: the process's path", own.equals(PanelSeparation.javaPath()));
+        PanelSeparation.processCommand = java.util.Optional::empty;
+        check("  neither: none (the panel then stays in one process, said)", PanelSeparation.javaPath() == null);
+        PanelSeparation.javaHome = keepHome;
+        PanelSeparation.processCommand = keepCommand;
+        String src = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/org/daemoxcp/mail/system/PanelSeparation.java"));
+        check("the start uses the jar and java the preparation found, and an error of its own is a reason, not the panel's end",
+                src.contains("String java = preparedJava != null ? preparedJava : javaPath()") && src.contains("} catch (RuntimeException e) {")
+                        && src.contains("why = \"the web part could not be started: \" + e;"));
         List<String> cmd = PanelSeparation.command("/usr/local/openjdk25/bin/java", "/home/panel/daemoxcp-mail-1.0.jar");
         String line = String.join(" ", cmd);
         check("daemon(8) itself is started as daemoxcp_mail, without a shell (" + line + ")",

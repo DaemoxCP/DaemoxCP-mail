@@ -22,7 +22,32 @@ public final class PanelRcScript {
     static final String STARTING = "echo \"Starting ${name} (web only). Log: ${" + NAME + "_log}\"";
     static final String RUNNING = "echo \"${name}: already running (pid $(cat ${pidfile}))\"";
 
+    /**
+     * Before the start: the java the panel runs with is there and works, otherwise the copy made before its last update
+     * is put back. The power cut while the Java package was being replaced left a panel that could never start again,
+     * and with it nobody to complete the update (23/12/2026). Written by text() and added by RcScriptRepair to the
+     * scripts of before.
+     */
+    static final String JAVA_BACK =
+              "\t# The java it runs with does not start (the power cut while it was being updated): the copy made before\n"
+            + "\t# that update is put back, or the panel could never start again. The update can then be repeated.\n"
+            + "\tif ! \"${" + NAME + "_java}\" -version >/dev/null 2>&1; then\n"
+            + "\t\t_copy=$(ls -1t " + JavaUpdate.JDK_DIR + "/*/*.pkg 2>/dev/null | head -1)\n"
+            + "\t\tif [ -n \"${_copy}\" ]; then\n"
+            + "\t\t\techo \"${name}: ${" + NAME + "_java} does not start; putting back ${_copy}\"\n"
+            + "\t\t\t/usr/sbin/pkg add -f \"${_copy}\"\n"
+            + "\t\tfi\n"
+            + "\tfi\n";
+    /** The line JAVA_BACK goes before. */
+    static final String JAVA_BACK_BEFORE = "\tmkdir -p \"$(dirname \"${" + NAME + "_log}\")\"\n";
+
     private PanelRcScript() {}
+
+    /** The script with JAVA_BACK, or as it is if it has it already or is not shaped as text() writes it. Pure. */
+    static String withJavaBack(String script) {
+        int at = script.indexOf(JAVA_BACK_BEFORE);
+        return at < 0 || script.contains(JavaUpdate.JDK_DIR + "/") ? script : script.substring(0, at) + JAVA_BACK + script.substring(at);
+    }
 
     /**
      * The script's text. Pure.
@@ -81,7 +106,8 @@ public final class PanelRcScript {
              + "\t\t" + RUNNING + "\n"
              + "\t\treturn 1\n"
              + "\tfi\n"
-             + "\tmkdir -p \"$(dirname \"${" + v + "_log}\")\"\n"
+             + JAVA_BACK
+             + JAVA_BACK_BEFORE
              + "\t# The log grows by appending: past 10 MB it is set aside.\n"
              + "\tif [ -f \"${" + v + "_log}\" ] && [ $(stat -f %z \"${" + v + "_log}\") -gt 10485760 ]; then\n"
              + "\t\tmv \"${" + v + "_log}\" \"${" + v + "_log}.1\"\n"

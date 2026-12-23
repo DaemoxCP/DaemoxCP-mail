@@ -20,17 +20,6 @@ public final class SystemChecks {
 
 
     /**
-     * When the table above was copied, in a form a program can read.
-     *
-     * The same information is already inside SUPPORT_SOURCE, but inside a sentence: to show it
-     * next to the end-of-support date it would have to be extracted from the text with a regular
-     * expression. A piece of data a program needs goes in a field, it is not fished out
-     * of prose written for a human being - it is the same mistake by which the MTA-STS plan
-     * looked for the word "Cloudflare" inside a reason.
-     */
-    private static final String SUPPORT_SOURCE_READ = "31/08/2026";
-
-    /**
      * State of the base operating system: version, patch level, restart needed,
      * end of support, updates already downloaded.
      *
@@ -54,12 +43,12 @@ public final class SystemChecks {
             boolean restart = !kernel.isEmpty() && !uname.isEmpty() && !kernel.equals(uname);
             r.put("restartNeeded", restart);
 
-            // End of support: the X.Y part of the userland is compared with the official table.
+            // End of support: the X.Y part of the userland is looked for in FreeBSD's own list (FreebsdSupport).
             Matcher m = Pattern.compile("^([0-9]+\\.[0-9]+)").matcher(userland);
             String series = m.find() ? m.group(1) : "";
-            String eol = "", eolNotes = "";
-            for (String[] e : UpdateManager.END_OF_SUPPORT)
-                if (e[0].equals(series)) { eol = e[1]; eolNotes = I18n.tr(e[2]); }
+            FreebsdSupport.Release known = FreebsdSupport.of(series);
+            String eol = known == null ? "" : known.endShown();
+            String eolNotes = known == null ? "" : I18n.tr("server.freebsdSupport.released", java.util.Map.of("date", known.releasedShown()));
             // "I do not know this series" is a piece of information, and it must be said.
             //
             // Before, if the series was not in the table, eol stayed empty and the tab showed
@@ -69,8 +58,8 @@ public final class SystemChecks {
             // where it wanted to be noticed.
             r.put("series", series).put("endOfSupport", eol).put("supportNotes", eolNotes)
              .put("knownSeries", !eol.isEmpty())
-             .put("supportSourceRead", SUPPORT_SOURCE_READ)
-             .put("supportSource", I18n.tr(UpdateManager.SUPPORT_SOURCE));
+             .put("supportSourceRead", FreebsdSupport.readOn())
+             .put("supportSource", FreebsdSupport.sourceShown());
 
             boolean release = userland.contains("-RELEASE");
             r.put("updatableWithFreebsdUpdate", release);
@@ -80,14 +69,16 @@ public final class SystemChecks {
                 // updatesready does NOT download: it only says whether something is already ready to install.
                 String ready = UpdateManager.sh("freebsd-update updatesready 2>&1", 60).trim();
                 r.put("alreadyReady", ready);
-                boolean readyExist = !ready.toLowerCase().contains("no updates are available");
-                r.put("readyExist", readyExist);
+                // Left halfway: no new patch arrives until it is finished ("Update everything" does it).
+                FreebsdHalfway.Left left = FreebsdHalfway.left(kernel, uname);
+                boolean halfway = left != FreebsdHalfway.Left.NOTHING;
+                boolean readyExist = halfway || !ready.toLowerCase().contains("no updates are available");
+                r.put("readyExist", readyExist).put("halfway", halfway).put("beforeRestart", left.beforeRestart());
                 // What they would bring, if installed: the version (from the tag file) and whether the kernel
                 // is included, that is whether a restart will be needed afterwards (finding 185).
-                if (readyExist) {
+                if (readyExist && !halfway) {
                     r.put("readyTarget", OsPatch.target(UpdateManager.sh("cat /var/db/freebsd-update/tag 2>/dev/null", 10)));
-                    r.put("readyKernel", UpdateManager.number(UpdateManager.sh("cat /var/db/freebsd-update/*-install/INDEX-NEW 2>/dev/null"
-                            + " | cut -d'|' -f1 | grep -c '^/boot/kernel/'", 30)) > 0);
+                    r.put("readyKernel", OsPatchSteps.kernelInside());
                 }
             }
             return r.put("success", true);

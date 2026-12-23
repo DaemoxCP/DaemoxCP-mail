@@ -42,15 +42,20 @@ public final class UpdateManager {
     static final Logger LOGGER = Logger.getLogger(UpdateManager.class.getName());
 
     /**
-     * The installed packages (name -> version) and the services running now: the snapshot at the start of a job, which
+     * The installed packages (name -> version), the locked ones and the services running now: the snapshot at the start of a job, which
      * PackageQueue takes when a job takes the package turn.
      */
     static JSONObject jobSnapshot() {
         JSONObject inv = new JSONObject();
-        for (Map.Entry<String, String> e : UpgradeOutcome.versionsOnly(PackagePlan.installed()).entrySet()) inv.put(e.getKey(), e.getValue());
+        JSONArray locked = new JSONArray();
+        for (Map.Entry<String, String[]> e : PackagePlan.installed().entrySet()) {
+            inv.put(e.getKey(), e.getValue()[0]);
+            if ("1".equals(e.getValue()[1])) locked.put(e.getKey());
+        }
         JSONObject svc = new JSONObject();
         for (Map.Entry<String, Boolean> e : servicesState().entrySet()) svc.put(e.getKey(), e.getValue());
-        return new JSONObject().put("inventory", inv).put("services", svc);
+        return new JSONObject().put("inventory", inv).put("locked", locked).put("services", svc)
+                .put("held", ServiceChecks.heldNow(svc.keySet()));
     }
     static final Map<String, Job> JOBS = new ConcurrentHashMap<>();
 
@@ -187,7 +192,7 @@ public final class UpdateManager {
      * @return true if at least one service that was running is no longer running now
      */
     static boolean fallenServices(Job job, Map<String, Boolean> before) {
-        return fallenServices(job, before, servicesState());
+        return fallenServices(job, before, servicesAfter());
     }
 
     /** The comparison itself, without asking the system anything: that way it can be tested. */
@@ -210,8 +215,23 @@ public final class UpdateManager {
         return fallen;
     }
 
-    /** Which services are running now. Only those actually present on the system. */
-    static Map<String, Boolean> servicesState() {
+    /**
+     * Which services run, noted before a job. One look, since a page's request asks for it too (the job's trace): a MySQL
+     * still starting counts as running, and nobody waits for it here.
+     */
+    static Map<String, Boolean> servicesState() { return servicesState(ServiceChecks::runsOrStarts); }
+
+    /**
+     * Which services run after a job, to compare with before: a MySQL that is starting is given the time it needs
+     * (ServiceChecks.cameUp). For the job's own thread, never for a page.
+     */
+    static Map<String, Boolean> servicesAfter() { return servicesState(s -> ServiceChecks.cameUp(s, 0)); }
+
+    /** Which services are running now, for a page: nothing is waited for. */
+    static Map<String, Boolean> servicesNow() { return servicesState(s -> ok("service \"$1\" status", 15, s)); }
+
+    /** Only those actually present on the system. */
+    private static Map<String, Boolean> servicesState(java.util.function.Predicate<String> running) {
         Map<String, Boolean> m = new LinkedHashMap<>();
         for (String[] candidates : SERVICES) {
             // A service that is not installed has not "crashed": it must be told apart, otherwise
@@ -221,7 +241,7 @@ public final class UpdateManager {
             for (String s : candidates) {
                 if (!isValidName(s)) continue;
                 if (!ok("test -f /usr/local/etc/rc.d/\"$1\" -o -f /etc/rc.d/\"$1\"", 10, s)) continue;
-                m.put(s, ok("service \"$1\" status", 15, s));
+                m.put(s, running.test(s));
                 break;   // found the right name: the others are the same service
             }
         }
@@ -487,7 +507,7 @@ public final class UpdateManager {
 
     static int runLogged(Job job, String command, int timeoutSeconds,
                             StringBuilder capture, Map<String, String> environment) throws Exception {
-        return runWords(job, command, List.of("sh", "-c", command), timeoutSeconds, capture, environment);
+        return runWords(job, command, List.of("sh", "-c", command), timeoutSeconds, capture, environment, null);
     }
 
     /**
@@ -496,14 +516,24 @@ public final class UpdateManager {
      */
     static int runLoggedWith(Job job, String script, int timeoutSeconds, StringBuilder capture,
                              Map<String, String> environment, String... values) throws Exception {
+        return runLoggedShowing(job, script, timeoutSeconds, capture, environment, null, values);
+    }
+
+    /**
+     * As runLoggedWith, writing in the job's log only the lines {@code shown} accepts (all if null); capture receives
+     * them all. freebsd-update lists thousands of files, and they would push everything else out of the page's log.
+     */
+    static int runLoggedShowing(Job job, String script, int timeoutSeconds, StringBuilder capture, Map<String, String> environment,
+                                java.util.function.Predicate<String> shown, String... values) throws Exception {
         List<String> words = new ArrayList<>(List.of("sh", "-c", script, "sh"));
         words.addAll(java.util.Arrays.asList(values));
-        return runWords(job, script, words, timeoutSeconds, capture, environment);
+        return runWords(job, script, words, timeoutSeconds, capture, environment, shown);
     }
 
     /** The command given word by word; shown is the script, for the job's lines and for mustNotBeKilled. */
     private static int runWords(Job job, String shown, List<String> words, int timeoutSeconds,
-                                StringBuilder capture, Map<String, String> environment) throws Exception {
+                                StringBuilder capture, Map<String, String> environment,
+                                java.util.function.Predicate<String> kept) throws Exception {
         // A list of its own: applyPath writes the program's full path in its first word.
         ProcessBuilder pb = new ProcessBuilder(new ArrayList<>(words));
         org.daemoxcp.mail.util.Shell.applyPath(pb);
@@ -526,7 +556,7 @@ public final class UpdateManager {
                 long waited = 0;
                 while (!p.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)) {
                     waited += timeoutSeconds;
-                    if (keepWaiting) {
+                    if (keepWaiting || org.daemoxcp.mail.util.Shell.changesTheSystem(p)) {
                         job.write(I18n.tr("server.um.runLogged.pkgStillRunning", java.util.Map.of(
                                 "cmd", shown.trim().split("\\s+")[0], "minutes", String.valueOf(Math.max(1, waited / 60)))));
                         continue;
@@ -553,7 +583,7 @@ public final class UpdateManager {
                     new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 String l;
                 while ((l = br.readLine()) != null) {
-                    job.write(l);
+                    if (kept == null || kept.test(l)) job.write(l);
                     if (capture != null) synchronized (capture) { capture.append(l).append('\n'); }
                 }
             } catch (java.io.IOException e) {
@@ -696,6 +726,16 @@ public final class UpdateManager {
         };
     }
 
+    static Runnable endedAfter(Job j, Runnable work, java.util.function.Consumer<Job> ended) {
+        return () -> {
+            try { work.run(); }
+            finally {
+                try { ended.accept(j); }
+                catch (RuntimeException e) { LOGGER.log(java.util.logging.Level.WARNING, "Package job " + j.id + ": what follows its end failed", e); }
+            }
+        };
+    }
+
     /**
      * The job with its way back (PackageWayBack): the boot environment before, and the cleanup
      * after (it is removed if no package changed, otherwise the oldest ones are). If the boot
@@ -726,8 +766,20 @@ public final class UpdateManager {
      * close, the job does not start and the response says why.
      */
     static JSONObject startOnTurn(String id, Job j, String description, String threadName, Runnable work) {
+        return startResumable(id, j, description, threadName, null, work);
+    }
+
+    /** Like {@link #startOnTurn}, for a job the panel resumes by itself if it is interrupted (JobResume.of); null: not resumed. */
+    static JSONObject startResumable(String id, Job j, String description, String threadName, JSONObject resume, Runnable work) {
+        return startResumable(id, j, description, threadName, resume, work, null);
+    }
+
+    /** @param ended run once at the job's end, however it went: also when its boot environment could not be made and nothing ran */
+    static JSONObject startResumable(String id, Job j, String description, String threadName, JSONObject resume, Runnable work,
+                                     java.util.function.Consumer<Job> ended) {
         String refusal = PackageQueue.take(id, description);
         if (refusal != null) return new JSONObject().put("success", false).put("error", refusal);
+        if (resume != null) PackageQueue.addToTrace(id, "resume", resume);
         // First of all the way back: a boot environment, or the job touches nothing.
         work = withWayBack(j, threadName, work);
         // Every job of the turn may have removed and restored locks, or upgraded locked
@@ -735,7 +787,7 @@ public final class UpdateManager {
         work = PackageLocks.withLockTrace(work);
         work = withWebmailOwnership(work);
         JOBS.put(id, j);
-        PackageQueue.start(id, threadName, withEndMarked(j, work));
+        PackageQueue.start(id, threadName, withEndMarked(j, ended == null ? work : endedAfter(j, work, ended)));
         return new JSONObject().put("success", true).put("jobId", id).put("async", true);
     }
 
@@ -876,22 +928,6 @@ public final class UpdateManager {
             default -> "";
         };
     }
-
-    /**
-     * End of support of the FreeBSD releases, from the official security page.
-     *
-     * A dated snapshot like DEFAULTS, for the same reason: the panel does not go on the internet.
-     * Source: https://www.FreeBSD.org/security/ - read on 2026-08-31.
-     * To be reread when a new release comes out: a wrong end-of-support date is worse
-     * than no date, because it reassures instead of prompting a check.
-     */
-    static final String[][] END_OF_SUPPORT = {
-        {"15.1", "31/03/2027", "server.um.mysqlClientDiagnostics.7"},
-        {"15.0", "30/09/2026", "server.um.mysqlClientDiagnostics.8"},
-        {"14.4", "31/12/2026", "server.um.mysqlClientDiagnostics.9"},
-    };
-    static final String SUPPORT_SOURCE =
-        "server.um.mysqlClientDiagnostics.10";
 
     /** For how many days a file has not been touched. -1 if it does not exist or cannot be read. */
     static long daysSince(String path) {

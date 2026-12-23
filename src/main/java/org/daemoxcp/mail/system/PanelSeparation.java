@@ -93,6 +93,8 @@ public final class PanelSeparation {
     private static volatile boolean rootPart;
     private static volatile String notSeparated = "not started yet";
     private static volatile RootChannel channel;
+    /** The panel's jar and the JVM's java, found once by the preparation and used by the start. */
+    private static volatile String preparedJar, preparedJava;
     private static boolean hookAdded;
     /** daemon(8) was run for the web part, and it was not stopped since: a stop at shutdown waits for its pidfile. */
     private static volatile boolean launched;
@@ -168,6 +170,8 @@ public final class PanelSeparation {
             if (!asUser("/bin/test", "-r", jar)) return "the user " + USER + " cannot read " + jar;
             if (!asUser("/bin/test", "-x", workDir())) return "the user " + USER + " cannot enter " + workDir();
             if (!asUser("/bin/test", "-x", java)) return "the user " + USER + " cannot run " + java;
+            preparedJar = jar;
+            preparedJava = java;
             String files = prepareFiles();
             if (files != null) return files;
             return null;
@@ -225,9 +229,21 @@ public final class PanelSeparation {
         }
     }
 
+    /**
+     * The running JVM's java: its own java.home first, which the JVM always knows. The process's path as the kernel gives
+     * it only after, and asked of a new handle: ntpd sets the clock right at a boot, FreeBSD moves every process's start
+     * with it, and the JVM's own handle (ProcessHandle.current), which remembers the one from before, answers nothing any
+     * more (measured on 23/12/2026). The web part then did not start, and the panel did not come back after the reboot.
+     */
     static String javaPath() {
-        return ProcessHandle.current().info().command().filter(c -> Files.isExecutable(Path.of(c))).orElse(null);
+        Path home = javaHome.get() == null ? null : Path.of(javaHome.get(), "bin", "java");
+        if (home != null && Files.isRegularFile(home) && Files.isExecutable(home)) return home.toString();
+        return processCommand.get().filter(c -> Files.isExecutable(Path.of(c))).orElse(null);
     }
+
+    /** Where javaPath looks; tests replace them. */
+    static java.util.function.Supplier<String> javaHome = () -> System.getProperty("java.home");
+    static java.util.function.Supplier<java.util.Optional<String>> processCommand = () -> ProcessHandle.of(ProcessHandle.current().pid()).flatMap(h -> h.info().command());
 
     // ===================== I file =====================
 
@@ -358,7 +374,14 @@ public final class PanelSeparation {
                 Runtime.getRuntime().addShutdownHook(new Thread(PanelSeparation::stopAtShutdown, "web-part-stop"));
             }
         }
-        String why = startOrReason(port, dispatcher);
+        String why;
+        try {
+            why = startOrReason(port, dispatcher);
+        } catch (RuntimeException e) {
+            // An error of its own is a reason like the others: the panel goes on in one process, it does not stop.
+            LOGGER.log(java.util.logging.Level.WARNING, "[PanelSeparation] the web part not started", e);
+            why = "the web part could not be started: " + e;
+        }
         if (why != null) {
             stop();
             notSeparated = why;
@@ -410,7 +433,9 @@ public final class PanelSeparation {
         } catch (IOException e) {
             return "the web part's log " + webLog + " could not be prepared: " + e.getMessage();
         }
-        List<String> cmd = command(javaPath(), jarPath());
+        String java = preparedJava != null ? preparedJava : javaPath(), jar = preparedJar != null ? preparedJar : jarPath();
+        if (java == null || jar == null) return "the panel's jar or java cannot be found";
+        List<String> cmd = command(java, jar);
         Shell.Result r;
         // Under the class's lock, as the shutdown's flag: either the shutdown comes first and nothing is launched,
         // or the launch is marked before the shutdown's stop looks for it.

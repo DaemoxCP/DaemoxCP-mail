@@ -96,8 +96,8 @@ public final class Relinking {
                     job.write(I18n.tr("server.um.runRelinking.9", java.util.Map.of("real", String.valueOf(real))));
                     continue;
                 }
-                UpdateManager.ok("service \"$1\" restart", 120, real);
-                job.write("    " + real + ": " + (UpdateManager.ok("service \"$1\" status", 20, real) ? I18n.tr("server.um.x.running") : I18n.tr("server.um.runMigration84.26")));
+                UpdateManager.ok("service \"$1\" restart", ServiceChecks.RESTART_SECONDS, real);
+                job.write("    " + real + ": " + (ServiceChecks.cameUp(real) ? I18n.tr("server.um.x.running") : I18n.tr("server.um.runMigration84.26")));
             }
 
             job.advance(5, 5);

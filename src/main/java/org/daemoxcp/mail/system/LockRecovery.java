@@ -82,31 +82,38 @@ public final class LockRecovery {
      * One round of the watchdog. The startup restore only if the list is there, it is not the one left
      * on purpose by the JVM update (the restart that the update itself performs closes it), and whoever
      * wrote it is gone. The turn is then checked by the restore: if someone else holds it, it does not
-     * touch anything. "" if there was nothing to do.
+     * touch anything. "" if there was nothing to do. With a restart of the server scheduled only the locks are put back:
+     * the rest would be cut halfway once more, and goes on after it, once rc has started the services (ServerStart).
      */
     static String watchOnce() {
         String relock = relockOnce();
+        if (RestartLock.ahead() || ServerStart.going.getAsBoolean()) return relock;
         // Then, with the packages locked and pkg stopped, the interrupted job is completed: services put back in
         // service and checked (InterruptedJobRecovery). Only here, in the panel in service: not in the console menu.
         String completed = InterruptedJobRecovery.completeIfInterrupted(new RecoveryMachine());
-        return relock + completed;
+        // Asked again: completing may take minutes, and a restart scheduled meanwhile would cut what goes on.
+        return relock + completed + (PackageRecovery.installing().isEmpty() && !RestartLock.ahead() ? goOn() : "");
+    }
+
+    /**
+     * What goes on by itself: the rest of an "Update everything" that was interrupted (JobResume), and a jump to a new
+     * FreeBSD that waited for its restart, or was interrupted. Not while a pkg or a freebsd-update that outlived the
+     * panel still installs.
+     */
+    private static String goOn() {
+        return JobResume.once(EverythingUpdate::resume) + VersionJump.continueByItself();
     }
 
     private static String relockOnce() {
         if (!PackageQueue.statePresent()) return "";
-        JSONObject job = PackageQueue.jobRecord();
-        if (job.optBoolean("expectsRestart")) return "";
-        long pid = job.optLong("pid", 0);
-        long self = ProcessHandle.current().pid();
-        if (pid == self && PackageQueue.holder() != null) return "";     // a job of this process
-        if (pid > 0 && pid != self && ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false)) return "";
+        if (PackageQueue.jobRecord().optBoolean("expectsRestart") || PackageQueue.listAtWork()) return "";
         return restoreLocksAfterCrash(I18n.tr("server.recovery.turnWatch"));
     }
 
     /** The real system for InterruptedJobRecovery: pkg, the rc.d services, the mail searches. */
     static final class RecoveryMachine implements InterruptedJobRecovery.Machine {
         @Override public long now() { return java.time.Instant.now().getEpochSecond(); }
-        @Override public boolean pkgRunning() { return !PackageRecovery.pkgRunning().isEmpty(); }
+        @Override public boolean installing() { return !PackageRecovery.installing().isEmpty(); }
         @Override public Map<String, String> inventory() { return UpgradeOutcome.versionsOnly(PackagePlan.installed()); }
         @Override public Map<String, Long> installTimes(java.util.Collection<String> names) {
             Map<String, Long> out = new LinkedHashMap<>();
@@ -114,6 +121,15 @@ public final class LockRecovery {
                 if (!UpdateManager.isValidName(n)) continue;
                 long t = UpdateManager.number(UpdateManager.sh("pkg query %t \"$1\" 2>/dev/null", 20, n).trim());
                 if (t > 0) out.put(n, t);
+            }
+            return out;
+        }
+        @Override public Map<String, Long> installTimesAll() {
+            Map<String, Long> out = new LinkedHashMap<>();
+            for (String line : UpdateManager.sh("pkg query '%n\t%t' 2>/dev/null", 60).split("\n")) {
+                String[] c = line.split("\t");
+                long t = c.length == 2 && UpdateManager.isValidName(c[0].trim()) ? UpdateManager.number(c[1].trim()) : 0;
+                if (t > 0) out.put(c[0].trim(), t);
             }
             return out;
         }
@@ -135,14 +151,15 @@ public final class LockRecovery {
         @Override public Shell.Result configTest(String service) {
             return ServiceChecks.configTest(service);
         }
-        @Override public boolean restart(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service \"$1\" restart", 120, service); }
-        @Override public boolean start(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service \"$1\" start", 120, service); }
-        @Override public boolean running(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service \"$1\" status", 20, service); }
-        @Override public String dataCheck(String service) {
+        @Override public boolean restart(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service \"$1\" restart", ServiceChecks.RESTART_SECONDS, service); }
+        @Override public boolean start(String service) { return UpdateManager.isValidName(service) && UpdateManager.ok("service \"$1\" start", ServiceChecks.RESTART_SECONDS, service); }
+        @Override public boolean running(String service) { return UpdateManager.isValidName(service) && ServiceChecks.cameUp(service, 0); }
+        @Override public boolean cameUp(String service) { return UpdateManager.isValidName(service) && ServiceChecks.cameUp(service); }
+        @Override public boolean starting(String service) { return ServiceChecks.atWork(service); }
+        @Override public String dataCheck(String service, long before) {
             String label = ServiceChecks.dataLabel(service);
             if (label == null) return null;
-            String out = ServiceChecks.dataCount(service);
-            return UpdateManager.number(out) > 0 ? "" : I18n.tr("server.recovery.complete.dataEmpty", java.util.Map.of("s", service,
+            return !ServiceChecks.lostData(before, ServiceChecks.heldAfterStart(service)) ? "" : I18n.tr("server.recovery.complete.dataEmpty", java.util.Map.of("s", service,
                     "what", I18n.tr(label)));
         }
         @Override public java.util.List<String> checksumFailures(java.util.Collection<String> pkgs) {
@@ -158,6 +175,11 @@ public final class LockRecovery {
             }
             return new ArrayList<>(bad);
         }
+        @Override public void protect(String pkg) {
+            if (UpdateManager.isValidName(pkg) && !UpdateManager.ok("pkg lock -y \"$1\"", 60, pkg))
+                UpdateManager.LOGGER.warning("[LockRecovery] " + pkg + " was brought back but not protected again (pkg lock)");
+        }
+        @Override public String finishWebmail() { return RoundcubeUpdate.finishInterrupted(); }
         @Override public String reinstall(java.util.List<String> pkgs) {
             for (String p : pkgs) if (!UpdateManager.isValidName(p)) return "invalid package name: " + p;
             java.util.List<String> toUnlock = new ArrayList<>();
@@ -225,7 +247,8 @@ public final class LockRecovery {
             // The JVM update leaves the list on purpose and has itself restarted by its script:
             // if the script has already locked everything again and pkg is no longer working, it
             // is not an interruption.
-            boolean expected = job.optBoolean("expectsRestart") && unlockedNow.isEmpty() && pkgNow.isEmpty();
+            boolean expected = job.optBoolean("expectsRestart") && unlockedNow.isEmpty() && pkgNow.isEmpty()
+                    && PackageQueue.javaScript.get() != JavaUpdate.Script.CUT;
             if (!expected) PackageRecovery.recordInterruption(job, names, unlockedNow, pkgNow);
             StringBuilder log = new StringBuilder();
             boolean done = relockFromState(f, log);

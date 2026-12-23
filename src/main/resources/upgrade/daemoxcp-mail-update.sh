@@ -630,15 +630,41 @@ full_back() {
 # rollback
 # ------------------------------------------------------------------------------------------------
 
+# Does that folder hold everything an upgrade is gone back from with? The jar is copied last, before anything changes.
+whole_folder() {
+    [ -d "$1" ] && [ -f "$1/summary.txt" ] && [ -f "$1/panel-dir.tar" ] && [ -f "$1/previous.jar" ]
+}
+
+# The newest folder beside that one, older than it, to go back with; nothing if there is none.
+whole_before() {
+    ls -1d "${1%/*}/panel-upgrade-"* 2>/dev/null | grep -E "/panel-upgrade-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}\$" | sort -r \
+        | while read -r f; do
+            [ "$(printf '%s\n%s\n' "$f" "$1" | sort | head -1)" = "$f" ] && [ "$f" != "$1" ] && [ ! -L "$f" ] && whole_folder "$f" \
+                && { printf '%s' "$f"; break; }
+        done
+}
+
 if [ "$COMMAND" = rollback ]; then
     STEP=rollback
+    NAMED=yes
     if [ -z "$FOLDER" ]; then
+        NAMED=no
         FOLDER=$(sed -n 's/^work=//p' "$STATUS_FILE" 2>/dev/null)
         [ -n "$FOLDER" ] || fail "no upgrade to go back from: name its folder (panel-upgrade-...)"
     fi
-    WORK=${FOLDER%/}
-    [ -f "$WORK/summary.txt" ] && [ -f "$WORK/panel-dir.tar" ] && [ -f "$WORK/previous.jar" ] \
-        || fail "$WORK is not the folder of an upgrade (summary.txt, panel-dir.tar or previous.jar is missing)"
+    # Named by whoever runs it: nothing is written into it (not even the STOPPED line) until it is an upgrade's.
+    folder=${FOLDER%/}
+    if [ "$NAMED" = no ] && [ -d "$folder" ] && ! whole_folder "$folder"; then
+        # An upgrade cut in the middle, the power for example (23/12/2026): the one before it still has its way back.
+        earlier=$(whole_before "$folder")
+        # Nothing is done, and the state stays the upgrade's: asked again, it says the same.
+        say "STOPPED (rollback): the last upgrade stopped before it changed the panel, or its copies are gone: there is nothing to go back from"\
+" ($folder)${earlier:+. To go back from the upgrade before it: daemoxcp-mail-update rollback $earlier}"
+        exit 1
+    fi
+    whole_folder "$folder" \
+        || fail "$folder is not the folder of an upgrade (summary.txt, panel-dir.tar or previous.jar is missing)"
+    WORK=$folder
     value() { sed -n "s/^$1: //p" "$WORK/summary.txt" | head -1; }
     PANEL_DIR=$(value "panel folder"); JAR=$(value jar); BE=$(value "boot environment")
     OLD_SHA=$(sed -n 's/^before: *//p' "$WORK/summary.txt" | head -1)
@@ -716,6 +742,14 @@ FREE_KB=$(( $(zfs get -Hp -o value available "$POOL") / 1024 ))
 [ "$FREE_KB" -ge "$MIN_FREE_KB" ] || fail "the pool $POOL has $FREE_KB KiB left, at least $MIN_FREE_KB are needed"
 pgrep -x pkg >/dev/null 2>&1 && fail "a pkg is running: wait for it to finish"
 pgrep -x pkg-static >/dev/null 2>&1 && fail "a pkg-static is running: wait for it to finish"
+pgrep -f -- '/usr/sbin/freebsd-update( |$)' >/dev/null 2>&1 && fail "freebsd-update is running: wait for it to finish"
+# A version jump at work, or waiting for its restart: a boot environment made now would hold a system half way between
+# two versions.
+JUMP_STATE=/var/db/daemoxcp-mail/system/version-jump.json
+HALF_WAY='"phase"[[:space:]]*:[[:space:]]*"(installing|awaiting-restart|too-many-rounds|error)"'
+if [ -f "$JUMP_STATE" ] && [ ! -L "$JUMP_STATE" ] && grep -Eq "$HALF_WAY" "$JUMP_STATE"; then
+    fail "a FreeBSD version jump is half done ($JUMP_STATE): finish it from the Updates page first"
+fi
 
 # The folder of the job next to the panel's: on the same dataset, outside the boot environment if the panel is in
 # /home as on the server.
@@ -850,7 +884,23 @@ mailbox_state() {
     rm -rf "$t"
 }
 
+# A server just switched on: rc starts the services one after the other (clamd alone takes over a minute), and one not
+# running yet is not down. rc is the /etc/rc that init started, the leader of its session (an "s" in the state): what a
+# script of its leaves in the background keeps the same command and leads nothing. ps's lines on the standard input.
+rc_at_work() {
+    grep -Eq '^ *1 +[A-Za-z][^ ]*s[^ ]* .* /etc/rc autoboot$'
+}
+
+wait_for_services() {
+    ps -axww -o ppid= -o stat= -o command= | rc_at_work || return 0
+    say "The server is still starting its services: I wait for them, fifteen minutes at most"
+    status running snapshot "the server is still starting its services"
+    i=0
+    while [ $i -lt 450 ] && ps -axww -o ppid= -o stat= -o command= | rc_at_work; do sleep 2; i=$((i + 1)); done
+}
+
 STEP=snapshot
+wait_for_services
 status running snapshot "the state before"
 # In subshells, like every function whose output goes to a file: the shell handles a signal (Ctrl-C, kill) once
 # the command it waits for ends, and inside a function called with "> file" its own output would still be the

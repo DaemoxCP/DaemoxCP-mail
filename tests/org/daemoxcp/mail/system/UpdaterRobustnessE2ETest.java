@@ -326,7 +326,10 @@ public class UpdaterRobustnessE2ETest {
         long until = System.currentTimeMillis() + seconds * 1000L;
         while (System.currentTimeMillis() < until) {
             JSONObject n = PackageRecovery.notice();
-            if (!Files.exists(PackageQueue.running()) && n.has("recovery")) return n;
+            // Then it goes on with what was left of the update (JobResume): its end too.
+            JSONObject rest = n.optJSONObject("resume");
+            boolean going = rest != null && List.of("waiting", "running").contains(rest.optString("state"));
+            if (!Files.exists(PackageQueue.running()) && n.has("recovery") && !going) return n;
             Thread.sleep(2000);
         }
         return PackageRecovery.notice();

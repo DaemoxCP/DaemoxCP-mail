@@ -57,6 +57,18 @@ public final class PackageRecovery {
         return Shell.runShell(Duration.ofSeconds(15), "pgrep -lfx 'pkg(-static)? .*' 2>/dev/null").outputTrim();
     }
 
+    /**
+     * What installs on this server, as pgrep -x reads a whole command line: root's pkg, by its name or by its path, and
+     * freebsd-update (a script of /bin/sh). They outlive a panel that dies: a job that went on meanwhile would run a second freebsd-update over the
+     * first. A variable only for the tests.
+     */
+    static String installers = "((/usr/(local/)?sbin/)?pkg(-static)?|/bin/sh /usr/sbin/freebsd-update) .*";
+
+    /** The pkg or freebsd-update working right now ("pid name arguments"), or "" if none. */
+    static String installing() {
+        return Shell.runShellWith(Duration.ofSeconds(15), "pgrep -U 0 -lfx \"$1\" 2>/dev/null", installers).outputTrim();
+    }
+
     private static String now() {
         return Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
     }
@@ -68,6 +80,7 @@ public final class PackageRecovery {
      */
     static void recordInterruption(JSONObject job, List<String> packages, List<String> unlockedAtStart, String pkgNow) {
         JSONObject n = new JSONObject()
+                .put("turnId", job.optString("turnId", ""))
                 .put("description", job.optString("description", ""))
                 .put("startedUtc", job.optString("startedUtc", ""))
                 .put("detectedUtc", now())
@@ -92,26 +105,41 @@ public final class PackageRecovery {
      * not leave the list), it creates it from the job's trace.
      */
     static void recordRecovery(JSONObject running, JSONObject recovery) {
+        List<String> names = new java.util.ArrayList<>();
+        JSONArray ch = recovery.optJSONArray("changed");
+        for (int i = 0; ch != null && i < ch.length(); i++) names.add(ch.getJSONObject(i).optString("name"));
+        write(of(running, names).put("recovery", recovery));
+    }
+
+    /**
+     * That job's notice: the one on disk if it is its own (one written before 23/12/2026 has no id, and is), otherwise a
+     * new one with the earlier inside.
+     */
+    private static JSONObject of(JSONObject trace, List<String> packages) {
+        String id = trace.optString("id", "");
         JSONObject n = notice();
-        if (n.isEmpty()) {
-            List<String> names = new java.util.ArrayList<>();
-            JSONArray ch = recovery.optJSONArray("changed");
-            for (int i = 0; ch != null && i < ch.length(); i++) names.add(ch.getJSONObject(i).optString("name"));
-            n.put("description", running.optString("description", ""))
-             .put("startedUtc", running.optString("startedUtc", ""))
-             .put("detectedUtc", now())
-             .put("packages", new JSONArray(names))
-             .put("unlockedAtStart", new JSONArray())
-             .put("pkgWasRunning", "");
-            if (running.optString("id", "").startsWith(InstallLocks.REINSTALL_TURN_PREFIX))
-                n.put("reinstall", true).put("wayBack", PackageWayBack.newestReinstallWayBack());
+        String its = n.optString("turnId", "");
+        if (n.isEmpty() || (!its.isEmpty() && !id.equals(its))) {
+            recordInterruption(new JSONObject().put("turnId", id).put("description", trace.optString("description", ""))
+                    .put("startedUtc", trace.optString("startedUtc", "")), packages, List.of(), "");
+            n = notice();
         }
-        write(n.put("recovery", recovery));
+        return n;
+    }
+
+    /**
+     * What the panel does with the rest of the interrupted job (JobResume): "waiting", "running", "done", "failed" (why
+     * in {@code detail}), or not at all: "twice".
+     */
+    static void recordResume(JSONObject trace, String state, String detail) {
+        write(of(trace, List.of()).put("resume", new JSONObject().put("state", state).put("detail", detail == null ? "" : detail).put("atUtc", now())));
     }
 
     /** The notice states a completed and verified job: something to read, not something to do. */
     static boolean completed(JSONObject n) {
-        JSONObject r = n.optJSONObject("recovery");
+        JSONObject r = n.optJSONObject("recovery"), s = n.optJSONObject("resume");
+        // Resumed and ended well: whatever the recovery still found wrong was put right by the rest of the update.
+        if (s != null) return "done".equals(s.optString("state"));
         return r != null && r.optBoolean("ok");
     }
 
@@ -160,7 +188,7 @@ public final class PackageRecovery {
         JSONObject r = new JSONObject().put("success", true);
         JSONObject n = notice();
         r.put("notice", n.isEmpty() ? JSONObject.NULL : n.put("text", text(n)).put("completed", completed(n)));
-        if (PackageQueue.statePresent()) {
+        if (PackageQueue.statePresent() && !PackageQueue.listAtWork()) {
             r.put("stillUnprotected", new JSONArray(statePackages()));
             r.put("retrying", retry != null && retry.isAlive());
         }
@@ -219,8 +247,11 @@ public final class PackageRecovery {
             List<String> list = new java.util.ArrayList<>();
             for (int i = 0; i < ch.length(); i++) {
                 JSONObject c = ch.getJSONObject(i);
-                list.add(c.optString("name") + " " + (c.optString("from").isEmpty() ? "-" : c.optString("from")) + " -> "
-                        + (c.optString("to").isEmpty() ? "-" : c.optString("to")));
+                if (c.optBoolean("sameVersion"))
+                    list.add(I18n.tr("server.recovery.actions.sameVersion", Map.of("name", c.optString("name"), "version", c.optString("to"))));
+                else
+                    list.add(c.optString("name") + " " + (c.optString("from").isEmpty() ? "-" : c.optString("from")) + " -> "
+                            + (c.optString("to").isEmpty() ? "-" : c.optString("to")));
             }
             parts.add(I18n.tr("server.recovery.actions.changed", Map.of("list", String.join(", ", list))));
         }
@@ -228,6 +259,14 @@ public final class PackageRecovery {
         if (re != null && re.length() > 0)
             parts.add(I18n.tr("server.recovery.actions.reinstalled", Map.of("list",
                     String.join(" ", re.toList().stream().map(String::valueOf).toList()))));
+        JSONArray last = r.optJSONArray("lastInstalled");
+        if (last != null && last.length() > 0)
+            parts.add(I18n.tr("server.recovery.actions.lastInstalled", Map.of("list",
+                    String.join(" ", last.toList().stream().map(String::valueOf).toList()))));
+        JSONArray back = r.optJSONArray("broughtBack");
+        if (back != null && back.length() > 0)
+            parts.add(I18n.tr("server.recovery.actions.broughtBack", Map.of("list",
+                    String.join(" ", back.toList().stream().map(String::valueOf).toList()))));
         JSONArray sv = r.optJSONArray("services");
         List<String> handled = new java.util.ArrayList<>();
         for (int i = 0; sv != null && i < sv.length(); i++) {
@@ -253,7 +292,18 @@ public final class PackageRecovery {
         String reinstall = !n.optBoolean("reinstall") ? ""
                 : " " + (n.optString("wayBack", "").isEmpty() ? I18n.tr("server.recovery.reinstallNoWayBack")
                         : I18n.tr("server.recovery.reinstallHint", java.util.Map.of("name", n.optString("wayBack"))));
-        JSONObject r = n.optJSONObject("recovery");
+        JSONObject r = n.optJSONObject("recovery"), s = n.optJSONObject("resume");
+        if (s != null) {
+            List<String> parts = new java.util.ArrayList<>();
+            parts.add(I18n.tr("server.recovery.stoppedText", Map.of("what", what.isEmpty() ? I18n.tr("server.recovery.unknownJob") : what,
+                    "started", n.optString("startedUtc", "?"), "detected", n.optString("detectedUtc", "?"))));
+            if (r != null) parts.add(actions(r));
+            String how = s.optString("state");
+            if (r != null && !"done".equals(how) && r.optJSONArray("problems") != null)
+                for (Object p : r.getJSONArray("problems").toList()) parts.add(String.valueOf(p));
+            parts.add(I18n.tr("server.recovery.resume." + how, Map.of("when", s.optString("atUtc", "?"), "why", s.optString("detail"))));
+            return String.join(" ", parts);
+        }
         if (r != null && !n.optBoolean("reinstall")) {
             // The panel completed it: we say what it did, and only if something does not add up, what is left.
             Map<String, String> v = new java.util.HashMap<>();

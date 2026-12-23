@@ -315,7 +315,7 @@ final class UpdatesReport {
         // on 2026-11-06 (finding 147): with a stack package unlocked and the list of an
         // interrupted job on disk, the things to do did not mention them.
         List<String> stillUnprotected = PackageRecovery.statePackages();
-        if (PackageQueue.statePresent())
+        if (PackageQueue.statePresent() && !PackageQueue.listAtWork())
             toDo.put(new JSONObject().put("urgency", 0)
                     .put("title", I18n.tr("server.recovery.unprotectedTitle"))
                     .put("what", I18n.tr("server.recovery.unprotected", java.util.Map.of(
@@ -384,10 +384,10 @@ final class UpdatesReport {
         return out;
     }
 
-    /** servicesState() as a JSON list, for the tabs that show it. */
+    /** servicesNow() as a JSON list, for the tabs that show it. */
     static JSONArray servicesJson() {
         JSONArray a = new JSONArray();
-        for (var e : UpdateManager.servicesState().entrySet())
+        for (var e : UpdateManager.servicesNow().entrySet())
             a.put(new JSONObject().put("name", e.getKey()).put("active", e.getValue()));
         return a;
     }

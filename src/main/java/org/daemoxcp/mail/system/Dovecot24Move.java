@@ -438,7 +438,7 @@ public final class Dovecot24Move {
             for (String n : remove) {
                 String nv = UpdateManager.sh("pkg query %n-%v \"$1\" 2>/dev/null", 20, n).trim();
                 String file = backupDir + "/pkg/" + nv + ".pkg";
-                if (!nv.matches("[A-Za-z0-9._+-]{1,120}") || UpdateManager.runLoggedWith(job, "pkg create -o \"$1\"/pkg \"$2\" 2>&1", 300, null, null, backupDir, n) != 0
+                if (!nv.matches("[A-Za-z0-9._+-]{1,120}") || UpdateManager.runLoggedWith(job, "pkg create -l fast -o \"$1\"/pkg \"$2\" 2>&1 || pkg create -o \"$1\"/pkg \"$2\" 2>&1", 900, null, null, backupDir, n) != 0
                         || !UpdateManager.ok("test -s \"$1\"", 15, file))
                     throw new IllegalStateException("pkg create " + n + " did not produce " + file);
                 pkgFiles.add(file);

@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -64,7 +65,7 @@ public final class PanelUpdate {
      * How long a start written by the panel counts as running without the script's pid: the script writes its own
      * state within a second of its start; if it has not after this, it did not start.
      */
-    static final java.time.Duration STARTING = java.time.Duration.ofSeconds(60);
+    static final Duration STARTING = Duration.ofSeconds(60);
 
     /** daemon(8) of the base system. */
     static String daemon = "/usr/sbin/daemon";
@@ -96,6 +97,7 @@ public final class PanelUpdate {
      * Nothing is said when it is already right: the second start of an upgrade must be silent.
      */
     public static void ensureAtBoot() {
+        settleInterrupted(PanelInfo.build().version());
         try {
             if (!Files.isDirectory(script.getParent())) return;
             if (install(script, carried()))
@@ -103,6 +105,74 @@ public final class PanelUpdate {
                         + PanelInfo.build().version() + "): the Updates page installs a new release with it");
         } catch (IOException | RuntimeException e) {
             LOGGER.warning("[PanelUpdate] Cannot install " + script + ": " + e.getMessage());
+        }
+    }
+
+    /**
+     * An update of the panel cut in the middle (the power, a killed process: its "running" is on the disk and its process
+     * is gone) says at the panel's next start how it ended, because by then it has: the new jar comes in one rename, so
+     * the version that starts is either the new one, and its start has just made the migrations, or the one from before,
+     * and nothing was changed. The folder and the boot environment to go back with stay named. A way back cut in the
+     * middle is left as it is, for a person to look at.
+     */
+    static void settleInterrupted(String current) {
+        Path file = stateDir.resolve(STATUS_NAME);
+        Map<String, String> st = readStatus(file);
+        // The copies of an update that was cut and begun again at once, before the panel said how the first had ended. An
+        // hour old: not those of somebody who checks a release at the terminal now.
+        if (!running(st, Instant.now())) removeCopies(Duration.ofHours(1));
+        String pid = st.getOrDefault("pid", ""), step = st.getOrDefault("step", "");
+        if (!"running".equals(st.get("state")) || !"upgrade".equals(st.get("command")) || "rollback".equals(step)
+                || pid.isEmpty() || alive(pid)) return;
+        boolean arrived = current.equals(st.get("version")), before = current.equals(st.get("from"));
+        if (arrived == before) return;
+        st.put("state", arrived ? "done" : "failed");
+        if (arrived) st.put("step", "done");
+        st.put("pid", "");
+        st.put("updated", String.valueOf(Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS)));
+        String message = "interrupted at " + step + (arrived ? "; " + current + " started by itself and runs"
+                : "; nothing was changed, " + current + " runs");
+        st.put("message", message);
+        StringBuilder text = new StringBuilder();
+        for (String k : KEYS) text.append(k).append('=').append(st.getOrDefault(k, "")).append('\n');
+        removeCopies(Duration.ZERO);
+        try {
+            replaceStatus(text.toString());
+            LOGGER.info("[PanelUpdate] DONE: the update to " + st.get("version") + ", " + message);
+        } catch (IOException e) {
+            LOGGER.warning("[PanelUpdate] The interrupted update's state not written: " + e.getMessage());
+        }
+    }
+
+    /** Where the program copies the release it installs, and the mailbox's password it signs in with to try the webmail. A variable only for the tests. */
+    static Path temporary = Path.of("/var/tmp");
+    private static final Pattern COPY = Pattern.compile("(daemoxcp-mail-update|panel-upgrade)\\.[A-Za-z0-9]{6}");
+
+    /**
+     * The release's copy that the interrupted program had no time to remove, 30 MB each time (23/12/2026): only a folder
+     * with that program's name, of this user, {@code older} than this start, and only the files in it. Anything else in it
+     * stays, and the folder with it.
+     */
+    private static void removeCopies(Duration older) {
+        // Asked of a new handle: the clock is set right at a boot, FreeBSD then moves every process's start with it, and the
+        // JVM's own handle, which remembers the one from before, answers nothing any more (measured on 23/12/2026).
+        Instant start = ProcessHandle.of(ProcessHandle.current().pid()).flatMap(h -> h.info().startInstant()).orElse(Instant.EPOCH).minus(older);
+        try (java.nio.file.DirectoryStream<Path> all = Files.newDirectoryStream(temporary, f -> COPY.matcher(f.getFileName().toString()).matches())) {
+            for (Path folder : all) {
+                try {
+                    PosixFileAttributes a = Files.readAttributes(folder, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                    if (!a.isDirectory() || !a.owner().getName().equals(System.getProperty("user.name")) || !a.lastModifiedTime().toInstant().isBefore(start)) continue;
+                    try (java.nio.file.DirectoryStream<Path> files = Files.newDirectoryStream(folder)) {
+                        for (Path f : files) if (Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) Files.delete(f);
+                    }
+                    Files.delete(folder);
+                } catch (IOException | java.nio.file.DirectoryIteratorException e) {
+                    // One that stays does not keep the others: the order a folder is read in is the disk's, not ours.
+                    LOGGER.warning("[PanelUpdate] The interrupted update's copy of the release not removed: " + e.getMessage());
+                }
+            }
+        } catch (IOException | java.nio.file.DirectoryIteratorException e) {
+            LOGGER.warning("[PanelUpdate] The interrupted updates' copies of the release not looked for: " + e.getMessage());
         }
     }
 
@@ -220,6 +290,8 @@ public final class PanelUpdate {
         if (!Files.isExecutable(script)) return "not_installed";
         if (!new File(daemon).canExecute()) return "no_daemon";
         if (PackageQueue.planNotNow() != null) return "package_job";
+        if (VersionJump.halfWay()) return "jump";
+        if (ServerReboot.interrupted() != null) return "package_job";
         return null;
     }
 
@@ -265,6 +337,11 @@ public final class PanelUpdate {
         String text = "state=running\nstep=download\ncommand=upgrade\nversion=" + version + "\nfrom="
                 + (VERSION.matcher(from).matches() ? from : "") + "\nwork=\nboot_environment=\npid=\nupdated="
                 + Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS) + "\nmessage=started from the panel\n";
+        replaceStatus(text);
+    }
+
+    /** The state file, whole or not at all, readable by root only. */
+    private static void replaceStatus(String text) throws IOException {
         Path tmp = Files.createTempFile(stateDir, ".panel-update.", ".tmp");
         try {
             Files.writeString(tmp, text, StandardCharsets.UTF_8);

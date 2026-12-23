@@ -366,7 +366,7 @@ final class UpdateHandlers {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = FreebsdRelease.startSystemPreparation(req.optString("target", "15.1"));
+                    response = FreebsdRelease.startSystemPreparation(req.optString("target", ""));
                     server.audit.logAudit("OS_UPGRADE_PREPARE", ip, req.optString("target", ""));
                 }
                 case "updates_search" -> {

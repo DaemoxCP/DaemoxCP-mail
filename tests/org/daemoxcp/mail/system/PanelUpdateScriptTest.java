@@ -367,6 +367,30 @@ public class PanelUpdateScriptTest {
         Files.writeString(log, "WARNING: [LocalMta] myorigin example.org is not in mydestination: it becomes localhost first\n");
         check("the announcement of LocalMtaRepair is not a warning that stops", update("--check-log", log.toString(), "first").code() == 0);
 
+        System.out.println("== The server is still starting ==");
+        // As ps wrote them two minutes after a start (23/12/2026), then what stays in the background, what only names it, a jail's.
+        String rc = "    1 Is+  /bin/sh -o verify /etc/rc autoboot";
+        String[] not = {"    1 I    /bin/sh -o verify /etc/rc autoboot", "    1 Is   vi /etc/rc", "  700 Is   /bin/sh /etc/rc autoboot", "    1 Is   /bin/sh /etc/rc", ""};
+        String functions = out("sed", "-n", "/^rc_at_work() {/,/^}/p; /^wait_for_services() {/,/^}/p", script.toString());
+        Path is = base.resolve("starting.sh");
+        Files.writeString(is, functions + "\nprintf '%s\\n' \"$1\" | rc_at_work\n");
+        boolean told = sh(List.of("/bin/sh", is.toString(), "   18 I+   /bin/sh -o verify /etc/rc autoboot\n" + rc), Map.of()).code() == 0;
+        for (String l : not) told &= sh(List.of("/bin/sh", is.toString(), l), Map.of()).code() != 0;
+        check("the server's start is recognised, and nothing else is taken for it", told);
+        Path left = base.resolve("starting");
+        Files.writeString(is, "say() { echo \"$*\"; }\nstatus() { echo \"status $3\"; }\nsleep() { :; }\nps() { n=$(cat \"$LEFT\"); [ $n -gt 0 ] || return 0; echo $((n - 1)) > \"$LEFT\"; echo '" + rc + "'; }\n"
+                + functions + "\nLEFT=$1; wait_for_services; echo \"then $(cat \"$LEFT\")\"\n");
+        Files.writeString(left, "4\n");
+        r = sh(List.of("/bin/sh", is.toString(), left.toString()), Map.of());
+        check("the upgrade waits for its end, and says it", r.says("still starting its services: I wait for them")
+                && r.says("status the server is still starting its services") && r.says("then 0"));
+        Files.writeString(left, "0\n");
+        r = sh(List.of("/bin/sh", is.toString(), left.toString()), Map.of());
+        check("  a server that has started: nothing said, nothing waited", r.says("then 0") && !r.says("still starting"));
+        Files.writeString(left, "9000\n");
+        r = sh(List.of("/bin/sh", is.toString(), left.toString()), Map.of());
+        check("  a start that never ends is not waited for ever", r.says("then 8549"));
+
         System.out.println("== The order of versions (the panel's ReleaseCheck) ==");
         Path fn = base.resolve("newer.sh");
         Files.writeString(fn, out("sed", "-n", "/^newer() {/,/^}/p", script.toString()) + "\nnewer \"$1\" \"$2\"\n");
@@ -412,5 +436,26 @@ public class PanelUpdateScriptTest {
         check("wrong words: the usage, exit 64, nothing done", all);
         r = update("rollback", base.resolve("not-an-upgrade").toString());
         check("a rollback from a folder that is not an upgrade's: refused", r.code() == 1 && r.says("is not the folder of an upgrade"));
+        // The last upgrade cut before its copies were whole (the power): nothing to go back from, and the one before it named.
+        Path beside = Files.createDirectories(base.resolve("upgrades-beside"));
+        for (String when : List.of("2026-01-01-000000", "2026-02-01-000000", "2026-04-01-000000"))
+            for (String f : List.of("summary.txt", "panel-dir.tar", "previous.jar"))
+                Files.writeString(Files.createDirectories(beside.resolve("panel-upgrade-" + when)).resolve(f), "x\n");
+        Path cut = Files.createDirectories(beside.resolve("panel-upgrade-2026-03-01-000000"));
+        Files.writeString(cut.resolve("summary.txt"), "x\n");
+        Files.delete(beside.resolve("panel-upgrade-2026-02-01-000000/previous.jar"));
+        String lastState = "state=failed\nstep=copy\ncommand=upgrade\nwork=" + cut + "\n";
+        Files.writeString(state.resolve("panel-update.status"), lastState);
+        r = update("rollback");
+        check("a rollback after an upgrade cut before it changed anything: nothing to go back from, and the whole one before it named", r.code() == 1
+                && r.says("there is nothing to go back from") && r.says("daemoxcp-mail-update rollback " + beside.resolve("panel-upgrade-2026-01-01-000000")));
+        check("  nothing written: asked again, it says the same", Files.readString(state.resolve("panel-update.status")).equals(lastState)
+                && Files.readString(cut.resolve("summary.txt")).equals("x\n"));
+        Files.delete(beside.resolve("panel-upgrade-2026-01-01-000000/previous.jar"));
+        r = update("rollback");
+        check("  with no whole one before it: said, and none named", r.code() == 1 && r.says("there is nothing to go back from") && !r.says("before it: "));
+        r = update("rollback", cut.toString());
+        check("  that folder named by hand: refused", r.code() == 1 && r.says("is not the folder of an upgrade"));
+        Files.deleteIfExists(state.resolve("panel-update.status"));
     }
 }

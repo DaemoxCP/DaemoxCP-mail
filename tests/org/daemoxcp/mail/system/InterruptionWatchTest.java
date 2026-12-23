@@ -52,6 +52,8 @@ public class InterruptionWatchTest {
         PackageQueue.list = d.resolve("daemoxcp-mail-maintenance-locks");
         PackageQueue.turnLock = d.resolve("package-turn.lock");
         PackageRecovery.notice = d.resolve("package-job-interrupted.json");
+        VersionJump.jumpState = d.resolve("version-jump.json");
+        ServerStart.going = () -> false;      // the machine of the tests may have just been switched on
         try {
             System.out.println("== No list ==");
             check("nothing to do", LockRecovery.watchOnce().isEmpty());

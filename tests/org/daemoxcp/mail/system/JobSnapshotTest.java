@@ -46,6 +46,8 @@ public class JobSnapshotTest {
                 inventory != null && inventory.length() > 0 && inventory.has("pkg"));
         check("and the services as they were (" + (services == null ? "none" : services.keySet()) + ")",
                 services != null && services.length() > 0);
+        check("and what redis held, to tell a loss from a Redis that was empty (" + rec.opt("held") + ")", rec.optJSONObject("held") != null
+                && rec.getJSONObject("held").has("redis") == services.optBoolean("redis"));
         PackageQueue.release("job-snapshot");
         check("released: the trace is gone", !Files.exists(PackageQueue.running()));
 

@@ -39,7 +39,9 @@
         // The verdict: [level, text, button?]; the button is { label, action } or nothing.
         const DIAG_CHECKS = [
             { key: 'os', title: 'up.os', api: 'os_status', verdict: r => {
-                if (r.restartNeeded) return ['todo', t('osu.patchRestartRow', { now: r.userland, kernel: r.installedKernel }),
+                if (r.beforeRestart) return ['todo', t('uc.osHalfway'), { label: t('diag.all.toUpdates'), href: '/updates' }];
+                if (r.restartNeeded) return ['todo', r.halfway ? t('uc.osHalfwayRestart', { kernel: r.installedKernel })
+                    : t('osu.patchRestartRow', { now: r.userland, kernel: r.installedKernel }),
                     document.getElementById('panelRebootModal') ? { label: t('osu.restartGo'), action: 'panelRebootOpen()' } : null];
                 if (r.readyExist) return ['todo', t('uc.osReady', { now: r.userland, target: r.readyTarget || '?' }),
                     { label: t('diag.all.toUpdates'), href: '/updates' }];

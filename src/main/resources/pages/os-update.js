@@ -43,21 +43,29 @@
 
         // ---------- the new release ----------
 
+        // The move the server remembers. One that is finished no longer counts once the next release is asked for ("Move
+        // to ..." pressed): that is another move, from its first step.
+        let osOver = '';
+        function osJump() {
+            const jp = uc.jump || {};
+            return osOver && jp.phase === 'finished' && jp.target === osOver ? {} : jp;
+        }
+
         // The release being moved to: the one of the move already started, otherwise the most recent among
         // the supported ones.
         function osRelTarget() {
-            const jp = uc.jump || {};
+            const jp = osJump();
             if (jp.inProgress && jp.target) return jp.target;
             const v = (uc.targets && uc.targets.versions) || [];
-            return v.length ? v[v.length - 1].version : '';
+            return v.length ? v[0].version : '';
         }
 
         // Which step we are at, from the state the server keeps on disk and from what freebsd-update has
         // downloaded.
         function osRelStep() {
-            const jp = uc.jump || {};
+            const jp = osJump();
             if (jp.phase === 'finished') return 4;
-            if (['awaiting-restart', 'awaiting-final-restart', 'error', 'too-many-rounds'].includes(jp.phase) || jp.upgradeFetched) return 3;
+            if (['installing', 'awaiting-restart', 'awaiting-final-restart', 'error', 'too-many-rounds'].includes(jp.phase) || jp.upgradeFetched) return 3;
             if (jp.phase === 'prepared') return 2;
             return 1;
         }
@@ -69,6 +77,8 @@
         }
 
         function ucRelease() {
+            const v = (uc.targets && uc.targets.versions) || [], jp = uc.jump || {};
+            osOver = jp.phase === 'finished' && v.length && v[0].version !== jp.target ? jp.target : '';
             ucOpen('os');
             osShow('release');
             osReleaseRender();
@@ -77,7 +87,7 @@
         function osReleaseRender() {
             const list = document.getElementById('os-steps');
             if (!list) return;
-            const target = osRelTarget(), now = osRelStep(), jp = uc.jump || {}, os = uc.os || {};
+            const target = osRelTarget(), now = osRelStep(), jp = osJump(), os = uc.os || {};
             const steps = [
                 { title: t('osu.s1.title'), text: t('osu.s1.text') },
                 { title: t('osu.s2.title'), text: t('osu.s2.text') },
@@ -120,6 +130,9 @@
                     return '<div class="alert alert-warning py-2 mb-2">' + escHtml(t('osu.s3.restart')) + '</div>' + osRestartButton();
                 return (jp.phase === 'error' || jp.phase === 'too-many-rounds'
                         ? '<div class="alert alert-danger py-2 mb-2">' + escHtml(t('osu.s3.failed')) + '</div>' : '')
+                    // After its restart, or an interruption, the server goes on without anybody pressing.
+                    + (jp.phase === 'installing' || jp.phase === 'awaiting-restart'
+                        ? '<div class="alert alert-info py-2 mb-2">' + escHtml(t('osu.s3.byItself')) + '</div>' : '')
                     + '<button type="button" class="btn btn-primary" data-on-click="osRelInstall()">'
                     + '<i class="fas fa-download me-1" aria-hidden="true"></i>' + escHtml(t('osu.s3.go', { target: target })) + '</button>';
             }

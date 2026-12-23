@@ -34,6 +34,8 @@ import java.util.regex.Pattern;
  * panel speaks English, and the installation guide is in English. Seen following the guide on the clean VM
  * on 2026-11-16 (MESSAGES).
  *
+ * <p>Since 23/12/2026 it also adds the lines that put back a java which does not start (PanelRcScript.JAVA_BACK).
+ *
  * <p>Only the script written by the panel is touched (recognized by the MARKER line), and inside it only the
  * whole paths that the data file gives as renamed (LegacyNames, section "files") and the whole lines of the
  * previous messages. The new script is written alongside, tested with sh -n, takes the owner and
@@ -119,8 +121,8 @@ public final class RcScriptRepair {
         if (!Files.isRegularFile(script, LinkOption.NOFOLLOW_LINKS)) return new Report(Outcome.NOTHING, "");
         String text = Files.readString(script, StandardCharsets.UTF_8);
         List<String> old = oldPathsIn(text, pairs);
-        String repaired = currentMessages(current(text, pairs));
-        boolean messages = !currentMessages(text).equals(text);
+        String named = currentMessages(current(text, pairs)), repaired = writtenByPanel(text) ? PanelRcScript.withJavaBack(named) : named;
+        boolean messages = !currentMessages(text).equals(text), javaBack = !repaired.equals(named);
         if (repaired.equals(text)) return new Report(Outcome.NOTHING, "");
         if (!writtenByPanel(text))
             return new Report(Outcome.NOT_OURS, script + " cites " + (old.isEmpty() ? "the old messages" : old)
@@ -135,7 +137,8 @@ public final class RcScriptRepair {
             sameOwnerAndMode(script, temp);
             Files.move(temp, script, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             return new Report(Outcome.DONE, script + ": " + (old.isEmpty() ? "" : old + " now with the current names")
-                    + (old.isEmpty() || !messages ? "" : ", ") + (messages ? "messages in English" : ""));
+                    + (old.isEmpty() || !messages ? "" : ", ") + (messages ? "messages in English" : "")
+                    + (!javaBack ? "" : (old.isEmpty() && !messages ? "" : ", ") + "a java cut in the middle of its update is put back before the start"));
         } finally {
             Files.deleteIfExists(temp);
         }

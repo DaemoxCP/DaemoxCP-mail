@@ -391,13 +391,14 @@ async function osState() {
     if (r.updatableWithFreebsdUpdate) {
         // What is ready and the button that installs it (finding 185). Before, the card could only
         // download: the patches stayed there, and a line of freebsd-update said so.
-        h += r.readyExist
+        h += r.halfway ? '<div class="alert alert-warning py-2">' + escHtml(t('uc.osHalfway')) + '</div>'
+            : r.readyExist
             ? '<div class="alert alert-warning py-2"><strong>' + escHtml(t('osp.ready', { target: r.readyTarget || '?' })) + '</strong>'
               + (r.readyKernel ? ' ' + escHtml(t('osp.readyKernel')) : '') + '</div>'
             : '<div class="alert alert-secondary py-2">' + escHtml(t('osp.nothingReady')) + '</div>';
         // Only the state here: the patches are installed from "Updates", which guides one step at a time
         // (finding 196).
-        if (r.readyExist) h += '<p class="small mb-0">' + escHtml(t('osu.installFromUpdates')) + '</p>';
+        if (r.readyExist && !r.halfway) h += '<p class="small mb-0">' + escHtml(t('osu.installFromUpdates')) + '</p>';
     } else {
         h += '<div class="alert alert-info py-2 mb-0">' + escHtml(r.updatesNote) + '</div>';
     }
