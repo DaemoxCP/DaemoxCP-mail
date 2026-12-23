@@ -4551,6 +4551,7 @@
   "server.um.runGuidedUpdate.7": "  list saved in {stateFile} for the automatic restore",
   "server.um.runGuidedUpdate.8": "UNLOCK FAILED",
   "server.um.runGuidedUpdate.9": "[3/{total}] Update...",
+  "server.um.runGuidedUpdate.heldBefore": "(before the restart: {n})",
   "server.um.runRoundcubeUpdate.1": "=== Roundcube update ===",
   "server.um.runRoundcubeUpdate.10": "    WARNING: the webmail will not be reachable until nginx points to .../public_html. The copies are in {backupDir}.",
   "server.um.runRoundcubeUpdate.11": "    it does not need changing for this version",

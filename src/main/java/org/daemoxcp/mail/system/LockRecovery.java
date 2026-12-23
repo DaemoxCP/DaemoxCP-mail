@@ -152,11 +152,10 @@ public final class LockRecovery {
         @Override public boolean running(String service) { return UpdateManager.isValidName(service) && ServiceChecks.cameUp(service, 0); }
         @Override public boolean cameUp(String service) { return UpdateManager.isValidName(service) && ServiceChecks.cameUp(service); }
         @Override public boolean starting(String service) { return ServiceChecks.atWork(service); }
-        @Override public String dataCheck(String service) {
+        @Override public String dataCheck(String service, long before) {
             String label = ServiceChecks.dataLabel(service);
             if (label == null) return null;
-            String out = ServiceChecks.dataCount(service);
-            return UpdateManager.number(out) > 0 ? "" : I18n.tr("server.recovery.complete.dataEmpty", java.util.Map.of("s", service,
+            return !ServiceChecks.lostData(before, ServiceChecks.heldAfterStart(service)) ? "" : I18n.tr("server.recovery.complete.dataEmpty", java.util.Map.of("s", service,
                     "what", I18n.tr(label)));
         }
         @Override public java.util.List<String> checksumFailures(java.util.Collection<String> pkgs) {

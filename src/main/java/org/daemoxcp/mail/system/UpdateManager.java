@@ -54,7 +54,8 @@ public final class UpdateManager {
         }
         JSONObject svc = new JSONObject();
         for (Map.Entry<String, Boolean> e : servicesState().entrySet()) svc.put(e.getKey(), e.getValue());
-        return new JSONObject().put("inventory", inv).put("locked", locked).put("services", svc);
+        return new JSONObject().put("inventory", inv).put("locked", locked).put("services", svc)
+                .put("held", ServiceChecks.heldNow(svc.keySet()));
     }
     static final Map<String, Job> JOBS = new ConcurrentHashMap<>();
 

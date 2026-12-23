@@ -775,7 +775,7 @@ public final class RoundcubeUpdate {
                     phpHeld = true;
                 } else {
                     String pidBefore = ServiceChecks.servicePid(svc);
-                    UpdateManager.ok("service \"$1\" restart", 120, svc);
+                    UpdateManager.ok("service \"$1\" restart", ServiceChecks.RESTART_SECONDS, svc);
                     boolean up = ServiceChecks.cameUp(svc);
                     String pidAfter = ServiceChecks.servicePid(svc);
                     job.write("    " + svc + ": " + (up ? I18n.tr("server.um.x.running") : I18n.tr("server.um.runMigration84.26"))

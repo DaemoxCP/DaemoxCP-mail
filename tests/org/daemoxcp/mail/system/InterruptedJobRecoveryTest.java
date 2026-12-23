@@ -112,7 +112,11 @@ public class InterruptedJobRecoveryTest {
             return running(s);
         }
         @Override public boolean starting(String s) { return starting.contains(s); }
-        @Override public String dataCheck(String s) { return null; }
+        /** What each service holds after its restart, and the check of the real machine on it. */
+        Map<String, Long> holds = new TreeMap<>();
+        @Override public String dataCheck(String s, long before) {
+            return !holds.containsKey(s) ? null : ServiceChecks.lostData(before, holds.get(s)) ? s + " without its data" : "";
+        }
         @Override public List<String> checksumFailures(Collection<String> pkgs) {
             List<String> out = new ArrayList<>();
             for (String p : pkgs) if (broken.contains(p)) out.add(p);
@@ -205,6 +209,18 @@ public class InterruptedJobRecoveryTest {
         check("already started after the change (a reboot): only check", InterruptedJobRecovery.decide(true, true, 300, 200) == InterruptedJobRecovery.Action.CHECK);
         check("on at the start, off now: start", InterruptedJobRecovery.decide(true, false, -1, 200) == InterruptedJobRecovery.Action.START);
         check("off at the start and now: nothing", InterruptedJobRecovery.decide(false, false, -1, 200) == null);
+
+        System.out.println("== 2b. A service that holds data: what it had at the start");
+        for (long[] c : new long[][]{{0, 0, 1}, {12, 0, 0}, {12, 12, 1}, {-1, 0, 0}}) {
+            clean();
+            Fake d = upgradedNginx();
+            d.holds.put("nginx", c[1]);
+            JSONObject t = trace("held-" + c[0], before(), servicesBefore());
+            if (c[0] >= 0) t.put("held", new JSONObject().put("nginx", c[0]));
+            JSONObject done = InterruptedJobRecovery.complete(d, t);
+            check((c[0] < 0 ? "not noted" : c[0] + " at the start") + ", " + c[1] + " after the restart: " + (c[2] == 1 ? "all well" : "said"),
+                    done.optBoolean("ok") == (c[2] == 1) && done.getJSONArray("problems").toString().contains("without its data") == (c[2] == 0));
+        }
 
         System.out.println("== 3. The completion");
         clean();

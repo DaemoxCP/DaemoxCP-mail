@@ -56,7 +56,9 @@ public class RecoveryMachineTest {
         check("  a name that is no service does not run", !m.running("daemoxcp-no-service"));
 
         System.out.println("\n== 4. Redis's data ==");
-        check("redis found its data again", "".equals(m.dataCheck("redis")));
+        long keys = ServiceChecks.held("redis");
+        check("redis found its data again (" + keys + " keys)", "".equals(m.dataCheck("redis", keys)));
+        check("  a service without that test: nothing asked", m.dataCheck("postfix", -1) == null);
 
         System.out.println("\n== 5. pkg check -s ==");
         check("curl and " + postfix + ": no failures", m.checksumFailures(List.of("curl", postfix)).isEmpty());

@@ -4551,6 +4551,7 @@
   "server.um.runGuidedUpdate.7": "  elenco salvato in {stateFile} per il ripristino automatico",
   "server.um.runGuidedUpdate.8": "SBLOCCO FALLITO",
   "server.um.runGuidedUpdate.9": "[3/{total}] Aggiornamento...",
+  "server.um.runGuidedUpdate.heldBefore": "(prima del riavvio: {n})",
   "server.um.runRoundcubeUpdate.1": "=== Aggiornamento di Roundcube ===",
   "server.um.runRoundcubeUpdate.10": "    ATTENZIONE: la webmail non sarà raggiungibile finché nginx non punta a .../public_html. Le copie sono in {backupDir}.",
   "server.um.runRoundcubeUpdate.11": "    non serve cambiarla per questa versione",

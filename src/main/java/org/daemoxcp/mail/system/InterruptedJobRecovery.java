@@ -81,7 +81,7 @@ public final class InterruptedJobRecovery {
          * After the restart: did the service find its data again? null if there is no test, otherwise the reason
          * why not ("" = yes).
          */
-        String dataCheck(String service);
+        String dataCheck(String service, long before);
         /** The packages among those given whose files do not match (pkg check -s). */
         List<String> checksumFailures(Collection<String> pkgs);
         /** Reinstalls those packages from the same catalogue, removing and putting back the locks: null if it succeeds. */
@@ -218,6 +218,7 @@ public final class InterruptedJobRecovery {
         boolean reinstallJob = rec.optString("id", "").startsWith(InstallLocks.REINSTALL_TURN_PREFIX);
         JSONObject inv = rec.optJSONObject("inventory");
         JSONObject svc = rec.optJSONObject("services");
+        JSONObject held = rec.optJSONObject("held");
         Map<String, String> before = new LinkedHashMap<>();
         if (inv != null) for (String k : inv.keySet()) before.put(k, inv.optString(k));
         Map<String, Boolean> servicesBefore = new LinkedHashMap<>();
@@ -315,7 +316,7 @@ public final class InterruptedJobRecovery {
                     continue;
                 }
             }
-            String data = m.dataCheck(s);
+            String data = m.dataCheck(s, held == null ? -1 : held.optLong(s, -1));
             if (data != null && !data.isEmpty()) {
                 o.put("ok", false).put("why", data);
                 problems.add(data);

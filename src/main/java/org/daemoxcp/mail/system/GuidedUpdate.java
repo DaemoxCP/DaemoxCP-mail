@@ -541,6 +541,8 @@ public final class GuidedUpdate {
                     }
                     job.write(I18n.tr("server.um.runGuidedUpdate.24", java.util.Map.of("s", String.valueOf(s))));
                 }
+                String dataLabel = ServiceChecks.dataLabel(s);
+                long heldBefore = dataLabel == null ? -1 : ServiceChecks.held(s);
                 boolean r1 = UpdateManager.ok("service \"$1\" restart", ServiceChecks.RESTART_SECONDS, s);
                 boolean active = ServiceChecks.cameUp(s);
                 String pidAfter = ServiceChecks.servicePid(s);
@@ -557,12 +559,11 @@ public final class GuidedUpdate {
                 if (!active) servicesProblem = true;
 
                 // Did it find its data again, or did it start back up empty?
-                String dataLabel = ServiceChecks.dataLabel(s);
                 if (dataLabel != null && active) {
-                    String out = ServiceChecks.dataCount(s);
-                    long n = UpdateManager.number(out);
-                    job.write("      " + I18n.tr(dataLabel) + ": " + (out.isEmpty() ? I18n.tr("server.um.runGuidedUpdate.27") : String.valueOf(n)));
-                    if (n == 0) {
+                    long n = ServiceChecks.heldAfterStart(s);
+                    job.write("      " + I18n.tr(dataLabel) + ": " + (n < 0 ? I18n.tr("server.um.runGuidedUpdate.27") : String.valueOf(n))
+                            + (heldBefore < 0 ? "" : " " + I18n.tr("server.um.runGuidedUpdate.heldBefore", java.util.Map.of("n", String.valueOf(heldBefore)))));
+                    if (ServiceChecks.lostData(heldBefore, n)) {
                         job.write(I18n.tr("server.um.runGuidedUpdate.28"));
                         job.write(I18n.tr("server.um.runGuidedUpdate.29"));
                         job.write("      " + I18n.tr("server.um.x.rsGreyLimits"));

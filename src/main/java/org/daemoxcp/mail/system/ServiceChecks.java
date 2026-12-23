@@ -67,6 +67,42 @@ final class ServiceChecks {
                 + " 2>/dev/null", 30, RedisSocket.SOCKET).trim();
     }
 
+    /** How many it holds now, or -1: no such test, no answer, still reading its data back ("LOADING..."). */
+    static long held(String service) {
+        return heldIn(dataCount(service));
+    }
+
+    /** The number in what the service answered, or -1. Pure. */
+    static long heldIn(String answer) {
+        return answer != null && answer.trim().matches("[0-9]{1,18}") ? Long.parseLong(answer.trim()) : -1;
+    }
+
+    /** The same after a restart: a big Redis answers "LOADING..." until it has read its data back, and is waited for. */
+    static long heldAfterStart(String service) {
+        long[] n = {-1};
+        waitUp(() -> (n[0] = held(service)) >= 0, () -> dataCount(service).contains("LOADING"), 30, RESTART_SECONDS, 1000);
+        return n[0];
+    }
+
+    /**
+     * Has it started without the data it had? A Redis empty before too (a new server, or one started again before any
+     * mail came) has lost nothing: until 23/12/2026 only the count after the restart was looked at, and "Update
+     * everything" stopped there, the rest not done. Not known before (-1), or not readable after: said, as a loss.
+     */
+    static boolean lostData(long before, long after) {
+        return after < 0 || (after == 0 && before != 0);
+    }
+
+    /** What the services with such a test hold now, for the snapshot at the start of a job: {"redis": 1234}. */
+    static org.json.JSONObject heldNow(java.util.Collection<String> services) {
+        org.json.JSONObject out = new org.json.JSONObject();
+        for (String s : services) {
+            long n = dataLabel(s) == null ? -1 : held(s);
+            if (n >= 0) out.put(s, n);
+        }
+        return out;
+    }
+
     /** How long a service may take to stop and start: a big MySQL writes its memory out first, and cut there it stays stopped. */
     static final int RESTART_SECONDS = 600;
 

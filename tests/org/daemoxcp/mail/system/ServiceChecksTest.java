@@ -41,10 +41,18 @@ public class ServiceChecksTest {
 
         System.out.println("\n== 3. The data after the restart ==");
         String keys = ServiceChecks.dataCount("redis");
-        check("redis found its keys again: " + keys, keys.matches("[1-9][0-9]*")
+        check("redis says how many keys it holds: " + keys, keys.matches("[0-9]+") && ServiceChecks.held("redis") >= 0
                 && "server.um.testConfigOf.1".equals(ServiceChecks.dataLabel("redis")));
         check("  postfix has no such test", ServiceChecks.dataLabel("postfix") == null
                 && ServiceChecks.dataCount("postfix").isEmpty());
+
+        check("  the count noted at the start of a job: redis's alone", ServiceChecks.heldNow(java.util.List.of("nginx", "redis", "postfix")).keySet()
+                .equals(java.util.Set.of("redis")));
+        check("  still reading its data back, or no answer: not a number", ServiceChecks.heldIn("LOADING Redis is loading the dataset in memory") == -1
+                && ServiceChecks.heldIn("") == -1 && ServiceChecks.heldIn("1204\n") == 1204);
+        check("empty before and after: nothing was lost (found on 23/12/2026, it stopped \"Update everything\")", !ServiceChecks.lostData(0, 0));
+        check("  it had some and has none: lost; it has some: found again", ServiceChecks.lostData(5, 0) && !ServiceChecks.lostData(5, 3) && !ServiceChecks.lostData(0, 2));
+        check("  not known before and empty now, or not readable now: said", ServiceChecks.lostData(-1, 0) && ServiceChecks.lostData(0, -1) && ServiceChecks.lostData(5, -1));
 
         System.out.println("\n== 4. The state ==");
         check("postfix came up, and has a pid: " + ServiceChecks.servicePid("postfix"), ServiceChecks.cameUp("postfix")
