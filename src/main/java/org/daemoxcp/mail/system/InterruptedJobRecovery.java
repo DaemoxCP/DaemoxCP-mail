@@ -61,6 +61,8 @@ public final class InterruptedJobRecovery {
         Map<String, String> inventory();
         /** When each one was installed (seconds since the epoch), for the given names. */
         Map<String, Long> installTimes(Collection<String> names);
+        /** When every installed package was installed (seconds since the epoch), read at once. */
+        Map<String, Long> installTimesAll();
         /** The real (rc.d) names of the services a package concerns, itself or whatever depends on it. */
         List<String> servicesOf(String pkg);
         /** Which services are running now (only those present on the system). */
@@ -212,6 +214,26 @@ public final class InterruptedJobRecovery {
         return out;
     }
 
+    /** How long before the last package installed a script may have lost what it wrote: ZFS goes back up to five seconds after a power cut. */
+    private static final long LAST_SECONDS = 10;
+
+    /**
+     * The packages whose own installation script may not have finished: pkg records a package before it runs its script,
+     * and a power cut takes away the last seconds written on the disk. Their files are right and pkg check says so, but
+     * what the script does is missing (measured on 23/12/2026: Postfix cut there, a folder of its queue left with the
+     * wrong owner). They are the last one installed, those of the seconds before it, and the one before them, which was
+     * still at work then. Not the Java this panel runs on: its update has its own script, with the panel stopped.
+     */
+    static List<String> lastInstalled(Map<String, Long> times) {
+        long newest = 0, before = 0;
+        for (long t : times.values()) newest = Math.max(newest, t);
+        for (long t : times.values()) if (t < newest - LAST_SECONDS) before = Math.max(before, t);
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, Long> e : new TreeMap<>(times).entrySet())
+            if ((e.getValue() >= newest - LAST_SECONDS || e.getValue() == before) && !e.getKey().startsWith("openjdk")) out.add(e.getKey());
+        return out;
+    }
+
     /** The interrupted job, completed and verified. null if it had not changed anything. */
     static JSONObject complete(Machine m, JSONObject rec) {
         String description = rec.optString("description", "");
@@ -225,7 +247,20 @@ public final class InterruptedJobRecovery {
         if (svc != null) for (String k : svc.keySet()) servicesBefore.put(k, svc.optBoolean(k));
 
         Map<String, String> now = m.inventory();
-        Map<String, String[]> changed = inv == null ? Map.of() : changes(before, now);
+        Map<String, String[]> changed = new TreeMap<>(inv == null ? Map.of() : changes(before, now));
+        // Installed again at the same version after the job started: pkg reinstalls a package when something it needs
+        // changed. The inventory shows the same version, but the files are new, and a service on them still runs the old
+        // ones. The job's start is in its trace.
+        long jobStart = rec.optLong("startedEpoch", 0);
+        Set<String> sameVersion = new java.util.TreeSet<>();
+        if (inv != null && jobStart > 0 && !reinstallJob)
+            for (Map.Entry<String, Long> e : m.installTimesAll().entrySet()) {
+                String name = e.getKey(), v = now.get(name);
+                if (e.getValue() != null && e.getValue() >= jobStart && v != null && v.equals(before.get(name)) && !changed.containsKey(name)) {
+                    changed.put(name, new String[]{v, v});
+                    sameVersion.add(name);
+                }
+            }
         Map<String, Boolean> servicesNow = m.servicesState();
         boolean fell = false;
         for (Map.Entry<String, Boolean> e : servicesBefore.entrySet())
@@ -239,11 +274,16 @@ public final class InterruptedJobRecovery {
         List<String> problems = new ArrayList<>();
         // The same problems in English, for the log: the logs are in English for everyone (EnglishLogsTest).
         List<String> problemsLog = new ArrayList<>();
+        // Read before anything is installed here: what this recovery installs, it installs to the end.
+        List<String> present = new ArrayList<>();
+        for (Map.Entry<String, String[]> e : changed.entrySet()) if (!e.getValue()[1].isEmpty()) present.add(e.getKey());
+        List<String> last = lastInstalled(m.installTimes(present));
         // Not after the complete reinstallation, which removes and installs by itself and has its own way back.
         if (!reinstallJob) broughtBack(m, rec, changed, r, problems, problemsLog);
         JSONArray changedJson = new JSONArray();
         for (Map.Entry<String, String[]> e : changed.entrySet())
-            changedJson.put(new JSONObject().put("name", e.getKey()).put("from", e.getValue()[0]).put("to", e.getValue()[1]));
+            changedJson.put(new JSONObject().put("name", e.getKey()).put("from", e.getValue()[0]).put("to", e.getValue()[1])
+                    .put("sameVersion", sameVersion.contains(e.getKey())));
         r.put("changed", changedJson);
 
         if (reinstallJob) {
@@ -259,13 +299,16 @@ public final class InterruptedJobRecovery {
         for (Map.Entry<String, String[]> e : changed.entrySet()) if (!e.getValue()[1].isEmpty()) installedChanged.add(e.getKey());
         List<String> broken = installedChanged.isEmpty() ? List.of() : m.checksumFailures(installedChanged);
         r.put("checked", new JSONArray(installedChanged));
-        if (!broken.isEmpty()) {
-            String err = m.reinstall(broken);
-            r.put("reinstalled", new JSONArray(broken));
+        // With them the last ones installed, whose own script may have been cut (lastInstalled).
+        List<String> again = new ArrayList<>(broken);
+        for (String p : last) if (!again.contains(p)) again.add(p);
+        if (!again.isEmpty()) {
+            String err = m.reinstall(again);
+            r.put("reinstalled", new JSONArray(broken)).put("lastInstalled", new JSONArray(again.subList(broken.size(), again.size())));
             if (err != null) {
-                problem(problems, problemsLog, "server.recovery.complete.reinstallFailed", Map.of("list", String.join(" ", broken), "err", err));
+                problem(problems, problemsLog, "server.recovery.complete.reinstallFailed", Map.of("list", String.join(" ", again), "err", err));
             } else {
-                List<String> still = m.checksumFailures(broken);
+                List<String> still = m.checksumFailures(again);
                 if (!still.isEmpty())
                     problem(problems, problemsLog, "server.recovery.complete.stillBroken", Map.of("list", String.join(" ", still)));
             }

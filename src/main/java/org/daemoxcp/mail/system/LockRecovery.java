@@ -83,11 +83,11 @@ public final class LockRecovery {
      * on purpose by the JVM update (the restart that the update itself performs closes it), and whoever
      * wrote it is gone. The turn is then checked by the restore: if someone else holds it, it does not
      * touch anything. "" if there was nothing to do. With a restart of the server scheduled only the locks are put back:
-     * the rest would be cut halfway once more, and goes on after it.
+     * the rest would be cut halfway once more, and goes on after it, once rc has started the services (ServerStart).
      */
     static String watchOnce() {
         String relock = relockOnce();
-        if (RestartLock.ahead()) return relock;
+        if (RestartLock.ahead() || ServerStart.going.getAsBoolean()) return relock;
         // Then, with the packages locked and pkg stopped, the interrupted job is completed: services put back in
         // service and checked (InterruptedJobRecovery). Only here, in the panel in service: not in the console menu.
         String completed = InterruptedJobRecovery.completeIfInterrupted(new RecoveryMachine());
@@ -121,6 +121,15 @@ public final class LockRecovery {
                 if (!UpdateManager.isValidName(n)) continue;
                 long t = UpdateManager.number(UpdateManager.sh("pkg query %t \"$1\" 2>/dev/null", 20, n).trim());
                 if (t > 0) out.put(n, t);
+            }
+            return out;
+        }
+        @Override public Map<String, Long> installTimesAll() {
+            Map<String, Long> out = new LinkedHashMap<>();
+            for (String line : UpdateManager.sh("pkg query '%n\t%t' 2>/dev/null", 60).split("\n")) {
+                String[] c = line.split("\t");
+                long t = c.length == 2 && UpdateManager.isValidName(c[0].trim()) ? UpdateManager.number(c[1].trim()) : 0;
+                if (t > 0) out.put(c[0].trim(), t);
             }
             return out;
         }

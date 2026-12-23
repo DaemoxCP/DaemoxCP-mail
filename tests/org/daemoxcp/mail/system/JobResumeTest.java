@@ -197,6 +197,7 @@ public class JobResumeTest {
         check("  once it has ended, no more", PackageRecovery.installing().isEmpty());
         // What a round of the watch goes on with: here a file it only has to remove, to see whether it looked at it.
         VersionJump.jumpState = JobResume.file().resolveSibling("no-jump.json");
+        ServerStart.going = () -> false;
         boolean[] looked = new boolean[3];
         RestartLock.State[] restarts = {new RestartLock.State(true, System.currentTimeMillis() + 60_000, true), RestartLock.State.UNKNOWN, RestartLock.State.NONE};
         for (int i = 0; i < 3; i++) {
@@ -219,6 +220,25 @@ public class JobResumeTest {
         Files.writeString(JobResume.file(), "{ broken");
         LockRecovery.watchOnce();
         boolean late = Files.exists(JobResume.file()) && times[0] == 2;
+        RestartLock.reader = now -> RestartLock.State.NONE;
+        RestartLock.forget();
+        ServerStart.going = () -> true;
+        PackageQueue.writeJson(PackageQueue.running(), trace("guided-3", null).put("inventory", new JSONObject()).put("services", new JSONObject()));
+        LockRecovery.watchOnce();
+        check("while the server still starts its services nothing is done: one not running yet has not fallen",
+                !PackageQueue.runningRecord().isEmpty() && Files.exists(JobResume.file()));
+        PackageQueue.deleteRunning();
+        ServerStart.going = () -> false;
+        // As ps wrote them on the server two minutes after its start (23/12/2026), and once it had ended.
+        String rc = "    1 Is+  /bin/sh -o verify /etc/rc autoboot\n   18 I+   /bin/sh -o verify /etc/rc autoboot\n87319 S    /usr/local/sbin/clamd\n";
+        java.time.Duration two = java.time.Duration.ofMinutes(2);
+        check("the server still starts its services: rc is at work", ServerStart.going(rc, two));
+        check("  what a script left in the background is not the start", !ServerStart.going("    1 I    /bin/sh -o verify /etc/rc autoboot\n    1 Ss   /usr/sbin/cron -s\n", two));
+        check("  nor what only names it, nor the start of a jail", !ServerStart.going("    1 Is   vi /etc/rc\n  700 Is   /bin/sh /etc/rc autoboot\n    1 Is   /bin/sh /etc/rc\n", two));
+        check("  a start that never ends is not waited for ever", !ServerStart.going(rc, java.time.Duration.ofMinutes(16)) && !ServerStart.going(rc, null));
+        java.time.Instant at = java.time.Instant.ofEpochSecond(1_794_062_283);
+        check("  how long it has been up, from kern.boottime", two.equals(ServerStart.sinceBoot("{ sec = 1794062163, usec = 48178 } Sat Nov  7 15:36:03 2026", at))
+                && ServerStart.sinceBoot("", at) == null);
         check("with a restart of the server scheduled the interrupted job is completed after it, not before", untouched);
         check("  and nothing goes on when it was scheduled while the interrupted job was being completed", late);
         check("nothing goes on with a restart of the server scheduled: it would be cut once more", !looked[0]);

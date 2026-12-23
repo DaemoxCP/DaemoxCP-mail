@@ -77,6 +77,7 @@ public class InterruptedJobRecoveryTest {
             for (String n : names) if (installed.containsKey(n)) m.put(n, installed.get(n));
             return m;
         }
+        @Override public Map<String, Long> installTimesAll() { return new TreeMap<>(installed); }
         @Override public List<String> servicesOf(String pkg) { return servicesOf.getOrDefault(pkg, List.of()); }
         @Override public Map<String, Boolean> servicesState() { return new TreeMap<>(running); }
         @Override public String pid(String service) { return running.getOrDefault(service, false) ? String.valueOf(pid.get(service)) : ""; }
@@ -321,6 +322,47 @@ public class InterruptedJobRecoveryTest {
                 f.reinstalled.equals(List.of("nginx-probe")) && r.optBoolean("ok") && PackageRecovery.text(PackageRecovery.notice()).contains("Reinstalled"));
         clean();
         f = upgradedNginx();
+        f.inventory.put("oldlib", "2.0");
+        f.installed.put("oldlib", 1_400_000L);
+        f.inventory.put("glib", "2.2");
+        f.installed.put("glib", 1_499_000L);
+        f.inventory.put("libz", "1.4");
+        f.installed.put("libz", 1_499_995L);
+        Map<String, String> four = new TreeMap<>(before());
+        four.putAll(Map.of("oldlib", "1.0", "glib", "2.1", "libz", "1.3"));
+        r = InterruptedJobRecovery.complete(f, trace("guid-21", four, servicesBefore()));
+        check("cut right after the last package's files: it, those of the last seconds and the one before are installed again, no other (" + f.reinstalled + ")",
+                f.reinstalled.equals(List.of("glib", "libz", "nginx-probe")) && r.optBoolean("ok"));
+        check("  and the notice says why", PackageRecovery.text(PackageRecovery.notice())
+                .contains("their installation may not have finished: glib libz nginx-probe.") && !PackageRecovery.text(PackageRecovery.notice()).contains("Reinstalled"));
+        clean();
+        f = upgradedNginx();
+        f.reinstallError = "pkg install -f exit 1";
+        r = InterruptedJobRecovery.complete(f, trace("guid-22", before(), servicesBefore()));
+        check("  it cannot be done: to do, with the command", !r.optBoolean("ok") && r.getJSONArray("problems").toString().contains("pkg install -f nginx-probe"));
+        check("the Java the panel runs on is left to its own update; nothing installed, nothing to do",
+                InterruptedJobRecovery.lastInstalled(Map.of("openjdk25", 900L, "libX11", 895L, "zip", 100L)).equals(List.of("libX11", "zip"))
+                        && InterruptedJobRecovery.lastInstalled(Map.of()).isEmpty());
+
+        clean();
+        f = upgradedNginx();
+        f.installed.put("postfix", 1_400_000L);      // installed again by the job, at the same version
+        f.servicesOf.put("postfix", List.of("postfix"));
+        r = InterruptedJobRecovery.complete(f, trace("guid-23", before(), servicesBefore()));
+        check("a package installed again at the same version after the job started counts as changed: its service restarted",
+                f.restarted.containsAll(List.of("nginx", "postfix")) && r.optBoolean("ok"));
+        check("  and the notice says it was installed again, not \"3.11 -> 3.11\"", PackageRecovery.text(PackageRecovery.notice()).contains("postfix 3.11 (installed again")
+                && !PackageRecovery.text(PackageRecovery.notice()).contains("3.11 -> 3.11"));
+        clean();
+        f = upgradedNginx();
+        f.installed.put("postfix", 900_000L);        // installed before the job: not its doing
+        f.servicesOf.put("postfix", List.of("postfix"));
+        r = InterruptedJobRecovery.complete(f, trace("guid-24", before(), servicesBefore()));
+        check("one installed before the job started, at the same version, is not counted",
+                f.restarted.equals(List.of("nginx")) && r.getJSONArray("changed").length() == 1);
+
+        clean();
+        f = upgradedNginx();
         f.broken.add("nginx-probe");
         f.stillBroken.add("nginx-probe");
         r = InterruptedJobRecovery.complete(f, trace("guid-8", before(), servicesBefore()));
@@ -341,6 +383,7 @@ public class InterruptedJobRecoveryTest {
         clean();
         f = upgradedNginx();
         f.inventory.put("nginx-probe", "1.0");
+        f.installed.put("nginx-probe", 900_000L);
         r = InterruptedJobRecovery.complete(f, trace("guid-10", before(), servicesBefore()));
         check("stopped before changing anything: nothing done, no notice", r == null && f.restarted.isEmpty() && PackageRecovery.notice().isEmpty());
 

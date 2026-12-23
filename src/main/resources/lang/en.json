@@ -3856,6 +3856,8 @@
   "server.recovery.completedProblemsText": "{what}, started on {started} (UTC), stopped halfway; the panel noticed it on {detected} (UTC) and tried to complete it on {done} (UTC). {actions} Not everything is right: {problems}",
   "server.recovery.actions.changed": "Changed before it stopped: {list}.",
   "server.recovery.actions.reinstalled": "Reinstalled because their files did not match: {list}.",
+  "server.recovery.actions.lastInstalled": "Installed again, because they were the last ones before it stopped and their installation may not have finished: {list}.",
+  "server.recovery.actions.sameVersion": "{name} {version} (installed again, same version)",
   "server.recovery.actions.restart": "{s} restarted (pid {before} -> {after})",
   "server.recovery.actions.start": "{s} started again (pid {after})",
   "server.recovery.actions.check": "{s} already running on the new files",

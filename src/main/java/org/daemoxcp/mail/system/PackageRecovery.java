@@ -247,8 +247,11 @@ public final class PackageRecovery {
             List<String> list = new java.util.ArrayList<>();
             for (int i = 0; i < ch.length(); i++) {
                 JSONObject c = ch.getJSONObject(i);
-                list.add(c.optString("name") + " " + (c.optString("from").isEmpty() ? "-" : c.optString("from")) + " -> "
-                        + (c.optString("to").isEmpty() ? "-" : c.optString("to")));
+                if (c.optBoolean("sameVersion"))
+                    list.add(I18n.tr("server.recovery.actions.sameVersion", Map.of("name", c.optString("name"), "version", c.optString("to"))));
+                else
+                    list.add(c.optString("name") + " " + (c.optString("from").isEmpty() ? "-" : c.optString("from")) + " -> "
+                            + (c.optString("to").isEmpty() ? "-" : c.optString("to")));
             }
             parts.add(I18n.tr("server.recovery.actions.changed", Map.of("list", String.join(", ", list))));
         }
@@ -256,6 +259,10 @@ public final class PackageRecovery {
         if (re != null && re.length() > 0)
             parts.add(I18n.tr("server.recovery.actions.reinstalled", Map.of("list",
                     String.join(" ", re.toList().stream().map(String::valueOf).toList()))));
+        JSONArray last = r.optJSONArray("lastInstalled");
+        if (last != null && last.length() > 0)
+            parts.add(I18n.tr("server.recovery.actions.lastInstalled", Map.of("list",
+                    String.join(" ", last.toList().stream().map(String::valueOf).toList()))));
         JSONArray back = r.optJSONArray("broughtBack");
         if (back != null && back.length() > 0)
             parts.add(I18n.tr("server.recovery.actions.broughtBack", Map.of("list",

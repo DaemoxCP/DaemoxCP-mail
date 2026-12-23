@@ -3856,6 +3856,8 @@
   "server.recovery.completedProblemsText": "{what}, cominciato il {started} (UTC), si è fermato a metà; il pannello se n'è accorto il {detected} (UTC) e ha provato a completarlo il {done} (UTC). {actions} Non tutto torna: {problems}",
   "server.recovery.actions.changed": "Cambiati prima che si fermasse: {list}.",
   "server.recovery.actions.reinstalled": "Reinstallati perché i loro file non tornavano: {list}.",
+  "server.recovery.actions.lastInstalled": "Installati di nuovo, perché erano gli ultimi prima che si fermasse e la loro installazione poteva non essere finita: {list}.",
+  "server.recovery.actions.sameVersion": "{name} {version} (installato di nuovo, stessa versione)",
   "server.recovery.actions.restart": "{s} riavviato (pid {before} -> {after})",
   "server.recovery.actions.start": "{s} riacceso (pid {after})",
   "server.recovery.actions.check": "{s} già acceso coi file nuovi",
