@@ -8177,6 +8177,8 @@
   "console.panelPort.unresolved": "Salvato, ma la porta {port} resta come la tiene il pf: adesso {name} non si risolve, quindi il pannello non sa se passa dal proxy di Cloudflare. Ogni ora il pannello guarda di nuovo.",
   "console.panelPort.cloudflare": "Adesso solo gli indirizzi di Cloudflare arrivano alla porta {port}: {name} passa dal proxy di Cloudflare.",
   "console.panelPort.everyone": "La porta {port} adesso è aperta a tutti gli indirizzi. Per far entrare di nuovo solo Cloudflare: java -jar daemoxcp-mail.jar --panel-port cloudflare",
+  "console.opened.folder": "Questa non è la cartella del pannello: qui il programma ne creerebbe uno nuovo e vuoto. Aprilo da {dir}:\n\n    {command}\n",
+  "console.opened.root": "Il menu del terminale installa programmi e cambia il server: aprilo da root (prima «su -», poi la stessa riga dalla stessa cartella).",
   "console.panelPort.root": "Questo comando cambia pf: lancialo da root.",
   "console.panelPort.usage": "Uso, da root, nella cartella del pannello: java -jar daemoxcp-mail.jar --panel-port everyone|cloudflare",
   "console.ipf.fwNotReloaded": "Il firewall del pannello (liste, paesi) non è stato ricaricato: {e}",

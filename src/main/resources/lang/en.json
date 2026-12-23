@@ -8177,6 +8177,8 @@
   "console.panelPort.unresolved": "Saved, but port {port} stays as pf has it: {name} cannot be resolved now, so the panel cannot tell whether it goes through Cloudflare's proxy. Every hour the panel looks again.",
   "console.panelPort.cloudflare": "Only Cloudflare's addresses reach port {port} now: {name} goes through Cloudflare's proxy.",
   "console.panelPort.everyone": "Port {port} is now open to every address. To let only Cloudflare in again: java -jar daemoxcp-mail.jar --panel-port cloudflare",
+  "console.opened.folder": "This is not the panel's folder: here the program would make a new and empty panel. Open it from {dir}:\n\n    {command}\n",
+  "console.opened.root": "The terminal menu installs programs and changes the server: open it as root (\"su -\" first, then the same line from the same folder).",
   "console.panelPort.root": "This command changes pf: run it as root.",
   "console.panelPort.usage": "Usage, as root, in the panel's folder: java -jar daemoxcp-mail.jar --panel-port everyone|cloudflare",
   "console.ipf.fwNotReloaded": "The panel firewall (lists, countries) was not reloaded: {e}",

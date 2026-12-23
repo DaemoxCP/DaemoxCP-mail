@@ -377,6 +377,10 @@ public class Main {
                 return;
             }
         }
+        // Opened from the wrong folder, or the menu without being root: said now, before a file is written (PanelFolder).
+        int openedWrong = ConsoleCommands.openedWrong(args);
+        if (openedWrong != 0) { System.exit(openedWrong); return; }
+
         String directoryPath = "./database/";
         try {
             createDirectoryIfNotExists(directoryPath);

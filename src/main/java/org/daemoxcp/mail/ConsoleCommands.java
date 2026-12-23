@@ -158,6 +158,22 @@ public final class ConsoleCommands {
     static final int CHECK_WIDTH = 78;
 
     /**
+     * The program opened from the wrong folder, or the menu by a user who is not root: said, with what to write. 0 when it
+     * may start, otherwise the exit. Before anything is written, so the language is the terminal's or --lang's.
+     */
+    static int openedWrong(String[] args) {
+        org.daemoxcp.mail.system.PanelFolder.Refusal r = org.daemoxcp.mail.system.PanelFolder.refusal(
+                java.util.List.of(org.daemoxcp.mail.i18n.ConsoleLanguage.withoutFlag(args)));
+        if (r == null) return 0;
+        java.util.List<String> languages = org.daemoxcp.mail.i18n.I18n.LANGUAGES;
+        org.daemoxcp.mail.i18n.I18n.setCurrent(org.daemoxcp.mail.i18n.ConsoleLanguage.choose(
+                org.daemoxcp.mail.i18n.ConsoleLanguage.fromFlag(args, languages, v -> { }),
+                org.daemoxcp.mail.i18n.ConsoleLanguage.fromTerminal(System.getenv(), languages), null, null));
+        System.err.println(org.daemoxcp.mail.i18n.I18n.tr(r.key(), r.values()));
+        return r.exit();
+    }
+
+    /**
      * java -jar daemoxcp-mail.jar --check: the installation looked at from beginning to end, from the server's terminal,
      * where it is needed when the panel does not open (InstallCheck). As root, from the panel's folder, with the service
      * running or not; it changes nothing. 0 when nothing is wrong, 1 when something is.
