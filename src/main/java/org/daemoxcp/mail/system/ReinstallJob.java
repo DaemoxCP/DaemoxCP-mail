@@ -51,6 +51,9 @@ public final class ReinstallJob {
     /** The log folder. The tests move it with -Ddaemoxcp.mail.reinstall.dir. */
     static Path dir = Path.of(System.getProperty("daemoxcp.mail.reinstall.dir", "/var/log/daemoxcp-mail"));
 
+    /** The terminal menu's log lines (util.MenuLog), and the detached installation's. */
+    public static Path menuLog() { return dir.resolve("menu.log"); }
+
     /** daemon(8) from the FreeBSD base system. */
     static String daemon = "/usr/sbin/daemon";
 

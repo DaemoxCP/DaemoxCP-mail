@@ -3049,7 +3049,10 @@ everything is in order, and each mistake is found by itself with what to do; wha
 of its own zone's name servers, with a DNS made by the test: who has just added a record and presses "Try again" hears the
 new answer, not the one the server's resolver remembers. **PanelDoorTest** — when "Who can open this panel"
 proposes the rule for the panel's name only. **WelcomeTest**, **ConsoleFormsTest**, **PemTlsTest** — the console's message
-window, the fields read as they were typed, the certificates read as the TLS server reads them.
+window, the fields read as they were typed, the certificates read as the TLS server reads them. **MenuLogTest** — while
+the menu is open the log's lines go to `menu.log`, only the warnings also to the terminal; with the panel started in the
+terminal they are on it again; a link in the file's place is never followed and no line is lost. **PanelFolderTest** — the
+program opened from another folder, or by a user who is not root, says so with the line to write and leaves nothing there.
 
 **panel-door-browser-test.js** — in Chromium, with the server simulated: "Who can open this panel" on the Settings page
 step by step (this computer's address, the rule to copy, the look from outside with each answer) and "Check the

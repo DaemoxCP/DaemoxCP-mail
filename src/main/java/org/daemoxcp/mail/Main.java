@@ -532,6 +532,8 @@ public class Main {
                 // after a jar update, a "only if missing" would use the old one (finding 169).
                 createDirectoryIfNotExists("./install_scripts/");
                 new FullMailServerScript().write_file();
+                // The menu shows this process's output: the log lines go to menu.log, beside the installation's own log.
+                org.daemoxcp.mail.util.MenuLog.start(org.daemoxcp.mail.system.ReinstallJob.menuLog());
                 boolean ok = false;
                 try {
                     ok = ServerInstallation.runInstallation(host);
@@ -576,6 +578,9 @@ public class Main {
         } catch (Exception e) {
             // If it cannot write next to the jar it is not a problem: it was only for convenience.
         }
+
+        // The log lines go to menu.log: on the terminal, only the sentences written for who is in front of it (MenuLog).
+        org.daemoxcp.mail.util.MenuLog.start(org.daemoxcp.mail.system.ReinstallJob.menuLog());
 
         // NOW start screen (after SQLite native libs are loaded)
         Screen screen = null;
@@ -692,9 +697,13 @@ public class Main {
                         // Start the DaemoxCP Mail web server
                         try {
                             screen.stopScreen();
+                            // While the panel runs here its lines are what one wants to see.
+                            org.daemoxcp.mail.util.MenuLog.stop();
                             RootPartStart.startWebServer();
                         } catch (Exception ex) {
                             ex.printStackTrace();
+                        } finally {
+                            org.daemoxcp.mail.util.MenuLog.start(org.daemoxcp.mail.system.ReinstallJob.menuLog());
                         }
                         break;
 

@@ -980,7 +980,7 @@ panel never closes SSH, in pf or anywhere else, so the terminal is always the wa
 | `/home/panel/` | the jar, `database/` (the panel's configuration), `install_scripts/` |
 | `/usr/local/etc/daemoxcp-mail/` | the panel's secrets |
 | `/var/db/daemoxcp-mail/` | the panel's state: its logs `panel.log` and `panel-web.log` (past 10 MB copied to `.1` and emptied), jobs, reports, locked packages, public MTA-STS files |
-| `/var/log/daemoxcp-mail/` | installation logs |
+| `/var/log/daemoxcp-mail/` | installation logs, and the terminal menu's, `menu.log` |
 | `/var/log/daemoxcp-mail-auth.log` | sign-ins, for fail2ban |
 | `/usr/local/etc/rc.d/daemoxcp_mail` | the service |
 | `/usr/local/etc/postfix/`, `/usr/local/etc/dovecot/`, `/usr/local/etc/rspamd/` | the mail services, as FreeBSD expects |

@@ -1000,7 +1000,7 @@ non chiude mai SSH, né nel pf né altrove, quindi il terminale è sempre la via
 | `/home/panel/` | il jar, `database/` (la configurazione del pannello), `install_scripts/` |
 | `/usr/local/etc/daemoxcp-mail/` | i segreti del pannello |
 | `/var/db/daemoxcp-mail/` | lo stato del pannello: i suoi registri `panel.log` e `panel-web.log` (oltre 10 MB copiati in `.1` e svuotati), i lavori, i rapporti, i pacchetti bloccati, i file pubblici di MTA-STS |
-| `/var/log/daemoxcp-mail/` | i registri delle installazioni |
+| `/var/log/daemoxcp-mail/` | i registri delle installazioni, e quello del menu nel terminale, `menu.log` |
 | `/var/log/daemoxcp-mail-auth.log` | gli accessi, per fail2ban |
 | `/usr/local/etc/rc.d/daemoxcp_mail` | il servizio |
 | `/usr/local/etc/postfix/`, `/usr/local/etc/dovecot/`, `/usr/local/etc/rspamd/` | i servizi della posta, come se li aspetta FreeBSD |
