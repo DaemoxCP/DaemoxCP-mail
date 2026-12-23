@@ -382,6 +382,18 @@ public final class I18n {
         };
     }
 
+    /** The code run now in that language, and the thread's own put back after: what a job goes on with keeps the language it began in. */
+    public static <T> T inLanguage(String lang, java.util.function.Supplier<T> code) {
+        String before = CURRENT.get();
+        CURRENT.set(normalize(lang));
+        try {
+            return code.get();
+        } finally {
+            if (before == null) CURRENT.remove();
+            else CURRENT.set(before);
+        }
+    }
+
     /** Like withCurrent, for a task that returns a value (CompletableFuture.supplyAsync). */
     public static <T> java.util.function.Supplier<T> withCurrentSupplier(java.util.function.Supplier<T> job) {
         String lang = current();

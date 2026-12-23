@@ -122,6 +122,55 @@ public class CommandTimeLimitTest {
         return false;
     }
 
+    /** What installs, updates or removes is waited for past its limit; what only looks or downloads is stopped (23/12/2026). */
+    static void slowInstallations() throws Exception {
+        System.out.println("\n== 9. A pkg or a freebsd-update that installs is never stopped for being slow ==");
+        for (String c : List.of("pkg upgrade -y -U", "/usr/local/sbin/pkg upgrade -y -U nginx", "sh -c pkg upgrade -y -U 2>&1",
+                "pkg-static install -f -y dovecot", "pkg -o PKG_DBDIR=/x delete -y a", "/bin/sh /usr/sbin/freebsd-update -f /var/db/x.conf install",
+                "pkg update && pkg autoremove -y", "pkg add -f /var/db/x.pkg"))
+            check("waited for: " + c, Shell.changesTheSystem(c));
+        for (String c : List.of("pkg upgrade -F -y -U 2>&1", "pkg upgrade -n -U", "pkg install --dry-run nginx", "pkg update", "pkg query %n",
+                "/bin/sh /usr/sbin/freebsd-update --not-running-from-cron fetch", "sleep 30", "grep upgrade /var/log/pkg.log", "pkg info install"))
+            check("stopped at its limit: " + c, !Shell.changesTheSystem(c));
+        Path dir = Files.createTempDirectory(Path.of("/var/tmp"), "ctl-pkg");
+        long saved = Shell.pastLimitMs;
+        Shell.pastLimitMs = 300;
+        try {
+            // A pkg of the test's own, slow: three seconds, then its last line.
+            Path pkg = dir.resolve("pkg");
+            Files.writeString(pkg, "#!/bin/sh\necho begins\nsleep 3\necho installed\nexit 0\n");
+            Files.setPosixFilePermissions(pkg, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+            long t0 = System.currentTimeMillis();
+            Shell.Result r = Shell.runShellWith(Duration.ofSeconds(1), "\"$1\" install -y x", pkg.toString());
+            long ms = System.currentTimeMillis() - t0;
+            check("a slow installation: waited for to its end (" + ms + " ms), its own code, not out of time",
+                    ms >= 2500 && r.exitCode() == 0 && !r.timedOut() && r.output().contains("installed"));
+            t0 = System.currentTimeMillis();
+            r = Shell.runShellWith(Duration.ofSeconds(1), "\"$1\" upgrade -F -y -U", pkg.toString());
+            ms = System.currentTimeMillis() - t0;
+            check("a slow download: stopped at its limit (" + ms + " ms)", ms < 2500 && r.timedOut() && r.exitCode() == -1);
+            t0 = System.currentTimeMillis();
+            r = Shell.runShellWith(Duration.ofSeconds(1), "\"$1\" install -y x; sleep 30", pkg.toString());
+            ms = System.currentTimeMillis() - t0;
+            check("a script that hangs after its pkg has ended: stopped then (" + ms + " ms)", ms >= 2500 && ms < 12000 && r.timedOut());
+            Shell.Result[] got = new Shell.Result[1];
+            boolean[] flagged = new boolean[1];
+            Thread waits = new Thread(() -> {
+                got[0] = Shell.runShellWith(Duration.ofSeconds(60), "\"$1\" upgrade -y", pkg.toString());
+                flagged[0] = Thread.currentThread().isInterrupted();
+            });
+            waits.start();
+            Thread.sleep(1000);
+            waits.interrupt();
+            waits.join(20_000);
+            check("its thread told to stop: the pkg ends first, its code given, and the thread knows it was told",
+                    got[0] != null && got[0].exitCode() == 0 && flagged[0]);
+        } finally {
+            Shell.pastLimitMs = saved;
+            try (Stream<Path> f = Files.walk(dir)) { for (Path x : f.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(x); }
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         System.out.println("== 1. dig's answer, read ==");
         check("an answer: its lines", List.of("192.0.2.10", "192.0.2.11")
@@ -502,6 +551,8 @@ public class CommandTimeLimitTest {
         check("the installation writes the panel's key 600 from the start, not in place and then chmod",
                 !install.contains("writeString(java.nio.file.Paths.get(panelKeyPath)") && !install.contains("\"chmod\", \"600\"")
                         && install.contains("createTempFile(keyFile.getParent()"));
+
+        slowInstallations();
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);

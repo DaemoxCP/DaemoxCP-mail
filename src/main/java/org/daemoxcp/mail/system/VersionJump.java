@@ -20,7 +20,12 @@ public final class VersionJump {
     // ===================== guided continuation of the release jump =====================
 
     /** Where the panel remembers how far along the jump it is, to find it again after a restart. */
-    private static final String VERSION_JUMP_STATE = "/var/db/daemoxcp-mail/system/version-jump.json";
+    static java.nio.file.Path jumpState = Paths.get("/var/db/daemoxcp-mail/system/version-jump.json");
+
+    /** The phases of a jump that stopped halfway. */
+    private static final java.util.Set<String> JUMP_HALF_WAY = java.util.Set.of("installing", "awaiting-restart", "too-many-rounds", "error");
+    /** At most this many times a jump goes on by itself: one that never ends waits for a person. */
+    static final int BY_ITSELF = 3;
 
     /**
      * What freebsd-update says to do, read by whoever runs it instead of by the user.
@@ -54,8 +59,8 @@ public final class VersionJump {
 
     private static JSONObject readJumpState() {
         try {
-            if (!UpdateManager.ok("test -f " + VERSION_JUMP_STATE, 10)) return new JSONObject();
-            return upgradeOldJumpState(new JSONObject(Files.readString(Paths.get(VERSION_JUMP_STATE))));
+            if (!Files.isRegularFile(jumpState)) return new JSONObject();
+            return upgradeOldJumpState(new JSONObject(Files.readString(jumpState)));
         } catch (Exception e) { return new JSONObject(); }
     }
 
@@ -100,11 +105,9 @@ public final class VersionJump {
         return st;
     }
 
+    /** Written whole or not at all: the power cut while it was written would have left a jump nobody goes on with. */
     static void writeJumpState(JSONObject st) {
-        try {
-            UpdateManager.ok("mkdir -p /var/db/daemoxcp-mail/system", 20);
-            Files.writeString(Paths.get(VERSION_JUMP_STATE), st.toString(2));
-        } catch (Exception ignored) { }
+        PackageQueue.writeJson(jumpState, st);
     }
 
     /** The state of the jump, for the tab: where we are and what is needed now. */
@@ -140,7 +143,7 @@ public final class VersionJump {
         if (!"prepared".equals(st.optString("phase")))
             return new JSONObject().put("success", false).put("error", I18n.tr("server.um.jumpCancel.started"));
         try {
-            Files.deleteIfExists(Paths.get(VERSION_JUMP_STATE));
+            Files.deleteIfExists(jumpState);
         } catch (Exception e) {
             return new JSONObject().put("success", false).put("error", ErrorText.forPage("cancelVersionJump", e));
         }
@@ -148,16 +151,60 @@ public final class VersionJump {
                 .put("note", I18n.tr("server.um.jumpCancel.done", java.util.Map.of("be", st.optString("bootEnvironment", "?"))));
     }
 
+    /** Starts the jump's next part, holding the package turn: no package job, and no patches, meanwhile. */
     public static JSONObject startResumeVersionJump(String target) {
         String id = "jump-" + System.currentTimeMillis();
+        String busy = PackageQueue.take(id, I18n.tr("server.um.jump.turn"));
+        if (busy != null) return new JSONObject().put("success", false).put("error", busy);
         UpdateManager.Job j = new UpdateManager.Job(id, "jump");
         UpdateManager.JOBS.put(id, j);
         final String b = target == null || target.isEmpty()
                 ? readJumpState().optString("target", "") : target;
-        Thread t = UpdateManager.localizedThread(j, () -> runJumpContinuation(j, b), "jump-release");
-        t.setDaemon(true);
-        t.start();
+        PackageQueue.start(id, "jump-release", UpdateManager.withEndMarked(j, () -> runJumpContinuation(j, b)));
         return new JSONObject().put("success", true).put("jobId", id).put("async", true);
+    }
+
+    /**
+     * Must the jump go on by itself now? Yes when it waited for a restart that has been made, or was interrupted while it
+     * installed: a server between two versions gets no patches, and nobody may come back to press "Continue" (the owner's
+     * rule, 23/12/2026).
+     */
+    static boolean goesOnByItself(JSONObject st, java.util.function.BooleanSupplier restartNeeded) {
+        String phase = st.optString("phase", "");
+        if (!"awaiting-restart".equals(phase) && !"installing".equals(phase)) return false;
+        return st.optInt("byItself", 0) < BY_ITSELF && !restartNeeded.getAsBoolean();
+    }
+
+    /** At a round of the panel's watch: the jump goes on, each time counted before it starts. "" when there is nothing to go on with. */
+    static String continueByItself() {
+        if (PackageQueue.holder() != null || !PackageQueue.runningRecord().isEmpty()) return "";
+        JSONObject st = readJumpState();
+        if (!goesOnByItself(st, () -> SystemChecks.operatingSystem().optBoolean("restartNeeded"))) return "";
+        writeJumpState(st.put("byItself", st.optInt("byItself", 0) + 1));
+        JSONObject r = I18n.inLanguage(st.optString("language", I18n.current()), () -> startResumeVersionJump(""));
+        if (!r.optBoolean("success")) return "";
+        if (org.daemoxcp.mail.Main.mailDatabase != null)
+            org.daemoxcp.mail.Main.mailDatabase.logAuditEvent("RELEASE_JUMP_CONTINUED_BY_ITSELF", "", r.optString("jobId"), "");
+        String line = "the jump to a new FreeBSD goes on by itself: " + r.optString("jobId");
+        UpdateManager.LOGGER.info("[VersionJump] " + line);
+        return line;
+    }
+
+    /**
+     * The patches' step installed the kernel of a new release (someone had prepared it with freebsd-update) and waits for a
+     * restart: from there it goes on by itself, as a jump made from the page does.
+     */
+    static void goOnAfterRestart(String target) {
+        JSONObject st = readJumpState();
+        if (!JUMP_HALF_WAY.contains(st.optString("phase", ""))) st = new JSONObject().put("steps", new JSONArray());
+        writeJumpState(st.put("phase", "awaiting-restart").put("byItself", 0).put("target", target.replaceAll("-RELEASE.*$", ""))
+                .put("language", I18n.current()));
+    }
+
+    /** The jump that waited was finished by the patches' step (FreebsdHalfway): nothing waits any more. */
+    static void finishedElsewhere() {
+        JSONObject st = readJumpState();
+        if (JUMP_HALF_WAY.contains(st.optString("phase", ""))) writeJumpState(st.put("phase", "finished"));
     }
 
     /**
@@ -192,8 +239,24 @@ public final class VersionJump {
                 return;
             }
 
+            // Interrupted from here on, it goes on by itself (goesOnByItself); a new jump counts from the beginning.
+            if (!java.util.Set.of("installing", "awaiting-restart").contains(st.optString("phase"))) st.put("byItself", 0);
+            st.put("phase", "installing").put("steps", steps).put("language", I18n.current());
+            writeJumpState(st);
             for (int round = 1; round <= 6; round++) {
                 job.advance(round, 6);
+                // The next run takes the old release's libraries away, whoever uses them: those in use are kept first.
+                if (OsPatchSteps.halfway() == FreebsdHalfway.Left.LIBRARIES) {
+                    String why = FreebsdHalfway.keepWanted(job::write);
+                    if (why != null) {
+                        st.put("phase", "error").put("steps", steps);
+                        writeJumpState(st);
+                        job.status = "error";
+                        job.errorMessage = why;
+                        job.write(why);
+                        return;
+                    }
+                }
                 job.write("--- freebsd-update install " + I18n.tr("server.um.x.round", java.util.Map.of("n", String.valueOf(round))) + " ---");
                 StringBuilder cat = new StringBuilder();
                 int code = UpdateManager.runLogged(job, "freebsd-update install 2>&1", 3600, cat);

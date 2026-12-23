@@ -53,6 +53,12 @@ public final class FreebsdPatches {
                     return;
                 }
                 j.write(I18n.tr("server.um.x.youAreAt", java.util.Map.of("uname", String.valueOf(os.optString("uname")))));
+                if (os.optBoolean("halfway")) {
+                    // freebsd-update downloads nothing until it is finished (FreebsdHalfway).
+                    j.write(I18n.tr("server.osPatch.halfway.search"));
+                    j.status = "completed";
+                    return;
+                }
                 j.write(I18n.tr("server.um.startSystemUpdateSearch.4"));
                 j.write(I18n.tr("server.um.startSystemUpdateSearch.5"));
                 j.write(I18n.tr("server.um.startSystemUpdateSearch.6"));
@@ -129,107 +135,9 @@ public final class FreebsdPatches {
 
     private static void runOsPatchInstall(UpdateManager.Job j) {
         try {
-            osPatchSteps(j);
+            OsPatchSteps.steps(j);
         } finally {
             j.finish();
-        }
-    }
-
-    /** The steps of the FreeBSD patches, without closing the log: "Update all" uses them too (finding 207). */
-    static void osPatchSteps(UpdateManager.Job j) {
-        j.status = "running";
-        final int TOT = 5;
-        try {
-            j.advance(1, TOT);
-            j.write("=== " + I18n.tr("server.osPatch.title") + " ===");
-            j.write("");
-            j.write(I18n.tr("server.osPatch.step1", Map.of("total", String.valueOf(TOT))));
-            JSONObject os = SystemChecks.operatingSystem();
-            if (!os.optBoolean("updatableWithFreebsdUpdate", false))
-                throw org.daemoxcp.mail.util.ShownException.translated(os.optString("updatesNote", I18n.tr("server.um.findSystemUpdates.1")));
-            String fromUserland = os.optString("userland");
-            j.write("    " + I18n.tr("server.osPatch.now", Map.of("userland", fromUserland, "kernel", os.optString("uname"))));
-            long freeKb = UpdateManager.number(UpdateManager.sh("df -k / | awk 'NR==2 {print $4}'", 20));
-            if (freeKb < 1024L * 1024L)
-                throw org.daemoxcp.mail.util.ShownException.of("server.osPatch.noSpace", Map.of("mb", String.valueOf(freeKb / 1024)));
-            if (UpdateManager.ok("pgrep -f '/usr/sbin/freebsd-update' >/dev/null", 10))
-                throw org.daemoxcp.mail.util.ShownException.of("server.osPatch.otherRunning");
-            if (!UpdateManager.ok("bectl check", 30))
-                throw org.daemoxcp.mail.util.ShownException.of("server.osPatch.noBootEnvironments");
-
-            j.advance(2, TOT);
-            j.write("");
-            j.write(I18n.tr("server.osPatch.step2", Map.of("total", String.valueOf(TOT))));
-            StringBuilder fetched = new StringBuilder();
-            int code = UpdateManager.runLogged(j, "freebsd-update --not-running-from-cron fetch 2>&1", 1800, fetched);
-            if (code != 0 && !OsPatch.nothingToFetch(fetched.toString()))
-                throw org.daemoxcp.mail.util.ShownException.of("server.um.startSystemUpdateSearch.8", Map.of("code", String.valueOf(code)));
-            String ready = UpdateManager.sh("freebsd-update updatesready 2>&1", 60);
-            if (OsPatch.nothingToInstall(ready)) {
-                j.write("");
-                j.write(I18n.tr("server.osPatch.upToDate", Map.of("userland", fromUserland)));
-                j.outcome = I18n.tr("server.osPatch.upToDate", Map.of("userland", fromUserland));
-                j.status = "completed";
-                return;
-            }
-            String target = OsPatch.target(UpdateManager.sh("cat /var/db/freebsd-update/tag 2>/dev/null", 10));
-            boolean kernelInside = UpdateManager.number(UpdateManager.sh("cat /var/db/freebsd-update/*-install/INDEX-NEW 2>/dev/null"
-                    + " | cut -d'|' -f1 | grep -c '^/boot/kernel/'", 30)) > 0;
-            j.write("    " + I18n.tr("server.osPatch.toInstall", Map.of("target", target.isEmpty() ? "?" : target))
-                    + (kernelInside ? " " + I18n.tr("server.osPatch.withKernel") : ""));
-
-            j.advance(3, TOT);
-            j.write("");
-            j.write(I18n.tr("server.osPatch.step3", Map.of("total", String.valueOf(TOT))));
-            String ts = UpdateManager.sh("date -u '+%Y%m%d-%H%M%S'", 15).trim();
-            if (!ts.matches("[0-9]{8}-[0-9]{6}")) throw new IllegalStateException("invalid date");
-            String be = BootEnvironments.BE_PREFIX + "freebsd-patches-" + ts;
-            if (!UpdateManager.ok("bectl create \"$1\"", 300, be) || !BootEnvironments.exists(be))
-                throw org.daemoxcp.mail.util.ShownException.of("server.osPatch.beFailed", Map.of("be", be));
-            j.write("    " + I18n.tr("server.osPatch.beCreated", Map.of("be", be)));
-
-            j.advance(4, TOT);
-            j.write("");
-            j.write(I18n.tr("server.osPatch.step4", Map.of("total", String.valueOf(TOT))));
-            Files.createDirectories(osPatchConfig.getParent());
-            Files.writeString(osPatchConfig, OsPatch.installConfig(Files.readString(Paths.get("/etc/freebsd-update.conf"))));
-            boolean rebootFirst = false;
-            for (int round = 1; round <= 3; round++) {
-                StringBuilder out = new StringBuilder();
-                code = UpdateManager.runLoggedWith(j, "freebsd-update -f \"$1\" install 2>&1", 3600, out, null, osPatchConfig.toString());
-                if (code != 0 && !OsPatch.nothingToInstall(out.toString()))
-                    throw org.daemoxcp.mail.util.ShownException.of("server.osPatch.installFailed", Map.of("code", String.valueOf(code), "be", be));
-                if (OsPatch.asksRebootFirst(out.toString())) { rebootFirst = true; break; }
-                if (OsPatch.nothingToInstall(UpdateManager.sh("freebsd-update updatesready 2>&1", 60))) break;
-            }
-
-            j.advance(5, TOT);
-            j.write("");
-            j.write(I18n.tr("server.osPatch.step5", Map.of("total", String.valueOf(TOT))));
-            String installedKernel = UpdateManager.sh("freebsd-version -k 2>/dev/null", 20).trim();
-            String runningKernel = UpdateManager.sh("uname -r 2>/dev/null", 20).trim();
-            String userland = UpdateManager.sh("freebsd-version -u 2>/dev/null", 20).trim();
-            j.write("    " + I18n.tr("server.um.x.kernelInstalled", Map.of("k", installedKernel)));
-            j.write("    " + I18n.tr("server.um.x.kernelRunning", Map.of("k", runningKernel)));
-            j.write("    userland:             " + userland);
-            long now = java.time.Instant.now().getEpochSecond();
-            JSONObject state = new JSONObject().put("from", fromUserland).put("to", userland)
-                    .put("installedKernel", installedKernel).put("installedAt", now).put("bootEnvironment", be)
-                    .put("continueAfterReboot", rebootFirst);
-            Files.writeString(osPatchState, state.toString(2));
-            boolean reboot = rebootFirst || !installedKernel.equals(runningKernel);
-            j.write("");
-            j.outcome = reboot
-                    ? I18n.tr("server.osPatch.doneReboot", Map.of("to", userland, "kernel", installedKernel))
-                    : I18n.tr("server.osPatch.doneAdvised", Map.of("to", userland));
-            j.write(j.outcome);
-            if (rebootFirst) j.write(I18n.tr("server.osPatch.continueAfterReboot"));
-            j.write(I18n.tr("server.osPatch.wayBack", Map.of("be", be)));
-            j.status = "completed";
-        } catch (Exception e) {
-            j.status = "error";
-            j.errorMessage = org.daemoxcp.mail.util.ErrorText.detail("FreebsdPatches", e);
-            j.write(I18n.tr("server.um.startMtaStsActivation.1", Map.of("message", String.valueOf(e.getMessage()))));
         }
     }
 
@@ -275,10 +183,8 @@ public final class FreebsdPatches {
             if (!os.optBoolean("updatableWithFreebsdUpdate", false)) {
                 j.write("    " + os.optString("updatesNote", I18n.tr("server.um.findSystemUpdates.1")));
             } else {
-                StringBuilder out = new StringBuilder();
-                code = UpdateManager.runLogged(j, "freebsd-update --not-running-from-cron fetch 2>&1", 1800, out);
-                if (code != 0 && !OsPatch.nothingToFetch(out.toString()))
-                    throw org.daemoxcp.mail.util.ShownException.of("server.um.startSystemUpdateSearch.8", Map.of("code", String.valueOf(code)));
+                String why = OsPatchSteps.fetchOnly(j);
+                if (why != null) throw org.daemoxcp.mail.util.ShownException.translated(why);
             }
             j.write("");
             j.outcome = I18n.tr("server.search.done");
@@ -290,34 +196,6 @@ public final class FreebsdPatches {
             j.write(I18n.tr("server.um.startMtaStsActivation.1", Map.of("message", String.valueOf(e.getMessage()))));
         } finally {
             j.finish();
-        }
-    }
-
-    /**
-     * Looks for updates to the base system. It DOWNLOADS, it does not install.
-     *
-     * It runs inside an asynchronous job and not inside the HTTP request: on a system at p0
-     * "freebsd-update fetch" has to download months of patches and takes minutes, and on 2026-08-31
-     * the browser dropped the connection before the server answered - job done,
-     * response lost, and on screen only a "Broken pipe". Long-running operations are followed
-     * by polling, like all the others in here.
-     */
-    private static JSONObject findSystemUpdates() {
-        try {
-            JSONObject os = SystemChecks.operatingSystem();
-            if (!os.optBoolean("updatableWithFreebsdUpdate", false))
-                return new JSONObject().put("success", false)
-                        .put("error", os.optString("updatesNote", I18n.tr("server.um.findSystemUpdates.1")));
-            String out = UpdateManager.sh("freebsd-update --not-running-from-cron fetch 2>&1", 900);
-            String b = out.toLowerCase();
-            boolean nobody = b.contains("no updates needed") || b.contains("has no updates available");
-            return new JSONObject().put("success", true).put("output", out.trim())
-                    .put("noUpdate", nobody)
-                    .put("note", nobody
-                        ? I18n.tr("server.um.startSystemUpdateSearch.9")
-                        : I18n.tr("server.um.findSystemUpdates.2"));
-        } catch (Exception e) {
-            return new JSONObject().put("success", false).put("error", ErrorText.forPage("findSystemUpdates", e));
         }
     }
 

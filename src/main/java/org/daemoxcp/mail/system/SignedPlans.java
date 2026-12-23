@@ -552,6 +552,7 @@ final class SignedPlans {
         if (plan == null || !planAccepted(approvedSignature, currentSignature, plan))
             return planRefused(job, plan, approvedSignature, currentSignature, "server.um.plan.changedSinceRead");
         job.write("  " + I18n.tr("server.um.x.exactPlan", java.util.Map.of("f", String.valueOf(currentSignature))));
+        PackageQueue.planInTrace(job.id, plan);
         for (String line : PackagePlan.changesInLines(plan)) job.write("    " + line);
         return null;
     }

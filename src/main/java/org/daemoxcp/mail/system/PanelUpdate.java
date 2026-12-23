@@ -96,6 +96,7 @@ public final class PanelUpdate {
      * Nothing is said when it is already right: the second start of an upgrade must be silent.
      */
     public static void ensureAtBoot() {
+        settleInterrupted(PanelInfo.build().version());
         try {
             if (!Files.isDirectory(script.getParent())) return;
             if (install(script, carried()))
@@ -103,6 +104,38 @@ public final class PanelUpdate {
                         + PanelInfo.build().version() + "): the Updates page installs a new release with it");
         } catch (IOException | RuntimeException e) {
             LOGGER.warning("[PanelUpdate] Cannot install " + script + ": " + e.getMessage());
+        }
+    }
+
+    /**
+     * An update of the panel cut in the middle (the power, a killed process: its "running" is on the disk and its process
+     * is gone) says at the panel's next start how it ended, because by then it has: the new jar comes in one rename, so
+     * the version that starts is either the new one, and its start has just made the migrations, or the one from before,
+     * and nothing was changed. The folder and the boot environment to go back with stay named. A way back cut in the
+     * middle is left as it is, for a person to look at.
+     */
+    static void settleInterrupted(String current) {
+        Path file = stateDir.resolve(STATUS_NAME);
+        Map<String, String> st = readStatus(file);
+        String pid = st.getOrDefault("pid", ""), step = st.getOrDefault("step", "");
+        if (!"running".equals(st.get("state")) || !"upgrade".equals(st.get("command")) || "rollback".equals(step)
+                || pid.isEmpty() || alive(pid)) return;
+        boolean arrived = current.equals(st.get("version")), before = current.equals(st.get("from"));
+        if (arrived == before) return;
+        st.put("state", arrived ? "done" : "failed");
+        if (arrived) st.put("step", "done");
+        st.put("pid", "");
+        st.put("updated", String.valueOf(Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS)));
+        String message = "interrupted at " + step + (arrived ? "; " + current + " started by itself and runs"
+                : "; nothing was changed, " + current + " runs");
+        st.put("message", message);
+        StringBuilder text = new StringBuilder();
+        for (String k : KEYS) text.append(k).append('=').append(st.getOrDefault(k, "")).append('\n');
+        try {
+            replaceStatus(text.toString());
+            LOGGER.info("[PanelUpdate] DONE: the update to " + st.get("version") + ", " + message);
+        } catch (IOException e) {
+            LOGGER.warning("[PanelUpdate] The interrupted update's state not written: " + e.getMessage());
         }
     }
 
@@ -265,6 +298,11 @@ public final class PanelUpdate {
         String text = "state=running\nstep=download\ncommand=upgrade\nversion=" + version + "\nfrom="
                 + (VERSION.matcher(from).matches() ? from : "") + "\nwork=\nboot_environment=\npid=\nupdated="
                 + Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS) + "\nmessage=started from the panel\n";
+        replaceStatus(text);
+    }
+
+    /** The state file, whole or not at all, readable by root only. */
+    private static void replaceStatus(String text) throws IOException {
         Path tmp = Files.createTempFile(stateDir, ".panel-update.", ".tmp");
         try {
             Files.writeString(tmp, text, StandardCharsets.UTF_8);

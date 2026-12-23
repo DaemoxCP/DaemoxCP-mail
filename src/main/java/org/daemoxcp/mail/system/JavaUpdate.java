@@ -24,7 +24,7 @@ public final class JavaUpdate {
 
     // ===================== update of the panel JVM =====================
 
-    private static final String JDK_DIR = "/var/db/daemoxcp-mail/jdk";
+    static final String JDK_DIR = "/var/db/daemoxcp-mail/jdk";
     /** Where what the panel writes ends up when it restarts detached from the terminal. */
     private static final String PANEL_LOG = "/var/db/daemoxcp-mail/panel.log";
 
@@ -375,6 +375,8 @@ public final class JavaUpdate {
                 return new JSONObject().put("success", false).put("error", I18n.tr("server.um.plan.changedSinceRead"));
             String pkg = pf.getString("pkg");
             if (!UpdateManager.isValidName(pkg)) return new JSONObject().put("success", false).put("error", I18n.tr("server.um.changeLocks.1"));
+            // Cut in the middle, what pkg had taken away and not put back is brought back (InterruptedJobRecovery).
+            PackageQueue.planInTrace(String.valueOf(PackageQueue.holderId()), pf.optJSONObject("plan"));
             // The locks to remove are exactly those of the plan (the JVM, if locked, and the locked
             // dependencies): put back at the end, not one more nor one fewer.
             java.util.List<String> unlock = new ArrayList<>();
@@ -453,6 +455,22 @@ public final class JavaUpdate {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** How the last Java upgrade's script is: it said its outcome (or there was none), it works, or it was cut. */
+    enum Script { ENDED, WORKING, CUT }
+
+    static Script script() {
+        String last = UpdateManager.sh("ls -1t \"$1\"/*.log 2>/dev/null | head -1", 60, JDK_DIR).trim();
+        if (last.isEmpty()) return Script.ENDED;
+        String text = UpdateManager.sh("cat \"$1\" 2>/dev/null", 30, last);
+        for (String[] m : LegacyNames.pairs("javaScriptOutcomes")) text = text.replace(m[0], m[1]);
+        return script(text, UpdateManager.ok("pgrep -qf \"^/bin/sh $1/.*/upgrade-jdk[.]sh\"", 15, JDK_DIR));
+    }
+
+    /** Pure. */
+    static Script script(String log, boolean alive) {
+        return alive ? Script.WORKING : log.contains("=== OUTCOME:") ? Script.ENDED : Script.CUT;
     }
 
     /** The last report left by the script, to be read again once the panel is back up. */

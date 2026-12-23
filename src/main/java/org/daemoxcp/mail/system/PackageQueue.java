@@ -148,7 +148,7 @@ public final class PackageQueue {
         if (notWithOpenList) {
             JSONObject dead = runningRecord();
             if (!dead.isEmpty()) {
-                if (dead.optBoolean("expectsRestart") && !otherWriterAlive(dead)) {
+                if (dead.optBoolean("expectsRestart") && !otherWriterAlive(dead) && javaScript.get() == JavaUpdate.Script.ENDED) {
                     // The Java upgrade's restart, by design: nothing to complete (InterruptedJobRecovery removes it too).
                     deleteRunning();
                 } else {
@@ -191,7 +191,36 @@ public final class PackageQueue {
         writeJson(running(), r);
     }
 
-    private static void writeJson(Path f, JSONObject r) {
+    /** The Java upgrade's script, which works outside the panel: replaceable by the tests. */
+    static java.util.function.Supplier<JavaUpdate.Script> javaScript = JavaUpdate::script;
+
+    /** Adds to the trace of the job that holds the turn what is needed to go on after an interruption (JobResume). */
+    static void addToTrace(String id, String key, Object value) {
+        JSONObject r = runningRecord();
+        if (id.equals(r.optString("id"))) writeJson(running(), r.put(key, value));
+    }
+
+    /**
+     * The packages a job is about to install, and at which version, added to its trace: pkg takes some old versions away
+     * before it puts the new ones, and one missing after an interruption is brought back only if the job meant it to be
+     * there (InterruptedJobRecovery). Together with the plans of the job's earlier steps.
+     */
+    static void planInTrace(String id, JSONObject plan) {
+        JSONArray changes = plan == null ? null : plan.optJSONArray("changes");
+        JSONObject r = runningRecord();
+        if (changes == null || !id.equals(r.optString("id"))) return;
+        JSONObject targets = r.optJSONObject("targets");
+        if (targets == null) targets = new JSONObject();
+        for (int i = 0; i < changes.length(); i++) {
+            JSONObject c = changes.optJSONObject(i);
+            if (c == null || c.optString("name").isEmpty()) continue;
+            if (java.util.Set.of("upgrade", "install", "reinstall", "downgrade").contains(c.optString("type")))
+                targets.put(c.optString("name"), c.optString("to"));
+        }
+        writeJson(running(), r.put("targets", targets));
+    }
+
+    static void writeJson(Path f, JSONObject r) {
         try {
             Files.createDirectories(f.getParent());
             Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
@@ -285,8 +314,10 @@ public final class PackageQueue {
     public static void release(String id) {
         Turn t = IN_PROGRESS.get();
         if (t == null || !t.id().equals(id)) return;
-        // The job has finished (well or badly, but inside its finally): its trace is no longer needed.
-        if (id.equals(runningRecord().optString("id"))) deleteRunning();
+        // The job has finished (well or badly, but inside its finally): its trace is no longer needed. Handed to the Java
+        // upgrade's script it goes on outside the panel: the restarted panel closes the trace when the script has ended,
+        // or completes the job if the power went in the middle (InterruptedJobRecovery, 23/12/2026).
+        if (id.equals(runningRecord().optString("id")) && !(statePresent() && jobRecord().optBoolean("expectsRestart"))) deleteRunning();
         // First the cross-process lock, then this process's turn: the other way round, another
         // thread could take the turn and find the file still locked by us.
         try {

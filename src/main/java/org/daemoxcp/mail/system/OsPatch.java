@@ -105,4 +105,14 @@ public final class OsPatch {
         out.append("CreateBootEnv no\n");
         return out.toString();
     }
+
+    /** How many lines of a freebsd-update INDEX-NEW file install a kernel file: more than 0, a restart will be needed. */
+    static int kernelFiles(String indexNew) {
+        int n = 0;
+        for (String line : (indexNew == null ? "" : indexNew).split("\n")) {
+            int bar = line.indexOf('|');
+            if (bar > 0 && line.substring(0, bar).startsWith("/boot/kernel/")) n++;
+        }
+        return n;
+    }
 }

@@ -263,7 +263,8 @@ public final class GuidedUpdate {
         // The turn is taken here, before the checks and any unlocking: two updates
         // approved from two tabs cannot start together.
         final String pkgName2 = name;
-        return UpdateManager.startOnTurn(id, j, I18n.tr("server.um.startGuidedUpdate.2", java.util.Map.of("name", String.valueOf(name))), "guided-update",
+        return UpdateManager.startResumable(id, j, I18n.tr("server.um.startGuidedUpdate.2", java.util.Map.of("name", String.valueOf(name))), "guided-update",
+                EverythingUpdate.resumeOne("package", name, approvedSignature),
                 () -> runGuidedUpdate(j, pkgName2, approvedSignature));
     }
 
@@ -282,6 +283,19 @@ public final class GuidedUpdate {
         } finally {
             job.finish();
         }
+    }
+
+    /**
+     * True when the catalogue has nothing newer for the package and its family: an earlier step of "Update everything", or
+     * the same one before an interruption, updated them already. False when that could not be read.
+     */
+    static boolean nothingNewer(String name) {
+        java.util.List<String> family = PackageFamilies.familyMembers(name);
+        String[] names = family.toArray(String[]::new);
+        java.util.Set<String> here = new java.util.TreeSet<>(), there = new java.util.TreeSet<>();
+        for (String l : UpdateManager.sh("pkg query '%n %v' \"$@\" 2>/dev/null", 60, names).split("\n")) if (!l.isBlank()) here.add(l.trim());
+        for (String l : UpdateManager.sh("pkg rquery -U '%n %v' \"$@\" 2>/dev/null", 60, names).split("\n")) if (!l.isBlank()) there.add(l.trim());
+        return here.stream().anyMatch(l -> l.startsWith(name + " ")) && !there.isEmpty() && there.containsAll(here);
     }
 
     /**
@@ -347,6 +361,7 @@ public final class GuidedUpdate {
                 return;
             }
             job.write("  " + I18n.tr("server.um.x.exactPlan", java.util.Map.of("f", String.valueOf(currentSignature))));
+            PackageQueue.planInTrace(job.id, plan);
             JSONArray planChanges = plan.getJSONArray("changes");
             for (int i = 0; i < planChanges.length(); i++) {
                 JSONObject c = planChanges.getJSONObject(i);

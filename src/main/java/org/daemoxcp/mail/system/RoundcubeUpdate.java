@@ -534,7 +534,8 @@ public final class RoundcubeUpdate {
             return new JSONObject().put("success", false).put("error", I18n.tr("server.um.plan.signatureMissing"));
         String id = "rc-" + System.currentTimeMillis();
         UpdateManager.Job j = new UpdateManager.Job(id, "roundcube");
-        return UpdateManager.startOnTurn(id, j, I18n.tr("server.um.startRoundcubeUpdate.1"), "roundcube-update",
+        return UpdateManager.startResumable(id, j, I18n.tr("server.um.startRoundcubeUpdate.1"), "roundcube-update",
+                EverythingUpdate.resumeOne("roundcube", "", approvedSignature),
                 () -> runRoundcubeUpdate(j, approvedSignature));
     }
 
@@ -553,6 +554,71 @@ public final class RoundcubeUpdate {
         } finally {
             job.finish();
         }
+    }
+
+    /** Where the copies taken before each webmail update are. */
+    private static final String COPIES = "/var/db/daemoxcp-mail/roundcube";
+
+    /**
+     * The webmail's database brought to its files' version. Roundcube's own script reads the version in the database and
+     * applies only what is missing: run again, it finds nothing to do. False if it says an error, which is in the log.
+     */
+    private static boolean schemaUpdated(UpdateManager.Job job) {
+        String out = UpdateManager.sh("cd \"$1\" && php bin/updatedb.sh --package=roundcube --dir=SQL 2>&1", 900, UpdateManager.RC_DIR);
+        for (String l : out.split("\n")) if (!l.trim().isEmpty()) job.write("      " + l);
+        String ol = out.toLowerCase();
+        return !(ol.contains("error") || ol.contains("fatal") || ol.contains("failed"));
+    }
+
+    /** The newest folder of copies that holds the webmail's configuration, or "" if there is none. */
+    private static String newestCopy() {
+        try (java.util.stream.Stream<java.nio.file.Path> dirs = Files.list(Paths.get(COPIES))) {
+            return dirs.filter(d -> d.getFileName().toString().matches("[0-9]{8}-[0-9]{6}") && Files.isRegularFile(d.resolve("config.inc.php")))
+                    .map(java.nio.file.Path::toString).max(java.util.Comparator.naturalOrder()).orElse("");
+        } catch (java.io.IOException e) {
+            return "";
+        }
+    }
+
+    /**
+     * The rest of a webmail update that was interrupted after its package (23/12/2026): new files over a database still
+     * of the version before do not work. The configuration put back if the package had replaced it, the database brought
+     * to the files' version, nginx's folder, the owner of the webmail's own folders. php-fpm is restarted by who calls
+     * (InterruptedJobRecovery). All in a log of its own, among the others.
+     *
+     * @return null if the webmail is whole, otherwise why not
+     */
+    static String finishInterrupted() {
+        UpdateManager.Job job = new UpdateManager.Job("rc-" + System.currentTimeMillis(), "roundcube");
+        job.status = "running";
+        String why = null;
+        try {
+            String copy = newestCopy();
+            job.write(I18n.tr("server.recovery.webmail.title"));
+            if (!dsnRoundcube().optBoolean("ok") && !copy.isEmpty()) {
+                UpdateManager.ok("cp -p \"$1\"/config.inc.php \"$2\"/config/config.inc.php", 30, copy, UpdateManager.RC_DIR);
+                job.write(I18n.tr("server.um.runRoundcubeUpdate.7"));
+            }
+            if (!dsnRoundcube().optBoolean("ok")) why = dsnRoundcube().optString("error");
+            else if (!schemaUpdated(job)) why = I18n.tr("server.recovery.webmail.database", java.util.Map.of("copy", copy.isEmpty() ? "?" : copy + "/roundcube.sql"));
+            String pkg = UpdateManager.sh("pkg query %n 2>/dev/null | grep -E '^roundcube' | head -1", 20);
+            if (why == null && wantsPublicHtml(UpdateManager.sh("pkg query %v \"$1\"", 20, pkg)) && !copy.isEmpty()
+                    && "failed".equals(moveNginxRoot(job, copy))) why = I18n.tr("server.recovery.webmail.nginx", java.util.Map.of("copy", copy));
+            RoundcubeUser.repairOwnership();
+        } catch (RuntimeException e) {
+            why = org.daemoxcp.mail.util.ErrorText.detail("RoundcubeUpdate", e);
+        }
+        job.status = why == null ? "completed" : "error";
+        job.errorMessage = why == null ? "" : why;
+        if (why != null) job.write(why);
+        job.finish();
+        return why;
+    }
+
+    /** The catalogue has nothing newer for the webmail. False when that could not be read. */
+    static boolean nothingNewer() {
+        String pkg = UpdateManager.sh("pkg query %n 2>/dev/null | grep -E '^roundcube' | head -1", 20);
+        return !pkg.isEmpty() && GuidedUpdate.nothingNewer(pkg);
     }
 
     /** The steps of the Roundcube update, without closing the log: "Update all" uses them too (finding 207). */
@@ -603,7 +669,7 @@ public final class RoundcubeUpdate {
             job.write(I18n.tr("server.um.runRoundcubeUpdate.2", java.util.Map.of("total", String.valueOf(TOT))));
             String ts = UpdateManager.sh("date '+%Y%m%d-%H%M%S'", 15);
             if (!ts.matches("[0-9]{8}-[0-9]{6}")) throw new IllegalStateException("invalid date");
-            backupDir = "/var/db/daemoxcp-mail/roundcube/" + ts;
+            backupDir = COPIES + "/" + ts;
             if (!UpdateManager.ok("mkdir -p \"$1\"", 30, backupDir)) throw new IllegalStateException("cannot create " + backupDir);
             UpdateManager.ok("cp -p \"$1\"/config/config.inc.php \"$2\"/config.inc.php", 30, UpdateManager.RC_DIR, backupDir);
             JSONObject cp = rcDump(backupDir + "/roundcube.sql");
@@ -663,10 +729,7 @@ public final class RoundcubeUpdate {
             job.advance(5, TOT);
             job.write("");
             job.write(I18n.tr("server.um.runRoundcubeUpdate.8", java.util.Map.of("total", String.valueOf(TOT))));
-            String out = UpdateManager.sh("cd \"$1\" && php bin/updatedb.sh --package=roundcube --dir=SQL 2>&1", 900, UpdateManager.RC_DIR);
-            for (String l : out.split("\n")) if (!l.trim().isEmpty()) job.write("      " + l);
-            String ol = out.toLowerCase();
-            if (ol.contains("error") || ol.contains("fatal") || ol.contains("failed")) {
+            if (!schemaUpdated(job)) {
                 throw new IllegalStateException("updatedb.sh reported an error: the database copy is in "
                         + backupDir + "/roundcube.sql");
             }

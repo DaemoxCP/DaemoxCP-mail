@@ -57,7 +57,7 @@
         function osRelStep() {
             const jp = uc.jump || {};
             if (jp.phase === 'finished') return 4;
-            if (['awaiting-restart', 'awaiting-final-restart', 'error', 'too-many-rounds'].includes(jp.phase) || jp.upgradeFetched) return 3;
+            if (['installing', 'awaiting-restart', 'awaiting-final-restart', 'error', 'too-many-rounds'].includes(jp.phase) || jp.upgradeFetched) return 3;
             if (jp.phase === 'prepared') return 2;
             return 1;
         }
@@ -120,6 +120,9 @@
                     return '<div class="alert alert-warning py-2 mb-2">' + escHtml(t('osu.s3.restart')) + '</div>' + osRestartButton();
                 return (jp.phase === 'error' || jp.phase === 'too-many-rounds'
                         ? '<div class="alert alert-danger py-2 mb-2">' + escHtml(t('osu.s3.failed')) + '</div>' : '')
+                    // After its restart, or an interruption, the server goes on without anybody pressing.
+                    + (jp.phase === 'installing' || jp.phase === 'awaiting-restart'
+                        ? '<div class="alert alert-info py-2 mb-2">' + escHtml(t('osu.s3.byItself')) + '</div>' : '')
                     + '<button type="button" class="btn btn-primary" data-on-click="osRelInstall()">'
                     + '<i class="fas fa-download me-1" aria-hidden="true"></i>' + escHtml(t('osu.s3.go', { target: target })) + '</button>';
             }

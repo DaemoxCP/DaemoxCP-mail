@@ -150,6 +150,22 @@ public class EverythingTest {
         check("never up: no, after the time given and not long after", !ServiceChecks.waitUntil(1, 100, () -> false)
                 && System.currentTimeMillis() - t0 < 4000);
 
+        System.out.println("\n== FreeBSD left halfway: the order, and going on after an interruption ==");
+        List<EverythingUpdate.EverythingStep> asks = List.of(step("os", "", ""), step("plain", "", SIG), step("package", "nginx", SIG), step("java", "", SIG));
+        EverythingUpdate.oldLibrariesInUse = () -> false;
+        check("FreeBSD first, as always", EverythingUpdate.packagesFirst(asks).equals(asks));
+        EverythingUpdate.oldLibrariesInUse = () -> true;
+        check("a package still asks for an old library: the packages, then FreeBSD, then Java, which stops the panel", EverythingUpdate.packagesFirst(asks).stream()
+                .map(EverythingUpdate.EverythingStep::kind).toList().equals(List.of("plain", "package", "os", "java")));
+        check("  with no package to update the order does not change",
+                EverythingUpdate.packagesFirst(List.of(step("os", "", ""), step("java", "", SIG))).get(0).kind().equals("os"));
+        EverythingUpdate.oldLibrariesInUse = () -> false;
+        JSONObject never = EverythingUpdate.resume(new JSONObject().put("resume", new JSONObject().put("approved", new JSONObject())
+                .put("steps", new org.json.JSONArray().put(new JSONObject().put("kind", "something").put("name", "x").put("signature", "")))));
+        check("going on with something that is not a step: refused for good, with the reason", never.optBoolean("never") && !never.optBoolean("success")
+                && !never.optString("error").isEmpty());
+        check("  and so is what has no steps", EverythingUpdate.resume(new JSONObject()).optBoolean("never"));
+
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }

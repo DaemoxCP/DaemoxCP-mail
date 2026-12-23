@@ -220,6 +220,39 @@ public class PanelUpdateTest {
                 !st.getBoolean("running") && last != null && "interrupted".equals(last.optString("state")) && "first_start".equals(last.optString("step")));
         check("the keys as the page reads them (bootEnvironment), the pid not sent",
                 "before-panel-upgrade-x".equals(last.optString("bootEnvironment")) && !last.has("pid") && !last.has("boot_environment"));
+
+        System.out.println("== Cut in the middle, then the panel starts ==");
+        String cut = "state=running\nstep=STEP\ncommand=upgrade\nversion=1.0.6\nfrom=1.0.5\nwork=/home/daemoxcp-mail-update-x\n"
+                + "boot_environment=before-panel-upgrade-x\npid=" + alive.pid() + "\nupdated=" + now + "\nmessage=start\n";
+        Files.writeString(file, cut.replace("STEP", "first_start"));
+        PanelUpdate.settleInterrupted("1.0.6");
+        last = PanelUpdate.status().optJSONObject("last");
+        check("the new version is in place and has just started: done, and where it was interrupted is said", last != null && "done".equals(last.optString("state"))
+                && last.optString("message").contains("interrupted at first_start"));
+        check("  what is needed to go back stays named", last != null && "before-panel-upgrade-x".equals(last.optString("bootEnvironment"))
+                && "/home/daemoxcp-mail-update-x".equals(last.optString("work")));
+        Files.writeString(file, cut.replace("STEP", "copy"));
+        PanelUpdate.settleInterrupted("1.0.5");
+        last = PanelUpdate.status().optJSONObject("last");
+        check("the version from before starts: the update did not go ahead, nothing was changed", last != null && "failed".equals(last.optString("state"))
+                && "copy".equals(last.optString("step")) && last.optString("message").contains("nothing was changed"));
+        for (String[] c : new String[][]{{cut.replace("STEP", "rollback"), "1.0.5", "a way back cut in the middle"},
+                {cut.replace("STEP", "swap"), "9.9.9", "a version that is neither of the two"},
+                {cut.replace("STEP", "swap").replace("state=running", "state=done"), "1.0.6", "an update that had ended"},
+                {cut.replace("STEP", "download").replaceAll("pid=[0-9]+", "pid="), "1.0.5", "the panel's own download (no pid)"}}) {
+            Files.writeString(file, c[0]);
+            PanelUpdate.settleInterrupted(c[1]);
+            check("  left as it is: " + c[2], Files.readString(file).equals(c[0]));
+        }
+        Process still = new ProcessBuilder("/bin/sh", fake.toString()).start();
+        try {
+            String live = cut.replace("STEP", "first_start").replaceAll("pid=[0-9]+", "pid=" + still.pid());
+            Files.writeString(file, live);
+            PanelUpdate.settleInterrupted("1.0.6");
+            check("  the first start the program itself makes: its state is its own", Files.readString(file).equals(live));
+        } finally {
+            still.destroyForcibly().waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------

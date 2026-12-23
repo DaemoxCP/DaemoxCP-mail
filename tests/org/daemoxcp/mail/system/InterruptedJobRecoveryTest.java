@@ -44,7 +44,7 @@ public class InterruptedJobRecoveryTest {
     /** A fake machine: packages, services with pids and start times, and the faults to plant. */
     static final class Fake implements InterruptedJobRecovery.Machine {
         long now = 2_000_000;
-        boolean pkgRunning;
+        boolean installing;
         Map<String, String> inventory = new TreeMap<>();
         Map<String, Long> installed = new TreeMap<>();
         Map<String, List<String>> servicesOf = new TreeMap<>();
@@ -55,6 +55,12 @@ public class InterruptedJobRecoveryTest {
                 cannotStart = new java.util.TreeSet<>(), broken = new java.util.TreeSet<>(), stillBroken = new java.util.TreeSet<>();
         String lookups;
         String reinstallError;
+        /** What the catalogue holds for a package that is not installed: a reinstallation brings it. */
+        Map<String, String> catalogue = new TreeMap<>();
+        List<String> protectedAgain = new ArrayList<>();
+        /** The rest of the webmail's update: how many times asked, and what it answers. */
+        int webmail;
+        String webmailError;
         List<String> restarted = new ArrayList<>(), startedAgain = new ArrayList<>(), reinstalled = new ArrayList<>();
         int pids = 100;
 
@@ -64,7 +70,7 @@ public class InterruptedJobRecoveryTest {
         }
 
         @Override public long now() { return now; }
-        @Override public boolean pkgRunning() { return pkgRunning; }
+        @Override public boolean installing() { return installing; }
         @Override public Map<String, String> inventory() { return new TreeMap<>(inventory); }
         @Override public Map<String, Long> installTimes(Collection<String> names) {
             Map<String, Long> m = new LinkedHashMap<>();
@@ -108,9 +114,12 @@ public class InterruptedJobRecoveryTest {
             reinstalled.addAll(pkgs);
             if (reinstallError != null) return reinstallError;
             for (String p : pkgs) if (!stillBroken.contains(p)) broken.remove(p);
+            for (String p : pkgs) if (!inventory.containsKey(p) && catalogue.containsKey(p)) { inventory.put(p, catalogue.get(p)); installed.put(p, now); }
             return null;
         }
         @Override public String mailLookups() { return lookups; }
+        @Override public void protect(String pkg) { protectedAgain.add(pkg); }
+        @Override public String finishWebmail() { webmail++; return webmailError; }
     }
 
     static Path dir;
@@ -158,6 +167,8 @@ public class InterruptedJobRecoveryTest {
         PackageQueue.list = dir.resolve("locks");
         PackageQueue.turnLock = dir.resolve("package-turn.lock");
         PackageRecovery.notice = dir.resolve("interrupted.json");
+        JobResume.bootEnvironment = () -> "default";
+        PackageQueue.javaScript = () -> JavaUpdate.Script.ENDED;
         I18n.setCurrent("en");
 
         System.out.println("== 1. The trace of the turn");
@@ -304,9 +315,9 @@ public class InterruptedJobRecoveryTest {
         check("the list of unlocked packages still on disk: it waits", InterruptedJobRecovery.completeIfInterrupted(f).isEmpty()
                 && Files.exists(PackageQueue.running()) && f.restarted.isEmpty());
         Files.delete(PackageQueue.list);
-        f.pkgRunning = true;
+        f.installing = true;
         check("pkg still working: it waits", InterruptedJobRecovery.completeIfInterrupted(f).isEmpty() && Files.exists(PackageQueue.running()));
-        f.pkgRunning = false;
+        f.installing = false;
         String done = InterruptedJobRecovery.completeIfInterrupted(f);
         check("then it completes, removes the trace and gives the turn back (" + done + ")",
                 done.contains("all verified") && !Files.exists(PackageQueue.running()) && PackageQueue.holder() == null
@@ -334,6 +345,92 @@ public class InterruptedJobRecoveryTest {
         check("the Java upgrade's trace, its process gone: a real job takes the turn", PackageQueue.take("catalog-3", "catalog refresh") == null
                 && "catalog-3".equals(PackageQueue.runningRecord().optString("id")));
         PackageQueue.release("catalog-3");
+
+        System.out.println("== 5. A package missing in the middle");
+        clean();
+        Fake gone = new Fake();
+        gone.inventory.putAll(Map.of("php84", "8.4.28"));
+        gone.catalogue.putAll(Map.of("nginx", "1.30.9", "zip", "3.1", "newlib", "1.0"));
+        gone.servicesOf.put("nginx", List.of("nginx"));
+        gone.service("nginx", false, 0);
+        JSONObject caught = trace("all-40", Map.of("nginx", "1.30.5", "php84", "8.4.26", "oldlib", "1", "zip", "3.0"), Map.of("nginx", true))
+                .put("locked", new org.json.JSONArray().put("nginx").put("php84"));
+        PackageQueue.writeJson(PackageQueue.running(), caught);
+        PackageQueue.planInTrace("all-40", new JSONObject("{\"changes\":[{\"type\":\"upgrade\",\"name\":\"nginx\",\"to\":\"1.30.9\"},{\"type\":\"install\",\"name\":\"newlib\",\"to\":\"1.0\"},"
+                + "{\"type\":\"remove\",\"name\":\"oldlib\"}]}"));
+        PackageQueue.planInTrace("all-40", new JSONObject("{\"changes\":[{\"type\":\"reinstall\",\"name\":\"zip\",\"to\":\"3.1\"}]}"));
+        PackageQueue.planInTrace("another", new JSONObject("{\"changes\":[{\"type\":\"upgrade\",\"name\":\"php84\",\"to\":\"9\"}]}"));
+        JSONObject written = PackageQueue.runningRecord().optJSONObject("targets");
+        check("the trace holds what the plans of the job's steps install, not what they remove, and no other job's: " + written,
+                written != null && written.keySet().equals(java.util.Set.of("nginx", "newlib", "zip")));
+        InterruptedJobRecovery.completeIfInterrupted(gone);
+        check("taken away by pkg and not back yet: installed again; one the plan removed stays removed, a new one waits for its step (" + gone.reinstalled + ")",
+                gone.reinstalled.equals(List.of("nginx", "zip")));
+        check("  the one that was protected is protected again, the other is not", gone.protectedAgain.equals(List.of("nginx")));
+        check("  its service starts again, and the notice says it", gone.startedAgain.contains("nginx")
+                && PackageRecovery.completed(PackageRecovery.notice())
+                && PackageRecovery.text(PackageRecovery.notice()).contains("installed again: nginx zip."));
+        clean();
+        gone = new Fake();
+        gone.inventory.put("php84", "8.4.28");
+        gone.reinstallError = "pkg install -f exit 1";
+        PackageQueue.writeJson(PackageQueue.running(), trace("all-41", Map.of("nginx", "1.30.5", "php84", "8.4.26"), Map.of())
+                .put("targets", new JSONObject().put("nginx", "1.30.9")));
+        InterruptedJobRecovery.completeIfInterrupted(gone);
+        check("it cannot be installed again: to do, with its name and the command", !PackageRecovery.completed(PackageRecovery.notice())
+                && PackageRecovery.text(PackageRecovery.notice()).contains("pkg install nginx"));
+        check("pkg does not answer (no inventory at all): nothing is taken for missing", InterruptedJobRecovery.missing(new JSONObject()
+                .put("targets", new JSONObject().put("nginx", "1")).put("inventory", new JSONObject().put("nginx", "1")), Map.of()).isEmpty());
+
+        clean();
+        gone = new Fake();
+        gone.inventory.put("roundcube-php84", "1.7.1");
+        gone.installed.put("roundcube-php84", 1_500_000L);
+        r = InterruptedJobRecovery.complete(gone, trace("rc-42", Map.of("roundcube-php84", "1.7.0"), Map.of()));
+        check("the webmail's package had changed: the rest of its update is made, once", gone.webmail == 1 && r.optBoolean("ok"));
+        gone.webmailError = "its database is at the earlier version.";
+        r = InterruptedJobRecovery.complete(gone, trace("rc-43", Map.of("roundcube-php84", "1.7.0"), Map.of()));
+        check("  not made: to do, with the reason", !r.optBoolean("ok") && r.getJSONArray("problems").toString().contains("its database is at the earlier version."));
+        f = upgradedNginx();
+        InterruptedJobRecovery.complete(f, trace("guid-44", before(), servicesBefore()));
+        check("  no webmail package changed: its update is not touched", f.webmail == 0);
+
+        System.out.println("== 6. The Java upgrade, whose script works outside the panel");
+        clean();
+        PackageQueue.snapshot = () -> new JSONObject().put("inventory", new JSONObject().put("openjdk25", "25.0.4")).put("services", new JSONObject());
+        PackageQueue.take("jdk-1", "Java upgrade");
+        check("handed to its script, the list written for the restart", PackageQueue.writeStateForRestart(List.of("openjdk25")) == null);
+        PackageQueue.planInTrace("jdk-1", new JSONObject("{\"changes\":[{\"type\":\"upgrade\",\"name\":\"openjdk25\",\"to\":\"25.0.5\"}]}"));
+        PackageQueue.release("jdk-1");
+        check("  the turn given back, its trace stays for the panel that will start", PackageQueue.runningRecord().optString("id").equals("jdk-1")
+                && PackageQueue.runningRecord().optBoolean("expectsRestart") && PackageQueue.runningRecord().getJSONObject("targets").has("openjdk25"));
+        Files.delete(PackageQueue.list);       // the panel has started again and put the locks back
+        Files.deleteIfExists(PackageQueue.jobRecordPath());
+        writeTrace(trace("jdk-1", Map.of("openjdk25", "25.0.4", "libX11", "1.8.13"), Map.of()).put("expectsRestart", true)
+                .put("targets", new JSONObject().put("openjdk25", "25.0.5").put("libX11", "1.8.14")));
+        f = new Fake();
+        f.inventory.put("openjdk25", "25.0.5");
+        f.installed.put("openjdk25", 1_500_000L);
+        f.catalogue.put("libX11", "1.8.14");
+        PackageQueue.javaScript = () -> JavaUpdate.Script.WORKING;
+        check("the script still works: nothing is done and nothing starts", InterruptedJobRecovery.completeIfInterrupted(f).isEmpty()
+                && Files.exists(PackageQueue.running()) && PackageQueue.take("other-1", "another job") != null);
+        PackageQueue.javaScript = () -> JavaUpdate.Script.CUT;
+        check("the script was cut (the power): no other job before it is completed", PackageQueue.take("other-2", "another job") != null
+                && Files.exists(PackageQueue.running()));
+        InterruptedJobRecovery.completeIfInterrupted(f);
+        check("  completed like any other: what pkg had taken away comes back (" + f.reinstalled + ")", f.reinstalled.equals(List.of("libX11"))
+                && !Files.exists(PackageQueue.running()) && PackageRecovery.completed(PackageRecovery.notice()));
+        clean();
+        PackageQueue.take("jdk-2", "Java upgrade");
+        PackageQueue.writeStateForRestart(List.of("openjdk25"));
+        UpdateManager.clearState();
+        PackageQueue.release("jdk-2");
+        check("the script could not be started: no trace is left", !Files.exists(PackageQueue.running()));
+        check("the script's log and its process say how it is", JavaUpdate.script("=== 2026 ===\nx", true) == JavaUpdate.Script.WORKING
+                && JavaUpdate.script("x\n=== OUTCOME: SUCCEEDED (2026) ===\n", false) == JavaUpdate.Script.ENDED
+                && JavaUpdate.script("x\n=== OUTCOME: CANCELLED (2026) ===\n", false) == JavaUpdate.Script.ENDED
+                && JavaUpdate.script("4/7 installing", false) == JavaUpdate.Script.CUT);
 
         clean();
         System.out.println(failed == 0 ? "ALL OK" : failed + " FAILED");

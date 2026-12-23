@@ -424,7 +424,8 @@ public final class PackageMaintenance {
                     .put("error", I18n.tr("server.um.startUnlockedPackagesUpdate.2"));
         String id = "upd-" + System.currentTimeMillis();
         UpdateManager.Job j = new UpdateManager.Job(id, "update");
-        return UpdateManager.startOnTurn(id, j, I18n.tr("server.um.startUnlockedPackagesUpdate.1"), "update-plain",
+        return UpdateManager.startResumable(id, j, I18n.tr("server.um.startUnlockedPackagesUpdate.1"), "update-plain",
+                EverythingUpdate.resumeOne("plain", "", approvedSignature),
                 () -> runUpdateJob(j, approvedSignature));
     }
 
@@ -435,6 +436,18 @@ public final class PackageMaintenance {
         } finally {
             job.finish();
         }
+    }
+
+    /** The exact plan of the packages nobody protects, as the page reads it and the job runs it. */
+    private static JSONObject plainPlan() {
+        return PackagePlan.fullPlan(java.util.Set.of(), UpdateManager.lockedNames(), b -> I18n.tr("server.um.x.staysLockedHere"));
+    }
+
+    /** Nothing nobody protects is left to update: read from the plan, false when it cannot be read. */
+    static boolean nothingPlain() {
+        JSONObject plan = plainPlan();
+        return plan.optBoolean("measured") && plan.optJSONArray("changes") != null && plan.getJSONArray("changes").isEmpty()
+                && (plan.optJSONArray("pkgErrors") == null || plan.getJSONArray("pkgErrors").isEmpty());
     }
 
     /** The steps of the job on the other packages, without closing the log: "Update all" uses them too (finding 207). */
@@ -452,8 +465,7 @@ public final class PackageMaintenance {
         job.write("");
         try {
             // The plan that was read is run, or nothing: like the other two jobs.
-            JSONObject plan = PackagePlan.fullPlan(java.util.Set.of(), UpdateManager.lockedNames(),
-                    b -> I18n.tr("server.um.x.staysLockedHere"));
+            JSONObject plan = plainPlan();
             if (!plan.optBoolean("measured"))
                 throw new IllegalStateException("I could not work out the exact plan: "
                         + plan.optString("error", "?"));
@@ -485,6 +497,7 @@ public final class PackageMaintenance {
                 return;
             }
             job.write("  " + I18n.tr("server.um.x.exactPlan", java.util.Map.of("f", String.valueOf(currentSignature))));
+            PackageQueue.planInTrace(job.id, plan);
             JSONArray planChanges = plan.getJSONArray("changes");
             for (int i = 0; i < planChanges.length(); i++) {
                 JSONObject c = planChanges.getJSONObject(i);
@@ -687,6 +700,7 @@ public final class PackageMaintenance {
             }
             toRelock.addAll(UpdateManager.jsonArrayToList(plan.getJSONArray("unlockedPackages")));
             job.write("  " + I18n.tr("server.um.x.exactPlan", java.util.Map.of("f", String.valueOf(plan.getString("signature")))));
+            PackageQueue.planInTrace(job.id, plan);
             JSONArray planChanges = plan.getJSONArray("changes");
             for (int i = 0; i < planChanges.length(); i++) {
                 JSONObject c = planChanges.getJSONObject(i);

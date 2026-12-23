@@ -85,6 +85,19 @@ public final class LockRecovery {
      * touch anything. "" if there was nothing to do.
      */
     static String watchOnce() {
+        return repairOnce() + (PackageRecovery.installing().isEmpty() ? goOn() : "");
+    }
+
+    /**
+     * What goes on by itself: the rest of an "Update everything" that was interrupted (JobResume), and a jump to a new
+     * FreeBSD that waited for its restart, or was interrupted. Not while a pkg or a freebsd-update that outlived the
+     * panel still installs.
+     */
+    private static String goOn() {
+        return JobResume.once(EverythingUpdate::resume) + VersionJump.continueByItself();
+    }
+
+    private static String repairOnce() {
         String relock = relockOnce();
         // Then, with the packages locked and pkg stopped, the interrupted job is completed: services put back in
         // service and checked (InterruptedJobRecovery). Only here, in the panel in service: not in the console menu.
@@ -106,7 +119,7 @@ public final class LockRecovery {
     /** The real system for InterruptedJobRecovery: pkg, the rc.d services, the mail searches. */
     static final class RecoveryMachine implements InterruptedJobRecovery.Machine {
         @Override public long now() { return java.time.Instant.now().getEpochSecond(); }
-        @Override public boolean pkgRunning() { return !PackageRecovery.pkgRunning().isEmpty(); }
+        @Override public boolean installing() { return !PackageRecovery.installing().isEmpty(); }
         @Override public Map<String, String> inventory() { return UpgradeOutcome.versionsOnly(PackagePlan.installed()); }
         @Override public Map<String, Long> installTimes(java.util.Collection<String> names) {
             Map<String, Long> out = new LinkedHashMap<>();
@@ -158,6 +171,11 @@ public final class LockRecovery {
             }
             return new ArrayList<>(bad);
         }
+        @Override public void protect(String pkg) {
+            if (UpdateManager.isValidName(pkg) && !UpdateManager.ok("pkg lock -y \"$1\"", 60, pkg))
+                UpdateManager.LOGGER.warning("[InterruptedJobRecovery] " + pkg + " was brought back but not protected again (pkg lock)");
+        }
+        @Override public String finishWebmail() { return RoundcubeUpdate.finishInterrupted(); }
         @Override public String reinstall(java.util.List<String> pkgs) {
             for (String p : pkgs) if (!UpdateManager.isValidName(p)) return "invalid package name: " + p;
             java.util.List<String> toUnlock = new ArrayList<>();
@@ -225,7 +243,8 @@ public final class LockRecovery {
             // The JVM update leaves the list on purpose and has itself restarted by its script:
             // if the script has already locked everything again and pkg is no longer working, it
             // is not an interruption.
-            boolean expected = job.optBoolean("expectsRestart") && unlockedNow.isEmpty() && pkgNow.isEmpty();
+            boolean expected = job.optBoolean("expectsRestart") && unlockedNow.isEmpty() && pkgNow.isEmpty()
+                    && PackageQueue.javaScript.get() != JavaUpdate.Script.CUT;
             if (!expected) PackageRecovery.recordInterruption(job, names, unlockedNow, pkgNow);
             StringBuilder log = new StringBuilder();
             boolean done = relockFromState(f, log);

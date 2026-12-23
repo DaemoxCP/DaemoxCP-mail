@@ -80,14 +80,15 @@ public final class SystemChecks {
                 // updatesready does NOT download: it only says whether something is already ready to install.
                 String ready = UpdateManager.sh("freebsd-update updatesready 2>&1", 60).trim();
                 r.put("alreadyReady", ready);
-                boolean readyExist = !ready.toLowerCase().contains("no updates are available");
-                r.put("readyExist", readyExist);
+                // Left halfway: no new patch arrives until it is finished ("Update everything" does it).
+                boolean halfway = FreebsdHalfway.left(kernel, uname) != FreebsdHalfway.Left.NOTHING;
+                boolean readyExist = halfway || !ready.toLowerCase().contains("no updates are available");
+                r.put("readyExist", readyExist).put("halfway", halfway);
                 // What they would bring, if installed: the version (from the tag file) and whether the kernel
                 // is included, that is whether a restart will be needed afterwards (finding 185).
-                if (readyExist) {
+                if (readyExist && !halfway) {
                     r.put("readyTarget", OsPatch.target(UpdateManager.sh("cat /var/db/freebsd-update/tag 2>/dev/null", 10)));
-                    r.put("readyKernel", UpdateManager.number(UpdateManager.sh("cat /var/db/freebsd-update/*-install/INDEX-NEW 2>/dev/null"
-                            + " | cut -d'|' -f1 | grep -c '^/boot/kernel/'", 30)) > 0);
+                    r.put("readyKernel", OsPatchSteps.kernelInside());
                 }
             }
             return r.put("success", true);

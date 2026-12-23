@@ -203,6 +203,35 @@ public class RcScriptRepairTest {
                         && RcScriptRepair.MESSAGES.stream().noneMatch(m -> today.contains(m[0])));
         check("it passes sh -n", SH_N.apply(write(today)).success());
 
+        System.out.println("\n== The java cut in the middle of its update ==");
+        check("today's script puts back a java that does not start, before the start", today.contains(PanelRcScript.JAVA_BACK)
+                && today.indexOf(PanelRcScript.JAVA_BACK) < today.indexOf("/usr/sbin/daemon -f -o"));
+        String before = today.replace(PanelRcScript.JAVA_BACK, "");
+        Path older = dir.resolve("older");
+        Files.writeString(older, before);
+        r = RcScriptRepair.repair(older, pairs, SH_N);
+        check("the script of before gets those lines, and nothing else changes", r.outcome() == RcScriptRepair.Outcome.DONE
+                && Files.readString(older).equals(today) && r.detail().contains("java"));
+        check("  a second time: NOTHING", RcScriptRepair.repair(older, pairs, SH_N).outcome() == RcScriptRepair.Outcome.NOTHING);
+        String hand = before.replace(PanelMarker.WRITTEN, "Written by hand");
+        Files.writeString(older, hand);
+        check("  one that is not the panel's is left alone", RcScriptRepair.repair(older, pairs, SH_N).outcome() == RcScriptRepair.Outcome.NOTHING
+                && Files.readString(older).equals(hand));
+        // The lines for real, with a java and a pkg of the test's own.
+        Path copies = dir.resolve("jdk/20261223-010000");
+        Files.createDirectories(copies);
+        Files.writeString(copies.resolve("openjdk25-25.0.4.pkg"), "x");
+        String lines = PanelRcScript.JAVA_BACK.replace(JavaUpdate.JDK_DIR, dir.resolve("jdk").toString()).replace("/usr/sbin/pkg", dir.resolve("pkg").toString());
+        Path run = dir.resolve("start.sh"), jvm = dir.resolve("java"), called = dir.resolve("pkg.calls");
+        Files.writeString(run, "name=test\n" + PanelRcScript.NAME + "_java='" + jvm + "'\n" + lines + "echo started\n");
+        Files.writeString(dir.resolve("pkg"), "#!/bin/sh\necho \"$*\" >> '" + called + "'\nprintf '#!/bin/sh\\nexit 0\\n' > '" + jvm + "'; chmod 755 '" + jvm + "'\n");
+        dir.resolve("pkg").toFile().setExecutable(true);
+        Shell.Result started = Shell.run(java.time.Duration.ofSeconds(20), "sh", run.toString());
+        check("java missing: the copy made before the update is put back, then the panel starts", started.success() && started.output().contains("started")
+                && Files.exists(called) && Files.readString(called).trim().equals("add -f " + copies.resolve("openjdk25-25.0.4.pkg")));
+        Shell.run(java.time.Duration.ofSeconds(20), "sh", run.toString());
+        check("  java that works: nothing is put back", Files.readString(called).lines().count() == 1);
+
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         if (failed > 0) System.exit(1);
     }
