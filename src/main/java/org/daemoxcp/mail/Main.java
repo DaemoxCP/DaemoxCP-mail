@@ -622,8 +622,8 @@ public class Main {
                         String zone = showTextInputDialogWithDefault(gui, org.daemoxcp.mail.i18n.I18n.tr("console.tz.title"),
                                 org.daemoxcp.mail.i18n.I18n.tr("console.tz.ask"),
                                 org.daemoxcp.mail.system.SystemTimeZone.current());
+                        // Checked as typed: a name with a space at its edge is refused, never trimmed (rule r4).
                         if (zone == null) break;
-                        zone = zone.trim();
                         String zoneProblem = org.daemoxcp.mail.system.SystemTimeZone.problem(zone);
                         if (zoneProblem != null) {
                             new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.tz.title"), zoneProblem).show(gui);
