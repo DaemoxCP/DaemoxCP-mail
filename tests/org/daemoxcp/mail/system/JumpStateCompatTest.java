@@ -110,6 +110,18 @@ public class JumpStateCompatTest {
         check("  and the phases that wait for a person stay", !VersionJump.wentBack(state.apply("error", 0), () -> "before", () -> false)
                 && !VersionJump.wentBack(state.apply("finished", 0), () -> "before", () -> false));
 
+        // Finished at the terminal: the state left behind is not a jump half way.
+        java.util.function.BiFunction<String, Boolean, java.util.function.Supplier<JSONObject>> runs = (userland, restart) ->
+                () -> new JSONObject().put("userland", userland).put("restartNeeded", restart);
+        java.util.function.Predicate<String> nothing = t -> false;
+        check("finished at the terminal: on that release, no restart needed, nothing left: finished",
+                VersionJump.finishedOutside(state.apply("awaiting-restart", 0), nothing, runs.apply("15.2-RELEASE-p1", false)));
+        check("  not on the old release, nor before the restart, nor while freebsd-update has something of it left",
+                !VersionJump.finishedOutside(state.apply("awaiting-restart", 0), nothing, runs.apply("15.1-RELEASE-p8", false))
+                        && !VersionJump.finishedOutside(state.apply("awaiting-restart", 0), nothing, runs.apply("15.2-RELEASE", true))
+                        && !VersionJump.finishedOutside(state.apply("installing", 0), begun, runs.apply("15.2-RELEASE", false))
+                        && !VersionJump.finishedOutside(state.apply("installing", 0), nothing, JSONObject::new));
+
         // Is there an upgrade to that release to finish? Only one freebsd-update began.
         java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("jump-begun"), wasDir = OsPatchSteps.workDir;
         OsPatchSteps.workDir = dir;

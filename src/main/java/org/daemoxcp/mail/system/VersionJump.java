@@ -223,18 +223,31 @@ public final class VersionJump {
     }
 
     /**
-     * Someone went back to another boot environment, and in it the jump has not begun: its state, copied when that
-     * environment was made, says "half way" of what is not. It goes back to a jump only prepared, so that it stops neither
-     * the patches nor the panel's own updates.
+     * The state says "half way" and the system says otherwise. Someone went back to another boot environment, where the
+     * jump has not begun, and the state is the copy that environment was made with: a jump only prepared. Or someone
+     * finished it at the terminal: finished. Left as it was it would stop the panel's own updates, and "Continue" would
+     * install whatever has been downloaded since.
      */
-    private static void forgetIfWentBack() {
+    private static void settle() {
         JSONObject st = readJumpState();
+        if (finishedOutside(st, VersionJump::begun, () -> SystemChecks.operatingSystem())) {
+            finishedElsewhere();
+            return;
+        }
         if (!wentBack(st, JobResume.bootEnvironment, () -> OsPatchSteps.halfway() != FreebsdHalfway.Left.NOTHING)) return;
         UpdateManager.LOGGER.info("[VersionJump] the jump was changing the boot environment " + st.optString("runsIn")
                 + ", the server now runs another one, where it has not begun: it does not go on");
         // As "Prepare the jump" left it, if it was made from the page: its way back is still there.
         if (st.optString("bootEnvironment").isEmpty()) st.remove("phase"); else st.put("phase", "prepared");
         writeJumpState(st);
+    }
+
+    /** Finished without the panel: the system is on that release, no restart is needed and freebsd-update has nothing of it left. */
+    static boolean finishedOutside(JSONObject st, java.util.function.Predicate<String> begun, java.util.function.Supplier<JSONObject> version) {
+        String target = release(st.optString("target"));
+        if (!GOES_ON.contains(st.optString("phase", "")) || target.isEmpty()) return false;
+        JSONObject now = version.get();
+        return release(now.optString("userland")).equals(target) && !now.optBoolean("restartNeeded", true) && !begun.test(target);
     }
 
     /** The decision: the system is asked only when the state says a jump goes on by itself. */
@@ -253,7 +266,7 @@ public final class VersionJump {
     /** At a round of the panel's watch: the jump goes on, each time counted before it starts. "" when there is nothing to go on with. */
     static String continueByItself() {
         if (PackageQueue.holder() != null || !PackageQueue.runningRecord().isEmpty()) return "";
-        forgetIfWentBack();
+        settle();
         if (!goesOnByItself()) return "";
         JSONObject r = I18n.inLanguage(readJumpState().optString("language", I18n.current()), () -> startResumeVersionJump("", true));
         if (!r.optBoolean("success")) return "";
