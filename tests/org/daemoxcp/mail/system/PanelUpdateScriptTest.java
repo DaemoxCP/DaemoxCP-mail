@@ -412,5 +412,26 @@ public class PanelUpdateScriptTest {
         check("wrong words: the usage, exit 64, nothing done", all);
         r = update("rollback", base.resolve("not-an-upgrade").toString());
         check("a rollback from a folder that is not an upgrade's: refused", r.code() == 1 && r.says("is not the folder of an upgrade"));
+        // The last upgrade cut before its copies were whole (the power): nothing to go back from, and the one before it named.
+        Path beside = Files.createDirectories(base.resolve("upgrades-beside"));
+        for (String when : List.of("2026-01-01-000000", "2026-02-01-000000", "2026-04-01-000000"))
+            for (String f : List.of("summary.txt", "panel-dir.tar", "previous.jar"))
+                Files.writeString(Files.createDirectories(beside.resolve("panel-upgrade-" + when)).resolve(f), "x\n");
+        Path cut = Files.createDirectories(beside.resolve("panel-upgrade-2026-03-01-000000"));
+        Files.writeString(cut.resolve("summary.txt"), "x\n");
+        Files.delete(beside.resolve("panel-upgrade-2026-02-01-000000/previous.jar"));
+        String lastState = "state=failed\nstep=copy\ncommand=upgrade\nwork=" + cut + "\n";
+        Files.writeString(state.resolve("panel-update.status"), lastState);
+        r = update("rollback");
+        check("a rollback after an upgrade cut before it changed anything: nothing to go back from, and the whole one before it named", r.code() == 1
+                && r.says("there is nothing to go back from") && r.says("daemoxcp-mail-update rollback " + beside.resolve("panel-upgrade-2026-01-01-000000")));
+        check("  nothing written: asked again, it says the same", Files.readString(state.resolve("panel-update.status")).equals(lastState)
+                && Files.readString(cut.resolve("summary.txt")).equals("x\n"));
+        Files.delete(beside.resolve("panel-upgrade-2026-01-01-000000/previous.jar"));
+        r = update("rollback");
+        check("  with no whole one before it: said, and none named", r.code() == 1 && r.says("there is nothing to go back from") && !r.says("before it: "));
+        r = update("rollback", cut.toString());
+        check("  that folder named by hand: refused", r.code() == 1 && r.says("is not the folder of an upgrade"));
+        Files.deleteIfExists(state.resolve("panel-update.status"));
     }
 }

@@ -630,15 +630,41 @@ full_back() {
 # rollback
 # ------------------------------------------------------------------------------------------------
 
+# Does that folder hold everything an upgrade is gone back from with? The jar is copied last, before anything changes.
+whole_folder() {
+    [ -d "$1" ] && [ -f "$1/summary.txt" ] && [ -f "$1/panel-dir.tar" ] && [ -f "$1/previous.jar" ]
+}
+
+# The newest folder beside that one, older than it, to go back with; nothing if there is none.
+whole_before() {
+    ls -1d "${1%/*}/panel-upgrade-"* 2>/dev/null | grep -E "/panel-upgrade-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}\$" | sort -r \
+        | while read -r f; do
+            [ "$(printf '%s\n%s\n' "$f" "$1" | sort | head -1)" = "$f" ] && [ "$f" != "$1" ] && [ ! -L "$f" ] && whole_folder "$f" \
+                && { printf '%s' "$f"; break; }
+        done
+}
+
 if [ "$COMMAND" = rollback ]; then
     STEP=rollback
+    NAMED=yes
     if [ -z "$FOLDER" ]; then
+        NAMED=no
         FOLDER=$(sed -n 's/^work=//p' "$STATUS_FILE" 2>/dev/null)
         [ -n "$FOLDER" ] || fail "no upgrade to go back from: name its folder (panel-upgrade-...)"
     fi
-    WORK=${FOLDER%/}
-    [ -f "$WORK/summary.txt" ] && [ -f "$WORK/panel-dir.tar" ] && [ -f "$WORK/previous.jar" ] \
-        || fail "$WORK is not the folder of an upgrade (summary.txt, panel-dir.tar or previous.jar is missing)"
+    # Named by whoever runs it: nothing is written into it (not even the STOPPED line) until it is an upgrade's.
+    folder=${FOLDER%/}
+    if [ "$NAMED" = no ] && [ -d "$folder" ] && ! whole_folder "$folder"; then
+        # An upgrade cut in the middle, the power for example (23/12/2026): the one before it still has its way back.
+        earlier=$(whole_before "$folder")
+        # Nothing is done, and the state stays the upgrade's: asked again, it says the same.
+        say "STOPPED (rollback): the last upgrade stopped before it changed the panel, or its copies are gone: there is nothing to go back from"\
+" ($folder)${earlier:+. To go back from the upgrade before it: daemoxcp-mail-update rollback $earlier}"
+        exit 1
+    fi
+    whole_folder "$folder" \
+        || fail "$folder is not the folder of an upgrade (summary.txt, panel-dir.tar or previous.jar is missing)"
+    WORK=$folder
     value() { sed -n "s/^$1: //p" "$WORK/summary.txt" | head -1; }
     PANEL_DIR=$(value "panel folder"); JAR=$(value jar); BE=$(value "boot environment")
     OLD_SHA=$(sed -n 's/^before: *//p' "$WORK/summary.txt" | head -1)

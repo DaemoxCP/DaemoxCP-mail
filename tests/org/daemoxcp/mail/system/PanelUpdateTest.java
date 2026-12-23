@@ -224,9 +224,35 @@ public class PanelUpdateTest {
         System.out.println("== Cut in the middle, then the panel starts ==");
         String cut = "state=running\nstep=STEP\ncommand=upgrade\nversion=1.0.6\nfrom=1.0.5\nwork=/home/daemoxcp-mail-update-x\n"
                 + "boot_environment=before-panel-upgrade-x\npid=" + alive.pid() + "\nupdated=" + now + "\nmessage=start\n";
+        // The copy of the release the program had no time to remove, beside what is not to be touched.
+        PanelUpdate.temporary = Files.createTempDirectory("copies");
+        java.nio.file.attribute.FileTime before = java.nio.file.attribute.FileTime.from(java.time.Instant.now().minusSeconds(7200));
+        Map<String, Boolean> goes = new java.util.LinkedHashMap<>();
+        goes.put("daemoxcp-mail-update.Ab12Cd", true);
+        goes.put("panel-upgrade.Zz90Aa", true);
+        goes.put("daemoxcp-mail-update.today1", false);
+        goes.put("daemoxcp-mail-update.Ab12Cd-mine", false);
+        goes.put("someone.Ab12Cd", false);
+        for (String n : goes.keySet()) {
+            Path f = Files.createDirectories(PanelUpdate.temporary.resolve(n));
+            Files.writeString(f.resolve("daemoxcp-mail.jar"), "x");
+            if (!n.endsWith("today1")) Files.setLastModifiedTime(f, before);
+        }
+        Path deep = PanelUpdate.temporary.resolve("daemoxcp-mail-update.Folder");
+        Files.createDirectories(deep.resolve("inside"));
+        Files.writeString(deep.resolve("inside/kept"), "x");
+        Files.setLastModifiedTime(deep, before);
+        Path aimed = Files.createTempDirectory("aimed");
+        Files.writeString(aimed.resolve("kept"), "x");
+        Files.setLastModifiedTime(aimed, before);
+        Files.createSymbolicLink(PanelUpdate.temporary.resolve("daemoxcp-mail-update.Linked"), aimed);
         Files.writeString(file, cut.replace("STEP", "first_start"));
         PanelUpdate.settleInterrupted("1.0.6");
         last = PanelUpdate.status().optJSONObject("last");
+        check("  the copy of the release it left is removed, and nothing else: not a newer one, another name, what is behind a link, a folder's folder",
+                goes.entrySet().stream().allMatch(e -> Files.exists(PanelUpdate.temporary.resolve(e.getKey()).resolve("daemoxcp-mail.jar")) != e.getValue())
+                        && !Files.exists(PanelUpdate.temporary.resolve("daemoxcp-mail-update.Ab12Cd"))
+                        && Files.exists(aimed.resolve("kept")) && Files.exists(deep.resolve("inside/kept")));
         check("the new version is in place and has just started: done, and where it was interrupted is said", last != null && "done".equals(last.optString("state"))
                 && last.optString("message").contains("interrupted at first_start"));
         check("  what is needed to go back stays named", last != null && "before-panel-upgrade-x".equals(last.optString("bootEnvironment"))

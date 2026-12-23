@@ -131,11 +131,37 @@ public final class PanelUpdate {
         st.put("message", message);
         StringBuilder text = new StringBuilder();
         for (String k : KEYS) text.append(k).append('=').append(st.getOrDefault(k, "")).append('\n');
+        removeCopies();
         try {
             replaceStatus(text.toString());
             LOGGER.info("[PanelUpdate] DONE: the update to " + st.get("version") + ", " + message);
         } catch (IOException e) {
             LOGGER.warning("[PanelUpdate] The interrupted update's state not written: " + e.getMessage());
+        }
+    }
+
+    /** Where the program copies the release it installs, and the mailbox's password it signs in with to try the webmail. A variable only for the tests. */
+    static Path temporary = Path.of("/var/tmp");
+    private static final Pattern COPY = Pattern.compile("(daemoxcp-mail-update|panel-upgrade)\\.[A-Za-z0-9]{6}");
+
+    /**
+     * The release's copy that the interrupted program had no time to remove, 30 MB each time (23/12/2026): only a folder
+     * with that program's name, of this user, of before this start, and only the files in it. Anything else in it stays,
+     * and the folder with it.
+     */
+    private static void removeCopies() {
+        Instant start = ProcessHandle.current().info().startInstant().orElse(Instant.EPOCH);
+        try (java.nio.file.DirectoryStream<Path> all = Files.newDirectoryStream(temporary, f -> COPY.matcher(f.getFileName().toString()).matches())) {
+            for (Path folder : all) {
+                PosixFileAttributes a = Files.readAttributes(folder, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                if (!a.isDirectory() || !a.owner().getName().equals(System.getProperty("user.name")) || !a.lastModifiedTime().toInstant().isBefore(start)) continue;
+                try (java.nio.file.DirectoryStream<Path> files = Files.newDirectoryStream(folder)) {
+                    for (Path f : files) if (Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) Files.delete(f);
+                }
+                Files.delete(folder);
+            }
+        } catch (IOException | java.nio.file.DirectoryIteratorException e) {
+            LOGGER.warning("[PanelUpdate] The interrupted update's copy of the release not removed: " + e.getMessage());
         }
     }
 
