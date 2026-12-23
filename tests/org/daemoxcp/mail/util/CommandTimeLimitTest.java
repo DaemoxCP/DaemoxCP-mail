@@ -127,7 +127,7 @@ public class CommandTimeLimitTest {
         System.out.println("\n== 9. A pkg or a freebsd-update that installs is never stopped for being slow ==");
         for (String c : List.of("pkg upgrade -y -U", "/usr/local/sbin/pkg upgrade -y -U nginx", "sh -c pkg upgrade -y -U 2>&1",
                 "pkg-static install -f -y dovecot", "pkg -o PKG_DBDIR=/x delete -y a", "/bin/sh /usr/sbin/freebsd-update -f /var/db/x.conf install",
-                "pkg update && pkg autoremove -y", "pkg add -f /var/db/x.pkg"))
+                "freebsd-update fetch && freebsd-update install", "pkg update && pkg autoremove -y", "pkg add -f /var/db/x.pkg"))
             check("waited for: " + c, Shell.changesTheSystem(c));
         for (String c : List.of("pkg upgrade -F -y -U 2>&1", "pkg upgrade -n -U", "pkg install --dry-run nginx", "pkg update", "pkg query %n",
                 "/bin/sh /usr/sbin/freebsd-update --not-running-from-cron fetch", "sleep 30", "grep upgrade /var/log/pkg.log", "pkg info install"))

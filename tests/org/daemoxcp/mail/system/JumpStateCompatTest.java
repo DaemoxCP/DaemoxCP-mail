@@ -77,6 +77,19 @@ public class JumpStateCompatTest {
                 .put(old("jumpKeys", "phase"), "error").put("phase", "finished"));
         check("with both keys the new one wins", "finished".equals(both.optString("phase")));
 
+        // What goes on by itself, and what waits for a person (23/12/2026).
+        java.util.function.BiFunction<String, Integer, JSONObject> state = (phase, times) -> new JSONObject().put("phase", phase).put("byItself", times);
+        check("after its restart the jump goes on by itself", VersionJump.goesOnByItself(state.apply("awaiting-restart", 0), () -> false));
+        check("  and so does one interrupted while it installed", VersionJump.goesOnByItself(state.apply("installing", 0), () -> false));
+        check("  not before the restart it asks for", !VersionJump.goesOnByItself(state.apply("awaiting-restart", 0), () -> true));
+        check("  three times at most: one that never ends waits for a person",
+                VersionJump.goesOnByItself(state.apply("installing", 2), () -> false) && !VersionJump.goesOnByItself(state.apply("installing", 3), () -> false));
+        boolean[] asked = new boolean[1];
+        boolean others = false;
+        for (String phase : new String[]{"", "prepared", "finished", "needs-rebuild", "too-many-rounds", "error"})
+            others |= VersionJump.goesOnByItself(state.apply(phase, 0), () -> { asked[0] = true; return false; });
+        check("  every other phase stays where it is, and the system is not even asked", !others && !asked[0]);
+
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " CHECKS FAILED");
         if (failures > 0) System.exit(1);
     }

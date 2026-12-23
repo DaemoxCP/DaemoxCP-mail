@@ -399,7 +399,10 @@ public final class Shell {
             for (int i = 0; i < w.length; i++) {
                 String program = w[i].substring(w[i].lastIndexOf('/') + 1);
                 List<String> rest = Arrays.asList(w).subList(i + 1, w.length);
-                if (program.equals("freebsd-update")) return rest.contains("install") || rest.contains("rollback");
+                if (program.equals("freebsd-update")) {
+                    if (rest.contains("install") || rest.contains("rollback")) return true;
+                    break;
+                }
                 if (!program.equals("pkg") && !program.equals("pkg-static")) continue;
                 int c = 0;
                 while (c < rest.size() && rest.get(c).startsWith("-")) c += PKG_OPTIONS_WITH_VALUE.contains(rest.get(c)) ? 2 : 1;
