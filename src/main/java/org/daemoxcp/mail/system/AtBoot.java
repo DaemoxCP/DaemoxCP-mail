@@ -29,4 +29,9 @@ final class AtBoot {
         if (!m.find()) return null;
         return m.group(2).matches("(?i)yes|true|on|1") ? null : m.group(1) + "=YES";
     }
+
+    /** What goes before "service x start" for a service that is not enabled: without it rc starts nothing. Pure. */
+    static String first(String missing) {
+        return missing == null || missing.isEmpty() ? "" : "sysrc " + missing + " && ";
+    }
 }

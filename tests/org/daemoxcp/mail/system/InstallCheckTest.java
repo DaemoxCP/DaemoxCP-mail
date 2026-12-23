@@ -31,7 +31,7 @@ public class InstallCheckTest {
     /** The services, all running but this one. */
     static List<InstallCheck.Service> without(String rc) {
         List<InstallCheck.Service> all = new ArrayList<>();
-        for (String[] s : SERVICES) all.add(new InstallCheck.Service(s[0], s[1], !s[0].equals(rc)));
+        for (String[] s : SERVICES) all.add(new InstallCheck.Service(s[0], s[1], !s[0].equals(rc), null));
         return all;
     }
 
@@ -150,6 +150,10 @@ public class InstallCheckTest {
                 && AtBoot.missingIn("nginx_enable=\"yes\"\n") == null && AtBoot.missingIn("nginx_enable=\"1\"\n") == null);
         check("not enabled: what to write", "mysql_enable=YES".equals(AtBoot.missingIn("# mysql\n#\nmysql_enable=\"NO\"\n#   (default: \"\")\n"))
                 && "jail_enable=YES".equals(AtBoot.missingIn("# jail : Manage system jails\n#\njail_enable=\"NO\"\n")) && "nginx_enable=YES".equals(AtBoot.missingIn("nginx_enable=\"\"\n")));
+        check("off and not enabled: enabled first, or rc starts nothing", AtBoot.first("nginx_enable=YES").equals("sysrc nginx_enable=YES && ") && AtBoot.first(null).isEmpty());
+        InstallCheck.Item off = with(f -> f.services = List.of(new InstallCheck.Service("dovecot", "Dovecot", false, "dovecot_enable=YES"))).stream()
+                .filter(i -> i.id().equals("service-dovecot")).findFirst().orElseThrow();
+        check("  so in the line to write (" + off.fix() + ")", off.fix().contains("sysrc dovecot_enable=YES && service dovecot start"));
         check("nothing known: nothing said", AtBoot.missingIn("nginx does not exist in /etc/rc.d\n") == null && AtBoot.missingIn(null) == null);
         for (String lang : new String[]{"en", "it"}) {
             I18n.setCurrent(lang);

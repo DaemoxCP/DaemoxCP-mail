@@ -64,7 +64,7 @@ public final class InstallCheck {
     }
 
     /** A service of the mail server: its rc.d name, its own name, whether it runs. */
-    record Service(String rc, String name, boolean runs) {}
+    record Service(String rc, String name, boolean runs, String missing) {}
 
     /** What was read. A Boolean that is null was not known. */
     static final class Facts {
@@ -272,7 +272,7 @@ public final class InstallCheck {
         List<String> run = f.services.stream().filter(Service::runs).map(Service::name).toList();
         if (!run.isEmpty()) out.add(ok("services", Map.of("names", String.join(", ", run))));
         for (Service s : f.services) if (!s.runs()) {
-            Map<String, String> v = Map.of("name", s.name(), "service", s.rc());
+            Map<String, String> v = Map.of("name", s.name(), "service", s.rc(), "enable", AtBoot.first(s.missing()));
             out.add(new Item("service-" + s.rc(), OutsideCheck.State.WRONG, s.name(), I18n.tr("server.installCheck.service.text", v),
                     I18n.tr(s.rc().equals("mysql-server") ? "server.installCheck.serviceMysql.fix" : "server.installCheck.service.fix", v)));
         }
@@ -590,16 +590,16 @@ public final class InstallCheck {
         List<Service> all = new ArrayList<>();
         // "status" refuses a service that is not enabled, also when it runs: "onestatus" says that it does.
         for (String[] s : SERVICES)
-            all.add(new Service(s[0], s[1], ServiceChecks.runsOrStarts(s[0]) || run(20, "/usr/sbin/service", s[0], "onestatus").success()));
+            all.add(new Service(s[0], s[1], ServiceChecks.runsOrStarts(s[0]) || run(20, "/usr/sbin/service", s[0], "onestatus").success(),
+                    AtBoot.missing(s[0])));
         f.services = all;
         f.guarded = Fail2banClient.run(Duration.ofSeconds(20), "status", GUARD).success();
-        for (Service s : all) if (s.runs()) atBoot(f, s.name(), s.rc());
-        if (Fail2banAutoSetup.pfEnabled()) atBoot(f, "pf", "pf");     // asked here: f.pf is read by another thread
-        if (f.guarded) atBoot(f, "fail2ban", "fail2ban");
+        for (Service s : all) if (s.runs()) atBoot(f, s.name(), s.missing());
+        if (Fail2banAutoSetup.pfEnabled()) atBoot(f, "pf", AtBoot.missing("pf"));     // asked here: f.pf is read by another thread
+        if (f.guarded) atBoot(f, "fail2ban", AtBoot.missing("fail2ban"));
     }
 
-    private static void atBoot(Facts f, String name, String service) {
-        String missing = AtBoot.missing(service);
+    private static void atBoot(Facts f, String name, String missing) {
         if (missing != null) f.notAtBoot.put(name, missing);
     }
 
