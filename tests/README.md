@@ -3063,3 +3063,11 @@ made on purpose: an address with https://, a name not in the DNS, a name without
 window waits, the key in the certificate's place and the other way round, a file that is not there, a certificate for
 another name, one that has ended, another certificate's key; the panel's name given to the webmail and to the mail. Nothing is saved before the last answer; then "Check the
 installation" changes nothing on the server. It writes the panel's configuration: a test server only.
+
+**InstallQuestionTest** — what the terminal menu asks before option 4, in both languages, on a mail folder of its own: on
+a new server what it installs; on one with a mail server the domains whose mail would be deleted, four by name and the
+others counted (not a hidden folder, a link, a file or a domain without mailboxes), and whether the copy made first
+holds everything: if it cannot, it says that what is deleted is lost. MenuTest shows each of these questions whole, with
+its buttons, on a terminal of 80 x 24.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InstallQuestionTest

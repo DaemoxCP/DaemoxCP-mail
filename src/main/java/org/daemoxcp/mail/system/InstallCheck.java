@@ -106,6 +106,8 @@ public final class InstallCheck {
         boolean webmailSelfSigned;
         boolean installed;
         List<Service> services = List.of();
+        /** Running now, but not at the next start of the server: the name people know, what to write after sysrc. */
+        Map<String, String> notAtBoot = new java.util.LinkedHashMap<>();
         /** ProviderFirewall: never, changed, current, unknown; empty when not asked. */
         String provider = "";
         Boolean guarded;
@@ -283,6 +285,7 @@ public final class InstallCheck {
         if (f.installed)
             out.add(!f.accounts ? unknown("signInUnknown", v) : f.passkey ? ok("signIn", v) : f.administrator ? look("signInEmail", v) : look("signInNone", v));
         out.add(!f.serviceWritten ? look("bootNone", v) : f.serviceOn ? ok("boot", v) : look("bootOff", v));
+        if (!f.notAtBoot.isEmpty()) out.add(look("bootOthers", Map.of("names", String.join(", ", f.notAtBoot.keySet()), "values", String.join(" ", f.notAtBoot.values()))));
         // The whole panel as root: its web part could not be separated, and the log says why.
         if (f.panelListens && f.installed && f.listener.equals("root")) out.add(look("separation", Map.of("log", PanelRcScript.LOG, "service", Product.ID)));
     }
@@ -319,7 +322,7 @@ public final class InstallCheck {
             Map.entry("webmailDirect", "webmail"), Map.entry("webmailPort", "webmail"),
             Map.entry("servicesNone", "services"), Map.entry("signInUnknown", "signIn"),
             Map.entry("signInEmail", "signIn"), Map.entry("signInNone", "signIn"),
-            Map.entry("bootNone", "boot"), Map.entry("bootOff", "boot"));
+            Map.entry("bootNone", "boot"), Map.entry("bootOff", "boot"), Map.entry("bootOthers", "boot"));
 
     /** The texts: the title "server.installCheck.<title>", then "<id>.ok", or "<id>.text" and "<id>.fix". */
     private static Item item(String id, OutsideCheck.State state, Map<String, String> v) {
@@ -585,9 +588,19 @@ public final class InstallCheck {
     private static void readServices(Facts f) {
         if (!f.installed) return;
         List<Service> all = new ArrayList<>();
-        for (String[] s : SERVICES) all.add(new Service(s[0], s[1], ServiceChecks.runsOrStarts(s[0])));
+        // "status" refuses a service that is not enabled, also when it runs: "onestatus" says that it does.
+        for (String[] s : SERVICES)
+            all.add(new Service(s[0], s[1], ServiceChecks.runsOrStarts(s[0]) || run(20, "/usr/sbin/service", s[0], "onestatus").success()));
         f.services = all;
         f.guarded = Fail2banClient.run(Duration.ofSeconds(20), "status", GUARD).success();
+        for (Service s : all) if (s.runs()) atBoot(f, s.name(), s.rc());
+        if (Fail2banAutoSetup.pfEnabled()) atBoot(f, "pf", "pf");     // asked here: f.pf is read by another thread
+        if (f.guarded) atBoot(f, "fail2ban", "fail2ban");
+    }
+
+    private static void atBoot(Facts f, String name, String service) {
+        String missing = AtBoot.missing(service);
+        if (missing != null) f.notAtBoot.put(name, missing);
     }
 
     private static void readAccess(Facts f) {

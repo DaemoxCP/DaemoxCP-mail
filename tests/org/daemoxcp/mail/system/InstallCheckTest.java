@@ -140,10 +140,17 @@ public class InstallCheckTest {
         mistake("signInNone LOOK", f -> f.passkey = f.administrator = false);
         mistake("bootNone LOOK", f -> f.serviceWritten = f.serviceOn = false);
         mistake("bootOff LOOK", f -> f.serviceOn = false);
+        mistake("bootOthers LOOK", f -> { f.notAtBoot.put("MySQL", "mysql_enable=YES"); f.notAtBoot.put("nginx", "nginx_enable=YES"); });
         mistake("separation LOOK", f -> f.listener = "root");
     }
 
     public static void main(String[] args) throws Exception {
+        System.out.println("== A service that starts with the server, from what rc says of its variable ==");
+        check("enabled", AtBoot.missingIn("# nginx\n#\nnginx_enable=\"YES\"\n#   (default: \"\")\n\n") == null
+                && AtBoot.missingIn("nginx_enable=\"yes\"\n") == null && AtBoot.missingIn("nginx_enable=\"1\"\n") == null);
+        check("not enabled: what to write", "mysql_enable=YES".equals(AtBoot.missingIn("# mysql\n#\nmysql_enable=\"NO\"\n#   (default: \"\")\n"))
+                && "jail_enable=YES".equals(AtBoot.missingIn("# jail : Manage system jails\n#\njail_enable=\"NO\"\n")) && "nginx_enable=YES".equals(AtBoot.missingIn("nginx_enable=\"\"\n")));
+        check("nothing known: nothing said", AtBoot.missingIn("nginx does not exist in /etc/rc.d\n") == null && AtBoot.missingIn(null) == null);
         for (String lang : new String[]{"en", "it"}) {
             I18n.setCurrent(lang);
             System.out.println("== " + lang + ": everything done as it should be ==");

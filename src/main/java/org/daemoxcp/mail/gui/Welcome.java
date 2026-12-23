@@ -28,12 +28,17 @@ public class Welcome {
         String[] lines = text.split("\n", -1);
         for (int i = 0; i < lines.length; i++) {
             if (i > 0) out.append('\n');
-            int col = 0;
-            for (String w : lines[i].split(" ", -1)) {
-                if (col > 0 && col + 1 + w.length() > width) {
-                    out.append('\n');
-                    col = 0;
-                } else if (col > 0) {
+            // A list's lines keep their indentation, also where they wrap
+            int lead = 0;
+            while (lead < lines[i].length() && lines[i].charAt(lead) == ' ') lead++;
+            String indent = " ".repeat(lead);
+            out.append(indent);
+            int col = lead;
+            for (String w : lines[i].substring(lead).split(" ", -1)) {
+                if (col > lead && col + 1 + w.length() > width) {
+                    out.append('\n').append(indent);
+                    col = lead;
+                } else if (col > lead) {
                     out.append(' ');
                     col++;
                 }

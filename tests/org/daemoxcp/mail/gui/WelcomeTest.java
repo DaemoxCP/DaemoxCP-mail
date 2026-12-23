@@ -61,6 +61,8 @@ public class WelcomeTest {
                 && Welcome.wrap("a\n", 100).equals("a\n") && Welcome.wrap("a\n\n", 100).equals("a\n\n"));
         check("wrapped between words", Welcome.wrap("aaa bbb ccc", 7).equals("aaa bbb\nccc"));
         check("a word longer than the width left whole, on its own line", Welcome.wrap("x " + "y".repeat(12) + " z", 5).equals("x\n" + "y".repeat(12) + "\nz"));
+        check("a list's lines keep their indentation", Welcome.wrap("Here:\n\n  one\n  two\n", 40).equals("Here:\n\n  one\n  two\n"));
+        check("  where they wrap too", Welcome.wrap("  aaa bbb ccc", 9).equals("  aaa bbb\n  ccc"));
         System.out.println("\n" + (failed == 0 ? "ALL GREEN" : failed + " CHECKS FAILED"));
         System.exit(failed == 0 ? 0 : 1);
     }

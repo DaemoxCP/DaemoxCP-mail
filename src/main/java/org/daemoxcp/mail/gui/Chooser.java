@@ -34,6 +34,9 @@ public class Chooser {
     /** The line above the entries; the tests put their own. */
     static volatile java.util.function.Supplier<String> nextStep = org.daemoxcp.mail.system.InstallCheck::nextStep;
 
+    /** What option 4 asks: on a server that has mail, whose it is and whether it can be had back. */
+    static volatile java.util.function.Supplier<String> installQuestion = org.daemoxcp.mail.system.InstallQuestion::text;
+
     public Chooser() {
         this.window = new BasicWindow(I18n.tr("brand.name") + " - " + I18n.tr("console.menu.choose"));
     }
@@ -41,15 +44,6 @@ public class Chooser {
     public void run(MultiWindowTextGUI gui) throws IOException {
         this.gui = gui;
         chooser(gui);
-    }
-
-    /**
-     * What a reinstall deletes, said beforehand. Before, it only said "the configuration is reset",
-     * but the script also recreates empty the mail tables and those of the panel's accounts
-     * (administrators, passkeys, sessions): they are deleted, as decided by the owner on 2026-11-07.
-     */
-    private static String reinstallWarning() {
-        return I18n.tr("server.reinstall.menuWarning");   // in the console language
     }
 
     /**
@@ -100,7 +94,7 @@ public class Chooser {
 
         // ============== MAIL SERVER (UNIFIED) ==============
         actionListBox.addItem("4) " + I18n.tr("console.menu.install"), () -> {
-            if (confirmAction(I18n.tr("console.menu.installTitle"), I18n.tr("console.menu.installAsk") + "\n\n" + reinstallWarning())) {
+            if (confirmAction(I18n.tr("console.menu.installTitle"), installQuestion.get())) {
                 setOptionAndClose(4);
             }
         });
