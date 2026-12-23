@@ -183,7 +183,8 @@ public final class InstallCheck {
         else if (f.onlyFromCloudflare) out.add(ok("pf", v));
         else if (f.everyoneByChoice) out.add(look("pfEveryone", v));
         // Without the proxy the rule does not apply: "outside" (or the name) has said it already.
-        else if (Boolean.TRUE.equals(f.throughCloudflare)) out.add(look("pfNotYet", v));
+        // With the panel off nothing answers there, and "port" has said how to start it: the start closes the port.
+        else if (f.panelListens && Boolean.TRUE.equals(f.throughCloudflare)) out.add(look("pfNotYet", v));
         // With the panel running and its list never confirmed: what the provider's firewall lets in is not known.
         if (f.installed && f.provider.equals("never")) out.add(look("providerNever", v));
         else if (f.installed && f.provider.equals("changed")) out.add(look("providerChanged", v));

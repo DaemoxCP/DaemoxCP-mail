@@ -147,7 +147,8 @@ sed 's/^/    /' ${TMPDIR:-/tmp}/menu-mistakes-check.txt | grep -v '^ *$' | sed "
 grep -qE '^ \[(LOOK|FIX ) *\]' ${TMPDIR:-/tmp}/menu-mistakes-check.txt && grep -q -- '-> ' ${TMPDIR:-/tmp}/menu-mistakes-check.txt && ok "what is not finished is there, with what to do" || no "nothing to finish on a panel not installed yet"
 keys Enter; sees "Next step" "back to the menu"
 R=$(v "cd ${DIR} && java -jar ${JAR} --check --lang en > ${T}/check.txt 2>${T}/check.err; echo \$?; awk '{ if (length(\$0) > 80) n++ } END { print n + 0 }' ${T}/check.txt; grep -c . ${T}/check.txt")
-[[ "$(print -r -- "${R}" | head -1)" == 1 ]] && ok "the same from the command, and it says something is to fix (exit 1)" || no "the command's exit: ${R}"
+WANT=$(v "grep -q '^ *\\[FIX ' ${T}/check.txt && echo 1 || echo 0")
+[[ "$(print -r -- "${R}" | head -1)" == "${WANT}" ]] && ok "the same from the command: exit ${WANT}, $([[ ${WANT} == 1 ]] && echo something is to fix || echo nothing to fix)" || no "the command's exit: ${R}, not ${WANT}"
 [[ "$(print -r -- "${R}" | sed -n 2p)" == 0 ]] && ok "  every line within 80 columns" || no "  lines wider than 80 columns"
 C=$(v "find /etc /usr/local/etc /boot/loader.conf -type f -newer ${T}/mark 2>/dev/null | head -5"); P2=$(v "pfctl -sr 2>/dev/null | sha256 -q")
 [[ -z "${C}" && "${P1}" == "${P2}" ]] && ok "it changed nothing: no file of the system, no rule of pf" || no "it changed something: ${C} ${P1} ${P2}"

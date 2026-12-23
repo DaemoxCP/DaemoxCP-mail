@@ -8026,7 +8026,7 @@
   "server.installCheck.pfEveryone.text": "Port {port} is open to every address, by your choice.",
   "server.installCheck.pfEveryone.fix": "If it is no longer needed: java -jar daemoxcp-mail.jar --panel-port cloudflare",
   "server.installCheck.pfNotYet.text": "Port {port} is not yet closed to addresses other than Cloudflare's.",
-  "server.installCheck.pfNotYet.fix": "The panel closes it when it starts: \"service {service} restart\".",
+  "server.installCheck.pfNotYet.fix": "The panel closes it when it starts: \"service {service} restart\". When it is not installed as a service yet, stop it and start it again from the terminal menu.",
   "server.installCheck.fail2ban": "fail2ban",
   "server.installCheck.fail2ban.ok": "It bans whoever tries to force the sign-in.",
   "server.installCheck.fail2ban.text": "It does not guard the panel's sign-in.",

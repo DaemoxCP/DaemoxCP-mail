@@ -105,7 +105,8 @@ public class InstallCheckTest {
         mistake("certificateNone LOOK", f -> f.certificate = false);
         mistake("certificateOwn LOOK", f -> f.selfSigned = true);
         mistake("certificate WRONG", f -> f.certificateErrors = List.of("The certificate has expired."));
-        mistake("portOff LOOK", f -> { f.listener = ""; f.panelListens = false; f.outside = null; });
+        // Off, and its port not closed yet: one thing to say, not two (its start closes the port).
+        mistake("portOff LOOK", f -> { f.listener = ""; f.panelListens = false; f.onlyFromCloudflare = false; f.outside = null; });
         mistake("portTaken WRONG", f -> { f.listener = "www"; f.panelListens = false; f.outside = null; });
         for (OutsideCheck.Answer a : OutsideCheck.Answer.values())
             if (a.state != OutsideCheck.State.OK) mistake("outside " + a.state + "|" + a, f -> f.outside = outside(a));
