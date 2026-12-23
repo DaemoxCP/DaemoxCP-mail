@@ -174,7 +174,7 @@ public final class LockRecovery {
         }
         @Override public void protect(String pkg) {
             if (UpdateManager.isValidName(pkg) && !UpdateManager.ok("pkg lock -y \"$1\"", 60, pkg))
-                UpdateManager.LOGGER.warning("[InterruptedJobRecovery] " + pkg + " was brought back but not protected again (pkg lock)");
+                UpdateManager.LOGGER.warning("[LockRecovery] " + pkg + " was brought back but not protected again (pkg lock)");
         }
         @Override public String finishWebmail() { return RoundcubeUpdate.finishInterrupted(); }
         @Override public String reinstall(java.util.List<String> pkgs) {

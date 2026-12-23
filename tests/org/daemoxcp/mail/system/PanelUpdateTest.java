@@ -233,15 +233,22 @@ public class PanelUpdateTest {
         goes.put("daemoxcp-mail-update.today1", false);
         goes.put("daemoxcp-mail-update.Ab12Cd-mine", false);
         goes.put("someone.Ab12Cd", false);
+        for (int i = 0; i < 8; i++) goes.put("daemoxcp-mail-update.Copy0" + i, true);
         for (String n : goes.keySet()) {
             Path f = Files.createDirectories(PanelUpdate.temporary.resolve(n));
             Files.writeString(f.resolve("daemoxcp-mail.jar"), "x");
             if (!n.endsWith("today1")) Files.setLastModifiedTime(f, before);
         }
-        Path deep = PanelUpdate.temporary.resolve("daemoxcp-mail-update.Folder");
-        Files.createDirectories(deep.resolve("inside"));
-        Files.writeString(deep.resolve("inside/kept"), "x");
-        Files.setLastModifiedTime(deep, before);
+        // Eight that cannot be removed among the ones that can: a folder is read in the disk's order, and one that stays
+        // must not keep the others (the whole suite found it on 23/12/2026, the test alone had not).
+        List<Path> deep = new java.util.ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            Path d = PanelUpdate.temporary.resolve("daemoxcp-mail-update.Deep0" + i);
+            Files.createDirectories(d.resolve("inside"));
+            Files.writeString(d.resolve("inside/kept"), "x");
+            Files.setLastModifiedTime(d, before);
+            deep.add(d);
+        }
         Path aimed = Files.createTempDirectory("aimed");
         Files.writeString(aimed.resolve("kept"), "x");
         Files.setLastModifiedTime(aimed, before);
@@ -251,8 +258,8 @@ public class PanelUpdateTest {
         last = PanelUpdate.status().optJSONObject("last");
         check("  the copy of the release it left is removed, and nothing else: not a newer one, another name, what is behind a link, a folder's folder",
                 goes.entrySet().stream().allMatch(e -> Files.exists(PanelUpdate.temporary.resolve(e.getKey()).resolve("daemoxcp-mail.jar")) != e.getValue())
-                        && !Files.exists(PanelUpdate.temporary.resolve("daemoxcp-mail-update.Ab12Cd"))
-                        && Files.exists(aimed.resolve("kept")) && Files.exists(deep.resolve("inside/kept")));
+                        && goes.entrySet().stream().allMatch(e -> Files.exists(PanelUpdate.temporary.resolve(e.getKey())) != e.getValue())
+                        && Files.exists(aimed.resolve("kept")) && deep.stream().allMatch(d -> Files.exists(d.resolve("inside/kept"))));
         check("the new version is in place and has just started: done, and where it was interrupted is said", last != null && "done".equals(last.optString("state"))
                 && last.optString("message").contains("interrupted at first_start"));
         check("  what is needed to go back stays named", last != null && "before-panel-upgrade-x".equals(last.optString("bootEnvironment"))

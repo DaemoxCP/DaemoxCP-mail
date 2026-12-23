@@ -153,15 +153,20 @@ public final class PanelUpdate {
         Instant start = ProcessHandle.current().info().startInstant().orElse(Instant.EPOCH);
         try (java.nio.file.DirectoryStream<Path> all = Files.newDirectoryStream(temporary, f -> COPY.matcher(f.getFileName().toString()).matches())) {
             for (Path folder : all) {
-                PosixFileAttributes a = Files.readAttributes(folder, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-                if (!a.isDirectory() || !a.owner().getName().equals(System.getProperty("user.name")) || !a.lastModifiedTime().toInstant().isBefore(start)) continue;
-                try (java.nio.file.DirectoryStream<Path> files = Files.newDirectoryStream(folder)) {
-                    for (Path f : files) if (Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) Files.delete(f);
+                try {
+                    PosixFileAttributes a = Files.readAttributes(folder, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                    if (!a.isDirectory() || !a.owner().getName().equals(System.getProperty("user.name")) || !a.lastModifiedTime().toInstant().isBefore(start)) continue;
+                    try (java.nio.file.DirectoryStream<Path> files = Files.newDirectoryStream(folder)) {
+                        for (Path f : files) if (Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) Files.delete(f);
+                    }
+                    Files.delete(folder);
+                } catch (IOException | java.nio.file.DirectoryIteratorException e) {
+                    // One that stays does not keep the others: the order a folder is read in is the disk's, not ours.
+                    LOGGER.warning("[PanelUpdate] The interrupted update's copy of the release not removed: " + e.getMessage());
                 }
-                Files.delete(folder);
             }
         } catch (IOException | java.nio.file.DirectoryIteratorException e) {
-            LOGGER.warning("[PanelUpdate] The interrupted update's copy of the release not removed: " + e.getMessage());
+            LOGGER.warning("[PanelUpdate] The interrupted updates' copies of the release not looked for: " + e.getMessage());
         }
     }
 
