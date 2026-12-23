@@ -506,7 +506,7 @@ public final class RoundcubeUpdate {
             if (pass != null && !pass.isEmpty()) pb.environment().put("MYSQL_PWD", pass);
             Process pr = pb.start();
             if (!pr.waitFor(1800, java.util.concurrent.TimeUnit.SECONDS)) {
-                pr.destroyForcibly();
+                org.daemoxcp.mail.util.ProcessStop.force(pr);
                 return r.put("error", I18n.tr("server.um.rcDumpOneAttempt.1"));
             }
             String message = UpdateManager.sh("cat \"$1\" 2>/dev/null", 30, err).replace("\n", " ").trim();

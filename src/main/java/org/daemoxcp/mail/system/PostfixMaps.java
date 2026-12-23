@@ -485,7 +485,7 @@ final class PostfixMaps {
             });
             Thread.ofVirtual().start(reading);
             if (!p.waitFor(DUMP_TIMEOUT.toSeconds(), java.util.concurrent.TimeUnit.SECONDS)) {
-                p.destroyForcibly();
+                org.daemoxcp.mail.util.ProcessStop.force(p);
                 return null;
             }
             Read d = reading.get(30, java.util.concurrent.TimeUnit.SECONDS);
@@ -493,7 +493,7 @@ final class PostfixMaps {
             d.forget();
             return null;
         } catch (Exception e) {
-            if (p != null) p.destroyForcibly();
+            if (p != null) org.daemoxcp.mail.util.ProcessStop.force(p);
             return null;
         }
     }
@@ -640,13 +640,13 @@ final class PostfixMaps {
             Thread.ofVirtual().start(out);
             try (java.io.OutputStream in = p.getOutputStream()) { in.write(content); }
             if (!p.waitFor(DUMP_TIMEOUT.toSeconds(), java.util.concurrent.TimeUnit.SECONDS)) {
-                p.destroyForcibly();
+                org.daemoxcp.mail.util.ProcessStop.force(p);
                 return tool + " -i: timeout";
             }
             String o = out.get(30, java.util.concurrent.TimeUnit.SECONDS).trim();
             return p.exitValue() == 0 ? null : o;
         } catch (Exception e) {
-            if (p != null) p.destroyForcibly();
+            if (p != null) org.daemoxcp.mail.util.ProcessStop.force(p);
             return String.valueOf(e.getMessage());
         }
     }

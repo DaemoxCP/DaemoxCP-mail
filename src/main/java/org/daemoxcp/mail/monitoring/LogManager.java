@@ -243,7 +243,7 @@ public class LogManager {
     public void stopLogStream(String logId) {
         Process process = tailProcesses.remove(logId);
         if (process != null) {
-            process.destroy();
+            org.daemoxcp.mail.util.ProcessStop.ask(process);
         }
     }
 
@@ -251,7 +251,7 @@ public class LogManager {
      * Stop all log streams
      */
     public void stopAllStreams() {
-        tailProcesses.values().forEach(Process::destroy);
+        tailProcesses.values().forEach(org.daemoxcp.mail.util.ProcessStop::ask);
         tailProcesses.clear();
     }
 

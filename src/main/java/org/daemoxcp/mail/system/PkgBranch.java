@@ -474,7 +474,7 @@ public final class PkgBranch {
             Process p = pb.start();
             Thread guard = Thread.ofVirtual().start(() -> {
                 try {
-                    if (!p.waitFor(seconds, TimeUnit.SECONDS)) p.destroyForcibly();
+                    if (!p.waitFor(seconds, TimeUnit.SECONDS)) org.daemoxcp.mail.util.ProcessStop.force(p);
                 } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
             });
             StringBuilder out = new StringBuilder();

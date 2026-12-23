@@ -72,6 +72,7 @@ public class CommandTimeLimitTest {
                 + " on purpose, secrets in its environment"},
         {"MysqlRoot.java", "new ProcessBuilder(cmd)", "mysql reads the SQL from a private file and the password from a"
                 + " defaults file"},
+        {"ProcessStop.java", "new ProcessBuilder(\"/bin/kill\"", "kill(1), which ends by itself: Shell stops its own commands through here"},
         {"AcmeSh.java", "new ProcessBuilder(new ArrayList<>(cmd))", "acme.sh with RunAs's environment only, its output"
                 + " capped, its whole process tree stopped"},
         {"UpdateManager.java", "new ProcessBuilder(new ArrayList<>(words))", "a package job, a script with its values"

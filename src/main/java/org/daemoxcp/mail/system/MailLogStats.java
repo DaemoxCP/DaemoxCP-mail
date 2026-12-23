@@ -336,7 +336,7 @@ public final class MailLogStats {
                 while ((l = r.readLine()) != null && bytes < MAX_READ) { out.add(l); bytes += l.length() + 1; }
             }
             p.waitFor(60, TimeUnit.SECONDS);
-            p.destroy();
+            org.daemoxcp.mail.util.ProcessStop.ask(p);
         } catch (Exception e) {
             LOGGER.warning("[MailLogStats] cannot read " + rotated + ": " + e.getMessage());
         }

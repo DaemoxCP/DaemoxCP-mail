@@ -495,14 +495,15 @@ public final class UpdateManager {
     /** Stops the process and ALL its descendants: first gently, after 10 seconds forcibly. */
     static void stopTree(Process p) {
         List<ProcessHandle> tree = p.descendants().toList();
+        // The process first: a shell whose command is stopped goes on with the next one.
+        org.daemoxcp.mail.util.ProcessStop.ask(p);
         tree.forEach(ProcessHandle::destroy);
-        p.destroy();
         long until = System.currentTimeMillis() + 10_000;
         while (System.currentTimeMillis() < until && (p.isAlive() || tree.stream().anyMatch(ProcessHandle::isAlive))) {
             try { Thread.sleep(200); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
         }
         tree.stream().filter(ProcessHandle::isAlive).forEach(ProcessHandle::destroyForcibly);
-        if (p.isAlive()) p.destroyForcibly();
+        if (p.isAlive()) org.daemoxcp.mail.util.ProcessStop.force(p);
     }
 
     static int runLogged(Job job, String command, int timeoutSeconds,

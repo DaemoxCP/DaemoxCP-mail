@@ -2129,6 +2129,14 @@ With `-Droundcube.dir=<roundcubemail-1.6.x-complete unpacked>` and `php` it also
 real code (webmail-roundcube-test.php): the httpapi driver with its Guzzle and the daemoxcp_mail_sso
 plugin's login hook, against the panel.
 
+**ProcessStopTest** (anywhere) — a program the panel started is stopped also after the clock was stepped. On FreeBSD a
+process's start time moves with each step of the clock (ntpd's, or a virtual machine's that slept), and Java, which looks
+at it before it signals, from then on stops nothing and says nothing: a command past its limit stayed there for good
+(measured on 23/12/2026; two seconds are enough). The clock is not touched: Java's note of the start is moved in a second
+Java that may write there, and first it is checked that Java alone then stops nothing. Also with what it started: the
+process first, because a shell whose command is stopped goes on with the next one. In the sources nobody stops a program
+in another way.
+
 **CommandTimeLimitTest** — The commands a page runs have a time limit, and a DNS that does not answer is not read as
 an answer. Until 15/12/2026 about twenty places waited for dig, openssl or fail2ban-client without a limit, and read
 dig's own lines when no server answered (";; no servers could be reached", exit 9) as the record's value: the DNS page

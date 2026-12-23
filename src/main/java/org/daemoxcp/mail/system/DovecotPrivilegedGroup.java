@@ -205,10 +205,10 @@ public final class DovecotPrivilegedGroup {
             } catch (IOException ignored) {
                 // already exited
             }
-            if (!p.waitFor(10, TimeUnit.SECONDS)) p.destroyForcibly();
+            if (!p.waitFor(10, TimeUnit.SECONDS)) org.daemoxcp.mail.util.ProcessStop.force(p);
             reader.join(Duration.ofSeconds(5));
         } finally {
-            if (p.isAlive()) p.destroyForcibly();
+            if (p.isAlive()) org.daemoxcp.mail.util.ProcessStop.force(p);
         }
         synchronized (out) { return new String[]{line, out.toString()}; }
     }

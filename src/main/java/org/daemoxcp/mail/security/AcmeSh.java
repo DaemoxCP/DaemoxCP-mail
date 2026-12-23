@@ -283,10 +283,7 @@ public final class AcmeSh {
 
     /** The process and its descendants stopped (acme.sh starts curl and openssl), the deepest first. */
     static void stop(Process p) {
-        List<ProcessHandle> all = new ArrayList<>(p.descendants().toList());
-        java.util.Collections.reverse(all);
-        for (ProcessHandle h : all) h.destroyForcibly();
-        p.destroyForcibly();
+        org.daemoxcp.mail.util.ProcessStop.forceTree(p);
     }
 
     /** At most one byte past MAX_OUTPUT: enough to know it was too much. */
