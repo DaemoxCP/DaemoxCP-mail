@@ -58,12 +58,22 @@ public class FreebsdHalfwayTest {
 
     private static String found = "";
 
-    /** The panel's own search for libz.so.6 with other tools before the system's: its exit code. */
-    private static int searched(Path tools) throws Exception {
-        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.runShellWith(java.time.Duration.ofSeconds(60), FreebsdHalfway.SEARCH,
-                tools.toString(), "libother.so.9\nlibz.so.6", d.resolve("local").toString());
-        found = r.output();
-        return r.exitCode();
+    /**
+     * The panel's own search for libz.so.6 with other tools before the system's: its exit code. Through users(), never
+     * the script itself: a constant is copied into this class when it is compiled, and a changed one would not be seen.
+     */
+    private static int searched(Path tools) {
+        FreebsdHalfway.toolsFirst = tools.toString();
+        try {
+            found = String.valueOf(FreebsdHalfway.users(List.of(d.resolve("local")), Set.of("libother.so.9", "libz.so.6")));
+            return 0;
+        } catch (IllegalStateException e) {
+            found = "";
+            java.util.regex.Matcher code = java.util.regex.Pattern.compile("exit (-?[0-9]+)").matcher(String.valueOf(e.getMessage()));
+            return code.find() ? Integer.parseInt(code.group(1)) : -1;
+        } finally {
+            FreebsdHalfway.toolsFirst = "";
+        }
     }
 
     public static void main(String[] args) throws Exception {
