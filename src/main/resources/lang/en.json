@@ -7668,6 +7668,7 @@
   "server.um.x.vulnDbNotDownloaded": "pkg audit -F did not download the vulnerability database: the list below is as old as the database, and a vulnerability published since is not in it.",
   "server.um.dv24move.tUsers": "Dovecot's processes with the least privilege (no root without need)",
   "server.um.jump.turn": "move to a new FreeBSD release",
+  "server.um.jump.notHere": "FreeBSD {target} is not here to be installed yet, and this server is on {now}. At the server's terminal run \"freebsd-update -r {target}-RELEASE upgrade\" and answer its questions; when it has finished, come back here and go on.",
   "pfw.title": "Your provider's firewall",
   "pfw.sub": "Hetzner Cloud or another: the rules to create there",
   "pfw.reload": "Check again",

@@ -161,9 +161,48 @@ public final class VersionJump {
                 .put("note", I18n.tr("server.um.jumpCancel.done", java.util.Map.of("be", st.optString("bootEnvironment", "?"))));
     }
 
-    /** Starts the jump's next part, holding the package turn: no package job, and no patches, meanwhile. */
+    /**
+     * Starts the jump's next part, holding the package turn: no package job, and no patches, meanwhile. Refused, before
+     * anything is written, when the release is not here to be installed.
+     */
     public static JSONObject startResumeVersionJump(String target) {
+        String notNow = nothingToInstall(readJumpState(), target, VersionJump::installable, () -> version().optString("userland"));
+        if (notNow != null) return new JSONObject().put("success", false).put("error", notNow);
         return startResumeVersionJump(target, false);
+    }
+
+    // ---------- is the new release here to be installed? ----------
+
+    /**
+     * Has freebsd-update something of a new release here, downloaded or half installed? The download is a person's step at
+     * the terminal (freebsd-update asks its questions there): without it "Continue" ran freebsd-update install on nothing,
+     * and the panel wrote "finished" with the server still on the release of before (found on 23/12/2026).
+     */
+    private static boolean installable() {
+        return OsPatchSteps.halfway() != FreebsdHalfway.Left.NOTHING || releaseBegun();
+    }
+
+    /** Is a server on that userland still behind the release it was to move to? Not known: no. */
+    static boolean behind(String userland, String target) {
+        return java.util.Set.of("minor", "major").contains(FreebsdRelease.updateDirection(release(userland), release(target)));
+    }
+
+    /** The words for a move that cannot go on because its release is not here. */
+    private static String notHere(String target, String userland) {
+        return I18n.tr("server.um.jump.notHere", java.util.Map.of("target", release(target), "now", userland));
+    }
+
+    /**
+     * Why a move that has not begun cannot begin now, in words, or null. One already begun is never refused here: from there
+     * one only goes forward, or back with the boot environment.
+     */
+    static String nothingToInstall(JSONObject st, String asked, java.util.function.BooleanSupplier installable,
+                                   java.util.function.Supplier<String> userland) {
+        if (JUMP_HALF_WAY.contains(st.optString("phase", "")) || installable.getAsBoolean()) return null;
+        String now = userland.get(), target = release(asked).isEmpty() ? release(st.optString("target")) : release(asked);
+        java.util.List<FreebsdSupport.Release> newer = target.isEmpty() ? FreebsdSupport.targets(release(now)) : java.util.List.of();
+        if (!newer.isEmpty()) target = newer.get(0).series();
+        return behind(now, target) ? notHere(target, now) : null;
     }
 
     private static JSONObject startResumeVersionJump(String target, boolean byItself) {
@@ -433,6 +472,16 @@ public final class VersionJump {
                     job.write(I18n.tr("server.um.runJumpContinuation.14"));
                     job.write(I18n.tr("server.um.runJumpContinuation.15"));
                     job.status = "completed";
+                    return;
+                }
+                // "Nothing to install" is the end only on the new release: otherwise the move is still to begin
+                if ("finished".equals(asks) && behind(after.optString("userland"), st.optString("target"))) {
+                    st.put("phase", "prepared").put("steps", steps);
+                    writeJumpState(st);
+                    job.status = "error";
+                    job.errorMessage = notHere(st.optString("target"), after.optString("userland"));
+                    job.write("");
+                    job.write(job.errorMessage);
                     return;
                 }
                 if ("finished".equals(asks)) {

@@ -132,6 +132,24 @@ public class JumpStateCompatTest {
         check("  and nobody asks the system for a jump that is finished, or only prepared", VersionJump.outside(state.apply("finished", 0), nothing, () -> { throw new IllegalStateException(); }).isEmpty()
                 && VersionJump.outside(state.apply("prepared", 0), nothing, () -> { throw new IllegalStateException(); }).isEmpty());
 
+        // "Continue" without the release downloaded: refused with what to do, never "finished" (23/12/2026).
+        java.util.function.Supplier<String> on151 = () -> "15.1-RELEASE-p8";
+        JSONObject none = new JSONObject();
+        String why = VersionJump.nothingToInstall(none, "15.2", () -> false, on151);
+        check("the release not downloaded: said, with the command and where the server is", why != null
+                && why.contains("freebsd-update -r 15.2-RELEASE upgrade") && why.contains("15.1-RELEASE-p8"));
+        check("  also when the page does not say which: the state's, or the newest there is",
+                String.valueOf(VersionJump.nothingToInstall(new JSONObject().put("phase", "prepared").put("target", "15.2"), "", () -> false, on151)).contains("-r 15.2-RELEASE")
+                        && String.valueOf(VersionJump.nothingToInstall(none, "", () -> false, on151)).contains("-r 15."));
+        check("  after a jump that is finished, the next one too", String.valueOf(VersionJump.nothingToInstall(
+                new JSONObject().put("phase", "finished").put("target", "15.2"), "15.3", () -> false, () -> "15.2-RELEASE")).contains("-r 15.3-RELEASE"));
+        check("  not with the release here, nor for a jump already begun, nor on that release",
+                VersionJump.nothingToInstall(none, "15.2", () -> true, () -> { throw new IllegalStateException(); }) == null
+                        && VersionJump.nothingToInstall(state.apply("installing", 0), "15.2", () -> false, () -> { throw new IllegalStateException(); }) == null
+                        && VersionJump.nothingToInstall(none, "15.2", () -> false, () -> "15.2-RELEASE") == null);
+        check("the end is only on the new release", VersionJump.behind("15.1-RELEASE-p8", "15.2") && VersionJump.behind("14.4-RELEASE", "15.1-RELEASE")
+                && !VersionJump.behind("15.2-RELEASE", "15.2") && !VersionJump.behind("15.3-RELEASE", "15.2") && !VersionJump.behind("", "15.2") && !VersionJump.behind("15.1-RELEASE", ""));
+
         // Is there an upgrade to that release to finish? Only one freebsd-update began.
         java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("jump-begun"), wasDir = OsPatchSteps.workDir;
         OsPatchSteps.workDir = dir;
