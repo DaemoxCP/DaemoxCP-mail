@@ -8151,7 +8151,7 @@
   "console.tz.ask": "Il fuso orario del server (nome IANA, per esempio Europe/Rome, Europe/London, UTC):",
   "console.cannotWriteScript": "Non riesco a scrivere {script}: vedi il registro del pannello.",
   "console.install.cancelledTitle": "Annullato",
-  "console.install.cancelled": "Installazione annullata: nessun nome scritto.",
+  "console.install.cancelled": "Non è stato installato né cambiato niente: prima serve il nome del server di posta. L'opzione 4 lo chiede di nuovo.",
   "console.install.beforeTitle": "Prima di installare",
   "console.install.notStarting": "L'installazione non parte:",
   "console.install.anyway": "Installare comunque?",

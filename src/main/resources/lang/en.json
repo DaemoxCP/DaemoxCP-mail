@@ -8151,7 +8151,7 @@
   "console.tz.ask": "The server's time zone (IANA name, e.g. Europe/Rome, Europe/London, UTC):",
   "console.cannotWriteScript": "Cannot write {script}: see the panel log.",
   "console.install.cancelledTitle": "Cancelled",
-  "console.install.cancelled": "Installation cancelled: no hostname given.",
+  "console.install.cancelled": "Nothing was installed and nothing changed: the mail server needs its name first. Option 4 asks it again.",
   "console.install.beforeTitle": "Before installing",
   "console.install.notStarting": "The installation does not start:",
   "console.install.anyway": "Install anyway?",

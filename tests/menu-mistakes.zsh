@@ -135,7 +135,8 @@ else
   v "echo '${CF} ${MAIL}' >> /etc/hosts"
   wipe; typed "${MAIL}"; keys Enter Enter; sees "DNS only" "the mail's name behind Cloudflare's proxy: said, with what to click" 60
   keys Tab Enter; sees "The mail server's name" "  Back: the question again"
-  keys Escape; sees "Next step: option 4" "given up: the menu again, nothing installed"
+  keys Escape; sees "Nothing was installed and nothing changed" "given up: said"
+  keys Enter; sees "Next step: option 4" "  and the menu again"
 fi
 
 echo "== Check the installation"
