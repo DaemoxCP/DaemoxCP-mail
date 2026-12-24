@@ -914,7 +914,10 @@ settings:
   then goes on by itself with the changes you confirmed and nothing else, once, and says how it ended. An update of
   FreeBSD that somebody left halfway is finished first: until it is, `freebsd-update` refuses every new patch. The
   big moves are not resumed, because each has its own copy and its own way back: Dovecot to 2.4, MySQL 8.0 to 8.4,
-  and the change of package branch.
+  and the change of package branch. The Java the panel runs on is the last step of *Update everything*: the panel
+  stops for about a minute, the mail does not. If the new Java does not work, or the panel does not answer on it, the
+  one from before comes back by itself and the panel starts again on it: the *Updates* page then says what happened
+  and why.
 - **A new FreeBSD release** (15.2 after 15.1): the panel reads which releases there are, and until when each is
   supported, on [FreeBSD's own page](https://www.freebsd.org/security/), once a day and with *Check for updates*. The
   *Updates* page then offers the move, within the same major version, and guides you through it: the download of the new

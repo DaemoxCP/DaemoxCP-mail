@@ -176,6 +176,7 @@ public final class InterruptedJobRecovery {
         } catch (RuntimeException e) {
             LOGGER.log(java.util.logging.Level.WARNING, "[InterruptedJobRecovery] job " + rec.optString("id") + ": what was left is not resumed", e);
         }
+        if (rec.optBoolean("expectsRestart")) JavaUpdate.closeCut();
         PackageQueue.deleteRunning();
     }
 

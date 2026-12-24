@@ -932,6 +932,9 @@ telefono) con queste impostazioni:
   com'è finita. Un aggiornamento di FreeBSD lasciato a metà da qualcuno viene finito per primo: finché resta così,
   `freebsd-update` rifiuta ogni patch nuova. I passaggi grossi non vengono ripresi, perché ognuno ha la sua copia e la
   sua strada per tornare indietro: Dovecot alla 2.4, MySQL da 8.0 a 8.4 e il cambio di ramo dei pacchetti.
+  La Java su cui gira il pannello è l'ultimo passo di *Aggiorna tutto*: il pannello si ferma per circa un minuto, la
+  posta no. Se la Java nuova non funziona, o se il pannello non ci risponde, quella di prima torna da sola al suo posto
+  e il pannello riparte su quella: la pagina *Aggiornamenti* dice poi che cosa è successo e perché.
 - **Una nuova versione di FreeBSD** (la 15.2 dopo la 15.1): il pannello legge quali versioni ci sono, e fino a quando
   ognuna è supportata, sulla [pagina di FreeBSD](https://www.freebsd.org/security/), una volta al giorno e con *Cerca
   aggiornamenti*. La pagina *Aggiornamenti* propone poi il passaggio, dentro la stessa versione maggiore, e ti

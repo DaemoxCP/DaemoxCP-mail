@@ -304,15 +304,55 @@
             uc.turn = r && r.success ? r : null;
             const now = !!(uc.turn && uc.turn.running), nowJava = !!(uc.turn && uc.turn.java);
             await own(ucRunningShow);
+            ucJavaOutcome();
             // The panel's Java being updated (finding 210): the "Update everything" row says so, and the page
             // waits for the panel to come back before reloading, even if it was reloaded halfway.
             if (wasJava !== nowJava) ucRender();
             if (nowJava) ucAwaitPanel();
+            // It ended without stopping the panel (nothing to download, no copy): there is no return to wait for.
+            else if (wasJava && uc.turn) uc.awaitingPanel = false;
             ucWaitForTurn();
             if (was && !now) own(() => ucLoad(true));
             // The page's own question, not the administrator's (panelLater, head.html): a page left open on the
             // updates no longer keeps the session alive for its twelve hours.
             ucTurnTimer = panelLater(ucTurn, now ? 3000 : 15000);
+        }
+
+        // Why the update of the panel's Java did not go as asked, in words.
+        function ucJavaWhy(reason) {
+            return { copy: t('uc.javaWhy.copy'), download: t('uc.javaWhy.download'), install: t('uc.javaWhy.install'), broken: t('uc.javaWhy.broken'),
+                panel: t('uc.javaWhy.panel'), not_started: t('uc.javaWhy.notStarted'), no_java: t('uc.javaWhy.noJava'),
+                interrupted: t('uc.javaWhy.interrupted') }[reason] || '';
+        }
+
+        // How the last update of the panel's Java went, at the top of the page: whoever started it was signed out by the
+        // panel's restart, and reads it here afterwards. Its report below when it did not go as asked. As in DaemoxCP Web.
+        function ucJavaOutcome() {
+            const box = document.getElementById('ucJava');
+            if (!box || !uc.turn) return;
+            const j = uc.turn.javaOutcome || null;
+            const key = j ? j.state + ' ' + j.updatedUtc : '';
+            if ((box.dataset.shown || '') === key) return;
+            box.dataset.shown = key;
+            box.replaceChildren();
+            box.hidden = !key;
+            if (!key) return;
+            const v = { from: j.from || '?', to: j.to || '?' };
+            const words = { done: t('uc.javaDone', v), unchanged: t('uc.javaUnchanged', v), back: t('uc.javaBack', v), failed: t('uc.javaFailed', v),
+                interrupted: t('uc.javaInterrupted', v) }[j.state] || '';
+            const alert = ucEl('div', 'alert mb-3 ' + ({ done: 'alert-success', failed: 'alert-danger' }[j.state] || 'alert-warning'));
+            alert.setAttribute('role', j.state === 'failed' ? 'alert' : 'status');
+            const title = ucEl('div', 'fw-semibold');
+            panelIconText(title, j.state === 'done' ? 'fa-circle-check' : 'fa-triangle-exclamation', words);
+            alert.append(title);
+            const why = ucJavaWhy(j.reason);
+            if (why) alert.append(ucEl('div', 'small mt-1', why));
+            if (j.log) {
+                const details = ucEl('details', 'mt-2');
+                details.append(ucEl('summary', 'small', t('diag.all.showLog')), ucEl('pre', 'upd-log mt-2 mb-0', j.log));
+                alert.append(details);
+            }
+            box.append(alert);
         }
 
         async function ucRunningShow() {
@@ -549,6 +589,7 @@
             uc.awaitingPanel = true;
             let wasDown = false, rounds = 0;
             const tick = async () => {
+                if (!uc.awaitingPanel) return;
                 rounds++;
                 let up = false;
                 try { up = (await fetch('/api/panel_info', { cache: 'no-store' })).status > 0; } catch (e) { up = false; }
