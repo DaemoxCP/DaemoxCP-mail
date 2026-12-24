@@ -8,6 +8,7 @@ import java.sql.ResultSet;
 import org.daemoxcp.mail.gui.Welcome;
 import org.daemoxcp.mail.scripts.*;
 import org.daemoxcp.mail.system.InstallLocks;
+import org.daemoxcp.mail.util.WholeFile;
 
 /**
  * The mail server's installation from the menu and from a full reinstallation (ReinstallJob): the scripts written
@@ -37,20 +38,13 @@ public final class ServerInstallation {
     }
 
     /**
-     * The text for the menu if the last full reinstallation did not finish: interrupted (the notice from
-     * PackageRecovery knows it) or failed after it began changing the system (ReinstallJob). ""
-     * if there is nothing to say.
+     * The text for the menu if an installation of the mail server stopped halfway: interrupted, or failed after it began
+     * changing the system (InstallQuestion.attention). "" if there is nothing to say.
      */
     static String reinstallAttention() {
-        boolean interrupted = org.daemoxcp.mail.system.PackageRecovery.notice().optBoolean("reinstall");
-        String failedLog = org.daemoxcp.mail.system.ReinstallJob.lastFailedAfterChanges();
-        if (!interrupted && failedLog.isEmpty()) return "";
-        String wayBack = org.daemoxcp.mail.system.ReinstallReturn.latest();
         org.daemoxcp.mail.i18n.I18n.setCurrent(Main.consoleLanguage);
         try {
-            return org.daemoxcp.mail.i18n.I18n.tr("server.wayBack.menuAttention", java.util.Map.of(
-                    "log", failedLog.isEmpty() ? "-" : failedLog,
-                    "wayBack", wayBack.isEmpty() ? org.daemoxcp.mail.i18n.I18n.tr("server.wayBack.none") : wayBack));
+            return org.daemoxcp.mail.system.InstallQuestion.attention();
         } finally {
             org.daemoxcp.mail.i18n.I18n.clearCurrent();
         }
@@ -123,37 +117,43 @@ public final class ServerInstallation {
      * Install/Reinstall the complete mail server
      */
     static void installMailServer(Screen screen, MultiWindowTextGUI gui) {
-        // Always ask for hostname (pre-fill with saved value if exists)
-        String savedHostname = Main.dbManager.getMailHostname();
-        String defaultValue = (savedHostname != null && !savedHostname.trim().isEmpty())
-                ? savedHostname : "mail.example.com";
+        // One at work already (its terminal was closed, or it is another one's) is followed: nothing to ask.
+        if (org.daemoxcp.mail.system.ReinstallJob.isRunning()) {
+            onTheTerminal(screen, "");
+            return;
+        }
 
-        String mailHostname = Main.showTextInputDialogWithDefault(gui, org.daemoxcp.mail.i18n.I18n.tr("console.install.hostTitle"),
-                org.daemoxcp.mail.i18n.I18n.tr("console.install.hostAsk"), defaultValue);
+        // What would stop it halfway is looked at before anything is asked (23/12/2026).
+        if (!ConsoleCommands.mayInstall(gui)) return;
 
-        if (mailHostname == null || mailHostname.trim().isEmpty()) {
-            Welcome cancelled = new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.install.cancelledTitle"), org.daemoxcp.mail.i18n.I18n.tr("console.install.cancelled"));
-            cancelled.show(gui);
+        // The mail server's name, asked and looked up in the DNS like the panel's and the webmail's.
+        String mailHostname = org.daemoxcp.mail.gui.MailName.ask(gui, Main.dbManager.getMailHostname(), savedPanelHost(),
+                Main.dbManager.getRoundcubeDomain());
+        if (mailHostname == null) {
+            new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.install.cancelledTitle"), org.daemoxcp.mail.i18n.I18n.tr("console.install.cancelled")).show(gui);
             return;
         }
 
         // The three names before starting (finding 244): the webmail no longer the example one, mail and web on
         // different names (mail stays outside Cloudflare's proxy). The warnings let you choose.
         org.daemoxcp.mail.system.InstallNames.Result names = org.daemoxcp.mail.system.InstallNames.check(
-                mailHostname.trim(), Main.dbManager.getRoundcubeDomain(), savedPanelHost());
+                mailHostname, Main.dbManager.getRoundcubeDomain(), savedPanelHost());
         if (!names.problems().isEmpty()) {
-            new com.googlecode.lanterna.gui2.dialogs.MessageDialogBuilder().setTitle(org.daemoxcp.mail.i18n.I18n.tr("console.install.beforeTitle"))
-                    .setText(org.daemoxcp.mail.i18n.I18n.tr("console.install.notStarting") + "\n\n- " + String.join("\n- ", names.problems()))
-                    .addButton(MessageDialogButton.OK).build().showDialog(gui);
+            new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.install.beforeTitle"),
+                    org.daemoxcp.mail.i18n.I18n.tr("console.install.notStarting") + "\n\n- " + String.join("\n- ", names.problems())).show(gui);
             return;
         }
         if (!names.warnings().isEmpty()) {
-            MessageDialogButton go = new com.googlecode.lanterna.gui2.dialogs.MessageDialogBuilder().setTitle(org.daemoxcp.mail.i18n.I18n.tr("console.install.beforeTitle"))
-                    .setText("- " + String.join("\n- ", names.warnings()) + "\n\n" + org.daemoxcp.mail.i18n.I18n.tr("console.install.anyway"))
-                    .addButton(MessageDialogButton.Cancel).addButton(MessageDialogButton.OK).build().showDialog(gui);
+            MessageDialogButton go = new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.install.beforeTitle"),
+                    "- " + String.join("\n- ", names.warnings()) + "\n\n" + org.daemoxcp.mail.i18n.I18n.tr("console.install.anyway"),
+                    MessageDialogButton.Cancel, MessageDialogButton.OK).show(gui);
             if (go != MessageDialogButton.OK) return;
         }
+        onTheTerminal(screen, mailHostname);
+    }
 
+    /** The menu put aside, the installation started (or the one at work found) and followed to its end, then the menu again. */
+    private static void onTheTerminal(Screen screen, String mailHostname) {
         try {
             screen.stopScreen();
         } catch (IOException e) {
@@ -162,7 +162,7 @@ public final class ServerInstallation {
 
         // Detached from the menu (ReinstallJob): the menu launches it and follows it. If this terminal
         // closes, the reinstallation goes on by itself to the end.
-        org.daemoxcp.mail.system.ReinstallJob.runFromMenu(mailHostname.trim(), System.out);
+        org.daemoxcp.mail.system.ReinstallJob.runFromMenu(mailHostname, System.out);
 
         // A single wait, at the end: after re-locking the packages, not before. With the wait
         // inside executeScript, whoever closed the terminal in front of "Press ENTER" killed the
@@ -236,6 +236,8 @@ public final class ServerInstallation {
                 boolean allBack = !org.daemoxcp.mail.system.PackageQueue.statePresent();
                 System.out.println((allBack ? Main.ANSI_GREEN : Main.ANSI_RED) + "[LOCKS] " + back + Main.ANSI_RESET);
             }
+            // The notice of an installation stopped halfway is about a server that is not here any more.
+            if (success && org.daemoxcp.mail.system.PackageRecovery.notice().optBoolean("reinstall")) org.daemoxcp.mail.system.PackageRecovery.dismiss();
             // After re-locking: the boot environment stays if the script began changing
             // the system, and is removed if it stopped before.
             org.daemoxcp.mail.i18n.I18n.setCurrent(Main.consoleLanguage);
@@ -354,7 +356,7 @@ public final class ServerInstallation {
                             String panelKeyPath = panelSslDir + "/privkey.pem";
                             String panelChainPath = panelSslDir + "/chain.pem";
 
-                            java.nio.file.Files.writeString(java.nio.file.Paths.get(panelCertPath), panelCert);
+                            WholeFile.write(java.nio.file.Paths.get(panelCertPath), panelCert);
                             // The key goes to a temporary file, which Java creates 600 whatever the umask, renamed over
                             // the target. Written in place and then chmod-ed, a new key was 644 (readable by every
                             // user) until the chmod, and stayed so if the chmod failed, since its exit was not read
@@ -373,7 +375,7 @@ public final class ServerInstallation {
                             roundcubeSslKey = panelKeyPath;
 
                             if (panelChain != null && !panelChain.isEmpty()) {
-                                java.nio.file.Files.writeString(java.nio.file.Paths.get(panelChainPath), panelChain);
+                                WholeFile.write(java.nio.file.Paths.get(panelChainPath), panelChain);
                                 roundcubeSslChain = panelChainPath;
                             }
 

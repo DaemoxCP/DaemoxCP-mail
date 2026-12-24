@@ -178,7 +178,7 @@ const ended = page => page.waitForFunction(() => window.confirmEnded !== 'waitin
     console.log('== The code of the server\'s console: Enter four times on a refused code, then once more');
     await open(page);
     await page.evaluate(() => document.querySelector('#panelConfirmModal [data-confirm="console"]').click());
-    await page.fill('#panelConfirmConsoleCode', '1234 5678');
+    await page.fill('#panelConfirmConsoleCode', '1234 5678 9012');
     await page.focus('#panelConfirmConsoleCode');
     before = sent.length;
     await page.keyboard.press('Enter');

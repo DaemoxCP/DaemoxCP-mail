@@ -4,6 +4,7 @@ import org.daemoxcp.mail.Main;
 import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -610,7 +611,7 @@ public final class SendingLimits {
                 if (!reload.success()) problem = "postfix reload failed (exit " + reload.exitCode() + "): " + reload.outputTrim();
             }
             if (problem != null) {
-                Files.write(mainCf, before);
+                WholeFile.write(mainCf, before);
                 PosixFileAttributeView view = Files.getFileAttributeView(mainCf, PosixFileAttributeView.class);
                 view.setOwner(attrs.owner());
                 view.setGroup(attrs.group());

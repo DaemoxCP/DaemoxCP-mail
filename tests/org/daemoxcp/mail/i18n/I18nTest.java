@@ -67,6 +67,10 @@ public class I18nTest {
         onlyEn.removeAll(it.keySet());
         check("Italian and English are complete: the same keys" + (onlyIt.isEmpty() ? "" : "; only in Italian: " + onlyIt)
                 + (onlyEn.isEmpty() ? "" : "; only in English: " + onlyEn), onlyIt.isEmpty() && onlyEn.isEmpty());
+        // Renaming the code's names had also changed the words of the sentences (24/12/2026)
+        Pattern renamed = Pattern.compile("(?<![\\w{./'-])(?:signature|n\u00e8)(?![\\w}-])|(?<![\\w{./-])l[a']? ?fingerprint(?![\\w}-])", Pattern.CASE_INSENSITIVE);
+        List<String> badWords = it.entrySet().stream().filter(e -> renamed.matcher(e.getValue()).find()).map(Map.Entry::getKey).sorted().toList();
+        check("no English word left in the Italian sentences by a renaming, no wrong accent" + (badWords.isEmpty() ? "" : ": " + badWords), badWords.isEmpty());
         List<String> plurals = new ArrayList<>();
         for (String k : it.keySet()) {
             if (k.endsWith(".one") && !it.containsKey(k.substring(0, k.length() - 4) + ".other")) plurals.add(k);

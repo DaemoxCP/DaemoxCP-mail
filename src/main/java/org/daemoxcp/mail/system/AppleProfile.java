@@ -377,7 +377,7 @@ public class AppleProfile {
         } catch (Exception e) {
             return null;
         } finally {
-            if (p != null && p.isAlive()) p.destroyForcibly();
+            if (p != null && p.isAlive()) org.daemoxcp.mail.util.ProcessStop.force(p);
         }
     }
 }

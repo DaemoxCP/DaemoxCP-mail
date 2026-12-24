@@ -2,6 +2,7 @@ package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.SafeNames;
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -367,7 +368,7 @@ public final class DovecotHome {
     }
 
     private static String putBack(String before, String why) throws IOException {
-        Files.writeString(authSql, before, StandardCharsets.UTF_8);
+        WholeFile.write(authSql, before);
         if (Shell.run(Duration.ofSeconds(15), "service", "dovecot", "status").success())
             Shell.run(Duration.ofSeconds(60), "service", "dovecot", "reload");
         asVmail("undo");

@@ -62,6 +62,7 @@ final class RootGate {
             // The server's IPv4 and IPv6 addresses and their guide (ServerAddresses): ifconfig, route, rc.conf,
             // root only.
             Map.entry("/api/server-addresses", GET_POST),
+            Map.entry("/api/panel-door", GET_POST),
             // Root's SSH keys (Settings).
             Map.entry("/api/ssh-keys", GET_POST),
             // "Show password": the copy from the vault is read only by the root part (0.8, point 3).

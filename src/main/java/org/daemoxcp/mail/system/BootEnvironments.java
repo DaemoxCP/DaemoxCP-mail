@@ -143,7 +143,8 @@ public final class BootEnvironments {
                     // The way back from a full reinstallation from the menu: the previous server,
                     // configurations, mailboxes and databases included.
                     origin = I18n.tr("server.um.bootEnvironments.reinstallOrigin");
-                    explain = I18n.tr("server.um.bootEnvironments.reinstallExplain");
+                    boolean halfway = PackageWayBack.reinstallCopies().stream().anyMatch(k -> k.halfway() && k.name().equals(name));
+                    explain = I18n.tr(halfway ? "server.um.bootEnvironments.reinstallHalfway" : "server.um.bootEnvironments.reinstallExplain");
                     // Its "used" is 0 right after creation: the space it holds is in the snapshot it was
                     // born from (finding 170). This is said, or it looks free.
                     long pinned = PackageWayBack.pinnedBytes(name);

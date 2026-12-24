@@ -191,7 +191,9 @@ public class ThirdPartyNoticesTest {
             // class that happens to be called so (MySQL Connector/J's LicenseConfiguration.class)
             Pattern licenceName = Pattern.compile("(?i)(^|/)([A-Za-z0-9_.]+-)?(licen[sc]e|notice|copying)([._-][A-Za-z0-9._-]*)?$");
             List<String> stray = names.stream().filter(n -> !n.endsWith("/") && !n.endsWith(".class") && licenceName.matcher(n).find())
-                    .filter(n -> !n.startsWith("META-INF/licenses/") && !n.equals("META-INF/LICENSE") && !n.equals("fa/LICENSE.txt")).toList();
+                    .filter(n -> !n.startsWith("META-INF/licenses/") && !n.equals("META-INF/LICENSE") && !n.equals("fa/LICENSE.txt")
+                            // the panel's own page scripts (check-notice.js, the installation's notice on Home)
+                            && !(n.startsWith("pages/") && Files.exists(Path.of("src/main/resources", n)))).toList();
             check("no library's LICENSE, NOTICE or COPYING anywhere else in the jar" + (stray.isEmpty() ? "" : ": " + stray), stray.isEmpty());
 
             System.out.println("\n== 5. The pages' files ==");

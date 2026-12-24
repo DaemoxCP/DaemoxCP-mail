@@ -167,6 +167,7 @@ public final class PanelSeparation {
             if (user != null) return user;
             String jar = jarPath(), java = javaPath();
             if (jar == null || java == null) return "the panel's jar or java cannot be found";
+            openJar(Path.of(jar));
             if (!asUser("/bin/test", "-r", jar)) return "the user " + USER + " cannot read " + jar;
             if (!asUser("/bin/test", "-x", workDir())) return "the user " + USER + " cannot enter " + workDir();
             if (!asUser("/bin/test", "-x", java)) return "the user " + USER + " cannot run " + java;
@@ -177,6 +178,26 @@ public final class PanelSeparation {
             return null;
         } catch (Exception e) {
             return "preparing the separation failed: " + e.getMessage();
+        }
+    }
+
+    /**
+     * The panel's jar readable by every user. Copied to the server under a closed umask it is 0600, and until 23/12/2026
+     * that alone left the whole panel running as root: the other parts could not read it. It holds no secret.
+     */
+    static void openJar(Path jar) {
+        try {
+            if (!Files.isRegularFile(jar, LinkOption.NOFOLLOW_LINKS)) return;
+            Set<PosixFilePermission> now = Files.getPosixFilePermissions(jar, LinkOption.NOFOLLOW_LINKS);
+            Set<PosixFilePermission> open = EnumSet.of(PosixFilePermission.GROUP_READ, PosixFilePermission.OTHERS_READ);
+            if (now.containsAll(open)) return;
+            open.addAll(now);
+            Files.setPosixFilePermissions(jar, open);
+            LOGGER.info("[PanelSeparation] DONE: " + jar + " was " + PosixFilePermissions.toString(now) + ", now "
+                    + PosixFilePermissions.toString(open) + ": the panel's other parts, which are not root, read it too");
+        } catch (IOException | RuntimeException e) {
+            // Not readable all the same: the check that follows says it, with the reason.
+            LOGGER.log(java.util.logging.Level.FINE, "The jar's permissions were not changed", e);
         }
     }
 

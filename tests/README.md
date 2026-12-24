@@ -557,11 +557,6 @@ place of the folder or the policy left as they are); the Cloudflare account chec
 domain's own that sees the zone; the only one of the panel that sees it, assigned; none in the panel, none that sees
 it, several, no answer: refused with what to do). Falsified with planted copies of the old behaviour: 13 FAILED.
 
-`menu-guided-install.exp` drives the real terminal menu on the VM from the Mac (expect through `ssh -tt`) on a copy of
-the panel folder: option 1 refuses a made-up time zone in a dialog; option 2 refuses a certificate given as a path
-that does not cover the panel name, and shows the right one in the confirmation (its key, the self-signed warning);
-Cancel saves nothing. The header says how to prepare the copy and how to read the log.
-
 `real-ip-browser-test.js` (Playwright, VM): whose address the panel believes and which names it answers to (r18),
 reaching the panel directly from this computer's address in the VM's private network, the case that used to be trusted
 like Cloudflare: another name with Cloudflare's headers gets 421, the panel's own name answers, and a sign-in with a
@@ -2134,6 +2129,14 @@ With `-Droundcube.dir=<roundcubemail-1.6.x-complete unpacked>` and `php` it also
 real code (webmail-roundcube-test.php): the httpapi driver with its Guzzle and the daemoxcp_mail_sso
 plugin's login hook, against the panel.
 
+**ProcessStopTest** (anywhere) — a program the panel started is stopped also after the clock was stepped. On FreeBSD a
+process's start time moves with each step of the clock (ntpd's, or a virtual machine's that slept), and Java, which looks
+at it before it signals, from then on stops nothing and says nothing: a command past its limit stayed there for good
+(measured on 23/12/2026; two seconds are enough). The clock is not touched: Java's note of the start is moved in a second
+Java that may write there, and first it is checked that Java alone then stops nothing. Also with what it started: the
+process first, because a shell whose command is stopped goes on with the next one. In the sources nobody stops a program
+in another way.
+
 **CommandTimeLimitTest** — The commands a page runs have a time limit, and a DNS that does not answer is not read as
 an answer. Until 15/12/2026 about twenty places waited for dig, openssl or fail2ban-client without a limit, and read
 dig's own lines when no server answered (";; no servers could be reached", exit 9) as the record's value: the DNS page
@@ -3030,3 +3033,61 @@ those it has given permission, and DaemoxCP has none, from any owner. It now rea
 registered trademark of The FreeBSD Foundation", with DaemoxCP not affiliated with, sponsored or endorsed by it.
 **ProjectLinksTest** now fails when any text the project ships (the READMEs, TRADEMARKS.md, THIRD-PARTY-NOTICES.md,
 the panel's resources) claims a permission or a licence from a trademark owner.
+
+### An installation that forgives mistakes (23/12/2026)
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.GuidedSetupTest       # openssl, a database/ folder of its own
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.MenuTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InstallCheckTest   # as root on FreeBSD the real reading too
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.OutsideCheckTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.ZoneDnsTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.webserver.PanelDoorTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.WelcomeTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.ConsoleFormsTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.PemTlsTest        # openssl
+    NODE_PATH=$(npm root -g) node tests/panel-door-browser-test.js <folder of the pages> [<folder for screenshots>]
+    zsh tests/menu-mistakes.zsh mail <ssh key> <host> <panel folder> <jar's name> <server's address>
+
+**GuidedSetupTest** — menu options 2 and 3 one question at a time, and option 4's question about the mail's name, on a terminal of 80 x 24 that is not there, key by
+key, in both languages: every window whole on the screen, every mistake of a first installation refused with its own
+words, then what is saved read back from the database. **MenuTest** — the menu in that same terminal: the next step at the
+top, every entry, the way out. **InstallCheckTest** — "Check the installation" and `--check`: a good installation says
+everything is in order, and each mistake is found by itself with what to do; what stops an installation before it starts.
+**OutsideCheckTest** — what a stranger gets from the panel's name, each answer told apart. **ZoneDnsTest** — the name asked
+of its own zone's name servers, with a DNS made by the test: who has just added a record and presses "Try again" hears the
+new answer, not the one the server's resolver remembers. **PanelDoorTest** — when "Who can open this panel"
+proposes the rule for the panel's name only. **WelcomeTest**, **ConsoleFormsTest**, **PemTlsTest** — the console's message
+window, the fields read as they were typed, the certificates read as the TLS server reads them. **MenuLogTest** — while
+the menu is open the log's lines go to `menu.log`, only the warnings also to the terminal; with the panel started in the
+terminal they are on it again; a link in the file's place is never followed and no line is lost. **PanelFolderTest** — the
+program opened from another folder, or by a user who is not root, says so with the line to write and leaves nothing there.
+
+**panel-door-browser-test.js** — in Chromium, with the server simulated: "Who can open this panel" on the Settings page
+step by step (this computer's address, the rule to copy, the look from outside with each answer) and "Check the
+installation", on a wide screen and on a phone 320 px wide.
+
+**menu-mistakes.zsh** — the real menu in a real terminal on a server just installed (tmux, 80 x 24), with every mistake
+made on purpose: an address with https://, a name not in the DNS, a name without the proxy that is put right while the
+window waits, the key in the certificate's place and the other way round, a file that is not there, a certificate for
+another name, one that has ended, another certificate's key; the panel's name given to the webmail and to the mail. Nothing is saved before the last answer; then "Check the
+installation" changes nothing on the server. It writes the panel's configuration: a test server only.
+
+**ReinstallHalfwayTest** — an installation of the mail server stopped halfway: when the panel knows it (no outcome, outcome
+1, a later attempt that did not start, a system one has gone back from, a server put right by hand) and which copy of the
+server is the one to go back to: attempts that fail never take the place of the one with the mail. Needs no root:
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.ReinstallHalfwayTest
+
+**InstallQuestionTest** — what the terminal menu asks before option 4, in both languages, on a mail folder of its own: on
+a new server what it installs; on one with a mail server the domains whose mail would be deleted, four by name and the
+others counted (not a hidden folder, a link, a file or a domain without mailboxes), and whether the copy made first
+holds everything: if it cannot, it says that what is deleted is lost. MenuTest shows each of these questions whole, with
+its buttons, on a terminal of 80 x 24.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InstallQuestionTest
+
+**WholeFileTest** — how the panel writes a service's configuration file: whole, in one move, with the owner, the group and
+the permissions it had; a link stays a link. As root on FreeBSD also with another owner, and with a disk that is really
+full (a memory disk of 4 MB): said, and the file of before is whole.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.util.WholeFileTest

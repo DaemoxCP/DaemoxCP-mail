@@ -67,7 +67,7 @@ public class FixedTextsTest {
             "postfix check:", "Rspamd", "rspamadm configtest:", "Java", "Jar", "daemoxcp_mail_enable", "Userland", "PID",
             "task_timeout", "compatibility_level:", "mail", "TTL:", "Hetzner:", "OVH:", "DigitalOcean:", "Vultr:", "Contabo:",
             // seen since the pages' files are read whole (CLASS-SPLIT.md stage 3): names, and code that looks like text
-            "FreeBSD", "Kernel", "freebsd-update", "MTA-STS", "Fail2ban", "smtpd_delay_reject", "Log:", "OpenSSL", "LTS",
+            "FreeBSD", "Kernel", "freebsd-update", "Fail2ban", "smtpd_delay_reject", "Log:", "OpenSSL", "LTS",
             "0 && deltaMs", "limit ? '");
 
     static List<String> textNodes(String file, String src) {
@@ -105,6 +105,8 @@ public class FixedTextsTest {
             "SSL_accept error|TLS library problem|lost connection after (STARTTLS|EHLO)|http request",
             "postfix/anvil|max connection", "connect from|disconnect from", "noopener noreferrer",
             "ip.geoip.country ne \"", "ip.geoip.country eq \"", "https://www.openstreetmap.org/?mlat= &mlon= #map=8/ /",
+            // the Cloudflare rule "Who can open this panel" makes, its look from outside, and classes
+            "not ip.src in {", "(http.host in {\"", "curl -sk -m 8 -o /dev/null https://", "install-check-body flex-grow-1 text-break",
             "4px solid #ffc107", "java -jar daemoxcp-mail.jar --access-code",
             // the update program's commands, shown by the Updates page under how an update ended
             "daemoxcp-mail-update rollback", "daemoxcp-mail-update rollback --full", "daemoxcp-mail-update status");

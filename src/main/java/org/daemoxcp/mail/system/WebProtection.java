@@ -4,6 +4,7 @@ import org.daemoxcp.mail.security.Fail2banClient;
 import org.json.JSONObject;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -269,19 +270,19 @@ public class WebProtection {
             }
 
             Files.createDirectories(Path.of(folder));
-            Files.writeString(f, configuration(cert, key));
+            WholeFile.write(f, configuration(cert, key));
 
             // 3. The validation decides.
             RunResult test = run("nginx", "-t");
             if (test.code != 0) {
-                if (before != null) Files.writeString(f, before); else Files.deleteIfExists(f);
+                if (before != null) WholeFile.write(f, before); else Files.deleteIfExists(f);
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.pubweb.nginxRejectedRemoved", java.util.Map.of("out", String.valueOf(test.output.trim()))));
             }
 
             RunResult reloadOutcome = run("service", "nginx", "reload");
             if (reloadOutcome.code != 0) {
-                if (before != null) Files.writeString(f, before); else Files.deleteIfExists(f);
+                if (before != null) WholeFile.write(f, before); else Files.deleteIfExists(f);
                 run("service", "nginx", "reload");
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.pubweb.reloadFailedRemoved", java.util.Map.of("out", String.valueOf(reloadOutcome.output.trim()))));
@@ -407,18 +408,18 @@ public class WebProtection {
             Files.writeString(Path.of(MAIN_COPY), before);
             r.put("copy", MAIN_COPY);
 
-            Files.writeString(Path.of(main), after);
+            WholeFile.write(Path.of(main), after);
 
             RunResult test = run("nginx", "-t");
             if (test.code != 0) {
-                Files.writeString(Path.of(main), before);
+                WholeFile.write(Path.of(main), before);
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.pubweb.nginxRejectedRestored", java.util.Map.of("out", String.valueOf(test.output.trim()))));
             }
 
             RunResult reloadOutcome = run("service", "nginx", "reload");
             if (reloadOutcome.code != 0) {
-                Files.writeString(Path.of(main), before);
+                WholeFile.write(Path.of(main), before);
                 run("service", "nginx", "reload");
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.pubweb.reloadFailedRestored", java.util.Map.of("out", String.valueOf(reloadOutcome.output.trim()))));
@@ -519,8 +520,8 @@ public class WebProtection {
 
             Files.createDirectories(Path.of(FILTER).getParent());
             Files.createDirectories(Path.of(JAIL).getParent());
-            Files.writeString(Path.of(FILTER), filter());
-            Files.writeString(Path.of(JAIL), jail());
+            WholeFile.write(Path.of(FILTER), filter());
+            WholeFile.write(Path.of(JAIL), jail());
 
             RunResult rel = client("reload");
             if (rel.code != 0) {

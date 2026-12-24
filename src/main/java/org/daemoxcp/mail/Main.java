@@ -5,7 +5,6 @@ import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.gui2.*;
 import com.googlecode.lanterna.screen.Screen;
 import com.googlecode.lanterna.terminal.DefaultTerminalFactory;
-import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
 
 import org.daemoxcp.mail.content.PanelContent;
 import org.daemoxcp.mail.database.MailDatabase;
@@ -205,6 +204,7 @@ public class Main {
         }));
 
         window.setComponent(panel);
+        window.setCloseWindowWithEscape(true);
         gui.addWindowAndWait(window);
 
         return result[0];
@@ -378,6 +378,10 @@ public class Main {
                 return;
             }
         }
+        // Opened from the wrong folder, or the menu without being root: said now, before a file is written (PanelFolder).
+        int openedWrong = ConsoleCommands.openedWrong(args);
+        if (openedWrong != 0) { System.exit(openedWrong); return; }
+
         String directoryPath = "./database/";
         try {
             createDirectoryIfNotExists(directoryPath);
@@ -477,6 +481,7 @@ public class Main {
         //   java -jar daemoxcp-mail.jar --access-code [name]            a one-time access code
         //   java -jar daemoxcp-mail.jar --ip-family both|ipv4|ipv6|ipv6out   IPv4, IPv6, both, or IPv6 outbound (root)
         //   java -jar daemoxcp-mail.jar --panel-port everyone|cloudflare   the panel's port open to all, or only from Cloudflare (root)
+        //   java -jar daemoxcp-mail.jar --check                         the whole installation looked at (root)
         //   java -jar daemoxcp-mail.jar --empty-folders junk|trash|both all|<mailbox>...   emergency emptying (root)
         // The first administrator is not created from the web panel: whoever reached the page
         // first would become administrator.
@@ -503,6 +508,8 @@ public class Main {
             if ("--panel-port".equals(args[i])) {
                 System.exit(ConsoleCommands.setPanelPort(i + 1 < args.length ? args[i + 1] : null));
             }
+            // The installation looked at from beginning to end: see ConsoleCommands.check.
+            if (org.daemoxcp.mail.system.InstallCheck.FLAG.equals(args[i])) System.exit(ConsoleCommands.check());
             if ("--addresses".equals(args[i])) {
                 System.exit(ConsoleCommands.addresses(i + 1 < args.length ? args[i + 1] : null));
             }
@@ -525,6 +532,8 @@ public class Main {
                 // after a jar update, a "only if missing" would use the old one (finding 169).
                 createDirectoryIfNotExists("./install_scripts/");
                 new FullMailServerScript().write_file();
+                // The menu shows this process's output: the log lines go to menu.log, beside the installation's own log.
+                org.daemoxcp.mail.util.MenuLog.start(org.daemoxcp.mail.system.ReinstallJob.menuLog());
                 boolean ok = false;
                 try {
                     ok = ServerInstallation.runInstallation(host);
@@ -569,6 +578,9 @@ public class Main {
         } catch (Exception e) {
             // If it cannot write next to the jar it is not a problem: it was only for convenience.
         }
+
+        // The log lines go to menu.log: on the terminal, only the sentences written for who is in front of it (MenuLog).
+        org.daemoxcp.mail.util.MenuLog.start(org.daemoxcp.mail.system.ReinstallJob.menuLog());
 
         // NOW start screen (after SQLite native libs are loaded)
         Screen screen = null;
@@ -620,12 +632,11 @@ public class Main {
                         String zone = showTextInputDialogWithDefault(gui, org.daemoxcp.mail.i18n.I18n.tr("console.tz.title"),
                                 org.daemoxcp.mail.i18n.I18n.tr("console.tz.ask"),
                                 org.daemoxcp.mail.system.SystemTimeZone.current());
+                        // Checked as typed: a name with a space at its edge is refused, never trimmed (rule r4).
                         if (zone == null) break;
-                        zone = zone.trim();
                         String zoneProblem = org.daemoxcp.mail.system.SystemTimeZone.problem(zone);
                         if (zoneProblem != null) {
-                            new com.googlecode.lanterna.gui2.dialogs.MessageDialogBuilder().setTitle(org.daemoxcp.mail.i18n.I18n.tr("console.tz.title")).setText(zoneProblem)
-                                    .addButton(MessageDialogButton.OK).build().showDialog(gui);
+                            new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.tz.title"), zoneProblem).show(gui);
                             break;
                         }
                         try {
@@ -645,13 +656,13 @@ public class Main {
                     case 2:
                         // Edit Panel Configuration
                         ModifyData data = new ModifyData(dbManager);
-                        data.show(gui);
+                        data.open(gui);
                         break;
 
                     case 3:
                         // Edit Roundcube Configuration
                         RoundcubeConfig rcConfig = new RoundcubeConfig(dbManager);
-                        rcConfig.show(gui);
+                        rcConfig.open(gui);
                         break;
 
                     case 4:
@@ -669,13 +680,30 @@ public class Main {
                         ServerInstallation.goBackFromMenu(screen, gui);
                         break;
 
+                    case 7:
+                        // The installation looked at from beginning to end: what is wrong, and what to do about it
+                        try {
+                            screen.stopScreen();
+                            connectIfInstalled();
+                            org.daemoxcp.mail.system.InstallCheck.console(System.out, ConsoleCommands.CHECK_WIDTH);
+                            waitForEnter();
+                            screen.startScreen();
+                        } catch (IOException e) {
+                            throw new RuntimeException(e);
+                        }
+                        break;
+
                     case 100:
                         // Start the DaemoxCP Mail web server
                         try {
                             screen.stopScreen();
+                            // While the panel runs here its lines are what one wants to see.
+                            org.daemoxcp.mail.util.MenuLog.stop();
                             RootPartStart.startWebServer();
                         } catch (Exception ex) {
                             ex.printStackTrace();
+                        } finally {
+                            org.daemoxcp.mail.util.MenuLog.start(org.daemoxcp.mail.system.ReinstallJob.menuLog());
                         }
                         break;
 
@@ -747,6 +775,11 @@ public class Main {
         if (!mailDatabase.connect()) return org.daemoxcp.mail.i18n.I18n.tr("console.mysqlDown");
         mysqlAvailable = true;
         return null;
+    }
+
+    /** For the check of the installation, which also looks at the administrators: before the installation there are none. */
+    static void connectIfInstalled() {
+        if (!mysqlAvailable && dbManager.isServiceInstalled("postfix")) connectFromConfig();
     }
 
     /** The console language: chooseConsoleLanguage picks it, once, at startup. */

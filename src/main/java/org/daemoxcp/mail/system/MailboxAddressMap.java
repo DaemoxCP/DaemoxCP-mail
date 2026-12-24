@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -217,10 +218,10 @@ public final class MailboxAddressMap {
             problem = e.getClass().getSimpleName() + ": " + e.getMessage();
         }
         if (problem != null) {
-            Files.write(mainCf, mainBefore);
+            WholeFile.write(mainCf, mainBefore);
             restoreAttributes(mainCf, mainAttrs);
             if (existed) {
-                Files.write(file, fileBefore);
+                WholeFile.write(file, fileBefore);
                 restoreAttributes(file, fileAttrs);
             } else {
                 Files.deleteIfExists(file);

@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -90,7 +91,7 @@ public final class PostfixInetProtocols {
         Shell.Result r = Shell.run(Duration.ofSeconds(30), POSTCONF, "-e", "inet_protocols=" + d.value());
         String problem = !r.success() ? "postconf -e failed (exit " + r.exitCode() + "): " + r.outputTrim() : verify(d.value(), checkedBefore);
         if (problem != null) {
-            Files.write(mainCf, before);
+            WholeFile.write(mainCf, before);
             PosixFileAttributeView view = Files.getFileAttributeView(mainCf, PosixFileAttributeView.class);
             view.setOwner(attrs.owner());
             view.setGroup(attrs.group());

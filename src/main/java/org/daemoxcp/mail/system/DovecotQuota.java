@@ -2,6 +2,7 @@ package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.scripts.DovecotConfig;
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -281,7 +282,7 @@ public final class DovecotQuota {
             if (!reload.success()) problem = "postfix reload failed (exit " + reload.exitCode() + "): " + reload.outputTrim();
         }
         if (problem != null) {
-            Files.write(mainCf, before);
+            WholeFile.write(mainCf, before);
             restoreAttributes(mainCf, attrs);
             Shell.run(Duration.ofSeconds(60), POSTFIX, "reload");
             LOGGER.warning("[DovecotQuota] ROLLED_BACK (Postfix): " + problem + "; main.cf back as it was");
@@ -384,9 +385,9 @@ public final class DovecotQuota {
     }
 
     private static void putBack(byte[] authBefore, PosixFileAttributes authAttrs, byte[] quotaBefore, boolean restart) throws Exception {
-        Files.write(AUTH_SQL, authBefore);
+        WholeFile.write(AUTH_SQL, authBefore);
         restoreAttributes(AUTH_SQL, authAttrs);
-        if (quotaBefore != null) Files.write(QUOTA, quotaBefore);
+        if (quotaBefore != null) WholeFile.write(QUOTA, quotaBefore);
         else Files.deleteIfExists(QUOTA);
         if (restart) {
             DovecotSockets.restart();

@@ -11,7 +11,7 @@ Report it privately on GitHub: on the [DaemoxCP/DaemoxCP-mail](https://github.co
 
 Please include:
 
-- the version and the build, from the panel's *Dashboard*;
+- the version and the build, from the panel's *Home* page;
 - what an attacker can do, and from where: the internet, a mailbox, the webmail, the panel, a user on the server;
 - the steps to reproduce it. Try them only on a server of your own, never on someone else's.
 

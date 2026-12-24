@@ -1,5 +1,7 @@
 package org.daemoxcp.mail.security;
 
+import org.daemoxcp.mail.util.WholeFile;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -409,7 +411,7 @@ public final class Fail2banAutoSetup {
                 }
                 LOGGER.info("[Fail2banAutoSetup] Rewriting our own older " + FILTER_FILE);
             }
-            Files.writeString(filterPath, wanted, StandardCharsets.UTF_8);
+            WholeFile.write(filterPath, wanted);
             try { Files.setPosixFilePermissions(filterPath, PosixFilePermissions.fromString("rw-r--r--")); } catch (Exception ignored) {}
             LOGGER.info("[Fail2banAutoSetup] Wrote " + FILTER_FILE);
             return true;
@@ -442,10 +444,9 @@ public final class Fail2banAutoSetup {
                     LOGGER.info("[Fail2banAutoSetup] " + parent + " does not exist — Fail2ban not installed? Skipping jail.");
                     return false;
                 }
-                Files.writeString(jailPath, JAIL_BLOCK, StandardCharsets.UTF_8);
+                WholeFile.write(jailPath, JAIL_BLOCK);
             } else {
-                Files.writeString(jailPath, toAppend, StandardCharsets.UTF_8,
-                    StandardOpenOption.APPEND);
+                WholeFile.write(jailPath, existing + toAppend);
             }
             try { Files.setPosixFilePermissions(jailPath, PosixFilePermissions.fromString("rw-r--r--")); } catch (Exception ignored) {}
             LOGGER.info("[Fail2banAutoSetup] Added jail [daemoxcp-mail-auth] to " + JAIL_LOCAL);
@@ -580,11 +581,11 @@ public final class Fail2banAutoSetup {
                 // web part can no longer write and fail2ban no longer sees the attempts.
                 String now = Files.readString(conf, StandardCharsets.UTF_8);
                 if (now.equals(content) || !ownNewsyslog(now)) return;
-                Files.writeString(conf, content, StandardCharsets.UTF_8);
+                WholeFile.write(conf, content);
                 LOGGER.info("[Fail2banAutoSetup] DONE: " + NEWSYSLOG_CONF + " recreates the log as " + logOwner());
                 return;
             }
-            Files.writeString(conf, content, StandardCharsets.UTF_8);
+            WholeFile.write(conf, content);
             LOGGER.info("[Fail2banAutoSetup] Wrote " + NEWSYSLOG_CONF);
         } catch (IOException e) {
             LOGGER.warning("[Fail2banAutoSetup] Cannot write newsyslog conf: " + e.getMessage());

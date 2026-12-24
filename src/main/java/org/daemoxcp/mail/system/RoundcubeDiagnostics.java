@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.ErrorText;
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -300,7 +301,7 @@ public final class RoundcubeDiagnostics {
             java.util.List<String> out = new ArrayList<>(lines.subList(0, start));
             out.addAll(fresh);
             out.addAll(lines.subList(end + 1, lines.size()));
-            Files.write(Paths.get(file), out);
+            WholeFile.write(Paths.get(file), out);
 
             String test = UpdateManager.sh("nginx -t 2>&1", 60).toLowerCase();
             if (!(test.contains("syntax is ok") && test.contains("test is successful"))) {

@@ -388,7 +388,7 @@ public final class SieveCompiler {
         });
         try {
             if (!p.waitFor(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
-                p.destroyForcibly();
+                org.daemoxcp.mail.util.ProcessStop.force(p);
                 p.waitFor(5, TimeUnit.SECONDS);
                 reader.join(Duration.ofSeconds(5));
                 return new Run(-1, buf.toByteArray(), true);
@@ -396,7 +396,7 @@ public final class SieveCompiler {
             reader.join(Duration.ofSeconds(5));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            p.destroyForcibly();
+            org.daemoxcp.mail.util.ProcessStop.force(p);
             return new Run(-1, buf.toByteArray(), true);
         }
         return new Run(tooMuch[0] ? -2 : p.exitValue(), buf.toByteArray(), false);

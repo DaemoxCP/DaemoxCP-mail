@@ -72,7 +72,7 @@ Il programma controlla tutto questo prima di cambiare qualsiasi cosa, e si ferma
   tools/build-jar.sh
   ```
 
-  Scrive `target/daemoxcp-mail.jar`, con dentro il numero di build e il commit (la *Dashboard* li mostra), e
+  Scrive `target/daemoxcp-mail.jar`, con dentro il numero di build e il commit (la pagina *Home* li mostra), e
   stampa lo SHA-256 del jar. Prendi lo SHA-256 sul computer dove l'hai costruito, non sul server. Crea una cartella
   per lui sul server:
 
@@ -242,7 +242,7 @@ aggiornamento si può rifare.
 
 ## Dopo
 
-- La *Dashboard* mostra la versione e la build nuove.
+- La pagina *Home* mostra la versione e la build nuove.
 - *Diagnostica* → *Controlla tutto* non trova niente di nuovo.
 - Nella pagina *Diagnostica*, *Gli utenti dei servizi* non ha avvisi.
 

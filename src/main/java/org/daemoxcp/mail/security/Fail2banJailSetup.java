@@ -3,6 +3,7 @@ package org.daemoxcp.mail.security;
 import java.nio.file.*;
 import java.util.regex.*;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.WholeFile;
 
 /**
  * The mail jails written on the server: jail.local and the panel's filters, and Roundcube's login log they read.
@@ -76,7 +77,7 @@ public final class Fail2banJailSetup {
             // Create mail jails configuration
             String mailJailsConfig = generateMailJailsConfig();
             Path mailJailsPath = Paths.get(Fail2banManager.JAIL_D, "mail.local");
-            Files.writeString(mailJailsPath, mailJailsConfig);
+            WholeFile.write(mailJailsPath, mailJailsConfig);
 
             // Create custom filters if needed
             createCustomFilters();
@@ -230,11 +231,10 @@ public final class Fail2banJailSetup {
                 // Backup
                 Path bak = manager.backupCopy(configPath);
                 Files.copy(configPath, bak);
-                Files.writeString(configPath,
+                WholeFile.write(configPath,
                     config + (config.endsWith("\n") ? "" : "\n")
                         + "\n// === Login logging enabled by DaemoxCP Mail for Fail2ban ===\n"
-                        + additions.toString(),
-                    java.nio.charset.StandardCharsets.UTF_8);
+                        + additions.toString());
                 LOGGER.info("[Fail2banManager] Roundcube config updated (log_logins/log_driver/log_dir)");
             }
 
@@ -422,7 +422,7 @@ public final class Fail2banJailSetup {
         Files.createDirectories(Paths.get(FILTER_D));
 
         // Postfix SASL filter (postfix-sasl.conf)
-        Files.writeString(Paths.get(FILTER_D, POSTFIX_FILTER_NAME), POSTFIX_FILTER);
+        WholeFile.write(Paths.get(FILTER_D, POSTFIX_FILTER_NAME), POSTFIX_FILTER);
 
         // Rspamd filter
         String rspamdFilter = """
@@ -433,7 +433,7 @@ public final class Fail2banJailSetup {
 
             ignoreregex =
             """;
-        Files.writeString(Paths.get(FILTER_D, "rspamd.conf"), rspamdFilter);
+        WholeFile.write(Paths.get(FILTER_D, "rspamd.conf"), rspamdFilter);
 
         // Roundcube auth filter -- format of Roundcube's 'userlogins' file on FreeBSD:
         //   [DD-Mon-YYYY HH:MM:SS +ZZZZ]: <token> Failed login for user@dom from 1.2.3.4 in session ...
@@ -451,7 +451,7 @@ public final class Fail2banJailSetup {
 
             ignoreregex =
             """;
-        Files.writeString(rcFilter, roundcubeFilter);
+        WholeFile.write(rcFilter, roundcubeFilter);
 
         // Readable by all, as the package's filters: the three written here (until 16/12/2026 "chmod 644 *.conf" through a
         // shell, every filter of the folder)

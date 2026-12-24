@@ -61,6 +61,23 @@ public class PanelSeparationTest {
             check("refused, " + b[2] + ": " + why, why != null && why.contains(b[2]));
         }
 
+        System.out.println("\n== The jar copied under a closed umask ==");
+        Path copied = Files.createTempFile("panel", ".jar");
+        Files.setPosixFilePermissions(copied, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+        PanelSeparation.openJar(copied);
+        check("0600: every user may read it now, nobody else may write", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(copied)).equals("rw-r--r--"));
+        Files.setPosixFilePermissions(copied, java.nio.file.attribute.PosixFilePermissions.fromString("r-xr-xr-x"));
+        PanelSeparation.openJar(copied);
+        check("already readable: left as it is", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(copied)).equals("r-xr-xr-x"));
+        Files.setPosixFilePermissions(copied, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+        Path toIt = copied.resolveSibling(copied.getFileName() + ".link");
+        Files.createSymbolicLink(toIt, copied);
+        PanelSeparation.openJar(toIt);
+        PanelSeparation.openJar(copied.resolveSibling("not-there.jar"));
+        check("a link is not followed, a missing file is no error", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(copied)).equals("rw-------"));
+        Files.delete(toIt);
+        Files.delete(copied);
+
         System.out.println("\n== 2. The daemon(8) line ==");
         // The JVM's java: at a boot the clock is set right, and the JVM's own handle answers nothing any more (23/12/2026).
         var keepHome = PanelSeparation.javaHome;

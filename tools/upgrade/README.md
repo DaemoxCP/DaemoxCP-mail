@@ -71,7 +71,7 @@ The program checks all of this before it changes anything, and stops if somethin
   tools/build-jar.sh
   ```
 
-  It writes `target/daemoxcp-mail.jar`, with the build number and the commit inside (the *Dashboard* shows them),
+  It writes `target/daemoxcp-mail.jar`, with the build number and the commit inside (the *Home* page shows them),
   and prints the jar's SHA-256. Take the SHA-256 on the computer where you built it, not on the server. Create a
   folder for it on the server:
 
@@ -236,7 +236,7 @@ the mail that arrived after the upgrade was still there. After going back, the s
 
 ## Afterwards
 
-- The *Dashboard* shows the new version and build.
+- The *Home* page shows the new version and build.
 - *Diagnostics* → *Check everything* has nothing new to report.
 - On the *Diagnostics* page, *Service users* has no warnings.
 

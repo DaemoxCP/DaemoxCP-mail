@@ -359,7 +359,7 @@ public final class Shell {
                         java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()));
 
             if (!endsInTime(p, timeout, cmd)) {
-                p.destroyForcibly();
+                ProcessStop.force(p);
                 // Wait a moment for the kill to reach its target
                 p.waitFor(2, TimeUnit.SECONDS);
                 String partial = "";
@@ -377,7 +377,7 @@ public final class Shell {
             return new Result(-2, "IOException: " + e.getMessage(), false, cmd);
         } catch (InterruptedException e) {
             final Process started = p;
-            return new Result(started == null ? -3 : afterInterruption(started, cmd, started::destroyForcibly), "Interrupted: " + e.getMessage(), false, cmd);
+            return new Result(started == null ? -3 : afterInterruption(started, cmd, () -> ProcessStop.force(started)), "Interrupted: " + e.getMessage(), false, cmd);
         }
     }
 

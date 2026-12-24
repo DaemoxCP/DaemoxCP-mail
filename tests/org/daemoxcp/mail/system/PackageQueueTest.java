@@ -119,6 +119,22 @@ public class PackageQueueTest {
         PackageQueue.release("lock2");
         real("a dead job's trace: still there after that", "dead-job".equals(PackageQueue.runningRecord().optString("id")));
         real("its writer is not alive", !PackageQueue.otherWriterAlive(PackageQueue.runningRecord()));
+        // The complete installation is the one job that a dead one does not stop: on a new server, after a power cut in the
+        // first installation, no panel is in service to complete anything (24/12/2026).
+        real("a dead job's trace: the complete installation starts", PackageQueue.takeForInstallation("reinstall-1", "installation") == null);
+        real("  and the trace is its own", "reinstall-1".equals(PackageQueue.runningRecord().optString("id")));
+        PackageQueue.releaseNotBegun("reinstall-1");
+        real("  not begun: the dead job's trace is back, whole", "dead-job".equals(PackageQueue.runningRecord().optString("id"))
+            && PackageQueue.runningRecord().optLong("pid") == 999_999_999L && PackageQueue.holder() == null);
+        real("  begun and finished: no trace is left", PackageQueue.takeForInstallation("reinstall-2", "installation") == null);
+        PackageQueue.release("reinstall-2");
+        real("    none at all", PackageQueue.runningRecord().isEmpty() && PackageQueue.holder() == null);
+        PackageQueue.releaseNotBegun("reinstall-2");
+        real("  released twice: nothing comes back", PackageQueue.runningRecord().isEmpty());
+        Files.writeString(PackageQueue.running(), new org.json.JSONObject().put("id", "alive-job").put("pid", ProcessHandle.current().parent().orElseThrow().pid())
+                .put("startedEpoch", System.currentTimeMillis() / 1000).toString());
+        real("a trace whose writer is alive stops the complete installation too", PackageQueue.takeForInstallation("reinstall-3", "installation") != null
+            && "alive-job".equals(PackageQueue.runningRecord().optString("id")));
         PackageQueue.deleteRunning();
         real("the trace completed and gone: the update starts", PackageQueue.take("upd3", "update") == null);
         PackageQueue.release("upd3");

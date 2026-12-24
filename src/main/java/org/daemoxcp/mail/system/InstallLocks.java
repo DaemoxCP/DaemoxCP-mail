@@ -122,7 +122,7 @@ public final class InstallLocks {
         String id = REINSTALL_TURN_PREFIX + System.nanoTime();
         // take, not takeForLocks: with the list of an interrupted job on disk the packages
         // might already be unlocked, and a new list could not even be written.
-        String refusal = PackageQueue.take(id, description);
+        String refusal = PackageQueue.takeForInstallation(id, description);
         if (refusal != null) return new Start(null, refusal, "");
         String notNow;
         try {
@@ -132,7 +132,7 @@ public final class InstallLocks {
             notNow = String.valueOf(e.getMessage());
         }
         if (notNow != null) {
-            PackageQueue.release(id);
+            PackageQueue.releaseNotBegun(id);
             return new Start(null, notNow, "");
         }
         boolean listWritten = false;
@@ -140,7 +140,7 @@ public final class InstallLocks {
         try {
             String before = pkg.lockList();
             if (before == null) {
-                PackageQueue.release(id);
+                PackageQueue.releaseNotBegun(id);
                 return new Start(null, I18n.tr("server.reinstall.cannotRead"), "");
             }
             locked = new ArrayList<>(UpdateManager.lockedNames(before));
@@ -149,7 +149,7 @@ public final class InstallLocks {
             // First the list on disk, then the unlocking: if the list cannot be written, nothing is unlocked.
             String stateError = PackageQueue.writeState(locked);
             if (stateError != null) {
-                PackageQueue.release(id);
+                PackageQueue.releaseNotBegun(id);
                 return new Start(null, I18n.tr("server.reinstall.noList", java.util.Map.of("err", stateError)), "");
             }
             listWritten = true;
@@ -161,7 +161,7 @@ public final class InstallLocks {
             Set<String> still = after == null ? new TreeSet<>(locked) : stillAmong(locked, after);
             if (!still.isEmpty()) {
                 String back = relock(locked, pkg);
-                PackageQueue.release(id);
+                PackageQueue.releaseNotBegun(id);
                 return new Start(null, I18n.tr("server.reinstall.unlockFailed", java.util.Map.of(
                         "list", String.join(", ", still), "back", back)), "");
             }
@@ -172,7 +172,7 @@ public final class InstallLocks {
             String back = "";
             try { if (listWritten) back = " " + relock(locked, pkg); }
             catch (RuntimeException x) { LOGGER.log(Level.WARNING, "Locking the packages again failed", x); }
-            finally { PackageQueue.release(id); }
+            finally { PackageQueue.releaseNotBegun(id); }
             return new Start(null, I18n.tr("server.reinstall.noList", java.util.Map.of("err", String.valueOf(e))) + back, "");
         }
     }

@@ -45,6 +45,7 @@ const API = {
     'GET /api/domains': { success: true, domains: [{ id: 1, domain: 'example.com' }] },
     // Settings, IPv4/IPv6 (since 0.9): nothing chosen yet, both families in use.
     'GET /api/ip-family': { success: true, chosen: '', effective: 'both' },
+    'GET /api/panel-door': { success: true, name: 'mail1.example.net', named: true, port: '2096', address: '198.51.100.7', server: ['203.0.113.10'], shared: true },
     // The server's addresses (Settings): a server with IPv4 only, on the way to both.
     // Mail over IPv6 only going out (the switch off, the default): the titles of its steps in English too.
     'GET /api/server-addresses': { success: true, goal: 'send6', recommended: 'send6', reached: false, mail: 'ipv4', via: 'ipv4', sshOnV6: true,

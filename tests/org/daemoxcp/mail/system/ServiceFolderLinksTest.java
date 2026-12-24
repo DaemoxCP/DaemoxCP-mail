@@ -20,6 +20,7 @@ import java.util.List;
  * symbolic link, or a hard link (on FreeBSD anyone can make one to another user's file on the same file system). Root
  * that writes, chowns or chmods by the name does it to the other file. Here the service's user plants the links, as an
  * attacker that has taken the service over would, and the files they point to are checked afterwards:
+ *   0. on a new server the folder where the content waits is not there yet: it is made, 755;
  *   1. ServiceFolderFile (the shared way to put a file there, install -S): a link, a hard link and an immutable file in
  *      place of the name are replaced, the files they pointed to untouched; read refuses a link and a hard link;
  *   2. the webmail's login log (Fail2banJailSetup): roundcube links userlogins.log to a root file; enabling the
@@ -130,6 +131,22 @@ public class ServiceFolderLinksTest {
         // The services' users must reach their folders inside, not list base.
         sh("chmod 711 '" + base + "'");
         try {
+            section("0. ServiceFolderFile on a new server: the panel's folder is not there yet", () -> {
+                java.lang.reflect.Field f = org.daemoxcp.mail.security.ServiceFolderFile.class.getDeclaredField("staging");
+                f.setAccessible(true);
+                Path before = (Path) f.get(null), made = base.resolve("new-server/panel");
+                f.set(null, made);
+                try {
+                    org.daemoxcp.mail.security.ServiceFolderFile.put(base.resolve("first"), "text\n", "root", "wheel", "600", null);
+                } finally {
+                    f.set(null, before);
+                }
+                check("the file is in place", state(base.resolve("first")).equals("root:wheel rw------- [-] text\n"));
+                check("the panel's folder was made, 755", state(made).startsWith("root:wheel rwxr-xr-x"));
+                try (var left = Files.list(made)) {
+                    check("nothing left in it", left.findAny().isEmpty());
+                }
+            });
             section("1. ServiceFolderFile: install -S in place of a link, a hard link, an immutable file", () -> {
                 Path svc = folderOf(base, "svc1", "nobody");
                 Path v1 = victim(base, "victim1", "root only\n"), v2 = victim(base, "victim2", "root only too\n");

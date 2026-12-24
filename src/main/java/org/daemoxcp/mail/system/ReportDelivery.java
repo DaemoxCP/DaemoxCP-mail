@@ -81,7 +81,7 @@ final class ReportDelivery {
             }
             boolean finished = p.waitFor(60, TimeUnit.SECONDS);
             if (!finished) {
-                p.destroyForcibly();
+                org.daemoxcp.mail.util.ProcessStop.force(p);
                 reader.join(2000);
                 return r.put("output", output.toString()).put("success", false).put("error", I18n.tr("server.rp.sendmailTimeout"));
             }

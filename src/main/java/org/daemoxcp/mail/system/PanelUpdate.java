@@ -387,7 +387,7 @@ public final class PanelUpdate {
         pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
         Process p = pb.start();
         if (!p.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)) {
-            p.destroyForcibly();
+            org.daemoxcp.mail.util.ProcessStop.force(p);
             throw new IOException(daemon + " did not answer");
         }
         if (p.exitValue() != 0) throw new IOException(daemon + " exited " + p.exitValue());

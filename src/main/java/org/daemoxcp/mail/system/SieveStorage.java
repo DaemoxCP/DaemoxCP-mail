@@ -2,6 +2,7 @@ package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.scripts.DovecotConfig;
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -145,7 +146,7 @@ public final class SieveStorage {
     }
 
     private static String putBack(String before, String why) throws IOException {
-        Files.writeString(MASTER_CONF, before, StandardCharsets.UTF_8);
+        WholeFile.write(MASTER_CONF, before);
         if (Shell.run(Duration.ofSeconds(15), "service", "dovecot", "status").success())
             Shell.run(Duration.ofSeconds(60), "service", "dovecot", "reload");
         return "ROLLED_BACK: " + why + "; " + MASTER_CONF + " put back as it was";

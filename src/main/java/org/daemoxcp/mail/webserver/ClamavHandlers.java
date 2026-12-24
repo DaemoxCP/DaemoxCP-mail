@@ -5,6 +5,7 @@ import java.io.*;
 import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -467,7 +468,7 @@ final class ClamavHandlers {
             if (java.nio.file.Files.exists(conf)) {
                 org.daemoxcp.mail.system.ConfigBackups.copy(conf);
             }
-            java.nio.file.Files.writeString(conf, content, java.nio.charset.StandardCharsets.UTF_8);
+            WholeFile.write(conf, content);
             // Reload rspamd. The page said "rspamd reloaded" also when the reload failed: until rspamd reloads, it runs
             // with its old settings, without the antivirus
             org.daemoxcp.mail.util.Shell.Result reload = run(120, "/usr/sbin/service", "rspamd", "reload");

@@ -4,6 +4,7 @@ import org.daemoxcp.mail.security.Fail2banClient;
 import org.daemoxcp.mail.database.SqlCatalog;
 
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -296,11 +297,11 @@ public final class PublicSurfaceRename {
             if (rewrite != null) before = Files.readString(from, StandardCharsets.UTF_8);
             // The file is moved instead of writing a new one: owner and permissions stay.
             if (!from.equals(to)) Files.move(from, to);
-            if (rewrite != null) Files.writeString(to, rewrite.apply(before), StandardCharsets.UTF_8);
+            if (rewrite != null) WholeFile.write(to, rewrite.apply(before));
         }
 
         void undo() throws IOException {
-            if (rewrite != null) Files.writeString(to, before, StandardCharsets.UTF_8);
+            if (rewrite != null) WholeFile.write(to, before);
             if (!from.equals(to)) Files.move(to, from);
         }
     }

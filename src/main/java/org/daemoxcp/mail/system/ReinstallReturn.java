@@ -46,9 +46,9 @@ public final class ReinstallReturn {
         return Shell.runShellWith(Duration.ofSeconds(seconds), script, values);
     }
 
-    /** The way back of the most recent reinstallation, or "" if there is none. */
+    /** The way back of a reinstallation: the last copy of a whole server, or "" if there is none. */
     public static String latest() {
-        return PackageWayBack.newestReinstallWayBack();
+        return PackageWayBack.reinstallWayBack();
     }
 
     /** What is needed to decide: name, when, whether mail and database are inside it, the boot environment in use. */

@@ -303,13 +303,18 @@ public final class AcmeDns {
             return null;
         }
         for (InetAddress ad : addresses) {
-            String host = ad.getHostAddress();
-            int pct = host.indexOf('%');
-            if (pct >= 0) host = host.substring(0, pct);
-            List<String> values = jndi("dns://" + (ad instanceof Inet6Address ? "[" + host + "]" : host) + ":" + port, name, "TXT");
+            List<String> values = jndi(url(ad, port), name, "TXT");
             if (values != null) return values;
         }
         return null;
+    }
+
+    /** A name server's address as JNDI wants it. Pure. */
+    static String url(InetAddress server, int port) {
+        String host = server.getHostAddress();
+        int pct = host.indexOf('%');
+        if (pct >= 0) host = host.substring(0, pct);
+        return "dns://" + (server instanceof Inet6Address ? "[" + host + "]" : host) + ":" + port;
     }
 
     /**

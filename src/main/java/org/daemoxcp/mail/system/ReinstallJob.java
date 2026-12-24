@@ -51,6 +51,9 @@ public final class ReinstallJob {
     /** The log folder. The tests move it with -Ddaemoxcp.mail.reinstall.dir. */
     static Path dir = Path.of(System.getProperty("daemoxcp.mail.reinstall.dir", "/var/log/daemoxcp-mail"));
 
+    /** The terminal menu's log lines (util.MenuLog), and the detached installation's. */
+    public static Path menuLog() { return dir.resolve("menu.log"); }
+
     /** daemon(8) from the FreeBSD base system. */
     static String daemon = "/usr/sbin/daemon";
 
@@ -65,6 +68,12 @@ public final class ReinstallJob {
         static Run named(String base) {
             return new Run(dir.resolve(base + ".log"), dir.resolve(base + ".pid"), dir.resolve(base + ".exit"));
         }
+    }
+
+    /** The boot environment an installation worked on: after a way back, what it left is not on the system in use any more. */
+    static Path system(Run r) {
+        String log = r.log().getFileName().toString();
+        return r.log().resolveSibling(log.substring(0, log.length() - ".log".length()) + ".be");
     }
 
     /** An acceptable mail server name: letters, digits, hyphens and dots, like a DNS name. */
@@ -128,6 +137,8 @@ public final class ReinstallJob {
         if (Files.exists(r.log())) throw new IOException("a reinstallation started in this same second: " + r.log());
         Files.createFile(r.log());
         setPermissions(r.log(), "rw-------");
+        Files.writeString(system(r), JobResume.bootEnvironment.get() + "\n", StandardCharsets.UTF_8);
+        setPermissions(system(r), "rw-------");
 
         // --enable-native-access: with -cp the Enable-Native-Access entry of the jar manifest does not apply
         // (only -jar reads it), and Java 25 wrote four WARNINGs about the System.load of the SQLite driver at
@@ -218,44 +229,77 @@ public final class ReinstallJob {
                 .orElse(false);
     }
 
+    /** The installations that have a file with this extension, the most recent first; none without the folder. */
+    private static List<String> newestFirst(String extension) {
+        try (var files = Files.list(dir)) {
+            return files.map(p -> p.getFileName().toString())
+                    .filter(n -> n.matches("reinstall-[0-9-]+\\." + extension))
+                    .map(n -> n.substring(0, n.length() - extension.length() - 1))
+                    .sorted(java.util.Comparator.reverseOrder()).toList();
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
     /** The reinstallation in progress now, if there is one (the most recent). */
     static Run running() {
-        try (var files = Files.list(dir)) {
-            List<String> bases = files.map(p -> p.getFileName().toString())
-                    .filter(n -> n.matches("reinstall-[0-9-]+\\.pid"))
-                    .map(n -> n.substring(0, n.length() - ".pid".length()))
-                    .sorted(java.util.Comparator.reverseOrder()).toList();
-            for (String b : bases) {
-                Run r = Run.named(b);
-                if (!Files.exists(r.exit()) && alive(r)) return r;
-            }
-        } catch (IOException e) {
-            // no folder: no reinstallation in progress
+        for (String b : newestFirst("pid")) {
+            Run r = Run.named(b);
+            if (!Files.exists(r.exit()) && alive(r)) return r;
         }
         return null;
     }
 
+    /** Is the mail server being installed right now, by this menu or by another? */
+    public static boolean isRunning() {
+        return running() != null;
+    }
+
     /**
-     * The log of the last reinstallation that failed AFTER starting to change the system (that reached
-     * phase 1): killed without an outcome, or outcome 1. "" if the last one went well, stopped before
-     * changing anything, is still in progress, or there is none.
+     * The log of the last installation that changed this system and did not end well: killed without an outcome, or with
+     * outcome 1. "" if it went well, or there is none. Not counted: the one at work now, the ones that stopped before
+     * changing anything (phase 1), which left things as they were, and those that worked on a system one has gone back
+     * from: the logs are outside the boot environments. Until 24/12/2026 only the most recent was looked at: a second
+     * attempt that did not even start made the menu forget the one stopped halfway, and after a way back it kept warning.
      */
-    public static String lastFailedAfterChanges() {
-        try (var files = Files.list(dir)) {
-            String latest = files.map(p -> p.getFileName().toString())
-                    .filter(n -> n.matches("reinstall-[0-9-]+\\.log"))
-                    .map(n -> n.substring(0, n.length() - ".log".length()))
-                    .sorted(java.util.Comparator.reverseOrder()).findFirst().orElse(null);
-            if (latest == null) return "";
-            Run r = Run.named(latest);
-            if (alive(r)) return "";
-            String exit = Files.exists(r.exit()) ? Files.readString(r.exit(), StandardCharsets.UTF_8).trim() : "";
-            if ("0".equals(exit)) return "";
-            String log = Files.readString(r.log(), StandardCharsets.UTF_8);
-            return log.contains("[PHASE 1/10]") ? r.log().toString() : "";
-        } catch (IOException e) {
-            return "";
+    static String lastFailed() {
+        String here = JobResume.bootEnvironment.get();
+        for (String b : newestFirst("log")) {
+            Run r = Run.named(b);
+            if (alive(r) || elsewhere(b, here)) continue;
+            try {
+                if (!Files.readString(r.log(), StandardCharsets.UTF_8).contains("[PHASE 1/10]")) continue;
+                String exit = Files.exists(r.exit()) ? Files.readString(r.exit(), StandardCharsets.UTF_8).trim() : "";
+                return "0".equals(exit) ? "" : r.log().toString();
+            } catch (IOException e) {
+                LOGGER.warning("Cannot read " + r.log() + ": " + e.getMessage());
+            }
         }
+        return "";
+    }
+
+    /**
+     * Did that installation work on another boot environment than {@code here}? One of before 1.0.7 did not write which:
+     * the copy made at its start has its time, or a few seconds later, in its name.
+     */
+    private static boolean elsewhere(String base, String here) {
+        if (here.isEmpty()) return false;
+        try {
+            String was = Files.readString(system(Run.named(base)), StandardCharsets.UTF_8).trim();
+            if (!was.isEmpty()) return !was.equals(here);
+        } catch (IOException e) {
+            // not written: the time says it
+        }
+        return PackageWayBack.REINSTALL_OWN.matcher(here).matches()
+                && here.substring(PackageWayBack.REINSTALL_PREFIX.length()).compareTo(base.substring("reinstall-".length())) >= 0;
+    }
+
+    /**
+     * An installation stopped halfway here and nothing has put the mail server right since: there is no domain with mail,
+     * or Postfix's files are missing. Whoever repaired it by hand has both, and is not told about it for ever.
+     */
+    public static boolean serverHalfway() {
+        return !lastFailed().isEmpty() && (InstallQuestion.domains().isEmpty() || !Files.exists(InstallQuestion.installed));
     }
 
     /** At the end of the detached job (Main --reinstall): the outcome, written all or nothing. */
@@ -281,9 +325,11 @@ public final class ReinstallJob {
                     .filter(n -> n.matches("reinstall-[0-9-]+\\.log"))
                     .map(n -> n.substring(0, n.length() - ".log".length()))
                     .sorted().toList();
+            String halfway = lastFailed();
             for (int i = 0; i < bases.size() - KEEP; i++) {
                 Run r = Run.named(bases.get(i));
-                if (alive(r)) continue;
+                if (alive(r) || r.log().toString().equals(halfway)) continue;
+                Files.deleteIfExists(system(r));
                 Files.deleteIfExists(r.log());
                 Files.deleteIfExists(r.exit());
                 Files.deleteIfExists(r.pid());

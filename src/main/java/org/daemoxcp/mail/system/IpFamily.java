@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 
 import java.net.Inet4Address;
 import java.net.Inet6Address;
@@ -561,7 +562,7 @@ public final class IpFamily {
     private static void restore(Map<Path, byte[]> before, List<String> touched) {
         for (Map.Entry<Path, byte[]> e : before.entrySet()) {
             try {
-                Files.write(e.getKey(), e.getValue());
+                WholeFile.write(e.getKey(), e.getValue());
             } catch (Exception ex) {
                 LOGGER.warning("[IpFamily] " + e.getKey() + " could not be put back: " + ex.getMessage());
             }

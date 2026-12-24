@@ -2,35 +2,41 @@ package org.daemoxcp.mail.gui;
 
 import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.gui2.*;
-import com.googlecode.lanterna.gui2.dialogs.MessageDialog;
 import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
+import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.security.PemTls;
+import org.daemoxcp.mail.security.WebmailCertificate;
 import org.daemoxcp.mail.sqli.dataBaseManager;
+import org.daemoxcp.mail.system.InstallNames;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Roundcube Webmail Configuration
+ * Menu option 3: the webmail's name, port and certificate, needed before installing the mail server.
  *
- * Separate screen for configuring Roundcube settings.
- * Required before installing the mail server.
+ * <p>One question at a time, like option 2 ({@link GuidedSetup}, 23/12/2026): the certificate and the key are pasted, or
+ * read from a file, and the panel keeps its own copy (WebmailCertificate). In the whole form they are the paths of two
+ * files that must stay where they are, because nginx reads them from there.
  */
-public class RoundcubeConfig {
-    private TextBox roundcube_domain;
-    private TextBox roundcube_port;
-    private TextBox roundcube_ssl_cert;
-    private TextBox roundcube_ssl_key;
-    private TextBox roundcube_ssl_chain;
+public class RoundcubeConfig implements GuidedSetup.Form {
+    private TextBox domainBox;
+    private TextBox portBox;
+    private TextBox certBox;
+    private TextBox keyBox;
+    private TextBox chainBox;
 
     private Button submitButton;
     private Button exitButton;
-    private dataBaseManager database_manager;
+    private final dataBaseManager database_manager;
     private WindowBasedTextGUI gui;
     private Window window;
 
-    // Validation patterns
     private static final Pattern PORT_PATTERN = Pattern.compile("^[0-9]{1,5}$");
     private static final Pattern HOST_PATTERN = Pattern.compile("^[a-zA-Z0-9.-]+$");
     private static final Pattern PATH_PATTERN = Pattern.compile("^[a-zA-Z0-9./_-]*$");
@@ -42,76 +48,145 @@ public class RoundcubeConfig {
     }
 
     private void initializeComponents() {
-        this.roundcube_domain = new TextBox(new TerminalSize(50, 1));
-        this.roundcube_port = new TextBox(new TerminalSize(50, 1));
-        this.roundcube_ssl_cert = new TextBox(new TerminalSize(50, 1));
-        this.roundcube_ssl_key = new TextBox(new TerminalSize(50, 1));
-        this.roundcube_ssl_chain = new TextBox(new TerminalSize(50, 1));
+        this.domainBox = new TextBox(new TerminalSize(40, 1));
+        this.portBox = new TextBox(new TerminalSize(40, 1));
+        this.certBox = new TextBox(new TerminalSize(40, 1));
+        this.keyBox = new TextBox(new TerminalSize(40, 1));
+        this.chainBox = new TextBox(new TerminalSize(40, 1));
 
-        // Validation patterns
-        roundcube_domain.setValidationPattern(Pattern.compile("[a-zA-Z0-9.-]*"));
-        roundcube_port.setValidationPattern(Pattern.compile("[0-9]*"));
-        roundcube_ssl_cert.setValidationPattern(Pattern.compile("[a-zA-Z0-9./_-]*"));
-        roundcube_ssl_key.setValidationPattern(Pattern.compile("[a-zA-Z0-9./_-]*"));
-        roundcube_ssl_chain.setValidationPattern(Pattern.compile("[a-zA-Z0-9./_-]*"));
+        domainBox.setValidationPattern(Pattern.compile("[a-zA-Z0-9.-]*"));
+        portBox.setValidationPattern(Pattern.compile("[0-9]*"));
+        for (TextBox path : List.of(certBox, keyBox, chainBox)) path.setValidationPattern(Pattern.compile("[a-zA-Z0-9./_-]*"));
 
-        this.submitButton = new Button(org.daemoxcp.mail.i18n.I18n.tr("console.save"), this::onSubmit);
-        this.exitButton = new Button(org.daemoxcp.mail.i18n.I18n.tr("console.cancel"), this::onExit);
+        this.submitButton = new Button(I18n.tr("console.save"), this::onSubmit);
+        this.exitButton = new Button(I18n.tr("console.cancel"), this::onExit);
     }
 
     private void loadDataFromDatabase() {
+        portBox.setText("8443");
         try (ResultSet result = this.database_manager.get_data_config()) {
             if (result.next()) {
-                try {
-                    setTextSafe(roundcube_domain, result.getString("roundcube_domain"));
-                    String port = result.getString("roundcube_port");
-                    setTextSafe(roundcube_port, (port != null && !port.isEmpty()) ? port : "8443");
-                    setTextSafe(roundcube_ssl_cert, result.getString("roundcube_ssl_cert"));
-                    setTextSafe(roundcube_ssl_key, result.getString("roundcube_ssl_key"));
-                    setTextSafe(roundcube_ssl_chain, result.getString("roundcube_ssl_chain"));
-                } catch (SQLException e) {
-                    // Columns don't exist, use defaults
-                    roundcube_domain.setText("");
-                    roundcube_port.setText("8443");
-                    roundcube_ssl_cert.setText("");
-                    roundcube_ssl_key.setText("");
-                    roundcube_ssl_chain.setText("");
-                }
+                setTextSafe(domainBox, result.getString("roundcube_domain"));
+                String port = result.getString("roundcube_port");
+                if (port != null && !port.isEmpty()) portBox.setText(port);
+                setTextSafe(certBox, result.getString("roundcube_ssl_cert"));
+                setTextSafe(keyBox, result.getString("roundcube_ssl_key"));
+                setTextSafe(chainBox, result.getString("roundcube_ssl_chain"));
             }
         } catch (SQLException e) {
-            System.out.println(org.daemoxcp.mail.i18n.I18n.tr("console.cfg.loadFailed", java.util.Map.of("e", String.valueOf(e.getMessage()))));
+            // Also a database of before these columns: the fields keep their defaults
+            System.out.println(I18n.tr("console.cfg.loadFailed", Map.of("e", String.valueOf(e.getMessage()))));
         }
     }
 
-    private void setTextSafe(TextBox textBox, String value) {
-        if (value == null) {
-            textBox.setText("");
-        } else {
-            textBox.setText(value);
+    private static void setTextSafe(TextBox textBox, String value) {
+        textBox.setText(value == null ? "" : value);
+    }
+
+    // ===================== One question at a time =====================
+
+    /**
+     * Menu option 3: one question at a time, or the whole form. With the mail server already installed it is said first
+     * that these are the next installation's: the webmail in use changes from its page in the panel.
+     */
+    public void open(MultiWindowTextGUI gui) {
+        String text = (database_manager.isServiceInstalled("roundcube") ? I18n.tr("console.rc.alreadyInstalled") + "\n\n" : "")
+                + I18n.tr("console.guide.choose");
+        int how = GuidedSetup.choose(gui, I18n.tr("console.rc.title"), text,
+                I18n.tr("console.guide.stepByStep"), I18n.tr("console.guide.allTogether"), I18n.tr("console.cancel"));
+        if (how == 0) new GuidedSetup(gui, this).run();
+        else if (how == 1) show(gui);
+    }
+
+    @Override public String whose() { return "webmail"; }
+    @Override public String name() { return domainBox.getText(); }
+    @Override public String certificate() { return certBox.getText(); }
+    @Override public String key() { return keyBox.getText(); }
+
+    @Override public int port() {
+        return PORT_PATTERN.matcher(portBox.getText()).matches() ? Integer.parseInt(portBox.getText()) : 8443;
+    }
+
+    @Override public String nameProblem(String name) {
+        return GuidedSetup.nameProblem(whose(), name, Map.of("mail", text(database_manager.getMailHostname()), "panel", panel("panel_host")));
+    }
+
+    /**
+     * Without one of its own the webmail takes the panel's (ServerInstallation), which must cover its name too, or
+     * Cloudflare refuses it; without either, the installation makes a self-signed one.
+     */
+    @Override public String withoutCertificate(String name) {
+        String panels = panel("panel_ssl_cert");
+        if (panels.isEmpty()) return null;
+        List<String> errors = PemTls.certificateErrors(whose(), name, panels, java.time.Instant.now());
+        return errors.isEmpty() ? null : I18n.tr("console.guide.webmail.cert.panels") + "\n" + String.join("\n", errors);
+    }
+
+    private String panel(String column) {
+        try (ResultSet r = database_manager.get_data_config()) {
+            return r.next() ? text(r.getString(column)) : "";
+        } catch (SQLException e) {
+            return "";
         }
     }
+
+    private static String text(String s) {
+        return s == null ? "" : s.strip();
+    }
+
+    @Override public String saved() {
+        return I18n.tr("console.guide.webmail.saved", Map.of("url", url()));
+    }
+
+    private String url() {
+        return "https://" + domainBox.getText() + ":" + portBox.getText();
+    }
+
+    /** The name, and the certificate copied where the panel keeps the webmail's: the file it came from is not needed any more. */
+    @Override public boolean save(MultiWindowTextGUI gui, String name, String certificate, String key) {
+        this.gui = gui;
+        String full, own;
+        PemTls.Check check = null;
+        try {
+            full = GuidedSetup.pem(certificate).strip();
+            own = GuidedSetup.pem(key).strip();
+        } catch (java.io.IOException e) {
+            say("console.invalidTitle", e.getMessage());
+            return false;
+        }
+        if (!full.isEmpty()) {
+            check = PemTls.check(whose(), name, full, own, java.time.Instant.now());
+            if (!check.ok()) {
+                say("console.invalidTitle", String.join("\n", check.errors()));
+                return false;
+            }
+        }
+        String port = String.valueOf(port());
+        if (!confirmed(name, port, check == null ? I18n.tr("console.rc.sslDefault") + "\n" : ModifyData.about(check))) return false;
+        try {
+            if (check != null) WebmailCertificate.save(full + "\n", own + "\n", "");
+        } catch (java.io.IOException e) {
+            say("console.errorTitle", I18n.tr("console.rc.certNotWritten", Map.of("folder", WebmailCertificate.folder().toString(), "e", String.valueOf(e.getMessage()))));
+            return false;
+        }
+        domainBox.setText(name);
+        portBox.setText(port);
+        certBox.setText(check == null ? "" : WebmailCertificate.fullchain().toString());
+        keyBox.setText(check == null ? "" : WebmailCertificate.key().toString());
+        chainBox.setText("");
+        return saveDataToDatabase();
+    }
+
+    // ===================== The whole form =====================
 
     public void show(MultiWindowTextGUI gui) {
-        this.window = new BasicWindow(org.daemoxcp.mail.i18n.I18n.tr("console.rc.title"));
+        this.window = new BasicWindow(I18n.tr("console.rc.title"));
 
-        Panel mainPanel = new Panel(new GridLayout(1).setVerticalSpacing(1));
+        Panel mainPanel = new Panel(new GridLayout(1).setVerticalSpacing(0));
+        mainPanel.addComponent(new Label(Welcome.wrap(I18n.tr("console.rc.required"), ModifyData.HINT_WIDTH)));
+        mainPanel.addComponent(createFormPanel().withBorder(Borders.singleLine(I18n.tr("console.rc.settings"))));
+        mainPanel.addComponent(createHintsPanel().withBorder(Borders.singleLine(I18n.tr("console.examples"))));
 
-        // Info message
-        Panel infoPanel = new Panel();
-        infoPanel.addComponent(new Label(org.daemoxcp.mail.i18n.I18n.tr("console.rc.intro")));
-        infoPanel.addComponent(new Label(org.daemoxcp.mail.i18n.I18n.tr("console.rc.required")));
-        mainPanel.addComponent(infoPanel.withBorder(Borders.singleLine(org.daemoxcp.mail.i18n.I18n.tr("console.info"))));
-        mainPanel.addComponent(new EmptySpace(new TerminalSize(0, 1)));
-
-        // Roundcube settings
-        mainPanel.addComponent(createRoundcubeForm().withBorder(Borders.singleLine(org.daemoxcp.mail.i18n.I18n.tr("console.rc.settings"))));
-        mainPanel.addComponent(new EmptySpace(new TerminalSize(0, 1)));
-
-        // Hints
-        mainPanel.addComponent(createHintsPanel().withBorder(Borders.singleLine(org.daemoxcp.mail.i18n.I18n.tr("console.examples"))));
-        mainPanel.addComponent(new EmptySpace(new TerminalSize(0, 1)));
-
-        // Buttons
         Panel buttonPanel = new Panel(new LinearLayout(Direction.HORIZONTAL));
         buttonPanel.addComponent(submitButton);
         buttonPanel.addComponent(new EmptySpace(new TerminalSize(1, 0)));
@@ -121,214 +196,122 @@ public class RoundcubeConfig {
         window.setComponent(mainPanel.withBorder(Borders.doubleLine()));
         window.setHints(Arrays.asList(Window.Hint.CENTERED));
         this.gui = gui;
+        // Esc does what "Cancel" does: the form asks before it leaves what was typed.
+        window.addWindowListener(new WindowListenerAdapter() {
+            @Override
+            public void onUnhandledInput(Window w, com.googlecode.lanterna.input.KeyStroke key, java.util.concurrent.atomic.AtomicBoolean handled) {
+                if (key.getKeyType() != com.googlecode.lanterna.input.KeyType.Escape) return;
+                handled.set(true);
+                onExit();
+            }
+        });
         gui.addWindowAndWait(window);
     }
 
-    private Panel createRoundcubeForm() {
-        Panel formPanel = new Panel(new GridLayout(2).setHorizontalSpacing(3).setVerticalSpacing(1));
-
-        formPanel.addComponent(new Label(org.daemoxcp.mail.i18n.I18n.tr("console.rc.domain")));
-        formPanel.addComponent(Panels.horizontal(
-                roundcube_domain,
-                new EmptySpace(new TerminalSize(1, 1)),
-                new Button(org.daemoxcp.mail.i18n.I18n.tr("console.clear"), () -> roundcube_domain.setText(""))
-        ));
-
-        formPanel.addComponent(new Label(org.daemoxcp.mail.i18n.I18n.tr("console.hint.port")));
-        formPanel.addComponent(Panels.horizontal(
-                roundcube_port,
-                new EmptySpace(new TerminalSize(1, 1)),
-                new Button(org.daemoxcp.mail.i18n.I18n.tr("console.clear"), () -> roundcube_port.setText(""))
-        ));
-
-        formPanel.addComponent(new Label(org.daemoxcp.mail.i18n.I18n.tr("console.rc.certPath")));
-        formPanel.addComponent(Panels.horizontal(
-                roundcube_ssl_cert,
-                new EmptySpace(new TerminalSize(1, 1)),
-                new Button(org.daemoxcp.mail.i18n.I18n.tr("console.clear"), () -> roundcube_ssl_cert.setText(""))
-        ));
-
-        formPanel.addComponent(new Label(org.daemoxcp.mail.i18n.I18n.tr("console.rc.keyPath")));
-        formPanel.addComponent(Panels.horizontal(
-                roundcube_ssl_key,
-                new EmptySpace(new TerminalSize(1, 1)),
-                new Button(org.daemoxcp.mail.i18n.I18n.tr("console.clear"), () -> roundcube_ssl_key.setText(""))
-        ));
-
-        formPanel.addComponent(new Label(org.daemoxcp.mail.i18n.I18n.tr("console.rc.chainPath")));
-        formPanel.addComponent(Panels.horizontal(
-                roundcube_ssl_chain,
-                new EmptySpace(new TerminalSize(1, 1)),
-                new Button(org.daemoxcp.mail.i18n.I18n.tr("console.clear"), () -> roundcube_ssl_chain.setText(""))
-        ));
-
+    private Panel createFormPanel() {
+        Panel formPanel = new Panel(new GridLayout(2).setHorizontalSpacing(3).setVerticalSpacing(0));
+        ModifyData.addField(formPanel, I18n.tr("console.rc.domain"), domainBox);
+        ModifyData.addField(formPanel, I18n.tr("console.hint.port"), portBox);
+        ModifyData.addField(formPanel, I18n.tr("console.rc.certPath"), certBox);
+        ModifyData.addField(formPanel, I18n.tr("console.rc.keyPath"), keyBox);
+        ModifyData.addField(formPanel, I18n.tr("console.rc.chainPath"), chainBox);
         return formPanel;
     }
 
     private Panel createHintsPanel() {
         Panel hintsPanel = new Panel(new GridLayout(2).setHorizontalSpacing(2).setVerticalSpacing(0));
-
-        hintsPanel.addComponent(new Label(org.daemoxcp.mail.i18n.I18n.tr("console.rc.domain")));
-        hintsPanel.addComponent(new Label("webmail.example.com, roundcube.example.com"));
-
-        hintsPanel.addComponent(new Label(org.daemoxcp.mail.i18n.I18n.tr("console.hint.port")));
-        hintsPanel.addComponent(new Label(org.daemoxcp.mail.i18n.I18n.tr("console.rc.portExamples")));
-
-        hintsPanel.addComponent(new Label(org.daemoxcp.mail.i18n.I18n.tr("console.rc.sslPaths")));
-        hintsPanel.addComponent(new Label(org.daemoxcp.mail.i18n.I18n.tr("console.rc.sslPathsHint")));
-
-        hintsPanel.addComponent(new Label(""));
-        hintsPanel.addComponent(new Label(org.daemoxcp.mail.i18n.I18n.tr("console.rc.sslEmptyHint")));
-
+        ModifyData.addHint(hintsPanel, I18n.tr("console.rc.domain"), "webmail.example.net");
+        ModifyData.addHint(hintsPanel, I18n.tr("console.hint.port"), I18n.tr("console.rc.portExamples"));
+        ModifyData.addHint(hintsPanel, I18n.tr("console.rc.sslPaths"), I18n.tr("console.rc.sslPathsHint"));
+        ModifyData.addHint(hintsPanel, "", I18n.tr("console.rc.sslEmptyHint"));
         return hintsPanel;
     }
 
-    private String validateInputs() {
-        StringBuilder errors = new StringBuilder();
+    /** The fields as typed: what is checked and what is saved, never trimmed. */
+    record Typed(String domain, String port, String cert, String key, String chain) { }
 
-        String domain = roundcube_domain.getText().trim();
-        String port = roundcube_port.getText().trim();
-        String sslCert = roundcube_ssl_cert.getText().trim();
-        String sslKey = roundcube_ssl_key.getText().trim();
-        String sslChain = roundcube_ssl_chain.getText().trim();
-
-        // Domain is required
-        if (domain.isEmpty()) {
-            errors.append("- ").append(org.daemoxcp.mail.i18n.I18n.tr("console.rc.domainRequired")).append("\n");
-        } else if (!HOST_PATTERN.matcher(domain).matches()) {
-            errors.append("- ").append(org.daemoxcp.mail.i18n.I18n.tr("console.rc.domainChars")).append("\n");
-        } else if (domain.equalsIgnoreCase(org.daemoxcp.mail.system.InstallNames.DEFAULT_WEBMAIL)) {
-            // The factory name is not a name (finding 244): the installation would not start.
-            errors.append("- ").append(org.daemoxcp.mail.i18n.I18n.tr("console.rc.domainExample")).append("\n");
-        }
-
-        // Port is required
-        if (port.isEmpty()) {
-            errors.append("- ").append(org.daemoxcp.mail.i18n.I18n.tr("console.rc.portRequired")).append("\n");
-        } else if (!PORT_PATTERN.matcher(port).matches()) {
-            errors.append("- ").append(org.daemoxcp.mail.i18n.I18n.tr("console.rc.portDigits")).append("\n");
-        } else {
-            int portNum = Integer.parseInt(port);
-            if (portNum < 1 || portNum > 65535) {
-                errors.append("- ").append(org.daemoxcp.mail.i18n.I18n.tr("console.rc.portRange")).append("\n");
-            }
-        }
-
-        // SSL paths validation (optional but if one is provided, both needed)
-        if (!sslCert.isEmpty() && !PATH_PATTERN.matcher(sslCert).matches()) {
-            errors.append("- ").append(org.daemoxcp.mail.i18n.I18n.tr("console.rc.certChars")).append("\n");
-        }
-        if (!sslKey.isEmpty() && !PATH_PATTERN.matcher(sslKey).matches()) {
-            errors.append("- ").append(org.daemoxcp.mail.i18n.I18n.tr("console.rc.keyChars")).append("\n");
-        }
-        if (!sslCert.isEmpty() && sslKey.isEmpty()) {
-            errors.append("- ").append(org.daemoxcp.mail.i18n.I18n.tr("console.rc.keyNeeded")).append("\n");
-        }
-        if (sslCert.isEmpty() && !sslKey.isEmpty()) {
-            errors.append("- ").append(org.daemoxcp.mail.i18n.I18n.tr("console.rc.certNeeded")).append("\n");
-        }
-        if (!sslChain.isEmpty() && !PATH_PATTERN.matcher(sslChain).matches()) {
-            errors.append("- ").append(org.daemoxcp.mail.i18n.I18n.tr("console.rc.chainChars")).append("\n");
-        }
-
-        // The webmail's certificate like the panel's (finding 243): the files exist, the certificate covers the
-        // webmail's name, it is valid now and the key is its own. nginx reads them from there: they must stay
-        // where they are.
-        certCheck = null;
-        if (errors.length() == 0 && !sslCert.isEmpty() && !sslKey.isEmpty()) {
-            try {
-                certCheck = org.daemoxcp.mail.security.PemTls.check("webmail", domain,
-                        org.daemoxcp.mail.security.PemTls.readFile(java.nio.file.Path.of(sslCert)),
-                        org.daemoxcp.mail.security.PemTls.readFile(java.nio.file.Path.of(sslKey)), java.time.Instant.now());
-                for (String e : certCheck.errors()) errors.append("- ").append(e).append("\n");
-            } catch (java.io.IOException e) {
-                errors.append("- ").append(e.getMessage()).append("\n");
-            }
-        }
-
-        return errors.length() > 0 ? errors.toString() : null;
+    private Typed typed() {
+        return new Typed(domainBox.getText(), portBox.getText(), certBox.getText(), keyBox.getText(), chainBox.getText());
     }
 
-    private org.daemoxcp.mail.security.PemTls.Check certCheck;
+    /** What is wrong with the fields as typed, one line each; empty if nothing. Pure: the files are read afterwards. */
+    static List<String> problems(Typed t) {
+        List<String> out = new ArrayList<>();
+        if (t.domain().isEmpty()) out.add(I18n.tr("console.rc.domainRequired"));
+        else if (!HOST_PATTERN.matcher(t.domain()).matches()) out.add(I18n.tr("console.rc.domainChars"));
+        // The factory name is not a name (finding 244): the installation would not start.
+        else if (t.domain().equalsIgnoreCase(InstallNames.DEFAULT_WEBMAIL)) out.add(I18n.tr("console.rc.domainExample"));
+
+        if (t.port().isEmpty()) out.add(I18n.tr("console.rc.portRequired"));
+        else if (!PORT_PATTERN.matcher(t.port()).matches()) out.add(I18n.tr("console.rc.portDigits"));
+        else if (Integer.parseInt(t.port()) < 1 || Integer.parseInt(t.port()) > 65535) out.add(I18n.tr("console.rc.portRange"));
+
+        // The paths are optional, but certificate and key go together
+        if (!PATH_PATTERN.matcher(t.cert()).matches()) out.add(I18n.tr("console.rc.certChars"));
+        if (!PATH_PATTERN.matcher(t.key()).matches()) out.add(I18n.tr("console.rc.keyChars"));
+        if (!t.cert().isEmpty() && t.key().isEmpty()) out.add(I18n.tr("console.rc.keyNeeded"));
+        if (t.cert().isEmpty() && !t.key().isEmpty()) out.add(I18n.tr("console.rc.certNeeded"));
+        if (!PATH_PATTERN.matcher(t.chain()).matches()) out.add(I18n.tr("console.rc.chainChars"));
+        return out;
+    }
+
+    private PemTls.Check certCheck;
+
+    /**
+     * The fields, then the webmail's certificate like the panel's (finding 243): the files exist, the certificate covers
+     * the webmail's name, it is valid now and the key is its own. nginx reads them from there: they must stay there.
+     */
+    private String validateInputs() {
+        Typed t = typed();
+        List<String> errors = new ArrayList<>(problems(t));
+        certCheck = null;
+        if (errors.isEmpty() && !t.cert().isEmpty()) {
+            try {
+                certCheck = PemTls.check(whose(), t.domain(), PemTls.readFile(java.nio.file.Path.of(t.cert())),
+                        PemTls.readFile(java.nio.file.Path.of(t.key())), java.time.Instant.now());
+                errors.addAll(certCheck.errors());
+            } catch (java.io.IOException e) {
+                errors.add(e.getMessage());
+            }
+        }
+        return errors.isEmpty() ? null : "- " + String.join("\n- ", errors);
+    }
 
     private void onSubmit() {
         String validationErrors = validateInputs();
         if (validationErrors != null) {
-            MessageDialog.showMessageDialog(
-                    this.gui,
-                    org.daemoxcp.mail.i18n.I18n.tr("console.invalidTitle"),
-                    org.daemoxcp.mail.i18n.I18n.tr("console.invalidText") + "\n\n" + validationErrors,
-                    MessageDialogButton.OK
-            );
+            say("console.invalidTitle", I18n.tr("console.invalidText") + "\n\n" + validationErrors);
             return;
         }
-
-        StringBuilder message = new StringBuilder();
-        message.append(org.daemoxcp.mail.i18n.I18n.tr("console.rc.domain")).append(" ").append(roundcube_domain.getText()).append("\n");
-        message.append(org.daemoxcp.mail.i18n.I18n.tr("console.hint.port")).append(" ").append(roundcube_port.getText()).append("\n");
-        if (!roundcube_ssl_cert.getText().trim().isEmpty()) {
-            message.append(org.daemoxcp.mail.i18n.I18n.tr("console.rc.sslTheseFiles")).append("\n");
-            if (certCheck != null) {
-                for (String line : certCheck.info()) message.append(line).append("\n");
-                for (String w : certCheck.warnings()) message.append(org.daemoxcp.mail.i18n.I18n.tr("console.warning")).append(" ").append(w).append("\n");
-            }
-        } else {
-            message.append(org.daemoxcp.mail.i18n.I18n.tr("console.rc.sslDefault")).append("\n");
-        }
-
-        MessageDialogButton result = MessageDialog.showMessageDialog(
-                this.gui,
-                org.daemoxcp.mail.i18n.I18n.tr("console.confirmTitle"),
-                org.daemoxcp.mail.i18n.I18n.tr("console.rc.confirmSave") + "\n\n" + message.toString(),
-                MessageDialogButton.Cancel,
-                MessageDialogButton.OK
-        );
-
-        if (result == MessageDialogButton.OK) {
-            if (saveDataToDatabase()) {
-                MessageDialog.showMessageDialog(
-                        this.gui,
-                        org.daemoxcp.mail.i18n.I18n.tr("console.savedTitle"),
-                        org.daemoxcp.mail.i18n.I18n.tr("console.rc.saved", java.util.Map.of("url", "https://" + roundcube_domain.getText() + ":" + roundcube_port.getText())),
-                        MessageDialogButton.OK
-                );
-                window.close();
-            } else {
-                MessageDialog.showMessageDialog(
-                        this.gui,
-                        org.daemoxcp.mail.i18n.I18n.tr("console.errorTitle"),
-                        org.daemoxcp.mail.i18n.I18n.tr("console.rc.saveFailed"),
-                        MessageDialogButton.OK
-                );
-            }
-        }
-    }
-
-    private void onExit() {
-        MessageDialogButton result = MessageDialog.showMessageDialog(
-                this.gui,
-                org.daemoxcp.mail.i18n.I18n.tr("console.exitTitle"),
-                org.daemoxcp.mail.i18n.I18n.tr("console.rc.exitText"),
-                MessageDialogButton.Cancel,
-                MessageDialogButton.OK
-        );
-
-        if (result == MessageDialogButton.OK) {
+        String about = certCheck == null ? I18n.tr("console.rc.sslDefault") + "\n" : I18n.tr("console.rc.sslTheseFiles") + "\n" + ModifyData.about(certCheck);
+        if (!confirmed(domainBox.getText(), portBox.getText(), about)) return;
+        if (saveDataToDatabase()) {
+            say("console.savedTitle", I18n.tr("console.rc.saved", Map.of("url", url())));
             window.close();
         }
     }
 
+    /** What is about to be saved; Cancel first: it is the button that has the focus. */
+    private boolean confirmed(String domain, String port, String aboutCertificate) {
+        String message = I18n.tr("console.rc.domain") + " " + domain + "\n" + I18n.tr("console.hint.port") + " " + port + "\n\n" + aboutCertificate;
+        return new Welcome(I18n.tr("console.confirmTitle"), I18n.tr("console.rc.confirmSave") + "\n\n" + message,
+                MessageDialogButton.Cancel, MessageDialogButton.OK).show(gui) == MessageDialogButton.OK;
+    }
+
+    private void say(String title, String text) {
+        new Welcome(I18n.tr(title), text).show(gui);
+    }
+
+    private void onExit() {
+        MessageDialogButton result = new Welcome(I18n.tr("console.exitTitle"), I18n.tr("console.rc.exitText"),
+                MessageDialogButton.Cancel, MessageDialogButton.OK).show(gui);
+        if (result == MessageDialogButton.OK) window.close();
+    }
+
+    /** True when saved; otherwise it is said. */
     private boolean saveDataToDatabase() {
-        try {
-            return database_manager.updateRoundcubeConfig(
-                    roundcube_domain.getText().trim(),
-                    roundcube_port.getText().trim(),
-                    roundcube_ssl_cert.getText().trim(),
-                    roundcube_ssl_key.getText().trim(),
-                    roundcube_ssl_chain.getText().trim()
-            );
-        } catch (Exception e) {
-            return false;
-        }
+        if (database_manager.updateRoundcubeConfig(domainBox.getText(), portBox.getText(), certBox.getText(), keyBox.getText(), chainBox.getText())) return true;
+        say("console.errorTitle", I18n.tr("console.rc.saveFailed"));
+        return false;
     }
 }

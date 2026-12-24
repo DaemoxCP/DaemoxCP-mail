@@ -237,7 +237,7 @@ final class RequestFilters {
 
     /** 421: this server is not the one for the requested name. No details to the requester. */
     void sendMisdirected(HttpExchange exchange) throws IOException {
-        byte[] body = "Misdirected request\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] body = "Misdirected request: this server does not answer to this name.\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
         exchange.sendResponseHeaders(421, body.length);
         try (java.io.OutputStream os = exchange.getResponseBody()) { os.write(body); }

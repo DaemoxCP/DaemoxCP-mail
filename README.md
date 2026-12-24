@@ -21,7 +21,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 **English** · [Italiano](README.it.md)
 
-<img src="docs/screenshots/en/home.png" alt="The DaemoxCP Mail dashboard: the DNS records the mail server needs, with their current and expected values" width="900">
+<img src="docs/screenshots/en/home.png" alt="The Home page of DaemoxCP Mail: the DNS records the mail server needs, with their current and expected values" width="900">
 
 </div>
 
@@ -40,6 +40,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 - [Requirements](#requirements)
 - [The mail stack](#the-mail-stack)
 - [Security model: who runs as root, and why](#security-model-who-runs-as-root-and-why)
+- [What it changes on your server, and how to remove it](#what-it-changes-on-your-server-and-how-to-remove-it)
 - [Installation](#installation)
 - [Daily use](#daily-use)
 - [Mail programs](#mail-programs)
@@ -216,8 +217,8 @@ It is **careful**. The panel never changes anything it cannot check, and it says
 <td><img src="docs/screenshots/en/domains.png" alt="Mail domains page"><br><sub>Domains, with their mailboxes, aliases and DKIM state.</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/en/home-dark.png" alt="The dashboard in the dark theme"><br><sub>Dark theme.</sub></td>
-<td align="center"><img src="docs/screenshots/en/mobile-home.png" alt="The dashboard on a phone" width="260"><br><sub>On a phone.</sub></td>
+<td><img src="docs/screenshots/en/home-dark.png" alt="The Home page in the dark theme"><br><sub>Dark theme.</sub></td>
+<td align="center"><img src="docs/screenshots/en/mobile-home.png" alt="The Home page on a phone" width="260"><br><sub>On a phone.</sub></td>
 </tr>
 </table>
 
@@ -407,6 +408,66 @@ Privately, never in a public issue: how, in [SECURITY.md](SECURITY.md).
 
 ---
 
+## What it changes on your server, and how to remove it
+
+### What it changes
+
+The panel uses FreeBSD's own packages and writes their configuration. This is everything it touches, and when. It wants a
+server of its own: on one that already does something else, read this before installing.
+
+| When | What changes |
+|---|---|
+| **The terminal menu opens**, the first time | only folders of its own: `/var/db/daemoxcp-mail/`, `/usr/local/etc/daemoxcp-mail/` (the passwords and the keys) and `/var/log/daemoxcp-mail/`, besides its files next to the jar |
+| **The panel starts**, the first time | two users without a password or a shell, `daemoxcp_mail` for the pages and `sievec` for the mail filters; the update program `/usr/local/sbin/daemoxcp-mail-update` |
+| **Menu, 1)** | the time zone, the clock's synchronisation, the DNS resolvers (`/etc/resolv.conf`, `/etc/dhclient.conf`) |
+| **Menu, 2) and 3)** | only the panel's own settings: its name and its certificate, and the webmail's |
+| **Menu, 4)** | the mail server. **What was there is deleted**: the configuration of Postfix, Dovecot and Rspamd, the mailboxes in `/var/vmail/`; before, on ZFS, a copy of the whole system is made, and option 6 goes back to it. The packages postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban and bind-tools, with their configuration and their users; `vmail`, the owner of the mail, and `roundcube`, for the webmail, also without a password or a shell. FreeBSD's own sendmail is turned off, and the system's messages go through Postfix. The server gets a DNS resolver of its own, `local_unbound`. The firewall `pf`, only when the server has no `/etc/pf.conf`: SSH stays open as it was, then mail, 80, 443, the webmail and the panel; a `pf.conf` of yours is never touched |
+| ***SSL certificates***, the first request to Let's Encrypt | the package acme.sh, with its user `acme` |
+| ***Diagnostics***, "Start at boot" | the service `/usr/local/etc/rc.d/daemoxcp_mail` |
+| **Each mailbox** | its folder in `/var/vmail/`; no user of the system |
+
+In `/etc/rc.conf` it adds the lines that start these services with the server, those that keep sendmail off, the users of
+Rspamd and PHP, and `syslogd_flags="-ss"`, so that the system's log takes nothing from the network. In
+`/etc/periodic.conf`, the daily checks that belong to sendmail are turned off.
+
+**It never touches** SSH (its port, its keys, who gets in), the other users and their folders, a `pf.conf` that is not
+its own, and the packages and services that are not in this table.
+
+### Removing the panel, keeping the mail
+
+The mail does not go through the panel: Postfix, Dovecot, Rspamd and the webmail go on without it, also after a restart.
+What stops is what the panel did: the limits on what each mailbox sends, the spam filter learning from what people move
+into *Junk*, the change of password from the webmail, the automatic configuration of mail programs, the MTA-STS policy, the
+reports. And **nobody renews the Let's Encrypt certificates**: before they expire, renew them another way.
+
+As root:
+
+```bash
+service daemoxcp_mail stop
+sysrc -x daemoxcp_mail_enable
+rm /usr/local/etc/rc.d/daemoxcp_mail /usr/local/sbin/daemoxcp-mail-update
+rm -f /usr/local/etc/newsyslog.conf.d/daemoxcp-mail-auth.conf   # its user goes away below, and newsyslog would stop at it
+postconf -e "smtpd_data_restrictions = $(postconf -h smtpd_data_restrictions | sed 's/check_policy_service { unix:private.daemoxcp-sending-limits[^}]*}[, ]*//')"
+rm -f /usr/local/etc/dovecot/conf.d/16-learn-from-users.conf   # nobody would empty the folder it fills
+service postfix reload && service dovecot reload
+rm -rf /var/spool/daemoxcp-learn
+pw userdel daemoxcp_mail
+chown -R root:wheel /usr/local/etc/daemoxcp-mail && chmod -R go-rwx /usr/local/etc/daemoxcp-mail
+cd /home/panel && rm -rf daemoxcp-mail.jar database install_scripts admin run.sh
+```
+
+- `/usr/local/etc/daemoxcp-mail/` stays, for root alone: MySQL's passwords are in it (`root-secrets.properties`).
+- `/var/db/daemoxcp-mail/` and `/usr/local/libexec/daemoxcp-mail/` stay: `pf`, fail2ban, PHP and the webmail read their
+  lists and their keys there. MySQL's database stays too: the domains, the mailboxes and the aliases are in it.
+- If you had turned on MTA-STS, delete the `_mta-sts` record of each domain from the DNS: the policy it announces no longer
+  answers.
+- `/etc/pf.conf` stays, and goes on protecting the server: it is yours from now on.
+
+To take everything away, the mail included, save what you need and start again from a new server: it is quicker and surer
+than undoing one thing at a time.
+
+---
+
 ## Installation
 
 The whole installation, from a FreeBSD server that has just been created to a mail server whose panel comes
@@ -521,13 +582,18 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
    | `example.com` | `webmail.example.com` | `webmail-origin.pem` and `webmail-origin.key` |
 
    With the panel and the webmail in the same domain, one certificate with both names is enough: save a second copy of
-   it with the webmail's file names, because step 5 needs both pairs.
+   it with the webmail's file names, because step 6 asks for both pairs.
 4. **An API token for the panel.** *My Profile*, *API Tokens*, *Create Token*, template *Edit zone DNS*. It
    already has **Zone › DNS › Edit**: add **Zone › Zone › Read**, and in *Zone Resources* › *Include* › *Specific
    zone* choose each mail domain. Never the Global API Key. You enter it in the panel in step 7.
 5. **Only your addresses reach the panel (recommended).** The panel asks for a passkey at every sign-in, but nobody
    else needs to see even its sign-in page. A custom rule at Cloudflare blocks every request to the panel that does
    not come from your addresses, before it reaches the server. The Free plan allows it: 5 custom rules and one list.
+
+   Once the panel runs, *Settings* › *Who can open this panel* writes this rule for you: it knows the address you are
+   at, you add the others, you copy the rule and paste it at Cloudflare. "Check from outside" in the same box says what
+   everyone else gets. By hand, or before the panel is installed:
+
    1. **The list of your addresses.** In the account, *Configurations* › *Lists* › *Create new list* (the *Manage
       lists* link next to a rule's value leads there too): content type **IP**, a name such as `panel_admins` (only
       lowercase letters, digits and `_`), and your addresses: your IPv4 and, if you have one, your IPv6 network as a
@@ -552,7 +618,7 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
       the webmail, the mail names or sites, limit it to the panel's name (*Edit expression*):
 
       ```
-      (http.host eq "panel.example.com" and not ip.src in $panel_admins)
+      (http.host in {"panel.example.com" "panel.example.com:2096"} and not ip.src in $panel_admins)
       ```
 
       Do not put the webmail's name in it unless only you use the webmail: the owners of the mailboxes sign in to
@@ -573,7 +639,9 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
    | The panel opens from the phone too | The rule is in another domain, or not deployed, or the panel's record is **DNS only**: make it **Proxied** |
    | Error 521 or 522 | Cloudflare does not reach the server: the panel is not running, or your provider's firewall does not let Cloudflare's addresses in on 2096 |
    | Error 525 or 526 | The certificate you gave the panel (step 6, option 2) is not for the panel's name, or has ended: make an origin certificate for `mail1.example.net` |
+   | "Misdirected request: this server does not answer to this name" | The panel answers only to its own name. Give it the name you opened in option 2 of the menu, or correct the DNS record: it leads to another server |
    | The panel answers by the server's address | Your provider's firewall lets everyone in on 2096: only Cloudflare's addresses must |
+   | You do not know which of these it is | *Settings* › *Who can open this panel* › *Check from outside* says it, and what to do |
 
    The rule holds only together with
    the provider's firewall of step 1, where 2096 accepts only Cloudflare's addresses: without it, whoever knows the
@@ -655,48 +723,34 @@ mount | grep -q ' on /proc ' || mount /proc; java -version
    ```bash
    scp target/daemoxcp-mail.jar root@203.0.113.10:/home/panel/
    ```
-3. **Copy the origin certificates.** The panel's pair can go anywhere: the panel reads it once and keeps it.
-   The webmail's pair must stay where you put it, because nginx reads it from there: use
-   `/usr/local/etc/ssl/webmail/`, never `/usr/local/etc/ssl/mail/`, which the installation empties.
+3. **The origin certificates.** In step 6 you paste them in the menu, straight from Cloudflare's page: there is nothing
+   to copy. If you prefer files, put them in a folder that only root opens; the panel makes its own copy and does not
+   need them any more afterwards. From your computer:
 
    ```bash
-   install -d -m 700 /root/certs /usr/local/etc/ssl/webmail
-   ```
-
-   From your computer:
-
-   ```bash
-   scp panel-origin.pem panel-origin.key root@203.0.113.10:/root/certs/
+   ssh root@203.0.113.10 'install -d -m 700 /root/certs'
    ```
 
    ```bash
-   scp webmail-origin.pem webmail-origin.key root@203.0.113.10:/usr/local/etc/ssl/webmail/
-   ```
-
-   On the server, keep the private keys readable by root only:
-
-   ```bash
-   chmod 600 /root/certs/*.key /usr/local/etc/ssl/webmail/*.key
+   scp panel-origin.pem panel-origin.key webmail-origin.pem webmail-origin.key root@203.0.113.10:/root/certs/
    ```
 
 ### Step 6 — The terminal menu
 
-Open the menu from the panel's folder, in a terminal of at least 120 × 40 characters (from your computer:
-`ssh -t root@203.0.113.10`):
+Open the menu from the panel's folder (from your computer: `ssh -t root@203.0.113.10`). An ordinary window of 80 × 24
+characters is enough; only the whole forms of options 2 and 3, *Everything on one page*, want 110 × 36.
 
 ```bash
 cd /home/panel && java -jar daemoxcp-mail.jar
 ```
 
-How to move around:
+**Follow the line at the top**: it always says the next step still to do, in the order below. And before the installation
+starts, the menu looks at what would stop it halfway (no network, a full disk, the wrong FreeBSD, a folder the panel's
+own user cannot open): then it says so, with what to do, and touches nothing.
 
-- Arrows to move, Enter to choose, Tab to go from a field or button to the next.
-- Options 1 to 4, option 6 and the last item ask for a confirmation first, with *Cancel* selected: press Tab to reach
-  *OK*, then Enter.
-- In a window with one field, Enter confirms what you typed.
-- In a form (options 2 and 3), some fields already hold a value: an example or the current one. The *Clear*
-  button next to a field empties it. *Save* shows what the panel found, with *Cancel* and *OK*: Tab to *OK* and
-  Enter. *Exit* (in option 3, *Cancel*) asks you to confirm, because changes not saved are lost.
+How to move around: arrows to move, Enter to choose, Tab to go to the next field or button, Esc to go out without
+changing anything. In a window with one field, Enter confirms what you typed. When something is about to change,
+*Cancel* is the selected button: Tab to *OK*, then Enter.
 
 Go through the options in this order:
 
@@ -704,33 +758,58 @@ Go through the options in this order:
    `Europe/Rome` or `UTC`): names that do not exist are refused. The field already holds the server's current
    zone. It also turns on NTP and sets Cloudflare's DNS servers (1.1.1.1 and 1.0.0.1); option 4 then gives the
    server its own local resolver.
-2. **2) Edit Panel Configuration.**
-   - *PANEL PORT*: `2096` (already there);
-   - *PANEL HOST*: the panel's name, `mail1.example.net`, in place of the `127.0.0.1` already there (not an IP
-     address: passkeys and Cloudflare need a name);
-   - *SSL CERTIFICATE* and *SSL PRIVATE KEY*: `/root/certs/panel-origin.pem` and
-     `/root/certs/panel-origin.key` (pasting the PEM text works too).
-
-   Before saving, the panel checks that the certificate is readable, valid now, covers the panel's name and
-   that the key is its own, and shows what it covers and when it expires. It keeps the certificate and the key
-   in its own configuration: after saving, the menu comes back, and the form opened again shows the PEM text
-   instead of the path.
-3. **3) Edit Roundcube Configuration.** *DOMAIN* `webmail.example.com` (in place of the example already there),
-   *PORT* `8443`, *SSL CERT PATH* and *SSL KEY PATH* `/usr/local/etc/ssl/webmail/webmail-origin.pem` and
-   `…/webmail-origin.key`. Same checks; when saved it shows the webmail's address.
-4. **4) Install/Reinstall Mail Server.** It asks for the mail name: replace the example `mail.example.com` with
-   yours. It checks the three names, then installs and configures MySQL, Postfix, Dovecot, Rspamd, ClamAV, Redis,
-   nginx, PHP and Roundcube, fail2ban and the firewall. It takes a few minutes and goes on even if the terminal
-   closes; its log is in `/var/log/daemoxcp-mail/`. Before starting it keeps the server as it was in a boot
-   environment. **It erases any existing mail configuration, mailboxes and panel accounts**: on a new server
-   there is nothing to lose. At the end it says "Mail server installed successfully!": press Enter.
+2. **2) Edit Panel Configuration** — *One question at a time*: the panel's name (`mail1.example.net`), its certificate,
+   the key. Each answer is checked before the next question. The name is looked up in the DNS: if it is not there, or is
+   not *Proxied*, it says which record to make, with this server's address, and tries again when you are ready. For the
+   certificate and the key, paste what Cloudflare shows, or write the paths `/root/certs/panel-origin.pem` and
+   `/root/certs/panel-origin.key`: a certificate for another name, or a key that is not its own, is refused there and
+   then. *Everything on one page* has the port (`2096`) too.
+3. **3) Edit Roundcube Configuration** — the same three questions for the webmail: `webmail.example.com`, its
+   certificate, the key (`/root/certs/webmail-origin.pem` and `/root/certs/webmail-origin.key`). At the end it shows the
+   address the webmail will open at, on port `8443`.
+4. **4) Install/Reinstall Mail Server.** It asks for the mail name, `mail.example.com` in this guide, and looks it up
+   too: it must lead to this server, *DNS only*. Then it installs and configures MySQL, Postfix, Dovecot, Rspamd,
+   ClamAV, Redis, nginx, PHP and Roundcube, fail2ban and the firewall. It takes a few minutes and goes on even if the
+   terminal closes; its log is in `/var/log/daemoxcp-mail/`. Before starting it keeps the server as it was in a boot
+   environment. **It erases any existing mail configuration, mailboxes and panel accounts**: on a new server there is
+   nothing to lose. At the end it says "Mail server installed successfully!": press Enter.
 5. **5) Emergency access code.** There is no administrator yet: it asks for a name and an email (no
    confirmation first), creates the first administrator, and shows a **12-digit code**, valid for 15 minutes,
    once. Write it down. If it expires or you lose it, a new one comes from
    `java -jar daemoxcp-mail.jar --access-code` (from `/home/panel`, in a second terminal).
-6. **>>> Start the DaemoxCP Mail web server <<<**, the last item (option 6, going back to before the last
+6. **>>> Start the DaemoxCP Mail web server <<<** (option 6, going back to before the last
    reinstallation, is not needed now). The panel starts and writes what it does in the terminal; leave it open
    for now.
+
+**If something does not work, now or later: 7), Check the installation.** It goes through everything from the beginning,
+changes nothing, and for each thing that is not as it should be says why and what to do. It asks for the panel by its
+name, through Cloudflare, as a stranger would: so it also tells you whether other people see your sign-in page. It looks at
+the mail too: whether its name leads here, the reverse DNS, whether port 25 is open on the way out. The same without the
+menu, with the panel running or not, and in the panel under *Diagnostics*:
+
+```bash
+cd /home/panel && java -jar daemoxcp-mail.jar --check
+```
+
+```
+ [OK   ] System: FreeBSD 15.1-RELEASE-p8 (aarch64).
+ [OK   ] The panel's name: mail1.example.net
+ [LOOK ] The panel's certificate: It is the one the panel made by itself: the
+         browser warns, and Cloudflare in Full (strict) mode refuses it (error
+         526).
+         -> On Cloudflare, SSL/TLS, Origin Server, Create Certificate for
+            mail1.example.net; then terminal menu, option 2.
+ [OK   ] The mail server's name: mail.example.com leads to this server.
+ [FIX  ] Reverse DNS: 203.0.113.10: The address has no reverse DNS. Many mail
+         servers refuse the mail of an address that does not give back the
+         server's name.
+         -> In your provider's panel set the reverse DNS of 203.0.113.10 to
+            mail.example.com (on Hetzner Cloud: the server, Networking).
+```
+
+An installation that stopped halfway (the network went away, the server restarted) is started again from option 4. It empties
+the mailboxes: on a server that already receives mail use *Check the installation* first. A terminal that closes does not
+stop it.
 
 ### Step 7 — The first sign-in, and the panel's own set-up
 
@@ -782,7 +861,7 @@ Go through the options in this order:
 
 | Page | What you do there |
 |---|---|
-| **Dashboard** | the state of the server at a glance, and the DNS still to set up |
+| **Home** | the state of the server at a glance, and the DNS still to set up |
 | **Domains**, **Mailboxes**, **Aliases** | the mail itself, catch-all addresses included; from a mailbox: password, Sieve filters, vacation reply, Apple profile, webmail sign-in |
 | **Mail queue** | what is waiting, why, and what to do with it |
 | **Sending limits** | messages per hour and per day for each mailbox, recipients per message, the maximum message size |
@@ -844,7 +923,7 @@ settings:
 - **The panel itself**: one button. When a new version is out, the panel tells you. Once a day it reads the list
   of releases of [DaemoxCP/DaemoxCP-mail](https://github.com/DaemoxCP/DaemoxCP-mail/releases) on GitHub. If one is
   newer than the panel, it says so, with the link to the release page:
-  - on the *Dashboard*;
+  - on the *Home* page;
   - on the *Updates* page, which also has *Check now*;
   - in the periodic report.
 
@@ -899,7 +978,8 @@ in [`tests/README.md`](tests/README.md).
 
 | Command (from `/home/panel`) | What it does |
 |---|---|
-| `java -jar daemoxcp-mail.jar` | the terminal menu; the web server starts from its last entry |
+| `java -jar daemoxcp-mail.jar` | the terminal menu; the web server starts from its entry ">>> Start" |
+| `java -jar daemoxcp-mail.jar --check` | the whole installation looked at, with what to do about what is wrong (as root; it changes nothing) |
 | `java -jar daemoxcp-mail.jar --web` | only the web server, no menu (what the service runs) |
 | `java -jar daemoxcp-mail.jar --access-code [name]` | a one-time 12-digit sign-in code for an administrator |
 | `java -jar daemoxcp-mail.jar --create-admin <name> <email>` | the first administrator, when there is none |
@@ -912,26 +992,26 @@ in [`tests/README.md`](tests/README.md).
 
 The console commands must run from `/home/panel`: the panel's database is in `database/` next to the jar.
 
-The jar is called `daemoxcp-mail.jar`, without the version: the version is inside it, and on the dashboard.
+The jar is called `daemoxcp-mail.jar`, without the version: the version is inside it, and on the *Home* page.
 
 ### The terminal menu
 
 ```
-╔═══════════════════════════════════════════════════════════════╗
-║             DaemoxCP Mail - Select an option                  ║
-╠═══════════════════════════════════════════════════════════════╣
-║  1) Time zone, clock (NTP) and DNS resolver                   ║
-║  2) Edit Panel Configuration                                  ║
-║  3) Edit Roundcube Configuration                              ║
-║  4) Install/Reinstall Mail Server                             ║
-║  5) Emergency access code                                     ║
-║  6) Go back to the server before the last reinstallation      ║
-║  >>> Start the DaemoxCP Mail web server <<<                   ║
-║  Exit                                                         ║
-╚═══════════════════════════════════════════════════════════════╝
+Next step: option 2, the panel's name and its certificate.
+
+  1) Time zone, clock (NTP) and DNS resolver
+  2) Edit Panel Configuration
+  3) Edit Roundcube Configuration
+  4) Install/Reinstall Mail Server
+  5) Emergency access code
+  6) Go back to the server before the last reinstallation
+  >>> Start the DaemoxCP Mail web server <<<
+  7) Check the installation
+  < Exit >
 ```
 
-Option 6 brings back the boot environment taken before the last installation, and reboots after asking.
+The line at the top is there while the installation is not finished. Option 6 brings back the boot environment taken
+before the last installation, and reboots after asking. Option 7 only reads.
 
 ### In an emergency, from the server's terminal
 
@@ -941,6 +1021,7 @@ panel never closes SSH, in pf or anywhere else, so the terminal is always the wa
 
 | What happened | What to do |
 |---|---|
+| **You do not know what is wrong** | `cd /home/panel && java -jar daemoxcp-mail.jar --check` looks at everything, from the server to what a stranger sees through Cloudflare, and says what to do |
 | **The panel does not open, and its name goes through Cloudflare**: the name changed, Cloudflare's proxy was turned off, or Cloudflare is down, so pf, which lets the panel's port in only from Cloudflare, keeps you out | `cd /home/panel && java -jar daemoxcp-mail.jar --panel-port everyone` lets every address in at once. Set things right from the panel, then turn it on again: `java -jar daemoxcp-mail.jar --panel-port cloudflare` (or the switch in *Diagnostics*). With MySQL stopped only the choice is saved, and the command says how to open the port meanwhile |
 | **Cloudflare shows its block page**: your address changed and is no longer in your list at Cloudflare | not on the server: add the new address to the list in Cloudflare's dashboard (*Configurations* › *Lists*), which you reach from anywhere |
 | **You cannot sign in**: the passkey is lost, the email code does not arrive | `cd /home/panel && java -jar daemoxcp-mail.jar --access-code` (or `--access-code <name>` for a given administrator): a one-time code for the sign-in page, *Code from the server console*. The same command gives the code when a dangerous action asks to confirm who you are |
@@ -960,7 +1041,7 @@ panel never closes SSH, in pf or anywhere else, so the terminal is always the wa
 | `/home/panel/` | the jar, `database/` (the panel's configuration), `install_scripts/` |
 | `/usr/local/etc/daemoxcp-mail/` | the panel's secrets |
 | `/var/db/daemoxcp-mail/` | the panel's state: its logs `panel.log` and `panel-web.log` (past 10 MB copied to `.1` and emptied), jobs, reports, locked packages, public MTA-STS files |
-| `/var/log/daemoxcp-mail/` | installation logs |
+| `/var/log/daemoxcp-mail/` | installation logs, and the terminal menu's, `menu.log` |
 | `/var/log/daemoxcp-mail-auth.log` | sign-ins, for fail2ban |
 | `/usr/local/etc/rc.d/daemoxcp_mail` | the service |
 | `/usr/local/etc/postfix/`, `/usr/local/etc/dovecot/`, `/usr/local/etc/rspamd/` | the mail services, as FreeBSD expects |
@@ -1038,7 +1119,8 @@ window of the console makes it fail.
 ## Troubleshooting
 
 Start from **Diagnostics › Check everything**: it reads the whole server and says what is wrong and what to do
-next, in order of importance. Then:
+next, in order of importance. If the panel does not open, `java -jar daemoxcp-mail.jar --check` from `/home/panel` looks at
+the installation from the terminal, step by step. Then:
 
 | Symptom | Look at |
 |---|---|
@@ -1049,7 +1131,7 @@ next, in order of importance. Then:
 | the webmail or the panel does not open | the name is **Proxied** in Cloudflare, SSL/TLS is **Full (strict)**, and the provider's firewall lets Cloudflare's addresses reach 2096 and 8443 |
 | the panel does not open after its name changed, or after Cloudflare's proxy was turned off | as root, from `/home/panel`: `java -jar daemoxcp-mail.jar --panel-port everyone`, then `--panel-port cloudflare` when it is set right ([In an emergency](#in-an-emergency-from-the-servers-terminal)) |
 | the panel does not answer | `service daemoxcp_mail status`, then `/var/db/daemoxcp-mail/panel.log` |
-| `421 Misdirected Request` | the panel was reached by IP or by another name: use its own name |
+| "Misdirected request" (421) | the panel was reached by IP or by another name: use its own name |
 | the 12-digit code expired, or was lost | a new one, from `/home/panel`: `java -jar daemoxcp-mail.jar --access-code [name]` (the name when there are several administrators) |
 | the code by email does not arrive | the server cannot send mail yet (outgoing port 25): sign in with a passkey or a code from the console |
 | everyone was signed out | the panel was restarted (an upgrade, a reboot): it ends every session, by design |

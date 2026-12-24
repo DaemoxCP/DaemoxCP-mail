@@ -868,23 +868,6 @@ public class AutoDns {
         return false;
     }
 
-    /**
-     * Here there used to be `perche_niente_mtasts()`: the explanation of why MTA-STS was the only
-     * exception in the list, that is, the only record that the panel refused to create.
-     *
-     * The reasoning was correct: RFC 8461 sections 3.2 and 3.3 also want a policy served
-     * on https://mta-sts.<domain>/.well-known/mta-sts.txt by a host with a certificate
-     * valid for that name, and publishing only the TXT would leave a green tick on a defense
-     * that is not there. But the premise, "this panel does not serve that site", stopped
-     * being true the day the 443 card was born. The sentence stayed there for months,
-     * and the DNS page went on denying something that the panel did routinely.
-     *
-     * The right conclusion was not to update that sentence: it was to remove the exception. The
-     * rule it protected (the TXT is not published until the policy answers) now lives
-     * where it should, inside the sequence, which MEASURES that condition instead of
-     * declaring it once and for all. See createTxtMtaSts() above and MtaStsSetup.
-     */
-
     /*
      * ===================================================================
      * Values

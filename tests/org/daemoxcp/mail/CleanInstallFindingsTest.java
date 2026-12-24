@@ -140,7 +140,7 @@ public class CleanInstallFindingsTest {
         String server = read("src/main/java/org/daemoxcp/mail/webserver/WebmailHandlers.java");
         int update = server.indexOf("\"update_ssl\".equals(action)");
         int pairCheck = server.indexOf("PemTls.check(\"webmail\"", update);
-        int firstWrite = server.indexOf("Files.createDirectories(Path.of(sslDir))", update);
+        int firstWrite = server.indexOf("WebmailCertificate.save(", update);
         check("checked like the menu's (PemTls: readable, valid, covers the name, the key is its own) before anything is written",
                 update > 0 && pairCheck > update && firstWrite > pairCheck);
         check("  and nginx.conf is written from NginxMain, keeping the include, only if nginx -t accepts it",
@@ -152,7 +152,9 @@ public class CleanInstallFindingsTest {
         String start = ">>> " + en.getString("console.menu.start").replace("{product}", "DaemoxCP Mail") + " <<<";
         check("EN: the start item as the menu shows it (" + start + ")", readme.contains("**" + start + "**")
                 && !readme.contains(">>> Start DaemoxCP Mail web server <<<"));
-        check("IT: the same", readmeIt.contains("**" + start + "**") && !readmeIt.contains(">>> Start DaemoxCP Mail web server <<<"));
+        // The Italian guide opens the menu in Italian (--lang it): its words are the Italian menu's.
+        String startIt = ">>> " + new org.json.JSONObject(read("src/main/resources/lang/it.json")).getString("console.menu.start").replace("{product}", "DaemoxCP Mail") + " <<<";
+        check("IT: the same (" + startIt + ")", readmeIt.contains("**" + startIt + "**") && readmeIt.contains("java -jar daemoxcp-mail.jar --lang it\n") && !readmeIt.contains(">>> Start DaemoxCP Mail web server <<<"));
         check("EN and IT: freebsd-update shows a pager, q to go on", readme.contains("in a pager: press `q` to go on")
                 && readmeIt.contains("in un visualizzatore: premi `q` per andare avanti"));
         check("EN and IT: Enter confirms a window with one field", readme.contains("Enter confirms what you typed")

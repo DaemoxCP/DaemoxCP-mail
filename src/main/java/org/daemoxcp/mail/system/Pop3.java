@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -128,11 +129,11 @@ public final class Pop3 {
         Files.move(tmp, conf, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         Shell.Result check = Shell.run(Duration.ofSeconds(15), DOVECONF, "-n");
         if (!check.success()) {
-            Files.writeString(conf, current, StandardCharsets.UTF_8);
+            WholeFile.write(conf, current);
             return "ROLLED_BACK: doveconf refuses dovecot.conf with POP3 " + (on ? "on" : "off") + ", nothing changed";
         }
         if (!reloadAndCheck(on)) {
-            Files.writeString(conf, current, StandardCharsets.UTF_8);
+            WholeFile.write(conf, current);
             Shell.run(Duration.ofSeconds(60), "service", "dovecot", "restart");
             return "ROLLED_BACK: after a reload and a restart, ports 110/995 were not " + (on ? "open" : "closed")
                     + " or IMAP (993) was not open; dovecot.conf put back and Dovecot restarted";

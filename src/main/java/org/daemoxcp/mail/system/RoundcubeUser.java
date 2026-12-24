@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -753,7 +754,7 @@ public final class RoundcubeUser {
 
     /** Writes a new file as root, readable by everyone (pool, rotations, nginx), or rewrites it in its place. */
     private static void write(Path p, String content) throws IOException {
-        Files.writeString(p, content, StandardCharsets.UTF_8);
+        WholeFile.write(p, content);
     }
 
     // ===================== the real services =====================

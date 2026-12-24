@@ -9,6 +9,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -314,7 +315,7 @@ public final class RoundcubeUpdate {
                     return "failed";
                 }
                 lines.set(n, old.replace(root + ";", root + "/public_html;"));
-                Files.write(Paths.get(file), lines);
+                WholeFile.write(Paths.get(file), lines);
                 touched.add(file);
                 job.write("    " + file + ":" + (n + 1) + "  root -> " + root + "/public_html");
             }
@@ -505,7 +506,7 @@ public final class RoundcubeUpdate {
             if (pass != null && !pass.isEmpty()) pb.environment().put("MYSQL_PWD", pass);
             Process pr = pb.start();
             if (!pr.waitFor(1800, java.util.concurrent.TimeUnit.SECONDS)) {
-                pr.destroyForcibly();
+                org.daemoxcp.mail.util.ProcessStop.force(pr);
                 return r.put("error", I18n.tr("server.um.rcDumpOneAttempt.1"));
             }
             String message = UpdateManager.sh("cat \"$1\" 2>/dev/null", 30, err).replace("\n", " ").trim();

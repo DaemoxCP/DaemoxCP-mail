@@ -121,7 +121,7 @@ public final class MysqlRoot {
                 catch (IOException e) { return ""; }
             });
             if (!p.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                p.destroyForcibly();
+                org.daemoxcp.mail.util.ProcessStop.force(p);
                 return new Shell.Result(-1, "mysql did not answer", true, cmd);
             }
             return new Shell.Result(p.exitValue(), out.get(5, TimeUnit.SECONDS), false, cmd);

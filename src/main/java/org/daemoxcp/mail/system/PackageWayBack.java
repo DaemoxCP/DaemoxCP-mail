@@ -57,6 +57,21 @@ public final class PackageWayBack {
      */
     static final String REINSTALL_PREFIX = "reinstall-before-";
     static final int REINSTALL_KEEP = 2;
+
+    /**
+     * What such a copy holds, written on it (a property of its file system) when it is made: NOTHING, no mail server yet;
+     * HALFWAY, a mail server whose installation had stopped halfway; "mail-3", a mail server with three domains. Until
+     * 24/12/2026 they were all alike: after an installation cut halfway and done again, option 6 went back to the broken
+     * server, and a third one removed the copy that had the mail. One made by an earlier panel says nothing: whole.
+     */
+    static final String HOLDS = "daemoxcp-mail:holds";
+    static final String NOTHING = "nothing", HALFWAY = "halfway";
+
+    /** A copy made before a complete installation. {@code held}: in use now or at the next start, never to be removed. */
+    record Copy(String name, boolean held, String holds) {
+        boolean halfway() { return HALFWAY.equals(holds); }
+        boolean noMailServer() { return NOTHING.equals(holds); }
+    }
     public static final java.util.regex.Pattern REINSTALL_OWN = java.util.regex.Pattern.compile(
             "^reinstall-before-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}$");
 
@@ -152,19 +167,65 @@ public final class PackageWayBack {
         return used.matches("[0-9]+") ? Long.parseLong(used) : -1;
     }
 
-    /** The most recent reinstallation way back on this system, or "" if there is none. */
-    static String newestReinstallWayBack() {
-        String newest = "";
-        for (String line : run("bectl list -H 2>/dev/null | cut -f1", 60).outputTrim().split("\n")) {
-            String n = line.trim();
-            if (REINSTALL_OWN.matcher(n).matches() && n.compareTo(newest) > 0) newest = n;
-        }
-        return newest;
+    /** Where the boot environments are ("zroot/ROOT"), "" if it is not known. */
+    private static String parent() {
+        String root = run("zfs list -H -o name / 2>/dev/null", 30).outputTrim();
+        return root.contains("/") ? root.substring(0, root.lastIndexOf('/')) : "";
     }
 
-    /** Before the full reinstallation: like {@link #before}, with the reinstallation's name. */
+    /** The copies made before the complete installations, the most recent first. */
+    static List<Copy> reinstallCopies() {
+        String parent = parent();
+        Map<String, String> holds = new java.util.HashMap<>();
+        if (!parent.isEmpty())
+            for (String line : run("zfs get -H -d 1 -t filesystem -o name,value \"$1\" \"$2\" 2>/dev/null", 30, HOLDS, parent).outputTrim().split("\n")) {
+                String[] f = line.split("\t");
+                if (f.length == 2 && !f[1].trim().equals("-")) holds.put(f[0].trim().substring(f[0].trim().lastIndexOf('/') + 1), f[1].trim());
+            }
+        List<Copy> out = new ArrayList<>();
+        for (String line : run("bectl list -H 2>/dev/null", 60).outputTrim().split("\n")) {
+            String[] f = line.split("\t");
+            String name = f[0].trim();
+            // N = in use now, R = at the next boot, T = only at the next boot.
+            if (f.length >= 2 && REINSTALL_OWN.matcher(name).matches())
+                out.add(new Copy(name, f[1].matches(".*[NRT].*"), holds.getOrDefault(name, "")));
+        }
+        out.sort(java.util.Comparator.comparing(Copy::name).reversed());
+        return out;
+    }
+
+    /** The copy to go back to: the most recent whole one, or the most recent if none is whole; null if there is none. Pure. */
+    static Copy best(List<Copy> newestFirst) {
+        for (Copy c : newestFirst) if (!c.halfway()) return c;
+        return newestFirst.isEmpty() ? null : newestFirst.get(0);
+    }
+
+    static Copy bestCopy() {
+        return best(reinstallCopies());
+    }
+
+    /** The way back of a reinstallation on this system (the last whole one), or "" if there is none. */
+    static String reinstallWayBack() {
+        Copy c = bestCopy();
+        return c == null ? "" : c.name();
+    }
+
+    /** What a copy made now would hold. */
+    static String holdsNow() {
+        if (ReinstallJob.serverHalfway()) return HALFWAY;
+        int domains = InstallQuestion.domains().size();
+        return domains == 0 && !java.nio.file.Files.exists(InstallQuestion.installed) ? NOTHING : "mail-" + domains;
+    }
+
+    /** Before the full reinstallation: like {@link #before}, with the reinstallation's name, and what it holds. */
     public static Prepared beforeInstallation(Consumer<String> log) {
-        return create(log, reinstallName(ZonedDateTime.now()));
+        String holds = holdsNow();
+        Prepared p = create(log, reinstallName(ZonedDateTime.now()));
+        if (!p.name().isEmpty()) {
+            Shell.Result s = run("zfs set \"$1\"=\"$2\" \"$3\"/\"$4\" 2>&1", 30, HOLDS, holds, parent(), p.name());
+            if (!s.success()) LOGGER.warning("What " + p.name() + " holds (" + holds + ") could not be written on it: " + s.outputTrim());
+        }
+        return p;
     }
 
     private static Prepared create(Consumer<String> log, String name) {
@@ -219,21 +280,38 @@ public final class PackageWayBack {
                                    : I18n.tr("server.um.x.wbPruneFailed", Map.of("name", p.name(), "err", err)));
             return;
         }
-        log.accept(I18n.tr("server.reinstall.wayBackKept", Map.of("name", p.name())));
-        prune(log, REINSTALL_OWN, REINSTALL_KEEP, "server.reinstall.wayBackPruned");
+        List<Copy> copies = reinstallCopies();
+        Copy best = best(copies);
+        if (best == null || best.name().equals(p.name())) log.accept(I18n.tr("server.reinstall.wayBackKept", Map.of("name", p.name())));
+        else log.accept(I18n.tr("server.reinstall.wayBackWhole", Map.of("name", best.name())));
+        for (Copy c : surplus(copies)) {
+            String err = destroy(c.name());
+            if (err != null) log.accept(I18n.tr("server.um.x.wbPruneFailed", Map.of("name", c.name(), "err", err)));
+            else if (c.halfway()) log.accept(I18n.tr("server.reinstall.wayBackHalfwayPruned", Map.of("name", c.name())));
+            else log.accept(I18n.tr("server.reinstall.wayBackPruned", Map.of("name", c.name(), "keep", String.valueOf(REINSTALL_KEEP))));
+        }
+    }
+
+    /**
+     * The copies to remove: beyond the last REINSTALL_KEEP whole ones, and beyond the last one of a server stopped halfway,
+     * which are counted apart so that attempts that fail never take the place of the server that had the mail. Pure.
+     */
+    static List<Copy> surplus(List<Copy> newestFirst) {
+        List<Copy> out = new ArrayList<>();
+        int whole = 0, halfway = 0;
+        for (Copy c : newestFirst) {
+            if (c.held()) continue;
+            if (c.halfway() ? ++halfway > 1 : ++whole > REINSTALL_KEEP) out.add(c);
+        }
+        return out;
     }
 
     /** Removes the oldest package boot environments, keeping the last 'keep'. */
     static void prune(Consumer<String> log, int keep) {
-        prune(log, OWN, keep, "server.um.x.wbPruned");
-    }
-
-    /** Removes the oldest among those of the pattern 'own', keeping the last 'keep'. */
-    static void prune(Consumer<String> log, java.util.regex.Pattern ownNames, int keep, String prunedKey) {
         List<String> own = new ArrayList<>();
         for (String line : run("bectl list -H 2>/dev/null", 60).outputTrim().split("\n")) {
             String[] f = line.split("\t");
-            if (f.length < 2 || !ownNames.matcher(f[0].trim()).matches()) continue;
+            if (f.length < 2 || !OWN.matcher(f[0].trim()).matches()) continue;
             // N = in use now, R = at the next boot, T = only at the next boot: never touch them.
             if (f[1].contains("N") || f[1].contains("R") || f[1].contains("T")) continue;
             own.add(f[0].trim());
@@ -241,7 +319,7 @@ public final class PackageWayBack {
         java.util.Collections.sort(own);
         for (int i = 0; i < own.size() - keep; i++) {
             String err = destroy(own.get(i));
-            log.accept(err == null ? I18n.tr(prunedKey, Map.of("name", own.get(i), "keep", String.valueOf(keep)))
+            log.accept(err == null ? I18n.tr("server.um.x.wbPruned", Map.of("name", own.get(i), "keep", String.valueOf(keep)))
                                    : I18n.tr("server.um.x.wbPruneFailed", Map.of("name", own.get(i), "err", err)));
         }
     }
@@ -254,8 +332,7 @@ public final class PackageWayBack {
     static String destroy(String name) {
         if (!OWN.matcher(name).matches() && !REINSTALL_OWN.matcher(name).matches())
             return "not a boot environment made before a package job or a reinstallation";
-        String root = run("zfs list -H -o name / 2>/dev/null", 30).outputTrim();
-        String parent = root.contains("/") ? root.substring(0, root.lastIndexOf('/')) : "";
+        String parent = parent();
         String origin = parent.isEmpty() ? "" : run("zfs get -H -o value origin \"$1\"/\"$2\" 2>/dev/null", 30, parent, name).outputTrim();
         Shell.Result d = run("bectl destroy -F \"$1\" 2>&1", 300, name);
         if (!d.success()) return d.outputTrim().isEmpty() ? "exit " + d.exitCode() : d.outputTrim();

@@ -3,6 +3,7 @@ package org.daemoxcp.mail.system;
 import org.json.JSONObject;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.Shell;
+import org.daemoxcp.mail.util.WholeFile;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -184,18 +185,18 @@ public class SubmissionPort {
             Files.writeString(copy, before);
             r.put("copy", copy.toString()).put("entry", m.entry).put("line", m.line);
 
-            Files.writeString(p, m.content);
+            WholeFile.write(p, m.content);
 
             RunResult check = run("postfix", "check");
             if (check.code != 0) {
-                Files.writeString(p, before);
+                WholeFile.write(p, before);
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.subm.checkFailed", java.util.Map.of("out", String.valueOf(check.output.trim()))));
             }
 
             RunResult reload = run("postfix", "reload");
             if (reload.code != 0) {
-                Files.writeString(p, before);
+                WholeFile.write(p, before);
                 run("postfix", "reload");
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.subm.reloadFailed", java.util.Map.of("out", String.valueOf(reload.output.trim()))));
