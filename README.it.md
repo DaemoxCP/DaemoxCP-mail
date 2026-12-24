@@ -429,7 +429,7 @@ server tutto suo: su uno che fa già qualcos'altro, leggi qui prima di installar
 | **Menu, 2) e 3)** | solo le impostazioni del pannello: il suo nome e il suo certificato, e quelli della webmail |
 | **Menu, 4)** | il server di posta. **Quello che c'era viene cancellato**: la configurazione di Postfix, Dovecot e Rspamd, le caselle in `/var/vmail/`; prima, su ZFS, viene fatta una copia di tutto il sistema, e l'opzione 6 torna a quella. I pacchetti postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban e bind-tools, con la loro configurazione e i loro utenti; `vmail`, il proprietario della posta, e `roundcube`, per la webmail, anche loro senza password e senza shell. Il sendmail di FreeBSD viene spento, e i messaggi del sistema passano da Postfix. Il server ha un suo risolutore DNS, `local_unbound`. Il firewall `pf`, solo se sul server non c'è un `/etc/pf.conf`: SSH resta aperto com'era, poi la posta, la 80, la 443, la webmail e il pannello; un `pf.conf` tuo non viene mai toccato |
 | ***Certificati SSL***, la prima richiesta a Let's Encrypt | il pacchetto acme.sh, con il suo utente `acme` |
-| ***Impostazioni***, il servizio | il servizio `/usr/local/etc/rc.d/daemoxcp_mail` |
+| ***Diagnostica***, «Avvio automatico» | il servizio `/usr/local/etc/rc.d/daemoxcp_mail` |
 | **Ogni casella** | la sua cartella in `/var/vmail/`; nessun utente del sistema |
 
 In `/etc/rc.conf` aggiunge le righe che fanno partire questi servizi con il server, quelle che tengono spento sendmail,
