@@ -345,6 +345,7 @@ public final class InstallCheck {
 
     /** {@link #next} from the panel's own configuration; empty when it cannot be read. */
     public static String nextStep() {
+        if (ReinstallJob.isRunning()) return I18n.tr("console.next.running");
         try (ResultSet r = Main.dbManager.get_data_config()) {
             if (!r.next()) return "";
             boolean name = PemTls.dnsName(r.getString("panel_host"));

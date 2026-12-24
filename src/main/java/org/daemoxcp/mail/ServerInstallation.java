@@ -38,20 +38,13 @@ public final class ServerInstallation {
     }
 
     /**
-     * The text for the menu if the last full reinstallation did not finish: interrupted (the notice from
-     * PackageRecovery knows it) or failed after it began changing the system (ReinstallJob). ""
-     * if there is nothing to say.
+     * The text for the menu if an installation of the mail server stopped halfway: interrupted, or failed after it began
+     * changing the system (InstallQuestion.attention). "" if there is nothing to say.
      */
     static String reinstallAttention() {
-        boolean interrupted = org.daemoxcp.mail.system.PackageRecovery.notice().optBoolean("reinstall");
-        String failedLog = org.daemoxcp.mail.system.ReinstallJob.lastFailedAfterChanges();
-        if (!interrupted && failedLog.isEmpty()) return "";
-        String wayBack = org.daemoxcp.mail.system.ReinstallReturn.latest();
         org.daemoxcp.mail.i18n.I18n.setCurrent(Main.consoleLanguage);
         try {
-            return org.daemoxcp.mail.i18n.I18n.tr("server.wayBack.menuAttention", java.util.Map.of(
-                    "log", failedLog.isEmpty() ? "-" : failedLog,
-                    "wayBack", wayBack.isEmpty() ? org.daemoxcp.mail.i18n.I18n.tr("server.wayBack.none") : wayBack));
+            return org.daemoxcp.mail.system.InstallQuestion.attention();
         } finally {
             org.daemoxcp.mail.i18n.I18n.clearCurrent();
         }
@@ -124,6 +117,12 @@ public final class ServerInstallation {
      * Install/Reinstall the complete mail server
      */
     static void installMailServer(Screen screen, MultiWindowTextGUI gui) {
+        // One at work already (its terminal was closed, or it is another one's) is followed: nothing to ask.
+        if (org.daemoxcp.mail.system.ReinstallJob.isRunning()) {
+            onTheTerminal(screen, "");
+            return;
+        }
+
         // What would stop it halfway is looked at before anything is asked (23/12/2026).
         if (!ConsoleCommands.mayInstall(gui)) return;
 
@@ -150,7 +149,11 @@ public final class ServerInstallation {
                     MessageDialogButton.Cancel, MessageDialogButton.OK).show(gui);
             if (go != MessageDialogButton.OK) return;
         }
+        onTheTerminal(screen, mailHostname);
+    }
 
+    /** The menu put aside, the installation started (or the one at work found) and followed to its end, then the menu again. */
+    private static void onTheTerminal(Screen screen, String mailHostname) {
         try {
             screen.stopScreen();
         } catch (IOException e) {
@@ -233,6 +236,8 @@ public final class ServerInstallation {
                 boolean allBack = !org.daemoxcp.mail.system.PackageQueue.statePresent();
                 System.out.println((allBack ? Main.ANSI_GREEN : Main.ANSI_RED) + "[LOCKS] " + back + Main.ANSI_RESET);
             }
+            // The notice of an installation stopped halfway is about a server that is not here any more.
+            if (success && org.daemoxcp.mail.system.PackageRecovery.notice().optBoolean("reinstall")) org.daemoxcp.mail.system.PackageRecovery.dismiss();
             // After re-locking: the boot environment stays if the script began changing
             // the system, and is removed if it stopped before.
             org.daemoxcp.mail.i18n.I18n.setCurrent(Main.consoleLanguage);

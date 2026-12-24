@@ -140,6 +140,48 @@ public class ReinstallWayBackE2ETest {
             for (String n : List.of(three.get(1), three.get(2))) PackageWayBack.destroy(n);
             check("removed by hand: everything as before", bootEnvironments().equals(beBefore) && snapshots().equals(snapBefore));
 
+            System.out.println("\n== Attempts stopped halfway never take the place of the server with the mail ==");
+            Path savedLogs = ReinstallJob.dir, plantedLogs = Path.of(sh("mktemp -d /var/tmp/reinstall-halfway.XXXXXX"));
+            try {
+                ReinstallJob.dir = plantedLogs;
+                log.clear();
+                PackageWayBack.Prepared good = PackageWayBack.beforeInstallation(log::add);
+                made.add(good.name());
+                PackageWayBack.afterInstallation(log::add, good, true);
+                check("the copy of the server of before says it is not one halfway: " + PackageWayBack.reinstallCopies(),
+                        PackageWayBack.reinstallCopies().size() == 1 && !PackageWayBack.bestCopy().halfway() && !PackageWayBack.bestCopy().holds().isEmpty());
+                sh("printf '[PHASE 1/10] planted\\n' > " + plantedLogs + "/reinstall-2026-01-01-000000.log; touch " + plantedLogs + "/keep");
+                Path savedMail = InstallQuestion.vmail;
+                InstallQuestion.vmail = plantedLogs.resolve("no-mail");
+                List<String> broken = new ArrayList<>();
+                try {
+                    for (int k = 0; k < 3; k++) {
+                        sleepOverSecond();
+                        PackageWayBack.Prepared h = PackageWayBack.beforeInstallation(log::add);
+                        made.add(h.name());
+                        broken.add(h.name());
+                        PackageWayBack.afterInstallation(log::add, h, true);
+                    }
+                } finally {
+                    InstallQuestion.vmail = savedMail;
+                }
+                now = bootEnvironments();
+                check("after three attempts from a server halfway: the good one is there", now.contains(good.name()));
+                check("  of the three only the last", !now.contains(broken.get(0)) && !now.contains(broken.get(1)) && now.contains(broken.get(2)));
+                check("  and the one to go back to is the good one", ReinstallReturn.latest().equals(good.name()));
+                check("  the log names it", String.join("\n", log).contains("stays " + good.name() + ", the server as it was before"));
+                String said = "";
+                org.json.JSONArray cards = BootEnvironments.bootEnvironments().optJSONArray("environments");
+                for (int k = 0; cards != null && k < cards.length(); k++)
+                    if (broken.get(2).equals(cards.getJSONObject(k).optString("name"))) said = cards.getJSONObject(k).optString("explanation");
+                check("  the page says there is no working mail server in the other", said.contains("no working mail server"));
+                PackageWayBack.destroy(broken.get(2));
+                PackageWayBack.destroy(good.name());
+            } finally {
+                ReinstallJob.dir = savedLogs;
+                sh("rm -rf " + plantedLogs);
+            }
+
             System.out.println("\n== The space (finding 170) ==");
             long saved = PackageWayBack.reinstallMinFree;
             try {

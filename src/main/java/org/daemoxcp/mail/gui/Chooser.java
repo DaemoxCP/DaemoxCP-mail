@@ -94,7 +94,8 @@ public class Chooser {
 
         // ============== MAIL SERVER (UNIFIED) ==============
         actionListBox.addItem("4) " + I18n.tr("console.menu.install"), () -> {
-            if (confirmAction(I18n.tr("console.menu.installTitle"), installQuestion.get())) {
+            // One at work already is only shown: nothing to ask.
+            if (org.daemoxcp.mail.system.ReinstallJob.isRunning() || confirmAction(I18n.tr("console.menu.installTitle"), installQuestion.get())) {
                 setOptionAndClose(4);
             }
         });

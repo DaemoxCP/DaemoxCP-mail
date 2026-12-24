@@ -28,10 +28,17 @@ public final class InstallQuestion {
     /** Written by the installation: there is a mail server of the panel here, whole or stopped halfway. */
     static Path installed = Path.of("/usr/local/etc/postfix/mysql-virtual-domains.cf");
     static BooleanSupplier wayBack = InstallQuestion::wholeWayBack;
+    static BooleanSupplier halfway = ReinstallJob::serverHalfway;
+    /** The copy of the server as it was before the installation that stopped, null if there is none. */
+    static java.util.function.Supplier<PackageWayBack.Copy> kept = PackageWayBack::bestCopy;
 
     private InstallQuestion() {}
 
     public static String text() {
+        // Stopped halfway: the server is empty now whatever it had, and "no mail is here" would hide that a copy has it.
+        PackageWayBack.Copy copy = halfway.getAsBoolean() ? kept.get() : null;
+        if (copy != null && copy.noMailServer()) return I18n.tr("console.menu.installHalfway");
+        if (copy != null && !copy.halfway()) return I18n.tr("console.menu.installHalfway.kept");
         List<String> domains = domains();
         if (domains.isEmpty() && !Files.exists(installed)) return I18n.tr("console.menu.installAsk");
         String way = I18n.tr(wayBack.getAsBoolean() ? "console.menu.installAgain.way" : "console.menu.installAgain.noWay");
@@ -41,6 +48,18 @@ public final class InstallQuestion {
         if (domains.size() > NAMES)
             names.append("  ").append(I18n.tr("console.menu.installAgain.more", Map.of("n", String.valueOf(domains.size() - NAMES)))).append('\n');
         return I18n.trn("console.menu.installAgain", domains.size(), Map.of("names", names.toString(), "way", way));
+    }
+
+    /**
+     * What the menu says as soon as it opens after an installation that stopped halfway: which options put it right, and
+     * what each does. "" if there is nothing to say.
+     */
+    public static String attention() {
+        if (!halfway.getAsBoolean() || ReinstallJob.isRunning()) return "";
+        PackageWayBack.Copy copy = kept.get();
+        Map<String, String> with = Map.of("log", ReinstallJob.lastFailed(), "wayBack", copy == null ? "" : copy.name());
+        if (copy != null && copy.noMailServer()) return I18n.tr("server.wayBack.menuFirst", with);
+        return I18n.tr(copy == null || copy.halfway() ? "server.wayBack.menuNoCopy" : "server.wayBack.menuAttention", with);
     }
 
     /** The domains whose mail is here: the folders with at least one mailbox's folder in them. Links are never followed. */

@@ -90,7 +90,7 @@ public final class PackageRecovery {
         // The interrupted full reinstallation leaves mail off and the configurations deleted, not
         // just packages to lock again: the notice says so, with its way back (finding 166).
         if (job.optString("turnId", "").startsWith(InstallLocks.REINSTALL_TURN_PREFIX))
-            n.put("reinstall", true).put("wayBack", PackageWayBack.newestReinstallWayBack());
+            n.put("reinstall", true).put("wayBack", PackageWayBack.reinstallWayBack());
         JSONObject old = notice();
         if (!old.isEmpty()) n.put("earlier", old);
         write(n);

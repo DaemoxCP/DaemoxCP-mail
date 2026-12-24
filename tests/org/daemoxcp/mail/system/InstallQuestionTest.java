@@ -37,6 +37,11 @@ public class InstallQuestionTest {
             InstallQuestion.installed = base.resolve("mysql-virtual-domains.cf");
             boolean[] whole = {true};
             InstallQuestion.wayBack = () -> whole[0];
+            boolean[] halfway = {false};
+            PackageWayBack.Copy[] kept = {null};
+            InstallQuestion.halfway = () -> halfway[0];
+            InstallQuestion.kept = () -> kept[0];
+            ReinstallJob.dir = base.resolve("logs");
             for (String lang : new String[]{"en", "it"}) {
                 I18n.setCurrent(lang);
                 String way = I18n.t(lang, "console.menu.installAgain.way"), no = I18n.t(lang, "console.menu.installAgain.noWay");
@@ -70,6 +75,29 @@ public class InstallQuestionTest {
                 whole[0] = false;
                 q = InstallQuestion.text();
                 check("where the copy cannot hold everything: said that what is deleted is lost, no way back promised", q.contains(no) && !q.contains(way));
+
+                whole[0] = true;
+                clean(base.resolve("vmail"));
+                check("nothing stopped halfway: nothing to say when the menu opens", InstallQuestion.attention().isEmpty());
+                halfway[0] = true;
+                String copy = "reinstall-before-2026-01-01-100005";
+                kept[0] = new PackageWayBack.Copy(copy, false, PackageWayBack.NOTHING);
+                q = InstallQuestion.text();
+                String at = InstallQuestion.attention();
+                check("the first installation stopped halfway: started again, nothing is lost", q.equals(I18n.t(lang, "console.menu.installHalfway"))
+                        && at.contains("4)") && !at.contains("6)") && !at.contains("{"));
+                for (String holds : new String[]{"mail-3", "mail-0", ""}) {
+                    kept[0] = new PackageWayBack.Copy(copy, false, holds);
+                    q = InstallQuestion.text();
+                    at = InstallQuestion.attention();
+                    check("one on a server with mail (\"" + holds + "\"): the copy that has it, and that this makes an empty one",
+                            q.equals(I18n.t(lang, "console.menu.installHalfway.kept")) && at.contains("6)") && at.contains(copy) && at.contains("4)") && !at.contains("{"));
+                }
+                kept[0] = null;
+                q = InstallQuestion.text();
+                at = InstallQuestion.attention();
+                check("no copy at all: no option 6 promised", q.equals(I18n.t(lang, "console.menu.installAsk")) && !at.contains("6)") && at.contains("4)") && !at.contains("{"));
+                halfway[0] = false;
             }
             clean(base.resolve("vmail"));
             I18n.setCurrent("en");

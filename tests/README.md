@@ -3072,6 +3072,12 @@ window waits, the key in the certificate's place and the other way round, a file
 another name, one that has ended, another certificate's key; the panel's name given to the webmail and to the mail. Nothing is saved before the last answer; then "Check the
 installation" changes nothing on the server. It writes the panel's configuration: a test server only.
 
+**ReinstallHalfwayTest** — an installation of the mail server stopped halfway: when the panel knows it (no outcome, outcome
+1, a later attempt that did not start, a system one has gone back from, a server put right by hand) and which copy of the
+server is the one to go back to: attempts that fail never take the place of the one with the mail. Needs no root:
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.ReinstallHalfwayTest
+
 **InstallQuestionTest** — what the terminal menu asks before option 4, in both languages, on a mail folder of its own: on
 a new server what it installs; on one with a mail server the domains whose mail would be deleted, four by name and the
 others counted (not a hidden folder, a link, a file or a domain without mailboxes), and whether the copy made first
