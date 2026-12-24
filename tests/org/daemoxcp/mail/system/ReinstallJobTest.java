@@ -132,9 +132,9 @@ public class ReinstallJobTest {
             check("the second menu follows the one running", out.contains("already running") && out.contains("pid " + job));
             check("and it does not start another", count(out, "runs by itself") == 0 && jobLogs() == 3);
             check("it follows it to the end and counts it as succeeded", code == 0 && out.contains("step 12") && out.contains("MENU RESULT true"));
-            // The panel's accounts are deleted with the tables: it says so, with the command to get back in.
-            check("and it says the panel's accounts are deleted, and how to create the first administrator",
-                    out.contains("panel accounts were deleted") && out.contains("--create-admin"));
+            // The panel's accounts are deleted with the tables: it says so, with the menu's option to get back in.
+            check("and it says that the panel has no account, and how to create the first administrator",
+                    out.contains("The web panel has no account now") && out.contains("option 5 creates the first administrator"));
             afterJob("J3", job, lockedBefore);
 
             System.out.println("\n== J5. Without daemon(8): the reinstallation inside the menu, as before ==");
@@ -238,7 +238,7 @@ public class ReinstallJobTest {
 
     static long jobLogs() throws Exception {
         if (!Files.isDirectory(logs)) return 0;
-        try (var f = Files.list(logs)) { return f.filter(p -> p.toString().endsWith(".log")).count(); }
+        try (var f = Files.list(logs)) { return f.filter(p -> p.getFileName().toString().matches("reinstall-[0-9-]+\\.log")).count(); }
     }
 
     /** The logs there were before the last menu was opened: its reinstallation is not one of those. */
