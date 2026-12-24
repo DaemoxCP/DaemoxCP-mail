@@ -460,7 +460,7 @@ service postfix reload && service dovecot reload
 rm -rf /var/spool/daemoxcp-learn
 pw userdel daemoxcp_mail
 chown -R root:wheel /usr/local/etc/daemoxcp-mail && chmod -R go-rwx /usr/local/etc/daemoxcp-mail
-cd /home/panel && rm -r daemoxcp-mail.jar database install_scripts
+cd /home/panel && rm -rf daemoxcp-mail.jar database install_scripts admin run.sh
 ```
 
 - `/usr/local/etc/daemoxcp-mail/` resta, solo per root: contiene le password di MySQL (`root-secrets.properties`).
