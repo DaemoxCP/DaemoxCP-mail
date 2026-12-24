@@ -37,6 +37,15 @@ public final class StartedMark {
         }
     }
 
+    /**
+     * Whether the file is there, for who is about to count on it; written again if somebody took it away while the panel
+     * runs. A panel that cannot write it is not asked for it: without this every update would be undone.
+     */
+    static boolean present() {
+        if (!Files.exists(file())) write();
+        return Files.exists(file());
+    }
+
     /** At the beginning of a start and at the end of the panel's life. */
     public static void clear() {
         try { Files.deleteIfExists(file()); }

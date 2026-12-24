@@ -69,6 +69,7 @@ panel_now() {
 
 # Its start is complete: the page answers seconds before the part that does the work is there (StartedMark).
 started() {
+    [ -n "$STARTED_FILE" ] || return 0
     pid=$(cat "$STARTED_FILE" 2>/dev/null)
     [ -n "$pid" ] && panel_now | grep -qx "$pid"
 }

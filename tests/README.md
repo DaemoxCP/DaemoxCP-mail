@@ -1005,7 +1005,9 @@ script (`{VIA}` and `{backupPath}` were not), dates in UTC. Run:
 - the download or the copy fails: cancelled, the panel never stopped;
 - the one from before comes back by itself, protected again and with the panel answering on it: pkg fails halfway (what it
   had unpacked goes), it installs a version nobody approved, the new java does not start, the panel does not answer on it,
-  the panel comes back without the separation;
+  its page answers and the root part never starts (the panel says itself when its start is over, `StartedMark`: measured on
+  the VM, the page comes eight seconds before), the panel comes back without the separation;
+- somebody else puts the Java from before back meanwhile: never called done;
 - the way back does not solve it: to check, with the copy still named when it could not be put back;
 - the script's steps killed while it downloads, while pkg installs, while the panel starts on the new Java;
 - a package that cannot be protected again: its list stays for the panel.

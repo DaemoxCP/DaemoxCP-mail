@@ -367,7 +367,7 @@ public final class JavaUpdate {
      *                     again, and {@code listRecord} the file next to it
      * @param jarName      the name of the panel's jar: its processes are recognised by it
      * @param port         the port the panel answers on now (of the web part, if separated)
-     * @param startedFile  where a panel whose start is complete writes its pid (StartedMark)
+     * @param startedFile  where a panel whose start is complete writes its pid (StartedMark); empty if it cannot
      * @param listenerUser the user that must hold that port after the restart (daemoxcp_mail if separated), or empty
      * @param webSupervisorPidFile the pidfile of the web part's supervisor, or empty if the panel is not separated
      * @param panelLog     the panel log (PANEL_LOG; another one only in the tests)
@@ -429,7 +429,7 @@ public final class JavaUpdate {
             String script = javaUpdateScript(new JavaScriptPlan(pkg, pf.optString("current"), pf.optString("available"),
                     pf.optString("home"), bk, WAY_BACK, log, PackageQueue.list.toString(), PackageQueue.jobRecordPath().toString(),
                     pid, Paths.get(st.getString("jar")).getFileName().toString(), unlock, st.getString("line"), st.getString("dir"),
-                    st.optBoolean("service"), port, StartedMark.file().toString(), listenerUser, webSupervisor, PANEL_LOG, 45, 180));
+                    st.optBoolean("service"), port, StartedMark.present() ? StartedMark.file().toString() : "", listenerUser, webSupervisor, PANEL_LOG, 45, 180));
             String path = bk + "/upgrade-jdk.sh";
             Files.writeString(Paths.get(path), script);
             UpdateManager.ok("chmod 700 \"$1\"", 15, path);
