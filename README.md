@@ -417,14 +417,17 @@ server of its own: on one that already does something else, read this before ins
 
 | When | What changes |
 |---|---|
-| **The terminal menu or the panel starts**, from the first time | a user without a password or a shell, `daemoxcp_mail`; the folders `/var/db/daemoxcp-mail/`, `/usr/local/etc/daemoxcp-mail/` (the passwords and the keys) and `/var/log/daemoxcp-mail/`; the update program `/usr/local/sbin/daemoxcp-mail-update` |
+| **The terminal menu opens**, the first time | only folders of its own: `/var/db/daemoxcp-mail/`, `/usr/local/etc/daemoxcp-mail/` (the passwords and the keys) and `/var/log/daemoxcp-mail/`, besides its files next to the jar |
+| **The panel starts**, the first time | two users without a password or a shell, `daemoxcp_mail` for the pages and `sievec` for the mail filters; the update program `/usr/local/sbin/daemoxcp-mail-update` |
 | **Menu, 1)** | the time zone, the clock's synchronisation, the DNS resolvers (`/etc/resolv.conf`, `/etc/dhclient.conf`) |
 | **Menu, 2) and 3)** | only the panel's own settings: its name and its certificate, and the webmail's |
-| **Menu, 4)** | the mail server. **What was there is deleted**: the configuration of Postfix, Dovecot and Rspamd, the mailboxes in `/var/vmail/`; before, on ZFS, a copy of the whole system is made, and option 6 goes back to it. The packages postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban, bind-tools and acme.sh, with their configuration. FreeBSD's own sendmail is turned off, and the system's messages go through Postfix. The server gets a DNS resolver of its own, `local_unbound`. The firewall `pf`, only when the server has no `/etc/pf.conf`: SSH stays open as it was, then mail, 80, 443, the webmail and the panel; a `pf.conf` of yours is never touched |
+| **Menu, 4)** | the mail server. **What was there is deleted**: the configuration of Postfix, Dovecot and Rspamd, the mailboxes in `/var/vmail/`; before, on ZFS, a copy of the whole system is made, and option 6 goes back to it. The packages postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban, bind-tools and acme.sh, with their configuration and their users; `vmail`, the owner of the mail, and `roundcube`, for the webmail, also without a password or a shell. FreeBSD's own sendmail is turned off, and the system's messages go through Postfix. The server gets a DNS resolver of its own, `local_unbound`. The firewall `pf`, only when the server has no `/etc/pf.conf`: SSH stays open as it was, then mail, 80, 443, the webmail and the panel; a `pf.conf` of yours is never touched |
 | ***Settings***, the service | the service `/usr/local/etc/rc.d/daemoxcp_mail` |
 | **Each mailbox** | its folder in `/var/vmail/`; no user of the system |
 
-In `/etc/rc.conf` it adds only the lines that start these services with the server, and those that keep sendmail off.
+In `/etc/rc.conf` it adds the lines that start these services with the server, those that keep sendmail off, the users of
+Rspamd and PHP, and `syslogd_flags="-ss"`, so that the system's log takes nothing from the network. In
+`/etc/periodic.conf`, the daily checks that belong to sendmail are turned off.
 
 **It never touches** SSH (its port, its keys, who gets in), the other users and their folders, a `pf.conf` that is not
 its own, and the packages and services that are not in this table.
