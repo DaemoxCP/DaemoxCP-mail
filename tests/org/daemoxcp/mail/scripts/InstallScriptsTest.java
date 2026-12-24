@@ -112,6 +112,8 @@ public class InstallScriptsTest {
         Path panel = d.resolve("panel");
         Path dir = panel.resolve("install_scripts");
         Files.createDirectories(dir);
+        // A panel of its own, away from its jar's folder: without a database there the program would not start (PanelFolder)
+        Files.createDirectories(panel.resolve("database"));
         Files.writeString(dir.resolve("install_mail_server.sh"), "#!/bin/sh\nexit 42\n");
         Files.writeString(dir.resolve("install_dovecot.sh"), "#!/bin/sh\n# old\n");
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
