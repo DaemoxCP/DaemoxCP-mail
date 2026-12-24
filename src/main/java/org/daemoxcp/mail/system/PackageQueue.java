@@ -108,7 +108,18 @@ public final class PackageQueue {
      * them as if nothing were wrong.
      */
     public static String take(String id, String description) {
-        return take(id, description, true);
+        return take(id, description, true, false);
+    }
+
+    /**
+     * Like take, for the complete installation of the mail server: the trace of a job that died does not stop it, its own
+     * takes the place. An interrupted installation is completed by nobody (InterruptedJobRecovery leaves it to a person),
+     * and on a new server there is no panel in service that could: until 24/12/2026 the menu's option 4, after a power cut
+     * during the first installation, answered "the panel is completing a job, within a minute", for ever. It installs and
+     * configures everything again, so there is nothing of the dead job's to complete either.
+     */
+    static String takeForInstallation(String id, String description) {
+        return take(id, description, true, true);
     }
 
     /**
@@ -116,10 +127,10 @@ public final class PackageQueue {
      * removing locks: putting them back is precisely the remedy for that list.
      */
     public static String takeForLocks(String id, String description) {
-        return take(id, description, false);
+        return take(id, description, false, false);
     }
 
-    private static String take(String id, String description, boolean notWithOpenList) {
+    private static String take(String id, String description, boolean notWithOpenList, boolean insteadOfDead) {
         Turn fresh = new Turn(id, description, System.currentTimeMillis());
         while (!IN_PROGRESS.compareAndSet(null, fresh)) {
             String holder = holder();
@@ -146,19 +157,39 @@ public final class PackageQueue {
         // Updates page's catalog refresh took the turn 13 s after the start; its trace replaced the dead job's, which
         // was never completed. The same refresh runs here when the packages' overview is read.)
         if (notWithOpenList) {
-            JSONObject dead = runningRecord();
+            JSONObject dead = runningRecord(), replaced = null;
             if (!dead.isEmpty()) {
                 if (dead.optBoolean("expectsRestart") && !otherWriterAlive(dead) && javaScript.get() == JavaUpdate.Script.ENDED) {
                     // The Java upgrade's restart, by design: nothing to complete (InterruptedJobRecovery removes it too).
                     deleteRunning();
+                } else if (insteadOfDead && !otherWriterAlive(dead)) {
+                    LOGGER.info("[PackageQueue] job " + dead.optString("id") + " (started " + dead.optString("startedUtc")
+                            + ") had stopped halfway: the complete installation " + id + " takes its place");
+                    dead.remove(INSTEAD_OF);
+                    replaced = dead;
                 } else {
                     release(id);
                     return I18n.tr("server.turn.interruptedPending");
                 }
             }
             writeRunning(fresh);
+            if (replaced != null) addToTrace(id, INSTEAD_OF, replaced);
         }
         return null;
+    }
+
+    /** In a complete installation's trace: the dead job's it took the place of. */
+    private static final String INSTEAD_OF = "insteadOf";
+
+    /**
+     * The turn released by an installation that did not begin (no copy of the system, packages that stay locked): a dead
+     * job's trace it had taken the place of goes back, and that job is still to be completed.
+     */
+    static void releaseNotBegun(String id) {
+        Turn t = IN_PROGRESS.get();
+        JSONObject r = runningRecord(), dead = r.optJSONObject(INSTEAD_OF);
+        if (t != null && t.id().equals(id) && id.equals(r.optString("id")) && dead != null) writeJson(running(), dead);
+        release(id);
     }
 
     /**
