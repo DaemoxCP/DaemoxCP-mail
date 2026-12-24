@@ -992,7 +992,7 @@ in [`tests/README.md`](tests/README.md).
 
 The console commands must run from `/home/panel`: the panel's database is in `database/` next to the jar.
 
-The jar is called `daemoxcp-mail.jar`, without the version: the version is inside it, and on the dashboard.
+The jar is called `daemoxcp-mail.jar`, without the version: the version is inside it, and on the *Home* page.
 
 ### The terminal menu
 

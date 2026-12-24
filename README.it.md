@@ -1012,7 +1012,7 @@ README: come, in [`tests/README.md`](tests/README.md).
 
 I comandi da console vanno lanciati da `/home/panel`: il database del pannello è in `database/` accanto al jar.
 
-Il jar si chiama `daemoxcp-mail.jar`, senza la versione: la versione è dentro, e nella dashboard.
+Il jar si chiama `daemoxcp-mail.jar`, senza la versione: la versione è dentro, e nella pagina *Home*.
 
 ### Il menu nel terminale
 

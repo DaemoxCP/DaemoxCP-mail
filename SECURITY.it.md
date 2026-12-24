@@ -13,7 +13,7 @@ non esce la correzione.
 
 Scrivi:
 
-- la versione e la build, dalla *Dashboard* del pannello;
+- la versione e la build, dalla pagina *Home* del pannello;
 - cosa può fare un attaccante, e da dove: da internet, da una casella, dalla webmail, dal pannello, da un utente del
   server;
 - i passi per riprodurlo. Provali solo su un server tuo, mai su quello di altri.
