@@ -21,7 +21,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 [English](README.md) · **Italiano**
 
-<img src="docs/screenshots/it/home.png" alt="La dashboard di DaemoxCP Mail: i record DNS che servono al server di posta, col valore attuale e quello atteso" width="900">
+<img src="docs/screenshots/it/home.png" alt="La pagina Home di DaemoxCP Mail: i record DNS che servono al server di posta, col valore attuale e quello atteso" width="900">
 
 </div>
 
@@ -217,8 +217,8 @@ servizio è il pacchetto di FreeBSD, gira sotto `rc.d`, con la configurazione do
 <td><img src="docs/screenshots/it/domains.png" alt="Pagina dei domini di posta"><br><sub>Domini, con caselle, alias e stato del DKIM.</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/it/home-dark.png" alt="La dashboard col tema scuro"><br><sub>Tema scuro.</sub></td>
-<td align="center"><img src="docs/screenshots/it/mobile-home.png" alt="La dashboard sul telefono" width="260"><br><sub>Sul telefono.</sub></td>
+<td><img src="docs/screenshots/it/home-dark.png" alt="La pagina Home col tema scuro"><br><sub>Tema scuro.</sub></td>
+<td align="center"><img src="docs/screenshots/it/mobile-home.png" alt="La pagina Home sul telefono" width="260"><br><sub>Sul telefono.</sub></td>
 </tr>
 </table>
 
@@ -878,7 +878,7 @@ ferma.
 
 | Pagina | Cosa ci fai |
 |---|---|
-| **Dashboard** | lo stato del server a colpo d'occhio, e il DNS ancora da configurare |
+| **Home** | lo stato del server a colpo d'occhio, e il DNS ancora da configurare |
 | **Domini**, **Caselle**, **Alias** | la posta, compresi gli indirizzi catch-all; da una casella: password, filtri Sieve, risposta automatica, profilo Apple, accesso alla webmail |
 | **Coda di posta** | cosa aspetta, perché, e cosa farne |
 | **Limiti di invio** | messaggi all'ora e al giorno per casella, destinatari per messaggio, la dimensione massima dei messaggi |
@@ -941,7 +941,7 @@ telefono) con queste impostazioni:
 - **Il pannello stesso**: un pulsante. Quando esce una versione nuova, il pannello te lo dice. Una volta al giorno
   legge l'elenco delle release di [DaemoxCP/DaemoxCP-mail](https://github.com/DaemoxCP/DaemoxCP-mail/releases) su
   GitHub. Se una è più nuova del pannello, lo dice, col link alla pagina della release:
-  - nella *Dashboard*;
+  - nella pagina *Home*;
   - nella pagina *Aggiornamenti*, che ha anche *Controlla adesso*;
   - nel rapporto periodico.
 

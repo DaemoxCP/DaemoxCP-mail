@@ -21,7 +21,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 **English** · [Italiano](README.it.md)
 
-<img src="docs/screenshots/en/home.png" alt="The DaemoxCP Mail dashboard: the DNS records the mail server needs, with their current and expected values" width="900">
+<img src="docs/screenshots/en/home.png" alt="The Home page of DaemoxCP Mail: the DNS records the mail server needs, with their current and expected values" width="900">
 
 </div>
 
@@ -217,8 +217,8 @@ It is **careful**. The panel never changes anything it cannot check, and it says
 <td><img src="docs/screenshots/en/domains.png" alt="Mail domains page"><br><sub>Domains, with their mailboxes, aliases and DKIM state.</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/en/home-dark.png" alt="The dashboard in the dark theme"><br><sub>Dark theme.</sub></td>
-<td align="center"><img src="docs/screenshots/en/mobile-home.png" alt="The dashboard on a phone" width="260"><br><sub>On a phone.</sub></td>
+<td><img src="docs/screenshots/en/home-dark.png" alt="The Home page in the dark theme"><br><sub>Dark theme.</sub></td>
+<td align="center"><img src="docs/screenshots/en/mobile-home.png" alt="The Home page on a phone" width="260"><br><sub>On a phone.</sub></td>
 </tr>
 </table>
 
@@ -861,7 +861,7 @@ stop it.
 
 | Page | What you do there |
 |---|---|
-| **Dashboard** | the state of the server at a glance, and the DNS still to set up |
+| **Home** | the state of the server at a glance, and the DNS still to set up |
 | **Domains**, **Mailboxes**, **Aliases** | the mail itself, catch-all addresses included; from a mailbox: password, Sieve filters, vacation reply, Apple profile, webmail sign-in |
 | **Mail queue** | what is waiting, why, and what to do with it |
 | **Sending limits** | messages per hour and per day for each mailbox, recipients per message, the maximum message size |
@@ -923,7 +923,7 @@ settings:
 - **The panel itself**: one button. When a new version is out, the panel tells you. Once a day it reads the list
   of releases of [DaemoxCP/DaemoxCP-mail](https://github.com/DaemoxCP/DaemoxCP-mail/releases) on GitHub. If one is
   newer than the panel, it says so, with the link to the release page:
-  - on the *Dashboard*;
+  - on the *Home* page;
   - on the *Updates* page, which also has *Check now*;
   - in the periodic report.
 
