@@ -68,15 +68,15 @@ function portOpen(port) {
 
         console.log('== 1. Sign-in ==');
         const out = remote('cd ' + PANEL_DIR + ' && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code');
-        const m = out.match(/One-time access code for [^:]*: (\d{4} \d{4})/);
+        const m = out.match(/One-time access code for [^:]*: (\d{4} \d{4} \d{4})/);
         check('a one-time code from the console', !!m);
         await page.goto(BASE + '/index');
         await page.click('#linkConsole');
         await page.fill('#consoleCode', m ? m[1] : '');
         await Promise.all([page.waitForURL(u => !u.pathname.endsWith('/index'), { timeout: 30000 }).catch(() => {}), page.click('#btnConsole')]);
-        // Account to register a passkey when the administrator has none yet, the Dashboard once they have one (the
+        // Account to register a passkey when the administrator has none yet, the Home once they have one (the
         // installation of step 7 of the README registers it).
-        check('signed in: on Account or the Dashboard (' + new URL(page.url()).pathname + ')', ['/account', '/home'].includes(new URL(page.url()).pathname));
+        check('signed in: on Account or the Home (' + new URL(page.url()).pathname + ')', ['/account', '/home'].includes(new URL(page.url()).pathname));
 
         console.log('\n== 2. Every page ==');
         for (const p of PAGES) {

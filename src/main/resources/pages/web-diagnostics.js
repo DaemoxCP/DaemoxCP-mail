@@ -17,7 +17,7 @@
                 h += '<div class="alert alert-warning py-2 small mb-3">' + escHtml(r.nginxProblem) + '</div>';
             } else {
                 h += '<div class="small fw-bold mb-1">' + escHtml(t('wd.sites')) + '</div>'
-                   + '<div class="table-responsive"><table class="table table-sm align-middle mb-3"><caption class="visually-hidden">' + escHtml(t('wd.tableSites')) + '</caption><thead><tr>'
+                   + '<div class="table-responsive"><table class="table table-sm align-middle mb-3"><caption class="visually-hidden">' + escHtml(t('wd.tableSites')) + '</caption><thead class="table-light"><tr>'
                    + '<th scope="col">' + escHtml(t('wd.colListen')) + '</th><th scope="col">' + escHtml(t('wd.colNames')) + '</th><th scope="col">' + escHtml(t('wd.colServes')) + '</th><th scope="col">' + escHtml(t('up.colResult')) + '</th></tr></thead><tbody>';
                 (r.sites || []).forEach(s => {
                     let whatItem = [];

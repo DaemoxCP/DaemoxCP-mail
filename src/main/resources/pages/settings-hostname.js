@@ -290,7 +290,7 @@
                 }
 
                 let html = '<table class="table table-sm table-bordered mt-2"><caption class="visually-hidden">' + escHtml(t('set.tableHostnameDns')) + '</caption>';
-                html += '<thead><tr><th scope="col">' + escHtml(t('set.colType')) + '</th><th scope="col">' + escHtml(t('set.colName')) + '</th><th scope="col">' + escHtml(t('set.colCurrent')) + '</th>'
+                html += '<thead class="table-light"><tr><th scope="col">' + escHtml(t('set.colType')) + '</th><th scope="col">' + escHtml(t('set.colName')) + '</th><th scope="col">' + escHtml(t('set.colCurrent')) + '</th>'
                     + '<th scope="col">' + escHtml(t('set.colExpected')) + '</th><th scope="col">' + escHtml(t('set.colState')) + '</th></tr></thead><tbody>';
                 data.checks.forEach(c => {
                     const icon = c.passed

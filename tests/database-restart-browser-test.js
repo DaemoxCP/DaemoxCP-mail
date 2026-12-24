@@ -33,7 +33,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     page.on('pageerror', e => errors.push(String(e)));
     let mysqlStopped = false;
     try {
-        const code = vm('cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null').match(/([0-9]{4} [0-9]{4})/)[1];
+        const code = vm('cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null').match(/([0-9]{4} [0-9]{4} [0-9]{4})/)[1];
         await page.goto(BASE + '/index');
         await page.click('#linkConsole');
         await page.fill('#consoleCode', code);
@@ -50,7 +50,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         mysqlStopped = true;
         const t0 = Date.now();
         console.log('    ' + vm('service mysql-server status 2>&1 | head -1'));
-        // A read of the card while the database is down: "Reread" asks again for every row.
+        // A read of the card while the database is down: "Read again" asks again for every row.
         await page.click('button[data-on-click="ucLoad(true)"]').catch(() => page.evaluate(() => ucLoad(true)));
         await page.waitForSelector('#panelDbWait', { timeout: 20000 }).catch(() => {});
         const strip = await page.$('#panelDbWait') ? await page.innerText('#panelDbWait') : '';

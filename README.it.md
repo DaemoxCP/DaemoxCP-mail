@@ -342,7 +342,7 @@ Ognuno può fare esattamente il suo lavoro, e niente di più.
 - **Nessuna password per gli amministratori.** Si entra con:
   - una **passkey** (WebAuthn, con verifica dell'utente);
   - un **codice di 6 cifre** via email, valido 10 minuti, con 5 tentativi; si salva solo il suo HMAC;
-  - un **codice di 8 cifre** dalla console del server.
+  - un **codice di 12 cifre** dalla console del server.
 - **Nessuna enumerazione degli account.** Chiedere un codice dà la stessa risposta che l'indirizzo esista o no.
 - **Sessioni.**
   - Stanno in MySQL come HMAC-SHA256 del loro token, con una chiave che esiste solo nella memoria del pannello.
@@ -735,7 +735,7 @@ inglese. Segui le opzioni in quest'ordine:
    environment. **Cancella ogni configurazione di posta, casella e account del pannello già presente**: su un
    server nuovo non c'è niente da perdere. Alla fine dice «Mail server installed successfully!»: premi Invio.
 5. **5) Emergency access code.** Non c'è ancora un amministratore: chiede un nome e un'email (senza conferma
-   prima), crea il primo amministratore e mostra un **codice di 8 cifre**, valido 15 minuti, una volta sola.
+   prima), crea il primo amministratore e mostra un **codice di 12 cifre**, valido 15 minuti, una volta sola.
    Scrivitelo. Se scade o lo perdi, uno nuovo te lo dà `java -jar daemoxcp-mail.jar --access-code` (da
    `/home/panel`, in un secondo terminale).
 6. **>>> Start the DaemoxCP Mail web server <<<**, l'ultima voce (la 6, che torna a prima dell'ultima
@@ -745,7 +745,7 @@ inglese. Segui le opzioni in quest'ordine:
 ### Passo 7 — Il primo accesso, e la configurazione dal pannello
 
 1. Apri `https://mail1.example.net:2096`. Nella pagina di accesso scegli **Codice dalla console del server** e
-   scrivi il codice di 8 cifre. Il pannello ti porta in *Account*.
+   scrivi il codice di 12 cifre. Il pannello ti porta in *Account*.
 2. **Passkey.** In *Account* registra una passkey (impronta, volto, PIN del dispositivo o una chiave hardware),
    meglio due su due dispositivi diversi. Da qui in poi entri con una passkey, o con un codice di 6 cifre via email.
    Il codice via email vuole che il server possa spedire posta (porta 25 in uscita, passo 1); fino ad allora, una
@@ -918,7 +918,7 @@ README: come, in [`tests/README.md`](tests/README.md).
 |---|---|
 | `java -jar daemoxcp-mail.jar` | il menu nel terminale; il server web parte dalla sua ultima voce |
 | `java -jar daemoxcp-mail.jar --web` | solo il server web, senza menu (quello che esegue il servizio) |
-| `java -jar daemoxcp-mail.jar --access-code [nome]` | un codice di accesso monouso di 8 cifre per un amministratore |
+| `java -jar daemoxcp-mail.jar --access-code [nome]` | un codice di accesso monouso di 12 cifre per un amministratore |
 | `java -jar daemoxcp-mail.jar --create-admin <nome> <email>` | il primo amministratore, quando non ce n'è nessuno |
 | `java -jar daemoxcp-mail.jar --ip-family both\|ipv4\|ipv6\|ipv6out` | IPv4, IPv6, tutte e due, o tutte e due con la posta in IPv6 solo in uscita, come in *Impostazioni*, da root: la strada per tornare indietro quando una scelta ti ha chiuso fuori dal pannello |
 | `java -jar daemoxcp-mail.jar --addresses show\|ipv6-off\|ipv4-dhcp` | gli indirizzi del server, da root: vederli, togliere l'IPv6 aggiunto dal pannello (tornano le righe di `rc.conf` di prima), o riprendere l'IPv4 col DHCP |
@@ -1067,7 +1067,7 @@ importanza. Poi:
 | il pannello non si apre dopo che il suo nome è cambiato, o dopo aver spento il proxy di Cloudflare | da root, da `/home/panel`: `java -jar daemoxcp-mail.jar --panel-port everyone`, poi `--panel-port cloudflare` quando è a posto ([In caso di emergenza](#in-caso-di-emergenza-dal-terminale-del-server)) |
 | il pannello non risponde | `service daemoxcp_mail status`, poi `/var/db/daemoxcp-mail/panel.log` |
 | `421 Misdirected Request` | il pannello è stato chiamato per IP o con un altro nome: usa il suo nome |
-| il codice di 8 cifre è scaduto, o si è perso | uno nuovo, da `/home/panel`: `java -jar daemoxcp-mail.jar --access-code [nome]` (il nome quando gli amministratori sono più d'uno) |
+| il codice di 12 cifre è scaduto, o si è perso | uno nuovo, da `/home/panel`: `java -jar daemoxcp-mail.jar --access-code [nome]` (il nome quando gli amministratori sono più d'uno) |
 | il codice via email non arriva | il server non riesce ancora a spedire (porta 25 in uscita): entra con una passkey o con un codice dalla console |
 | sono usciti tutti dal pannello | il pannello è ripartito (un aggiornamento, un riavvio): chiude tutte le sessioni, apposta |
 | nessun amministratore riesce a entrare | `java -jar daemoxcp-mail.jar --access-code [nome]` da `/home/panel` |

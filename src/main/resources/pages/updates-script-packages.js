@@ -82,7 +82,7 @@ function pkRender(r) {
            + escHtml(tn('pkgs.stackUnlocked', s.stackUnlocked)) + '</span>'
            + '<button type="button" class="btn btn-sm btn-success" data-on-click="updLockAll(true)"><i class="fas fa-lock me-1" aria-hidden="true"></i>' + escHtml(t('pkgs.bulk.lockAll')) + '</button></div>';
     }
-    h += '<div class="table-responsive"><table class="table table-cards table-sm align-middle mb-2 pk-table"><caption class="visually-hidden">' + escHtml(t('pkgs.tablePackages')) + '</caption><thead><tr>'
+    h += '<div class="table-responsive"><table class="table table-cards table-sm align-middle mb-2 pk-table"><caption class="visually-hidden">' + escHtml(t('pkgs.tablePackages')) + '</caption><thead class="table-light"><tr>'
        + '<th scope="col">' + escHtml(t('pkgs.colPackage')) + '</th><th scope="col">' + escHtml(t('pkgs.colInstalled')) + '</th><th scope="col">' + escHtml(t('pkgs.colAvailable')) + '</th>'
        + '<th scope="col">' + escHtml(t('pkgs.colSecurity')) + '</th><th scope="col">' + escHtml(t('pkgs.colLock')) + '</th><th scope="col"><span class="visually-hidden">' + escHtml(t('up.colAction')) + '</span></th></tr></thead><tbody>';
     shown.forEach((p, i) => {

@@ -1,16 +1,18 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
-            <h1 class="h2"><i class="fas fa-lock me-2" aria-hidden="true"></i>{{t:ssl.title}}</h1>
-            <p class="text-muted">{{t:ssl.subtitle}} (<strong>{{MAIL_HOSTNAME}}</strong>)</p>
+            <div class="page-head">
+                {{TITLE}}
+            </div>
+            <p class="page-lead">{{t:ssl.subtitle}} (<strong>{{MAIL_HOSTNAME}}</strong>)</p>
             <input type="hidden" id="pageMailHostname" value="{{MAIL_HOSTNAME}}">
 
             <!-- Let's Encrypt guide -->
             <div class="card mb-4">
-                <div class="card-header bg-secondary text-white">
+                <div class="card-header">
                     <h2 class="card-heading"><button type="button" class="btn btn-link p-0 w-100 text-start text-reset text-decoration-none"
                             data-bs-toggle="collapse" data-bs-target="#leGuide" aria-expanded="false" aria-controls="leGuide">
-                    <i class="fas fa-book me-2" aria-hidden="true"></i><strong>{{t:ssl.guide}}</strong>
-                    <small class="ms-2 text-white-50">{{t:ssl.clickToggle}}</small>
+                    <i class="fas fa-book me-2" aria-hidden="true"></i>{{t:ssl.guide}}
+                    <small class="ms-2 text-muted">{{t:ssl.clickToggle}}</small>
                     <i class="fas fa-chevron-down float-end mt-1" aria-hidden="true"></i></button></h2>
                 </div>
                 <div id="leGuide" class="collapse">
@@ -108,7 +110,7 @@
 
             <!-- Auto-Renewal Card -->
             <div class="card mb-4">
-                <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="card-heading"><i class="fas fa-sync-alt me-2" aria-hidden="true"></i>{{t:ssl.autoRenewalCard}}</h2>
                     <span id="autoRenewBadge" class="badge bg-secondary">-</span>
                 </div>
@@ -137,7 +139,7 @@
                                     <tr><th scope="row"><strong>{{t:ssl.nextCheck}}</strong></th><td id="autoRenewNextCheck" class="text-muted">-</td></tr>
                                 </tbody>
                             </table>
-                            <button class="btn btn-outline-info btn-sm" id="autoRenewCheckNow" data-on-click="triggerManualCheck()">
+                            <button class="btn btn-outline-primary btn-sm" id="autoRenewCheckNow" data-on-click="triggerManualCheck()">
                                 <i class="fas fa-play me-1" aria-hidden="true"></i>{{t:ssl.checkNow}}
                             </button>
                             <p class="small mt-2 mb-0" id="autoRenewProgress" role="status" aria-live="polite"></p>
@@ -153,7 +155,7 @@
                                         <select class="form-select form-select-sm" data-style="max-width:280px" id="autoRenewCfAccount" data-on-change="saveCfMailServerAccount(this.value)">
                                             <option value="0">{{t:common.loading}}</option>
                                         </select>
-                                        <button class="btn btn-outline-info btn-sm" type="button" data-on-click="testCfMailServer()">
+                                        <button class="btn btn-outline-primary btn-sm" type="button" data-on-click="testCfMailServer()">
                                             <i class="fas fa-plug me-1" aria-hidden="true"></i>{{t:ssl.testLink}}
                                         </button>
                                         <a href="/cloudflare" class="btn btn-outline-secondary btn-sm">
@@ -220,7 +222,7 @@
 
             <!-- Option 1: HTTP-01 Form -->
             <div id="option1Form" class="card mb-4 d-none">
-                <div class="card-header bg-success text-white">
+                <div class="card-header">
                     <h2 class="card-heading"><i class="fas fa-bolt me-2" aria-hidden="true"></i>{{t:ssl.http01Title}}</h2>
                 </div>
                 <div class="card-body">
@@ -236,7 +238,7 @@
                             </div>
                             <input type="hidden" id="http01Hostname" value="{{MAIL_HOSTNAME}}">
                         </div>
-                        <button type="submit" class="btn btn-success">
+                        <button type="submit" class="btn btn-primary">
                             <i class="fas fa-certificate me-1" aria-hidden="true"></i>{{t:ssl.generateCert}}
                         </button>
                     </form>
@@ -248,7 +250,7 @@
 
             <!-- Option 2: DNS-01 Form -->
             <div id="option2Form" class="card mb-4 d-none">
-                <div class="card-header bg-primary text-white">
+                <div class="card-header">
                     <h2 class="card-heading"><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:ssl.dns01Title}}</h2>
                 </div>
                 <div class="card-body">
@@ -279,7 +281,7 @@
                             {{t:ssl.existsHint}}
                         </div>
                         <div class="d-flex gap-2 flex-wrap">
-                            <button class="btn btn-success" data-on-click="deployExistingCert()">
+                            <button class="btn btn-primary" data-on-click="deployExistingCert()">
                                 <i class="fas fa-download me-1" aria-hidden="true"></i>{{t:ssl.deployExisting}}
                             </button>
                             <button class="btn btn-warning" data-on-click="forceRegenerateChallenge()">
@@ -305,11 +307,11 @@
                     <div id="dns01Step3" class="d-none">
                         <h3 class="h5"><span class="step-number">3</span><i class="fas fa-certificate me-1" aria-hidden="true"></i>{{t:ssl.step3}}</h3>
                         <p>{{t:ssl.step3Hint}}</p>
-                        <button class="btn btn-success" data-on-click="verifyDnsAndGenerate()">
+                        <button class="btn btn-primary" data-on-click="verifyDnsAndGenerate()">
                             <i class="fas fa-check-circle me-1" aria-hidden="true"></i>{{t:ssl.verifyGenerate}}
                         </button>
                         <button class="btn btn-outline-secondary ms-2" data-on-click="resetDnsChallenge()">
-                            <i class="fas fa-redo me-1" aria-hidden="true"></i>{{t:ssl.restart}}
+                            <i class="fas fa-rotate-left me-1" aria-hidden="true"></i>{{t:ssl.restart}}
                         </button>
                     </div>
 
@@ -321,17 +323,17 @@
 
             <!-- Option 3: Manual Upload Form -->
             <div id="option3Form" class="card mb-4 d-none">
-                <div class="card-header bg-warning text-dark">
+                <div class="card-header">
                     <h2 class="card-heading"><i class="fas fa-upload me-2" aria-hidden="true"></i>{{t:ssl.uploadManual}}</h2>
                 </div>
                 <div class="card-body">
 
                     <!-- Manual certificate guide -->
-                    <div class="card mb-4 border-info">
-                        <div class="card-header bg-info text-white">
+                    <div class="card mb-4">
+                        <div class="card-header">
                             <h3 class="card-heading"><button type="button" class="btn btn-link p-0 w-100 text-start text-reset text-decoration-none"
                                     data-bs-toggle="collapse" data-bs-target="#manualGuide" aria-expanded="true" aria-controls="manualGuide">
-                            <i class="fas fa-book me-2" aria-hidden="true"></i><strong>{{t:ssl.mgTitle}}</strong>
+                            <i class="fas fa-book me-2" aria-hidden="true"></i>{{t:ssl.mgTitle}}
                             <i class="fas fa-chevron-down float-end mt-1" aria-hidden="true"></i></button></h3>
                         </div>
                         <div id="manualGuide" class="collapse show">

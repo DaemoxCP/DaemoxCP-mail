@@ -1,12 +1,14 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
-            <h1 class="h2"><i class="fas fa-cog me-2" aria-hidden="true"></i>{{t:nav.settings}}</h1>
-            <p class="text-muted">{{t:set.intro}}</p>
+            <div class="page-head">
+                {{TITLE}}
+            </div>
+            <p class="page-lead">{{t:set.intro}}</p>
 
             <!-- Port 465: it was in the updates page, it belongs with the mail settings (finding 193). -->
             <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="card-heading"><i class="fas fa-lock me-2" aria-hidden="true"></i><strong>{{t:up.p465}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-lock me-2" aria-hidden="true"></i>{{t:up.p465}}
                         <span class="small text-muted ms-2">{{t:up.p465Sub}}</span></h2>
                     <button class="btn btn-sm btn-outline-primary" data-on-click="upd465()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:set.verify}}</button>
                 </div>
@@ -17,7 +19,7 @@
                 </div>
             </div>
 
-            <div class="card mb-4 border-success" id="report-card" tabindex="-1">
+            <div class="card mb-4" id="report-card" tabindex="-1">
 {{part:report-card}}                <div class="card-body">
                     <p class="small text-muted mb-2">{{t:set.reportIntro.html}}</p>
                     <div id="rep-body" aria-live="polite"><span class="text-muted">{{t:set.reportPress}}</span></div>
@@ -83,7 +85,7 @@
                             <div class="table-responsive mb-3">
                                 <table class="table table-sm align-middle mb-0">
                                     <caption class="small">{{t:addr.stateCaption}}</caption>
-                                    <thead>
+                                    <thead class="table-light">
                                         <tr>
                                             <th scope="col">{{t:addr.colFamily}}</th>
                                             <th scope="col">{{t:addr.colAddress}}</th>
@@ -233,7 +235,7 @@
                         <hr>
                         <h3 class="h6"><i class="fas fa-stethoscope me-2" aria-hidden="true"></i>{{t:set.dnsCheck}}</h3>
                         <p class="text-muted">{{t:set.dnsCheckIntro}}</p>
-                        <button class="btn btn-info w-100 mb-2" data-on-click="checkHostnameDns()">
+                        <button class="btn btn-outline-primary w-100 mb-2" data-on-click="checkHostnameDns()">
                             <i class="fas fa-search me-1" aria-hidden="true"></i>{{t:set.checkDnsRecords}}
                         </button>
                         <div id="hostnameDnsChecks" data-style="display:none;"></div>
@@ -320,7 +322,7 @@
                         <hr>
                         <h3 class="h6"><i class="fas fa-stethoscope me-2" aria-hidden="true"></i>{{t:set.dnsCheck}}</h3>
                         <p class="text-muted">{{t:set.dnsCheckIntro2}}</p>
-                        <button class="btn btn-info w-100 mb-2" data-on-click="checkRcDomainDns()">
+                        <button class="btn btn-outline-primary w-100 mb-2" data-on-click="checkRcDomainDns()">
                             <i class="fas fa-search me-1" aria-hidden="true"></i>{{t:set.checkRcDns}}
                         </button>
                         <div id="rcDomainDnsChecks" data-style="display:none;"></div>

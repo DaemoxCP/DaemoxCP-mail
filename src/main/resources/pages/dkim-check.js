@@ -102,7 +102,7 @@
                     + escHtml(t('dns.orphSummary', { zone: data.domain || '?', total: records.length, active: activeCount, grace: graceProtCount, removable: removableCount, account: data.cloudflare_account_label || '?' }))
                     + ' <span class="text-muted">' + escHtml(t('dns.orphOneZone')) + '</span></div>';
                 html += '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">' + escHtml(t('dns.tableOrphans')) + '</caption>';
-                html += '<thead><tr><th scope="col">' + escHtml(t('dns.colSelector')) + '</th><th scope="col">' + escHtml(t('que.colState')) + '</th><th scope="col">' + escHtml(t('dns.colPreview')) + '</th><th scope="col" class="text-end">' + escHtml(t('home.colActions')) + '</th></tr></thead><tbody>';
+                html += '<thead class="table-light"><tr><th scope="col">' + escHtml(t('dns.colSelector')) + '</th><th scope="col">' + escHtml(t('que.colState')) + '</th><th scope="col">' + escHtml(t('dns.colPreview')) + '</th><th scope="col" class="text-end">' + escHtml(t('home.colActions')) + '</th></tr></thead><tbody>';
                 records.forEach(r => {
                     html += '<tr>';
                     html += '<td><code>' + escHtml(r.selector || '') + '</code><br><small class="text-muted">' + escHtml(r.name || '') + '</small></td>';
@@ -205,7 +205,7 @@
                     scheduler: { txt: t('dns.trigScheduler'), icon: 'robot', badge: 'bg-dark',    title: t('dns.trigSchedulerHint') }
                 };
                 let html = '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">' + escHtml(t('dns.tableDkimHistory')) + '</caption>';
-                html += '<thead><tr>';
+                html += '<thead class="table-light"><tr>';
                 html += '<th scope="col">' + escHtml(t('dns.colWhen')) + '</th>';
                 html += '<th scope="col">' + escHtml(t('dns.colEvent')) + '</th>';
                 html += '<th scope="col">' + escHtml(t('dns.colSelector')) + '</th>';

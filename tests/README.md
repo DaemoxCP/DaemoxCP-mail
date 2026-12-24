@@ -2019,6 +2019,16 @@ collapsed guide, a dialog's title an h5, a dialog's heading an h2, Layout's conf
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageHeadingsTest
 
+**PageShapeTest** — one look and one way of speaking for this panel and DaemoxCP Web (23/12/2026): who knows one finds everything
+in the same place in the other. The same test is in both repositories. It wants page-shape.css to be, byte for byte, the
+file the two share (its SHA-256 is written in both tests: a change made in one panel only turns the other red); every
+page of the menu to have the menu's own name and icon as its title, once, and one sentence under it saying what the
+page is for; and one meaning for each colour, in every page and script: a restart is yellow, "Refresh" is grey, no light
+blue button, no card header or card edge of a colour of its own, every table's head with the same look. Each rule is
+then tried on a line that breaks it.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageShapeTest
+
 **TouchAndMotionTest** — the panel under a finger and for who asked the system for less motion, read in the pages as
 PanelContent builds them and in their sources. touch-and-motion.css exists and has its rules: under pointer: coarse
 every button 44 by 44 px and a field's text 16 px, under prefers-reduced-motion: reduce no transition and no smooth

@@ -43,7 +43,7 @@
 
             if (r.domains && r.domains.length) {
                 h += '<div class="small fw-bold mb-1">' + escHtml(t('acf.perDomain')) + '</div>'
-                   + '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('acf.tableDomains')) + '</caption><thead><tr>'
+                   + '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('acf.tableDomains')) + '</caption><thead class="table-light"><tr>'
                    + '<th scope="col">' + escHtml(t('acf.colName')) + '</th><th scope="col">' + escHtml(t('acf.colResolves')) + '</th><th scope="col">' + escHtml(t('acf.colCert')) + '</th>'
                    + '<th scope="col">' + escHtml(t('acf.colArrives')) + '</th></tr></thead><tbody>';
                 r.domains.forEach(d => {

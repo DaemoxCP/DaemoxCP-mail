@@ -63,6 +63,8 @@
     .step { display: none; }
     .step.active { display: block; }
     .code-input { letter-spacing: 8px; font-size: 1.5rem; }
+    /* The console's twelve digits with their spaces fit a phone's width */
+    @media (max-width: 479.98px) { #consoleCode { letter-spacing: 2px; font-size: 1.25rem; } }
     .login-links { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; font-size: .9rem; }
     /* The steps' actions (the console, back, a new code) are buttons that look like links: in the words' size and colour. */
     .login-link { --bs-btn-color: var(--accent-text); --bs-btn-hover-color: var(--accent-text); --bs-btn-active-color: var(--accent-text);
@@ -206,8 +208,8 @@
                     <p class="text-muted">{{t:login.consoleText.html}}</p>
                     <form id="consoleForm" novalidate>
                         <label for="consoleCode" class="form-label">{{t:login.consoleLabel}}</label>
-                        <input type="text" class="form-control text-center code-input" id="consoleCode" maxlength="9"
-                               inputmode="numeric" autocomplete="one-time-code" placeholder="0000 0000">
+                        <input type="text" class="form-control text-center code-input" id="consoleCode" maxlength="14"
+                               inputmode="numeric" autocomplete="one-time-code" placeholder="0000 0000 0000">
                         <div class="d-grid mt-3">
                             <button type="submit" class="btn btn-mail btn-lg text-white" id="btnConsole"><i class="fas fa-right-to-bracket me-1" aria-hidden="true"></i>{{t:login.submit}}</button>
                         </div>
@@ -312,12 +314,12 @@
             });
         });
 
-        // Code from the server console: eight digits, the space in the middle does not count
+        // Code from the server console: twelve digits, the spaces between the groups do not count
         el('consoleCode').addEventListener('input', function() { this.value = this.value.replace(/[^0-9 ]/g, ''); });
         el('consoleForm').addEventListener('submit', e => {
             e.preventDefault();
             const code = el('consoleCode').value.replace(/ /g, '');
-            if (!/^[0-9]{8}$/.test(code)) { showError(t('login.consoleEnterValid')); return; }
+            if (!/^[0-9]{12}$/.test(code)) { showError(t('login.consoleEnterValid')); return; }
             busy(el('btnConsole'), async () => {
                 const r = await login('console_verify', { code: code });
                 if (r.success) enter(r); else { showError(r.error || t('login.error')); el('consoleCode').select(); }

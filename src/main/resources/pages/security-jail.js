@@ -75,7 +75,7 @@
                 ? '<span class="badge bg-secondary ms-1">' + escHtml(t('sj.total', { n: j.total_banned })) + '</span>'
                 : '';
 
-            let html = '<div class="card mb-3"><div class="card-header py-1 px-2 d-flex justify-content-between align-items-center bg-light">';
+            let html = '<div class="card mb-3"><div class="card-header py-1 px-2 d-flex justify-content-between align-items-center">';
             html += '<h3 class="card-heading"><i class="fas fa-shield-halved me-1" aria-hidden="true"></i><strong><code>' + escHtml(name) + '</code></strong>' + cbBadge + tbBadge + '</h3>';
             html += '<button class="btn btn-sm btn-link p-0" data-jail="' + escHtml(name) + '" data-on-click="toggleJailRaw(this, this.dataset.jail)"><i class="fas fa-terminal me-1" aria-hidden="true"></i>' + escHtml(t('sj.raw')) + '</button>';
             html += '</div>';

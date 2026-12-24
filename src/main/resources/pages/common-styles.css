@@ -37,12 +37,9 @@
 body { display: flex; flex-direction: column; min-height: 100vh; background-color: var(--bg-body); color: var(--text-primary); transition: background-color 0.3s, color 0.3s; }
 .content { flex: 1 0 auto; }
 .footer { flex-shrink: 0; }
-.content-container { background-color: var(--bg-card); border-radius: 10px; box-shadow: 0 0 20px var(--shadow-color); padding: 30px; margin-top: 30px; }
-.btn-mail { background-color: var(--accent-bg); border-color: var(--accent-bg); color: white; }
-.btn-mail:hover { background-color: #d63850; border-color: #d63850; color: white; }
+.content-container { background-color: var(--bg-card); border-radius: 10px; box-shadow: 0 0 20px var(--shadow-color); padding: 30px; }
 .btn-logout { background-color: #dc3545; border-color: #dc3545; }
 .btn-logout:hover { background-color: #c82333; border-color: #bd2130; color: white; }
-.stat-card { border-left: 4px solid #e94560; }
 /* ===== DARK THEME OVERRIDES ===== */
 [data-theme="dark"] .card { background-color: var(--bg-card); border-color: var(--border-color); }
 [data-theme="dark"] .card-header { background-color: var(--table-stripe); border-color: var(--border-color); color: var(--text-primary); }
@@ -143,6 +140,12 @@ body { display: flex; flex-direction: column; min-height: 100vh; background-colo
 .skip-link { position: absolute; top: .5rem; left: .5rem; z-index: 2000; padding: .5rem 1rem; background: #fff; color: #0f3460; border-radius: 6px; }
 #main:focus { outline: none; }
 @media (max-width: 575.98px) { .topbar-section, .topbar-sep { display: none; } }
+@media (max-width: 399.98px) {
+    .topbar { gap: .5rem; padding: .5rem .75rem; }
+    .topbar-actions { gap: .25rem; }
+    .topbar .lang-switch > i { display: none; }
+}
+@media (max-width: 359.98px) { .topbar-page { display: none; } }
 .table-responsive { overflow: visible; }
 .dropdown-menu { z-index: 1050; }
 #nav-placeholder, #footer-placeholder { display: contents; }
@@ -243,4 +246,4 @@ body:has(.modal.show) .panel-notices { z-index: 1040; }
 /* Scheduled restart: the page in read-only mode (panel-reboot.js). The strip and the notice say so too. */
 body.panel-restart-locked #main .btn:not(.btn-close):not([data-bs-toggle]):not([data-bs-dismiss]) { opacity: .55; cursor: not-allowed; }
 body.panel-restart-locked #panelRebootBanner .btn { opacity: 1; cursor: pointer; }
-{{part:readable-colors-css}}{{part:touch-and-motion-css}}{{part:footer-links-css}}{{part:state-icons-css}}
+{{part:page-shape-css}}{{part:readable-colors-css}}{{part:touch-and-motion-css}}{{part:footer-links-css}}{{part:state-icons-css}}

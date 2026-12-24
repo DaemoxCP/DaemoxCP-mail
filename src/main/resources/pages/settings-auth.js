@@ -230,7 +230,7 @@
             if (!d.success) { box.textContent = d.error || t('common.unknownError'); return; }
             if (!d.keys.length) { box.innerHTML = '<p class="small text-muted mb-0">' + escHtml(t('set.sshNone')) + '</p>'; return; }
             let html = '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">'
-                + escHtml(t('set.sshTitle')) + '</caption><thead><tr><th scope="col">' + escHtml(t('set.sshType')) + '</th><th scope="col">'
+                + escHtml(t('set.sshTitle')) + '</caption><thead class="table-light"><tr><th scope="col">' + escHtml(t('set.sshType')) + '</th><th scope="col">'
                 + escHtml(t('set.sshComment')) + '</th><th scope="col">' + escHtml(t('set.sshFingerprint')) + '</th><th scope="col"><span class="visually-hidden">'
                 + escHtml(t('set.sshActions')) + '</span></th></tr></thead><tbody>';
             for (const k of d.keys) {

@@ -1,8 +1,8 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <h1 class="h2 mb-0"><i class="fas fa-chart-line me-2" aria-hidden="true"></i>{{t:st.title}}</h1>
-                <div class="d-flex gap-2 align-items-center">
+            <div class="page-head">
+                {{TITLE}}
+                <div class="page-actions">
                     <label class="visually-hidden" for="periodSelect">{{t:st.period}}</label>
                     <select class="form-select form-select-sm w-auto" id="periodSelect" data-on-change="loadStats()">
                         <option value="1">{{t:st.today}}</option>
@@ -10,11 +10,12 @@
                         <option value="30">{{t:st.month}}</option>
                         <option value="365">{{t:st.year}}</option>
                     </select>
-                    <button type="button" class="btn btn-outline-primary btn-sm" data-on-click="loadStats()" title="{{t:common.refresh}}" aria-label="{{t:common.refresh}}">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-on-click="loadStats()" title="{{t:common.refresh}}" aria-label="{{t:common.refresh}}">
                         <i class="fas fa-sync" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
+            <p class="page-lead">{{t:st.lead}}</p>
 
             <!-- What the numbers below count: MailLogStats reads them from the Postfix log every minute and writes them
                  to email_statistics. We say so, instead of leaving people to guess what a "sent" is. -->
@@ -138,7 +139,7 @@
                 <div class="card-body">
                     <div class="table-responsive">
                         <table class="table table-hover table-cards" aria-labelledby="domainStatsTitle">
-                            <thead>
+                            <thead class="table-light">
                                 <tr>
                                     <th scope="col">{{t:st.colDomain}}</th>
                                     <th scope="col" class="text-end">{{t:st.sent}}</th>

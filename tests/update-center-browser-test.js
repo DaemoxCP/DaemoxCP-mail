@@ -667,6 +667,11 @@ const allErrors = [], allDialogs = [];
         && /reloads on the sign-in page/.test(running) && /\[2\/7\] Downloading the new packages/.test(await jv.page.textContent('#ucRunningLog')));
     check('  where it is, without opening the log: "Now: [2/7] Downloading the new packages..."',
         (await jv.page.innerText('#ucRunningNow').catch(() => '')).trim() === 'Now: [2/7] Downloading the new packages, with the panel still answering...');
+    // Until 23/12/2026 pkg's own count, written while it downloads, took the step's place ("Now: [1/1] Fetching ...").
+    const counted = await jv.page.evaluate(() => ['[2/7] Downloading the new packages...\n[1/1] Fetching openjdk25-25.0.5: .......... done', '[2/7] Downloading\n[1/1] Fetching openjdk25-25.0.5: done\n[3/7] Stopping the panel']
+        .map(log => { ucRunningNow(log); return document.getElementById('ucRunningNow').textContent.trim(); }));
+    check('  while pkg counts its own packages: the step first, its line after it; gone with the next step (' + counted.join(' | ') + ')',
+        counted[0] === 'Now: [2/7] Downloading the new packages... \u2014 [1/1] Fetching openjdk25-25.0.5: .......... done' && counted[1] === 'Now: [3/7] Stopping the panel');
     await jv.page.waitForFunction(() => /being updated now/.test(document.querySelector('#uc-all .uc-head').innerText), null, { timeout: 10000 }).catch(() => {});
     const javaTop = await jv.page.innerText('#uc-all .uc-head');
     check('  Update everything says it too, with nothing to press, and does not offer the Java again', /The panel's Java is being updated now: nothing to press/.test(javaTop)

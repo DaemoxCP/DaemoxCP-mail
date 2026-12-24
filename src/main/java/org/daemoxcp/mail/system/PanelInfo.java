@@ -88,9 +88,12 @@ public final class PanelInfo {
         return b;
     }
 
-    /** When this process's JVM started. */
-    public static Instant startedAt() {
-        return Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime());
+    /**
+     * When this process started, counted back from now: how long the JVM has been up does not move with the clock, so an
+     * ntpd that sets the clock right after the boot does not leave a start that never was.
+     */
+    static Instant startedAt(Instant now) {
+        return now.minusMillis(ManagementFactory.getRuntimeMXBean().getUptime());
     }
 
     /**
@@ -100,7 +103,7 @@ public final class PanelInfo {
      * @param details true if the requester can also see the details (the page shows the eye)
      */
     public static JSONObject uptime(Instant now, boolean details) {
-        Instant start = startedAt();
+        Instant start = startedAt(now);
         return new JSONObject()
                 .put("success", true)
                 .put("startedAt", start.toString())

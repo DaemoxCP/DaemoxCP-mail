@@ -1,13 +1,15 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
-            <h1 class="h2"><i class="fas fa-stethoscope me-2" aria-hidden="true"></i>{{t:diag.title}}</h1>
-            <p class="text-muted">{{t:diag.intro}}</p>
+            <div class="page-head">
+                {{TITLE}}
+            </div>
+            <p class="page-lead">{{t:diag.intro}}</p>
 
             <!-- Check everything (finding 199): one button, the checks reading one after the other, and the list with
                  first what needs looking at, each with its next step. The cards below remain for the details. -->
-            <section class="card mb-4 border-primary" id="diag-all" aria-labelledby="diagAllTitle">
+            <section class="card mb-4" id="diag-all" aria-labelledby="diagAllTitle">
                 <div class="card-header">
-                    <h2 class="h5 mb-0" id="diagAllTitle"><i class="fas fa-list-check me-2" aria-hidden="true"></i>{{t:diag.all.title}}</h2>
+                    <h2 class="card-heading" id="diagAllTitle"><i class="fas fa-list-check me-2" aria-hidden="true"></i>{{t:diag.all.title}}</h2>
                 </div>
                 <div class="card-body">
                     <p class="small text-muted mb-2">{{t:diag.all.intro}}</p>
@@ -23,7 +25,7 @@
 
             <div id="diag-os" tabindex="-1" class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="card-heading"><i class="fas fa-server me-2" aria-hidden="true"></i><strong>{{t:up.os}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:up.os}}
                         <span class="small text-muted ms-2">{{t:up.osSub}}</span></h2>
                     <span>
                         <button class="btn btn-sm btn-outline-danger me-1" data-on-click="rebPrev()"><i class="fas fa-rotate-right me-1" aria-hidden="true"></i>{{t:up.reboot}}</button>
@@ -40,7 +42,7 @@
             <!-- The on-disk logs of the guided jobs (finding 196): they survive restarts, and say what happened. -->
             <div class="card mb-4" id="jr-card">
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <h2 class="card-heading"><i class="fas fa-book me-2" aria-hidden="true"></i><strong>{{t:jr.title}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-book me-2" aria-hidden="true"></i>{{t:jr.title}}
                         <span class="small text-muted ms-2">{{t:jr.sub}}</span></h2>
                     <button type="button" class="btn btn-sm btn-outline-primary" data-on-click="jrList()"><i class="fas fa-list me-1" aria-hidden="true"></i>{{t:jr.show}}</button>
                 </div>
@@ -51,13 +53,13 @@
             </div>
 
 
-            <div class="card mb-4 border-info">
+            <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="card-heading"><i class="fas fa-clipboard-list me-2" aria-hidden="true"></i><strong>{{t:up.report}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-clipboard-list me-2" aria-hidden="true"></i>{{t:up.report}}
                         <span class="small text-muted ms-2">{{t:up.reportSub}}</span></h2>
                     <span>
                         <button class="btn btn-sm btn-outline-secondary me-1" id="rep-copy" data-on-click="repCopy()" data-style="display:none"><i class="fas fa-copy me-1" aria-hidden="true"></i>{{t:common.copy}}</button>
-                        <button class="btn btn-sm btn-outline-info" data-on-click="repGen()"><i class="fas fa-file-lines me-1" aria-hidden="true"></i>{{t:up.genReport}}</button>
+                        <button class="btn btn-sm btn-outline-primary" data-on-click="repGen()"><i class="fas fa-file-lines me-1" aria-hidden="true"></i>{{t:up.genReport}}</button>
                     </span>
                 </div>
                 <div class="card-body">
@@ -69,7 +71,7 @@
 
             <div id="diag-svc" tabindex="-1" class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="card-heading"><i class="fas fa-user-shield me-2" aria-hidden="true"></i><strong>{{t:up.svcUsers}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-user-shield me-2" aria-hidden="true"></i>{{t:up.svcUsers}}
                         <span class="small text-muted ms-2">{{t:up.svcUsersSub}}</span></h2>
                     <button class="btn btn-sm btn-outline-primary" data-on-click="svcUsersLoad()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.check}}</button>
                 </div>
@@ -81,7 +83,7 @@
 
             <div id="diag-watch" tabindex="-1" class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="card-heading"><i class="fas fa-binoculars me-2" aria-hidden="true"></i><strong>{{t:up.watch}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-binoculars me-2" aria-hidden="true"></i>{{t:up.watch}}
                         <span class="small text-muted ms-2">{{t:up.watchSub}}</span></h2>
                     <button class="btn btn-sm btn-outline-primary" data-on-click="watchLoad()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.check}}</button>
                 </div>
@@ -94,7 +96,7 @@
 
             <div id="diag-libs" tabindex="-1" class="card mb-4 border-danger">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="card-heading"><i class="fas fa-link-slash me-2" aria-hidden="true"></i><strong>{{t:up.libs}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-link-slash me-2" aria-hidden="true"></i>{{t:up.libs}}
                         <span class="small text-muted ms-2">{{t:up.libsSub}}</span></h2>
 <div class="text-nowrap">
                         <button class="btn btn-sm btn-outline-danger me-1" data-on-click="libsCheck()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.check}}</button>
@@ -110,7 +112,7 @@
 
             <div id="diag-compat" tabindex="-1" class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="card-heading"><i class="fas fa-vial me-2" aria-hidden="true"></i><strong>{{t:up.compat}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-vial me-2" aria-hidden="true"></i>{{t:up.compat}}
                         <span class="small text-muted ms-2">{{t:up.compatSub}}</span></h2>
                     <div class="text-nowrap">
                         <button class="btn btn-sm btn-outline-primary me-1" data-on-click="updCompat()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:set.verify}}</button>
@@ -126,11 +128,11 @@
 
             <div class="card mb-4">
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <h2 class="card-heading"><i class="fas fa-envelope-open-text me-2" aria-hidden="true"></i><strong>{{t:uc.roundcube}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-envelope-open-text me-2" aria-hidden="true"></i>{{t:uc.roundcube}}
                         <span class="small text-muted ms-2">{{t:diag.rcSub}}</span></h2>
                     <span class="d-flex flex-wrap gap-2">
                         <button type="button" class="btn btn-sm btn-outline-secondary" data-on-click="rcDiag()"><i class="fas fa-stethoscope me-1" aria-hidden="true"></i>{{t:up.whyNoAnswer}}</button>
-                        <button type="button" class="btn btn-sm btn-outline-info" data-on-click="rcNginx()"><i class="fas fa-wrench me-1" aria-hidden="true"></i>{{t:up.assetsNoStyle}}</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-on-click="rcNginx()"><i class="fas fa-wrench me-1" aria-hidden="true"></i>{{t:up.assetsNoStyle}}</button>
                     </span>
                 </div>
                 <div class="card-body">
@@ -141,7 +143,7 @@
 
             <div id="diag-java" tabindex="-1" class="card mb-4">
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <h2 class="card-heading"><i class="fas fa-gears me-2" aria-hidden="true"></i><strong>{{t:uc.java}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-gears me-2" aria-hidden="true"></i>{{t:uc.java}}
                         <span class="small text-muted ms-2">{{t:diag.jvmSub}}</span></h2>
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-on-click="jvState()"><i class="fas fa-file-alt me-1" aria-hidden="true"></i>{{t:up.lastReport}}</button>
                 </div>
@@ -153,7 +155,7 @@
 
             <div id="diag-web" tabindex="-1" class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="card-heading"><i class="fas fa-globe me-2" aria-hidden="true"></i><strong>{{t:up.web}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:up.web}}
                         <span class="small text-muted ms-2">{{t:up.webSub}}</span></h2>
                     <button class="btn btn-sm btn-outline-primary" data-on-click="webDiag()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.diagnose}}</button>
                 </div>
@@ -166,7 +168,7 @@
 
             <div id="diag-defaults" tabindex="-1" class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="card-heading"><i class="fas fa-scale-balanced me-2" aria-hidden="true"></i><strong>{{t:up.defaults}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-scale-balanced me-2" aria-hidden="true"></i>{{t:up.defaults}}
                         <span class="small text-muted ms-2">{{t:up.defaultsSub}}</span></h2>
                     <button class="btn btn-sm btn-outline-primary" data-on-click="defCheck()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.compare}}</button>
                 </div>
@@ -176,12 +178,12 @@
                 </div>
             </div>
 
-            <div id="diag-env" tabindex="-1" class="card mb-4 border-info">
+            <div id="diag-env" tabindex="-1" class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="card-heading"><i class="fas fa-terminal me-2" aria-hidden="true"></i><strong>{{t:up.env}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-terminal me-2" aria-hidden="true"></i>{{t:up.env}}
                         <span class="small text-muted ms-2">{{t:up.envSub}}</span></h2>
                     <div class="text-nowrap">
-                        <button class="btn btn-sm btn-outline-info" data-on-click="envCheck()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.check}}</button>
+                        <button class="btn btn-sm btn-outline-primary" data-on-click="envCheck()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.check}}</button>
                     </div>
                 </div>
                 <div class="card-body">
@@ -190,9 +192,9 @@
                 </div>
             </div>
 
-            <div class="card mb-4 border-warning">
+            <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="card-heading"><i class="fas fa-hand me-2" aria-hidden="true"></i><strong>{{t:up.remove}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-hand me-2" aria-hidden="true"></i>{{t:up.remove}}
                         <span class="small text-muted ms-2">{{t:up.removeSub}}</span></h2>
                     <div class="text-nowrap">
                         <button class="btn btn-sm btn-outline-warning" data-on-click="rmCandidates()"><i class="fas fa-list me-1" aria-hidden="true"></i>{{t:up.listCandidates}}</button>

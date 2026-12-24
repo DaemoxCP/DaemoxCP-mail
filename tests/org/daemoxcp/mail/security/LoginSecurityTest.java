@@ -386,16 +386,39 @@ public class LoginSecurityTest {
         System.out.println("\n== One-time code from the server console ==");
         LoginCodes.resetLimits();
         String console = LoginCodes.issueConsoleCode(admin);
-        check("eight digits", console.matches("[0-9]{8}"));
-        String wc = console.equals("00000000") ? "11111111" : "00000000";
+        check("twelve digits, shown in groups of four", console.matches("[0-9]{12}")
+                && LoginCodes.grouped(console).equals(console.substring(0, 4) + " " + console.substring(4, 8) + " " + console.substring(8)));
+        String wc = console.equals("000000000000") ? "111111111111" : "000000000000";
         check("wrong code: refused", LoginCodes.verifyConsoleCode(wc, "198.51.100.40").isEmpty());
-        check("right code (with a space in the middle): the admin",
-                LoginCodes.verifyConsoleCode(console.substring(0, 4) + " " + console.substring(4), "198.51.100.40").map(AuthStore.Admin::id).orElse(-1L) == admin.id());
+        check("right code (with its spaces): the admin",
+                LoginCodes.verifyConsoleCode(LoginCodes.grouped(console), "198.51.100.40").map(AuthStore.Admin::id).orElse(-1L) == admin.id());
         check("once only", LoginCodes.verifyConsoleCode(console, "198.51.100.40").isEmpty());
         String c3 = LoginCodes.issueConsoleCode(admin);
-        String w3 = c3.equals("00000000") ? "11111111" : "00000000";
-        for (int i = 0; i < 5; i++) LoginCodes.verifyConsoleCode(w3, "198.51.100." + (50 + i));
-        check("five wrong guesses use up the console code", LoginCodes.verifyConsoleCode(c3, "198.51.100.60").isEmpty());
+        String w3 = c3.equals("000000000000") ? "111111111111" : "000000000000";
+        for (int i = 0; i < 20; i++) LoginCodes.verifyConsoleCode(w3, "198.51.100." + (50 + i));
+        check("wrong codes from strangers do not use up the administrator's", LoginCodes.verifyConsoleCode(c3, "203.0.113.60")
+                .map(AuthStore.Admin::id).orElse(-1L) == admin.id());
+        LoginCodes.resetLimits();
+        String c4 = LoginCodes.issueConsoleCode(admin);
+        for (int i = 0; i < 10; i++) LoginCodes.verifyConsoleCode(w3, "2001:db8:1:1::" + (i + 1));
+        check("ten tries from one IPv6 /64, whatever the address: the eleventh is refused, right code too",
+                LoginCodes.verifyConsoleCode(c4, "2001:db8:1:1::ff").isEmpty());
+        check("from another /64 the same code still signs in", LoginCodes.verifyConsoleCode(c4, "2001:db8:1:2::1")
+                .map(AuthStore.Admin::id).orElse(-1L) == admin.id());
+        LoginCodes.resetLimits();
+        String c5 = LoginCodes.issueConsoleCode(admin);
+        for (int i = 0; i < 30; i++) LoginCodes.verifyConsoleCode(w3, "198.51.100." + (100 + i));
+        check("thirty tries in an hour from one /24: the next is refused", LoginCodes.verifyConsoleCode(c5, "198.51.100.200").isEmpty());
+        check("and the code is still there for who has it, from elsewhere", LoginCodes.verifyConsoleCode(c5, "203.0.113.61").isPresent());
+
+        System.out.println("\n== Refused requests do not use up an administrator's own limit ==");
+        LoginCodes.resetLimits();
+        int sent = MAIL.size();
+        for (int i = 0; i < 40; i++) LoginCodes.requestEmailLogin("nobody@example.org", "198.51.100.150");
+        for (int i = 0; i < 40; i++) LoginCodes.requestEmailLogin("admin@example.org", "198.51.100.150");
+        check("over their own limit, forty requests send nothing", MAIL.size() == sent);
+        LoginCodes.requestEmailLogin("admin@example.org", "203.0.113.62");
+        check("and the administrator still gets a code", MAIL.size() == sent + 1);
 
         System.out.println("\n== One-time code to confirm an operation ==");
         LoginCodes.resetLimits();
@@ -443,8 +466,8 @@ public class LoginSecurityTest {
         Optional<AuthStore.Admin> first = AuthStore.adminByUsername("first");
         check("superadmin, with its sign-in email", first.isPresent() && "superadmin".equals(first.get().role())
                 && first.get().email().equals("first@example.org"));
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("One-time access code for first: (\\d{4} \\d{4})").matcher(buf.toString());
-        check("it prints an eight-digit code", m.find());
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("One-time access code for first: (\\d{4} \\d{4} \\d{4})").matcher(buf.toString());
+        check("it prints a twelve-digit code", m.find());
         check("the printed code signs in as the new administrator", first.isPresent()
                 && LoginCodes.verifyConsoleCode(m.group(1), "198.51.100.200").map(AuthStore.Admin::id).orElse(-1L) == first.get().id());
         check("a second time: refused, still one administrator", ConsoleCommands.createFirstAdmin("second", "second@example.org", out, System.err) == 2

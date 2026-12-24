@@ -13,7 +13,6 @@
 [data-theme="dark"] .dns-record { background: var(--table-stripe); color: var(--text-primary); }
 [data-theme="dark"] .record-name { background: var(--bg-input); color: var(--text-primary); }
 [data-theme="dark"] .record-value { background: var(--bg-input); border-color: var(--border-color); color: var(--text-primary); }
-[data-theme="dark"] .card-header.bg-dark { background-color: #1a1d21 !important; }
 [data-theme="dark"] .bg-white { background-color: var(--bg-input) !important; color: var(--text-primary) !important; }
 [data-theme="dark"] .border { border-color: var(--border-color) !important; }
 /* ===== Explanation panels (details > div.bg-white) ===== */

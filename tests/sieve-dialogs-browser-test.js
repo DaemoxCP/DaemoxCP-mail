@@ -127,7 +127,7 @@ async function newFilter(page, name, value, folder) {
     await act.locator('select').selectOption('move');
     await act.locator('input[type=text]').fill(folder);
     await act.locator('input[type=text]').press('Tab');
-    await page.click('#sieveEditor button.btn-success');
+    await page.click('#sieveEditor button[data-on-click="saveSieveFilter()"]');
 }
 
 function listed(page, name) {
@@ -176,7 +176,7 @@ function unlisted(page, selector, text) {
     if (!E.SESSION) {
         // The real panel: a one-time code from its console, as an administrator who lost access would do.
         const code = execSync(E.VM_LOGIN + " 'cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null'")
-            .toString().match(/([0-9]{4} [0-9]{4})/)[1];
+            .toString().match(/([0-9]{4} [0-9]{4} [0-9]{4})/)[1];
         await page.goto(E.REMOTE + '/index');
         await page.click('#linkConsole');
         await page.fill('#consoleCode', code);
@@ -218,7 +218,7 @@ function unlisted(page, selector, text) {
         check('"Delete filter" is there for an existing filter', await page.isVisible('#svDelete'));
         await cond.locator('input[type=text]').fill('bolletta-224');
         await cond.locator('input[type=text]').press('Tab');
-        await page.click('#sieveEditor button.btn-success');
+        await page.click('#sieveEditor button[data-on-click="saveSieveFilter()"]');
         await soon(page.waitForSelector('#sieveEditor', { state: 'hidden', timeout: 5000 }));
         await page.waitForTimeout(500);
         n = await notices(page);

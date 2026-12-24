@@ -125,7 +125,7 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
     console.log('\n== In Italian ==');
     await page.goto(BASE + '/queue');
     await page.waitForSelector('#queueBody tr td code');
-    check('title and intro in Italian', (await text(page, 'h1')) === IT['que.title'] && (await text(page, '#main p.text-muted')) === IT['que.intro']);
+    check('title and intro in Italian', (await text(page, 'h1')) === IT['nav.queue'] && (await text(page, '#main .page-lead')) === IT['que.intro']);
     check('counters from total/active/deferred/hold: 3, 1, 2, 0', await text(page, '#statTotal') === '3' && await text(page, '#statActive') === '1'
         && await text(page, '#statDeferred') === '2' && await text(page, '#statHold') === '0');
     check('the permanent failures under Deferred', (await text(page, '#statPermanent')) === fill(IT['que.permanentOf.one'], { n: 1 }));

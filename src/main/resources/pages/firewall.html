@@ -1,20 +1,21 @@
-{{part:head}}    <main id="main" tabindex="-1" class="content container-fluid mt-4" data-style="max-width: 1200px">
-
-        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h1 class="h2 mb-0"><i class="fas fa-fire me-2" aria-hidden="true"></i>{{t:fw.title}}</h1>
-            <div class="d-flex gap-2">
+{{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
+        <div class="content-container">
+            <div class="page-head">
+                {{TITLE}}
+                <div class="page-actions">
                 <button class="btn btn-outline-secondary btn-sm" data-on-click="loadFirewall()" title="{{t:fw.reload}}" aria-label="{{t:fw.reload}}">
                     <i class="fas fa-sync" aria-hidden="true"></i>
                 </button>
-                <button class="btn btn-success" data-on-click="fwApply()" title="{{t:fw.applyHint}}">
+                <button class="btn btn-primary" data-on-click="fwApply()" title="{{t:fw.applyHint}}">
                     <i class="fas fa-check-circle me-1" aria-hidden="true"></i>{{t:fw.apply}}
                 </button>
+                </div>
             </div>
-        </div>
+            <p class="page-lead">{{t:fw.lead}}</p>
 
 {{part:provider-firewall-card}}        <!-- Stato -->
-        <div class="card mb-3 border-primary">
-            <div class="card-header bg-primary text-white py-2">
+        <div class="card mb-3">
+            <div class="card-header py-2">
                 <h2 class="card-heading"><i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:fw.statusTitle}}</h2>
             </div>
             <div class="card-body py-2" id="fwStatusBody" aria-live="polite">
@@ -48,8 +49,8 @@
         </div>
 
         <!-- Automatic GeoIP update -->
-        <div class="card mb-3 border-info">
-            <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2 bg-info bg-opacity-10">
+        <div class="card mb-3">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <h2 class="card-heading"><i class="fas fa-cloud-download-alt me-2" aria-hidden="true"></i>{{t:fw.autoSyncTitle}} <span id="fwAutoSyncStatus"></span></h2>
                 <div>
                     <button class="btn btn-warning btn-sm me-1" data-on-click="fwSyncAll()" title="{{t:fw.syncNowHint}}">
@@ -122,7 +123,7 @@
 
                 <!-- Bulk selection -->
                 <div class="d-flex flex-wrap gap-1 mb-2">
-                    <button id="fwToggleOnlySelected" class="btn btn-outline-info btn-sm" data-on-click="fwToggleOnlySelected()" title="{{t:fw.onlySelectedHint}}" aria-pressed="false">
+                    <button id="fwToggleOnlySelected" class="btn btn-outline-secondary btn-sm" data-on-click="fwToggleOnlySelected()" title="{{t:fw.onlySelectedHint}}" aria-pressed="false">
                         <i class="fas fa-filter me-1" aria-hidden="true"></i>{{t:fw.onlySelected}}
                     </button>
                     <button class="btn btn-outline-primary btn-sm" data-on-click="fwSelectAllVisible()" title="{{t:fw.selectVisibleHint}}">
@@ -189,7 +190,7 @@
                 <div id="fwWlList" class="mb-2"><span class="text-muted small">{{t:fw.noWl}}</span></div>
                 <div class="row g-2">
                     <div class="col-md-9"><input type="text" class="form-control form-control-sm" id="fwWlInput" maxlength="43" placeholder="{{t:fw.wlPlaceholder}}" aria-label="{{t:fw.wlInput}}"></div>
-                    <div class="col-md-3"><button class="btn btn-success btn-sm w-100" data-on-click="fwAddCidr('wl')"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:common.add}}</button></div>
+                    <div class="col-md-3"><button class="btn btn-primary btn-sm w-100" data-on-click="fwAddCidr('wl')"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:common.add}}</button></div>
                 </div>
             </div>
         </div>
@@ -205,7 +206,7 @@
                 <div id="fwBlList" class="mb-2"><span class="text-muted small">{{t:fw.noBl}}</span></div>
                 <div class="row g-2">
                     <div class="col-md-9"><input type="text" class="form-control form-control-sm" id="fwBlInput" maxlength="43" placeholder="{{t:fw.blPlaceholder}}" aria-label="{{t:fw.blInput}}"></div>
-                    <div class="col-md-3"><button class="btn btn-danger btn-sm w-100" data-on-click="fwAddCidr('bl')"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:common.add}}</button></div>
+                    <div class="col-md-3"><button class="btn btn-primary btn-sm w-100" data-on-click="fwAddCidr('bl')"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:common.add}}</button></div>
                 </div>
             </div>
         </div>
@@ -214,7 +215,7 @@
         <!-- Port 443: it was in the updates page, it belongs with the ports (finding 193). -->
             <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="card-heading"><i class="fas fa-shield-halved me-2" aria-hidden="true"></i><strong>{{t:up.w443}}</strong>
+                    <h2 class="card-heading"><i class="fas fa-shield-halved me-2" aria-hidden="true"></i>{{t:up.w443}}
                         <span class="small text-muted ms-2">{{t:up.w443Sub}}</span></h2>
                     <button class="btn btn-sm btn-outline-primary" data-on-click="w443Load()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:up.state}}</button>
                 </div>
@@ -233,6 +234,7 @@
                 <li>{{t:fw.before3.html}}</li>
                 <li>{{t:fw.before4.html}}</li>
             </ul>
+        </div>
         </div>
     </main>
 {{part:footer-section}}    <script>

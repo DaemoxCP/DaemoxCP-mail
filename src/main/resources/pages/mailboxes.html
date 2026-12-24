@@ -1,14 +1,15 @@
 {{part:head}}    <main id="main" tabindex="-1" class="content container mt-4">
         <div class="content-container">
-            <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-                <h1 class="h2"><i class="fas fa-inbox me-2" aria-hidden="true"></i>{{t:mbx.title}}</h1>
-                <div class="d-flex gap-2 flex-wrap">
+            <div class="page-head">
+                {{TITLE}}
+                <div class="page-actions">
                     <button class="btn btn-outline-warning" data-on-click="openBulkRotateModal()" title="{{t:mbx.bulkHint}}">
                         <i class="fas fa-sync-alt me-1" aria-hidden="true"></i>{{t:mbx.bulk}}
                     </button>
-                    <button class="btn btn-mail" data-bs-toggle="modal" data-bs-target="#addMailboxModal"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:mbx.add}}</button>
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addMailboxModal"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:mbx.add}}</button>
                 </div>
             </div>
+            <p class="page-lead">{{t:mbx.lead}}</p>
 
             <div id="mbMsg" role="status" aria-live="polite"></div>
             <!-- Quotas not enforced (DovecotQuota): we say so here, instead of letting people believe the limit applies. -->
@@ -70,7 +71,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:common.cancel}}</button>
-                    <button type="button" class="btn btn-mail" data-on-click="addMailbox()"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:mbx.create}}</button>
+                    <button type="button" class="btn btn-primary" data-on-click="addMailbox()"><i class="fas fa-plus me-1" aria-hidden="true"></i>{{t:mbx.create}}</button>
                 </div>
             </div>
         </div>
@@ -155,7 +156,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-xmark me-1" aria-hidden="true"></i>{{t:common.cancel}}</button>
-                    <button type="button" class="btn btn-mail" data-on-click="saveMailbox()"><i class="fas fa-floppy-disk me-1" aria-hidden="true"></i>{{t:common.saveChanges}}</button>
+                    <button type="button" class="btn btn-primary" data-on-click="saveMailbox()"><i class="fas fa-floppy-disk me-1" aria-hidden="true"></i>{{t:common.saveChanges}}</button>
                 </div>
             </div>
         </div>
@@ -263,7 +264,7 @@
                                 <button class="btn btn-sm btn-primary" data-on-click="editMailbox(${m.id})" title="${escHtml(t('common.edit'))}" aria-label="${escHtml(t('common.edit'))}">
                                     <i class="fas fa-edit" aria-hidden="true"></i>
                                 </button>
-                                <button class="btn btn-sm btn-info" data-email="${escHtml(m.email)}" data-on-click="showMailConfig(this.dataset.email, ${m.id})" title="${escHtml(t('mbx.clientConfig'))}" aria-label="${escHtml(t('mbx.clientConfig'))}">
+                                <button class="btn btn-sm btn-outline-primary" data-email="${escHtml(m.email)}" data-on-click="showMailConfig(this.dataset.email, ${m.id})" title="${escHtml(t('mbx.clientConfig'))}" aria-label="${escHtml(t('mbx.clientConfig'))}">
                                     <i class="fas fa-mobile-alt" aria-hidden="true"></i>
                                 </button>
                                 <button class="btn btn-sm btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="${escHtml(t('mbx.more'))}">

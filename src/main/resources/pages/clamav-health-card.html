@@ -1,15 +1,15 @@
             <!-- ClamAV Health Check -->
-            <div class="card mb-4 border-success">
-                <div class="card-header bg-success text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h2 class="card-heading"><i class="fas fa-virus-slash me-2" aria-hidden="true"></i><strong>{{t:sec.clamav}}</strong> <small class="ms-2" id="cavOverallStatus"></small></h2>
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h2 class="card-heading"><i class="fas fa-virus-slash me-2" aria-hidden="true"></i>{{t:sec.clamav}} <small class="ms-2" id="cavOverallStatus"></small></h2>
                     <div class="d-flex gap-2">
-                        <button class="btn btn-sm btn-info" id="btnCavTestEicar" data-on-click="runCavTestEicar()" title="{{t:sec.eicarHint}}">
+                        <button class="btn btn-sm btn-outline-secondary" id="btnCavTestEicar" data-on-click="runCavTestEicar()" title="{{t:sec.eicarHint}}">
                             <i class="fas fa-flask me-1" aria-hidden="true"></i>{{t:sec.eicar}}
                         </button>
                         <button class="btn btn-sm btn-warning d-none" id="btnCavFixAll" data-on-click="runCavFixAll()">
                             <i class="fas fa-magic me-1" aria-hidden="true"></i>{{t:sec.fixAll}}
                         </button>
-                        <button class="btn btn-sm btn-light" data-on-click="loadClamavHealth()">
+                        <button class="btn btn-sm btn-outline-secondary" data-on-click="loadClamavHealth()">
                             <i class="fas fa-sync me-1" aria-hidden="true"></i>{{t:dns.tzRecheck}}
                         </button>
                     </div>

@@ -178,11 +178,14 @@ public class PanelContent {
      */
     private static final String STATE_ICONS_CSS = resource("pages/state-icons.css");
 
+    /** The shape of every page (title, what it does, its parts): the same file as DaemoxCP Web's assets/page-shape.css. */
+    private static final String PAGE_SHAPE_CSS = resource("pages/page-shape.css");
+
     /**
      * Common CSS styles used across all pages
      */
     private static String getCommonStyles() {
-        return fill("pages/common-styles.css", "readable-colors-css", ReadableColors.CSS, "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
+        return fill("pages/common-styles.css", "page-shape-css", PAGE_SHAPE_CSS, "readable-colors-css", ReadableColors.CSS, "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
                 "footer-links-css", FOOTER_LINKS_CSS, "state-icons-css", STATE_ICONS_CSS);
     }
 
@@ -269,9 +272,8 @@ public class PanelContent {
 
     // ============== HOME.HTML ==============
     public static String getHomeHtml() {
-        String extraStyles = resource("pages/home.css");
         return fill("pages/home.html",
-                "head", getHead("nav.home", "home", extraStyles),
+                "head", getHead("nav.home", "home", ""),
                 "home-panel-card", resource("pages/home-panel-card.html"),
                 "service-line", serviceLine("postfix", "postfix", "fa-paper-plane", "Postfix (SMTP)", "Postfix"),
                 "service-line-2", serviceLine("dovecot", "dovecot", "fa-inbox", "Dovecot (IMAP)", "Dovecot"),
@@ -654,7 +656,7 @@ public class PanelContent {
         }
         return "<div class=\"table-responsive\"><table class=\"table table-sm align-middle mb-0\" id=\"roleMatrix\">"
              + "<caption class=\"visually-hidden\">{{t:adm.tableRoles}}</caption>"
-             + "<thead><tr><th scope=\"col\">{{t:adm.area}}</th>" + head + "</tr></thead><tbody>" + rows + "</tbody></table></div>"
+             + "<thead class=\"table-light\"><tr><th scope=\"col\">{{t:adm.area}}</th>" + head + "</tr></thead><tbody>" + rows + "</tbody></table></div>"
              + "<p class=\"small text-muted mt-2 mb-0 d-sm-none\" aria-hidden=\"true\">"
              + "<i class=\"fas fa-pen text-success\" aria-hidden=\"true\"></i> {{t:adm.can.manage}} &middot; "
              + "<i class=\"fas fa-eye text-primary\" aria-hidden=\"true\"></i> {{t:adm.can.view}} &middot; "

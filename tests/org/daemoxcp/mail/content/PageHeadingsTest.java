@@ -89,7 +89,9 @@ public class PageHeadingsTest {
         for (Method method : PanelContent.class.getDeclaredMethods()) {
             if (Modifier.isStatic(method.getModifiers()) && Modifier.isPublic(method.getModifiers())
                     && method.getParameterCount() == 0 && method.getName().matches("get\\w+Html")) {
-                pages.put(method.getName(), (String) method.invoke(null));
+                // as the browser gets it: the layout writes the title
+                String html = String.valueOf(method.invoke(null));
+                pages.put(method.getName(), org.daemoxcp.mail.i18n.I18n.render(Layout.expand(html, "en", PageGenerator.SUPERADMIN), "en"));
             }
         }
         System.out.println("== The outline of every page (" + pages.size() + " pages) ==");

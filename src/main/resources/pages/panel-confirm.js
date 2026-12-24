@@ -114,7 +114,7 @@ function dialog() {
     var verifyConsole = function () {
         if (working) return;
         var value = consoleCode.value.replace(/[ -]/g, '');
-        if (!/^[0-9]{8}$/.test(value)) { say(msg, 'danger', tr('login.consoleEnterValid')); consoleCode.focus(); return; }
+        if (!/^[0-9]{12}$/.test(value)) { say(msg, 'danger', tr('login.consoleEnterValid')); consoleCode.focus(); return; }
         once(function () {
             return confirmPost('stepup_console_verify', { code: value }).then(function (r) {
                 if (r.success) done(); else say(msg, 'danger', r.error || tr('common.failed'));
