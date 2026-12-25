@@ -149,6 +149,10 @@ async function topRow(page) {
             // warning about a job "that did not finish" (finding 210): reloaded, the page must say what is happening.
             await page.reload();
             await page.waitForSelector('#ucRunning:not([hidden])', { timeout: 60000 }).catch(() => {});
+            // For a few seconds the job that handed over still holds the turn (it puts the webmail's files in order); the
+            // page asks every three.
+            await page.waitForFunction(() => /the update of the panel's Java/.test(document.getElementById('ucRunning').innerText)
+                && /\[[1-7]\/7\]/.test(document.getElementById('ucRunningLog').textContent), null, { timeout: 25000 }).catch(() => {});
             const during = await page.innerText('#ucRunning').catch(() => '');
             const allDuring = await page.innerText('#uc-all .uc-head').catch(() => '');
             console.log('    reloaded during the Java: ' + during.replace(/\s+/g, ' ').slice(0, 300));

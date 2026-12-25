@@ -136,9 +136,9 @@ public class SeparatedPanelTest {
         SSLMailServer web = new SSLMailServer(0, c, k, SSLMailServer.Mode.WEB_PART);
         // The sessions of the previous start go before the web part answers, once: who signs in on the page during the rest
         // of the root part's start keeps the session (25/12/2026: signed out again after the update of the panel's Java).
-        String before = TestSessions.open(db, "previousstart", "SeparatedPanelTest/1.0")[0];
+        String previous = TestSessions.open(db, "previousstart", "SeparatedPanelTest/1.0")[0];
         root.closePreviousSessions();
-        check("the root part closes the sessions of the previous start", Main.sessions.check(before, "SeparatedPanelTest/1.0").isEmpty());
+        check("the root part closes the sessions of the previous start", Main.sessions.check(previous, "SeparatedPanelTest/1.0").isEmpty());
         String early = TestSessions.open(db, "previousstart", "SeparatedPanelTest/1.0")[0];
         root.closePreviousSessions();
         check("  once: who signed in meanwhile stays signed in", Main.sessions.check(early, "SeparatedPanelTest/1.0").isPresent());
