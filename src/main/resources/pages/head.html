@@ -37,6 +37,22 @@
                 n.textContent = t('panel.dbWait');
                 box.append(n);
             }
+            // The panel did not answer (no connection, a proxy's page in place of the answer) and the page does not
+            // say so by itself: until 25/12/2026 some forty requests, a mailbox saved among them, then said nothing, and
+            // a button seemed to do nothing. The error of the request is remembered (gone) and, when no .catch and no try
+            // took it, one red notice says it, for every page here. Not while the page is being left, nor during a
+            // restart, an update or an ended session, which say what happens themselves.
+            var gone = new WeakSet(), leaving = false;
+            function unanswered(e) { if (e && typeof e === 'object' && e.name !== 'AbortError') gone.add(e); throw e; }
+            window.addEventListener('beforeunload', function () { leaving = true; });
+            window.addEventListener('pageshow', function () { leaving = false; });
+            window.addEventListener('unhandledrejection', function (event) {
+                if (!event.reason || typeof event.reason !== 'object' || !gone.has(event.reason)) return;
+                event.preventDefault();
+                if (leaving || window.panelSessionEnded || window.panelRebootPending || window.panelUpdatePending
+                        || document.getElementById('panelNoAnswer') || typeof window.panelSay !== 'function') return;
+                panelSay('danger', t('panel.lostAnswer')).id = 'panelNoAnswer';
+            });
             // A refresh the page does by itself, on a timer, is not the administrator: panelRepeat runs it with
             // the X-Panel-Background header, and the server does not move the session's last activity for it
             // (WebSessions.BACKGROUND_HEADER). Before, logs, queue, security, home and updates re-read themselves for
@@ -96,7 +112,12 @@
                     if (own && res.status !== 503) panelDatabaseWait(false);
                     return res;
                 }
-                return send.call(this, input, init).then(waitDatabase).then(function (res) {
+                return send.call(this, input, init).then(waitDatabase).catch(own ? unanswered : function (e) { throw e; }).then(function (res) {
+                    // An answer that is not JSON where the page reads JSON is no answer either
+                    if (own) {
+                        var read = res.json;
+                        res.json = function () { return read.call(res).catch(unanswered); };
+                    }
                     // A dangerous operation without a recent confirmation: the
                     // shared dialog (panel-confirm.js) asks for the passkey or a code by email, and the request is
                     // repeated once. If it is closed, the page receives the response as it was (needs_reauth).

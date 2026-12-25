@@ -5212,6 +5212,7 @@
   "server.databaseWaitTitle": "Il database si sta riavviando",
   "server.databaseWaitText": "Il pannello non può leggere la tua sessione mentre il database si riavvia: sei ancora dentro. Questa pagina si ricarica da sola ogni pochi secondi.",
   "panel.dbWait": "Il database si sta riavviando: il pannello aspetta e riprova da solo. Non si perde niente.",
+  "panel.lostAnswer": "Il pannello non ha risposto: non si sa se quello che hai chiesto è stato fatto. Ricarica la pagina per vedere com'è la situazione.",
   "server.unauthorized": "Sessione scaduta: entra di nuovo.",
   "server.unavailable.mysql": "Il database MySQL non risponde, quindi il pannello non può leggere domini, caselle e amministratori.",
   "server.unavailable.mysqlFix": "Va rimesso in funzione MySQL sul server: di solito basta riavviare il servizio e controllare lo spazio libero sul disco. Appena risponde, questa pagina torna a essere la schermata di accesso.",

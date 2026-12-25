@@ -120,7 +120,10 @@
         async function deleteDomain(id) {
             if (!await panelConfirmDanger(t('dom.confirmDelete'))) return;
             fetch('/api/domains?id=' + id, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: csrfToken }) })
-                .then(() => loadDomains());
+                .then(r => r.json()).then(data => {
+                    if (!data.success) panelSay('danger', data.error || t('mbx.deleteFailed'));
+                    loadDomains();
+                });
         }
 
         function viewDns(domain) {

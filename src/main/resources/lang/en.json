@@ -5212,6 +5212,7 @@
   "server.databaseWaitTitle": "The database is restarting",
   "server.databaseWaitText": "The panel cannot read your session while the database restarts: you are still signed in. This page reloads by itself every few seconds.",
   "panel.dbWait": "The database is restarting: the panel waits and tries again by itself. Nothing is lost.",
+  "panel.lostAnswer": "The panel did not answer: it is not known whether what you asked was done. Reload the page to see how things are.",
   "server.unauthorized": "Session expired: sign in again.",
   "server.unavailable.mysql": "The MySQL database does not answer, so the panel cannot read domains, mailboxes and administrators.",
   "server.unavailable.mysqlFix": "MySQL must be brought back on the server: usually restarting the service and checking the free disk space is enough. As soon as it answers, this page becomes the sign-in page again.",

@@ -618,6 +618,11 @@ green notice, with "❌" in front of a failure, a mark panelSay does not read. S
 freed, fail2ban stopped, the mail jails installed and the permanent bans read again, each refused, done and without an
 answer (`panelSayAnswer`, panel-reboot.js).
 
+`lost-answer-browser-test.js` (Playwright, simulated server): every page of the menu opened with nobody answering, then
+with a proxy's page in place of every answer, then with every answer refused: each says it, once, and none shows an empty
+list as if there were nothing. Then a domain added with no connection (one red notice, once more after it is closed) and
+one whose deletion is refused. On the pages before 25/12/2026 some forty requests said nothing (`unanswered`, head.html).
+
 `notice-kinds.js` (node, no browser, no panel; called by check-pages.sh; the same file in DaemoxCP Web): in the scripts of
 every page, no notice of a fixed kind says words that depend on how it went. On the pages before 25/12/2026 it names six:
 "Done" in red on Home and for the permanent bans, four answers of the Security page said without looking at them.

@@ -117,6 +117,7 @@
 
         // Load available logs -- shows ONLY those actually present
         fetch('/api/logs').then(r => r.json()).then(data => {
+            if (panelRefused(data)) return;
             const select = document.getElementById('logSelect');
             select.innerHTML = '';
             const available = (data.logs || []).filter(log => log.exists);
@@ -204,6 +205,11 @@
 
             fetch(url).then(r => r.json()).then(data => {
                 const viewer = document.getElementById('logViewer');
+                // Read again every half minute: a refusal is said in the log's own place, not in a notice each time
+                if (data.success === false) {
+                    viewer.innerHTML = '<div class="log-entry log-ERROR">' + escHtml(t('common.error', { message: data.error || data.message || t('common.unknown') })) + '</div>';
+                    return;
+                }
                 if (!data.entries || data.entries.length === 0) {
                     viewer.innerHTML = '<div class="text-muted">' + escHtml(t('lg.empty')) + '</div>';
                     return;
@@ -233,6 +239,7 @@
                 body: JSON.stringify({ action: 'search', log_id: logId, pattern: pattern, max_results: 50 })
             }).then(r => r.json()).then(data => {
                 const results = document.getElementById('searchResults');
+                if (panelRefused(data)) { results.innerHTML = ''; return; }
                 if (!data.results || data.results.length === 0) {
                     results.innerHTML = '<div class="alert alert-info">' + escHtml(t('lg.noResults')) + '</div>';
                     return;
