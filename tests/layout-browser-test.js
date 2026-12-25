@@ -187,27 +187,28 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
     await Promise.all([page.waitForNavigation(), page.click('[data-set-lang="en"]')]);
     check('it switches with the login page token', changes.length === beforeLogin + 1 && changes[beforeLogin].csrf_token === 'csrf-test'
         && await page.getAttribute('html', 'lang') === 'en');
-    // The pressed language before signing in: the panel's red under white text, as on DaemoxCP Web's sign-in page
-    // (until 20/12/2026 Bootstrap's grey); the other button not red. In both themes on the sign-in page.
+    // The pressed language before signing in: the colour of the main button, as on DaemoxCP Web's sign-in page and as
+    // in the frame (look.css); the other button not. In both themes on the sign-in page.
     const pressed = () => page.evaluate(() => {
         const look = el => { const c = getComputedStyle(el); return c.backgroundColor + '|' + c.color; };
         return { on: look(document.querySelector('[data-set-lang][aria-pressed="true"]')),
                  off: look(document.querySelector('[data-set-lang][aria-pressed="false"]')) };
     });
-    const RED = 'rgb(196, 45, 71)|rgb(255, 255, 255)';
+    const NAVY = 'rgb(16, 32, 63)|rgb(255, 255, 255)', PALE = 'rgb(232, 238, 251)|rgb(11, 21, 39)';
     let seen = await pressed();
-    check('sign-in page, light theme: the pressed language is red, the other is not (' + seen.on + ')',
-        seen.on === RED && !seen.off.startsWith('rgb(196, 45, 71)'));
+    check('sign-in page, light theme: the pressed language has the colour of the main button, the other has not (' + seen.on + ')',
+        seen.on === NAVY && !seen.off.startsWith(NAVY.split('|')[0]));
     await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    await page.waitForTimeout(400); // Bootstrap's buttons fade from one colour to the other
     seen = await pressed();
-    check('sign-in page, dark theme: the pressed language is red, the other is not (' + seen.on + ')',
-        seen.on === RED && !seen.off.startsWith('rgb(196, 45, 71)'));
+    check('sign-in page, dark theme: the pressed language has the colour of the main button, the other has not (' + seen.on + ')',
+        seen.on === PALE && !seen.off.startsWith(PALE.split('|')[0]));
     await page.goto(BASE + '/setup');
     check('the setup page has the switch too', await page.isVisible('[data-set-lang="it"]')
         && await page.getAttribute('[data-set-lang="en"]', 'aria-pressed') === 'true');
     seen = await pressed();
-    check('setup page: the pressed language is red, the other is not (' + seen.on + ')',
-        seen.on === RED && !seen.off.startsWith('rgb(196, 45, 71)'));
+    check('setup page: the pressed language has the colour of the main button, the other has not (' + seen.on + ')',
+        seen.on === NAVY && !seen.off.startsWith(NAVY.split('|')[0]));
     language = 'it';
 
     console.log('\n== On a phone ==');
@@ -240,7 +241,7 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
     await page.goto(BASE + '/home');
     await page.waitForTimeout(300);
     check('the top bar takes the dark theme colors', await page.evaluate(() =>
-        getComputedStyle(document.querySelector('.topbar')).backgroundColor) === 'rgb(45, 50, 56)');
+        getComputedStyle(document.querySelector('.topbar')).backgroundColor) === 'rgb(11, 21, 39)');
     check('the theme button shows the moon', await page.getAttribute('#themeIcon', 'class') === 'fas fa-moon');
     if (shots) await page.screenshot({ path: path.join(shots, 'frame-dark.png') });
 

@@ -38,8 +38,6 @@ body { display: flex; flex-direction: column; min-height: 100vh; background-colo
 .content { flex: 1 0 auto; }
 .footer { flex-shrink: 0; }
 .content-container { background-color: var(--bg-card); border-radius: 10px; box-shadow: 0 0 20px var(--shadow-color); padding: 30px; }
-.btn-logout { background-color: #dc3545; border-color: #dc3545; }
-.btn-logout:hover { background-color: #c82333; border-color: #bd2130; color: white; }
 /* ===== DARK THEME OVERRIDES ===== */
 [data-theme="dark"] .card { background-color: var(--bg-card); border-color: var(--border-color); }
 [data-theme="dark"] .card-header { background-color: var(--table-stripe); border-color: var(--border-color); color: var(--text-primary); }

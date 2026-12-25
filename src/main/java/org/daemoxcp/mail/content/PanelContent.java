@@ -181,6 +181,9 @@ public class PanelContent {
     /** The shape of every page (title, what it does, its parts): the same file as DaemoxCP Web's assets/page-shape.css. */
     private static final String PAGE_SHAPE_CSS = resource("pages/page-shape.css");
 
+    /** The project's look: the same file as DaemoxCP Web's assets/look.css, after every other style of a page. */
+    private static final String LOOK_CSS = resource("pages/look.css");
+
     /**
      * Common CSS styles used across all pages
      */
@@ -209,6 +212,7 @@ public class PanelContent {
                 "page-assets-actions", PageAssets.ACTIONS,
                 "common-styles", getCommonStyles(),
                 "extra-styles", (extraStyles != null ? extraStyles : ""),
+                "look-css", LOOK_CSS,
                 "page-name", pageName,
                 "placeholder", Layout.placeholder(pageName));
     }
@@ -252,6 +256,7 @@ public class PanelContent {
                 "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
                 "footer-links-css", FOOTER_LINKS_CSS,
                 "state-icons-css", STATE_ICONS_CSS,
+                "look-css", LOOK_CSS,
                 "footer-links", FOOTER_LINKS,
                 "web-authn-script", getWebAuthnScript()).replace("{{YEAR}}", String.valueOf(year));
     }
@@ -267,7 +272,8 @@ public class PanelContent {
                 "page-assets-actions", PageAssets.ACTIONS,
                 "readable-colors-css", ReadableColors.CSS,
                 "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
-                "state-icons-css", STATE_ICONS_CSS);
+                "state-icons-css", STATE_ICONS_CSS,
+                "look-css", LOOK_CSS);
     }
 
     // ============== HOME.HTML ==============

@@ -18,10 +18,10 @@ import java.util.stream.Stream;
 
 /**
  * One look and one way of speaking for DaemoxCP Web and DaemoxCP Mail (23/12/2026): who knows one finds everything in the
- * same place in the other. The same test is in both repositories, and so is the number SHAPE below: a change to the
+ * same place in the other. The same test is in both repositories, and so are the numbers SHARED below: a change to a
  * shared stylesheet made in one panel only turns this red until it is made in the other too.
  *
- *  1. page-shape.css is, byte for byte, the file the two panels share.
+ *  1. page-shape.css and look.css are, byte for byte, the files the two panels share.
  *  2. Every page of the menu: its title is the menu's own name and icon, once, at the top (Layout.titles), and one
  *     sentence under it says what the page is for.
  *  3. One colour, one meaning, in every page and script: no card header, card edge or button of a colour of its own;
@@ -32,8 +32,10 @@ import java.util.stream.Stream;
  */
 public class PageShapeTest {
 
-    /** SHA-256 of page-shape.css: the same number in both panels' tests. */
-    static final String SHAPE = "909211fc656bf2999fc2d64d6372e52cbabb4b45d67d06a390bf0e19ae59319e";
+    /** SHA-256 of the stylesheets the two panels share: the same numbers in both panels' tests. */
+    static final Map<String, String> SHARED = Map.of(
+            "page-shape.css", "909211fc656bf2999fc2d64d6372e52cbabb4b45d67d06a390bf0e19ae59319e",
+            "look.css", "90e909a42543f921988a65fba1b9e6a304540bc223651ab2c0afdc42f55dc810");
 
     static int failed = 0;
 
@@ -66,10 +68,12 @@ public class PageShapeTest {
     static final Pattern TITLE = Pattern.compile("<h1 class=\"h2 page-title\"><i class=\"([^\"]*) me-2\" aria-hidden=\"true\"></i>([^<]*)</h1>");
 
     public static void main(String[] args) throws Exception {
-        System.out.println("== 1. The stylesheet the two panels share ==");
-        byte[] css = Files.readAllBytes(Path.of("src/main/resources/pages/page-shape.css"));
-        String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(css));
-        check("page-shape.css is the shared one (" + sha.substring(0, 12) + ")", sha.equals(SHAPE));
+        System.out.println("== 1. The stylesheets the two panels share ==");
+        for (Map.Entry<String, String> shared : SHARED.entrySet()) {
+            byte[] css = Files.readAllBytes(Path.of("src/main/resources/pages/" + shared.getKey()));
+            String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(css));
+            check(shared.getKey() + " is the shared one (" + sha.substring(0, 12) + ")", sha.equals(shared.getValue()));
+        }
 
         System.out.println("\n== 2. Every page: the menu's name and icon as its title, and what it is for ==");
         Map<String, String> pages = new TreeMap<>();

@@ -281,7 +281,7 @@ document.querySelectorAll('[data-set-lang-select]').forEach(function (select) {
         """ + languageSwitch(lang) + """
         <button type="button" class="theme-toggle" id="themeToggle" title="{{t:layout.theme}}" aria-label="{{t:layout.theme}}"><i class="fas fa-sun" id="themeIcon" aria-hidden="true"></i></button>
         """ + accountButton + """
-        <button type="button" class="btn btn-sm btn-logout text-white" id="logoutButton" title="{{t:nav.logout}}" aria-label="{{t:nav.logout}}"><i class="fas fa-right-from-bracket" aria-hidden="true"></i><span class="d-none d-md-inline ms-1">{{t:nav.logout}}</span></button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="logoutButton" title="{{t:nav.logout}}" aria-label="{{t:nav.logout}}"><i class="fas fa-right-from-bracket" aria-hidden="true"></i><span class="d-none d-md-inline ms-1">{{t:nav.logout}}</span></button>
     </div>
 </header>
 """ + SIDEBAR_SCRIPT + LANGUAGE_SCRIPT + CONFIRM_TEMPLATE + CONFIRM_SCRIPT + SESSION_TEMPLATE + SESSION_SCRIPT
@@ -383,7 +383,7 @@ document.querySelectorAll('[data-set-lang-select]').forEach(function (select) {
     static String rebootFrame(Viewer viewer) {
         if (!viewer.may("system.view")) return "";
         boolean manage = viewer.may("system.manage");
-        return "<div class=\"px-3 pt-3\" id=\"panelRebootBanner\" hidden data-can-reboot=\"" + manage + "\"></div>\n"
+        return "<div class=\"container mt-3 restart-strip\" id=\"panelRebootBanner\" hidden data-can-reboot=\"" + manage + "\"></div>\n"
                 + (manage ? REBOOT_MODALS : "") + REBOOT_SCRIPT;
     }
 
