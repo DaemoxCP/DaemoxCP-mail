@@ -618,6 +618,9 @@ green notice, with "❌" in front of a failure, a mark panelSay does not read. S
 freed, fail2ban stopped, the mail jails installed and the permanent bans read again, each refused, done and without an
 answer (`panelSayAnswer`, panel-reboot.js).
 
+`blacklist-browser-test.js` (Playwright, simulated server): the DNS page's blacklist check says "All clean" only when
+every list answered; one that did not is on the page, with why. What the lists answer is `BlacklistRetryTest`, on the VM.
+
 `lost-answer-browser-test.js` (Playwright, simulated server): every page of the menu opened with nobody answering, then
 with a proxy's page in place of every answer, then with every answer refused: each says it, once, and none shows an empty
 list as if there were nothing. Then a domain added with no connection (one red notice, once more after it is closed) and

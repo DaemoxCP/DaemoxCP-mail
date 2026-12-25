@@ -322,24 +322,24 @@
                     return;
                 }
                 let totalListed = 0;
-                let totalChecks = 0;
+                let totalClean = 0, totalErrors = 0;
                 let html = '';
                 (data.reports || []).forEach(report => {
                     totalListed += report.listed_count;
-                    totalChecks += (report.listed_count + report.clean_count + report.error_count + (report.web_only_count || 0));
+                    totalClean += report.clean_count;
+                    totalErrors += report.error_count;
 
                     const labelType = report.type === 'IP' ? t('dns.blIp') : t('st.colDomain');
                     let headerClass, badge;
                     if (report.listed_count > 0) {
                         headerClass = 'bg-danger text-white';
                         badge = '<span class="badge bg-light text-danger ms-2"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>' + escHtml(tn('dns.blListedN', report.listed_count)) + '</span>';
-                    } else if (report.error_count > report.clean_count / 2) {
+                    } else if (report.error_count > 0) {
                         headerClass = 'bg-warning text-dark';
-                        badge = '<span class="badge bg-secondary ms-2">' + escHtml(tn('dns.blErrors', report.error_count)) + '</span>';
+                        badge = '<span class="badge bg-secondary ms-2">' + escHtml(tn('dns.blClean', report.clean_count) + ', ' + tn('dns.blErrors', report.error_count)) + '</span>';
                     } else {
                         headerClass = 'bg-success text-white';
-                        let txt = tn('dns.blClean', report.clean_count);
-                        if (report.web_only_count) txt += ' + ' + tn('dns.blWeb', report.web_only_count);
+                        const txt = tn('dns.blClean', report.clean_count);
                         badge = '<span class="badge bg-light text-success ms-2"><i class="fas fa-circle-check me-1" aria-hidden="true"></i>' + escHtml(txt) + '</span>';
                     }
 
@@ -354,8 +354,6 @@
                         let stateBadge;
                         if (res.listed) {
                             stateBadge = '<span class="badge bg-danger"><i class="fas fa-ban me-1" aria-hidden="true"></i>' + escHtml(t('dns.blListed')) + '</span>';
-                        } else if (res.web_only) {
-                            stateBadge = '<span class="badge bg-info text-dark"><i class="fas fa-external-link-alt me-1" aria-hidden="true"></i>' + escHtml(t('dns.blWebCheck')) + '</span>';
                         } else if (res.error) {
                             stateBadge = '<span class="badge bg-secondary"><i class="fas fa-question-circle me-1" aria-hidden="true"></i>' + escHtml(t('common.errorShort')) + '</span>';
                         } else {
@@ -373,8 +371,11 @@
                 });
 
                 // Overall status badge
-                if (totalListed === 0) {
-                    overall.innerHTML = '<span class="badge bg-success">' + escHtml(tn('dns.blAllClean', totalChecks)) + '</span>';
+                // "All clean" only when every list answered
+                if (totalListed === 0 && totalErrors > 0) {
+                    overall.innerHTML = '<span class="badge bg-secondary">' + escHtml(tn('dns.blClean', totalClean) + ', ' + tn('dns.blErrors', totalErrors)) + '</span>';
+                } else if (totalListed === 0) {
+                    overall.innerHTML = totalClean ? '<span class="badge bg-success">' + escHtml(tn('dns.blAllClean', totalClean)) + '</span>' : '';
                 } else {
                     overall.innerHTML = '<span class="badge bg-danger">' + escHtml(tn('dns.blYouAreListed', totalListed)) + '</span>';
                 }
@@ -382,6 +383,7 @@
                 if (html === '') {
                     html = '<p class="text-muted">' + escHtml(t('dns.blNoReport')) + '</p>';
                 }
+                if (data.note) html = '<div class="alert alert-info">' + escHtml(data.note) + '</div>' + html;
                 container.innerHTML = html;
             }).catch(e => {
                 btn.disabled = false;
