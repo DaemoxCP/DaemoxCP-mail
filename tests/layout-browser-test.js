@@ -251,6 +251,7 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
     const LOOK = ['color', 'backgroundColor', 'borderTopColor', 'fontSize', 'fontWeight', 'height'];
     const corner = async () => {
         await page.click(GLOBE);
+        await page.waitForTimeout(400); // Bootstrap's buttons fade from one colour to the other
         const seen = await page.evaluate(names => ['.dropdown-toggle', '.dropdown-menu', '.active', '[data-set-lang]:not(.active)'].map(w => {
             const s = getComputedStyle(document.querySelector('.lang-switch ' + w));
             return names.map(n => s[n]).join(' ');
