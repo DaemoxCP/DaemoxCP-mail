@@ -623,9 +623,13 @@ with a proxy's page in place of every answer, then with every answer refused: ea
 list as if there were nothing. Then a domain added with no connection (one red notice, once more after it is closed) and
 one whose deletion is refused. On the pages before 25/12/2026 some forty requests said nothing (`unanswered`, head.html).
 
-`notice-kinds.js` (node, no browser, no panel; called by check-pages.sh; the same file in DaemoxCP Web): in the scripts of
-every page, no notice of a fixed kind says words that depend on how it went. On the pages before 25/12/2026 it names six:
-"Done" in red on Home and for the permanent bans, four answers of the Security page said without looking at them.
+`named-buttons.js` (node, no browser, no panel; called by check-pages.sh; the same file in DaemoxCP Web): every button
+and card that a text sends to, between quotes, is on the pages today with that name, in both languages. A renamed button
+leaves behind the sentences that send to it. The names of other programs are in `named-buttons.txt`, one per line.
+
+`notice-kinds.js` (node, no browser, no panel; called by check-pages.sh; the same file in DaemoxCP Web): in the scripts
+of every page, no notice of a fixed kind says words that depend on how it went. On the pages before 25/12/2026 it names
+six: "Done" in red on Home and for the permanent bans, four answers of the Security page said without looking at them.
 
 `refused-answers-browser-test.js` (Playwright, simulated server): a refused answer said as one on the pages that draw
 what comes back (`panelRefused`, panel-reboot.js): the DNS check of a domain; "fix everything" of Fail2ban, Unbound and

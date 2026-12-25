@@ -193,9 +193,13 @@ final class UpdateHandlers {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
                         break;
                     }
-                    response = org.daemoxcp.mail.security.ProviderFirewall.acknowledge(req.optString("fingerprint", ""));
+                    // "none": the provider has no firewall (true), or has one after all (false).
+                    boolean about = req.has("none"), none = req.optBoolean("none", false);
+                    response = about ? org.daemoxcp.mail.security.ProviderFirewall.noFirewall(none)
+                            : org.daemoxcp.mail.security.ProviderFirewall.acknowledge(req.optString("fingerprint", ""));
                     server.audit.logAudit("PROVIDER_FIREWALL", ip, response.optBoolean("success")
-                            ? "Cloudflare list confirmed in the provider firewall"
+                            ? !about ? "Cloudflare list confirmed in the provider firewall"
+                                    : none ? "The provider has no firewall" : "The provider has a firewall"
                             : "NOT confirmed: " + response.optString("error", "?"));
                 }
                 case "rc_remove_preview" -> response = PanelBootStart.removePanelRcScript(false);

@@ -188,6 +188,16 @@ public class PanelCertificateTest {
             check("the right one: written, 0600", Files.exists(ProviderFirewall.statePath)
                     && java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(ProviderFirewall.statePath)).equals("rw-------")
                     && fp.equals(ProviderFirewall.acknowledged().getString("fingerprint")));
+            check("the provider has no firewall: remembered, and it takes the place of the list", "none".equals(ProviderFirewall.noFirewall(true).getString("state"))
+                    && ProviderFirewall.none() != null && !ProviderFirewall.none().getString("at").isEmpty() && ProviderFirewall.acknowledged() == null
+                    && java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(ProviderFirewall.statePath)).equals("rw-------"));
+            check("  it has one after all: nothing remembered, the rules are to create", ProviderFirewall.noFirewall(false).getBoolean("success")
+                    && ProviderFirewall.none() == null && !Files.exists(ProviderFirewall.statePath));
+            ProviderFirewall.acknowledge(fp);
+            ProviderFirewall.noFirewall(false);
+            check("  said with a confirmed list: the list stays confirmed", ProviderFirewall.acknowledged() != null);
+            Files.writeString(ProviderFirewall.statePath, "{\"none\":\"yes\"}");
+            check("  a file that says neither: never confirmed", ProviderFirewall.none() == null && ProviderFirewall.acknowledged() == null);
             ProviderFirewall.source = () -> new ProviderFirewall.Official(List.of("1.2.3.0/24"), v6);
             check("a short list from cloudflare.com is not believed", ProviderFirewall.official(true) == null);
         } finally {

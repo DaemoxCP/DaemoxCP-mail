@@ -3,8 +3,9 @@
         // The rules to create in the provider's firewall, from this server's real ports. The port of a name that goes
         // through Cloudflare's proxy (panel, webmail) is for Cloudflare's addresses: their official list, ready to
         // paste. "I've added it" remembers its fingerprint: when Cloudflare changes the list, this card and Diagnostics
-        // say so until it is confirmed again. Without the proxy there is no list, and no button.
-        let pfwFingerprint = '';
+        // say so until it is confirmed again. Without the proxy there is no list, and no button. Who has a provider without
+        // a firewall says it, and there is nothing to create: pf, on this server, does the work.
+        let pfwFingerprint = '', pfwNoFirewall = false;
 
         function pfwPorts(list) { return (list || []).join(', '); }
 
@@ -36,16 +37,23 @@
                 + pfwWebRows(rules.web || {}).map(x => row(...x)).join('')
                 + row(t('pfw.rowIcmp'), t('pfw.icmpPorts'), t('pfw.srcAny'), true);
             document.getElementById('pfw-cloudflare').hidden = r.state === 'direct';
+            pfwNoFirewall = r.state === 'none';
+            document.getElementById('pfw-todo').hidden = pfwNoFirewall;
+            const none = document.getElementById('pfw-none');
+            none.textContent = t(pfwNoFirewall ? 'pfw.noneBack' : 'pfw.none');
+            none.disabled = !r.success;
             const list = document.getElementById('pfw-list');
             list.value = r.commaList || '';
             pfwFingerprint = r.fingerprint || '';
             document.getElementById('pfw-ack').disabled = !pfwFingerprint || r.state === 'current';
-            const at = r.acknowledged && r.acknowledged.at ? new Date(r.acknowledged.at).toLocaleString(window.I18N_LANG) : '';
+            const said = r.at || (r.acknowledged && r.acknowledged.at);
+            const at = said ? new Date(said).toLocaleString(window.I18N_LANG) : '';
             const box = (cls, icon, text) => '<div class="alert alert-' + cls + ' py-2 small mb-2"><i class="fas ' + icon
                 + ' me-1" aria-hidden="true"></i>' + escHtml(text) + '</div>';
             if (r.state === 'current') state.innerHTML = box('success', 'fa-circle-check', t('pfw.stCurrent', { date: at }));
             else if (r.state === 'changed') state.innerHTML = box('warning', 'fa-triangle-exclamation', t('pfw.stChanged', { date: at }));
             else if (r.state === 'never') state.innerHTML = box('info', 'fa-circle-right', t('pfw.stNever'));
+            else if (r.state === 'none') state.innerHTML = box('info', 'fa-circle-info', t('pfw.stNone', { date: at }));
             else if (r.state === 'direct') state.innerHTML = box('info', 'fa-circle-info', t('pfw.stDirect'));
             else state.innerHTML = box('secondary', 'fa-circle-question', r.error || t('pfw.downloadFailed'));
         }
@@ -65,11 +73,22 @@
         async function pfwAck() {
             if (!pfwFingerprint) return;
             if (!await updConfirm(t('pfw.ackConfirm'), t('pfw.ackGo'))) return;
+            pfwSave({ fingerprint: pfwFingerprint }, 'pfw.saved');
+        }
+
+        // The provider has no firewall; or it has one after all, and the rules are to create.
+        async function pfwNone() {
+            const none = !pfwNoFirewall;
+            if (none && !await updConfirm(t('pfw.noneConfirm'), t('pfw.ackGo'))) return;
+            pfwSave({ none: none }, none ? 'pfw.savedNone' : 'pfw.savedBack');
+        }
+
+        async function pfwSave(what, done) {
             const el = document.getElementById('pfw-outcome');
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('pfw.saving'));
-            const r = await updApi('provider_firewall_ack', { fingerprint: pfwFingerprint, confirm: 'UPDATED' });
+            const r = await updApi('provider_firewall_ack', Object.assign({ confirm: 'UPDATED' }, what));
             el.innerHTML = '<div class="alert alert-' + (r.success ? 'success' : 'danger') + ' py-2 small mb-0">'
-                + escHtml(r.success ? t('pfw.saved') : (r.error || t('pfw.notSaved'))) + '</div>';
+                + escHtml(r.success ? t(done) : (r.error || t('pfw.notSaved'))) + '</div>';
             pfwLoad();
         }
 

@@ -123,8 +123,7 @@
                     } else {
                         div.style.display = 'none';
                     }
-                })
-                .catch(() => {});
+                });
         }
 
         // A status icon with its meaning for those who cannot see it.

@@ -321,8 +321,7 @@
                     select.innerHTML = '<option value="">' + escHtml(t('rl.chooseMailbox')) + '</option>'
                         + (data.mailboxes || []).map(m => '<option value="' + escHtml(m.id) + '">' + escHtml(m.email) + '</option>').join('');
                     select.value = keep;
-                })
-                .catch(() => {});
+                });
         }
 
         // Saved, the page reads the state again (before, it kept saying "not saved yet"). Mailboxes that these limits

@@ -7,6 +7,7 @@
 //  1. With the names leading to an address of Cloudflare's: one row for the two ports, Cloudflare's official list ready
 //     to paste, not confirmed yet; "I have put this list..." asks once in the panel's window, then the card says the
 //     list is the current one and the button is off.
+//  1b. "My provider has no firewall": asked once, nothing left to create, remembered; taken back, the rules again.
 //  2. Diagnostics, "Check everything": the provider firewall fine after the confirmation, and outgoing port 25 with a
 //     verdict (on this VM the Mac's network closes port 25, so: closed).
 //
@@ -117,6 +118,30 @@ const leadTo = async (address, names, page) => {
     check('the confirmation on disk, root only (' + state + ')', state === '-rw-------');
     if (OUT) await page.locator('#provider-firewall').screenshot({ path: OUT + '/provider-firewall-after.png' });
 
+    console.log('\n== 1b. A provider without a firewall ==');
+    check('the button is there, and says it', (await page.innerText('#pfw-none')) === 'My provider has no firewall');
+    await page.click('#pfw-none');
+    await page.waitForSelector('#panelAskModal.show', { timeout: 10000 });
+    check('it asks once, and says what does the work then', /Not every provider has a firewall/.test(await page.innerText('#panelAskModal'))
+        && /pf, this server's own firewall/.test(await page.innerText('#panelAskModal')));
+    await page.click('#panelAskGo');
+    await page.waitForFunction(() => /has no firewall \(/.test(document.getElementById('pfw-state').innerText), null, { timeout: 60000 });
+    check('nothing to create any more: no rules, no list; the button takes it back', !(await page.isVisible('#pfw-rules')) && !(await page.isVisible('#pfw-list'))
+        && (await page.innerText('#pfw-none')) === 'My provider has a firewall');
+    if (OUT) await page.locator('#provider-firewall').screenshot({ path: OUT + '/provider-firewall-none.png' });
+    await page.reload();
+    await page.waitForFunction(() => /has no firewall \(/.test(document.getElementById('pfw-state').innerText), null, { timeout: 60000 });
+    const without = await page.evaluate(() => updApi('provider_firewall'));
+    check('it is remembered', without.state === 'none' && !!without.at);
+    await page.click('#pfw-none');
+    await page.waitForFunction(() => /Not confirmed yet/.test(document.getElementById('pfw-state').innerText), null, { timeout: 60000 });
+    check('taken back: the rules and the list again, to confirm', await page.isVisible('#pfw-rules') && await page.isVisible('#pfw-list')
+        && !(await page.isDisabled('#pfw-ack')));
+    await page.click('#pfw-ack');
+    await page.waitForSelector('#panelAskModal.show', { timeout: 10000 });
+    await page.click('#panelAskGo');
+    await page.waitForFunction(() => /current list/.test(document.getElementById('pfw-state').innerText), null, { timeout: 60000 });
+
     console.log('\n== 2. Diagnostics: Check everything ==');
     await page.goto(BASE + '/diagnostics');
     await page.click('#diagAllGo');
@@ -135,6 +160,8 @@ const leadTo = async (address, names, page) => {
     await leadTo(ADDRESS, names, page);
     const direct = await page.evaluate(async () => { const c = DIAG_CHECKS.find(x => x.key === 'pfw'); return c.verdict(await updApi('provider_firewall')); });
     check('Diagnostics, with names that lead straight here: fine, no list to keep (' + direct[1] + ')', direct[0] === 'ok' && /no list to keep/.test(direct[1]));
+    const none = await page.evaluate(() => DIAG_CHECKS.find(x => x.key === 'pfw').verdict({ success: true, state: 'none' }));
+    check('  and with a provider that has no firewall (' + none[1] + ')', none[0] === 'ok' && /has no firewall/.test(none[1]));
     await browser.close();
     noHosts();
     execSync(VM + " 'sh /root/signed/signed-jobs-setup.sh confirm-stop || true; rm -f /var/db/daemoxcp-mail/provider-firewall.json' </dev/null");

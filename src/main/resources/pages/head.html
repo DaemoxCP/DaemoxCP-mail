@@ -113,10 +113,13 @@
                     return res;
                 }
                 return send.call(this, input, init).then(waitDatabase).catch(own ? unanswered : function (e) { throw e; }).then(function (res) {
-                    // An answer that is not JSON where the page reads JSON is no answer either
+                    // An answer that is not JSON where the page reads JSON is no answer either. The error is made again
+                    // here: of one born inside the reading, Chrome does not tell the page (no unhandledrejection).
                     if (own) {
                         var read = res.json;
-                        res.json = function () { return read.call(res).catch(unanswered); };
+                        res.json = function () {
+                            return read.call(res).catch(function (e) { unanswered(e.name === 'SyntaxError' ? new SyntaxError(e.message) : e); });
+                        };
                     }
                     // A dangerous operation without a recent confirmation: the
                     // shared dialog (panel-confirm.js) asks for the passkey or a code by email, and the request is

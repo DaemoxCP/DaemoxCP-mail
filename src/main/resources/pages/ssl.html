@@ -460,6 +460,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
 {{part:acme}}
         function loadSslStatus() {
             fetch('/api/ssl').then(r => r.json()).then(data => {
+                if (panelRefused(data)) throw new Error('refused');
                 acmeShow(data.acme_installed && data.acme_account);
                 const certDiv = document.getElementById('certInfo');
                 const warningDiv = document.getElementById('selfSignedWarning');
@@ -822,6 +823,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
 
         function loadCfMailServerAccount() {
             fetch('/api/cloudflare').then(r => r.json()).then(data => {
+                if (panelRefused(data)) return;
                 const sel = document.getElementById('autoRenewCfAccount');
                 const hint = document.getElementById('autoRenewCfHint');
                 if (!sel) return;
@@ -839,7 +841,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                 });
                 sel.innerHTML = opts;
                 if (hint) hint.style.display = accounts.length ? 'none' : '';
-            }).catch(e => console.error('loadCfMailServerAccount error:', e));
+            });
         }
 
         function saveCfMailServerAccount(accountId) {
@@ -892,7 +894,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'get_auto_renewal_settings', csrf_token: document.getElementById('csrf_token').value })
             }).then(r => r.json()).then(data => {
-                if (!data.success) return;
+                if (panelRefused(data)) return;
                 const enabled = !!data.enabled;
                 document.getElementById('autoRenewEnabled').checked = enabled;
                 document.getElementById('autoRenewThreshold').value = data.threshold_days || 30;
@@ -908,7 +910,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                 document.getElementById('autoRenewLastResult').innerHTML = data.last_result_html || '-';
                 document.getElementById('autoRenewLastRenewal').textContent = data.last_renewal_human || t('ssl.never');
                 document.getElementById('autoRenewNextCheck').textContent = data.next_check_human || '-';
-            }).catch(e => console.error('loadAutoRenewSettings error:', e));
+            });
         }
 
         function saveAutoRenewSettings() {

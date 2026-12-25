@@ -45,34 +45,42 @@ async function serve(route, how) {
     if (how === 'proxy') return route.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>Bad gateway</body></html>' });
     return how(route, p);
 }
+// The action a request names, for the routes that have many
+const action = route => { try { const a = JSON.parse(route.request().postData()).action; return a ? ' ' + a : ''; } catch (e) { return ''; } };
 const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
 (async () => {
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium' }).catch(() => chromium.launch());
     async function open(name, how) {
         const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-GB' });
-        await ctx.route('**/*', r => serve(r, how.now));
-        const page = await ctx.newPage(), errors = [];
+        const page = await ctx.newPage(), errors = [], asked = [];
+        await ctx.route('**/*', r => { const p = new URL(r.request().url()).pathname; if (p.startsWith('/api/')) asked.push(p + action(r)); return serve(r, how.now); });
         page.on('pageerror', e => errors.push(e.message));
         await page.goto(BASE + '/' + name, { waitUntil: 'load' });
-        return { ctx, page, errors };
+        return { ctx, page, errors, asked };
     }
     // The notices of the head's, and whether anything in sight says that something went wrong
     const said = page => page.evaluate(() => ({
         head: document.querySelectorAll('[id="panelNoAnswer"]').length,
         words: [...document.querySelectorAll('.alert-danger, .alert-warning, .text-danger, .text-warning, .bg-danger, .text-muted, .text-risk, td, p, .badge')]
-            .filter(e => e.getClientRects().length && /did not answer|not answer|Network error|Failed to fetch|could not|Unexpected token|not valid JSON|Error/i.test(e.textContent)).length }));
+            .filter(e => e.getClientRects().length && /did not answer|not answer|Network error|Failed to fetch|could not|Unexpected token|not valid JSON|Error|Cannot read|Loading failed/i.test(e.textContent)).length }));
     try {
         check('pages to open: ' + names.length, names.length > 15);
+        // What every page asks for by itself (the theme, a restart on its way) stays as it is when it cannot be read:
+        // it is what the page that says "no permission" asks for, which has nothing of its own.
+        const bare = await open('forbidden', { now: r => json(r, { success: true }) });
+        await bare.page.waitForTimeout(800);
+        const frame = new Set(bare.asked);
+        await bare.ctx.close();
+        check('what every page asks for: ' + [...frame].join(', '), frame.size > 0 && frame.size < 4);
         for (const how of ['none', 'proxy']) {
             console.log('\n== every page, ' + (how === 'none' ? 'no connection' : 'a proxy\'s page in place of every answer') + ' ==');
             const queue = names.slice();
             await Promise.all([1, 2, 3, 4].map(async () => {
                 for (let n = queue.shift(); n; n = queue.shift()) {
-                    const { ctx, page, errors } = await open(n, { now: how });
-                    let asked = 0;
-                    page.on('request', r => { if (new URL(r.url()).pathname.startsWith('/api/')) asked++; });
+                    const { ctx, page, errors, asked } = await open(n, { now: how });
                     await page.waitForTimeout(1200);
+                    if (!asked.some(p => !frame.has(p))) { check('/' + n + ': it asks for nothing', errors.length === 0); await ctx.close(); continue; }
                     const s = await said(page);
                     check('/' + n + ': said (head ' + s.head + ', in the page ' + s.words + ')' + (errors.length ? ': ' + errors[0] : ''),
                         s.head <= 1 && s.head + s.words > 0 && errors.length === 0);
@@ -84,8 +92,9 @@ const json = (route, body) => route.fulfill({ status: 200, contentType: 'applica
         const refusing = names.slice(), REASON = 'Refused by the test server';
         await Promise.all([1, 2, 3, 4].map(async () => {
             for (let n = refusing.shift(); n; n = refusing.shift()) {
-                const { ctx, page, errors } = await open(n, { now: r => json(r, { success: false, error: REASON }) });
+                const { ctx, page, errors, asked } = await open(n, { now: r => json(r, { success: false, error: REASON }) });
                 await page.waitForTimeout(1200);
+                if (!asked.some(p => !frame.has(p))) { check('/' + n + ': it asks for nothing', errors.length === 0); await ctx.close(); continue; }
                 const seen = await page.evaluate(w => [...document.querySelectorAll('body *')].filter(e => !e.children.length
                     ? e.textContent.includes(w) && e.getClientRects().length : [...e.childNodes].some(c => c.nodeType === 3 && c.nodeValue.includes(w))
                     && e.getClientRects().length).length, REASON);

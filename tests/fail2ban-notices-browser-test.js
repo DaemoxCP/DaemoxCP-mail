@@ -116,19 +116,21 @@ async function serve(route) {
         const others = [['ban', 'banIp', 'An address banned'], ['unban', 'unbanIp', 'An address freed', ['198.51.100.7', 'sshd']],
             ['stop', 'serviceAction', 'fail2ban stopped', ['stop']], ['install_mail_jails', 'installMailJails', 'The mail jails'],
             ['permaban_reload', 'permabanReload', 'The permanent bans read again']];
+        // What the ban asks for: the page empties both when it reads the state again
+        const fill = () => page.evaluate(() => {
+            document.getElementById('banIp').value = '198.51.100.7';
+            const jail = document.getElementById('banJail');
+            if (!jail.value) { jail.add(new Option('sshd', 'sshd')); jail.value = 'sshd'; }
+        });
         for (const [action, fn, title, args] of others) {
             console.log('\n== ' + (++i) + '. ' + title + ' ==');
-            await page.evaluate(() => {
-                document.getElementById('banIp').value = '198.51.100.7';
-                const jail = document.getElementById('banJail');
-                if (!jail.value) { jail.add(new Option('sshd', 'sshd')); jail.value = 'sshd'; }
-            });
+            await fill();
             one('refused: one red notice with the message and the reason', await answer(action, { success: false,
                 message: 'Refused ' + i, error: 'the reason ' + i }, fn, args), 'danger', 'Refused ' + i, 'the reason ' + i);
-            await page.evaluate(() => { document.getElementById('banIp').value = '198.51.100.7'; });
+            await fill();
             one('done: one green notice', await answer(action, { success: true, message: 'Done ' + i }, fn, args),
                 'success', 'Done ' + i);
-            await page.evaluate(() => { document.getElementById('banIp').value = '198.51.100.7'; });
+            await fill();
             one('no answer: one red notice', await answer(action, null, fn, args), 'danger', '');
         }
     } catch (e) {

@@ -144,4 +144,6 @@ echo
 if [ "$ko" -eq 0 ]; then echo "ALL $tot PAGES AND SCRIPT FILES HAVE VALID JAVASCRIPT"; else echo "$ko PAGES OR SCRIPT FILES OF $tot WITH BROKEN JAVASCRIPT"; fi
 # Every notice of the kind its words are (green for done, red for refused): read in the sources.
 notices=0; node "$(dirname "$0")/notice-kinds.js" || notices=1
-if [ "$ko" -ne 0 ] || [ "$brokenStructure" -ne 0 ] || [ "$notices" -ne 0 ]; then exit 1; fi
+# Every button and card that a text sends to is there, with that name: read in the sources too.
+names=0; node "$(dirname "$0")/named-buttons.js" || names=1
+if [ "$ko" -ne 0 ] || [ "$brokenStructure" -ne 0 ] || [ "$notices" -ne 0 ] || [ "$names" -ne 0 ]; then exit 1; fi

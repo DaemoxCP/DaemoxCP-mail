@@ -128,6 +128,8 @@
 
         function cfLoad() {
             fetch('/api/cloudflare').then(r => r.json()).then(data => {
+                // Refused: said, never "no account"
+                if (data.success === false) throw new Error(data.error || data.message);
                 cfState.accounts = data.accounts || [];
                 cfState.mailServer = data.mail_server || null;
                 cfRenderAccounts();
