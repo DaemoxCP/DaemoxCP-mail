@@ -18,7 +18,8 @@
 // SSH tunnel to the VM's port 2096 (self-signed certificate: errors ignored, for this test machine only). Sign-in with
 // a console code; the fresh confirmation with the "confirm" mode of tests/signed-jobs-setup.sh; both helpers copied to
 // /root/signed on the VM: tests/signed-jobs-setup.sh and tests/java-update-state.sh. /root is inside the boot
-// environment: after going back to the way back, copy them again.
+// environment: after going back to the way back, copy them again. Wait for its first minute to pass too: the panel
+// then closes the job that boot environment was made by, and until then it refuses a new one, saying so.
 //
 // Usage:
 //   ssh -i ~/.ssh/freebsd_test_vm -N -L 127.0.0.1:2096:127.0.0.1:2096 root@192.168.1.20 &
@@ -132,9 +133,12 @@ async function topRow(page) {
             && Array.isArray(body.approved) && (packageChanges ? body.approved.length > 0 : body.approved.length === 0) && body.confirm === 'UPDATE');
 
         let outcome = '';
+        // Refused at once (another job, or one that had stopped and is still to be closed): its reason, not half an hour's wait
+        const refused = () => page.$eval('#all-run .alert-danger', e => e.innerText).catch(() => '');
         for (let i = 0; i < 360 && !/steps? done|Stopped at/.test(outcome); i++) {
             await sleep(5000);
             outcome = await page.evaluate(() => (document.getElementById('all-run') || {}).innerText || '').catch(() => '');
+            if (i === 0 && await refused()) throw new Error('refused: ' + await refused());
         }
         console.log('    after ' + Math.round((Date.now() - t0) / 1000) + ' s: ' + outcome.replace(/\s+/g, ' '));
         const log = vm('ls -t /var/db/daemoxcp-mail/jobs | grep update_everything | head -1');
