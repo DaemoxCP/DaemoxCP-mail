@@ -242,15 +242,10 @@ public final class OutsideCheck {
                 .map(a -> java.net.InetAddress.ofLiteral(a).getHostAddress().replaceFirst("%.*", "")).toList();
     }
 
-    /** False for an address of a home or office network (a test server): the DNS never leads to it. */
-    private static boolean everyoneReaches(String address) {
-        try {
-            java.net.InetAddress a = java.net.InetAddress.ofLiteral(address);
-            boolean uniqueLocal = a instanceof java.net.Inet6Address && (a.getAddress()[0] & 0xFE) == 0xFC;
-            return !a.isSiteLocalAddress() && !a.isLinkLocalAddress() && !a.isLoopbackAddress() && !uniqueLocal;
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
+    /** False for an address of a home or office network (a test server), or behind a NAT: the DNS never leads to it. */
+    static boolean everyoneReaches(String address) {
+        return org.daemoxcp.mail.security.DnsRecordsGenerator.isPublicIpv4(address)
+                || org.daemoxcp.mail.security.DnsRecordsGenerator.isPublicIpv6(address);
     }
 
     /** The check of the panel's name and port. It may take as long as {@link #LIMIT}. */
