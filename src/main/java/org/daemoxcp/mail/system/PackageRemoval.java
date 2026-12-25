@@ -1,7 +1,9 @@
 package org.daemoxcp.mail.system;
 
 import java.util.ArrayList;
+import java.util.List;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.ErrorText;
 import org.json.JSONArray;
@@ -219,9 +221,17 @@ public final class PackageRemoval {
             if (!n.isEmpty()) jarBytes = Long.parseLong(n);
             if (jarBytes > 0) {
                 // Extraction into a temporary folder: only that way can grep tell WHICH class.
-                String output = UpdateManager.sh("j=$1; shift; d=$(mktemp -d) && tar -xf \"$j\" -C \"$d\" "
-                        + "'org/daemoxcp/mail/*' 2>/dev/null; grep -rlaF \"$@\" \"$d\" 2>/dev/null "
-                        + "| sed \"s|^$d/||\"; rm -rf \"$d\"", 240, Shell.values(jar, Shell.grepPatterns(breakOnes, 1, "")));
+                String output = "";
+                try {
+                    String folder = TemporaryFiles.folder(TemporaryFiles.system(), "daemoxcp-mail-classes-").toString();
+                    List<String> rest = new ArrayList<>(List.of(jar));
+                    rest.addAll(Shell.grepPatterns(breakOnes, 1, ""));
+                    output = UpdateManager.sh("d=$1; j=$2; shift 2; tar -xf \"$j\" -C \"$d\" "
+                            + "'org/daemoxcp/mail/*' 2>/dev/null; grep -rlaF \"$@\" \"$d\" 2>/dev/null "
+                            + "| sed \"s|^$d/||\"; rm -rf \"$d\"", 240, Shell.values(folder, rest));
+                } catch (java.io.IOException e) {
+                    UpdateManager.LOGGER.warning("[PackageRemoval] no folder for the panel's classes: " + e.getClass().getSimpleName());
+                }
                 for (String line : output.split("\n")) {
                     String f = line.trim();
                     if (f.isEmpty() || !f.endsWith(".class")) continue;

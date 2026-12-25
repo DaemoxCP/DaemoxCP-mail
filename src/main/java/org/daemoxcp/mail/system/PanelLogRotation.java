@@ -1,5 +1,7 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.security.TemporaryFiles;
+
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
@@ -76,7 +78,7 @@ public final class PanelLogRotation {
         }
         if (!a.isRegularFile()) throw new IOException(log + " is not a regular file");
         if (a.size() <= limit) return false;
-        Path tmp = Files.createTempFile(log.getParent(), log.getFileName() + ".1.", ".tmp",
+        Path tmp = TemporaryFiles.file(log.getParent(), log.getFileName() + ".1.", ".tmp",
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         boolean moved = false;
         try (FileChannel in = FileChannel.open(log, StandardOpenOption.READ, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);

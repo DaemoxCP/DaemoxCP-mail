@@ -1508,12 +1508,21 @@ them. posttls-finger on its own uses dane: the test gives it main.cf's level, or
 
     java [-De2e.vm=yes] -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PostfixDaneTest
 
+**TemporaryFilesTest**, **RootOnlyPathLeftoversTest** — a panel stopped halfway (a kill, a power cut) leaves no
+temporary file for good. Every temporary file and folder is made by `TemporaryFiles`, which first removes the
+unfinished ones of the same name: some held MySQL's root password, a private key that never became a certificate, or a
+copy of pkg's database of hundreds of megabytes, and FreeBSD never empties /var/tmp. The old ones of its own go, folders
+with what is in them and links without following them; younger ones, a copy made with the dates of its original, links,
+another user's, names somebody chose, what is mounted inside one and what is deeper than eight levels stay. In the
+sources nothing makes one anywhere else, and a shell line only where it is known why. RootOnlyPath's new files
+(`name.panel-HEX`) the same way. On the VM, as root.
+
 **SpamLearningTest** — Rspamd learns from the users (`SpamLearning`, `SpamLearner`): a message moved or copied into
 Junk is spam, one moved out of it is ham, unless it goes to Trash; before, Rspamd learned only from rspamc run by hand.
 The decision (only Dovecot 2.4 with the panel's Junk; a configuration written by hand is left alone), the
 configuration, the two Sieve scripts and the program Dovecot pipes to (it only leaves the message in the spool as
 vmail, and always exits 0); a round of the root part on a throwaway spool with a fake Rspamd (whole messages learned
-and deleted oldest first, the ones still being written wait, empty, too big and week-old ones dropped unread, a link
+and deleted oldest first, the ones still being written wait and go after an hour if their program was stopped, empty, too big and week-old ones dropped unread, a link
 removed without reading its target, a 400 dropped, Rspamd not answering or refusing the password keeps them); the
 webmail's spam button (markasjunk) once in the panel's block; the order at boot. With `-De2e.vm=yes`, as root on the
 VM: the configuration in place and compiled, the program's folders 0755 and the program writing as vmail; real IMAP

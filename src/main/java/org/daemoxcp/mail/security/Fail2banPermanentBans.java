@@ -154,7 +154,7 @@ public final class Fail2banPermanentBans {
             changed.add(i + 1);
         }
         if (changed.isEmpty()) return 0;
-        Path tmp = Files.createTempFile(list.toAbsolutePath().getParent(), ".permaban-", ".tmp");
+        Path tmp = TemporaryFiles.file(list.toAbsolutePath().getParent(), ".permaban-", ".tmp");
         try {
             Files.writeString(tmp, String.join("\n", lines) + "\n", java.nio.charset.StandardCharsets.ISO_8859_1);
             try {
@@ -199,7 +199,7 @@ public final class Fail2banPermanentBans {
         // Written beside and renamed: until 16/12/2026 the list was emptied and written again in place, and a stop
         // in between left it empty or cut, every permanent ban lost at the next start.
         Path file = Paths.get(Fail2banManager.PERMABAN_FILE);
-        Path tmp = Files.createTempFile(file.getParent(), ".permaban-", ".tmp");
+        Path tmp = TemporaryFiles.file(file.getParent(), ".permaban-", ".tmp");
         try {
             Files.writeString(tmp, content.toString(), java.nio.charset.StandardCharsets.UTF_8);
             try {

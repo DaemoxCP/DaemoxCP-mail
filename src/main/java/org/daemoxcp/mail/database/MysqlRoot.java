@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.database;
 
 import org.daemoxcp.mail.security.PanelSecrets;
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
@@ -101,7 +102,7 @@ public final class MysqlRoot {
         Path dir = null;
         List<String> cmd = new ArrayList<>();
         try {
-            dir = Files.createTempDirectory(Path.of(workDir), ".mysql-root-",
+            dir = TemporaryFiles.folder(Path.of(workDir), ".mysql-root-",
                     PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
             Path cnf = dir.resolve("client.cnf");
             Path in = dir.resolve("statements.sql");

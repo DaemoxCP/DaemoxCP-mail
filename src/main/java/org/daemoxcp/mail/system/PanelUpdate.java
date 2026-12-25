@@ -1,5 +1,7 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.security.TemporaryFiles;
+
 import org.json.JSONObject;
 
 import java.io.File;
@@ -183,7 +185,7 @@ public final class PanelUpdate {
     static boolean install(Path target, byte[] content) throws IOException {
         if (Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS) && Arrays.equals(Files.readAllBytes(target), content)
                 && rightsOk(target)) return false;
-        Path tmp = Files.createTempFile(target.getParent(), "." + target.getFileName() + ".", ".tmp");
+        Path tmp = TemporaryFiles.file(target.getParent(), "." + target.getFileName() + ".", ".tmp");
         try {
             Files.write(tmp, content);
             Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rwxr-xr-x"));
@@ -342,7 +344,7 @@ public final class PanelUpdate {
 
     /** The state file, whole or not at all, readable by root only. */
     private static void replaceStatus(String text) throws IOException {
-        Path tmp = Files.createTempFile(stateDir, ".panel-update.", ".tmp");
+        Path tmp = TemporaryFiles.file(stateDir, ".panel-update.", ".tmp");
         try {
             Files.writeString(tmp, text, StandardCharsets.UTF_8);
             Files.move(tmp, stateDir.resolve(STATUS_NAME), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);

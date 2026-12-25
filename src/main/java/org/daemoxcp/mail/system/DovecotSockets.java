@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.Shell;
 
 import java.nio.file.Files;
@@ -144,7 +145,7 @@ public final class DovecotSockets {
             return false;
         }
         Path saved = Files.exists(file, LinkOption.NOFOLLOW_LINKS)
-                ? Files.createTempFile(file.getParent().getParent(), ".sockets-", ".saved") : null;
+                ? TemporaryFiles.file(file.getParent().getParent(), ".sockets-", ".saved") : null;
         if (saved != null) Files.copy(file, saved, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         try {
             write(file, content);

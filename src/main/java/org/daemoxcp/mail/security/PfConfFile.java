@@ -94,7 +94,7 @@ public final class PfConfFile {
     private static Path written(String text) throws IOException {
         Set<PosixFilePermission> mode = Files.exists(conf, LinkOption.NOFOLLOW_LINKS)
                 ? Files.getPosixFilePermissions(conf, LinkOption.NOFOLLOW_LINKS) : NEW_MODE;
-        Path tmp = Files.createTempFile(conf.getParent(), "." + conf.getFileName() + ".", ".panel-new",
+        Path tmp = TemporaryFiles.file(conf.getParent(), "." + conf.getFileName() + ".", ".panel-new",
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         try {
             Files.writeString(tmp, text, StandardCharsets.UTF_8);

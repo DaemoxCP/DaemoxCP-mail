@@ -3,6 +3,7 @@ package org.daemoxcp.mail.system;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
@@ -526,7 +527,7 @@ final class InstallSideEffects {
             // The tool adds ".db" by itself to the name it is given: with -f .../sasldb2.db
             // it looks for sasldb2.db.db, does not find it, writes "listusers failed" and exits with 0.
             // Measured on the VM: taken that way, any two files came out as "same users".
-            dir = Files.createTempDirectory("sasldb",
+            dir = TemporaryFiles.folder(TemporaryFiles.system(), "sasldb",
                     PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
             Files.write(dir.resolve(SASLDB_NAME), content);
             Shell.Result r = Shell.runShellWith(Duration.ofSeconds(20),

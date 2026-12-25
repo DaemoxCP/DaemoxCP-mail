@@ -3424,7 +3424,7 @@
   "server.plan.familyConflict": "il piano installerebbe {newer}, ma {twin} della stessa famiglia è già installato e i due si contendono gli stessi file. Qui il blocco non c'entra: {twin} non è protetto.",
   "server.plan.familyLockedNewer": "il piano installerebbe {newer} perché {twin} è protetto e per pkg un pacchetto protetto è «non disponibile». Non lo sblocco: il catalogo ne ha una versione più recente ({installed} installata, {catalog} nel catalogo), quindi sbloccarlo sarebbe un aggiornamento che nessuno ha chiesto. Aggiorna prima {twin} dalla sua scheda.",
   "server.plan.lockedUnknown": "pkg lo considera protetto, ma non risulta nell'elenco dei protetti letto prima: rileggi lo stato",
-  "server.plan.mktempFailed": "mktemp non ha creato la cartella per la simulazione: {d}",
+  "server.plan.noFolder": "Impossibile creare in /var/tmp la cartella per la simulazione: {d}",
   "server.plan.noNewer": "(nessuna versione più recente)",
   "server.plan.noSpace": "per simulare serve una copia del database di pkg ({mb} MB) in /var/tmp, dove ci sono {free} MB liberi: ne servono almeno il doppio.",
   "server.plan.noTotal": "nessun totale",
