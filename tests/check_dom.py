@@ -150,6 +150,7 @@ for f, s in test_sources:
             after = line[m.end():m.end()+6]
             if after.lstrip().startswith("+"): continue  # a prefix, not an id
             if after.lstrip().startswith("<"): continue  # "#include <unistd.h>" in a C source, not a selector
+            if re.search(r"(?:fillStyle|strokeStyle|color)\s*=\s*$", line[:m.start()]): continue  # a colour (g.fillStyle = '#fff')
             if i in own: continue
             if neg or NULL_AFTER.match(line, m.end()): negatives.add(i)
             else: from_tests.setdefault(i, set()).add(os.path.basename(f))
