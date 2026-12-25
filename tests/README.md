@@ -3141,3 +3141,9 @@ the permissions it had; a link stays a link. As root on FreeBSD also with anothe
 full (a memory disk of 4 MB): said, and the file of before is whole.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.util.WholeFileTest
+
+**GuideDatesTest** — every guide (the READMEs and the two of tools/upgrade, in both languages) says when it was written
+and when it last changed: the dates are the kept ones, in the guide's own language, and a guide changed without its date
+fails. After changing a guide: `sh tools/guide-dates.sh`. Runs anywhere.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.GuideDatesTest

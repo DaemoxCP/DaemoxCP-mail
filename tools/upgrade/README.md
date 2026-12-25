@@ -2,6 +2,8 @@
 
 **English** · [Italiano](README.it.md)
 
+Written: 5 November 2026 · Last changed: 24 December 2026
+
 How to replace the panel running on a server with a newer release, and how to go back. One program does it all,
 `daemoxcp-mail-update`: the *Install* button of the *Updates* page runs it, and so can you, from the server's
 terminal. It puts the new jar in place and stops at the first sign that something is wrong. If that happens after
