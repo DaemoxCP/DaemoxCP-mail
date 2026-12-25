@@ -94,10 +94,10 @@
             }
             // Apply immediately
             applyTheme(getTheme());
-            // Listen for browser changes
-            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-                if (!localStorage.getItem('theme')) applyTheme(getBrowserTheme());
-            });
+            // The button is further down the page: its icon is right as soon as it is there
+            document.addEventListener('DOMContentLoaded', () => applyTheme(getTheme()));
+            // Without a choice of the reader's, the system's theme is followed when it changes
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(getTheme()));
             // Expose toggle function
             window.toggleLoginTheme = toggleTheme;
         })();

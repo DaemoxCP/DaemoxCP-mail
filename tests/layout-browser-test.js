@@ -245,6 +245,42 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
     check('the theme button shows the moon', await page.getAttribute('#themeIcon', 'class') === 'fas fa-moon');
     if (shots) await page.screenshot({ path: path.join(shots, 'frame-dark.png') });
 
+    // The same switch and the same theme before and after signing in: until 1.0.8 the language in use was red on the sign-in
+    // page and grey inside, and the mail panel's sign-in page kept the sun in the dark theme (seen by the owner, 25/12/2026).
+    console.log('\n== The top right, before and after signing in ==');
+    const LOOK = ['color', 'backgroundColor', 'borderTopColor', 'fontSize', 'fontWeight', 'height'];
+    const corner = () => page.evaluate(names => ['.active', ':not(.active)'].map(w => {
+        const s = getComputedStyle(document.querySelector('.lang-switch [data-set-lang]' + w));
+        return names.map(n => s[n]).join(' ');
+    }), LOOK);
+    for (const chosen of ['light', 'dark']) {
+        theme = chosen;
+        await page.evaluate(v => localStorage.setItem('theme', v), chosen);
+        await page.goto(BASE + '/index');
+        await page.waitForTimeout(300);
+        const before = await corner();
+        const icon = await page.getAttribute('#themeIconLogin', 'class');
+        check('sign-in, ' + chosen + ': the theme button shows the ' + (chosen === 'dark' ? 'moon' : 'sun'), icon === (chosen === 'dark' ? 'fas fa-moon' : 'fas fa-sun'));
+        await page.goto(BASE + '/home');
+        await page.waitForTimeout(300);
+        const after = await corner();
+        check('  the languages look the same as inside: ' + before[0], JSON.stringify(before) === JSON.stringify(after));
+        if (JSON.stringify(before) !== JSON.stringify(after)) console.log('         inside: ' + after.join(' | ') + '\n         before: ' + before.join(' | '));
+    }
+    for (const saved of ['auto', null]) {
+        await page.goto(BASE + '/index');
+        await page.evaluate(v => { if (v) localStorage.setItem('theme', v); else localStorage.removeItem('theme'); }, saved);
+        await page.emulateMedia({ colorScheme: 'light' });
+        await page.goto(BASE + '/index');
+        const seen = () => page.evaluate(() => document.documentElement.getAttribute('data-theme') + ' ' + document.getElementById('themeIconLogin').className);
+        const day = await seen();
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.waitForTimeout(200);
+        const night = await seen();
+        check('no choice (' + saved + '): the sign-in page follows the system', day === 'light fas fa-sun' && night === 'dark fas fa-moon');
+    }
+    await page.emulateMedia({ colorScheme: null });
+
     check('no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''), errors.length === 0);
     await browser.close();
     console.log('\n' + (failed === 0 ? 'ALL GREEN' : failed + ' CHECKS FAILED'));
