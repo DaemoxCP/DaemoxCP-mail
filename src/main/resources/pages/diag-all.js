@@ -63,7 +63,8 @@
             { key: 'compat', title: 'up.compat', api: 'compatibility', verdict: diagCompat },
             { key: 'java', title: 'uc.java', api: 'java_status', verdict: r => !r.present ? ['ok', t('diag.v.javaNone')]
                 : !r.finished ? ['info', t('up.stillRunning'), diagOpen('java')]
-                : r.succeeded ? ['ok', t('diag.v.javaOk')] : ['warn', t('diag.v.javaCheck'), diagOpen('java')] },
+                : r.succeeded ? ['ok', t('diag.v.javaOk')]
+                : ['warn', { BACK: t('diag.v.javaBack'), CANCELLED: t('diag.v.javaCancelled') }[r.outcome] || t('diag.v.javaCheck'), diagOpen('java')] },
             { key: 'web', title: 'up.web', api: 'web_diagnosis', verdict: r => r.plainContents
                 ? ['problem', r.verdict, diagOpen('web')] : ['ok', r.verdict] },
             { key: 'defaults', title: 'up.defaults', api: 'defaults_check', verdict: r => {

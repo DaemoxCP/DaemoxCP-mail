@@ -134,6 +134,19 @@ public class SeparatedPanelTest {
 
         SSLMailServer root = new SSLMailServer(0, c, k, SSLMailServer.Mode.ROOT_PART);
         SSLMailServer web = new SSLMailServer(0, c, k, SSLMailServer.Mode.WEB_PART);
+        // The sessions of the previous start go before the web part answers, once: who signs in on the page during the rest
+        // of the root part's start keeps the session (25/12/2026: signed out again after the update of the panel's Java).
+        String previous = TestSessions.open(db, "previousstart", "SeparatedPanelTest/1.0")[0];
+        root.closePreviousSessions();
+        check("the root part closes the sessions of the previous start", Main.sessions.check(previous, "SeparatedPanelTest/1.0").isEmpty());
+        String early = TestSessions.open(db, "previousstart", "SeparatedPanelTest/1.0")[0];
+        root.closePreviousSessions();
+        check("  once: who signed in meanwhile stays signed in", Main.sessions.check(early, "SeparatedPanelTest/1.0").isPresent());
+        Main.sessions.revoke(early);
+        String start = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/RootPartStart.java"));
+        check("  and before it starts the web part", start.indexOf("root.closePreviousSessions()") > 0
+                && start.indexOf("root.closePreviousSessions()") < start.indexOf("PanelSeparation.startWebPart("));
+
         boolean same = root.routes().keySet().equals(web.routes().keySet());
         for (String p : root.routes().keySet()) {
             Access a = root.routes().get(p), b = web.routes().get(p);

@@ -527,9 +527,19 @@ public class InterruptedJobRecoveryTest {
         PackageQueue.javaScript = () -> JavaUpdate.Script.CUT;
         check("the script was cut (the power): no other job before it is completed", PackageQueue.take("other-2", "another job") != null
                 && Files.exists(PackageQueue.running()));
+        // Its report, cut in the middle: the update of a package that is always there, asked for its version only.
+        Path logsBefore = JavaUpdate.logs;
+        JavaUpdate.logs = Files.createTempDirectory("java-logs");
+        Path log = Files.writeString(JavaUpdate.logs.resolve("20261224-200000.log"), "package=pkg from=0 to=0.0.1\n[4/7] x\n"),
+                wayBack = Files.writeString(JavaUpdate.logs.resolve("way-back"), "/nowhere\n");
         InterruptedJobRecovery.completeIfInterrupted(f);
         check("  completed like any other: what pkg had taken away comes back (" + f.reinstalled + ")", f.reinstalled.equals(List.of("libX11"))
                 && !Files.exists(PackageQueue.running()) && PackageRecovery.completed(PackageRecovery.notice()));
+        check("  its report says how it ended, and its copy is not put back at the next start", Files.readString(log).contains("result=interrupted\n=== OUTCOME: ")
+                && !Files.exists(wayBack));
+        Files.deleteIfExists(log);
+        Files.deleteIfExists(JavaUpdate.logs);
+        JavaUpdate.logs = logsBefore;
         clean();
         PackageQueue.take("jdk-2", "Java upgrade");
         PackageQueue.writeStateForRestart(List.of("openjdk25"));

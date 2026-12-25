@@ -89,8 +89,8 @@ async function topRow(page) {
         // With only FreeBSD's patches to install (the packages already updated, 13/12/2026) there is no packages step:
         // the Packages row then sends nobody to «Update everything» and counts nothing to update, but it may still say
         // what is not up to date otherwise (packages with a known vulnerability no update fixes yet). The check
-        // follows the steps the page lists.
-        const packagesStep = steps.some(s => /\bpackages?, (all together )?in one plan/.test(s));
+        // follows the steps the page lists: every one but FreeBSD's is a package, the panel's Java and Roundcube too.
+        const packagesStep = steps.some(s => !/^FreeBSD\b/.test(s));
         if (packagesStep)
             check('the Packages row does not count the same updates again, nor says "all up to date"', /Their updates are steps of «Update everything», above/.test(packagesRow)
                 && !/packages? to update, (all )?together in one plan/.test(packagesRow) && !/All up to date/.test(packagesRow));
@@ -149,6 +149,10 @@ async function topRow(page) {
             // warning about a job "that did not finish" (finding 210): reloaded, the page must say what is happening.
             await page.reload();
             await page.waitForSelector('#ucRunning:not([hidden])', { timeout: 60000 }).catch(() => {});
+            // For a few seconds the job that handed over still holds the turn (it puts the webmail's files in order); the
+            // page asks every three.
+            await page.waitForFunction(() => /the update of the panel's Java/.test(document.getElementById('ucRunning').innerText)
+                && /\[[1-7]\/7\]/.test(document.getElementById('ucRunningLog').textContent), null, { timeout: 25000 }).catch(() => {});
             const during = await page.innerText('#ucRunning').catch(() => '');
             const allDuring = await page.innerText('#uc-all .uc-head').catch(() => '');
             console.log('    reloaded during the Java: ' + during.replace(/\s+/g, ' ').slice(0, 300));
@@ -171,6 +175,17 @@ async function topRow(page) {
             check('the page reloaded by itself when the panel came back, on the sign-in page', state === 'reloaded' && page.url().includes('/index'));
             await signIn(page);
             check('signed in again', !page.url().includes('/index'));
+            // The update ends when the panel is started whole, some seconds after its sign-in page answers
+            let turn = null;
+            for (let i = 0; i < 40; i++) {
+                turn = vm('f=$(ls -1t /var/db/daemoxcp-mail/jdk/*.log | head -1); grep -c "=== OUTCOME: " $f || true');
+                if (turn !== '0') break;
+                await sleep(3000);
+            }
+            check('the update of the Java reached its end, with the panel started whole', turn !== '0');
+            await sleep(16000);
+            await page.goto(BASE + '/updates');
+            check('still signed in after that: the start of the panel closed only the sessions of before', !page.url().includes('/index'));
             await page.goto(BASE + '/diagnostics');
             await page.click('button[data-on-click="jvState()"]');
             await page.waitForFunction(() => { const p = document.getElementById('jv-log'); return p && p.textContent && !/^Reading/.test(p.textContent); }, null, { timeout: 60000 });

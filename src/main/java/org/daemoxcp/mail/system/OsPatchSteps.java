@@ -53,6 +53,15 @@ public final class OsPatchSteps {
     /** What the panel installed and when: the restart state reads it (OsPatch.rebootState). */
     static Path state = FreebsdPatches.osPatchState;
 
+    /**
+     * Is a freebsd-update at work? Not "updatesready", which only reads: the page of the updates asks it every time it is
+     * opened, and a second tab opened during a search made the search fail (seen on the VM on 25/12/2026).
+     */
+    private static boolean otherRunning() {
+        Shell.Result r = quiet(10, pgrep, "-lf", freebsdUpdate);
+        return r.success() && r.output().lines().anyMatch(l -> !l.isBlank() && !l.contains(" updatesready"));
+    }
+
     private static Shell.Result quiet(int seconds, String... cmd) {
         return Shell.run(Duration.ofSeconds(seconds), cmd);
     }
@@ -118,7 +127,7 @@ public final class OsPatchSteps {
             fail(j, I18n.tr("server.osPatch.noSpace", Map.of("mb", String.valueOf(Math.max(freeKb, 0) / 1024))));
             return;
         }
-        if (quiet(10, pgrep, "-f", freebsdUpdate).success()) {
+        if (otherRunning()) {
             fail(j, I18n.tr("server.osPatch.otherRunning"));
             return;
         }
@@ -336,7 +345,7 @@ public final class OsPatchSteps {
             j.write("    " + I18n.tr("server.osPatch.baseInPkg"));
             return null;
         }
-        if (quiet(10, pgrep, "-f", freebsdUpdate).success()) return I18n.tr("server.osPatch.otherRunning");
+        if (otherRunning()) return I18n.tr("server.osPatch.otherRunning");
         // freebsd-update refuses to download with an update halfway: "Update everything" finishes it, then downloads.
         if (halfway() != FreebsdHalfway.Left.NOTHING) {
             j.write("    " + I18n.tr("server.osPatch.halfway.search"));

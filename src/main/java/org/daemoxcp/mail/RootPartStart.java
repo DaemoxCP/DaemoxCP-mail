@@ -37,6 +37,7 @@ final class RootPartStart {
             Main.waitForEnter();
             return false;
         }
+        org.daemoxcp.mail.system.StartedMark.clear();
         try (ResultSet result = Main.dbManager.get_data_config()) {
             if (result.next()) {
                 String certContent = result.getString("panel_ssl_cert");
@@ -149,6 +150,7 @@ final class RootPartStart {
                         if (webDb != null)
                             System.out.println(Main.ANSI_YELLOW + "[WebDbAccess] the web part keeps the panel's MySQL user: " + webDb + Main.ANSI_RESET);
                         final SSLMailServer root = server;
+                        root.closePreviousSessions();
                         String failed = org.daemoxcp.mail.system.PanelSeparation.startWebPart(port, root.partsRelay::serveForwarded);
                         if (failed != null) {
                             separationNotApplied(failed);
@@ -200,6 +202,7 @@ final class RootPartStart {
                             + org.daemoxcp.mail.system.PanelSeparation.USER + ", this root part on no port" + Main.ANSI_RESET);
                 else
                     System.out.println(Main.ANSI_GREEN + org.daemoxcp.mail.system.Product.NAME + " server started on port " + port + Main.ANSI_RESET);
+                org.daemoxcp.mail.system.StartedMark.write();
                 System.out.println(Main.ANSI_GREEN + "Open your browser: https://" + host + ":" + port + Main.ANSI_RESET);
                 System.out.println();
                 System.out.println("Press ENTER to stop the server.");
@@ -210,6 +213,7 @@ final class RootPartStart {
                 Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                     System.out.println();
                     System.out.println(Main.ANSI_YELLOW + "Shutting down server..." + Main.ANSI_RESET);
+                    org.daemoxcp.mail.system.StartedMark.clear();
                     // First the web part, which without the root would no longer serve the APIs.
                     org.daemoxcp.mail.system.PanelSeparation.stop();
                     finalServer.stop();

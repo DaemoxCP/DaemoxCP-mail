@@ -25,6 +25,11 @@ public final class JavaUpdate {
     // ===================== update of the panel JVM =====================
 
     static final String JDK_DIR = "/var/db/daemoxcp-mail/jdk";
+    /**
+     * Names the copy of the Java of before, from the moment the panel stops for the new one until it has answered on it:
+     * there at the server's start, that copy is put back (PanelRcScript.JAVA_BACK).
+     */
+    static final String WAY_BACK = JDK_DIR + "/way-back";
     /** Where what the panel writes ends up when it restarts detached from the terminal. */
     private static final String PANEL_LOG = "/var/db/daemoxcp-mail/panel.log";
 
@@ -293,9 +298,11 @@ public final class JavaUpdate {
             long free = UpdateManager.number(UpdateManager.sh("df -k /var/db | tail -1 | awk '{print $4}'", 30)) / 1024;
             long large = UpdateManager.number(UpdateManager.sh("pkg query %sb \"$1\" 2>/dev/null", 30, pkg)) / 1024 / 1024;
             r.put("spaceMb", free).put("jdkMb", large);
-            if (large > 0 && free < large * 2) {
+            // The copy, the packages downloaded and the new files beside the old ones until pkg changes them over.
+            long needed = large * 2 + 512;
+            if (large > 0 && free < needed) {
                 UpdateManager.addCheck(checks, "space", I18n.tr("server.um.javaPreflight.10"), "block",
-                        I18n.tr("server.um.javaPreflight.11", java.util.Map.of("p", String.valueOf((large * 2)), "free", String.valueOf(free))));
+                        I18n.tr("server.um.javaPreflight.11", java.util.Map.of("p", String.valueOf(needed), "free", String.valueOf(free))));
                 lock = true;
             } else {
                 UpdateManager.addCheck(checks, "space", I18n.tr("server.um.javaPreflight.10"), "ok",
@@ -354,14 +361,22 @@ public final class JavaUpdate {
      *                     downloading, put back after, and written into the on-disk list that the restarted
      *                     panel reads again
      * @param service      true if the panel was started by the service: then it is started again with the service
-     * @param port         the port the panel answers on now (of the web part, if separated); 0 if unknown
+     * @param from         the version installed now, and {@code to} the one of the approved plan
+     * @param wayBackFile  names the copy of the Java of now while the new one has not been answered on (WAY_BACK_FILE)
+     * @param list         the on-disk list of unlocked packages, which the script takes away when they are protected
+     *                     again, and {@code listRecord} the file next to it
+     * @param jarName      the name of the panel's jar: its processes are recognised by it
+     * @param port         the port the panel answers on now (of the web part, if separated)
+     * @param startedFile  where a panel whose start is complete writes its pid (StartedMark); empty if it cannot
      * @param listenerUser the user that must hold that port after the restart (daemoxcp_mail if separated), or empty
      * @param webSupervisorPidFile the pidfile of the web part's supervisor, or empty if the panel is not separated
      * @param panelLog     the panel log (PANEL_LOG; another one only in the tests)
+     * @param stopWait     how many seconds a process has to stop by itself, and {@code startWait} the panel to answer
      */
-    record JavaScriptPlan(String pkg, String home, String backupDir, String log, long pid, java.util.List<String> unlock,
-                          String startLine, String dir, boolean service, int port, String listenerUser,
-                          String webSupervisorPidFile, String panelLog) { }
+    record JavaScriptPlan(String pkg, String from, String to, String home, String backupDir, String wayBackFile, String log,
+                          String list, String listRecord, long pid, String jarName, java.util.List<String> unlock,
+                          String startLine, String dir, boolean service, int port, String startedFile, String listenerUser,
+                          String webSupervisorPidFile, String panelLog, int stopWait, int startWait) { }
 
     static JSONObject startJavaUpdateNow(String approvedSignature) {
         try {
@@ -408,8 +423,13 @@ public final class JavaUpdate {
                 webSupervisor = PanelSeparation.supervisorPid().toString();
             }
 
-            String script = javaUpdateScript(new JavaScriptPlan(pkg, pf.optString("home"), bk, log, pid, unlock,
-                    st.getString("line"), st.getString("dir"), st.optBoolean("service"), port, listenerUser, webSupervisor, PANEL_LOG));
+            // Without it the script could not tell whether the panel answers on the new Java, and would not know when to go back.
+            if (port <= 0) return new JSONObject().put("success", false).put("error", I18n.tr("server.um.startJavaUpdateNow.7"));
+
+            String script = javaUpdateScript(new JavaScriptPlan(pkg, pf.optString("current"), pf.optString("available"),
+                    pf.optString("home"), bk, WAY_BACK, log, PackageQueue.list.toString(), PackageQueue.jobRecordPath().toString(),
+                    pid, Paths.get(st.getString("jar")).getFileName().toString(), unlock, st.getString("line"), st.getString("dir"),
+                    st.optBoolean("service"), port, StartedMark.present() ? StartedMark.file().toString() : "", listenerUser, webSupervisor, PANEL_LOG, 45, 180));
             String path = bk + "/upgrade-jdk.sh";
             Files.writeString(Paths.get(path), script);
             UpdateManager.ok("chmod 700 \"$1\"", 15, path);
@@ -433,6 +453,9 @@ public final class JavaUpdate {
                 return new JSONObject().put("success", false)
                         .put("error", I18n.tr("server.um.startJavaUpdateNow.6", java.util.Map.of("path", String.valueOf(path))));
             }
+            // The turn is given back once the script is seen at work (its log is its first act): between the two, the panel's
+            // own round would find a list that nobody holds and close it.
+            for (int i = 0; i < 100 && !Files.exists(Paths.get(log)); i++) Thread.sleep(100);
             return new JSONObject().put("success", true).put("log", log)
                     .put("note", st.getString("note"));
         } catch (Exception e) {
@@ -441,31 +464,50 @@ public final class JavaUpdate {
     }
 
     /**
-     * The Java update in progress now, or null: the list of unlocked packages written for the script (which
-     * waits for the panel restart), and the script's log without its end, touched less than 30 minutes ago. An
-     * older log without an end is a dead script: then the usual warning about the list applies.
+     * The Java update in progress now, or null: the list of unlocked packages written for the script, and the script at
+     * work. The list stays until the script ends, also while the panel started on the new Java is asked for an answer:
+     * no other job may begin, because the panel may be stopped again to go back.
      */
     static JSONObject javaUpdateInProgress() {
-        if (!PackageQueue.statePresent() || !PackageQueue.jobRecord().optBoolean("expectsRestart")) return null;
+        if (!PackageQueue.statePresent() || !PackageQueue.jobRecord().optBoolean("expectsRestart")
+                || PackageQueue.javaScript.get() != Script.WORKING) return null;
         JSONObject st = javaUpdateStatus();
-        if (!st.optBoolean("present") || st.optBoolean("finished")) return null;
-        try {
-            long age = System.currentTimeMillis() - Files.getLastModifiedTime(Paths.get(st.getString("file"))).toMillis();
-            return age < 30 * 60_000L ? st : null;
-        } catch (Exception e) {
-            return null;
-        }
+        return st.optBoolean("present") && !st.optBoolean("finished") ? st : null;
     }
 
     /** How the last Java upgrade's script is: it said its outcome (or there was none), it works, or it was cut. */
     enum Script { ENDED, WORKING, CUT }
 
     static Script script() {
-        String last = UpdateManager.sh("ls -1t \"$1\"/*.log 2>/dev/null | head -1", 60, JDK_DIR).trim();
-        if (last.isEmpty()) return Script.ENDED;
-        String text = UpdateManager.sh("cat \"$1\" 2>/dev/null", 30, last);
+        // At work first: in its first moment it has no log of its own yet, and the last one is an earlier update's.
+        if (UpdateManager.ok("pgrep -qaf \"^/bin/sh $1/.*/upgrade-jdk[.]sh\"", 15, JDK_DIR)) return Script.WORKING;
+        Path log = lastLog();
+        return log == null ? Script.ENDED : script(textOf(log), false);
+    }
+
+    /** Where the scripts' folders and logs are; a test may put another in its place. */
+    static Path logs = Path.of(JDK_DIR);
+
+    /** The log written last, or null. */
+    private static Path lastLog() {
+        try (var all = Files.list(logs)) {
+            return all.filter(f -> f.getFileName().toString().endsWith(".log") && Files.isRegularFile(f, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                    .max(java.util.Comparator.comparingLong(f -> f.toFile().lastModified())).orElse(null);
+        } catch (java.io.IOException e) {
+            return null;     // no folder: no update of Java yet
+        }
+    }
+
+    /**
+     * What the script wrote. A log from before 2026-10-29 has the old markers: they are brought to the current names (data
+     * file), then only those are looked at. The bytes are read as they are: pkg's output is not the panel's.
+     */
+    private static String textOf(Path log) {
+        String text;
+        try { text = new String(Files.readAllBytes(log), java.nio.charset.StandardCharsets.UTF_8); }
+        catch (java.io.IOException e) { return ""; }
         for (String[] m : LegacyNames.pairs("javaScriptOutcomes")) text = text.replace(m[0], m[1]);
-        return script(text, UpdateManager.ok("pgrep -qf \"^/bin/sh $1/.*/upgrade-jdk[.]sh\"", 15, JDK_DIR));
+        return text;
     }
 
     /** Pure. */
@@ -473,191 +515,161 @@ public final class JavaUpdate {
         return alive ? Script.WORKING : log.contains("=== OUTCOME:") ? Script.ENDED : Script.CUT;
     }
 
+    /** The outcomes as the script writes them, and the text the reader sees in their place. */
+    private static final java.util.Map<String, String> OUTCOMES = java.util.Map.of(
+            "SUCCEEDED", "server.um.jvs.outcomeOk", "CANCELLED", "server.um.jvs.outcomeCancelled",
+            "BACK", "server.um.jvs.outcomeBack", "TO CHECK", "server.um.jvs.outcomeCheck");
+    private static final Pattern OUTCOME = Pattern.compile("(?m)^=== OUTCOME: (" + String.join("|", OUTCOMES.keySet()) + ")\\b"),
+            VERSIONS = Pattern.compile("(?m)^package=([A-Za-z0-9._+-]+) from=(\\S+) to=(\\S+)$"),
+            RESULT = Pattern.compile("(?m)^result=([a-z_]*)$");
+
+    private static String outcomeOf(String text) {
+        Matcher m = OUTCOME.matcher(text);
+        return m.find() ? m.group(1) : "";
+    }
+
     /** The last report left by the script, to be read again once the panel is back up. */
     public static JSONObject javaUpdateStatus() {
         try {
-            String last = UpdateManager.sh("ls -1t \"$1\"/*.log 2>/dev/null | head -1", 60, JDK_DIR).trim();
-            if (last.isEmpty())
-                return new JSONObject().put("success", true).put("present", false);
-            String text = UpdateManager.sh("cat \"$1\" 2>/dev/null", 30, last);
-            // The log of a script written before 2026-10-29 has the old markers: they
-            // are brought to the current names (data file), then only those are looked at.
-            for (String[] m : LegacyNames.pairs("javaScriptOutcomes")) text = text.replace(m[0], m[1]);
-            boolean finished = text.contains("=== OUTCOME:");
-            boolean succeeded = text.contains("=== OUTCOME: SUCCEEDED");
-            // The markers stay fixed in the file (they are read again above); to the reader they are
-            // shown in their language
-            String shown = text.replace("=== OUTCOME: SUCCEEDED", "=== " + I18n.tr("server.um.jvs.outcomeOk"))
-                    .replace("=== OUTCOME: CANCELLED", "=== " + I18n.tr("server.um.jvs.outcomeCancelled"))
-                    .replace("=== OUTCOME: TO CHECK", "=== " + I18n.tr("server.um.jvs.outcomeCheck"));
+            Path last = lastLog();
+            if (last == null) return new JSONObject().put("success", true).put("present", false);
+            String text = textOf(last), outcome = outcomeOf(text);
+            // The markers stay fixed in the file; to the reader they are shown in their language
+            String shown = OUTCOME.matcher(text).replaceAll(m -> Matcher.quoteReplacement("=== " + I18n.tr(OUTCOMES.get(m.group(1)))));
             return new JSONObject().put("success", true).put("present", true)
-                    .put("file", last).put("text", shown).put("finished", finished)
-                    .put("succeeded", succeeded);
+                    .put("file", last.toString()).put("text", shown).put("finished", !outcome.isEmpty())
+                    .put("succeeded", outcome.equals("SUCCEEDED")).put("outcome", outcome);
         } catch (Exception e) {
             return new JSONObject().put("success", false).put("error", ErrorText.forPage("javaUpdateStatus", e));
         }
     }
 
+    /** How long the Updates page tells how the last update of Java went: one that went well, any other. */
+    static final java.time.Duration TOLD_DONE = java.time.Duration.ofHours(1), TOLD = java.time.Duration.ofDays(3);
+
+    /** Why it did not go as asked, as the script writes it after "result=": the page has the words. */
+    static final java.util.Set<String> REASONS = java.util.Set.of("copy", "download", "install", "broken", "panel", "not_started",
+            "no_java", "interrupted");
+
     /**
-     * The detached script that updates the JVM. In order: the way back, the download with the panel still
-     * running, the stop (root part and web part), the update from the packages already downloaded, the java
-     * test, the locks put back and the restart, then the check that the panel really answers.
+     * How the last update of the panel's Java went, for the top of the Updates page: whoever started it was signed out by
+     * the panel's restart. null while one is at work, if there was none, if it is too long ago, or if its log is of a
+     * version that did not write what is needed.
+     */
+    static JSONObject last() { return last(java.time.Instant.now()); }
+
+    static JSONObject last(java.time.Instant now) {
+        Path log = lastLog();
+        if (log == null) return null;
+        String text = textOf(log), outcome = outcomeOf(text);
+        Matcher v = VERSIONS.matcher(text), r = RESULT.matcher(text);
+        if (!v.find() || (outcome.isEmpty() && PackageQueue.javaScript.get() == Script.WORKING)) return null;
+        String reason = r.find() && REASONS.contains(r.group(1)) ? r.group(1) : "";
+        String state = switch (outcome) {
+            case "SUCCEEDED" -> "done";
+            case "CANCELLED" -> "unchanged";
+            case "BACK" -> "back";
+            case "TO CHECK" -> "failed";
+            default -> "interrupted";
+        };
+        boolean well = state.equals("done") && reason.isEmpty();
+        java.time.Instant at = java.time.Instant.ofEpochMilli(log.toFile().lastModified());
+        if (at.plus(well ? TOLD_DONE : TOLD).isBefore(now)) return null;
+        JSONObject o = new JSONObject().put("state", state).put("reason", reason).put("from", v.group(2)).put("to", v.group(3))
+                .put("updatedUtc", at.truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString());
+        if (!well) {
+            String shown = javaUpdateStatus().optString("text");
+            o.put("log", shown.length() > 60_000 ? shown.substring(shown.length() - 60_000) : shown);
+        }
+        return o;
+    }
+
+    /**
+     * The end of an update whose script was cut (the power, the whole script killed), once the panel in service has put the
+     * packages in order: its log says how it ended, in the script's own way. The panel answers on the Java that is there,
+     * so the copy is no longer to be put back at the server's next start. What a killed pkg had unpacked beside the real
+     * files, and not yet put in their place, goes too. Called with the package turn held and no pkg at work.
+     */
+    static void closeCut() {
+        String home = System.getProperty("java.home", "");
+        closeCut(home.startsWith("/usr/local/openjdk") ? home : "");
+    }
+
+    static void closeCut(String home) {
+        Path log = lastLog();
+        if (log == null) return;
+        String text = textOf(log);
+        if (!outcomeOf(text).isEmpty()) return;
+        try {
+            Files.deleteIfExists(logs.resolve(Path.of(WAY_BACK).getFileName()));
+            Matcher v = VERSIONS.matcher(text);
+            String now = v.find() ? UpdateManager.sh("pkg query %v \"$1\" 2>/dev/null", 60, v.group(1)).trim() : "";
+            boolean done = !now.isEmpty() && now.equals(v.group(3));
+            if (!home.isEmpty())
+                UpdateManager.sh("find \"$1\" ! -type d -name '.pkgtemp.*' -delete 2>&1", 120, home);
+            Files.writeString(log, "\n" + I18n.tr("server.um.jvs.closed") + "\nresult=interrupted\n=== OUTCOME: " + (done ? "SUCCEEDED" : "CANCELLED")
+                    + " (" + java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString().replace('T', ' ').replace("Z", " UTC")
+                    + ") ===\n", java.nio.file.StandardOpenOption.APPEND);
+        } catch (java.io.IOException e) {
+            UpdateManager.LOGGER.log(java.util.logging.Level.WARNING, "[JavaUpdate] the interrupted update's log could not be closed", e);
+        }
+    }
+
+    /** The script inside the jar: {{values}}, {{start}} and one {{say:key}} for each line it prints. */
+    static final String RESOURCE = "/upgrade/daemoxcp-mail-java.sh";
+
+    private static final Pattern SAY = Pattern.compile("\\{\\{say:([A-Za-z0-9_.]+)\\}\\}");
+
+    /**
+     * The detached script that updates the JVM ({@value #RESOURCE}, which says what it does and in which order), with
+     * this update's values and texts in it.
      *
-     * The lines it prints are in the language of whoever started the update; the "=== OUTCOME: ... ===" lines
-     * stay fixed, because javaUpdateStatus reads them again. An {UPPERCASE} placeholder in the texts is a
-     * variable of this script (echo): JavaUpdateScriptTest checks that each one is assigned here.
+     * The lines it prints are in the language of whoever started the update; the "package=", "result=" and
+     * "=== OUTCOME: ... ===" lines stay fixed, because last() and javaUpdateStatus() read them again. An {UPPERCASE}
+     * placeholder in the texts is a variable of the script (echo): JavaUpdateScriptTest checks that each one is
+     * assigned in it.
      */
     static String javaUpdateScript(JavaScriptPlan p) {
         // The title of the web supervisor, and the previous ones: the web part was started by the version that is
         // running.
-        String title = "(" + String.join("|", PanelSeparation.titles()) + ")";
-        StringBuilder s = new StringBuilder();
-        java.util.function.Consumer<String> line = l -> s.append(l).append('\n');
-        line.accept("#!/bin/sh");
-        line.accept("# Generated by the panel: it updates the JVM the panel itself runs on.");
-        line.accept("exec >> " + shellQuote(p.log()) + " 2>&1");
-        line.accept("echo \"=== $(date -u '+%Y-%m-%d %H:%M:%S UTC') ===\"");
-        line.accept(echo(I18n.tr("server.um.jvs.title")));
-        line.accept("PKG=" + shellQuote(p.pkg()));
-        line.accept("BACKUP_DIR=" + shellQuote(p.backupDir()));
-        line.accept("JAVA=" + shellQuote(p.home() + "/bin/java"));
-        line.accept("UNLOCK=" + shellQuote(String.join(" ", p.unlock())));
-        line.accept("PANEL_PID=" + p.pid());
-        line.accept("PORT=" + Math.max(0, p.port()));
-        line.accept("LISTENER_USER=" + shellQuote(p.listenerUser()));
-        line.accept("SERVICE=" + (p.service() ? 1 : 0));
-        line.accept("WEB_SUPERVISOR_PIDFILE=" + shellQuote(p.webSupervisorPidFile()));
-        line.accept("WAY_BACK=''");
-        line.accept("UPGRADE_RC=1");
-        line.accept("DO_UPGRADE=1");
-        line.accept("");
-        line.accept("# The protections the plan removes, put back on what is still installed.");
-        line.accept("relock() {");
-        line.accept("  for NAME in $UNLOCK; do");
-        line.accept("    pkg info -e \"$NAME\" || continue");
-        line.accept("    if pkg lock -y \"$NAME\" >/dev/null 2>&1; then " + echo(I18n.tr("server.um.jvs.relocked"))
-                + "; else " + echo(I18n.tr("server.um.jvs.relockFailed")) + "; fi");
-        line.accept("  done");
-        line.accept("}");
-        line.accept("");
-        line.accept(echo(I18n.tr("server.um.jvs.s1")));
-        line.accept("# The fast compression: the usual one took over nine minutes for this package on a slow machine, instead of");
-        line.accept("# seven seconds, with the update standing halfway all that time.");
-        line.accept("if pkg create -l fast -o \"$BACKUP_DIR\" \"$PKG\" || pkg create -o \"$BACKUP_DIR\" \"$PKG\"; then");
-        line.accept("  # pkg create makes .pkg on recent versions and .txz on older ones: the way back is not");
-        line.accept("  # tied to an extension, otherwise it would disappear for no reason.");
-        line.accept("  WAY_BACK=$(ls -1 \"$BACKUP_DIR\"/\"$PKG\"-* 2>/dev/null | head -1)");
-        line.accept("  if [ -n \"$WAY_BACK\" ]; then " + echo(I18n.tr("server.um.jvs.wayBack"))
-                + "; else " + echo(I18n.tr("server.um.jvs.noFile")) + "; DO_UPGRADE=0; fi");
-        line.accept("else");
-        line.accept("  " + echo(I18n.tr("server.um.jvs.createFailed")) + "; DO_UPGRADE=0");
-        line.accept("fi");
-        line.accept("");
-        line.accept(echo(I18n.tr("server.um.jvs.s2")));
-        line.accept("if [ $DO_UPGRADE -eq 1 ]; then");
-        line.accept("  for NAME in $UNLOCK; do pkg unlock -y \"$NAME\"; done");
-        line.accept("  # Only the download (-F): the panel still answers, and the packages stay as they are.");
-        line.accept("  if ! pkg upgrade -F -y \"$PKG\"; then " + echo(I18n.tr("server.um.jvs.fetchFailed")) + "; DO_UPGRADE=0; fi");
-        line.accept("fi");
-        line.accept("if [ $DO_UPGRADE -eq 0 ]; then");
-        line.accept("  relock");
-        line.accept("  " + echo(I18n.tr("server.um.jvs.cancelRestart")));
-        line.accept("fi");
-        line.accept("");
-        line.accept(echo(I18n.tr("server.um.jvs.s3")));
-        line.accept("kill \"$PANEL_PID\" 2>/dev/null");
-        line.accept("i=0");
-        line.accept("while kill -0 \"$PANEL_PID\" 2>/dev/null; do");
-        line.accept("  i=$((i+1)); [ $i -ge 45 ] && break; sleep 1");
-        line.accept("done");
-        line.accept("if kill -0 \"$PANEL_PID\" 2>/dev/null; then");
-        line.accept("  " + echo(I18n.tr("server.um.jvs.forceKill")));
-        line.accept("  kill -9 \"$PANEL_PID\" 2>/dev/null; sleep 2");
-        line.accept("fi");
-        line.accept(echo(I18n.tr("server.um.jvs.stopped")));
-        line.accept("# The root part stops the web part on its way out; killed by force it cannot, and a web part left");
-        line.accept("# running would keep the port and the old JVM. Its supervisor is recognised by its title.");
-        line.accept("if [ -n \"$WEB_SUPERVISOR_PIDFILE\" ]; then");
-        line.accept("  WEB_SUPERVISOR=$(cat \"$WEB_SUPERVISOR_PIDFILE\" 2>/dev/null)");
-        // Its owner too: the pidfile is in daemoxcp_mail's folder, so a pid in it is believed only if the process is
-        // a supervisor run by daemoxcp_mail (never a process of root's).
-        line.accept("  if [ -n \"$WEB_SUPERVISOR\" ] && ps -o user= -o command= -p \"$WEB_SUPERVISOR\" 2>/dev/null | grep -qE '^"
-                + PanelSeparation.USER + " +daemon: " + title + "\\['; then");
-        line.accept("    kill \"$WEB_SUPERVISOR\" 2>/dev/null");
-        line.accept("    k=0; while kill -0 \"$WEB_SUPERVISOR\" 2>/dev/null && [ $k -lt 30 ]; do k=$((k+1)); sleep 1; done");
-        line.accept("    kill -0 \"$WEB_SUPERVISOR\" 2>/dev/null && kill -9 \"$WEB_SUPERVISOR\" 2>/dev/null");
-        line.accept("    " + echo(I18n.tr("server.um.jvs.webStopped")));
-        line.accept("  fi");
-        line.accept("fi");
-        line.accept("");
-        line.accept(echo(I18n.tr("server.um.jvs.s4")));
-        line.accept("if [ $DO_UPGRADE -eq 1 ]; then");
-        line.accept("  if pkg upgrade -y \"$PKG\"; then UPGRADE_RC=0; else " + echo(I18n.tr("server.um.jvs.upgradeFailed")) + "; fi");
-        line.accept("fi");
-        line.accept("");
-        line.accept(echo(I18n.tr("server.um.jvs.s5")));
-        line.accept("if \"$JAVA\" -version 2>&1; then");
-        line.accept("  " + echo(I18n.tr("server.um.jvs.javaOk")));
-        line.accept("elif [ -n \"$WAY_BACK\" ]; then");
-        line.accept("  " + echo(I18n.tr("server.um.jvs.javaKo")));
-        line.accept("  if pkg add -f \"$WAY_BACK\"; then " + echo(I18n.tr("server.um.jvs.prevBack"))
-                + "; else " + echo(I18n.tr("server.um.jvs.restoreFailed")) + "; fi");
-        line.accept("  \"$JAVA\" -version 2>&1 || " + echo(I18n.tr("server.um.jvs.javaStillKo")));
-        line.accept("  UPGRADE_RC=1");
-        line.accept("else");
-        line.accept("  " + echo(I18n.tr("server.um.jvs.javaStillKo")));
-        line.accept("fi");
-        line.accept("");
-        line.accept(echo(I18n.tr("server.um.jvs.s6")));
-        line.accept("relock");
-        line.accept("mkdir -p " + shellQuote(java.nio.file.Paths.get(p.panelLog()).getParent().toString()));
-        line.accept("# The log is appended forever: above 10 MB it is set aside, so it does not grow");
-        line.accept("# without end and a copy of what was there before still remains.");
-        line.accept("if [ -f " + shellQuote(p.panelLog()) + " ] && [ $(stat -f %z " + shellQuote(p.panelLog()) + ") -gt 10485760 ]; then");
-        line.accept("  mv " + shellQuote(p.panelLog()) + " " + shellQuote(p.panelLog() + ".1"));
-        line.accept("fi");
-        line.accept("cd " + shellQuote(p.dir()) + " || " + echo(I18n.tr("server.um.jvs.noCd", java.util.Map.of("d", String.valueOf(p.dir())))));
-        line.accept(p.startLine());
-        line.accept("");
-        line.accept(echo(I18n.tr("server.um.jvs.s7")));
-        line.accept("PANEL_UP=1");
-        line.accept("if [ \"$PORT\" -gt 0 ]; then");
-        line.accept("  # Who holds the port, and whether an HTTPS server answers there (any status: the panel answers only");
-        line.accept("  # to its name). -46l and not -4l: the JVM can open the socket in IPv6. The sixth column is the");
-        line.accept("  # local address; its end is the port.");
-        line.accept("  j=0; USER_NOW=''");
-        line.accept("  while [ $j -lt 180 ]; do");
-        line.accept("    USER_NOW=$(sockstat -46l -p \"$PORT\" 2>/dev/null | awk -v p=\"$PORT\" 'NR > 1 && $6 ~ (\"[:.]\" p \"$\") { print $1; exit }')");
-        line.accept("    if [ -n \"$USER_NOW\" ] && curl -sk -m 5 -o /dev/null \"https://127.0.0.1:$PORT/index\"; then PANEL_UP=0; break; fi");
-        line.accept("    j=$((j+1)); sleep 1");
-        line.accept("  done");
-        line.accept("  if [ $PANEL_UP -eq 0 ]; then " + echo(I18n.tr("server.um.jvs.listening", java.util.Map.of("port", String.valueOf(p.port()))))
-                + "; else " + echo(I18n.tr("server.um.jvs.notListening", java.util.Map.of("port", String.valueOf(p.port())))) + "; fi");
-        line.accept("  # Separated, the port must be held by the web part's user again: held by root, the panel came back");
-        line.accept("  # without the separation, and that is not the state it was in.");
-        line.accept("  if [ $PANEL_UP -eq 0 ] && [ -n \"$LISTENER_USER\" ] && [ \"$USER_NOW\" != \"$LISTENER_USER\" ]; then");
-        line.accept("    " + echo(I18n.tr("server.um.jvs.wrongUser", java.util.Map.of("port", String.valueOf(p.port())))) + "; PANEL_UP=1");
-        line.accept("  fi");
-        line.accept("else");
-        line.accept("  " + echo(I18n.tr("server.um.jvs.noPort")) + "; PANEL_UP=2");
-        line.accept("fi");
-        line.accept("# Started by the service, the service must see it again (its pidfile): otherwise a stop would not");
-        line.accept("# stop it and a start would start a second one.");
-        line.accept("if [ $SERVICE -eq 1 ] && ! /usr/sbin/service " + UpdateManager.RC_NAME + " status >/dev/null 2>&1; then");
-        line.accept("  " + echo(I18n.tr("server.um.jvs.serviceBlind")) + "; PANEL_UP=1");
-        line.accept("fi");
-        line.accept("");
-        line.accept("if [ $DO_UPGRADE -eq 0 ]; then");
-        line.accept("  echo \"=== OUTCOME: CANCELLED ($(date -u '+%Y-%m-%d %H:%M:%S UTC')) ===\"");
-        line.accept("elif [ $UPGRADE_RC -eq 0 ] && [ $PANEL_UP -eq 0 ]; then");
-        line.accept("  echo \"=== OUTCOME: SUCCEEDED ($(date -u '+%Y-%m-%d %H:%M:%S UTC')) ===\"");
-        line.accept("  " + echo(I18n.tr("server.um.jvs.keepBack")));
-        line.accept("  " + echo(I18n.tr("server.um.jvs.panelLog", java.util.Map.of("f", String.valueOf(p.panelLog())))));
-        line.accept("else");
-        line.accept("  echo \"=== OUTCOME: TO CHECK ($(date -u '+%Y-%m-%d %H:%M:%S UTC')) ===\"");
-        line.accept("  echo \"upgrade=$UPGRADE_RC  panel_up=$PANEL_UP  way_back=$WAY_BACK\"");
-        line.accept("fi");
-        return s.toString();
+        String supervisor = "^" + PanelSeparation.USER + " +daemon: (" + String.join("|", PanelSeparation.titles()) + ")\\[";
+        StringBuilder v = new StringBuilder();
+        java.util.function.BiConsumer<String, String> value = (name, text) -> v.append(name).append('=').append(shellQuote(text)).append('\n');
+        value.accept("PKG", p.pkg());
+        value.accept("FROM", p.from());
+        value.accept("TO", p.to());
+        value.accept("UNLOCK", String.join(" ", p.unlock()));
+        value.accept("JAVA_HOME_DIR", p.home());
+        value.accept("JAVA", p.home() + "/bin/java");
+        value.accept("BACKUP_DIR", p.backupDir());
+        value.accept("WAY_BACK", "");
+        value.accept("WAY_BACK_FILE", p.wayBackFile());
+        value.accept("LOG", p.log());
+        value.accept("LIST", p.list());
+        value.accept("LIST_RECORD", p.listRecord());
+        value.accept("PANEL_PID", String.valueOf(p.pid()));
+        value.accept("PANEL_DIR", p.dir());
+        value.accept("PANEL_LOG", p.panelLog());
+        value.accept("JAR_NAME", p.jarName());
+        value.accept("PORT", String.valueOf(p.port()));
+        value.accept("STARTED_FILE", p.startedFile());
+        value.accept("LISTENER_USER", p.listenerUser());
+        value.accept("SERVICE", p.service() ? "1" : "0");
+        value.accept("WEB_SUPERVISOR_PIDFILE", p.webSupervisorPidFile());
+        value.accept("WEB_SUPERVISOR_IS", supervisor);
+        value.accept("STOP_WAIT", String.valueOf(p.stopWait()));
+        value.accept("START_WAIT", String.valueOf(p.startWait()));
+        String text = resource().replace("{{values}}\n", v).replace("{{start}}", p.startLine());
+        return SAY.matcher(text).replaceAll(m -> Matcher.quoteReplacement(echo(I18n.tr(m.group(1)))));
+    }
+
+    private static String resource() {
+        try (java.io.InputStream in = JavaUpdate.class.getResourceAsStream(RESOURCE)) {
+            if (in == null) throw new IllegalStateException(RESOURCE + " is not in the jar");
+            return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     /**

@@ -23,12 +23,37 @@ public final class PanelRcScript {
     static final String RUNNING = "echo \"${name}: already running (pid $(cat ${pidfile}))\"";
 
     /**
-     * Before the start: the java the panel runs with is there and works, otherwise the copy made before its last update
-     * is put back. The power cut while the Java package was being replaced left a panel that could never start again,
-     * and with it nobody to complete the update (23/12/2026). Written by text() and added by RcScriptRepair to the
-     * scripts of before.
+     * Before the start: the java the panel runs with is there and works, and the panel has answered on it. Otherwise the
+     * copy made before its last update is put back: the power cut while the Java package was being replaced left a panel
+     * that could never start again, and with it nobody to complete the update (23/12/2026); and one that comes before the
+     * panel has answered on the new Java leaves a Java nobody has tried. While the update's script is at work nothing is
+     * done here: it starts the panel itself, on the new Java, to ask it for an answer (pgrep -a: it is then an ancestor of
+     * these lines, and pgrep leaves its ancestors out; seen on the test VM on 24/12/2026). Written by text() and by
+     * RcScriptRepair in the scripts of before.
      */
     static final String JAVA_BACK =
+              "\t# While the panel's Java is being updated, way-back names the copy made before. There, with nobody at work on\n"
+            + "\t# that update: the server stopped before the panel had answered on the new Java. That copy is put back, and so\n"
+            + "\t# is the last one when the java does not start at all, or the panel could never start again. The update can\n"
+            + "\t# then be repeated.\n"
+            + "\t_jdk=" + JavaUpdate.JDK_DIR + "\n"
+            + "\t_copy=\n"
+            + "\tif ! pgrep -qaf \"^/bin/sh ${_jdk}/.*/upgrade-jdk[.]sh\"; then\n"
+            + "\t\t[ ! -f \"${_jdk}/way-back\" ] || _copy=$(head -1 \"${_jdk}/way-back\")\n"
+            + "\t\tif [ ! -f \"${_copy}\" ] && ! \"${" + NAME + "_java}\" -version >/dev/null 2>&1; then\n"
+            + "\t\t\t_copy=$(ls -1t \"${_jdk}\"/*/*.pkg 2>/dev/null | head -1)\n"
+            + "\t\tfi\n"
+            + "\tfi\n"
+            + "\tif [ -f \"${_copy}\" ]; then\n"
+            + "\t\techo \"${name}: putting back the Java from before: ${_copy}\"\n"
+            + "\t\t_pkg=$(/usr/sbin/pkg query -F \"${_copy}\" %n)\n"
+            + "\t\t_locked=$(/usr/sbin/pkg query %k \"${_pkg}\")\n"
+            + "\t\t/usr/sbin/pkg unlock -qy \"${_pkg}\"\n"
+            + "\t\t/usr/sbin/pkg add -f \"${_copy}\" && rm -f \"${_jdk}/way-back\"\n"
+            + "\t\t[ \"${_locked}\" != 1 ] || /usr/sbin/pkg lock -qy \"${_pkg}\"\n"
+            + "\tfi\n";
+    /** The same lines as version 1.0.7 wrote them: only a java that did not start was put back. */
+    static final String JAVA_BACK_107 =
               "\t# The java it runs with does not start (the power cut while it was being updated): the copy made before\n"
             + "\t# that update is put back, or the panel could never start again. The update can then be repeated.\n"
             + "\tif ! \"${" + NAME + "_java}\" -version >/dev/null 2>&1; then\n"
@@ -43,10 +68,14 @@ public final class PanelRcScript {
 
     private PanelRcScript() {}
 
-    /** The script with JAVA_BACK, or as it is if it has it already or is not shaped as text() writes it. Pure. */
+    /**
+     * The script with JAVA_BACK, in place of version 1.0.7's lines or where they go; or as it is if it has it already, if
+     * somebody changed those lines, or if it is not shaped as text() writes it. Pure.
+     */
     static String withJavaBack(String script) {
+        if (script.contains(JAVA_BACK_107)) return script.replace(JAVA_BACK_107, JAVA_BACK);
         int at = script.indexOf(JAVA_BACK_BEFORE);
-        return at < 0 || script.contains(JavaUpdate.JDK_DIR + "/") ? script : script.substring(0, at) + JAVA_BACK + script.substring(at);
+        return at < 0 || script.contains(JavaUpdate.JDK_DIR) ? script : script.substring(0, at) + JAVA_BACK + script.substring(at);
     }
 
     /**

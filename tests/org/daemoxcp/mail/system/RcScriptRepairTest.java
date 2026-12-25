@@ -217,24 +217,103 @@ public class RcScriptRepairTest {
         Files.writeString(older, hand);
         check("  one that is not the panel's is left alone", RcScriptRepair.repair(older, pairs, SH_N).outcome() == RcScriptRepair.Outcome.NOTHING
                 && Files.readString(older).equals(hand));
-        // The lines for real, with a java and a pkg of the test's own.
-        Path copies = dir.resolve("jdk/20261223-010000");
-        Files.createDirectories(copies);
-        Files.writeString(copies.resolve("openjdk25-25.0.4.pkg"), "x");
-        String lines = PanelRcScript.JAVA_BACK.replace(JavaUpdate.JDK_DIR, dir.resolve("jdk").toString()).replace("/usr/sbin/pkg", dir.resolve("pkg").toString());
-        Path run = dir.resolve("start.sh"), jvm = dir.resolve("java"), called = dir.resolve("pkg.calls");
-        Files.writeString(run, "name=test\n" + PanelRcScript.NAME + "_java='" + jvm + "'\n" + lines + "echo started\n");
-        Files.writeString(dir.resolve("pkg"), "#!/bin/sh\necho \"$*\" >> '" + called + "'\nprintf '#!/bin/sh\\nexit 0\\n' > '" + jvm + "'; chmod 755 '" + jvm + "'\n");
-        dir.resolve("pkg").toFile().setExecutable(true);
-        Shell.Result started = Shell.run(java.time.Duration.ofSeconds(20), "sh", run.toString());
-        check("java missing: the copy made before the update is put back, then the panel starts", started.success() && started.output().contains("started")
-                && Files.exists(called) && Files.readString(called).trim().equals("add -f " + copies.resolve("openjdk25-25.0.4.pkg")));
-        Shell.run(java.time.Duration.ofSeconds(20), "sh", run.toString());
-        check("  java that works: nothing is put back", Files.readString(called).lines().count() == 1);
+        // Version 1.0.7 had other lines there: they are the ones to replace, on every server it was installed on.
+        String of107 = today.replace(PanelRcScript.JAVA_BACK, PanelRcScript.JAVA_BACK_107);
+        Files.writeString(older, of107);
+        r = RcScriptRepair.repair(older, pairs, SH_N);
+        check("the lines of version 1.0.7 become today's, and nothing else changes", r.outcome() == RcScriptRepair.Outcome.DONE
+                && Files.readString(older).equals(today) && !of107.equals(today));
+        check("  a second time: NOTHING", RcScriptRepair.repair(older, pairs, SH_N).outcome() == RcScriptRepair.Outcome.NOTHING);
+        String changed = of107.replace("putting back ${_copy}", "putting back the copy ${_copy}");
+        Files.writeString(older, changed);
+        check("  lines somebody changed by hand are left as they are", !changed.equals(of107)
+                && RcScriptRepair.repair(older, pairs, SH_N).outcome() == RcScriptRepair.Outcome.NOTHING && Files.readString(older).equals(changed));
+        startLines(dir);
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         if (failed > 0) System.exit(1);
     }
+
+    /**
+     * The lines for real, with a java and a pkg of the test's own; the update's script, when it is at work, is a real
+     * process with its name (pgrep is the real one).
+     */
+    static void startLines(Path dir) throws Exception {
+        Path jdk = dir.resolve("jdk"), older = jdk.resolve("20261220-010000/openjdk25-25.0.3.pkg"), copy = jdk.resolve("20261223-010000/openjdk25-25.0.4.pkg"),
+                named = jdk.resolve("way-back"), jvm = dir.resolve("java"), called = dir.resolve("pkg.calls"), locked = dir.resolve("locked"),
+                refuses = dir.resolve("refuses"), run = dir.resolve("start.sh"), pkg = dir.resolve("pkg");
+        for (Path p : List.of(older, copy)) {
+            Files.createDirectories(p.getParent());
+            Files.writeString(p, "x");
+        }
+        Files.setLastModifiedTime(older, java.nio.file.attribute.FileTime.from(java.time.Instant.now().minusSeconds(3600)));
+        String lines = PanelRcScript.JAVA_BACK.replace(JavaUpdate.JDK_DIR, jdk.toString()).replace("/usr/sbin/pkg", pkg.toString());
+        Files.writeString(run, "name=test\n" + PanelRcScript.NAME + "_java='" + jvm + "'\n" + lines + "echo started\n");
+        // pkg as it is: it refuses to add over a locked package.
+        Files.writeString(pkg, "#!/bin/sh\necho \"$*\" >> '" + called + "'\ncase \"$1 $2\" in\n"
+                + "  'query -F') echo openjdk25 ;;\n  'query %k') [ -f '" + locked + "' ] && echo 1 || echo 0 ;;\n"
+                + "  'unlock -qy') rm -f '" + locked + "' ;;\n  'lock -qy') touch '" + locked + "' ;;\n"
+                + "  'add -f') [ -f '" + locked + "' ] && exit 3; [ -f '" + refuses + "' ] && exit 1\n"
+                + "     printf '#!/bin/sh\\nexit 0\\n' > '" + jvm + "'; chmod 755 '" + jvm + "' ;;\nesac\nexit 0\n");
+        pkg.toFile().setExecutable(true);
+        String add = "add -f " + copy;
+
+        Files.writeString(locked, "");
+        check("java missing: the copy made last is put back, then the panel starts", startOutput(run, called).contains("started") && calls(called).contains(add)
+                && Files.isExecutable(jvm));
+        check("  the package was protected: it is so again, and only the time it takes without", Files.exists(locked)
+                && calls(called).indexOf("unlock -qy openjdk25") < calls(called).indexOf(add) && calls(called).indexOf(add) < calls(called).indexOf("lock -qy openjdk25"));
+        check("  java that works, nothing in the middle: pkg is not even asked", startOutput(run, called).contains("started") && calls(called).isEmpty());
+
+        Files.writeString(named, copy + "\n");
+        Files.delete(locked);
+        check("java works, but the panel had not answered on it yet: the copy named is put back", startOutput(run, called).contains("started")
+                && calls(called).contains(add) && !Files.exists(named));
+        check("  the package was not protected: it stays so", !calls(called).contains("lock -qy openjdk25") && !Files.exists(locked));
+        check("  once: the next start does nothing", startOutput(run, called).contains("started") && calls(called).isEmpty());
+
+        Files.writeString(named, older + "\n");
+        startOutput(run, called);
+        check("the copy named, not the last one made", calls(called).contains("add -f " + older) && !calls(called).contains(add));
+
+        Files.writeString(named, copy + "\n");
+        Files.writeString(refuses, "");
+        check("the copy is refused: the panel starts all the same, and the next start tries again", startOutput(run, called).contains("started")
+                && calls(called).contains(add) && Files.exists(named));
+        Files.delete(refuses);
+
+        Files.writeString(named, jdk.resolve("20261223-010000/gone.pkg") + "\n");
+        check("the copy named is not there any more and java works: nothing is put back", startOutput(run, called).contains("started") && calls(called).isEmpty());
+        Files.delete(jvm);
+        check("  java does not start either: the last one made", startOutput(run, called).contains("started") && calls(called).contains(add));
+
+        // The update's script at work: it starts the panel on the new Java to ask it for an answer.
+        Files.writeString(named, copy + "\n");
+        Path script = Files.writeString(jdk.resolve("20261223-010000/upgrade-jdk.sh"), "sleep 60\nexit 0\n");
+        Process working = new ProcessBuilder("/bin/sh", script.toString()).start();
+        Thread.sleep(500);
+        check("the update's script is at work: nothing is put back, the copy stays named", startOutput(run, called).contains("started") && calls(called).isEmpty()
+                && Files.exists(named));
+        working.descendants().forEach(ProcessHandle::destroyForcibly);
+        working.destroyForcibly().waitFor();
+        // As it really goes: the script itself starts the panel, so it is an ancestor of these lines.
+        Path own = Files.createDirectories(jdk.resolve("20261223-020000")).resolve("upgrade-jdk.sh");
+        Files.writeString(own, "sh '" + run + "' && echo by-the-script\nexit 0\n");
+        Files.writeString(called, "");
+        Shell.Result by = Shell.run(java.time.Duration.ofSeconds(20), "/bin/sh", own.toString());
+        check("  the same when it is the script that starts the panel", by.output().contains("started") && by.output().contains("by-the-script")
+                && calls(called).isEmpty() && Files.exists(named));
+        check("  and it is when it is gone", startOutput(run, called).contains("started") && calls(called).contains(add) && !Files.exists(named));
+    }
+
+    /** What the start lines print; the calls to pkg are counted from here. */
+    static String startOutput(Path run, Path called) throws Exception {
+        Files.writeString(called, "");
+        Shell.Result r = Shell.run(java.time.Duration.ofSeconds(20), "sh", run.toString());
+        return r.success() ? r.output() : "FAILED " + r.output();
+    }
+
+    static List<String> calls(Path called) throws Exception { return Files.readAllLines(called); }
 
     static Path write(String text) throws Exception {
         Path f = Files.createTempFile("rc-script", "");

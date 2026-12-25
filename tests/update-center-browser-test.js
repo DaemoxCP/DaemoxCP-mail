@@ -23,6 +23,9 @@
 //  10. A restart scheduled (finding 200): the strip says the time and that the panel only reads; a button of the page
 //      does nothing and says why (once); a change the server refuses (409) makes the strip read again; cancelling
 //      unlocks the page. With a job running, the restart window says which and has no restart button.
+//  13b. How the last update of the panel's Java went, at the top of the page (24/12/2026): done, not done, gone back by
+//      itself to the one from before, to look at, cut in the middle; the reason in words, the log below when it did not
+//      go as asked; in Diagnostics too.
 //  14. The move to Dovecot 2.4 (finding 213): a row only when the separate package is offered, Prepare shows the
 //      checks, the exact plan and the tests; one confirmation; the job gets the word and the signature; the outcome
 //      stays.
@@ -149,10 +152,13 @@ function replies(o, st) {
         updates_search: { success: true, jobId: 'srch-1' },
         // The job in progress (finding 206): with o.turn a search holds the turn for the first two reads, then ends.
         // The update of the panel's Java, outside the panel (finding 210): the turn says it, with the script's log.
-        package_turn: o.javaTurn ? { success: true, running: true, java: true, who: "the update of the panel's Java",
+        package_turn: o.javaChecking ? { success: true, running: true, java: true, who: "the update of the panel's Java",
+                log: '[6/7] Protecting the packages again and starting the panel again...\n[7/7] Waiting for the panel to answer...' }
+            : o.javaTurn ? { success: true, running: true, java: true, who: "the update of the panel's Java",
                 log: '[1/7] Packing the current JVM as a way back...\n[2/7] Downloading the new packages, with the panel still answering...' }
+            : o.javaEnds && st.turnCalls <= 1 ? { success: true, running: true, java: true, who: "the update of the panel's Java", log: '[1/7] Packing' }
             : o.turn && st.turnCalls <= 2 ? { success: true, running: true, who: 'check for updates, just started', jobId: 'srch-9' }
-            : { success: true, running: false },
+            : { success: true, running: false, javaOutcome: o.javaOutcome },
         os_patch_install: { success: true, jobId: 'osp-1' },
         job_status: { success: true, job: { status: 'completed', consoleLog: 'done', elapsedSeconds: 3,
             result: st.dc24Done ? 'Dovecot 2.4.5_2 installed: the mail passes the same tests as before.'
@@ -680,6 +686,58 @@ const allErrors = [], allDialogs = [];
     check('  and the page waits for the panel to come back, to reload itself (it asks /api/panel_info)', (jv.st.panelInfo || 0) > 0);
     if (shots) await jv.page.locator('#update-center').screenshot({ path: path.join(shots, 'update-center-java-running.png') });
     await jv.page.close();
+    // Who signs in as soon as the panel is back finds the update at its last check: "sign in again" is not for them.
+    const jc = await open(ctx, 'updates', 'en', { javaChecking: true });
+    allErrors.push(jc.errors); allDialogs.push(jc.dialogs);
+    await centerReady(jc.page);
+    await jc.page.waitForFunction(() => /The panel is back/.test(document.querySelector('#uc-all .uc-head').innerText), null, { timeout: 10000 }).catch(() => {});
+    const checking = await jc.page.innerText('#uc-all .uc-head');
+    check('  at its last check, the panel back: said so, no "sign in again", nothing to press', /The panel is back: the last checks/.test(checking)
+        && /the last checks of the update of the panel's Java/.test(await jc.page.innerText('#ucRunning'))
+        && !/sign in again/.test(checking) && await jc.page.$('#uc-all .uc-head button[data-on-click="ucEverything()"]') === null);
+    await jc.page.close();
+
+    console.log("\n== 13b. How the last update of the panel's Java went ==");
+    const outcome = (state, reason, log) => ({ state, reason, from: '25.0.4', to: '25.0.5', updatedUtc: '2026-12-24T20:01:00Z', ...(log ? { log } : {}) });
+    const LOG = '[6/7] Starting the panel again...\n<b>nothing answers</b> on port 2096';
+    const told = { from: '25.0.4', to: '25.0.5' };
+    for (const [state, reason, why, look] of [['done', '', '', 'success'], ['unchanged', 'download', 'download', 'warning'], ['back', 'panel', 'panel', 'warning'],
+        ['back', 'broken', 'broken', 'warning'], ['failed', 'no_java', 'noJava', 'danger'], ['interrupted', '', '', 'warning'], ['done', 'interrupted', 'interrupted', 'success']]) {
+        for (const [lang, words] of [['en', EN], ['it', IT]]) {
+            const well = state === 'done' && !reason;
+            const jo = await open(ctx, 'updates', lang, { javaOutcome: outcome(state, reason, well ? '' : LOG) });
+            allErrors.push(jo.errors); allDialogs.push(jo.dialogs);
+            await jo.page.waitForSelector('#ucJava:not([hidden])', { timeout: 10000 }).catch(() => {});
+            const box = await jo.page.$eval('#ucJava', b => ({ title: (b.querySelector('.fw-semibold') || {}).textContent, why: (b.querySelector('.small.mt-1') || {}).textContent || '',
+                alert: b.firstElementChild ? b.firstElementChild.className : '', log: (b.querySelector('pre') || {}).textContent || '', closed: !b.querySelector('details[open]'),
+                icons: b.querySelectorAll('i[aria-hidden="true"]').length, first: b.compareDocumentPosition(document.getElementById('update-center')) & 4 }));
+            const key = 'uc.java' + state[0].toUpperCase() + state.slice(1);
+            check(lang + ' ' + state + (reason ? ' (' + reason + ')' : '') + ': "' + box.title + '" ' + box.why, box.title === fill(words[key], told)
+                && box.why === (why ? words['uc.javaWhy.' + why] : '') && box.alert.includes('alert-' + look) && box.icons === 1 && box.first > 0);
+            check('  ' + (well ? 'no log' : 'its log below, closed, as text'), well ? box.log === '' : box.log === LOG && box.closed);
+            if (shots && state === 'back' && reason === 'panel') await jo.page.locator('#ucJava').screenshot({ path: path.join(shots, 'update-center-java-back-' + lang + '.png') });
+            await jo.page.close();
+        }
+    }
+    const jn = await open(ctx, 'updates', 'en', {});
+    await centerReady(jn.page);
+    check('nothing to tell: no box', await jn.page.$eval('#ucJava', b => b.hidden && b.childElementCount === 0));
+    await jn.page.close();
+    // The script ends without stopping the panel (nothing downloaded): the page says so, and no longer waits for a return.
+    const je = await open(ctx, 'updates', 'en', { javaEnds: true, javaOutcome: outcome('unchanged', 'download', LOG) });
+    allErrors.push(je.errors); allDialogs.push(je.dialogs);
+    await je.page.waitForSelector('#ucJava:not([hidden])', { timeout: 15000 }).catch(() => {});
+    const asked = je.st.panelInfo || 0;
+    await je.page.waitForTimeout(7000);
+    check('it ended without stopping the panel: the page tells it by itself, and stops waiting for the panel', /still 25\.0\.4/.test(await je.page.innerText('#ucJava'))
+        && await je.page.evaluate(() => uc.awaitingPanel === false) && (je.st.panelInfo || 0) <= asked + 1);
+    await je.page.close();
+    const jd = await open(ctx, 'diagnostics', 'en', {});
+    const verdicts = await jd.page.evaluate(() => [{ finished: true, outcome: 'BACK' }, { finished: true, outcome: 'CANCELLED' }, { finished: true, outcome: 'TO CHECK' },
+        { finished: true, succeeded: true, outcome: 'SUCCEEDED' }].map(r => DIAG_CHECKS.find(c => c.key === 'java').verdict({ success: true, present: true, ...r }).slice(0, 2)));
+    check('Diagnostics: gone back and not done each with its words, to look at; done, fine', JSON.stringify(verdicts) === JSON.stringify([['warn', EN['diag.v.javaBack']],
+        ['warn', EN['diag.v.javaCancelled']], ['warn', EN['diag.v.javaCheck']], ['ok', EN['diag.v.javaOk']]]));
+    await jd.page.close();
 
     console.log('\n== 14. The move to Dovecot 2.4, guided (finding 213) ==');
     // 2.4 is a separate package in the latest branch: nothing moves to it by itself. The row says so and prepares the move.

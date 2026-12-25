@@ -58,11 +58,27 @@ public class InterruptionWatchTest {
             System.out.println("== No list ==");
             check("nothing to do", LockRecovery.watchOnce().isEmpty());
 
-            System.out.println("\n== The list left on purpose by the JVM update ==");
+            System.out.println("\n== The list of the JVM update, whose script works outside the panel ==");
             clearList();
             writeList(deadPid(), true, "java-update");
-            check("it does not touch it (the restart it makes closes it)", LockRecovery.watchOnce().isEmpty() && PackageQueue.statePresent());
-            check("and it writes no notice", !Files.exists(PackageRecovery.notice));
+            // Names no package has: once the script has ended the list is closed for real, and pkg is the machine's.
+            Files.writeString(PackageQueue.list, "daemoxcp-test-none-a\ndaemoxcp-test-none-b\n");
+            PackageQueue.javaScript = () -> JavaUpdate.Script.WORKING;
+            check("the script is at work: neither the watcher nor the panel's start touches it", LockRecovery.watchOnce().isEmpty()
+                    && LockRecovery.restoreLocksAfterCrash().isEmpty() && PackageQueue.statePresent());
+            check("  and no other job starts meanwhile: the panel may be stopped again to go back", PackageQueue.take("other-1", "another job") != null);
+            check("  no notice is written", !Files.exists(PackageRecovery.notice));
+            PackageQueue.javaScript = () -> JavaUpdate.Script.ENDED;
+            check("the script has ended and left it (a package it could not protect): the watcher closes it",
+                    LockRecovery.watchOnce().contains("Interrupted package job detected") && !PackageQueue.statePresent());
+            check("  nothing was interrupted: no notice", !Files.exists(PackageRecovery.notice));
+            writeList(deadPid(), true, "java-update");
+            Files.writeString(PackageQueue.list, "daemoxcp-test-none-a\n");
+            PackageQueue.javaScript = () -> JavaUpdate.Script.CUT;
+            check("the script was cut (the power): the watcher closes it, and says it was interrupted", !LockRecovery.watchOnce().isEmpty()
+                    && !PackageQueue.statePresent() && Files.exists(PackageRecovery.notice));
+            Files.deleteIfExists(PackageRecovery.notice);
+            Files.deleteIfExists(PackageQueue.running());
 
             System.out.println("\n== Whoever wrote the list is still working (another process) ==");
             Process alive = new ProcessBuilder("sleep", "60").start();

@@ -297,7 +297,7 @@ public final class UpdateManager {
             // warning about a job "that has not finished", nothing about what was happening
             // (finding 210). Now the turn says so, with its log.
             JSONObject java = JavaUpdate.javaUpdateInProgress();
-            if (java == null) return r.put("running", false);
+            if (java == null) return r.put("running", false).put("javaOutcome", JavaUpdate.last());
             String text = java.optString("text");
             return r.put("running", true).put("java", true).put("who", I18n.tr("server.um.javaRunningWho"))
                     .put("log", text.length() > 6000 ? text.substring(text.length() - 6000) : text);

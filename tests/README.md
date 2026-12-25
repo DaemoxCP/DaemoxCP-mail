@@ -463,7 +463,11 @@ authentication, LMTP and IMAP answering. Falsified with a decision that always w
 
 `RcScriptRepairTest`: the start script the panel wrote, with the
 old file names and the old Italian messages, repaired at boot (whole lines only, sh -n, same owner and mode, atomic
-rename; a script without the panel's signature left alone); the script the panel writes today has today's messages.
+rename; a script without the panel's signature left alone); the script the panel writes today has today's messages. The
+lines that put back the Java from before at the server's start: written in the scripts of before, version 1.0.7's
+replaced, those changed by hand left; and run, with a pkg that refuses a protected package as the real one does: java that
+does not start, the copy named while the panel had not answered yet on the new one, a copy refused (tried again at the
+next start), the update's script at work (nothing is done).
 
 After an installation from scratch (`InstallFromScratch`), `mail-login-probe.sh` does a real login:
 it creates a test mailbox in `login-probe.test`, tries `doveadm auth test`, an IMAP LOGIN on 993 and
@@ -989,17 +993,28 @@ not know", the old name is still recognised, a name with `../` does not end up i
 running behind does not give negative ages. Then the real line of the report, from `ReportMail`.
 
 **JavaUpdateScriptTest** — the detached script that upgrades the JVM the panel runs on (finding
-195). The script is generated as the panel does and RUN, with fake pkg, sockstat, curl, ps and java
-in front of the PATH, a sleeping process as the panel and another as the web part's supervisor;
-the panel log, the backup folder and the pidfiles are in a temporary folder. As text, in English and
-Italian: `sh -n`, no placeholder left, every variable a report line prints is set by the script
-(`{VIA}` and `{backupPath}` were not), dates in UTC, download before the stop. Run: everything
-works (way back, unlock and lock of every package of the plan, web part stopped, panel started
-again, the port checked); the download fails and the job is cancelled with the protections back and
-the panel restarted to close it; no way back; the port held by root instead of daemoxcp_mail (TO
-CHECK); the new java does not start and the way back goes in. Plus the service detection (rc script
-and pidfile). FreeBSD only (`stat -f`): on the VM. The same flow from the browser, on the real VM
-panel, is in finding 195.
+195) and the way back it takes by itself (24/12/2026). The script is generated as the panel does and RUN, with fake pkg,
+sockstat, curl, ps, pgrep and java in front of the PATH, and sleeping processes as the panel, its web part and the web
+part's supervisor; the panel log, the backup folder, the list of unlocked packages and the pidfiles are in a temporary
+folder. As text, in English and Italian: `sh -n`, no placeholder left, every variable a report line prints is set by the
+script (`{VIA}` and `{backupPath}` were not), dates in UTC. Run:
+
+- everything works: way back, unlock and lock of every package of the plan, web part stopped, panel started once, the port
+  checked, the copy named for the server's next start from before the stop until the panel has answered, the list of
+  unlocked packages kept until the end;
+- the download or the copy fails: cancelled, the panel never stopped;
+- the one from before comes back by itself, protected again and with the panel answering on it: pkg fails halfway (what it
+  had unpacked goes), it installs a version nobody approved, the new java does not start, the panel does not answer on it,
+  its page answers and the root part never starts (the panel says itself when its start is over, `StartedMark`: measured on
+  the VM, the page comes eight seconds before), the panel comes back without the separation;
+- somebody else puts the Java from before back meanwhile: never called done;
+- the way back does not solve it: to check, with the copy still named when it could not be put back;
+- the script's steps killed while it downloads, while pkg installs, while the panel starts on the new Java;
+- a package that cannot be protected again: its list stays for the panel.
+
+Root's other Java programs and a root process named by the pidfile are never stopped. Then how the last one went, for the
+Updates page (state, reason, how long it is told), and the report of a script cut whole, closed by the panel. Plus the
+service detection (rc script and pidfile). FreeBSD only (`stat -f`): on the VM.
 
 **RestartLockTest** — the rules behind "no change while a restart is scheduled" (`RestartLock`, finding 200): which
 requests change something (`Access.changes`: a GET never; a POST unless its action only reads or its permission only
@@ -1698,8 +1713,9 @@ finding 166). Planted script, the rest real (detached JVM, turn, pkg, bectl): on
 list of unlocked packages.
 
 **InterruptionWatchTest** — the running service's watcher (`UpdateManager.watchOnce`, finding 166):
-when it does NOT touch the list of unlocked packages (the list of the JVM's update, whoever wrote it
-still alive, a job of this process, the turn held by another process) and the text of the notice of
+when it does NOT touch the list of unlocked packages (the list of the JVM's update while its script works, whoever
+wrote it still alive, a job of this process, the turn held by another process), the JVM's list closed once its script has
+ended (no notice) or was cut (with the notice), and the text of the notice of
 an interrupted reinstallation. Without pkg: the case that really locks again is `ReinstallJobTest`
 J4.
 
@@ -2001,6 +2017,10 @@ taken away, an aria-describedby naming an id that is not there): each red.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageAccessibilityTest
 
+**OutlineButtonsTest** — every outlined button the pages use has its colours for the dark theme in ReadableColors (one was dark
+on dark, on a notice seen only after a power cut, where the browser's contrast test had never passed). Only reads the
+sources, anywhere.
+
 **PageHeadingsTest** — the outline of every page as the panel builds it (each PanelContent.get...Html(), its parts put
 in): what a screen reader lists and walks with its heading keys. One h1, the page's title, first; no level skipped on
 the way down; in a dialog the title is an h2 (class modal-title) and the other headings h3 or below, without skipping.
@@ -2201,7 +2221,9 @@ component by component, with the card's own rules. A restart scheduled (finding 
 "only reads", a button of the page that does nothing and says why (once), a refused change (409) that makes the strip
 read again, cancelling that unlocks the page; with a job running, the restart window says which and has no button.
 A job in progress started elsewhere (finding 206): the card says what and since when with its log, the buttons of the steps
-wait saying why, and when it ends the card reads itself again.
+wait saying why, and when it ends the card reads itself again. How the last update of the panel's Java went, at the top of
+the page, in both languages: done, not done, gone back by itself, to look at, cut in the middle, each with its reason and
+its log; in Diagnostics too.
 
 **panel-dialogs-browser-test.js** — on the real panel of the test VM (finding 198): every page of the menu loads with
 no page error and no browser dialog; on Domains and Mailboxes "Delete" opens the panel's window with the red button,
@@ -2433,7 +2455,8 @@ it. No line of the panel's code decides from the word any more (the check finds 
 service(8), read only: postfix, dovecot, nginx and fail2ban running when their process is there. As root on the VM.
 
 **SeparatedPanelTest** — the two parts together, in one JVM with the test MySQL: a WEB_PART server on
-a port, a ROOT_PART server without one, the socket between them. A signed-in API reaches the root
+a port, a ROOT_PART server without one, the socket between them. The sessions of the previous start are
+closed once, before the web part starts: who signs in while the root part is still starting stays in. A signed-in API reaches the root
 part with who asked and never the cookie, the token or the CSRF token; what the web part refuses (no
 session, no CSRF token, no permission) never reaches the root; the account API stays in the web part.
 Then requests forged on the socket, as a broken-into web part would send them: a viewer's session

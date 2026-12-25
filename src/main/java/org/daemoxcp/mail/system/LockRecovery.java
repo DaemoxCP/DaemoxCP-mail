@@ -79,9 +79,8 @@ public final class LockRecovery {
     }
 
     /**
-     * One round of the watchdog. The startup restore only if the list is there, it is not the one left
-     * on purpose by the JVM update (the restart that the update itself performs closes it), and whoever
-     * wrote it is gone. The turn is then checked by the restore: if someone else holds it, it does not
+     * One round of the watchdog. The startup restore only if the list is there and whoever wrote it is gone: for
+     * the JVM update that is its script, which works outside the panel and takes the list away at its end. The turn is then checked by the restore: if someone else holds it, it does not
      * touch anything. "" if there was nothing to do. With a restart of the server scheduled only the locks are put back:
      * the rest would be cut halfway once more, and goes on after it, once rc has started the services (ServerStart).
      */
@@ -106,7 +105,7 @@ public final class LockRecovery {
 
     private static String relockOnce() {
         if (!PackageQueue.statePresent()) return "";
-        if (PackageQueue.jobRecord().optBoolean("expectsRestart") || PackageQueue.listAtWork()) return "";
+        if (PackageQueue.listAtWork()) return "";
         return restoreLocksAfterCrash(I18n.tr("server.recovery.turnWatch"));
     }
 
@@ -226,6 +225,9 @@ public final class LockRecovery {
         // by PackageRecovery.statePackages and by the tests, which move it into a folder of their own.
         Path f = PackageQueue.list;
         if (!Files.exists(f)) return "";
+        // The JVM update's script starts the panel and asks it for an answer: until it ends the list is its own, because it
+        // may stop this panel again and put back the Java from before. It protects the packages itself.
+        if (PackageQueue.jobRecord().optBoolean("expectsRestart") && PackageQueue.listAtWork()) return "";
         String refusal = PackageQueue.takeForLocks("startup-restore", turnDescription);
         if (refusal != null) {
             // In English, as above: the caller prints it in the log.
@@ -244,9 +246,8 @@ public final class LockRecovery {
             List<String> unlockedNow = new ArrayList<>();
             for (String n : names) if (!lockedNow.contains(n) && UpdateManager.ok("pkg info -e \"$1\"", 15, n)) unlockedNow.add(n);
             String pkgNow = PackageRecovery.pkgRunning();
-            // The JVM update leaves the list on purpose and has itself restarted by its script:
-            // if the script has already locked everything again and pkg is no longer working, it
-            // is not an interruption.
+            // The JVM update's script has ended and a package or more stayed on its list: if they are locked again
+            // meanwhile and pkg is no longer working, it is not an interruption.
             boolean expected = job.optBoolean("expectsRestart") && unlockedNow.isEmpty() && pkgNow.isEmpty()
                     && PackageQueue.javaScript.get() != JavaUpdate.Script.CUT;
             if (!expected) PackageRecovery.recordInterruption(job, names, unlockedNow, pkgNow);

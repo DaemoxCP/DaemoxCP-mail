@@ -149,8 +149,14 @@ async function shown(page) {
         await page.context().clock.runFor(2000); await pause(300);
         await minutes(page, 28);
         check('28 minutes without anything: the warning', await shown(page));
+        const times = [];
+        const t0 = Date.now(), note = what => times.push(what + ' ' + (Date.now() - t0) + ' ms');
+        page.on('request', r => { if (r.url().includes('/api/logout') || r.isNavigationRequest()) note('asked ' + new URL(r.url()).pathname); });
+        page.on('response', r => { if (r.url().includes('/api/logout')) note('answered ' + r.status()); });
+        page.on('requestfailed', r => { if (r.url().includes('/api/logout') || r.isNavigationRequest()) note('failed ' + new URL(r.url()).pathname + ' ' + r.failure().errorText); });
         await minutes(page, 2);
-        await page.waitForURL(u => u.pathname === '/index', { timeout: 15000 }).catch(() => {});
+        await page.waitForURL(u => u.pathname === '/index', { timeout: 15000 }).catch(() => note('still at ' + new URL(page.url()).pathname));
+        console.log('    ' + times.join(', '));
         await page.waitForLoadState('networkidle').catch(() => {});
         const info = await page.evaluate(() => document.body.innerText);
         check('29 minutes: the page signed out by itself (' + (requests.filter(r => new URL(r.url).pathname === '/api/logout').length - logouts)
