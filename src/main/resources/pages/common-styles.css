@@ -18,11 +18,6 @@ body { display: flex; flex-direction: column; min-height: 100vh; transition: bac
 [data-theme="dark"] .dropdown-item { color: var(--text-primary); }
 [data-theme="dark"] .dropdown-item:hover { background-color: var(--table-hover); color: var(--text-primary); }
 [data-theme="dark"] .dropdown-divider { border-color: var(--border-color); }
-/*
- * The link inside a notice (alert-link) uses the color of its text: Bootstrap leaves it the dark one of the
- * light theme, 1.09:1 on a light-blue notice in the dark theme (measured). It stays bold and underlined.
- */
-[data-theme="dark"] .alert .alert-link { color: inherit; }
 [data-theme="dark"] .list-group-item { background-color: var(--bg-card); border-color: var(--border-color); color: var(--text-primary); }
 [data-theme="dark"] .nav-tabs .nav-link { color: var(--text-secondary); }
 [data-theme="dark"] .bg-light { background-color: var(--table-stripe) !important; }
@@ -201,4 +196,4 @@ body.panel-restart-locked #panelRebootBanner .btn { opacity: 1; cursor: pointer;
 .install-check-mark { flex: none; min-width: 7.5rem; }
 .door-address { max-width: 26rem; }
 .pre-wrap { white-space: pre-wrap; }
-{{part:page-shape-css}}{{part:readable-colors-css}}{{part:touch-and-motion-css}}{{part:footer-links-css}}{{part:state-icons-css}}
+{{part:page-shape-css}}{{part:readable-css}}{{part:touch-and-motion-css}}{{part:footer-links-css}}{{part:state-icons-css}}

@@ -10,7 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Every outlined button the pages use has its colours for the dark theme too (ReadableColors). Bootstrap's own are made
+ * Every outlined button the pages use has its colours for the dark theme too (readable.css). Bootstrap's own are made
  * for a white page: "btn-outline-dark" on the dark theme was #212529 on #2a3f3c, 1.37:1, on a notice seen only after a
  * power cut (25/12/2026), where the browser's contrast test had never passed. Only reads the sources: pure.
  */
@@ -20,12 +20,12 @@ public class OutlineButtonsTest {
 
     public static void main(String[] args) throws IOException {
         int failed = 0;
-        String colours = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/content/ReadableColors.java"));
+        String colours = Files.readString(Path.of("src/main/resources/pages/readable.css"));
         TreeMap<String, Set<String>> used = new TreeMap<>();
         for (String dir : new String[] {"src/main/resources", "src/main/java"}) {
             try (var files = Files.walk(Path.of(dir))) {
                 for (Path f : files.filter(Files::isRegularFile).filter(x -> x.toString().matches(".*\\.(js|html|java)")).toList()) {
-                    if (f.toString().contains("vendor") || f.endsWith("ReadableColors.java")) continue;
+                    if (f.toString().contains("vendor")) continue;
                     Matcher m = USED.matcher(Files.readString(f));
                     while (m.find()) used.computeIfAbsent(m.group(1), k -> new TreeSet<>()).add(f.getFileName().toString());
                 }

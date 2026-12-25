@@ -181,6 +181,9 @@ public class PanelContent {
     /** The shape of every page (title, what it does, its parts): the same file as DaemoxCP Web's assets/page-shape.css. */
     private static final String PAGE_SHAPE_CSS = resource("pages/page-shape.css");
 
+    /** The colours for text readable in both themes: the same file as DaemoxCP Web's assets/readable.css. */
+    private static final String READABLE_CSS = resource("pages/readable.css");
+
     /** The project's look: the same file as DaemoxCP Web's assets/look.css, after every other style of a page. */
     private static final String LOOK_CSS = resource("pages/look.css");
 
@@ -188,7 +191,7 @@ public class PanelContent {
      * Common CSS styles used across all pages
      */
     private static String getCommonStyles() {
-        return fill("pages/common-styles.css", "page-shape-css", PAGE_SHAPE_CSS, "readable-colors-css", ReadableColors.CSS, "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
+        return fill("pages/common-styles.css", "page-shape-css", PAGE_SHAPE_CSS, "readable-css", READABLE_CSS, "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
                 "footer-links-css", FOOTER_LINKS_CSS, "state-icons-css", STATE_ICONS_CSS);
     }
 
@@ -252,7 +255,7 @@ public class PanelContent {
         int year = java.time.Year.now().getValue();
         return fill("pages/index.html",
                 "page-assets-actions", PageAssets.ACTIONS,
-                "readable-colors-css", ReadableColors.CSS,
+                "readable-css", READABLE_CSS,
                 "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
                 "footer-links-css", FOOTER_LINKS_CSS,
                 "state-icons-css", STATE_ICONS_CSS,
@@ -270,7 +273,7 @@ public class PanelContent {
     public static String getSetupHtml() {
         return fill("pages/setup.html",
                 "page-assets-actions", PageAssets.ACTIONS,
-                "readable-colors-css", ReadableColors.CSS,
+                "readable-css", READABLE_CSS,
                 "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
                 "state-icons-css", STATE_ICONS_CSS,
                 "look-css", LOOK_CSS);

@@ -583,7 +583,7 @@ with what is behind it (its background composed up to the first opaque one; each
 of the sidebar and the account page, in the light and in the dark theme (the admin's choice left as it is), with the
 collapsed sections, the tabs, every dialog and the services' users table shown; everything that lights up under the
 pointer (buttons, links, list and menu items, the first rows of a table) is measured again there. On the panel before
-ReadableColors, 57 checks failed out of about 7,500 texts: in the dark theme the texts Bootstrap paints with its
+these colours (readable.css), 57 checks failed out of about 7,500 texts: in the dark theme the texts Bootstrap paints with its
 secondary colour (form-text, text-body-secondary) were near black on the dark cards (1.1:1), and Bootstrap's info and
 warning as text, its pink for code and the panel's red under white did not reach 4.5:1 in either theme. Under the
 pointer it then found the recommended value's green star on Security's preset buttons (1.1:1 on the filled button). It
@@ -2035,7 +2035,7 @@ taken away, an aria-describedby naming an id that is not there): each red.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageAccessibilityTest
 
-**OutlineButtonsTest** — every outlined button the pages use has its colours for the dark theme in ReadableColors (one was dark
+**OutlineButtonsTest** — every outlined button the pages use has its colours for the dark theme in readable.css (one was dark
 on dark, on a notice seen only after a power cut, where the browser's contrast test had never passed). Only reads the
 sources, anywhere.
 

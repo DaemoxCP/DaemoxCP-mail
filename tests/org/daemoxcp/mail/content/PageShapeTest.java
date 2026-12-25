@@ -21,7 +21,7 @@ import java.util.stream.Stream;
  * same place in the other. The same test is in both repositories, and so are the numbers SHARED below: a change to a
  * shared stylesheet made in one panel only turns this red until it is made in the other too.
  *
- *  1. page-shape.css and look.css are, byte for byte, the files the two panels share.
+ *  1. page-shape.css, look.css and readable.css are, byte for byte, the files the two panels share.
  *  2. Every page of the menu: its title is the menu's own name and icon, once, at the top (Layout.titles), and one
  *     sentence under it says what the page is for.
  *  3. One colour, one meaning, in every page and script: no card header, card edge or button of a colour of its own;
@@ -35,7 +35,8 @@ public class PageShapeTest {
     /** SHA-256 of the stylesheets the two panels share: the same numbers in both panels' tests. */
     static final Map<String, String> SHARED = Map.of(
             "page-shape.css", "e71ab3ebdd72b53ba68faaa86828f05d4458382306739e3085dd372970ee8bc1",
-            "look.css", "2f01cde08df1282d697a18c8698b5cd2a277ed30bdc9c067551aa27dd35f98be");
+            "look.css", "2f01cde08df1282d697a18c8698b5cd2a277ed30bdc9c067551aa27dd35f98be",
+            "readable.css", "cd3f3fde4bb153e486fda197c9022d2f671fb6335820bbe300d4421e90068d75");
 
     static int failed = 0;
 
