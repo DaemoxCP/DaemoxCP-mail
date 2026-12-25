@@ -132,7 +132,7 @@
             .then(r => r.json())
             .then(data => {
                 if (data.csrf_token) csrfToken = data.csrf_token;
-                panelSay('danger', data.success ? t('common.done') : t('common.error', { message: data.error || data.message || t('common.unknown') }));
+                panelSayAnswer(data);
                 checkStatus();
                 loadVersions(true);
             })

@@ -142,4 +142,6 @@ then brokenStructure=0; else brokenStructure=1; fi
 [ -n "$OWN_DIR" ] && rm -rf "$OWN_DIR"
 echo
 if [ "$ko" -eq 0 ]; then echo "ALL $tot PAGES AND SCRIPT FILES HAVE VALID JAVASCRIPT"; else echo "$ko PAGES OR SCRIPT FILES OF $tot WITH BROKEN JAVASCRIPT"; fi
-if [ "$ko" -ne 0 ] || [ "$brokenStructure" -ne 0 ]; then exit 1; fi
+# Every notice of the kind its words are (green for done, red for refused): read in the sources.
+notices=0; node "$(dirname "$0")/notice-kinds.js" || notices=1
+if [ "$ko" -ne 0 ] || [ "$brokenStructure" -ne 0 ] || [ "$notices" -ne 0 ]; then exit 1; fi

@@ -7,6 +7,9 @@
 //   1. The reload ("Go ahead?" answered): failed, one red notice with the message and the output; done, one green.
 //   2. The restart: the same.
 //   3. The start: the same.
+//   4. An address banned and freed, fail2ban stopped, the mail jails installed, the permanent bans read again: the same.
+//      Until 25/12/2026 the first three were a blue notice whatever happened, the other two a red one, "Done" included.
+//   5. The panel that does not answer: one red notice (four of them said nothing).
 //
 // The server's own messages, in the panel's language, are checked by fail2ban-browser-test.js on the live panel.
 //
@@ -48,6 +51,12 @@ async function serve(route) {
         return json(route, answers[body.action] || { success: false, error: 'not simulated: ' + body.action });
     }
     if (p === '/api/fail2ban_health') return json(route, { success: true, all_ok: true, checks: [] });
+    if (p === '/api/fail2ban' && req.method() === 'POST') {
+        const body = JSON.parse(req.postData() || '{}');
+        posted.push(body.action);
+        if (answers[body.action] === null) return route.abort();
+        return json(route, answers[body.action] || { success: false, error: 'not simulated: ' + body.action });
+    }
     if (p === '/api/fail2ban' && new URL(req.url()).searchParams.get('action') === 'status')
         return json(route, { success: true, installed: true, running: true, jails: [] });
     return json(route, { success: false, error: 'not simulated' });
@@ -69,11 +78,11 @@ async function serve(route) {
         .forEach(n => n.remove()));
     // Runs a page function with this answer for its action; "Go ahead?" answered yes. The notices it brings, after the
     // page has had the time to say everything (the reload of the health check included).
-    async function answer(action, reply, fn) {
+    async function answer(action, reply, fn, args) {
         await clear();
         answers[action] = reply;
         const before = posted.length;
-        await page.evaluate(f => { window[f](); }, fn);
+        await page.evaluate(([f, a]) => { window[f](...a); }, [fn, args || []]);
         for (let i = 0; i < 50 && posted.length === before; i++) {
             if (await page.locator('#panelAskModal.show').count()) {
                 await page.waitForFunction(() => getComputedStyle(document.getElementById('panelAskModal')).opacity === '1', null,
@@ -103,6 +112,24 @@ async function serve(route) {
                 message: 'Failed ' + i, output: 'ERROR output ' + i }, fn), 'danger', 'Failed ' + i, 'ERROR output ' + i);
             one('done: one green notice', await answer(action, { success: true, message: 'Done ' + i }, fn),
                 'success', 'Done ' + i);
+        }
+        const others = [['ban', 'banIp', 'An address banned'], ['unban', 'unbanIp', 'An address freed', ['198.51.100.7', 'sshd']],
+            ['stop', 'serviceAction', 'fail2ban stopped', ['stop']], ['install_mail_jails', 'installMailJails', 'The mail jails'],
+            ['permaban_reload', 'permabanReload', 'The permanent bans read again']];
+        for (const [action, fn, title, args] of others) {
+            console.log('\n== ' + (++i) + '. ' + title + ' ==');
+            await page.evaluate(() => {
+                document.getElementById('banIp').value = '198.51.100.7';
+                const jail = document.getElementById('banJail');
+                if (!jail.value) { jail.add(new Option('sshd', 'sshd')); jail.value = 'sshd'; }
+            });
+            one('refused: one red notice with the message and the reason', await answer(action, { success: false,
+                message: 'Refused ' + i, error: 'the reason ' + i }, fn, args), 'danger', 'Refused ' + i, 'the reason ' + i);
+            await page.evaluate(() => { document.getElementById('banIp').value = '198.51.100.7'; });
+            one('done: one green notice', await answer(action, { success: true, message: 'Done ' + i }, fn, args),
+                'success', 'Done ' + i);
+            await page.evaluate(() => { document.getElementById('banIp').value = '198.51.100.7'; });
+            one('no answer: one red notice', await answer(action, null, fn, args), 'danger', '');
         }
     } catch (e) {
         check('the test went to the end (' + e.message.split('\n')[0] + ')', false);
