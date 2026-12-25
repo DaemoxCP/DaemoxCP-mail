@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.Shell;
 
 import java.nio.file.Files;
@@ -136,7 +137,7 @@ public final class DovecotAuthWorker {
             return false;
         }
         Path file = Path.of(CONF_D, FILE_NAME);
-        Path saved = Files.exists(file) ? Files.createTempFile(Path.of(CONF_D).getParent(), ".auth-worker-", ".saved") : null;
+        Path saved = Files.exists(file) ? TemporaryFiles.file(Path.of(CONF_D).getParent(), ".auth-worker-", ".saved") : null;
         if (saved != null) Files.copy(file, saved, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         try {
             write(file, fileContent(user));

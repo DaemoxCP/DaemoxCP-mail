@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.Shell;
 
 import java.nio.file.Files;
@@ -145,7 +146,7 @@ public final class RspamdUser {
     /** What rspamc says about that message, analysed by the normal worker; null if it cannot be asked. */
     static String symbols(String message) {
         try {
-            Path f = Files.createTempFile(Path.of("/var/tmp"), "rspamd-probe-", ".eml");
+            Path f = TemporaryFiles.file(Path.of("/var/tmp"), "rspamd-probe-", ".eml");
             try {
                 Files.writeString(f, message);
                 return Shell.runShellWith(Duration.ofSeconds(60), RSPAMC + " -h 127.0.0.1:11333 symbols < \"$1\"", f.toString()).outputTrim();

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.util.logging.Level;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -298,7 +299,7 @@ public final class Mysql84Move {
             // The new copy next to my.cnf, under a name nobody can guess, then moved over it in one step. Until
             // 16/12/2026 it was written by root at the fixed /tmp/my.cnf.daemoxcp-mail-84: anyone on the server could
             // make that name first, as a link to another file, and root would have written over that file.
-            java.nio.file.Path tmp = Files.createTempFile(f.getParent(), ".my.cnf.", ".tmp");
+            java.nio.file.Path tmp = TemporaryFiles.file(f.getParent(), ".my.cnf.", ".tmp");
             try {
                 Files.write(tmp, fresh);
                 Files.setPosixFilePermissions(tmp, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));

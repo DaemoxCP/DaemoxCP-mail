@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.database.MailDatabase;
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.Shell;
 import org.mindrot.jbcrypt.BCrypt;
 
@@ -367,7 +368,7 @@ public final class DovecotMasterUser {
      */
     private static void write(Path file, byte[] content, UserPrincipal owner, GroupPrincipal group,
                               Set<PosixFilePermission> mode) throws IOException {
-        Path tmp = Files.createTempFile(file.getParent(), "." + file.getFileName() + ".", ".tmp",
+        Path tmp = TemporaryFiles.file(file.getParent(), "." + file.getFileName() + ".", ".tmp",
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         try {
             Files.write(tmp, content);

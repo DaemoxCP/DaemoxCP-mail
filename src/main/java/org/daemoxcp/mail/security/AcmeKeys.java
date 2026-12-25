@@ -60,7 +60,7 @@ public final class AcmeKeys {
         for (String n : names) if (!AcmeSh.name(n)) return "not a host name: " + AcmeOrder.shown(String.valueOf(n));
         String host = names.get(0);
         folders();
-        Path work = Files.createTempDirectory(keys, "new.");
+        Path work = TemporaryFiles.folder(keys, "new.");
         try {
             Path k = work.resolve("key.pem"), r = work.resolve("request.pem");
             StringBuilder san = new StringBuilder("subjectAltName=");
@@ -74,7 +74,7 @@ public final class AcmeKeys {
             Files.move(k, key(host), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             String req = read(r, MAX_FILE);
             if (req == null || !req.contains("-----BEGIN CERTIFICATE REQUEST-----")) return "openssl did not make the request";
-            Path tmp = Files.createTempFile(requests, "." + lower(host) + ".", ".new");
+            Path tmp = TemporaryFiles.file(requests, "." + lower(host) + ".", ".new");
             try {
                 Files.writeString(tmp, req, StandardCharsets.US_ASCII);
                 Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r-----"));

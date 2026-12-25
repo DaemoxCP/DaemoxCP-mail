@@ -53,7 +53,7 @@ public final class ServiceFolderFile {
         if (!MODE.matcher(mode).matches()) throw new IOException("not a mode: " + mode);
         if (flags != null && !FLAGS.matcher(flags).matches()) throw new IOException("not file flags: " + flags);
         ready(staging);
-        Path tmp = Files.createTempFile(staging, "service-file-", ".tmp",
+        Path tmp = TemporaryFiles.file(staging, "service-file-", ".tmp",
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         try {
             Files.write(tmp, content);

@@ -3,6 +3,7 @@ package org.daemoxcp.mail.system;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.json.JSONObject;
 
 /**
@@ -130,7 +131,7 @@ public final class ConfigJobs {
             job.write(activeBefore ? I18n.tr("server.um.x.dcBeforeUp") : I18n.tr("server.um.x.dcBeforeDown"));
 
             String fragment = org.daemoxcp.mail.scripts.DovecotConfig.fromPanelConfig().scriptFragment();
-            script = java.nio.file.Files.createTempFile("dovecot-config-", ".sh");
+            script = TemporaryFiles.file(TemporaryFiles.system(), "dovecot-config-", ".sh");
             java.nio.file.Files.writeString(script, "#!/bin/sh\nset -e\n" + fragment + "\n");
             java.nio.file.Files.setPosixFilePermissions(script,
                     java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));

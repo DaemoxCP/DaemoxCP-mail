@@ -1,5 +1,7 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.security.TemporaryFiles;
+
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -284,7 +286,7 @@ public final class SieveCompiler {
      * minimal configuration owned by root 0644 and sievec's out folder, 0700, where it saves the compiled file.
      */
     static Path workDir() throws IOException {
-        Path work = Files.createTempDirectory(WORK_BASE, "sievec-");
+        Path work = TemporaryFiles.folder(WORK_BASE, "sievec-");
         boolean ready = false;
         try {
             Files.setPosixFilePermissions(work, PosixFilePermissions.fromString("rwx--x--x"));
