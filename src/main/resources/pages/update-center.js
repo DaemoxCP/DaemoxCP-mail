@@ -138,7 +138,7 @@
             // 0. "Update everything", at the top (finding 207): the list of what it will do, in order, and a single
             //    button. If a mail server package is not locked, it is locked first: the plan of the others would
             //    change it.
-            if (uc.turn && uc.turn.java) ucHead('all', 'todo', t('uc.everythingTitle'), t('uc.everythingJavaRunning'));
+            if (uc.turn && uc.turn.java) ucHead('all', 'todo', t('uc.everythingTitle'), ucJavaLastCheck() ? t('uc.everythingJavaChecking') : t('uc.everythingJavaRunning'));
             else if (!uc.os || !uc.pk) reading('all', t('uc.everythingTitle'));
             else {
                 const planned = ucPlanned();
@@ -318,6 +318,10 @@
             ucTurnTimer = panelLater(ucTurn, now ? 3000 : 15000);
         }
 
+        // The panel is back, and the update only waits to see it started whole ("[7/7]"): whoever signs in at once finds
+        // this page open while that lasts, a few seconds.
+        function ucJavaLastCheck() { return /^\[7\/7\]/m.test(uc.turn.log || ''); }
+
         // Why the update of the panel's Java did not go as asked, in words.
         function ucJavaWhy(reason) {
             return { copy: t('uc.javaWhy.copy'), download: t('uc.javaWhy.download'), install: t('uc.javaWhy.install'), broken: t('uc.javaWhy.broken'),
@@ -360,7 +364,7 @@
             if (!box) return;
             const turn = uc.turn;
             if (!turn || !turn.running) { box.hidden = true; return; }
-            document.getElementById('ucRunningText').textContent = turn.java ? t('uc.runningJava') : t('uc.running', { who: turn.who || '' });
+            document.getElementById('ucRunningText').textContent = turn.java ? (ucJavaLastCheck() ? t('uc.runningJavaChecking') : t('uc.runningJava')) : t('uc.running', { who: turn.who || '' });
             box.hidden = false;
             const logBox = document.getElementById('ucRunningLogBox');
             // The Java script is not a panel job: its log arrives with the turn.

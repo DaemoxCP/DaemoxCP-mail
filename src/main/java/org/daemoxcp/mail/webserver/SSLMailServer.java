@@ -590,10 +590,7 @@ public class SSLMailServer {
             // the root part (A), with this boot's key, which the web part asks it for: those of the previous
             // boot are already invalid, and here they are removed from the database too. Then the repairs and
             // the background jobs, as today.
-            if (Main.mysqlAvailable && !Main.setupRequired && Main.sessions != null) {
-                int closed = Main.sessions.beginRun();
-                if (closed > 0) LOGGER.info("Closed " + closed + " panel session(s) of the previous start: every administrator signs in again");
-            }
+            closePreviousSessions();
             bootSequence.initializeManagers();
             LOGGER.info(org.daemoxcp.mail.system.Product.NAME + " root part ready: no network port, the web part forwards the API on "
                     + org.daemoxcp.mail.system.PanelSeparation.socket());
@@ -605,10 +602,7 @@ public class SSLMailServer {
         // is already taken (the constructor): a second process that cannot serve touches nothing. Not the
         // web part: the key belongs to the root part, which has already removed them, and the web part does
         // not write sessions (A).
-        if (mode != Mode.WEB_PART && Main.mysqlAvailable && !Main.setupRequired && Main.sessions != null) {
-            int closed = Main.sessions.beginRun();
-            if (closed > 0) LOGGER.info("Closed " + closed + " panel session(s) of the previous start: every administrator signs in again");
-        }
+        if (mode != Mode.WEB_PART) closePreviousSessions();
         server.start();
         if (mode == Mode.WEB_PART) {
             // The web part's handlers that use it (the blacklist check): MySQL and network, no root.
@@ -619,6 +613,19 @@ public class SSLMailServer {
         }
         bootSequence.initializeManagers();
         LOGGER.info(org.daemoxcp.mail.system.Product.NAME + " server started on port " + port + " (virtual threads enabled)");
+    }
+
+    private boolean previousSessionsClosed;
+
+    /**
+     * The sessions of the previous start removed, once. The root part does it before it starts the web part: the sign-in
+     * page answers from then on, and until 25/12/2026 who signed in during the next seconds was signed out again with them.
+     */
+    public synchronized void closePreviousSessions() {
+        if (previousSessionsClosed || !Main.mysqlAvailable || Main.setupRequired || Main.sessions == null) return;
+        previousSessionsClosed = true;
+        int closed = Main.sessions.beginRun();
+        if (closed > 0) LOGGER.info("Closed " + closed + " panel session(s) of the previous start: every administrator signs in again");
     }
 
     public Mode mode() { return mode; }

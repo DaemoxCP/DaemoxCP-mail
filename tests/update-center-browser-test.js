@@ -152,7 +152,9 @@ function replies(o, st) {
         updates_search: { success: true, jobId: 'srch-1' },
         // The job in progress (finding 206): with o.turn a search holds the turn for the first two reads, then ends.
         // The update of the panel's Java, outside the panel (finding 210): the turn says it, with the script's log.
-        package_turn: o.javaTurn ? { success: true, running: true, java: true, who: "the update of the panel's Java",
+        package_turn: o.javaChecking ? { success: true, running: true, java: true, who: "the update of the panel's Java",
+                log: '[6/7] Protecting the packages again and starting the panel again...\n[7/7] Waiting for the panel to answer...' }
+            : o.javaTurn ? { success: true, running: true, java: true, who: "the update of the panel's Java",
                 log: '[1/7] Packing the current JVM as a way back...\n[2/7] Downloading the new packages, with the panel still answering...' }
             : o.javaEnds && st.turnCalls <= 1 ? { success: true, running: true, java: true, who: "the update of the panel's Java", log: '[1/7] Packing' }
             : o.turn && st.turnCalls <= 2 ? { success: true, running: true, who: 'check for updates, just started', jobId: 'srch-9' }
@@ -684,6 +686,16 @@ const allErrors = [], allDialogs = [];
     check('  and the page waits for the panel to come back, to reload itself (it asks /api/panel_info)', (jv.st.panelInfo || 0) > 0);
     if (shots) await jv.page.locator('#update-center').screenshot({ path: path.join(shots, 'update-center-java-running.png') });
     await jv.page.close();
+    // Who signs in as soon as the panel is back finds the update at its last check: "sign in again" is not for them.
+    const jc = await open(ctx, 'updates', 'en', { javaChecking: true });
+    allErrors.push(jc.errors); allDialogs.push(jc.dialogs);
+    await centerReady(jc.page);
+    await jc.page.waitForFunction(() => /The panel is back/.test(document.querySelector('#uc-all .uc-head').innerText), null, { timeout: 10000 }).catch(() => {});
+    const checking = await jc.page.innerText('#uc-all .uc-head');
+    check('  at its last check, the panel back: said so, no "sign in again", nothing to press', /The panel is back: the last checks/.test(checking)
+        && /the last checks of the update of the panel's Java/.test(await jc.page.innerText('#ucRunning'))
+        && !/sign in again/.test(checking) && await jc.page.$('#uc-all .uc-head button[data-on-click="ucEverything()"]') === null);
+    await jc.page.close();
 
     console.log("\n== 13b. How the last update of the panel's Java went ==");
     const outcome = (state, reason, log) => ({ state, reason, from: '25.0.4', to: '25.0.5', updatedUtc: '2026-12-24T20:01:00Z', ...(log ? { log } : {}) });

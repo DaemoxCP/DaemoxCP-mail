@@ -2455,7 +2455,8 @@ it. No line of the panel's code decides from the word any more (the check finds 
 service(8), read only: postfix, dovecot, nginx and fail2ban running when their process is there. As root on the VM.
 
 **SeparatedPanelTest** — the two parts together, in one JVM with the test MySQL: a WEB_PART server on
-a port, a ROOT_PART server without one, the socket between them. A signed-in API reaches the root
+a port, a ROOT_PART server without one, the socket between them. The sessions of the previous start are
+closed once, before the web part starts: who signs in while the root part is still starting stays in. A signed-in API reaches the root
 part with who asked and never the cookie, the token or the CSRF token; what the web part refuses (no
 session, no CSRF token, no permission) never reaches the root; the account API stays in the web part.
 Then requests forged on the socket, as a broken-into web part would send them: a viewer's session

@@ -171,6 +171,17 @@ async function topRow(page) {
             check('the page reloaded by itself when the panel came back, on the sign-in page', state === 'reloaded' && page.url().includes('/index'));
             await signIn(page);
             check('signed in again', !page.url().includes('/index'));
+            // The update ends when the panel is started whole, some seconds after its sign-in page answers
+            let turn = null;
+            for (let i = 0; i < 40; i++) {
+                turn = vm('f=$(ls -1t /var/db/daemoxcp-mail/jdk/*.log | head -1); grep -c "=== OUTCOME: " $f || true');
+                if (turn !== '0') break;
+                await sleep(3000);
+            }
+            check('the update of the Java reached its end, with the panel started whole', turn !== '0');
+            await sleep(16000);
+            await page.goto(BASE + '/updates');
+            check('still signed in after that: the start of the panel closed only the sessions of before', !page.url().includes('/index'));
             await page.goto(BASE + '/diagnostics');
             await page.click('button[data-on-click="jvState()"]');
             await page.waitForFunction(() => { const p = document.getElementById('jv-log'); return p && p.textContent && !/^Reading/.test(p.textContent); }, null, { timeout: 60000 });
