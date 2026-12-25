@@ -60,6 +60,7 @@ public class GuideDatesTest {
                     && m.group(2).equals(inWords(changed, italian)) && !changed.isBefore(written));
             check(file + ": the dates are there once", !m.find());
             String words = dates.matcher(text).replaceAll("");
+            if (!words.endsWith("\n")) words += "\n";     // as the program that keeps the dates reads a last line without its end
             String now = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(words.getBytes(StandardCharsets.UTF_8)));
             check(file + ": its words are those of its last date (if not: sh tools/guide-dates.sh)", now.equals(f[0]));
         }
