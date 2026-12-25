@@ -157,6 +157,7 @@ function replies(o, st) {
             : o.javaTurn ? { success: true, running: true, java: true, who: "the update of the panel's Java",
                 log: '[1/7] Packing the current JVM as a way back...\n[2/7] Downloading the new packages, with the panel still answering...' }
             : o.javaEnds && st.turnCalls <= 1 ? { success: true, running: true, java: true, who: "the update of the panel's Java", log: '[1/7] Packing' }
+            : st.turnHeld ? { success: true, running: true, who: 'the package lists' }
             : o.turn && st.turnCalls <= 2 ? { success: true, running: true, who: 'check for updates, just started', jobId: 'srch-9' }
             : { success: true, running: false, javaOutcome: o.javaOutcome },
         os_patch_install: { success: true, jobId: 'osp-1' },
@@ -243,7 +244,8 @@ let slowReads = null;
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-GB', timezoneId: 'Europe/Rome' });
 
     console.log('== 1. The restart banner ==');
-    let { page, calls, errors, dialogs } = await open(ctx, 'updates', 'en');
+    const first = await open(ctx, 'updates', 'en');
+    let { page, calls, errors, dialogs } = first;
     allErrors.push(errors); allDialogs.push(dialogs);
     const shown = await page.waitForSelector('#panelRebootBanner:not([hidden])', { timeout: 10000 }).then(() => true, () => false);
     check('the banner is shown on Updates', shown);
@@ -308,9 +310,15 @@ let slowReads = null;
     await page.waitForFunction(() => document.getElementById('panelAskModal').contains(document.activeElement), null, { timeout: 2000 }).catch(() => {});
     check('  the panel\'s window, labelled, with the focus inside', await page.$eval('#panelAskModal', m => m.getAttribute('aria-labelledby') === 'panelAskTitle'
         && m.contains(document.activeElement)));
+    // The panel was downloading the lists while the checks ran, and has just ended: the next question is seconds away
+    first.st.turnHeld = true;
+    await page.evaluate(() => ucTurn());
+    check('  the panel downloading the lists meanwhile: the button waits', await page.isDisabled('#uc-all .uc-head button[data-on-click="ucEverything()"]'));
+    first.st.turnHeld = false;
     await page.click('#panelAskModal .modal-footer [data-bs-dismiss="modal"]');
     await page.waitForSelector('#panelAskModal', { state: 'hidden' });
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(700);
+    check('  and after Cancel it can be pressed at once', await page.isEnabled('#uc-all .uc-head button[data-on-click="ucEverything()"]'));
     check('cancelled: nothing starts, and the button is still there (it disappeared before)', !calls.some(c => c.action === 'update_everything')
         && await page.$$eval('#uc-all .uc-head button[data-on-click="ucEverything()"]', b => b.length === 1) && await page.$eval('#uc-all-detail', d => d.hidden));
     await page.click('#uc-all .uc-head button[data-on-click="ucEverything()"]');

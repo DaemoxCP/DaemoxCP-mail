@@ -106,6 +106,8 @@ async function topRow(page) {
         await page.waitForSelector('#panelAskModal.show', { timeout: 900000 });
         await page.click('#panelAskModal .modal-footer [data-bs-dismiss="modal"]');
         await page.waitForSelector('#panelAskModal', { state: 'hidden' });
+        // Some seconds, if the panel is downloading the lists just then: the buttons wait for whoever holds the turn
+        await page.waitForFunction(() => { const b = document.querySelector('#uc-all .uc-head button[data-on-click="ucEverything()"]'); return b && !b.disabled; }, null, { timeout: 20000 }).catch(() => {});
         check('after Cancel: the same button, enabled, and nothing started', await page.$$eval('#uc-all .uc-head button[data-on-click="ucEverything()"]',
             b => b.length === 1 && !b[0].disabled) && vm('ls /var/db/daemoxcp-mail/jobs | grep -c update_everything') === jobsBefore);
 

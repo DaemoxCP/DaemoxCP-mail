@@ -579,6 +579,9 @@
                 // Cancelled: everything as it was, with the button in its place.
                 document.getElementById('uc-all-detail').hidden = true;
                 ucRender();
+                // Asked again now: the checks may have found the panel downloading the lists, and the button would wait
+                // for the next question, seconds later.
+                ucTurn();
                 return;
             }
             const a = await updApi('update_everything', { confirm: 'UPDATE',
