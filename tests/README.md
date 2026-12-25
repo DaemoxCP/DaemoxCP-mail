@@ -2374,8 +2374,9 @@ page you are on, "Section › Page" in the top bar, "Skip to content" at the fir
 change (the request with the CSRF token, the page coming back in English, the scripts' English
 dictionary, and back), each button named in its own language, the language choice on the sign-in and
 installation pages, the menu on the phone (it opens, takes the focus, closes with Esc and with the
-X), no sideways scrolling, the dark theme. With three languages, the menu PageGenerator writes
-(language-select.html) in place of the buttons: its label, each language in its own language, the
+X), no sideways scrolling, the dark theme. Whatever languages the panel has, these pages get the two buttons
+of Italian and English that PageGenerator writes (language-buttons.xx.html). With three languages, the menu it
+writes (language-select.html) in place of the buttons: its label, each language in its own language, the
 choice sent with the token, a refused language shown in an alert. The plural forms: for every
 language in I18n.PLURAL_RULES and 136 numbers, the form Java gives (plural-categories.json) is the
 one Chromium's Intl.PluralRules gives; tn() falls back to .other for a form the file does not have.

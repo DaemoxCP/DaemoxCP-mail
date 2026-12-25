@@ -115,8 +115,9 @@ public class MailboxCleanupTest {
                 && php.contains("in_array((int) $junk, self::DAYS, true) && in_array((int) $trash, self::DAYS, true)"));
         check("  settings only, a section of its own", php.contains("public $task = 'settings';") && php.contains("'preferences_sections_list'"));
         Map<String, String> loc = WebmailCleanupPlugin.localization();
-        check("its texts in English and Italian, the same labels", loc.keySet().equals(java.util.Set.of("en_US", "it_IT"))
-                && labels(loc.get("en_US")).equals(labels(loc.get("it_IT"))) && labels(loc.get("en_US")).size() == 9);
+        check("its texts in every language of the panel " + loc.keySet() + ", the same labels", loc.size() == org.daemoxcp.mail.i18n.I18n.LANGUAGES.size()
+                && loc.keySet().containsAll(java.util.Set.of("en_US", "it_IT")) && labels(loc.get("en_US")).size() == 9
+                && loc.values().stream().allMatch(l -> labels(l).equals(labels(loc.get("en_US")))));
         check("  the texts are the panel's language files (webmailCleanup.*): a new language of the panel reaches the webmail",
                 loc.get("en_US").contains("$labels['title'] = '" + org.daemoxcp.mail.i18n.I18n.t("en", "webmailCleanup.title") + "';")
                 && loc.get("it_IT").contains("$labels['afterdays'] = '" + org.daemoxcp.mail.i18n.I18n.t("it", "webmailCleanup.afterDays") + "';")

@@ -279,7 +279,7 @@ public class I18nTest {
         check("en-US,en;q=0.9,it;q=0.8 -> en", I18n.fromAcceptLanguage("en-US,en;q=0.9,it;q=0.8").equals("en"));
         check("de,it;q=0.5 -> it (the first of ours)", I18n.fromAcceptLanguage("de,it;q=0.5").equals("it"));
         check("en;q=0.4,it;q=0.6 -> it (the weight counts, not the order)", I18n.fromAcceptLanguage("en;q=0.4,it;q=0.6").equals("it"));
-        check("de-DE,de;q=0.9 -> en (none of ours)", I18n.fromAcceptLanguage("de-DE,de;q=0.9").equals("en"));
+        check("qq-QQ,qq;q=0.9 -> en (none of ours)", I18n.fromAcceptLanguage("qq-QQ,qq;q=0.9").equals("en"));
         check("it;q=0 -> en (q=0 means no)", I18n.fromAcceptLanguage("it;q=0").equals("en"));
         check("EN, upper case -> en; empty or missing -> en", I18n.fromAcceptLanguage("EN").equals("en")
                 && I18n.fromAcceptLanguage("").equals("en") && I18n.fromAcceptLanguage(null).equals("en"));
@@ -288,7 +288,7 @@ public class I18nTest {
                 && I18n.fromCookie(List.of("x__Host-lang=en")) == null && I18n.fromCookie(null) == null);
         check("the cookie: one year, Secure, HttpOnly, SameSite, Path=/", I18n.cookieHeader("en")
                 .equals("__Host-lang=en; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Strict"));
-        check("an unknown language becomes Italian", I18n.normalize("fr").equals("it") && I18n.normalize(null).equals("it"));
+        check("an unknown language becomes Italian", I18n.normalize("qq").equals("it") && I18n.normalize(null).equals("it"));
 
         System.out.println("\n== The texts ==");
         check("render: the text goes in as safe HTML (D'Amico -> D&#39;Amico)",
@@ -316,11 +316,10 @@ public class I18nTest {
                 && frame.contains("class=\"sidebar-link active\" aria-current=\"page\" href=\"/queue\""));
         check("in the top bar: Mail > Queue", frame.contains("<span class=\"topbar-section\">{{t:nav.section.mail}}</span>")
                 && frame.contains("<span class=\"topbar-page\">{{t:nav.queue}}</span>"));
-        check("the active language is pressed", frame.contains("data-set-lang=\"it\" lang=\"it\" aria-pressed=\"true\"")
-                && frame.contains("data-set-lang=\"en\" lang=\"en\" aria-pressed=\"false\""));
+        check("the active language is marked", frame.contains(Layout.languageSwitch("it", I18n.LANGUAGES)));
         check("the theme and logout buttons keep the ids the page script binds", frame.contains("id=\"themeToggle\"")
                 && frame.contains("id=\"themeIcon\"") && frame.contains("id=\"logoutButton\""));
-        check("the login page gets only the language buttons", Layout.expand("<b>{{LANGUAGE_SWITCH}}</b>", "en", Layout.Viewer.NOBODY).contains("data-set-lang=\"en\" lang=\"en\" aria-pressed=\"true\"")
+        check("the login page gets only the language switch", Layout.expand("<b>{{LANGUAGE_SWITCH}}</b>", "en", Layout.Viewer.NOBODY).contains(Layout.languageSwitch("en", I18n.LANGUAGES))
                 && !Layout.expand("<b>{{LANGUAGE_SWITCH}}</b>", "en", Layout.Viewer.NOBODY).contains("sidebar"));
         check("a page without placeholder stays as it is", Layout.expand("<p>nothing</p>", "it", SUPERADMIN).equals("<p>nothing</p>"));
 

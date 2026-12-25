@@ -126,19 +126,20 @@ public class LanguageRoutesTest {
                     && en.headers().firstValue("Content-Type").orElse("").startsWith("application/javascript")
                     && en.headers().firstValue("Cache-Control").orElse("").contains("immutable")
                     && en.body().startsWith("window.I18N_LANG=\"en\";") && en.body().contains("\"nav.queue\":\"Mail queue\""));
-            check("an unknown language: 404", ask("GET", "/i18n/fr.js", null).statusCode() == 404);
+            check("an unknown language: 404", ask("GET", "/i18n/qq.js", null).statusCode() == 404);
             check("a path outside the dictionary: 404", ask("GET", "/i18n/../index", null).statusCode() == 404);
 
             System.out.println("\n== The login page ==");
             HttpResponse<String> login = ask("GET", "/index", null, "Accept-Language", "en-US,en;q=0.9");
-            check("an English browser gets it in English (lang, Content-Language, EN pressed)", "en".equals(langOf(login))
+            check("an English browser gets it in English (lang, Content-Language, English chosen in the switch)", "en".equals(langOf(login))
                     && "en".equals(login.headers().firstValue("Content-Language").orElse(""))
-                    && login.body().contains("data-set-lang=\"en\" lang=\"en\" aria-pressed=\"true\""));
+                    && (login.body().contains("data-set-lang=\"en\" lang=\"en\" aria-pressed=\"true\"")
+                        || login.body().contains("<option value=\"en\" lang=\"en\" selected>")));
             check("no frame before logging in", !login.body().contains("id=\"sidebar\""));
             check("no placeholder left", !login.body().contains("{{"));
             check("the cookie wins over the browser", "it".equals(langOf(ask("GET", "/index", null,
                     "Accept-Language", "en", "Cookie", "__Host-lang=it"))));
-            check("a German browser gets English", "en".equals(langOf(ask("GET", "/index", null, "Accept-Language", "de-DE,de;q=0.9"))));
+            check("a browser with no language of the panel gets English", "en".equals(langOf(ask("GET", "/index", null, "Accept-Language", "qq-QQ,qq;q=0.9"))));
             Matcher token = Pattern.compile("id=\"csrf_token\" value=\"([^\"]+)\"").matcher(login.body());
             String loginToken = token.find() ? token.group(1) : "";
             check("the login page carries a CSRF token", loginToken.length() >= 16);
@@ -183,7 +184,7 @@ public class LanguageRoutesTest {
             check("a session that does not exist does not save anything", ask("POST", "/api/language",
                     "{\"language\":\"en\",\"csrf_token\":\"" + csrf + "\"}", "Cookie", "__Host-DaemoxCPMail=nope").statusCode() == 403
                     && "it".equals(db.getAdminLanguage(admin)));
-            check("the database refuses a language that is not ours", !db.setAdminLanguage(admin, "fr") && "it".equals(db.getAdminLanguage(admin)));
+            check("the database refuses a language that is not ours", !db.setAdminLanguage(admin, "qq") && "it".equals(db.getAdminLanguage(admin)));
         } finally {
             https.stop(0);
             try (var st = TestSql.mysql().prepareStatement("DELETE FROM panel_admin WHERE username = ?")) {

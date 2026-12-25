@@ -69,7 +69,9 @@ const ended = page => page.waitForFunction(() => {
     check('the pre-login cookie: Strict, HttpOnly, Secure, no expiry (' + (pre && pre.sameSite + ' ' + pre.expires) + ')',
         pre && pre.sameSite === 'Strict' && pre.httpOnly && pre.secure && pre.expires === -1);
     // The language that is not the page's: clicking the current one does nothing.
-    await Promise.all([page.waitForNavigation(), page.click('button[data-set-lang][aria-pressed="false"]')]);
+    const other = await page.getAttribute('html', 'lang') === 'it' ? 'en' : 'it';
+    await Promise.all([page.waitForNavigation(), await page.locator('[data-set-lang-select]').count()
+        ? page.selectOption('[data-set-lang-select]', other) : page.click(`button[data-set-lang="${other}"]`)]);
     jar = await anon.cookies();
     const lang = jar.find(c => c.name === '__Host-lang');
     check('the language one: Strict (' + (lang && lang.sameSite) + ')', lang && lang.sameSite === 'Strict' && lang.httpOnly && lang.secure);

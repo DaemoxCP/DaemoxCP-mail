@@ -22,7 +22,9 @@ const resources = path.join(__dirname, '..', 'src', 'main', 'resources');
 const IT = JSON.parse(fs.readFileSync(path.join(resources, 'lang', 'it.json'), 'utf8'));
 const EN = JSON.parse(fs.readFileSync(path.join(resources, 'lang', 'en.json'), 'utf8'));
 // The two-button switch of the frame, after its icon, replaced on /home3 by the menu for three languages
-const BUTTONS = /<div class="lang-switch"><i class="fas fa-language" aria-hidden="true"><\/i><div class="btn-group btn-group-sm" role="group" aria-label="[^"]*">(?:<button [^>]*data-set-lang="[a-z]{2}"[^>]*>[A-Z]{2}<\/button>)+<\/div><\/div>/g;
+// The switch as Layout writes it, two buttons or a menu: whatever the panel's languages are, the pages here get the two
+// buttons of Italian and English (language-buttons.xx.html), and /home3 the menu of three languages.
+const SWITCH = /<div class="lang-switch"><i class="fas fa-language" aria-hidden="true"><\/i>(?:<div class="btn-group btn-group-sm" role="group" aria-label="[^"]*">(?:<button [^>]*data-set-lang="[a-z]{2}"[^>]*>[A-Z]{2}<\/button>)+<\/div>|<label [^>]*>[^<]*<\/label><select [^>]*>(?:<option [^>]*>[^<]*<\/option>)+<\/select>)<\/div>/g;
 let menuSwaps = 0;
 const BASE = 'http://panel.test';
 let failed = 0;
@@ -43,10 +45,8 @@ async function serve(route) {
         const f = path.join(pages, PAGES[p] + (language === 'it' ? '' : '.' + language) + '.html');
         let html = fs.readFileSync(f, 'utf8').replace(/\{\{CSRF_TOKEN\}\}/g, 'csrf-test')
             .replace(/\{\{THEME\}\}/g, theme).replace(/\{\{COLOR_SCHEME\}\}/g, theme === 'auto' ? 'light dark' : theme);
-        if (p === '/home3') {
-            const menu = fs.readFileSync(path.join(pages, 'language-select.html'), 'utf8');
-            html = html.replace(BUTTONS, () => { menuSwaps++; return menu; });
-        }
+        const choice = fs.readFileSync(path.join(pages, p === '/home3' ? 'language-select.html' : 'language-buttons.' + language + '.html'), 'utf8');
+        html = html.replace(SWITCH, () => { if (p === '/home3') menuSwaps++; return choice; });
         return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html, headers: csp.headers(pages) });
     }
     if (p.startsWith('/assets/')) return csp.asset(route, pages, p);
