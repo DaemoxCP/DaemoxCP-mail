@@ -67,6 +67,7 @@ public class OsPatchStepsTest {
         put("install.code", "0");
         put("install.out", "Installing updates... done.\n");
         put("pgrep.code", "1");
+        put("pgrep.out", "4321 /bin/sh /usr/sbin/freebsd-update --not-running-from-cron fetch\n");
         put("check.code", "0");
         put("create.code", "0");
         put("pkg.out", "nginx\nphp84\n");
@@ -172,7 +173,7 @@ public class OsPatchStepsTest {
         script("freebsd-version", "case \"$1\" in -u) cat \"$D/userland\" ;; -k) cat \"$D/kernel\" ;; esac\n");
         script("uname", "cat \"$D/running\"\n");
         script("df", "cat \"$D/df.out\"\n");
-        script("pgrep", "exit $(cat \"$D/pgrep.code\")\n");
+        script("pgrep", "cat \"$D/pgrep.out\"\nexit $(cat \"$D/pgrep.code\")\n");
         script("pkg", "cat \"$D/pkg.out\"\n");
         OsPatchSteps.freebsdUpdate = d.resolve("freebsd-update").toString();
         OsPatchSteps.bectl = d.resolve("bectl").toString();
@@ -201,8 +202,21 @@ public class OsPatchStepsTest {
             check("  no boot environment made, nothing installed", count(calls, "bectl create") == 0 && !calls.contains(" install"));
         }
 
+        // The search, beside another freebsd-update: a download makes it wait for another time, the page's own look at what
+        // is ready ("updatesready", at every opening of the page) does not.
+        machine();
+        put("pgrep.code", "0");
+        String refused = OsPatchSteps.fetchOnly(new UpdateManager.Job("os-search-beside", "updates_search"));
+        check("the search beside another download: refused, and it says why", refused != null && refused.contains("Another freebsd-update is running")
+                && !get("calls").contains(" fetch"));
+        put("pgrep.out", "4322 /bin/sh /usr/sbin/freebsd-update updatesready\n");
+        check("  beside a page that only reads what is ready: done", OsPatchSteps.fetchOnly(new UpdateManager.Job("os-search-page", "updates_search")) == null
+                && get("calls").contains("--not-running-from-cron fetch"));
+
         machine();
         put("ready.left", "0");
+        put("pgrep.code", "0");
+        put("pgrep.out", "4322 /bin/sh /usr/sbin/freebsd-update updatesready\n");
         UpdateManager.Job upToDate = run("os-uptodate");
         String calls = get("calls");
         check("nothing to install: completed, \"already at the latest patch\"", "completed".equals(upToDate.status)

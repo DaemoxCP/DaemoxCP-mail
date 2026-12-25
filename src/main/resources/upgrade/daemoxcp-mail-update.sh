@@ -742,7 +742,8 @@ FREE_KB=$(( $(zfs get -Hp -o value available "$POOL") / 1024 ))
 [ "$FREE_KB" -ge "$MIN_FREE_KB" ] || fail "the pool $POOL has $FREE_KB KiB left, at least $MIN_FREE_KB are needed"
 pgrep -x pkg >/dev/null 2>&1 && fail "a pkg is running: wait for it to finish"
 pgrep -x pkg-static >/dev/null 2>&1 && fail "a pkg-static is running: wait for it to finish"
-pgrep -f -- '/usr/sbin/freebsd-update( |$)' >/dev/null 2>&1 && fail "freebsd-update is running: wait for it to finish"
+# Not its "updatesready", which only reads: a page of the panel left on the updates asks it.
+pgrep -lf -- '/usr/sbin/freebsd-update( |$)' 2>/dev/null | grep -qv ' updatesready' && fail "freebsd-update is running: wait for it to finish"
 # A version jump at work, or waiting for its restart: a boot environment made now would hold a system half way between
 # two versions.
 JUMP_STATE=/var/db/daemoxcp-mail/system/version-jump.json
