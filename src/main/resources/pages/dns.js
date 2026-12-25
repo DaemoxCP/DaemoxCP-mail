@@ -371,7 +371,7 @@
                             detailWrap.innerHTML = ok + '</div>';
                         }
                         // Light style: green border
-                        card.style.borderLeft = '4px solid #198754';
+                        card.style.borderLeft = '4px solid var(--kind-success)';
                         okCount++;
                     } else {
                         badgeWrap.innerHTML = '<span class="badge bg-warning text-dark"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>' + escHtml(t('dns.toDo')) + '</span>';
@@ -384,7 +384,7 @@
                             html += '</div>';
                             detailWrap.innerHTML = html;
                         }
-                        card.style.borderLeft = '4px solid #ffc107';
+                        card.style.borderLeft = '4px solid var(--kind-warning)';
                         koCount++;
                     }
                 });

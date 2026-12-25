@@ -10,51 +10,25 @@
 <link href="/vendor/bootstrap.min.css" rel="stylesheet">
 <link href="/fa/css/all.min.css" rel="stylesheet">
 <style>
-    /* Theme Variables */
-    :root {
-        --bg-body: #f8f9fa;
-        --bg-card: #ffffff;
-        --bg-input: #ffffff;
-        --text-primary: #212529;
-        --text-secondary: #6c757d;
-        --border-color: #dee2e6;
-        --shadow-color: rgba(0, 0, 0, 0.1);
-    }
-    [data-theme="dark"] {
-        --bg-body: #1a1d21;
-        --bg-card: #2d3238;
-        --bg-input: #3d4249;
-        --text-primary: #e9ecef;
-        --text-secondary: #adb5bd;
-        --border-color: #495057;
-        --shadow-color: rgba(0, 0, 0, 0.3);
-    }
-    body { display: flex; flex-direction: column; min-height: 100vh; background-color: var(--bg-body); color: var(--text-primary); transition: background-color 0.3s, color 0.3s; }
+    body { display: flex; flex-direction: column; min-height: 100vh; transition: background-color 0.3s, color 0.3s; }
     .content { flex: 1 0 auto; }
     .footer { flex-shrink: 0; }
-    .login-container { max-width: 450px; margin: 50px auto; padding: 30px; background-color: var(--bg-card); border-radius: 10px; box-shadow: 0 0 20px var(--shadow-color); }
+    .login-container { max-width: 450px; margin: 50px auto; padding: 30px; }
     .login-logo { text-align: center; margin-bottom: 30px; }
     .char-hint { font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px; }
     .char-hint code { background-color: var(--bg-input); padding: 1px 4px; border-radius: 3px; font-size: 0.7rem; }
-    .validation-error { color: #dc3545; font-size: 0.8rem; margin-top: 4px; display: none; }
-    .input-valid { border-color: #198754 !important; }
-    .input-invalid { border-color: #dc3545 !important; }
-    .btn-mail { background-color: var(--accent-bg); border-color: var(--accent-bg); }
-    .btn-mail:hover { background-color: #d63850; border-color: #d63850; }
+    .validation-error { color: var(--kind-danger); font-size: 0.8rem; margin-top: 4px; display: none; }
+    .input-valid { border-color: var(--kind-success) !important; }
+    .input-invalid { border-color: var(--kind-danger) !important; }
     /*
      * The passkey uses the panel's color, not a color of its own: it is an action like the
      * others, and a foreign accent made it look like a piece of another application.
      */
     .btn-passkey {
-        background-color: var(--accent-bg); border-color: var(--accent-bg); color: #fff;
-        font-weight: 600; letter-spacing: .2px;
-        padding: .7rem 1rem; border-radius: 10px;
+        padding: .7rem 1rem;
         display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
         transition: background-color .15s ease, border-color .15s ease, transform .06s ease;
     }
-    .btn-passkey:hover, .btn-passkey:focus { background-color: #d63850; border-color: #d63850; color: #fff; }
-    .btn-passkey:active { transform: translateY(1px); }
-    .btn-passkey:focus-visible { outline: 3px solid rgba(233, 69, 96, .45); outline-offset: 2px; }
     /*
      * The icon inside the button must not compete with the word: in the previous
      * version the key was as large as the text and drew the eye on its own.
@@ -67,8 +41,7 @@
     @media (max-width: 479.98px) { #consoleCode { letter-spacing: 2px; font-size: 1.25rem; } }
     .login-links { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; font-size: .9rem; }
     /* The steps' actions (the console, back, a new code) are buttons that look like links: in the words' size and colour. */
-    .login-link { --bs-btn-color: var(--accent-text); --bs-btn-hover-color: var(--accent-text); --bs-btn-active-color: var(--accent-text);
-                  font-size: inherit; vertical-align: baseline; }
+    .login-link { font-size: inherit; vertical-align: baseline; }
     .passkey-prompt { text-align: center; padding: 26px 20px 22px; }
     /*
      * The fingerprint was floating in the void. Inside a circle it becomes an object, and it
@@ -78,16 +51,9 @@
         width: 76px; height: 76px; margin: 0 auto 18px;
         display: flex; align-items: center; justify-content: center;
         border-radius: 50%;
-        background-color: rgba(233, 69, 96, .12);
-        border: 1px solid rgba(233, 69, 96, .28);
+        border: 1px solid;
     }
-    .passkey-prompt .passkey-badge i { font-size: 34px; color: #e94560; margin: 0; }
-    /* On the dark background a 12% veil gets lost: it needs more contrast, not the same value. */
-    [data-theme="dark"] .passkey-prompt .passkey-badge {
-        background-color: rgba(233, 69, 96, .18);
-        border-color: rgba(233, 69, 96, .42);
-    }
-    [data-theme="dark"] .passkey-prompt .passkey-badge i { color: #ff6b83; }
+    .passkey-prompt .passkey-badge i { font-size: 34px; margin: 0; }
     .passkey-prompt h5 { font-weight: 600; margin-bottom: .35rem; }
     .passkey-prompt p { font-size: .9rem; line-height: 1.45; max-width: 21rem; margin-left: auto; margin-right: auto; }
     .divider { display: flex; align-items: center; text-align: center; margin: 20px 0; }
@@ -96,18 +62,12 @@
     /* Dark mode overrides */
     [data-theme="dark"] .form-control, [data-theme="dark"] .input-group-text { background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-primary); }
     [data-theme="dark"] .form-control::placeholder { color: var(--text-secondary); }
-    [data-theme="dark"] .form-control:focus { background-color: var(--bg-input); color: var(--text-primary); border-color: #e94560; box-shadow: 0 0 0 0.2rem rgba(233, 69, 96, 0.25); }
-    [data-theme="dark"] .alert { background-color: #343a40; border-color: var(--border-color); }
-    [data-theme="dark"] .alert-success { background-color: rgba(25, 135, 84, 0.15); border-color: rgba(25, 135, 84, 0.3); color: #75d9a3; }
-    [data-theme="dark"] .alert-danger { background-color: rgba(220, 53, 69, 0.15); border-color: rgba(220, 53, 69, 0.3); color: #f1aeb5; }
-    [data-theme="dark"] .text-muted { color: var(--text-secondary) !important; }
+    [data-theme="dark"] .form-control:focus { background-color: var(--bg-input); color: var(--text-primary); }
     [data-theme="dark"] h2 { color: var(--text-primary); }
-    [data-theme="dark"] .footer { background-color: var(--bg-card) !important; }
-    /* Theme toggle */
     /* Top right: the language and the theme, even before logging in. */
     .login-actions { position: fixed; top: 15px; right: 15px; display: flex; align-items: center; gap: .5rem; z-index: 1000; }
     .login-actions .btn-group { background: var(--bg-card); border-radius: .25rem; }
-    .theme-toggle-login { cursor: pointer; padding: 10px 14px; border-radius: 50%; background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-primary); font-size: 1.2rem; box-shadow: 0 2px 10px var(--shadow-color); z-index: 1000; }
+    .theme-toggle-login { cursor: pointer; border: 1px solid var(--border-color); color: var(--text-primary); z-index: 1000; }
     .theme-toggle-login:hover { background: var(--bg-input); }
 {{part:readable-colors-css}}{{part:touch-and-motion-css}}{{part:footer-links-css}}{{part:state-icons-css}}{{part:look-css}}    </style>
     <script>
@@ -197,7 +157,7 @@
                         <input type="text" class="form-control text-center code-input" id="emailCode" maxlength="6"
                                inputmode="numeric" autocomplete="one-time-code" placeholder="000000">
                         <div class="d-grid mt-3">
-                            <button type="submit" class="btn btn-mail btn-lg text-white" id="btnVerifyCode"><i class="fas fa-check me-1" aria-hidden="true"></i>{{t:login.verify}}</button>
+                            <button type="submit" class="btn btn-primary btn-lg" id="btnVerifyCode"><i class="fas fa-check me-1" aria-hidden="true"></i>{{t:login.verify}}</button>
                         </div>
                     </form>
                     <div class="login-links"><button type="button" class="btn btn-link p-0 login-link" data-back><i class="fas fa-arrow-left me-1" aria-hidden="true"></i>{{t:login.back}}</button><button type="button" class="btn btn-link p-0 login-link" id="linkResend"><i class="fas fa-rotate-right me-1" aria-hidden="true"></i>{{t:login.resend}}</button></div>
@@ -211,7 +171,7 @@
                         <input type="text" class="form-control text-center code-input" id="consoleCode" maxlength="14"
                                inputmode="numeric" autocomplete="one-time-code" placeholder="0000 0000 0000">
                         <div class="d-grid mt-3">
-                            <button type="submit" class="btn btn-mail btn-lg text-white" id="btnConsole"><i class="fas fa-right-to-bracket me-1" aria-hidden="true"></i>{{t:login.submit}}</button>
+                            <button type="submit" class="btn btn-primary btn-lg" id="btnConsole"><i class="fas fa-right-to-bracket me-1" aria-hidden="true"></i>{{t:login.submit}}</button>
                         </div>
                     </form>
                     <div class="login-links"><button type="button" class="btn btn-link p-0 login-link" data-back><i class="fas fa-arrow-left me-1" aria-hidden="true"></i>{{t:login.back}}</button></div>

@@ -1,8 +1,7 @@
-.upd-badge-ok    { background:#198754; }
+.upd-badge-ok    { background:#146c43; }
 .upd-badge-warn  { background:#ffc107; color:#000; }
-.upd-badge-stop  { background:#dc3545; }
-.upd-log { background:#1a1d21; color:#e9ecef; padding:10px; border-radius:6px;
-           max-height:420px; overflow:auto; white-space:pre-wrap; font-size:0.78rem; }
+.upd-badge-stop  { background:#b3151e; }
+.upd-log { padding:10px; max-height:420px; overflow:auto; white-space:pre-wrap; font-size:0.78rem; }
 .upd-cell { font-size:0.85rem; }
 /*
  * The packages table inside its card (finding 185): the long security labels

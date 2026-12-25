@@ -72,11 +72,11 @@ public class PanelContent {
      * because generateAllContent writes the files.
      */
     public static final String UNAVAILABLE_STYLE = PageAssets.stylesheet(
-            "body{background:#16213e;color:#e6e6e6;font-family:-apple-system,Segoe UI,Roboto,sans-serif;"
+            "body{background:#0b1527;color:#e8eefb;font-family:\"Helvetica Neue\",Helvetica,Arial,\"Liberation Sans\",sans-serif;"
             + "display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:1.5rem}"
-            + ".c{max-width:38rem;background:#1a1a2e;border:1px solid #2b2b45;border-radius:12px;padding:2rem}"
-            + "h1{font-size:1.3rem;margin:0 0 1rem;color:#ff6b83}"
-            + "p{line-height:1.6;margin:0 0 1rem}a{color:#8ab4ff}", true);
+            + ".c{max-width:38rem;background:#101d35;border:1px solid #2b3f69;border-top:6px solid #e3212b;border-radius:6px;padding:2rem}"
+            + "h1{font-size:1.3rem;margin:0 0 1rem;color:#ffffff}"
+            + "p{line-height:1.6;margin:0 0 1rem}a{color:#9dbdff}", true);
 
     private static String getJarDirectory() throws URISyntaxException {
         String jarPath = PanelContent.class.getProtectionDomain().getCodeSource().getLocation().toURI().getPath();

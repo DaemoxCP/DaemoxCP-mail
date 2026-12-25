@@ -1,6 +1,6 @@
 /* The edge of each number has the colour of its line in the charts below. */
-.stat-card.sent { border-left-color: #198754; }
-.stat-card.received { border-left-color: #0dcaf0; }
-.stat-card.spam { border-left-color: #dc3545; }
-.stat-card.bounced { border-left-color: #ffc107; }
+.stat-card.sent { --edge: #198754; }
+.stat-card.received { --edge: #0dcaf0; }
+.stat-card.spam { --edge: #dc3545; }
+.stat-card.bounced { --edge: #ffc107; }
 .chart-container { position: relative; height: 300px; }

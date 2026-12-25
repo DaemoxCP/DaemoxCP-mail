@@ -1,15 +1,14 @@
-.path-entry { display: flex; flex-direction: column; padding: 12px; border-left: 4px solid #6c757d; background: #f8f9fa; border-radius: 4px; margin-bottom: 8px; }
-.path-entry.exists { border-color: #198754; }
-.path-entry.missing { border-color: #dc3545; }
-.path-entry.directory { border-color: #0dcaf0; }
+.path-entry { display: flex; flex-direction: column; padding: 12px; border-left: 4px solid var(--text-secondary); background: var(--table-stripe); border-radius: 4px; margin-bottom: 8px; }
+.path-entry.exists { border-color: var(--kind-success); }
+.path-entry.missing { border-color: var(--kind-danger); }
+.path-entry.directory { border-color: var(--kind-info); }
 .path-label { font-weight: 600; }
-.path-code { font-family: monospace; word-break: break-all; padding: 4px 8px; background: rgba(0,0,0,0.05); border-radius: 3px; user-select: all; }
+.path-code { font-family: var(--bs-font-monospace); word-break: break-all; padding: 4px 8px; background: var(--bg-input); border-radius: 3px; user-select: all; }
 .path-meta { font-size: 0.8rem; color: var(--text-muted); }
 .path-desc { font-size: 0.85rem; }
 [data-theme="dark"] .path-entry { background: var(--table-stripe); color: var(--text-primary); }
-[data-theme="dark"] .path-code { background: rgba(255,255,255,0.05); color: var(--text-primary); }
-.copy-btn { cursor: pointer; padding: 2px 8px; font-size: 0.75rem; border: 1px solid #ced4da; background: white; border-radius: 3px; }
-.copy-btn:hover { background: #e9ecef; }
+.copy-btn { cursor: pointer; padding: 2px 8px; font-size: 0.75rem; border: 1px solid var(--field-border); background: var(--bg-input); color: var(--text-primary); border-radius: 3px; }
+.copy-btn:hover { background: var(--table-hover); }
 [data-theme="dark"] .copy-btn { background: var(--bg-input); color: var(--text-primary); border-color: var(--border-color); }
 [data-theme="dark"] .copy-btn:hover { background: var(--table-hover); }
-.copy-btn.copied { background: #198754; color: white; border-color: #198754; }
+.copy-btn.copied { background: #146c43; color: #fff; border-color: #146c43; }

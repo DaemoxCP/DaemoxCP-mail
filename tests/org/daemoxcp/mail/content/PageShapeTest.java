@@ -34,8 +34,8 @@ public class PageShapeTest {
 
     /** SHA-256 of the stylesheets the two panels share: the same numbers in both panels' tests. */
     static final Map<String, String> SHARED = Map.of(
-            "page-shape.css", "909211fc656bf2999fc2d64d6372e52cbabb4b45d67d06a390bf0e19ae59319e",
-            "look.css", "56feaf2cab6854a83fadd406c169b164269c45c4548b403ebb2ba87805224ae7");
+            "page-shape.css", "e71ab3ebdd72b53ba68faaa86828f05d4458382306739e3085dd372970ee8bc1",
+            "look.css", "2f01cde08df1282d697a18c8698b5cd2a277ed30bdc9c067551aa27dd35f98be");
 
     static int failed = 0;
 
