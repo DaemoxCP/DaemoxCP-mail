@@ -411,12 +411,11 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'ban', ip: ip, jail: jail })
             }).then(r => r.json()).then(data => {
-                panelSay('info', data.message);
-                if (data.success) {
+                if (panelSayAnswer(data)) {
                     document.getElementById('banIp').value = '';
                     loadStatus();
                 }
-            });
+            }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
         }
 
         async function unbanIp(ip, jail) {
@@ -427,9 +426,9 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'unban', ip: ip, jail: jail })
             }).then(r => r.json()).then(data => {
-                panelSay('info', data.message);
+                panelSayAnswer(data);
                 loadStatus();
-            });
+            }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
         }
 
         function showIpInfo(ip) {
@@ -488,9 +487,9 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: action })
             }).then(r => r.json()).then(data => {
-                panelSay('info', data.message);
+                panelSayAnswer(data);
                 loadStatus();
-            });
+            }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
         }
 
         async function installMailJails() {
@@ -501,9 +500,9 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'install_mail_jails' })
             }).then(r => r.json()).then(data => {
-                panelSay('danger', data.message || data.error);
+                panelSayAnswer(data);
                 loadStatus();
-            });
+            }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
         }
 
 {{part:jail-configuration-js}}{{part:security-jail}}{{part:pf-comparison}}{{part:security-health}}    </script>

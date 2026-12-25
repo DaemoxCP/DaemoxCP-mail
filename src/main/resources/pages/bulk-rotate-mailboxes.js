@@ -13,6 +13,7 @@
             const tbody = document.getElementById('bulkRotateMboxList');
             tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('common.loading')) + '</td></tr>';
             fetch('/api/mailboxes').then(r => r.json()).then(data => {
+                if (panelRefused(data)) { tbody.innerHTML = ''; return; }
                 const list = (data.mailboxes || []).sort((a, b) => a.email.localeCompare(b.email));
                 if (list.length === 0) {
                     tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">' + escHtml(t('bulk.none')) + '</td></tr>';

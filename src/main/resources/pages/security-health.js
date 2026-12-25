@@ -365,7 +365,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'permaban_reload' })
             }).then(r => r.json()).then(data => {
-                panelSay('danger', data.message || (data.success ? t('common.done') : t('common.errorShort')));
+                panelSayAnswer(data);
                 permabanList();
             }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
         }

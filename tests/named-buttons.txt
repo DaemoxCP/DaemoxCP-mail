@@ -1,0 +1,74 @@
+# Names between quotes in the panel's texts that are not the panel's own, for tests/named-buttons.js: one per line.
+# Cloudflare
+DNS only
+Lists
+Create new list
+Manage lists
+Gestisci elenchi
+Security rules
+Regole di sicurezza
+Create rule
+Crea regola
+Custom rules
+Regole personalizzate
+Configurations
+SSL/TLS
+Origin Server
+Create Certificate
+Proxied
+My Profile
+API Tokens
+Create Token
+Specific zone
+Include
+Solo DNS
+# FreeBSD: its installer and its Handbook
+Packages
+Select Installation Type
+Auto (ZFS)
+Updating and Upgrading FreeBSD
+The kernel and kernel modules will be patched first
+# Cloudflare: its API tokens, in English also for the Italian pages
+Custom token
+All zones
+Edit zone DNS
+# Hetzner and OVHcloud
+Servers
+Networking
+Public Network
+Edit Reverse DNS
+Reverse DNS
+Save
+Read
+Read & Write
+Bare Metal Cloud
+Public Cloud
+# iPhone and Android
+Profile Downloaded
+Profilo scaricato
+Other
+Altro
+# Dovecot's guide
+Upgrading Dovecot CE from 2.3 to 2.4
+# What the programs write: Postfix, OpenSSL, mysqldump
+SASL authentication failed
+Chain incomplete
+Certificate doesn't match private key
+Unable to load private key
+Dump completed
+# Values and words, not buttons
+YES
+PTR
+Candidate
+Candidato
+Non ho controllato
+Firewalls
+# The folders of a mailbox
+Junk
+Drafts
+Sent
+Trash
+# Words, not buttons
+Password
+Español
+Français

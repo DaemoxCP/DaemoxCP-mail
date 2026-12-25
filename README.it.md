@@ -164,20 +164,21 @@ servizio è il pacchetto di FreeBSD, gira sotto `rc.d`, con la configurazione do
   indirizzo e una rotta predefinita nella famiglia che resta, e dice cosa smetterebbe di funzionare: record DNS,
   Cloudflare, la posta con i server che hanno solo IPv4, la tua stessa connessione al pannello. Finché non scegli,
   non tocca niente.
-- **Gli indirizzi del server, con una guida in tutte e due le direzioni** (*Impostazioni*, *Indirizzi del server*):
-  cosa ha il server (indirizzo, rotta predefinita, se arriva davvero su internet, i record A/AAAA del nome della posta, il DNS
-  inverso di ogni famiglia) e i passi per arrivare a IPv4 e IPv6, solo IPv4 o solo IPv6, e tornare indietro. L'IPv6 si
-  aggiunge solo se il provider ne ha dato uno (su Hetzner il pannello lo legge da solo), mentre il server gira e senza
-  toccare l'IPv4, e resta solo se una prova vera mostra che il server arriva su internet; altrimenti tutto torna com'era.
-  La posta passa all'IPv6 solo col DNS inverso IPv6 a posto (Gmail e Microsoft lo pretendono). Un IPv4 che funziona il
-  pannello non lo toglie mai: lo toglie il provider (su Hetzner a server spento), poi il pannello pulisce quello che
-  resta. Una famiglia che stai usando per arrivare al pannello non si toglie mai, e SSH non si tocca.
-  Con IPv4 e IPv6, un interruttore dice se la posta entra anche in IPv6. Spento (consigliato): la posta esce in IPv6
-  ma entra solo in IPv4, dove spam e attacchi si filtrano meglio. Un nome solo per tutto, quello della posta, col suo
-  AAAA e il suo DNS inverso IPv6: chi prova a consegnare in IPv6 riceve subito un rifiuto dal firewall del server e
-  consegna in IPv4, senza ritardi. Le configurazioni dei servizi si scrivono una volta e valgono per ogni scelta
-  (ascoltano in IPv4 e in IPv6); decide il firewall, comprese le regole del pannello (indirizzi consentiti e bloccati,
-  paesi): la famiglia chiusa si rifiuta prima di loro. Cambiare l'interruttore non tocca né il DNS né i servizi.
+- **Gli indirizzi del server, con una guida in tutte e due le direzioni** (*Impostazioni*, *Indirizzi del server*): cosa
+  ha il server (indirizzo, rotta predefinita, se arriva davvero su internet, i record A/AAAA del nome della posta, il
+  DNS inverso di ogni famiglia) e i passi per arrivare a IPv4 e IPv6, solo IPv4 o solo IPv6, e tornare indietro. L'IPv6
+  si aggiunge solo se il provider ne ha dato uno (su Hetzner il pannello lo legge da solo), mentre il server gira e
+  senza toccare l'IPv4, e resta solo se una prova vera mostra che il server arriva su internet; altrimenti tutto torna
+  com'era. La posta passa all'IPv6 solo col DNS inverso IPv6 a posto (Gmail e Microsoft lo pretendono). Un IPv4 che
+  funziona il pannello non lo toglie mai: lo toglie il provider (su Hetzner a server spento), poi il pannello pulisce
+  quello che resta. Una famiglia che stai usando per arrivare al pannello non si toglie mai, e la configurazione di SSH
+  non cambia mai. Con IPv4 e IPv6, un interruttore dice se la posta entra anche in IPv6. Spento (consigliato): la posta
+  esce in IPv6 ma entra solo in IPv4, dove spam e attacchi si filtrano meglio. Un nome solo per tutto, quello della
+  posta, col suo AAAA e il suo DNS inverso IPv6: chi prova a consegnare in IPv6 riceve subito un rifiuto dal firewall
+  del server e consegna in IPv4, senza ritardi. Le configurazioni dei servizi si scrivono una volta e valgono per ogni
+  scelta (ascoltano in IPv4 e in IPv6); decide il firewall, comprese le regole del pannello (indirizzi consentiti e
+  bloccati, paesi): la famiglia chiusa si rifiuta prima di loro. Cambiare l'interruttore non tocca né il DNS né i
+  servizi.
 - Separazione dei privilegi: la parte che risponde in rete gira con un utente senza privilegi (vedi
   [Sicurezza](#sicurezza-chi-gira-da-root-e-perché)).
 
@@ -196,7 +197,7 @@ servizio è il pacchetto di FreeBSD, gira sotto `rc.d`, con la configurazione do
   server. Parte ogni giorno, ogni lunedì o il primo del mese, all'ora che scegli nell'ora del server, da una casella
   vera del dominio del pannello (un pulsante crea `no-reply@`), attraverso Postfix, quindi firmato con DKIM come
   ogni altra posta. Se in quel momento il pannello era spento, parte una volta appena torna. Un errore si riprova
-  sei ore dopo, un rimbalzo al prossimo appuntamento. *Invia una prova ora* gira sul server e la pagina la segue,
+  sei ore dopo, un rimbalzo al prossimo appuntamento. *Invia adesso una prova* gira sul server e la pagina la segue,
   senza spostare la pianificazione. Un controllo delle vulnerabilità che non è riuscito, o un certificato che non si
   è potuto leggere, sono una riga del rapporto, mai «Tutto a posto».
 - Interfaccia in **italiano e inglese** (un'altra lingua è un file in più: vedi [Lingue](#lingue)), tema chiaro e
@@ -544,7 +545,8 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
    due e le apre su richiesta dopo il pagamento della prima fattura: apri una richiesta al supporto dicendo che il
    server è un server di posta. La posta in arrivo funziona anche senza; quella in uscita resta in coda. Il
    pannello lo controlla per te: *Diagnostica*, *Controlla tutto*, «Posta in uscita (porta 25)».
-3. **Il firewall del fornitore.** Crea un firewall con queste regole **in ingresso** e collegalo al server.
+3. **Il firewall del fornitore**, se ne ha uno. Hetzner Cloud ce l'ha (*Firewalls*), altri fornitori no. Ferma le
+   richieste prima che arrivino al server. Crea un firewall con queste regole **in ingresso** e collegalo al server.
    L'uscita lasciala com'è.
 
    | Regola | Protocollo | Porte | Origini |
@@ -572,6 +574,13 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
    **non** tiene lo stato: lì serve anche la regola che fa rientrare le risposte alle connessioni del server (TCP,
    porte 32768–65535, col flag ACK).
 
+   **Il fornitore non ha un firewall?** Vai avanti: ci pensa pf, il firewall di FreeBSD, sul server, dove le richieste
+   arrivano e vengono scartate; le regole le tiene in ordine il pannello. Col nome del pannello dietro Cloudflare, la
+   2096 si apre lo stesso solo agli indirizzi di Cloudflare. Senza Cloudflare resta aperta a tutti: chiunque può vedere
+   la pagina di accesso, e nessuno entra senza la tua passkey o un codice. La webmail, 8443, è aperta a tutti, per chi
+   ha una casella. Anche la porta 22 la vedono tutti: fai entrare in SSH solo con la chiave, senza password. Quando il
+   pannello gira, diglielo: *Firewall* › *Il firewall del tuo provider* › *Il mio fornitore non ha un firewall*.
+
 ### Passo 2 — Su Cloudflare
 
 1. **Record DNS**:
@@ -588,8 +597,8 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
 
    Ripeti il record MX in ogni dominio di cui questo server riceve la posta. SPF, DKIM, DMARC, MTA-STS, autoconfig
    e i record SRV li scrive dopo il pannello stesso (passo 7): non li scrivi tu.
-2. **Modalità di cifratura SSL/TLS: Full (strict)**, in tutti e due i domini. Cloudflare parla al server in HTTPS e ne controlla il
-   certificato.
+2. **Modalità di cifratura SSL/TLS: Full (strict)**, in tutti e due i domini. Cloudflare parla al server in HTTPS e ne
+   controlla il certificato.
 3. **Due certificati d'origine**, uno in ogni dominio, perché un certificato d'origine copre i nomi di un dominio solo.
    *SSL/TLS*, *Origin Server*, *Create Certificate*: tipo di chiave RSA (2048), validità fino a 15 anni. Cloudflare
    mostra certificato e chiave privata una volta sola: salvali subito, ognuno in due file.
@@ -662,12 +671,12 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
    | Errore 521 o 522 | Cloudflare non raggiunge il server: il pannello è fermo, oppure il firewall del fornitore non fa entrare gli indirizzi di Cloudflare sulla 2096 |
    | Errore 525 o 526 | Il certificato che hai dato al pannello (passo 6, opzione 2) non è per il nome del pannello, o è scaduto: fanne uno d'origine per `mail1.example.net` |
    | «Misdirected request: this server does not answer to this name» | Il pannello risponde solo al suo nome. Dagli il nome che hai aperto nell'opzione 2 del menu, oppure correggi il record DNS: porta a un altro server |
-   | Il pannello risponde con l'indirizzo del server | Il firewall del fornitore fa entrare tutti sulla 2096: devono entrare solo gli indirizzi di Cloudflare |
+   | Il pannello risponde con l'indirizzo del server | La porta 2096 è aperta a tutti. Il firewall del fornitore deve far entrare solo gli indirizzi di Cloudflare; sul server, accendi *Solo da Cloudflare* in *Diagnostica* › *Chi il pannello riconosce come Cloudflare* |
    | Non sai quale di queste cose sia | *Impostazioni* › *Chi può aprire questo pannello* › *Controlla da fuori* lo dice, e che cosa fare |
 
-   La regola tiene solo insieme al firewall
-   del fornitore del passo 1, dove la 2096 accetta solo gli indirizzi di Cloudflare: senza, chi conosce l'indirizzo
-   del server potrebbe arrivare alla 2096 direttamente, saltando Cloudflare e l'elenco.
+   La regola tiene solo perché la 2096 accetta solo gli indirizzi di Cloudflare, nel firewall del fornitore del passo 1
+   e, ci pensa il pannello, nel pf del server: altrimenti chi conosce l'indirizzo del server potrebbe arrivare alla 2096
+   direttamente, saltando Cloudflare e l'elenco.
 
 ### Senza Cloudflare
 
@@ -675,7 +684,7 @@ Il server di posta, la webmail e il pannello funzionano anche senza. Che cosa ca
 
 | Passo | Con Cloudflare | Senza |
 |---|---|---|
-| 1, il firewall del fornitore | pannello e webmail (2096, 8443) solo dagli indirizzi di Cloudflare | il pannello, 2096, **solo dai tuoi indirizzi**, come SSH; la webmail, 8443, da tutti, così chi ha una casella può aprirla |
+| 1, il firewall del fornitore | pannello e webmail (2096, 8443) solo dagli indirizzi di Cloudflare | il pannello, 2096, **solo dai tuoi indirizzi**, come SSH (se il fornitore non ha un firewall, la sua pagina di accesso la vedono tutti); la webmail, 8443, da tutti, così chi ha una casella può aprirla |
 | 2, i record | la tabella qui sopra | gli stessi record, dove tieni il DNS. Non c'è nessun proxy: i tre nomi portano dritti al server |
 | 2, i certificati del pannello e della webmail | i *certificati d'origine* di Cloudflare, validi fino a 15 anni | un certificato per ognuno dei due nomi, di una qualsiasi autorità di cui i browser si fidano, con la sua catena. Li incolli al passo 6, e i nuovi prima che scadano |
 | 2, il token API | il pannello ci scrive i record | non serve |
@@ -701,8 +710,8 @@ environment (`bectl list` lo mostra) e può riavviare `sshd`: la sessione SSH in
 installato un kernel nuovo, riavvia (`shutdown -r now`) prima di andare avanti.
 
 Se `freebsd-update` risponde che non funziona con una «packaged base», FreeBSD è stato installato come *Packages*. Su un
-server nuovo installalo di nuovo e scegli **Distribution Sets**: il pannello porta gli aggiornamenti di FreeBSD con questo
-stesso comando.
+server nuovo installalo di nuovo e scegli **Distribution Sets**: il pannello porta gli aggiornamenti di FreeBSD con
+questo stesso comando.
 
 ### Passo 4 — Java
 

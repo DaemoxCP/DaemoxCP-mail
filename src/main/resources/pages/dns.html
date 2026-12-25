@@ -287,6 +287,7 @@
 
         // Load domains
         fetch('/api/domains').then(r => r.json()).then(data => {
+            if (panelRefused(data)) return;
             const select = document.getElementById('domainSelect');
             (data.domains || []).forEach(d => {
                 const opt = document.createElement('option');

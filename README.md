@@ -169,7 +169,7 @@ It is **careful**. The panel never changes anything it cannot check, and it says
   server reaching the internet over it; otherwise everything goes back as it was. Mail moves to IPv6 only with the
   IPv6 reverse DNS in place (Gmail and Microsoft require it). The panel never removes a working IPv4: your provider
   does (on Hetzner with the server off), then the panel cleans up what is left. A family you are using to reach the
-  panel is never removed, and SSH is never touched.
+  panel is never removed, and SSH's configuration never changes.
   With IPv4 and IPv6, a switch says whether mail also comes in over IPv6. Off (recommended): mail goes out over IPv6
   but comes in only over IPv4, where spam and attacks are filtered better. One name for everything, the mail name,
   with its AAAA and its IPv6 reverse DNS: whoever tries to deliver over IPv6 gets an immediate refusal from the
@@ -534,7 +534,8 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
    opens them on request once the first invoice is paid: open a support request saying that the server is a
    mail server. Incoming mail works without this; outgoing mail stays in the queue. The panel checks it for
    you: *Diagnostics*, *Check everything*, "Outgoing mail (port 25)".
-3. **The provider's firewall.** Create a firewall with these **inbound** rules and attach it to the server.
+3. **The provider's firewall**, if it has one. Hetzner Cloud does (*Firewalls*), other providers do not. It stops the
+   requests before they reach the server. Create a firewall with these **inbound** rules and attach it to the server.
    Leave outbound traffic as it is.
 
    | Rule | Protocol | Ports | Sources |
@@ -562,6 +563,13 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
    is **not** stateful: there you also need the rule that lets in the answers to the server's own connections
    (TCP, ports 32768–65535, with the ACK flag).
 
+   **No firewall at your provider?** Go on: pf, FreeBSD's own firewall, does the work on the server, where the requests
+   arrive and are dropped, and the panel keeps its rules in order. With the panel's name behind Cloudflare, 2096 still
+   opens only to Cloudflare's addresses. Without Cloudflare it stays open to everyone: anyone can see the sign-in page,
+   and nobody gets in without your passkey or a code. The webmail, 8443, is open to everyone, for the owners of the
+   mailboxes. Everyone also sees port 22: let SSH take only keys, no passwords. Say it to the panel once it runs:
+   *Firewall* › *Your provider's firewall* › *My provider has no firewall*.
+
 ### Step 2 — At Cloudflare
 
 1. **DNS records**:
@@ -578,8 +586,8 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
 
    Repeat the MX record in every domain whose mail this server receives. SPF, DKIM, DMARC, MTA-STS, autoconfig
    and the SRV records are written later by the panel itself (step 7): you do not type them.
-2. **SSL/TLS encryption mode: Full (strict)**, in both domains. Cloudflare then talks to the server over HTTPS and checks its
-   certificate.
+2. **SSL/TLS encryption mode: Full (strict)**, in both domains. Cloudflare then talks to the server over HTTPS and
+   checks its certificate.
 3. **Two origin certificates**, one in each domain, because an origin certificate covers the names of one domain only.
    *SSL/TLS*, *Origin Server*, *Create Certificate*: key type RSA (2048), validity up to 15 years. Cloudflare shows the
    certificate and the private key once: save them at once, each as two files.
@@ -648,12 +656,12 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
    | Error 521 or 522 | Cloudflare does not reach the server: the panel is not running, or your provider's firewall does not let Cloudflare's addresses in on 2096 |
    | Error 525 or 526 | The certificate you gave the panel (step 6, option 2) is not for the panel's name, or has ended: make an origin certificate for `mail1.example.net` |
    | "Misdirected request: this server does not answer to this name" | The panel answers only to its own name. Give it the name you opened in option 2 of the menu, or correct the DNS record: it leads to another server |
-   | The panel answers by the server's address | Your provider's firewall lets everyone in on 2096: only Cloudflare's addresses must |
+   | The panel answers by the server's address | Port 2096 is open to everyone. Your provider's firewall must let in only Cloudflare's addresses; on the server, turn on *Only from Cloudflare* in *Diagnostics* › *Who the panel recognizes as Cloudflare* |
    | You do not know which of these it is | *Settings* › *Who can open this panel* › *Check from outside* says it, and what to do |
 
-   The rule holds only together with
-   the provider's firewall of step 1, where 2096 accepts only Cloudflare's addresses: without it, whoever knows the
-   server's address could reach 2096 directly, skipping Cloudflare and the list.
+   The rule holds only because 2096 accepts only Cloudflare's addresses, at the provider's firewall of step 1 and, by
+   the panel's own work, in the server's pf: otherwise whoever knows the server's address could reach 2096 directly,
+   skipping Cloudflare and the list.
 
 ### Without Cloudflare
 
@@ -661,7 +669,7 @@ The mail server, the webmail and the panel work without it. What changes, step b
 
 | Step | With Cloudflare | Without |
 |---|---|---|
-| 1, the provider's firewall | panel and webmail (2096, 8443) only from Cloudflare's addresses | the panel, 2096, **only from your addresses**, like SSH; the webmail, 8443, from everyone, so that the owners of the mailboxes can open it |
+| 1, the provider's firewall | panel and webmail (2096, 8443) only from Cloudflare's addresses | the panel, 2096, **only from your addresses**, like SSH (with no firewall at the provider, everyone can see its sign-in page); the webmail, 8443, from everyone, so that the owners of the mailboxes can open it |
 | 2, the records | the same table | the same records, where you keep the DNS. There is no proxy: the three names lead straight to the server |
 | 2, the certificates of the panel and the webmail | Cloudflare's *origin certificates*, valid for up to 15 years | a certificate for each of the two names from any authority browsers trust, with its chain. You paste them into step 6, and the new ones before they expire |
 | 2, the API token | the panel writes the records with it | not needed |
