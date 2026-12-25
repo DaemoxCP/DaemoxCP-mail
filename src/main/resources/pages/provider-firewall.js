@@ -1,11 +1,22 @@
 
         // ---------- The provider's firewall (finding 245) ----------
-        // The rules to create in the provider's firewall, from this server's real ports, and Cloudflare's official
-        // list for the panel and the webmail, ready to paste. "I've added it" remembers its fingerprint: when
-        // Cloudflare changes the list, this card and Diagnostics say so until it is confirmed again.
+        // The rules to create in the provider's firewall, from this server's real ports. The port of a name that goes
+        // through Cloudflare's proxy (panel, webmail) is for Cloudflare's addresses: their official list, ready to
+        // paste. "I've added it" remembers its fingerprint: when Cloudflare changes the list, this card and Diagnostics
+        // say so until it is confirmed again. Without the proxy there is no list, and no button.
         let pfwFingerprint = '';
 
         function pfwPorts(list) { return (list || []).join(', '); }
+
+        // The panel's port and the webmail's, in one row when they are for the same addresses.
+        function pfwWebRows(web) {
+            const panel = web.panel, webmail = web.webmail;
+            const sources = d => t({ cloudflare: 'pfw.srcCloudflare', yours: 'pfw.srcYours', everyone: 'pfw.srcAny' }[d.from] || 'pfw.srcUnknown',
+                { name: d.name });
+            if (panel && webmail && panel.from === 'cloudflare' && webmail.from === 'cloudflare') return [[t('pfw.rowWeb'),
+                pfwPorts([...new Set([panel.port, webmail.port])]), sources(panel)]];
+            return [[t('pfw.rowPanel'), panel], [t('pfw.rowWebmail'), webmail]].filter(x => x[1]).map(x => [x[0], String(x[1].port), sources(x[1])]);
+        }
 
         async function pfwLoad() {
             const state = document.getElementById('pfw-state');
@@ -22,8 +33,9 @@
             // lacks its service messages. It opens no service.
             body.innerHTML = row(t('pfw.rowSsh'), pfwPorts(rules.ssh), t('pfw.srcYourIp'))
                 + row(t(rules.pop3 ? 'pfw.rowMailPop3' : 'pfw.rowMail'), pfwPorts(rules.open), t('pfw.srcAny'))
-                + row(t('pfw.rowWeb'), pfwPorts(rules.cloudflare), t('pfw.srcCloudflare'))
+                + pfwWebRows(rules.web || {}).map(x => row(...x)).join('')
                 + row(t('pfw.rowIcmp'), t('pfw.icmpPorts'), t('pfw.srcAny'), true);
+            document.getElementById('pfw-cloudflare').hidden = r.state === 'direct';
             const list = document.getElementById('pfw-list');
             list.value = r.commaList || '';
             pfwFingerprint = r.fingerprint || '';
@@ -34,6 +46,7 @@
             if (r.state === 'current') state.innerHTML = box('success', 'fa-circle-check', t('pfw.stCurrent', { date: at }));
             else if (r.state === 'changed') state.innerHTML = box('warning', 'fa-triangle-exclamation', t('pfw.stChanged', { date: at }));
             else if (r.state === 'never') state.innerHTML = box('info', 'fa-circle-right', t('pfw.stNever'));
+            else if (r.state === 'direct') state.innerHTML = box('info', 'fa-circle-info', t('pfw.stDirect'));
             else state.innerHTML = box('secondary', 'fa-circle-question', r.error || t('pfw.downloadFailed'));
         }
 

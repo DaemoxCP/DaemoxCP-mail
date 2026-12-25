@@ -45,6 +45,8 @@ import java.util.concurrent.Executors;
  *   <li>refused: success false, saved true, the message of the language files (English, and Italian once), and the
  *       change still in the database: nothing undone in silence;</li>
  *   <li>accepted: success true, no error and no saved;</li>
+ *   <li>a rule sievec refuses (25/12/2026), or a destination that is not an address: not saved, with sievec's words,
+ *       nothing in the database and nothing written; one saved in the past is left out of the script and named;</li>
  *   <li>each time the generator got the mailbox's address and the rules generated from the database as it is now.</li>
  * </ul>
  *
@@ -79,6 +81,15 @@ public class SieveRulesNotWrittenTest {
             return accept;
         }
 
+        /** sievec here: it refuses a text with "sievec-refuses" in it, unless told to have been absent. */
+        volatile boolean away = true;
+
+        @Override
+        public ValidationResult validateScript(String script) {
+            return away || !script.contains("sievec-refuses") ? new ValidationResult(true, null)
+                    : new ValidationResult(false, "rules.sieve: line 4: error: sievec-refuses is not what it wants");
+        }
+
         String[] last() {
             return calls.isEmpty() ? null : calls.get(calls.size() - 1);
         }
@@ -106,6 +117,11 @@ public class SieveRulesNotWrittenTest {
     /** The answer when they were: success, nothing else to say. */
     static boolean accepted(JSONObject o) {
         return o.optBoolean("success") && !o.has("saved") && !o.has("error");
+    }
+
+    /** The answer when nothing was saved: not success, no "saved", and exactly that message. */
+    static boolean notSaved(JSONObject o, String message) {
+        return !o.optBoolean("success", true) && !o.has("saved") && o.optString("error").equals(message);
     }
 
     /** The generator was called for that address, with rules that contain the text. */
@@ -277,6 +293,43 @@ public class SieveRulesNotWrittenTest {
             JSONObject a2 = post("/api/autoresponder", new JSONObject().put("mailbox_id", box).put("enabled", false)
                     .put("subject", "Away-223").put("body", "Back on Monday.").put("interval_hours", 24), en);
             check("save, rules written: " + a2, accepted(a2));
+
+            System.out.println("\n== A rule sievec refuses ==");
+            gen.accept = true;
+            gen.away = false;
+            String why = I18n.t("en", "server.sieve.refused").replace("{why}", "sievec-refuses is not what it wants");
+            String badAddress = I18n.t("en", "server.badEmail");
+            JSONArray refused = new JSONArray().put(new JSONObject().put("field", "subject").put("operator", "regex").put("value", "sievec-refuses("));
+            n = gen.calls.size();
+            JSONObject r1 = post("/api/sieve", new JSONObject().put("action", "create").put("mailbox_id", box).put("name", "Bad").put("priority", 1)
+                    .put("conditions", refused).put("actions", actions), en);
+            check("create a filter: not saved, with its words: " + r1, notSaved(r1, why) && db.mailRuleStore.getSieveFilters(box).isEmpty());
+            JSONObject off = post("/api/sieve", new JSONObject().put("action", "create").put("mailbox_id", box).put("name", "Bad").put("priority", 1)
+                    .put("enabled", false).put("conditions", refused).put("actions", actions), en);
+            check("  switched off nothing runs it: saved " + off, accepted(off) && db.mailRuleStore.getSieveFilters(box).size() == 1);
+            int badId = db.mailRuleStore.getSieveFilters(box).get(0).id;
+            JSONObject r2 = post("/api/sieve", new JSONObject().put("action", "update").put("mailbox_id", box).put("filter_id", badId).put("name", "Bad")
+                    .put("priority", 1).put("enabled", true).put("conditions", refused).put("actions", actions), en);
+            check("  switching it on: not saved, it stays off", notSaved(r2, why) && !db.mailRuleStore.getSieveFilters(box).get(0).enabled);
+            JSONObject r3 = post("/api/sieve", new JSONObject().put("action", "create").put("mailbox_id", box).put("name", "To nobody").put("priority", 1)
+                    .put("conditions", conditions).put("actions", new JSONArray().put(new JSONObject().put("type", "forward").put("value", "nobody at all"))), en);
+            check("  a filter that forwards to what is not an address: " + r3, notSaved(r3, badAddress));
+            for (String to : new String[]{"", "nobody at all", "a@b.example\nstop;"}) {
+                JSONObject f1 = post("/api/forwarding", new JSONObject().put("action", "create").put("mailbox_id", box).put("destination", to).put("keep_copy", true), en);
+                check("  a forward to \"" + to.replace("\n", "\\n") + "\": not saved", notSaved(f1, badAddress) && db.mailRuleStore.getForwardingRules(box).isEmpty());
+            }
+            JSONObject a3 = post("/api/autoresponder", new JSONObject().put("mailbox_id", box).put("enabled", true).put("subject", "sievec-refuses")
+                    .put("body", "Back on Monday.").put("interval_hours", 24), en);
+            check("  an auto-reply: not saved, the earlier one stays", notSaved(a3, why) && "Away-223".equals(db.mailRuleStore.getAutoResponder(box).subject));
+            check("  nothing was written for any of them but the one switched off", gen.calls.size() == n + 1);
+
+            // As a panel of before saved it: on, in the database, and refused.
+            check("one saved in the past", db.mailRuleStore.updateSieveFilter(badId, "Old one", 1, true, refused.toString(), actions.toString()));
+            JSONObject f2 = post("/api/forwarding", new JSONObject().put("action", "create").put("mailbox_id", box).put("destination", "far@elsewhere.example").put("keep_copy", true), en);
+            check("  the next save works, and names the one left out: " + f2, refused(f2, I18n.t("en", "server.sieve.leftOut").replace("{names}", "Old one")));
+            check("  the script has the forward and not that filter", gen.last()[1].contains("far@elsewhere.example") && !gen.last()[1].contains("sievec-refuses"));
+            gen.away = true;
+            db.mailRuleStore.deleteSieveFilter(badId);
 
             System.out.println("\n== No such mailbox ==");
             n = gen.calls.size();

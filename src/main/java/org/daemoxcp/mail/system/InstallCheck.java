@@ -70,6 +70,8 @@ public final class InstallCheck {
     static final class Facts {
         String release = "", machine = "";
         boolean root = true;
+        /** The base system installed as packages (pkgbase): freebsd-update, and the panel with it, does not update it. */
+        boolean packagedBase;
         Boolean zfs = true, proc = true, procAtBoot = true, clock = true, dns = true;
         /** In MB; below zero when not known. */
         long freeMb = -1, memoryMb = -1;
@@ -79,7 +81,7 @@ public final class InstallCheck {
         int port = 2096;
         boolean certificate;
         List<String> certificateErrors = List.of();
-        boolean selfSigned;
+        boolean selfSigned, onlyForTheProxy;
         Boolean throughCloudflare;
         /** Who listens on the panel's port: the user, or empty; and whether it is the panel. */
         String listener = "";
@@ -103,7 +105,8 @@ public final class InstallCheck {
         /** The webmail's own certificate given, and what is wrong with the one it uses. */
         boolean webmailCertificate;
         List<String> webmailCertificateErrors = List.of();
-        boolean webmailSelfSigned;
+        boolean webmailSelfSigned, webmailOnlyForTheProxy;
+        List<String> webmailLeadsTo = List.of();
         boolean installed;
         List<Service> services = List.of();
         /** Running now, but not at the next start of the server: the name people know, what to write after sysrc. */
@@ -140,6 +143,7 @@ public final class InstallCheck {
                 "needed", MAJOR + "." + MINOR);
         Boolean good = supported(f.release);
         out.add(good == null ? unknown("system", system) : good ? ok("system", system) : wrong("system", system));
+        if (f.packagedBase) out.add(look("packagedBase", Map.of()));
         if (f.zfs != null && !f.zfs) out.add(look("zfs", Map.of()));
         if (!f.folder.isEmpty()) out.add(wrong("folder", Map.of("folder", f.folder)));
         if (f.proc != null && !f.proc) out.add(wrong("proc", Map.of()));
@@ -173,7 +177,8 @@ public final class InstallCheck {
         else if (!f.certificateErrors.isEmpty())
             out.add(new Item("certificate", OutsideCheck.State.WRONG, I18n.tr("server.installCheck.certificate"),
                     String.join(" ", f.certificateErrors), I18n.tr("server.installCheck.certificate.fix", v)));
-        else out.add(f.selfSigned ? named(f, look("certificateOwn", v)) : ok("certificate", v));
+        else if (f.selfSigned) out.add(named(f, look("certificateOwn", v)));
+        else out.add(f.onlyForTheProxy && Boolean.FALSE.equals(f.throughCloudflare) ? look("certificateProxy", v) : ok("certificate", v));
     }
 
     /** The port on the server, then the panel as a stranger finds it, then pf. */
@@ -216,9 +221,9 @@ public final class InstallCheck {
     public static String mailNameProblem(String name) {
         Facts f = new Facts();
         f.mail = name;
-        f.addresses = ownAddresses();
+        f.addresses = OutsideCheck.ownAddresses();
         f.mailThroughCloudflare = ZoneDns.throughCloudflare(name);
-        f.mailLeadsTo = leadsTo(name);
+        f.mailLeadsTo = OutsideCheck.leadsTo(name);
         Item i = mailName(f, mailWords(f));
         return i.state() == OutsideCheck.State.OK ? null : i.text() + "\n\n" + i.fix();
     }
@@ -244,14 +249,17 @@ public final class InstallCheck {
     }
 
     private static void webmail(Facts f, List<Item> out) {
-        Map<String, String> v = Map.of("name", f.webmail.isEmpty() ? "-" : f.webmail, "port", String.valueOf(f.webmailPort), "ports", OutsideCheck.ports());
+        Map<String, String> v = Map.of("name", f.webmail.isEmpty() ? "-" : f.webmail, "port", String.valueOf(f.webmailPort), "ports", OutsideCheck.ports(),
+                "addresses", f.addresses.isEmpty() ? I18n.tr("server.outside.thisServer") : String.join(", ", f.addresses),
+                "found", String.join(", ", f.webmailLeadsTo));
         if (!PemTls.dnsName(f.webmail) || f.webmail.equals(InstallNames.DEFAULT_WEBMAIL)) {
             out.add(look("webmailNone", v));
             return;
         }
         if (f.webmail.equals(f.mail)) out.add(wrong("webmailOfMail", v));
         else if (f.webmailThroughCloudflare == null) out.add(wrong("webmailNotFound", v));
-        else if (!f.webmailThroughCloudflare) out.add(look("webmailDirect", v));
+        // The mail's name shows the server's address to everyone: the webmail's straight to it hides nothing less.
+        else if (!f.webmailThroughCloudflare) out.add(OutsideCheck.elsewhere(f.webmailLeadsTo, f.addresses) ? wrong("webmailElsewhere", v) : ok("webmailDirect", v));
         else out.add(OutsideCheck.HTTPS_PORTS.contains(f.webmailPort) ? ok("webmail", v) : wrong("webmailPort", v));
         // Where it is changed: before the installation from the menu, afterwards from the panel.
         String fix = I18n.tr(f.installed ? "server.installCheck.webmailCertificateInstalled.fix" : "server.installCheck.webmailCertificate.fix", v);
@@ -261,6 +269,9 @@ public final class InstallCheck {
         else if (!f.webmailCertificate && !f.certificate || f.webmailSelfSigned)
             out.add(new Item("webmailCertificateOwn", OutsideCheck.State.LOOK, I18n.tr("server.installCheck.webmailCertificate"),
                     I18n.tr("server.installCheck.webmailCertificateOwn.text", v), fix));
+        else if (f.webmailOnlyForTheProxy && Boolean.FALSE.equals(f.webmailThroughCloudflare))
+            out.add(new Item("webmailCertificateProxy", OutsideCheck.State.LOOK, I18n.tr("server.installCheck.webmailCertificate"),
+                    I18n.tr("server.installCheck.certificateProxy.text", v), fix));
         else out.add(ok("webmailCertificate", v));
     }
 
@@ -311,7 +322,7 @@ public final class InstallCheck {
 
     /** What the same thing is called in each of its cases: its title is one. */
     private static final Map<String, String> TITLES = Map.ofEntries(Map.entry("nameOfMail", "name"), Map.entry("nameOfWebmail", "name"),
-            Map.entry("certificateNone", "certificate"), Map.entry("certificateOwn", "certificate"),
+            Map.entry("certificateNone", "certificate"), Map.entry("certificateOwn", "certificate"), Map.entry("certificateProxy", "certificate"),
             Map.entry("portOff", "port"), Map.entry("portTaken", "port"), Map.entry("procAtBoot", "proc"),
             Map.entry("pfOff", "pf"), Map.entry("pfEveryone", "pf"), Map.entry("pfNotYet", "pf"),
             Map.entry("providerNever", "provider"), Map.entry("providerChanged", "provider"),
@@ -319,7 +330,7 @@ public final class InstallCheck {
             Map.entry("mailNotCompared", "mail"), Map.entry("mailElsewhere", "mail"),
             Map.entry("port25Unknown", "port25"), Map.entry("mailCertificateOwn", "mailCertificate"),
             Map.entry("webmailNone", "webmail"), Map.entry("webmailOfMail", "webmail"), Map.entry("webmailNotFound", "webmail"),
-            Map.entry("webmailDirect", "webmail"), Map.entry("webmailPort", "webmail"),
+            Map.entry("webmailDirect", "webmail"), Map.entry("webmailElsewhere", "webmail"), Map.entry("webmailPort", "webmail"),
             Map.entry("servicesNone", "services"), Map.entry("signInUnknown", "signIn"),
             Map.entry("signInEmail", "signIn"), Map.entry("signInNone", "signIn"),
             Map.entry("bootNone", "boot"), Map.entry("bootOff", "boot"), Map.entry("bootOthers", "boot"));
@@ -419,6 +430,7 @@ public final class InstallCheck {
         f.root = "root".equals(System.getProperty("user.name"));
         f.release = run(10, "/bin/freebsd-version", "-u").outputTrim();
         f.machine = run(10, "/usr/bin/uname", "-p").outputTrim();
+        f.packagedBase = packagedBase();
         f.zfs = run(15, "/sbin/zfs", "list", "-H", "-o", "name", "/").success();
         // The web part runs with a user of its own: any user must be able to enter the folder (README, step 5).
         String jar = PanelSeparation.jarPath();
@@ -445,6 +457,19 @@ public final class InstallCheck {
         }
     }
 
+    /** What to say before an installation starts on a base system made of packages; null on the others. */
+    public static String packagedBaseWarning() {
+        return packagedBase() ? I18n.tr("server.installCheck.packagedBase.text") + "\n\n" + I18n.tr("server.installCheck.packagedBase.fix") : null;
+    }
+
+    /** The base system installed as packages: what FreeBSD 15.2's installer calls "Packages" (25/12/2026). */
+    static boolean packagedBase() {
+        // Without a package installed yet there is no pkg either: /usr/sbin/pkg would ask to install itself.
+        if (!Files.isExecutable(Path.of("/usr/local/sbin/pkg"))) return false;
+        Shell.Result r = run(60, "/usr/local/sbin/pkg", "query", "%n");
+        return r.success() && r.output().lines().anyMatch(l -> l.startsWith("FreeBSD-"));
+    }
+
     /** Whether the server's own resolver works. */
     private static boolean resolves(String name) {
         try {
@@ -452,17 +477,6 @@ public final class InstallCheck {
         } catch (java.net.UnknownHostException e) {
             return false;
         }
-    }
-
-    /** The addresses the DNS gives for a name, from its own zone first; empty when there are none, or no answer. */
-    private static List<String> leadsTo(String name) {
-        List<java.net.InetAddress> found = ZoneDns.addresses(name);
-        try {
-            if (found.isEmpty()) found = List.of(java.net.InetAddress.getAllByName(name));
-        } catch (java.net.UnknownHostException e) {
-            return List.of();
-        }
-        return found.stream().map(a -> a.getHostAddress().replaceFirst("%.*", "")).toList();
     }
 
     /** What the panel keeps by itself, in SQLite: it is there also when MySQL is not. */
@@ -483,35 +497,11 @@ public final class InstallCheck {
         } catch (Exception e) {
             LOGGER.log(java.util.logging.Level.WARNING, "The panel's configuration could not be read", e);
         }
-        f.addresses = ownAddresses();
-    }
-
-    /** The server's addresses that everyone reaches. */
-    private static List<String> ownAddresses() {
-        ServerAddresses.State s = ServerAddresses.read();
-        List<String> own = new ArrayList<>(s.v4().addresses());
-        own.addAll(s.v6().addresses());
-        return own.stream().filter(InstallCheck::everyoneReaches).map(InstallCheck::plain).toList();
+        f.addresses = OutsideCheck.ownAddresses();
     }
 
     private static int number(String s, int otherwise) {
         return text(s).matches("[0-9]{1,5}") ? Integer.parseInt(text(s)) : otherwise;
-    }
-
-    /** False for an address of a home or office network (a test server): the DNS never leads to it. */
-    private static boolean everyoneReaches(String address) {
-        try {
-            java.net.InetAddress a = java.net.InetAddress.ofLiteral(address);
-            boolean uniqueLocal = a instanceof java.net.Inet6Address && (a.getAddress()[0] & 0xFE) == 0xFC;
-            return !a.isSiteLocalAddress() && !a.isLinkLocalAddress() && !a.isLoopbackAddress() && !uniqueLocal;
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
-    }
-
-    /** The one way Java writes an address, so that two can be compared. */
-    private static String plain(String address) {
-        return java.net.InetAddress.ofLiteral(address).getHostAddress().replaceFirst("%.*", "");
     }
 
     private static void readPanel(Facts f) {
@@ -520,7 +510,9 @@ public final class InstallCheck {
         if (f.certificate) {
             PemTls.Check c = PemTls.check("panel", f.host, f.panelPem, key, f.panelChain, Instant.now());
             f.certificateErrors = c.errors();
-            f.selfSigned = selfSigned(f.panelPem);
+            PemTls.Issuer by = PemTls.issuer(f.panelPem);
+            f.selfSigned = by == PemTls.Issuer.ITSELF;
+            f.onlyForTheProxy = by == PemTls.Issuer.CLOUDFLARE_PROXY;
         }
         if (PemTls.dnsName(f.host)) f.throughCloudflare = ZoneDns.throughCloudflare(f.host);
         String who = PanelSeparation.listener(f.port);
@@ -536,19 +528,10 @@ public final class InstallCheck {
             f.outside = OutsideCheck.check(f.host, f.port);
     }
 
-    private static boolean selfSigned(String pem) {
-        try {
-            java.security.cert.X509Certificate leaf = PemTls.certificates(pem).get(0);
-            return leaf.getIssuerX500Principal().equals(leaf.getSubjectX500Principal());
-        } catch (Exception e) {
-            return false;   // unreadable: the check of the certificate says it
-        }
-    }
-
     private static void readMail(Facts f) {
         if (!PemTls.dnsName(f.mail)) return;
         f.mailThroughCloudflare = ZoneDns.throughCloudflare(f.mail);
-        f.mailLeadsTo = leadsTo(f.mail);
+        f.mailLeadsTo = OutsideCheck.leadsTo(f.mail);
         Map<String, String> wrong = new java.util.LinkedHashMap<>();
         for (String a : f.addresses) {
             ReverseDns.Check c = ReverseDns.check(a, f.mail);
@@ -560,7 +543,7 @@ public final class InstallCheck {
         try {
             String pem = Files.readString(MailCertificate.fullchain());
             f.mailCertificateErrors = PemTls.certificateErrors("mail", f.mail, pem, Instant.now());
-            f.mailSelfSigned = selfSigned(pem);
+            f.mailSelfSigned = PemTls.issuer(pem) == PemTls.Issuer.ITSELF;
         } catch (java.io.IOException e) {
             f.mailCertificateErrors = List.of(I18n.tr("console.tls.unreadable"));
         }
@@ -569,6 +552,7 @@ public final class InstallCheck {
     private static void readWebmail(Facts f) {
         if (!PemTls.dnsName(f.webmail) || f.webmail.equals(InstallNames.DEFAULT_WEBMAIL)) return;
         f.webmailThroughCloudflare = ZoneDns.throughCloudflare(f.webmail);
+        if (Boolean.FALSE.equals(f.webmailThroughCloudflare)) f.webmailLeadsTo = OutsideCheck.leadsTo(f.webmail);
         f.webmailCertificate = !f.webmailPem.isEmpty() && !f.webmailKey.isEmpty();
         try {
             // Without its own, the webmail takes the panel's (ServerInstallation), which must then cover its name.
@@ -576,7 +560,9 @@ public final class InstallCheck {
             String key = f.webmailCertificate ? PemTls.readFile(Path.of(f.webmailKey)) : text(Main.dbManager.panelTlsKey());
             if (cert.isEmpty() || key.isEmpty()) return;
             f.webmailCertificateErrors = PemTls.check("webmail", f.webmail, cert, key, Instant.now()).errors();
-            f.webmailSelfSigned = selfSigned(cert);
+            PemTls.Issuer by = PemTls.issuer(cert);
+            f.webmailSelfSigned = by == PemTls.Issuer.ITSELF;
+            f.webmailOnlyForTheProxy = by == PemTls.Issuer.CLOUDFLARE_PROXY;
         } catch (java.io.IOException e) {
             f.webmailCertificateErrors = List.of(e.getMessage());
         }

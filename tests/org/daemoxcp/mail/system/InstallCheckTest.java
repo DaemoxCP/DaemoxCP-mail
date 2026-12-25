@@ -91,6 +91,7 @@ public class InstallCheckTest {
         mistake("root WRONG", f -> f.root = false);
         mistake("system WRONG", f -> f.release = "14.3-RELEASE");
         mistake("system UNKNOWN", f -> f.release = "");
+        mistake("packagedBase LOOK", f -> f.packagedBase = true);
         mistake("zfs LOOK", f -> f.zfs = false);
         mistake("folder WRONG", f -> f.folder = "/root/panel");
         mistake("proc WRONG", f -> { f.proc = false; f.procAtBoot = false; });
@@ -104,6 +105,7 @@ public class InstallCheckTest {
         mistake("nameOfWebmail LOOK", f -> f.host = f.webmail);
         mistake("certificateNone LOOK", f -> f.certificate = false);
         mistake("certificateOwn LOOK", f -> f.selfSigned = true);
+        mistake("certificateProxy LOOK", f -> { f.onlyForTheProxy = true; f.throughCloudflare = false; });
         mistake("certificate WRONG", f -> f.certificateErrors = List.of("The certificate has expired."));
         // Off, and its port not closed yet: one thing to say, not two (its start closes the port).
         mistake("portOff LOOK", f -> { f.listener = ""; f.panelListens = false; f.onlyFromCloudflare = false; f.outside = null; });
@@ -129,10 +131,11 @@ public class InstallCheckTest {
         mistake("webmailNone LOOK|the example", f -> f.webmail = "webmail.example.com");
         mistake("webmailOfMail WRONG", f -> f.webmail = f.mail);
         mistake("webmailNotFound WRONG", f -> f.webmailThroughCloudflare = null);
-        mistake("webmailDirect LOOK", f -> f.webmailThroughCloudflare = false);
+        mistake("webmailElsewhere WRONG", f -> { f.webmailThroughCloudflare = false; f.webmailLeadsTo = List.of("203.0.113.9"); });
         mistake("webmailPort WRONG", f -> f.webmailPort = 9443);
         mistake("webmailCertificate WRONG|its own", f -> f.webmailCertificateErrors = List.of("The key is not the certificate's."));
         mistake("webmailCertificateOwn LOOK", f -> f.webmailSelfSigned = true);
+        mistake("webmailCertificateProxy LOOK", f -> { f.webmailOnlyForTheProxy = true; f.webmailThroughCloudflare = false; });
         for (String[] s : SERVICES) mistake("service-" + s[0] + " WRONG", f -> f.services = without(s[0]));
         mistake("fail2ban LOOK", f -> f.guarded = false);
         mistake("signInUnknown UNKNOWN", f -> f.accounts = f.passkey = f.administrator = false);
@@ -219,6 +222,8 @@ public class InstallCheckTest {
         List<String> stops = InstallCheck.stops(f);
         check("no network and no space: both said, each with what to do " + stops, stops.size() == 2);
         f = good();
+        f.packagedBase = true;
+        check("a base system made of packages stops nothing: the menu asks", InstallCheck.stops(f).isEmpty());
         f.zfs = false;
         check("no ZFS stops nothing: only the way back is missing", InstallCheck.stops(f).isEmpty());
         f = good();

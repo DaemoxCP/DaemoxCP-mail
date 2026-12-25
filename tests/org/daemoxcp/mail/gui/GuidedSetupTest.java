@@ -175,8 +175,7 @@ public class GuidedSetupTest {
             step(t("console.guide.webmail.name.title"), t("server.outside.notFound.fix", "name", WEBMAIL, "addresses", "198.51.100.7, 2001:db8:1:2::7"),
                     t("console.guide.again"), t("console.guide.back"), t("console.guide.goOn"));
             key(KeyType.Enter);
-            step(t("console.guide.webmail.name.title"), t("server.installCheck.webmailDirect.fix", "name", WEBMAIL), t("console.guide.again"), t("console.guide.goOn"));
-            key(KeyType.Enter);
+            // Then straight to the server, without Cloudflare: as good, nothing to say.
             step(t("console.guide.webmail.cert.title"), t("console.guide.webmail.cert.text", "name", WEBMAIL),
                     t("console.guide.next"), t("console.guide.back"), t("console.clear"), t("console.cancel"));
             key(KeyType.Tab, KeyType.Enter);
@@ -326,7 +325,7 @@ public class GuidedSetupTest {
             step(t("console.guide.name.title"), t("server.outside.notFound.fix", "name", NAME, "addresses", "198.51.100.7, 2001:db8:1:2::7"),
                     t("console.guide.again"), t("console.guide.back"), t("console.guide.goOn"));
             key(KeyType.Enter);
-            step(t("console.guide.name.title"), t("server.outside.dnsOnly.fix", "name", NAME),
+            step(t("console.guide.name.title"), t("server.outside.dnsOnly.fix", "name", NAME, "port", "2096"),
                     t("console.guide.again"), t("console.guide.back"), t("console.guide.goOn"));
             key(KeyType.Enter);
             step(t("console.guide.cert.title"), t("console.guide.cert.text", "name", NAME), pemButtons);

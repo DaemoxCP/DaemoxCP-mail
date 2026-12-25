@@ -45,6 +45,8 @@ public final class OutsideCheck {
         NOT_THE_PANEL("notThePanel", State.WRONG),
         /** The name goes straight to the server: "DNS only". */
         DNS_ONLY("dnsOnly", State.LOOK),
+        /** Without the proxy, and to an address that is not one of the server's. */
+        ELSEWHERE("elsewhere", State.LOOK),
         /** No name: an address, or nothing. */
         NO_NAME("noName", State.WRONG),
         /** Cloudflare does not carry the panel's port. */
@@ -214,7 +216,41 @@ public final class OutsideCheck {
         boolean dns = org.daemoxcp.mail.security.PemTls.dnsName(name);
         Answer first = beforeAsking(dns, dns ? CloudflareRanges.throughCloudflare(name) : Boolean.FALSE, port);
         if (dns) first = withTheZone(first, org.daemoxcp.mail.security.ZoneDns.zoneSaysCloudflare(name), port);
+        if (first == Answer.DNS_ONLY && elsewhere(leadsTo(name), ownAddresses())) first = Answer.ELSEWHERE;
         return first == null ? null : result(first, name, port, 0);
+    }
+
+    /** Whether a name leads to none of the server's addresses; false when one of the two is not known. Pure. */
+    static boolean elsewhere(java.util.List<String> found, java.util.List<String> own) {
+        return !found.isEmpty() && !own.isEmpty() && found.stream().noneMatch(own::contains);
+    }
+
+    /** The addresses the DNS gives for a name, from its own zone first; empty when there are none, or no answer. */
+    public static java.util.List<String> leadsTo(String name) {
+        java.util.List<java.net.InetAddress> found = org.daemoxcp.mail.security.ZoneDns.addresses(name);
+        try {
+            if (found.isEmpty()) found = java.util.List.of(java.net.InetAddress.getAllByName(name));
+        } catch (java.net.UnknownHostException e) {
+            return java.util.List.of();
+        }
+        return found.stream().map(a -> a.getHostAddress().replaceFirst("%.*", "")).toList();
+    }
+
+    /** The server's addresses that everyone reaches, written as Java writes them, so that two can be compared. */
+    static java.util.List<String> ownAddresses() {
+        return java.util.Arrays.stream(addresses.get().split(", ")).filter(OutsideCheck::everyoneReaches)
+                .map(a -> java.net.InetAddress.ofLiteral(a).getHostAddress().replaceFirst("%.*", "")).toList();
+    }
+
+    /** False for an address of a home or office network (a test server): the DNS never leads to it. */
+    private static boolean everyoneReaches(String address) {
+        try {
+            java.net.InetAddress a = java.net.InetAddress.ofLiteral(address);
+            boolean uniqueLocal = a instanceof java.net.Inet6Address && (a.getAddress()[0] & 0xFE) == 0xFC;
+            return !a.isSiteLocalAddress() && !a.isLinkLocalAddress() && !a.isLoopbackAddress() && !uniqueLocal;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     /** The check of the panel's name and port. It may take as long as {@link #LIMIT}. */
@@ -236,7 +272,7 @@ public final class OutsideCheck {
     /** With the server's own addresses, for the answers that say where the record must lead. */
     private static Result result(Answer answer, String name, int port, int status) {
         boolean needed = switch (answer) {
-            case NOT_FOUND, NOT_REACHED, OTHER_NAME, NOT_THE_PANEL -> true;
+            case NOT_FOUND, NOT_REACHED, OTHER_NAME, NOT_THE_PANEL, ELSEWHERE -> true;
             default -> false;
         };
         return new Result(answer, name, port, status, needed ? addresses.get() : "");

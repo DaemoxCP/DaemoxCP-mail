@@ -78,6 +78,23 @@ public final class PemTls {
         return s;
     }
 
+    /** Who issued a certificate, for what it is worth to the browsers. */
+    public enum Issuer { OTHER, ITSELF, CLOUDFLARE_PROXY }
+
+    /**
+     * Self-signed, one of Cloudflare's Origin Server (only Cloudflare's proxy trusts it: a browser that arrives without
+     * the proxy warns), or anybody else's. An unreadable one is anybody else's: the check of the certificate says it.
+     */
+    public static Issuer issuer(String pem) {
+        try {
+            X509Certificate leaf = certificates(pem).get(0);
+            if (leaf.getIssuerX500Principal().equals(leaf.getSubjectX500Principal())) return Issuer.ITSELF;
+            return leaf.getIssuerX500Principal().getName().contains("CloudFlare Origin ") ? Issuer.CLOUDFLARE_PROXY : Issuer.OTHER;
+        } catch (Exception e) {
+            return Issuer.OTHER;
+        }
+    }
+
     /** The certificates of the PEM, in order (the first one is the server's). */
     public static List<X509Certificate> certificates(String pem) throws Exception {
         CertificateFactory cf = CertificateFactory.getInstance("X.509");

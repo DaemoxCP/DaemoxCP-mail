@@ -95,6 +95,13 @@ public class OutsideCheckTest {
         String source = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/org/daemoxcp/mail/system/OutsideCheck.java"));
         check("root starts it as nobody", source.contains("NOBODY = \"nobody\"") && source.contains("RunAs.line(NOBODY, NOBODY, java"));
 
+        System.out.println("\n== A name that leads to another machine ==");
+        List<String> own = List.of("198.51.100.7", "2001:db8:0:0:0:0:0:7");
+        check("to one of the server's addresses: no", !OutsideCheck.elsewhere(List.of("198.51.100.7", "203.0.113.9"), own)
+                && !OutsideCheck.elsewhere(List.of("2001:db8:0:0:0:0:0:7"), own));
+        check("to none of them: yes", OutsideCheck.elsewhere(List.of("203.0.113.9"), own));
+        check("one of the two not known: nothing is said", !OutsideCheck.elsewhere(List.of(), own) && !OutsideCheck.elsewhere(List.of("203.0.113.9"), List.of()));
+
         System.out.println("\n== The texts ==");
         for (String lang : new String[]{"en", "it"}) {
             I18n.setCurrent(lang);

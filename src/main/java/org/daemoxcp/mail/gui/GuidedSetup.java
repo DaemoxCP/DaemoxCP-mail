@@ -51,7 +51,9 @@ final class GuidedSetup {
 
         @Override default String inTheDns(String name) {
             OutsideCheck.Result r = lookUp.apply(name, port());
-            return r == null || r.answer() == OutsideCheck.Answer.NOT_YET ? null : aboutTheDns(whose(), r);
+            // The webmail straight to the server is as good: the mail's name shows its address to everyone anyway.
+            return r == null || r.answer() == OutsideCheck.Answer.NOT_YET || whose().equals("webmail") && r.answer() == OutsideCheck.Answer.DNS_ONLY
+                    ? null : aboutTheDns(whose(), r);
         }
 
         /** Why the certificate cannot stay empty, or null when it can. */
@@ -163,14 +165,9 @@ final class GuidedSetup {
 
     /** What the DNS says and what to do; for the webmail, what is not about the panel in its own words. Pure. */
     static String aboutTheDns(String whose, OutsideCheck.Result r) {
-        String webmail = !whose.equals("webmail") ? null : switch (r.answer()) {
-            case DNS_ONLY -> "webmailDirect";
-            case WRONG_PORT -> "webmailPort";
-            default -> null;
-        };
-        if (webmail == null) return r.text() + "\n\n" + r.fix();
+        if (!whose.equals("webmail") || r.answer() != OutsideCheck.Answer.WRONG_PORT) return r.text() + "\n\n" + r.fix();
         Map<String, String> v = Map.of("name", r.name(), "port", String.valueOf(r.port()), "ports", OutsideCheck.ports());
-        return I18n.tr("server.installCheck." + webmail + ".text", v) + "\n\n" + I18n.tr("server.installCheck." + webmail + ".fix", v);
+        return I18n.tr("server.installCheck.webmailPort.text", v) + "\n\n" + I18n.tr("server.installCheck.webmailPort.fix", v);
     }
 
     /** The DNS asked with a window that says so: without an answer it can take some seconds. */

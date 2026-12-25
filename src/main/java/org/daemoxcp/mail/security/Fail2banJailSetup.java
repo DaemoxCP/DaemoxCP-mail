@@ -275,7 +275,53 @@ public final class Fail2banJailSetup {
         if (roundcubeLogpath == null) {
             roundcubeLogpath = "/usr/local/www/roundcube/logs/userlogins";
         }
-        return generateMailJailsConfigImpl(roundcubeLogpath);
+        return withWebmailPorts(generateMailJailsConfigImpl(roundcubeLogpath), webmailPort());
+    }
+
+    /** The port the webmail listens on, as the panel's configuration says; empty when it is not known. */
+    static String webmailPort() {
+        try {
+            String port = org.daemoxcp.mail.Main.dbManager == null ? null : org.daemoxcp.mail.Main.dbManager.getRoundcubePort();
+            return port == null || port.isBlank() ? "8443" : port.trim();
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    /**
+     * The webmail's jail closes the port the webmail listens on. Until 25/12/2026 it closed 80 and 443 only, and the
+     * webmail is on 8443: whoever was banned went on trying passwords there, on a webmail reached straight, without
+     * Cloudflare in between. Only the lines as the panel writes them, in that jail's section: ports chosen by an
+     * administrator stay.
+     */
+    static String withWebmailPorts(String mailLocal, String port) {
+        if (!port.matches("[0-9]{1,5}")) return mailLocal;
+        String ports = port.equals("80") || port.equals("443") ? "http,https" : "http,https," + port;
+        StringBuilder out = new StringBuilder(mailLocal.length() + 16);
+        boolean inside = false;
+        for (String line : mailLocal.split("(?<=\n)")) {
+            if (line.startsWith("[")) inside = line.strip().equals("[roundcube-auth]");
+            if (inside) line = line.replaceFirst("^(port *= *)http,https(,[0-9]+)?(?=\\s*$)", "$1" + ports)
+                    .replaceFirst("^(action *= *pf\\[name=roundcube, port=\")http,https(,[0-9]+)?(?=\"\\]\\s*$)", "$1" + ports);
+            out.append(line);
+        }
+        return out.toString();
+    }
+
+    /** At startup, on a server set up before, or whose webmail has changed port. Returns whether the file changed. */
+    static boolean refreshWebmailPorts(Path mailLocal, String port) {
+        try {
+            if (!Files.isRegularFile(mailLocal, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return false;
+            String now = Files.readString(mailLocal, java.nio.charset.StandardCharsets.UTF_8);
+            String wanted = withWebmailPorts(now, port);
+            if (wanted.equals(now)) return false;
+            org.daemoxcp.mail.system.PanelMarker.replaceKeeping(mailLocal, wanted);
+            LOGGER.info("[Fail2banJailSetup] DONE: " + mailLocal + ": a ban of the webmail's jail closes port " + port + " too");
+            return true;
+        } catch (java.io.IOException e) {
+            LOGGER.warning("[Fail2banJailSetup] Cannot bring " + mailLocal + " up to date: " + e.getMessage());
+            return false;
+        }
     }
 
     private String generateMailJailsConfigImpl(String roundcubeLogpath) {

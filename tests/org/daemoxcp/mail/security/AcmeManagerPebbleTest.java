@@ -179,6 +179,20 @@ public class AcmeManagerPebbleTest {
 
     static void http(AcmeManager m) throws Exception {
         System.out.println("== 1. Port 80");
+        java.util.function.Function<String, List<String>> dns = AcmeManager.leadsTo;
+        AcmeManager.leadsTo = n -> n.equals(HOST) ? List.of("198.51.100.7", "2001:db8::7") : n.startsWith("autoconfig.") ? List.of("203.0.113.9") : List.of();
+        check("autoconfig. that leads elsewhere, mta-sts. not in the DNS: the host alone asked for", m.namesForHttp(HOST).equals(List.of(HOST))
+                && m.namesFor(HOST).equals(THREE));
+        AcmeManager.CertificateResult alone = m.issueHttp(HOST);
+        System.out.println("  (" + alone.message + ")");
+        check("  issued and installed for it, and the two left out are said", alone.success
+                && alone.message.equals(I18n.tr("server.acme.issuedWithNames", Map.of("n", "1")) + " "
+                        + I18n.tr("server.acme.leftOut", Map.of("names", THREE.get(1) + ", " + THREE.get(2))))
+                && MailCertificate.problems(List.of(HOST), Files.readString(MailCertificate.fullchain()), Files.readString(MailCertificate.key()), java.time.Instant.now(), true) == null
+                && !threeNames());
+        AcmeManager.leadsTo = n -> List.of("198.51.100.7");
+        check("  the DNS leads them here now: all three asked for", m.namesForHttp(HOST).equals(THREE));
+        RELOADS.clear();
         int logs = logCount();
         AcmeManager.CertificateResult r = m.issueHttp(HOST);
         System.out.println("  (" + r.message + ")");
@@ -198,6 +212,10 @@ public class AcmeManagerPebbleTest {
                 && attrs(AcmeManager.logs).equals("root:wheel 700") && attrs(newestLog()).equals("root:wheel 600")
                 && !Files.readString(newestLog()).contains("PRIVATE KEY") && Files.readString(newestLog()).contains("BEGIN CERTIFICATE"));
         check("  acme.sh's own file says it: not records, read back as http", noSetting(m, "http"));
+
+        AcmeManager.leadsTo = n -> n.equals(HOST) ? List.of("198.51.100.7") : List.of();
+        check("  out of the DNS again: still asked for, the installed certificate has them", m.namesForHttp(HOST).equals(THREE));
+        AcmeManager.leadsTo = dns;
 
         System.out.println("\n-- port 80 in use by another program");
         BigInteger before = installedSerial();

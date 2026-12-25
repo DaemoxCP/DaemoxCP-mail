@@ -242,6 +242,24 @@ public class AcmeManager {
         return new ArrayList<>(names);
     }
 
+    /** Where the DNS leads a name; replaced by the tests. */
+    static volatile java.util.function.Function<String, List<String>> leadsTo = org.daemoxcp.mail.system.OutsideCheck::leadsTo;
+
+    /**
+     * The names for an order over port 80. There Let's Encrypt visits every name, and one it cannot reach fails the
+     * whole order: autoconfig. and mta-sts., which the panel adds by itself, are asked for only when the DNS leads them
+     * where it leads the host (25/12/2026: until then a domain without them could not have a certificate this way).
+     * Those the installed certificate has are never taken away.
+     */
+    List<String> namesForHttp(String host) {
+        List<String> names = namesFor(host), installed = inPlace.installedCertificateNames();
+        List<String> here = names.size() > 1 ? leadsTo.apply(names.get(0)) : List.of();
+        List<String> asked = new ArrayList<>(names.subList(0, 1));
+        for (String n : names.subList(1, names.size()))
+            if (installed.stream().anyMatch(n::equalsIgnoreCase) || leadsTo.apply(n).stream().anyMatch(here::contains)) asked.add(n);
+        return asked;
+    }
+
     /** The names to renew: the installed certificate's (the host first), or the host alone. */
     List<String> renewalNames(String host) {
         LinkedHashSet<String> names = new LinkedHashSet<>();
@@ -259,7 +277,11 @@ public class AcmeManager {
     /** The HTTP challenge for the host's names: port 80 opened by the panel for the duration of the order. */
     public CertificateResult issueHttp(String hostname) {
         if (!AcmeSh.name(hostname)) return new CertificateResult(false, I18n.tr("server.acme.badHostname"), null);
-        return order(namesFor(hostname), Method.HTTP, "issue-http");
+        List<String> names = namesForHttp(hostname), left = namesFor(hostname);
+        left.removeAll(names);
+        CertificateResult r = order(names, Method.HTTP, "issue-http");
+        return !r.success || left.isEmpty() ? r
+                : new CertificateResult(true, r.message + " " + I18n.tr("server.acme.leftOut", Map.of("names", String.join(", ", left))), r.output);
     }
 
     /**

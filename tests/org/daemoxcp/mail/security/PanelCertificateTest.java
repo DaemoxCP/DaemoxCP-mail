@@ -148,12 +148,29 @@ public class PanelCertificateTest {
                 && s.getString("commaList").startsWith("173.245.48.0/20, ") && s.getString("commaList").endsWith("2c0f:f248::/32"));
         check("Cloudflare changed it: changed", "changed".equals(ProviderFirewall.withList(new JSONObject(), changed, ack).getString("state")));
         check("no list downloaded: unknown, saying so", "unknown".equals(ProviderFirewall.withList(new JSONObject(), null, ack).getString("state")));
-        JSONObject rules = ProviderFirewall.rules(new java.util.TreeSet<>(), 2096, 8443, false);
-        check("rules: SSH 22 when sshd's ports are unknown, mail ports, panel and webmail only for Cloudflare",
+        java.util.function.BiFunction<Boolean, Boolean, JSONObject> of = (panel, webmail) -> ProviderFirewall.rules(new java.util.TreeSet<>(),
+                new ProviderFirewall.Door(2096, "mail1.example.net", panel), new ProviderFirewall.Door(8443, "webmail.example.org", webmail), false);
+        JSONObject rules = of.apply(true, true);
+        check("rules: SSH 22 when sshd's ports are unknown, mail ports, panel and webmail only for Cloudflare when their names go through it",
                 rules.getJSONArray("ssh").toList().equals(List.of(22))
                 && rules.getJSONArray("open").toList().equals(List.of(25, 80, 143, 443, 465, 587, 993))
-                && rules.getJSONArray("cloudflare").toList().equals(List.of(2096, 8443)));
-        check("rules with POP3 on: 110 and 995 too", ProviderFirewall.rules(new java.util.TreeSet<>(List.of(2222)), 2096, 8443, true)
+                && from(rules, "panel").equals("2096 cloudflare") && from(rules, "webmail").equals("8443 cloudflare")
+                && ProviderFirewall.throughCloudflare(rules));
+        rules = of.apply(false, false);
+        check("  straight to the server: the panel for the administrator's addresses, the webmail for everyone, no list",
+                from(rules, "panel").equals("2096 yours") && from(rules, "webmail").equals("8443 everyone") && !ProviderFirewall.throughCloudflare(rules));
+        rules = of.apply(false, true);
+        check("  the webmail alone through Cloudflare: the list is of use", from(rules, "panel").equals("2096 yours")
+                && from(rules, "webmail").equals("8443 cloudflare") && ProviderFirewall.throughCloudflare(rules));
+        rules = of.apply(null, false);
+        check("  a name that is not in the DNS: not known yet, with the name", from(rules, "panel").equals("2096 unknown")
+                && rules.getJSONObject("web").getJSONObject("panel").getString("name").equals("mail1.example.net"));
+        check("  without a name it is opened by the address, straight; without a port there is no rule",
+                Boolean.FALSE.equals(ProviderFirewall.Door.of(2096, "").cloudflare()) && Boolean.FALSE.equals(ProviderFirewall.Door.of(2096, "192.0.2.4").cloudflare())
+                && ProviderFirewall.rules(new java.util.TreeSet<>(), new ProviderFirewall.Door(-1, "", false), new ProviderFirewall.Door(-1, "", false), false)
+                        .getJSONObject("web").isEmpty());
+        check("rules with POP3 on: 110 and 995 too", ProviderFirewall.rules(new java.util.TreeSet<>(List.of(2222)),
+                new ProviderFirewall.Door(2096, "", false), new ProviderFirewall.Door(8443, "", false), true)
                 .getJSONArray("open").toList().equals(List.of(25, 80, 110, 143, 443, 465, 587, 993, 995)));
 
         ProviderFirewall.Source before = ProviderFirewall.source;
@@ -177,5 +194,11 @@ public class PanelCertificateTest {
             ProviderFirewall.source = before;
             ProviderFirewall.statePath = statePath;
         }
+    }
+
+    /** "port from" of one of the two doors. */
+    static String from(JSONObject rules, String door) {
+        JSONObject d = rules.getJSONObject("web").getJSONObject(door);
+        return d.getInt("port") + " " + d.getString("from");
     }
 }
