@@ -145,7 +145,7 @@ public class SeparatedPanelTest {
         Main.sessions.revoke(early);
         String start = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/RootPartStart.java"));
         check("  and before it starts the web part", start.indexOf("root.closePreviousSessions()") > 0
-                && start.indexOf("root.closePreviousSessions()") < start.indexOf("PanelSeparation.start("));
+                && start.indexOf("root.closePreviousSessions()") < start.indexOf("PanelSeparation.startWebPart("));
 
         boolean same = root.routes().keySet().equals(web.routes().keySet());
         for (String p : root.routes().keySet()) {
