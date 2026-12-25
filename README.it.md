@@ -1131,14 +1131,13 @@ connessione di un telefono) o dalla console del fornitore, e toglilo con `fail2b
 
 Il pannello parla italiano e inglese. Usa, in quest'ordine:
 
-1. la lingua scelta col selettore nella barra in alto, salvata con l'account (ti segue su ogni browser);
+1. la lingua scelta col globo nella barra in alto, salvata con l'account (ti segue su ogni browser);
 2. quella scelta prima di entrare;
 3. la lingua preferita dal browser, fra quelle del pannello;
 4. l'inglese.
 
 Ogni testo dell'interfaccia sta in `src/main/resources/lang/`, un file per lingua col suo codice ISO 639-1
-(`it.json`, `en.json`): chiavi piatte, nessun testo nelle pagine o nel codice. Una lingua nuova è un file nuovo, e il
-suo codice in un elenco:
+(`it.json`, `en.json`): chiavi piatte, nessun testo nelle pagine o nel codice. Una lingua nuova è un file nuovo:
 
 1. Copia `en.json` col codice nuovo, per esempio `es.json`, e traduci i valori. Lascia come sono le chiavi e i
    `{valori}` fra graffe. I testi `.html` possono usare solo `<strong>`, `<em>`, `<code>`, `<kbd>` e `<br>`.
@@ -1146,15 +1145,13 @@ suo codice in un elenco:
    aggiunge quelle che le dà CLDR (`chiave.few`, `chiave.many`…). Il pannello sceglie la forma con le regole di
    CLDR: `I18n.pluralCategory` sul server, `Intl.PluralRules` nel browser. Per una lingua che non è in
    `I18n.PLURAL_RULES` prima va scritta lì la sua regola.
-3. Aggiungi il codice all'elenco della procedura del database `set_admin_language` (`SqlCatalog.java`): il
-   database salva solo le lingue del pannello. La procedura si aggiorna da sola al prossimo avvio.
-4. Ricostruisci il jar (`tools/build-jar.sh`) e fai girare `I18nTest` e `layout-browser-test.js`
-   ([tests/README.md](tests/README.md)). Rifiutano una chiave che l'italiano non ha, un `{valore}` che manca, una
-   forma del plurale che la lingua non ha e una lingua che manca dall'elenco della procedura.
+3. Ricostruisci il jar (`tools/build-jar.sh`) e fai girare `I18nTest` e `layout-browser-test.js`
+   ([tests/README.md](tests/README.md)). Rifiutano una chiave che l'italiano non ha, un `{valore}` che manca e una
+   forma del plurale che la lingua non ha.
 
-Al riavvio la lingua è nel selettore, scritta nella sua lingua (*Español*, *Français*). Con tre o più lingue i due
-pulsanti diventano un menu. Il file può essere parziale: un testo che manca si vede in inglese, poi in italiano.
-Le date nelle pagine seguono la lingua.
+Al riavvio la lingua è nell'elenco del globo, in alto a destra in ogni pagina e in quella di accesso, scritta
+nella sua lingua (*Español*, *Français*). Il file può essere parziale: un testo che manca si vede in inglese,
+poi in italiano. Le date nelle pagine seguono la lingua.
 
 La console (il menu a schermo e i comandi come `--access-code` o `--ip-family`) gira da root e non sa chi c'è davanti
 al terminale. Prende, in quest'ordine:

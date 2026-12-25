@@ -146,23 +146,21 @@ public class I18nTest {
                 && plural("ar", 2, "two") && plural("ar", 3, "few") && plural("ar", 11, "many") && plural("ar", 100, "other"));
         check("plural forms: Japanese only other; German like English", plural("ja", 1, "other") && plural("de", 1, "one")
                 && plural("de", 0, "other") && plural("en", 1, "one") && plural("en", 0, "other"));
-        String buttons = Layout.languageSwitch("it", List.of("it", "en"));
-        check("two languages: two buttons, the current one pressed, each named in its language",
-                buttons.contains("data-set-lang=\"it\" lang=\"it\" aria-pressed=\"true\" title=\"Italiano\">IT</button>")
-                && buttons.contains("data-set-lang=\"en\" lang=\"en\" aria-pressed=\"false\" title=\"English\">EN</button>")
-                && !buttons.contains("<select"));
-        String menu = Layout.languageSwitch("es", three);
-        check("three languages: a menu with its label, each language in its own language, the current one chosen",
-                menu.contains("<label class=\"visually-hidden\" for=\"languageSelect\">{{t:layout.language}}</label>")
-                && menu.contains("<select id=\"languageSelect\"") && menu.contains("data-set-lang-select")
-                && menu.contains("<option value=\"es\" lang=\"es\" selected>Español</option>")
-                && menu.contains("<option value=\"it\" lang=\"it\">Italiano</option>") && count(menu, " selected") == 1
-                && !menu.contains("data-set-lang=\""));
+        String two = Layout.languageSwitch("it", List.of("it", "en")), menu = Layout.languageSwitch("es", three);
+        check("the globe says which language is in use, its name in that language, its code for a phone",
+                two.contains("<i class=\"fas fa-globe\" aria-hidden=\"true\"></i><span class=\"visually-hidden\">{{t:layout.language}}: </span>"
+                    + "<span class=\"lang-name\" lang=\"it\">Italiano</span><span class=\"lang-code\" aria-hidden=\"true\">IT</span></button>")
+                && menu.contains("<span class=\"lang-name\" lang=\"es\">Español</span><span class=\"lang-code\" aria-hidden=\"true\">ES</span>"));
+        check("the list, with two languages or three: each in its own language, the current one marked",
+                count(two, "data-set-lang=\"") == 2 && count(menu, "data-set-lang=\"") == three.size() && count(two, "aria-current") == 1
+                && menu.contains("class=\"dropdown-item active\" aria-current=\"true\" data-set-lang=\"es\" lang=\"es\"><i class=\"fas fa-check\" aria-hidden=\"true\"></i>Español</button>")
+                && menu.contains("class=\"dropdown-item\" data-set-lang=\"it\" lang=\"it\"><i class=\"fas fa-check\" aria-hidden=\"true\"></i>Italiano</button>")
+                && count(menu, "aria-current") == 1);
         check("the frame uses the panel's languages", Layout.expand("<b>{{LANGUAGE_SWITCH}}</b>", "en", Layout.Viewer.NOBODY)
                 .contains(Layout.languageSwitch("en", I18n.LANGUAGES)));
-        check("the database procedure set_admin_language lists exactly the panel's languages (a new one goes in SqlCatalog too)",
-                org.daemoxcp.mail.database.SqlCatalog.WEB_CREATE_SET_ADMIN_LANGUAGE.contains("p_language NOT IN ("
-                        + String.join(", ", I18n.LANGUAGES.stream().map(l -> "'" + l + "'").toList()) + ")"));
+        check("no list of languages in the database: a new one is its file alone (set_admin_language)",
+                Pattern.compile("'(" + String.join("|", I18n.LANGUAGES) + ")'").matcher(
+                        org.daemoxcp.mail.database.SqlCatalog.WEB_CREATE_SET_ADMIN_LANGUAGE).results().count() == 0);
 
         System.out.println("\n== The pages ==");
         Set<String> used = new TreeSet<>();

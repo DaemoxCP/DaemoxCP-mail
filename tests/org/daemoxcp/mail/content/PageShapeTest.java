@@ -38,11 +38,11 @@ public class PageShapeTest {
      * panels' tests. After the second come the page's own styles; what only this panel has is in mail.css, after the first.
      */
     static final List<Map.Entry<String, String>> SHARED = List.of(
-            Map.entry("panel.css", "544ae9014520e057a48499737f146dc86205be63f65b5b47090728912853af39"),
+            Map.entry("panel.css", "52c4bd9c59a77118e673e997aaf23a50ed92c005a212f6e1ed690270688dea52"),
             Map.entry("page-shape.css", "e71ab3ebdd72b53ba68faaa86828f05d4458382306739e3085dd372970ee8bc1"),
             Map.entry("readable.css", "cd3f3fde4bb153e486fda197c9022d2f671fb6335820bbe300d4421e90068d75"),
-            Map.entry("frame.css", "de1930750f305f8300bddc61206cdb48ed949d24fa4581f77995cb99e2f79bdc"),
-            Map.entry("look.css", "7e610b7045e815147c3e3a3cc931112dacc0323c88517e41acd3e314119376ce"),
+            Map.entry("frame.css", "132bec7c209ec4586b2d2578b7f59457e7c75cad12268d0ddfff9447cff4115e"),
+            Map.entry("look.css", "fdbfe1046ff53913b9eed3dbec26477f83883271c2523cf8a4097e1c75e91954"),
             Map.entry("touch-and-motion.css", "51272a9011d3d9f901409baa5485337177cb591c394c3fd2df659a0d85108f57"));
 
     static int failed = 0;

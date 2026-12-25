@@ -147,33 +147,23 @@ public final class Layout {
     }
 
     /**
-     * The language selector. With two languages the IT/EN buttons, with the current language's one pressed: with
-     * two choices they are the fastest and take little space. With three or more a menu (a native select,
-     * accessible with the keyboard and by screen readers, narrow even at 375 px), with each language written in
-     * the language itself. The name of the language (title and options) is always in its own language, with
-     * lang= so that the screen reader pronounces it right. Either comes after the icon that names it (frame.css).
+     * The language selector: a button with a globe and the language in use, and behind it the list of the panel's
+     * languages with that one ticked. The same with two languages and with twenty. Each name is written in its own
+     * language, with lang= so that a screen reader pronounces it right; on a phone the button shows the code alone, the
+     * name staying for a screen reader (frame.css).
      */
     public static String languageSwitch(String lang, java.util.List<String> languages) {
-        if (languages.size() <= 2) {
-            StringBuilder buttons = new StringBuilder();
-            for (String l : languages) {
-                boolean current = l.equals(lang);
-                buttons.append("<button type=\"button\" class=\"btn btn-outline-secondary").append(current ? " active" : "")
-                       .append("\" data-set-lang=\"").append(l).append("\" lang=\"").append(l).append("\" aria-pressed=\"")
-                       .append(current).append("\" title=\"").append(text(I18n.nativeName(l))).append("\">")
-                       .append(l.toUpperCase(java.util.Locale.ROOT)).append("</button>");
-            }
-            return "<div class=\"lang-switch\"><i class=\"fas fa-language\" aria-hidden=\"true\"></i>"
-                    + "<div class=\"btn-group btn-group-sm\" role=\"group\" aria-label=\"{{t:layout.language}}\">" + buttons + "</div></div>";
-        }
-        StringBuilder options = new StringBuilder();
+        StringBuilder choices = new StringBuilder();
         for (String l : languages) {
-            options.append("<option value=\"").append(l).append("\" lang=\"").append(l).append("\"")
-                   .append(l.equals(lang) ? " selected" : "").append(">").append(text(I18n.nativeName(l))).append("</option>");
+            choices.append("<li><button type=\"button\" class=\"dropdown-item").append(l.equals(lang) ? " active\" aria-current=\"true" : "")
+                   .append("\" data-set-lang=\"").append(l).append("\" lang=\"").append(l)
+                   .append("\"><i class=\"fas fa-check\" aria-hidden=\"true\"></i>").append(text(I18n.nativeName(l))).append("</button></li>");
         }
-        return "<div class=\"lang-switch\"><i class=\"fas fa-language\" aria-hidden=\"true\"></i>"
-                + "<label class=\"visually-hidden\" for=\"languageSelect\">{{t:layout.language}}</label>"
-                + "<select id=\"languageSelect\" class=\"form-select form-select-sm w-auto\" data-set-lang-select>" + options + "</select></div>";
+        return "<div class=\"dropdown lang-switch\"><button type=\"button\" class=\"btn btn-sm btn-outline-secondary dropdown-toggle\""
+                + " data-bs-toggle=\"dropdown\" aria-expanded=\"false\" title=\"{{t:layout.language}}\"><i class=\"fas fa-globe\" aria-hidden=\"true\"></i>"
+                + "<span class=\"visually-hidden\">{{t:layout.language}}: </span><span class=\"lang-name\" lang=\"" + lang + "\">" + text(I18n.nativeName(lang))
+                + "</span><span class=\"lang-code\" aria-hidden=\"true\">" + lang.toUpperCase(java.util.Locale.ROOT) + "</span></button>"
+                + "<ul class=\"dropdown-menu dropdown-menu-end\">" + choices + "</ul></div>";
     }
 
     /**
@@ -195,9 +185,6 @@ function panelSetLanguage(lang) {
 }
 document.querySelectorAll('[data-set-lang]').forEach(function (button) {
     button.addEventListener('click', function () { panelSetLanguage(button.getAttribute('data-set-lang')); });
-});
-document.querySelectorAll('[data-set-lang-select]').forEach(function (select) {
-    select.addEventListener('change', function () { panelSetLanguage(select.value); });
 });
 """, true);
 

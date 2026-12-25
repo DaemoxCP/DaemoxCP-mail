@@ -137,9 +137,8 @@ public class IconsKeptTest {
 
         System.out.println("== 5. The language switch ==");
         String layout = Files.readString(LAYOUT);
-        int switches = layout.split(Pattern.quote("\"<div class=\\\"lang-switch\\\"><i class=\\\"fas fa-language\\\" aria-hidden=\\\"true\\\"></i>\""), -1).length - 1;
-        check("the IT/EN buttons and the menu both come after the language icon, decorative (" + switches + " of 2)",
-                switches == 2 && css.contains(".lang-switch { display: inline-flex;"));
+        check("the language button has the globe, decorative, and the language in use its tick",
+                layout.contains("<i class=\\\"fas fa-globe\\\" aria-hidden=\\\"true\\\"></i>") && css.contains(".lang-switch .dropdown-item:not(.active) i { visibility: hidden; }"));
 
         System.out.println("== 6. Badges of a state and of a role ==");
         check("frame.css draws an icon before every green, red and yellow badge, in the solid font",

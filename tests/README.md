@@ -724,14 +724,14 @@ header that had stayed a table cell.
 `icons-browser-test.js` (Playwright and Node, VM): a free Font Awesome icon on everything that has one (18/12/2026,
 the owner's wish), signed in, on the sign-in page and the 19 pages of the menu (the first domain chosen on DNS), after
 their scripts have run, hidden parts too: every button, button-looking link, tab, menu entry and dropdown item with
-words has an icon beside them; the language switch's buttons (IT, EN) are named by the icon before the group; every
+words has an icon beside them; the language's button has the globe; every
 heading h1 to h4 has an icon, or says that its icon is the one drawn right above it (data-icon-above) and that one is
 there; every notice shows an icon, its own or the one frame.css draws for its kind; every green, red or yellow
 badge shows an icon for its colour and every role's badge the role's icon; every icon is decorative (aria-hidden) or an
 image with a name (role="img" and aria-label: the home page's DNS ticks). At least 750 controls, 230 headings and 60
 badges, or the test fails. On the test VM's panel with a domain, a mailbox and an alias: ALL OK (865 controls, 271
 headings, 73 badges, 79 notices). With the code before: 78 FAILED (138 buttons, 39 headings, 30 notices and 68 badges
-without an icon, and the language switch without its name). Planted, each red: a page's button without its icon, the
+without an icon, and the language's button without its globe). Planted, each red: a page's button without its icon, the
 notices' icons taken away, the superadmin's role without its icon.
 
 `session-idle-browser-test.js` (Playwright and Node, VM): the half hour without activity and its warning, signed in,
@@ -2092,10 +2092,10 @@ panelIconText(element, icon, words) (panel-reboot.js), which puts a decorative i
 icon written in a page, the frame or a script is decorative (aria-hidden="true"), or an image with a name. frame.css
 gives every notice the icon of its kind (danger, warning, success, info) with an empty alternative text, every green,
 red and yellow badge the icon of its colour, every role's badge the role's icon, and a notice or badge with its own icon
-keeps only that one; it is in every page (the signed-in ones, the sign-in and the first-run page). The language switch
-(the IT/EN buttons, or the menu with three languages or more) has the icon that names it. Planted, each red: a dialog's
+keeps only that one; it is in every page (the signed-in ones, the sign-in and the first-run page). The language's
+button has the globe. Planted, each red: a dialog's
 title rewritten with textContent by its id, the shared dialog's button through a variable, an empty title filled with
-textContent, an icon read aloud, the warning notices without their icon, the language switch without its icon, the
+textContent, an icon read aloud, the warning notices without their icon, the language's button without its globe, the
 first-run page without frame.css, the viewer's role without its icon.
 
     java -cp tests org.daemoxcp.mail.content.IconsKeptTest
@@ -2106,12 +2106,13 @@ the same keys. Every language, partial ones too, has only keys Italian has, no e
 {values}, only the plural forms CLDR gives it, a written plural rule, and no right-to-left language
 yet. Each of these rules is also run on a bad file made in the test, to see it fail for the right
 reason. Then any number of languages: the files found, the fallback chain (the language, English,
-Italian), the plural forms of ten languages, the names of the languages in their own language, two
-buttons for two languages and a menu for three, the database procedure taking exactly the panel's
-languages. Every {{t:key}} and every t('key') of the scripts exists in Italian and English; no script
-hides the t function behind a variable with the same name; a completed page has no placeholders
-left. Then the language of a request (Accept-Language with the weights, the cookie) and the frame:
-the four sections, every page served by the panel in the menu, the page you are on marked.
+Italian), the plural forms of ten languages, the names of the languages in their own language, the
+menu behind the globe with two languages and with three, no list of languages in the database (a new
+one is its file alone). Every {{t:key}} and every t('key') of the scripts exists in Italian and
+English; no script hides the t function behind a variable with the same name; a completed page has
+no placeholders left. Then the language of a request (Accept-Language with the weights, the cookie)
+and the frame: the four sections, every page served by the panel in the menu, the page you are on
+marked.
 
 **LanguageRoutesTest** — the languages on the real server (SSLMailServer), over HTTPS, with the
 test MySQL: the dictionary /i18n/(language).js, the language of the sign-in page (cookie before the
@@ -2386,14 +2387,16 @@ in every state that has a colour, in the page and in the sign-in page, light and
 Sending limits, Statistics and Administrators pages, which no link reached before), the entry of the
 page you are on, "Section › Page" in the top bar, "Skip to content" at the first Tab, the language
 change (the request with the CSRF token, the page coming back in English, the scripts' English
-dictionary, and back), each button named in its own language, the language choice on the sign-in and
-installation pages, the menu on the phone (it opens, takes the focus, closes with Esc and with the
-X), no sideways scrolling, the dark theme. Whatever languages the panel has, these pages get the two buttons
-of Italian and English that PageGenerator writes (language-buttons.xx.html). With three languages, the menu it
-writes (language-select.html) in place of the buttons: its label, each language in its own language, the
-choice sent with the token, a refused language shown in an alert. The plural forms: for every
-language in I18n.PLURAL_RULES and 136 numbers, the form Java gives (plural-categories.json) is the
-one Chromium's Intl.PluralRules gives; tn() falls back to .other for a form the file does not have.
+dictionary, and back), the globe with the language in use and its list (opened and closed with the
+keyboard, each language in its own language, the one in use ticked, the code alone on a phone and
+the list inside the page), the same on the sign-in and installation pages, the sidebar on the phone
+(it opens, takes the focus, closes with Esc and with the X), no sideways scrolling, the dark theme.
+Whatever languages the panel has, these pages get the menu of Italian and English that PageGenerator
+writes (language-menu.xx.html). With three languages (language-menu-three.html): one more line in
+the list, the choice sent with the token, a refused language shown in an alert. The plural forms:
+for every language in I18n.PLURAL_RULES and 136 numbers, the form Java gives
+(plural-categories.json) is the one Chromium's Intl.PluralRules gives; tn() falls back to .other for
+a form the file does not have.
 
 **MailQueueTest** — Postfix's queue (MailQueueManager) with a fake executor that records the
 commands instead of running them. The queue ID never reaches a shell: every command is a list of

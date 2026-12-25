@@ -33,8 +33,20 @@
 .alert:has(i[class*="fa-"]:not(button i, a i))::before { content: none; }
 /* The panel's mark, large, above the name on the sign-in and first-run pages. */
 .brand-mark { width: 4.5rem; height: 4.5rem; }
-/* The language switch: the icon names the group (its buttons' words are the languages' codes, IT and EN). */
-.lang-switch { display: inline-flex; align-items: center; gap: .4rem; }
+/* The language: a globe and the language in use, behind it the list with that one ticked. On a phone the code alone. */
+.lang-switch .dropdown-toggle { display: inline-flex; align-items: center; gap: .4rem; }
+.lang-switch .dropdown-toggle::after { margin-left: 0; }
+.lang-switch .dropdown-menu { max-height: min(70vh, 24rem); overflow-y: auto; }
+.lang-switch .dropdown-item { display: flex; align-items: center; gap: .6rem; }
+.lang-switch .dropdown-item:not(.active) i { visibility: hidden; }
+.lang-switch .lang-code { display: none; }
+.lang-switch .dropdown-item:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+/* Open, it is above the notices, which come out at the same corner. */
+:is(.topbar, .login-tools, .login-actions, .setup-lang):has(.dropdown-menu.show) { z-index: 2010; }
+@media (max-width: 767.98px) {
+    .lang-switch .lang-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .lang-switch .lang-code { display: inline; }
+}
 /* A badge coloured for good, bad or watch out (green, red, yellow) says it with an icon too, as a notice does (r9):
    drawn here for every one, the ones a script colours later too (a service that runs, then stops). A badge with its own
    icon keeps only that one; a grey or blue badge (a number, a version, a name) gets none from its colour. */

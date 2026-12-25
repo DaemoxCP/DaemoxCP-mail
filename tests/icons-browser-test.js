@@ -3,8 +3,7 @@
 // after its scripts have run on the panel's real answers, hidden parts too (a dialog's, a tab's, a step of the sign-in):
 // what a script writes counts as much as the template.
 //
-//   1. Every button, button-looking link, tab, menu entry and dropdown item with words has an icon beside them. The
-//      language switch's buttons are the languages' codes (IT, EN): the icon before the group names them.
+//   1. Every button, button-looking link, tab, menu entry and dropdown item with words has an icon beside them.
 //   2. Every heading (h1 to h4) has an icon, or says that its icon is the one drawn right above it (data-icon-above:
 //      the sign-in page's name under the mark, the passkey's heading under its fingerprint), and that one is there.
 //   3. Every notice (.alert) with words shows an icon: its own, or the one frame.css draws for its kind.
@@ -14,7 +13,7 @@
 //      frame.css draws for its colour; every role's badge shows the role's icon. Grey and blue badges (numbers,
 //      versions, names) need none.
 // On 18/12/2026, before (with a domain, a mailbox and an alias on the panel): 138 buttons, 39 headings, 30 notices and 68
-// green, red, yellow and role badges without an icon, and the language switch without its name: 78 checks failed.
+// green, red, yellow and role badges without an icon, and the language's button without its icon: 78 checks failed.
 //
 // It changes nothing. ONLY on the test machine: it signs in with a console code made on the machine (--access-code),
 // through an SSH tunnel to its port 2096 (self-signed certificate: errors ignored, for this test machine only).
@@ -56,11 +55,6 @@ function measure() {
     for (const el of controls) {
         if (el.closest('template') || el.classList.contains('btn-close') || !words(el)) continue;
         counted[0]++;
-        if (el.matches('[data-set-lang]')) {
-            const group = el.closest('.lang-switch');
-            if (!group || !group.querySelector(':scope > i[class*="fa-"]')) row('language', el);
-            continue;
-        }
         if (!hasIcon(el)) row('control', el);
     }
     for (const el of document.querySelectorAll('h1, h2, h3, h4')) {
@@ -98,7 +92,7 @@ function report(path, r, totals) {
     totals[0] += counted[0]; totals[1] += counted[1]; totals[2] += counted[2]; totals[3] += counted[3];
     console.log(path + ' (' + counted[0] + ' controls, ' + counted[1] + ' headings, ' + counted[2] + ' notices, ' + counted[3] + ' state and role badges)');
     const of = kind => missing.filter(m => m[0] === kind).map(m => "'" + m[1] + "'" + (m[2] ? ' #' + m[2] : '') + (m[3] ? ' in #' + m[3] : ''));
-    for (const [kind, what] of [['control', 'every button, tab and menu entry with an icon'], ['language', 'the language switch named by its icon'],
+    for (const [kind, what] of [['control', 'every button, tab and menu entry with an icon'],
         ['heading', 'every heading with an icon'], ['notice', 'every notice with an icon'],
         ['badge', 'every green, red, yellow and role badge with an icon']]) {
         const list = of(kind);

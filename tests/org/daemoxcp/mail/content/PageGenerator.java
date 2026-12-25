@@ -67,10 +67,10 @@ public class PageGenerator {
         Layout.registerAssets();
         PageAssets.writeAll(dir.toPath());
         write(new File(dir, "csp.txt"), org.daemoxcp.mail.webserver.SecurityHeaders.CONTENT_SECURITY_POLICY);
-        write(new File(dir, "language-select.html"),
+        write(new File(dir, "language-menu-three.html"),
                 I18n.render(Layout.languageSwitch("it", java.util.List.of("it", "en", "es")), "it"));
         for (String lang : java.util.List.of("it", "en"))
-            write(new File(dir, "language-buttons." + lang + ".html"),
+            write(new File(dir, "language-menu." + lang + ".html"),
                     I18n.render(Layout.languageSwitch(lang, java.util.List.of("it", "en")), lang));
         org.json.JSONObject plurals = new org.json.JSONObject();
         long[] numbers = {1000, 1001, 1_000_000, 2_000_000, 3_000_000};

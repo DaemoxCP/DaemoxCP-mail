@@ -133,8 +133,7 @@ public class LanguageRoutesTest {
             HttpResponse<String> login = ask("GET", "/index", null, "Accept-Language", "en-US,en;q=0.9");
             check("an English browser gets it in English (lang, Content-Language, English chosen in the switch)", "en".equals(langOf(login))
                     && "en".equals(login.headers().firstValue("Content-Language").orElse(""))
-                    && (login.body().contains("data-set-lang=\"en\" lang=\"en\" aria-pressed=\"true\"")
-                        || login.body().contains("<option value=\"en\" lang=\"en\" selected>")));
+                    && login.body().contains("aria-current=\"true\" data-set-lang=\"en\" lang=\"en\""));
             check("no frame before logging in", !login.body().contains("id=\"sidebar\""));
             check("no placeholder left", !login.body().contains("{{"));
             check("the cookie wins over the browser", "it".equals(langOf(ask("GET", "/index", null,
