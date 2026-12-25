@@ -201,6 +201,7 @@ async function open(ctx, name, lang, o = {}) {
             calls.push(body);
             (st.marks = st.marks || []).push({ action: body.action, background: req.headers()['x-panel-background'] === '1' });
             if (o.slow && body.action === 'os_status') await new Promise(r => setTimeout(r, 700));
+            if (slowReads && ['os_status', 'packages_overview'].includes(body.action)) await slowReads;
             if (body.action === 'package_turn') st.turnCalls = (st.turnCalls || 0) + 1;
             const r = replies(o, st)[body.action] || { success: false, error: 'mock' };
             if (body.action === 'os_patch_install') st.patched = true;
@@ -234,6 +235,8 @@ const centerReady = page => page.waitForFunction(() => document.querySelectorAll
     && document.getElementById('ucState').textContent === '' && !document.getElementById('ucList').textContent.includes(t('uc.reading')),
     null, { timeout: 20000 });
 const allErrors = [], allDialogs = [];
+// The reads of the rows wait for this promise, when there is one: what the card shows while it is read again.
+let slowReads = null;
 
 (async () => {
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium' }).catch(() => chromium.launch());
@@ -312,8 +315,15 @@ const allErrors = [], allDialogs = [];
         && await page.$$eval('#uc-all .uc-head button[data-on-click="ucEverything()"]', b => b.length === 1) && await page.$eval('#uc-all-detail', d => d.hidden));
     await page.click('#uc-all .uc-head button[data-on-click="ucEverything()"]');
     await page.waitForSelector('#panelAskModal.show', { timeout: 15000 });
+    let readsGo;
+    slowReads = new Promise(r => { readsGo = r; });
     await page.click('#panelAskGo');
     await page.waitForFunction(() => /All 4 steps done/.test(document.getElementById('all-run').innerText), null, { timeout: 15000 });
+    const again = [await page.innerText('#uc-os .uc-head'), await page.innerText('#uc-packages .uc-head')];
+    check('ended, while the card is read again: no step already done is offered, the rows say they are being read', again.every(x => x.includes(EN['uc.reading']))
+        && await page.locator('#uc-all .uc-head button, #uc-os .uc-head button, #uc-packages .uc-head button').count() === 0, again.join(' | '));
+    readsGo();
+    slowReads = null;
     const all = calls.find(c => c.action === 'update_everything');
     check('ONE request: the word, the steps in order with their signatures', all && all.confirm === 'UPDATE' && JSON.stringify(all.steps) === JSON.stringify([
         { kind: 'os', package: '', signature: '' }, { kind: 'plain', package: '', signature: '0123456789abcdef' },

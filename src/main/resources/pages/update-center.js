@@ -92,6 +92,10 @@
             if (all) {
                 // On rereading, the package plan is redone: if before it could not be run, now it will show.
                 uc.plainBlocked = false;
+                // A job may have just changed what the rows say: they do not offer a step already done while they are
+                // read again.
+                uc.os = uc.pk = null;
+                ucRender();
                 pkOverview();
                 branchStatus();
                 if (typeof panelRebootRefresh === 'function') panelRebootRefresh();
