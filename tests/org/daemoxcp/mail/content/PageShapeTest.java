@@ -35,7 +35,7 @@ public class PageShapeTest {
     /** SHA-256 of the stylesheets the two panels share: the same numbers in both panels' tests. */
     static final Map<String, String> SHARED = Map.of(
             "page-shape.css", "909211fc656bf2999fc2d64d6372e52cbabb4b45d67d06a390bf0e19ae59319e",
-            "look.css", "90e909a42543f921988a65fba1b9e6a304540bc223651ab2c0afdc42f55dc810");
+            "look.css", "56feaf2cab6854a83fadd406c169b164269c45c4548b403ebb2ba87805224ae7");
 
     static int failed = 0;
 
@@ -49,6 +49,7 @@ public class PageShapeTest {
 
     static final List<Rule> RULES = List.of(
             new Rule("a card's header has a colour of its own", Pattern.compile("class=\\\\?[\"'][^\"']*\\bcard-header\\b[^\"']*\\bbg-(?:primary|secondary|dark|light|info|warning)\\b")),
+            new Rule("a window's header has a colour of its own", Pattern.compile("class=\\\\?[\"'][^\"']*\\bmodal-header\\b[^\"']*\\bbg-\\w+")),
             new Rule("a card with a decorative edge", Pattern.compile("class=\\\\?[\"'][^\"']*\\bcard\\b[^\"']*\\bborder-(?:info|success|secondary|start)\\b|data-style=\"[^\"]*border-left:")),
             new Rule("a light blue button", Pattern.compile("\\bbtn-(?:outline-)?info\\b")),
             new Rule("a black table head", Pattern.compile("\\btable-dark\\b")),
@@ -125,7 +126,7 @@ public class PageShapeTest {
         check("nor does a page as the browser gets it" + (drawn.isEmpty() ? "" : ": " + drawn), drawn.isEmpty());
 
         System.out.println("\n== 4. The rules see what breaks them ==");
-        List<String> bad = List.of("<div class=\"card-header bg-primary text-white\">", "<div class=\"card mb-4 border-info\">",
+        List<String> bad = List.of("<div class=\"card-header bg-primary text-white\">", "<div class=\"modal-header bg-info text-white\">", "<div class=\"card mb-4 border-info\">",
                 "<button class=\"btn btn-info\">x</button>", "<thead class=\"table-dark\">", "<table><thead><tr>",
                 "<button class=\"btn btn-primary\"><i class=\"fas fa-redo\"></i>x</button>",
                 "<button class=\"btn btn-outline-primary\"><i class=\"fas fa-sync\"></i>{{t:common.refresh}}</button>");
