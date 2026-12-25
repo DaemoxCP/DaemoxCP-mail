@@ -6849,7 +6849,7 @@
   "server.dnsx.ptr.goTo.html": "Go to {link}",
   "server.dnsx.ptr.clickOn.html": "Click <strong>\"{label}\"</strong>",
   "server.dnsx.ptr.threeDots.html": "Click the <strong>three dots ⋮</strong> on the right",
-  "server.dnsx.ptr.hetzner.title": "HETZNER guide (Cloud Console 2025)",
+  "server.dnsx.ptr.hetzner.title": "Hetzner guide (Cloud Console)",
   "server.dnsx.ptr.hetzner.2.html": "Select your <strong>Project</strong> from the list",
   "server.dnsx.ptr.hetzner.3.html": "Click <strong>\"Servers\"</strong> in the menu on the left",
   "server.dnsx.ptr.hetzner.4": "Click the name of your server",

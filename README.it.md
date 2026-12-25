@@ -905,7 +905,7 @@ ferma.
    - premi **Ho messo questa lista nel firewall del mio provider**.
 9. **Controlla tutto.** *Diagnostica*, **Controlla tutto**: ciò che va guardato viene prima, ognuno col suo passo
    successivo.
-10. **Le caselle e un messaggio di prova.** Crea le caselle (*Caselle*, **Aggiungi Casella**). Poi apri la webmail,
+10. **Le caselle e un messaggio di prova.** Crea le caselle (*Caselle*, **Aggiungi casella**). Poi apri la webmail,
     `https://webmail.example.com:8443`, entra con l'indirizzo completo di una casella e la sua password, manda un
     messaggio a un tuo indirizzo altrove (Gmail, iCloud…) e rispondi da lì. Di solito arrivano tutti e due entro un
     minuto; un messaggio che Rspamd trova dubbio può essere invitato a ripassare qualche minuto dopo
