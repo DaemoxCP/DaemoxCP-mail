@@ -89,8 +89,8 @@ async function topRow(page) {
         // With only FreeBSD's patches to install (the packages already updated, 13/12/2026) there is no packages step:
         // the Packages row then sends nobody to «Update everything» and counts nothing to update, but it may still say
         // what is not up to date otherwise (packages with a known vulnerability no update fixes yet). The check
-        // follows the steps the page lists.
-        const packagesStep = steps.some(s => /\bpackages?, (all together )?in one plan/.test(s));
+        // follows the steps the page lists: every one but FreeBSD's is a package, the panel's Java and Roundcube too.
+        const packagesStep = steps.some(s => !/^FreeBSD\b/.test(s));
         if (packagesStep)
             check('the Packages row does not count the same updates again, nor says "all up to date"', /Their updates are steps of «Update everything», above/.test(packagesRow)
                 && !/packages? to update, (all )?together in one plan/.test(packagesRow) && !/All up to date/.test(packagesRow));
