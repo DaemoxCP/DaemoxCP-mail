@@ -180,11 +180,19 @@ for f in glob.glob(os.path.join(root, "src/main/java/**/*.java"), recursive=True
         # The Map in a variable, built before the call (PeriodicReport.cloudflareError: Map v = Map.of("url", ...),
         # then I18n.tr("cfi.error.few", v)): the names are those of the nearest Map.of assigned to it before the
         # call. Until 13/12/2026 they were not looked for, and seven texts read as asking for names nobody passes.
-        var = re.fullmatch(r"\s*([a-z][A-Za-z0-9_]*)\s*", tail)
+        # The variable is the whole second argument whatever follows the call: "v)))" of a call inside others, "when) :"
+        # of a choice (until 25/12/2026 those two were not seen, and five texts read as asking for names nobody passes).
+        var = re.match(r"\s*([a-z][A-Za-z0-9_]*)\s*(?:\)|$)", tail)
         if var:
-            built_at = [b for b in re.finditer(r"\b" + var.group(1) + r"\s*=\s*(?:java\.util\.)?Map\.of\(", t[:m.start()])]
-            if built_at:
-                body = t[built_at[-1].end():built_at[-1].end() + 1500]
+            built_at = [b for b in re.finditer(r"\b" + var.group(1) + r"\s*=\s*(?:(?:java\.util\.)?Map\.of|([a-z][A-Za-z0-9_]*))\(", t[:m.start()])]
+            start = built_at[-1].end() if built_at else -1
+            if built_at and built_at[-1].group(1):
+                # Built by a method of the same class (InstallCheck.mailWords): the names of the Map.of it returns.
+                method = re.search(r"> " + built_at[-1].group(1) + r"\([^)]*\) \{", t)
+                returned = re.compile(r"\breturn\s+(?:java\.util\.)?Map\.of\(").search(t, method.end()) if method else None
+                start = returned.end() if returned else -1
+            if start > 0:
+                body = t[start:start + 1500]
                 end = body.find(");")
                 names |= set(re.findall(r'"([A-Za-z_][A-Za-z0-9_]*)"\s*,', body[:end] if end > 0 else body))
         sites.setdefault(m.group(1), set()).update(names)
