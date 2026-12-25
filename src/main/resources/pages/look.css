@@ -243,10 +243,10 @@ pre, [data-theme="dark"] pre { background: var(--table-stripe); color: var(--tex
 /* ===== Badges ===== */
 .badge { --bs-badge-border-radius: 4px; --bs-badge-font-weight: 600; }
 .badge.bg-info { --bs-info-rgb: 11, 114, 133; }
-.role-badge:is(.role-superadmin, .superadmin) { background-color: #b3151e; }
-.role-badge:is(.role-admin, .admin) { background-color: #1d4a9c; }
-.role-badge:is(.role-operator, .operator) { background-color: #146c43; }
-.role-badge:is(.role-viewer, .viewer) { background-color: #465370; }
+.role-badge.role-superadmin { background-color: #b3151e; }
+.role-badge.role-admin { background-color: #1d4a9c; }
+.role-badge.role-operator { background-color: #146c43; }
+.role-badge.role-viewer { background-color: #465370; }
 
 /* ===== The sign-in and first-run pages: a sheet with the logo's red line, no floating card ===== */
 .login-container, .setup-card { background: var(--bg-card); border: 1px solid var(--border-color); border-top: 6px solid var(--brand-red); border-radius: 6px; box-shadow: none; }

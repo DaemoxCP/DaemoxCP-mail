@@ -60,7 +60,7 @@ public final class Layout {
         new Section("nav.section.dns", List.of(
             new Item("dns", "/dns", "fas fa-sitemap", "nav.dns", "dns.view", "dns.manage"),
             new Item("ssl", "/ssl", "fas fa-lock", "nav.ssl", "dns.view", "dns.manage"),
-            new Item("cloudflare", "/cloudflare", "fas fa-cloud icon-cloudflare", "nav.cloudflare", "dns.view", "dns.manage"))),
+            new Item("cloudflare", "/cloudflare", "fas fa-cloud cloudflare-icon", "nav.cloudflare", "dns.view", "dns.manage"))),
         new Section("nav.section.security", List.of(
             new Item("security", "/security", "fas fa-shield-halved", "nav.security", "security.view", "security.manage"),
             new Item("firewall", "/firewall", "fas fa-fire", "nav.firewall", "security.view", "security.manage"))),
@@ -151,7 +151,7 @@ public final class Layout {
      * two choices they are the fastest and take little space. With three or more a menu (a native select,
      * accessible with the keyboard and by screen readers, narrow even at 375 px), with each language written in
      * the language itself. The name of the language (title and options) is always in its own language, with
-     * lang= so that the screen reader pronounces it right. Either comes after the icon that names it (state-icons.css).
+     * lang= so that the screen reader pronounces it right. Either comes after the icon that names it (frame.css).
      */
     public static String languageSwitch(String lang, java.util.List<String> languages) {
         if (languages.size() <= 2) {
@@ -266,7 +266,7 @@ document.querySelectorAll('[data-set-lang-select]').forEach(function (select) {
         // Who is logged in and with which role, on the button of one's own account.
         String who = viewer.username() == null ? "{{t:nav.account}}" : text(viewer.username());
         String role = viewer.role() == null || !org.daemoxcp.mail.security.AuthStore.ROLES.contains(viewer.role()) ? ""
-                : "<span class=\"badge role-badge " + viewer.role() + " ms-1 d-none d-lg-inline-block\">{{t:adm.r"
+                : "<span class=\"badge role-badge role-" + viewer.role() + " ms-1 d-none d-lg-inline-block\">{{t:adm.r"
                   + Character.toUpperCase(viewer.role().charAt(0)) + viewer.role().substring(1) + "}}</span>";
         String accountButton = viewer.username() == null ? "" : "<a class=\"btn btn-sm btn-outline-secondary"
                 + (account ? " active\" aria-current=\"page" : "") + "\" href=\"/account\" title=\"{{t:nav.account}}\">"

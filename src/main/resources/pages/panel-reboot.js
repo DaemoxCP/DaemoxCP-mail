@@ -271,7 +271,7 @@ function panelSay(kind, text) {
     var s = String(text === undefined || text === null ? '' : text);
     var k = { success: 1, danger: 1, warning: 1, info: 1 }[kind] ? kind : 'info';
     // A text that starts with a mark says its kind with it (the panel's answers, written for alert() before): the kind
-    // is taken from the mark, which then goes, because the notice's icon says it (state-icons.css).
+    // is taken from the mark, which then goes, because the notice's icon says it (frame.css).
     var mark = /^([\u2713\u2717\u26a0])\ufe0f?\s*/.exec(s);
     if (mark) { k = { '\u2713': 'success', '\u2717': 'danger', '\u26a0': 'warning' }[mark[1]]; s = s.slice(mark[0].length); }
     var box = panelNoticeBox();
@@ -327,7 +327,7 @@ function panelNoticeDrop(n) {
 // covered the windows: three refusals on the Firewall page, and the "Yes" of the question that came after them could
 // not be pressed (15/12/2026); the errors of the Mailboxes windows lay over the windows' own fields; and for a screen
 // reader an open window (aria-modal) hides the rest of the page, so a notice outside it was not read. Without a
-// window, at the top of the page. The page's notices, while a window is open, are under it (common-styles.css).
+// window, at the top of the page. The page's notices, while a window is open, are under it (frame.css).
 function panelNoticeBox(except) {
     var open = Array.prototype.filter.call(document.querySelectorAll('.modal.show'),
         function (m) { return m !== except; });

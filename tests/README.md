@@ -726,7 +726,7 @@ the owner's wish), signed in, on the sign-in page and the 19 pages of the menu (
 their scripts have run, hidden parts too: every button, button-looking link, tab, menu entry and dropdown item with
 words has an icon beside them; the language switch's buttons (IT, EN) are named by the icon before the group; every
 heading h1 to h4 has an icon, or says that its icon is the one drawn right above it (data-icon-above) and that one is
-there; every notice shows an icon, its own or the one state-icons.css draws for its kind; every green, red or yellow
+there; every notice shows an icon, its own or the one frame.css draws for its kind; every green, red or yellow
 badge shows an icon for its colour and every role's badge the role's icon; every icon is decorative (aria-hidden) or an
 image with a name (role="img" and aria-label: the home page's DNS ticks). At least 750 controls, 230 headings and 60
 badges, or the test fails. On the test VM's panel with a domain, a mailbox and an alias: ALL OK (865 controls, 271
@@ -2053,8 +2053,9 @@ collapsed guide, a dialog's title an h5, a dialog's heading an h2, Layout's conf
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageHeadingsTest
 
 **PageShapeTest** — one look and one way of speaking for this panel and DaemoxCP Web (23/12/2026): who knows one finds everything
-in the same place in the other. The same test is in both repositories. It wants page-shape.css to be, byte for byte, the
-file the two share (its SHA-256 is written in both tests: a change made in one panel only turns the other red); every
+in the same place in the other. The same test is in both repositories. It wants the six stylesheets every page has (panel.css, page-shape.css, readable.css, frame.css, look.css and
+touch-and-motion.css) to be, byte for byte, the files the two share (their SHA-256 are written in both tests: a change
+made in one panel only turns the other red), and every page to have them in that order; every
 page of the menu to have the menu's own name and icon as its title, once, and one sentence under it saying what the
 page is for; and one meaning for each colour, in every page and script: a restart is yellow, "Refresh" is grey, no light
 blue button, no card header or card edge of a colour of its own, every table's head with the same look. Each rule is
@@ -2065,8 +2066,8 @@ then tried on a line that breaks it.
 **TouchAndMotionTest** — the panel under a finger and for who asked the system for less motion, read in the pages as
 PanelContent builds them and in their sources. touch-and-motion.css exists and has its rules: under pointer: coarse
 every button 44 by 44 px and a field's text 16 px, under prefers-reduced-motion: reduce no transition and no smooth
-scrolling. Every page (each PanelContent.get...Html(), at least 20) carries those rules whole: the signed-in pages
-through common-styles.css, the sign-in and the first-run page in their own styles. No touch-target is left (its 44 px is
+scrolling. Every page (each PanelContent.get...Html(), at least 20) carries those rules whole: the signed-in pages,
+the sign-in and the first-run page too. No touch-target is left (its 44 px is
 everybody's now), and every scroll a script makes with a behavior asks panelScrollBehavior(), the one place that knows
 whether the system asked for less motion (at least 6). It reads the rules, not the screen: touch-motion-browser-test.js
 measures them. On 14/12/2026 only the 50 buttons given touch-target by hand had 44 px, nothing but the SSL page's cards
@@ -2079,14 +2080,14 @@ button's or a heading's words, and the rules shared by all pages (icons-browser-
 open). No script sets textContent or innerText of a button, a button-looking link or a heading that has an icon in its
 page, or is empty there for a script to fill (by its id, written out or kept in a variable): it calls
 panelIconText(element, icon, words) (panel-reboot.js), which puts a decorative icon before the words as text. Every
-icon written in a page, the frame or a script is decorative (aria-hidden="true"), or an image with a name. state-icons.css
+icon written in a page, the frame or a script is decorative (aria-hidden="true"), or an image with a name. frame.css
 gives every notice the icon of its kind (danger, warning, success, info) with an empty alternative text, every green,
 red and yellow badge the icon of its colour, every role's badge the role's icon, and a notice or badge with its own icon
-keeps only that one; it is in every page (common-styles.css, the sign-in and the first-run page). The language switch
+keeps only that one; it is in every page (the signed-in ones, the sign-in and the first-run page). The language switch
 (the IT/EN buttons, or the menu with three languages or more) has the icon that names it. Planted, each red: a dialog's
 title rewritten with textContent by its id, the shared dialog's button through a variable, an empty title filled with
 textContent, an icon read aloud, the warning notices without their icon, the language switch without its icon, the
-first-run page without state-icons.css, the viewer's role without its icon.
+first-run page without frame.css, the viewer's role without its icon.
 
     java -cp tests org.daemoxcp.mail.content.IconsKeptTest
 
@@ -2366,7 +2367,7 @@ ends on the page; with "Go ahead?" over the edit window a notice goes to the one
 the page; the database strip inside the window while a request waits; a notice closed from the keyboard inside the
 window leaves the focus there, and Escape still closes it; on a 375 px screen the window's buttons free, and a notice
 said with the window at its top brought into sight. With the pages before it fails (3 checks); the fix is in the shared
-panel-reboot.js (panelNoticeBox) and common-styles.css.
+panel-reboot.js (panelNoticeBox) and frame.css.
 
 **layout-browser-test.js** — the frame in Chromium: the sidebar with four sections (with the Queue,
 Sending limits, Statistics and Administrators pages, which no link reached before), the entry of the
@@ -3034,7 +3035,7 @@ its own); after the panel's start, the server's own list and pf.conf. Parts 4 an
 
 **ProjectLinksTest** — the project's and its author's links (the panel's repository, the DaemoxCP organisation, the
 author's website, "Buy me a coffee", and since 18/12/2026 the FreeBSD website and the trademark notices) on every page,
-the sign-in page included: one part (`footer-links.html`, with its style `footer-links.css`) used by the footer of the
+the sign-in page included: one part (`footer-links.html`, with its style in `frame.css`) used by the footer of the
 pages after the sign-in and by the sign-in page's own footer; exactly those six, https, each in a new tab with
 `rel="noopener noreferrer"` (the panel's address stays private), the new tab said to a screen reader, the icon
 decorative, inside a named navigation landmark; their texts in every language file; no other file writes one of the

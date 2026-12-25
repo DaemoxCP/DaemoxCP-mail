@@ -1,14 +1,17 @@
 /*
  * Under a finger (r9): what is touched is at least 44 by 44 px, and a field's text at least 16 px (with less, iOS
  * zooms the page in when the field takes the focus, and does not zoom back). With a mouse (pointer: fine) nothing
- * changes. Every page has it: the signed-in pages (common-styles.css), the sign-in and the first-run page.
+ * changes. Every page has it, last of all the styles. The same file, byte for byte, in DaemoxCP Web and DaemoxCP Mail
+ * (PageShapeTest).
  *
  * Every button, with the class btn or not (the theme's, a copy button). A .btn is a flex box here, so that its words
  * stay in the middle of the taller box; the gap stands for the space a flex box drops between an icon and the words.
  * A check box's label is the target (a tap on it ticks the box): it is 44 px high, the box beside its first line; a
- * label that holds its check box (a country on the firewall, a check-cell in a table) is 44 by 44 px. A slider, a menu
- * entry, a tab and a summary that opens a section are 44 px high. The fields of a small input group are written with two
- * classes, so the rule that gives them 16 px has two too.
+ * label that holds its check box (a country on the firewall, a check-cell in a table) is 44 by 44 px. A slider, a menu entry, a tab and a summary that opens a section are 44 px high.
+ * The fields of a small input group are written with two classes, so the rule that gives them 16 px has two too.
+ * The web panel's file editors (CodeMirror: php.ini, www.conf, my.cnf, the files' page) take the keys in a textarea of their own,
+ * kept out of sight: it is the field that takes the focus, so it is the one iOS reads, and it had 13 px. The editor
+ * around it is the target, as big as its text.
  */
 @media (pointer: coarse) {
     button, input[type="button"], input[type="submit"], input[type="reset"] { min-height: 44px; min-width: 44px; }
@@ -22,13 +25,12 @@
     label:has(> input[type="checkbox"], > input[type="radio"]) { min-height: 44px; min-width: 44px; }
     .sidebar-link, .nav-link, .dropdown-item { min-height: 44px; display: flex; align-items: center; }
     summary { padding-block: 10px; }
+    .CodeMirror textarea { font-size: 1rem; }
 }
-/* A check box alone in a table cell (select a row, select them all) sits in this label, which is its target. */
-.check-cell { display: inline-flex; align-items: center; justify-content: center; margin: 0; cursor: pointer; vertical-align: middle; }
 /*
  * Who asked the system for less motion gets none from the panel's own styles: no transition (a colour that fades, a
- * card that slides), no smooth scrolling. The scripts ask panelScrollBehavior() (panel-reboot.js) when they scroll.
- * The spinners: Font Awesome's stand still (its own rule), Bootstrap's turn more slowly (its own rule); the words beside
+ * card that slides), no smooth scrolling. The scripts ask panelScrollBehavior() when they scroll. The
+ * spinners: Font Awesome's stand still (its own rule), Bootstrap's turn more slowly (its own rule); the words beside
  * them say that a job is running.
  */
 @media (prefers-reduced-motion: reduce) {

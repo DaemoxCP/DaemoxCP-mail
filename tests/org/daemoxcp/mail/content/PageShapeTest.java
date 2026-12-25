@@ -21,7 +21,8 @@ import java.util.stream.Stream;
  * same place in the other. The same test is in both repositories, and so are the numbers SHARED below: a change to a
  * shared stylesheet made in one panel only turns this red until it is made in the other too.
  *
- *  1. page-shape.css, look.css and readable.css are, byte for byte, the files the two panels share.
+ *  1. The stylesheets of SHARED are, byte for byte, the files the two panels share, and every page, the ones without
+ *     the menu too, has them in that order: one look, and the same rule wins in both.
  *  2. Every page of the menu: its title is the menu's own name and icon, once, at the top (Layout.titles), and one
  *     sentence under it says what the page is for.
  *  3. One colour, one meaning, in every page and script: no card header, card edge or button of a colour of its own;
@@ -32,11 +33,17 @@ import java.util.stream.Stream;
  */
 public class PageShapeTest {
 
-    /** SHA-256 of the stylesheets the two panels share: the same numbers in both panels' tests. */
-    static final Map<String, String> SHARED = Map.of(
-            "page-shape.css", "e71ab3ebdd72b53ba68faaa86828f05d4458382306739e3085dd372970ee8bc1",
-            "look.css", "2f01cde08df1282d697a18c8698b5cd2a277ed30bdc9c067551aa27dd35f98be",
-            "readable.css", "cd3f3fde4bb153e486fda197c9022d2f671fb6335820bbe300d4421e90068d75");
+    /**
+     * The stylesheets the two panels share, in the order every page has them, each with its SHA-256: the same list in both
+     * panels' tests. After the second come the page's own styles; what only this panel has is in mail.css, after the first.
+     */
+    static final List<Map.Entry<String, String>> SHARED = List.of(
+            Map.entry("panel.css", "8778904ad44505c8feab45706082742af2aa8f4f6ae9239f905a7fcb25c94e1b"),
+            Map.entry("page-shape.css", "e71ab3ebdd72b53ba68faaa86828f05d4458382306739e3085dd372970ee8bc1"),
+            Map.entry("readable.css", "cd3f3fde4bb153e486fda197c9022d2f671fb6335820bbe300d4421e90068d75"),
+            Map.entry("frame.css", "de1930750f305f8300bddc61206cdb48ed949d24fa4581f77995cb99e2f79bdc"),
+            Map.entry("look.css", "9912f75b82110f1dcc1d05774c608b378f0e3a1e2ab61be601c3559d9a8f094a"),
+            Map.entry("touch-and-motion.css", "27dba7095c3a6e5064715049df71607f87a0df5156ac47da6ee2be39ef591e0b"));
 
     static int failed = 0;
 
@@ -67,15 +74,43 @@ public class PageShapeTest {
         return out;
     }
 
+    /** The first shared stylesheet a page lacks, has twice or has before an earlier one; empty when all is well. */
+    static String order(String html) throws Exception {
+        boolean menu = html.contains("{{TITLE");
+        int before = -1;
+        for (Map.Entry<String, String> shared : SHARED) {
+            String name = shared.getKey();
+            // The sign-in and the first-run page have no menu and no tables: not panel.css, nor a page's shape.
+            if (!menu && (name.equals("panel.css") || name.equals("page-shape.css"))) continue;
+            String css = Files.readString(Path.of("src/main/resources/pages/" + name));
+            int at = html.indexOf(css);
+            if (at <= before || html.indexOf(css, at + 1) >= 0) return name;
+            before = at;
+        }
+        return "";
+    }
+
     static final Pattern TITLE = Pattern.compile("<h1 class=\"h2 page-title\"><i class=\"([^\"]*) me-2\" aria-hidden=\"true\"></i>([^<]*)</h1>");
 
     public static void main(String[] args) throws Exception {
         System.out.println("== 1. The stylesheets the two panels share ==");
-        for (Map.Entry<String, String> shared : SHARED.entrySet()) {
+        for (Map.Entry<String, String> shared : SHARED) {
             byte[] css = Files.readAllBytes(Path.of("src/main/resources/pages/" + shared.getKey()));
             String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(css));
             check(shared.getKey() + " is the shared one (" + sha.substring(0, 12) + ")", sha.equals(shared.getValue()));
         }
+
+        List<String> disordered = new ArrayList<>();
+        int read = 0;
+        for (Method method : PanelContent.class.getDeclaredMethods())
+            if (Modifier.isStatic(method.getModifiers()) && Modifier.isPublic(method.getModifiers())
+                    && method.getParameterCount() == 0 && method.getName().matches("get\\w+Html")) {
+                read++;
+                String wrong = order(String.valueOf(method.invoke(null)));
+                if (!wrong.isEmpty()) disordered.add(method.getName() + " " + wrong);
+            }
+        check("each page has them, once, in this order (" + read + " pages)" + (disordered.isEmpty() ? "" : ": " + disordered),
+                read >= 20 && disordered.isEmpty());
 
         System.out.println("\n== 2. Every page: the menu's name and icon as its title, and what it is for ==");
         Map<String, String> pages = new TreeMap<>();

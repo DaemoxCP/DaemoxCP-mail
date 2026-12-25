@@ -1,0 +1,57 @@
+/*
+ * What every page has, the sign-in and the first-run page too: the panel's notices and windows, the footer's links, the
+ * icons of notices, badges and roles. The same file, byte for byte, in DaemoxCP Web and DaemoxCP Mail (PageShapeTest).
+ */
+.panel-notices { position: fixed; top: 4.5rem; left: 1rem; right: 1rem; z-index: 2000; max-width: 34rem; margin-left: auto; }
+.panel-notices .alert p:last-of-type, .panel-dialog-notices .alert p:last-of-type { margin-bottom: 0; }
+/* With a window open, the page's notices lie under its backdrop: above it they covered the window's fields and buttons.
+   What is said while the window is open goes inside it, above its buttons (panelNoticeBox). */
+:is(body.modal-open, body:has(.modal.show)) .panel-notices { z-index: 1040; }
+.panel-dialog-notices { padding: 0 var(--bs-modal-padding, 1rem); }
+#panelAskModal .modal-footer .btn, #panelConfirmModal .btn { min-height: 44px; min-width: 44px; }
+/* The project's and its author's links in the footer of every page: the footer's own
+   colour (white on its dark ground in both themes), underlined so that colour is not the only sign, 44 px high,
+   the focus seen. */
+.footer-links a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.5rem; }
+.footer-links a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+/* GitHub's icon only in white (the footer's ground is dark in both themes), as GitHub's logo terms ask. */
+.footer-links .fa-github { color: #fff; }
+/* The trademark owners' notices under the links (TRADEMARKS.md): small but in the footer's own colour, never faded, and
+   wrapped within the line's width on a narrow screen. */
+.footer-notice { font-size: 0.8rem; max-width: 60rem; margin-left: auto; margin-right: auto; }
+
+/* Every notice (.alert) says its kind with an icon as well as its colour (r9: the colour is never the only carrier):
+   drawn here for all of them, the ones a script writes too, at the start of the notice's first line. A notice that
+   brings its own icon (not the one of a button or link inside it) keeps only that one. The icon is decorative: its
+   alternative text is empty, the notice's words say what it is (icons-browser-test.js). The first content is for a
+   browser that does not know the alternative text. */
+.alert::before { float: left; margin-right: .5rem; font: var(--fa-font-solid); line-height: inherit; }
+.alert-danger::before { content: "\f06a"; content: "\f06a" / ""; }
+.alert-warning::before { content: "\f071"; content: "\f071" / ""; }
+.alert-success::before { content: "\f058"; content: "\f058" / ""; }
+.alert-info::before, .alert-primary::before, .alert-secondary::before, .alert-light::before, .alert-dark::before { content: "\f05a"; content: "\f05a" / ""; }
+.alert:has(i[class*="fa-"]:not(button i, a i))::before { content: none; }
+/* The panel's mark, large, above the name on the sign-in and first-run pages. */
+.brand-mark { width: 4.5rem; height: 4.5rem; }
+/* The language switch: the icon names the group (its buttons' words are the languages' codes, IT and EN). */
+.lang-switch { display: inline-flex; align-items: center; gap: .4rem; }
+/* A badge coloured for good, bad or watch out (green, red, yellow) says it with an icon too, as a notice does (r9):
+   drawn here for every one, the ones a script colours later too (a service that runs, then stops). A badge with its own
+   icon keeps only that one; a grey or blue badge (a number, a version, a name) gets none from its colour. */
+.badge:is(.bg-success, .text-bg-success, .bg-danger, .text-bg-danger, .bg-warning, .text-bg-warning)::before { font: var(--fa-font-solid); margin-right: .3em; }
+.badge:is(.bg-success, .text-bg-success)::before { content: "\f058"; content: "\f058" / ""; }
+.badge:is(.bg-danger, .text-bg-danger)::before { content: "\f06a"; content: "\f06a" / ""; }
+.badge:is(.bg-warning, .text-bg-warning)::before { content: "\f071"; content: "\f071" / ""; }
+.badge:has(i[class*="fa-"])::before { content: none; }
+/* The roles, the same everywhere: the top bar, the Administrators page. Their colours: look.css. */
+.role-badge { color: #fff; font-weight: 500; }
+/* Each role with its icon before its name (decorative: the name says it). */
+.role-badge::before { font: var(--fa-font-solid); margin-right: .3em; }
+.role-badge.role-superadmin::before { content: "\f521"; content: "\f521" / ""; }
+.role-badge.role-admin::before { content: "\f505"; content: "\f505" / ""; }
+.role-badge.role-operator::before { content: "\f4fe"; content: "\f4fe" / ""; }
+.role-badge.role-viewer::before { content: "\f06e"; content: "\f06e" / ""; }
+/* Scheduled restart: the page in read-only mode (panel-reboot.js); the strip and the notice say so too. */
+body.panel-restart-locked #main .btn:not(.btn-close):not([data-bs-toggle]):not([data-bs-dismiss]) { opacity: .55; cursor: not-allowed; }
+body.panel-restart-locked #panelRebootBanner .btn,
+body.panel-restart-locked #main .btn:is([data-action="rebootPreview"], [data-action="rebootNow"], [data-action="rebootCancel"]) { opacity: 1; cursor: pointer; }

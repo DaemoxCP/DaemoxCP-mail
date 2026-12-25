@@ -15,19 +15,19 @@
                 <h2 class="h6"><i class="fas fa-info-circle me-2" aria-hidden="true"></i>{{t:adm.roles}}</h2>
                 <div class="row mt-2">
                     <div class="col-md-3">
-                        <span class="badge role-badge superadmin">{{t:adm.rSuperadmin}}</span>
+                        <span class="badge role-badge role-superadmin">{{t:adm.rSuperadmin}}</span>
                         <small class="d-block text-muted">{{t:adm.rSuperadminDesc}}</small>
                     </div>
                     <div class="col-md-3">
-                        <span class="badge role-badge admin">{{t:adm.rAdmin}}</span>
+                        <span class="badge role-badge role-admin">{{t:adm.rAdmin}}</span>
                         <small class="d-block text-muted">{{t:adm.rAdminDesc}}</small>
                     </div>
                     <div class="col-md-3">
-                        <span class="badge role-badge operator">{{t:adm.rOperator}}</span>
+                        <span class="badge role-badge role-operator">{{t:adm.rOperator}}</span>
                         <small class="d-block text-muted">{{t:adm.rOperatorDesc}}</small>
                     </div>
                     <div class="col-md-3">
-                        <span class="badge role-badge viewer">{{t:adm.rViewer}}</span>
+                        <span class="badge role-badge role-viewer">{{t:adm.rViewer}}</span>
                         <small class="d-block text-muted">{{t:adm.rViewerDesc}}</small>
                     </div>
                 </div>
@@ -181,7 +181,7 @@
                                 <i class="fas fa-user me-1" aria-hidden="true"></i>${escHtml(admin.username)}
                                 ${admin.is_current ? '<span class="badge bg-info ms-1"><i class="fas fa-user me-1" aria-hidden="true"></i>' + escHtml(t('adm.you')) + '</span>' : ''}
                             </td>
-                            <td data-label="${escHtml(t('adm.role'))}"><span class="badge role-badge ${escHtml(admin.role)}">${escHtml(admRoleLabel(admin.role))}</span></td>
+                            <td data-label="${escHtml(t('adm.role'))}"><span class="badge role-badge role-${escHtml(admin.role)}">${escHtml(admRoleLabel(admin.role))}</span></td>
                             <td data-label="${escHtml(t('adm.email'))}" class="text-long"><small>${admin.email ? escHtml(admin.email) : '<span class="text-warning">' + escHtml(t('acc.noEmail')) + '</span>'}</small></td>
                             <td data-label="${escHtml(t('set.passkeys'))}"><small>${Number(admin.passkeys) || 0}</small></td>
                             <td data-label="${escHtml(t('adm.lastLogin'))}"><small>${escHtml(admDate(admin.last_login) || t('adm.never'))}</small></td>

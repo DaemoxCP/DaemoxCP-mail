@@ -9,8 +9,3 @@
  * until the buttons are hidden, at 1280 px.
  */
 .pk-table .badge { white-space: normal; text-align: start; }
-/*
- * The text of a row of "Update the server" next to its icon, even when it is long: without a zero flex
- * basis it wrapped under the icon (finding 207).
- */
-.uc-head > .flex-grow-1 { flex: 1 1 0; min-width: 0; }

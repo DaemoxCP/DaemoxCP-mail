@@ -7,11 +7,11 @@
 //      language switch's buttons are the languages' codes (IT, EN): the icon before the group names them.
 //   2. Every heading (h1 to h4) has an icon, or says that its icon is the one drawn right above it (data-icon-above:
 //      the sign-in page's name under the mark, the passkey's heading under its fingerprint), and that one is there.
-//   3. Every notice (.alert) with words shows an icon: its own, or the one state-icons.css draws for its kind.
+//   3. Every notice (.alert) with words shows an icon: its own, or the one frame.css draws for its kind.
 //   4. Every icon is decorative (aria-hidden="true"): the words beside it say what it is (r9). Or it stands alone for a
 //      state, as an image with a name (role="img" and aria-label: the tick and the cross of the home page's DNS table).
 //   5. Every badge coloured for good, bad or watch out (green, red, yellow) shows an icon, its own or the one
-//      state-icons.css draws for its colour; every role's badge shows the role's icon. Grey and blue badges (numbers,
+//      frame.css draws for its colour; every role's badge shows the role's icon. Grey and blue badges (numbers,
 //      versions, names) need none.
 // On 18/12/2026, before (with a domain, a mailbox and an alias on the panel): 138 buttons, 39 headings, 30 notices and 68
 // green, red, yellow and role badges without an icon, and the language switch without its name: 78 checks failed.

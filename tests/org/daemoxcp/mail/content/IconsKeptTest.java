@@ -22,12 +22,12 @@ import java.util.regex.Pattern;
  *  3. Every icon written in a page, in the frame or in a script is decorative (aria-hidden="true"): the words beside it
  *     say what it is (r9). Or it stands alone for a state, as an image with a name (role="img" and aria-label: the
  *     tick and the cross of the home page's DNS table).
- *  4. Every notice (.alert) shows an icon for its kind as well as its colour (state-icons.css), with an empty
+ *  4. Every notice (.alert) shows an icon for its kind as well as its colour (frame.css), with an empty
  *     alternative text, and a notice that has its own icon keeps only that one.
  *  5. The language switch (the IT/EN buttons, or the menu with three languages or more) has the icon that names it.
  *  6. Every badge coloured for good, bad or watch out (green, red, yellow) shows an icon for its colour, unless it has
- *     its own; every role's badge shows the role's icon (state-icons.css).
- *  7. state-icons.css is in every page: the signed-in ones (common-styles.css), the sign-in and the first-run page.
+ *     its own; every role's badge shows the role's icon (frame.css).
+ *  7. frame.css is in every page: the signed-in ones, the sign-in and the first-run page.
  *
  * Anywhere (it reads the sources), from the project root:
  *   java -cp tests org.daemoxcp.mail.content.IconsKeptTest
@@ -122,8 +122,8 @@ public class IconsKeptTest {
         check("every one with aria-hidden=\"true\", or an image with a name" + (spoken.isEmpty() ? "" : ": not " + spoken.subList(0, Math.min(5, spoken.size()))), spoken.isEmpty());
 
         System.out.println("== 4. Every notice with an icon ==");
-        String css = Files.readString(Path.of(PAGES, "state-icons.css"));
-        check("state-icons.css draws an icon before every notice, in the solid font",
+        String css = Files.readString(Path.of(PAGES, "frame.css"));
+        check("frame.css draws an icon before every notice, in the solid font",
                 css.contains(".alert::before { float: left; margin-right: .5rem; font: var(--fa-font-solid);"));
         for (String[] kind : new String[][] { { "danger", "f06a" }, { "warning", "f071" }, { "success", "f058" }, { "info", "f05a" } }) {
             check("a notice of kind " + kind[0] + " has its icon (\\" + kind[1] + "), with an empty alternative text",
@@ -142,7 +142,7 @@ public class IconsKeptTest {
                 switches == 2 && css.contains(".lang-switch { display: inline-flex;"));
 
         System.out.println("== 6. Badges of a state and of a role ==");
-        check("state-icons.css draws an icon before every green, red and yellow badge, in the solid font",
+        check("frame.css draws an icon before every green, red and yellow badge, in the solid font",
                 css.contains(".badge:is(.bg-success, .text-bg-success, .bg-danger, .text-bg-danger, .bg-warning, .text-bg-warning)::before"
                         + " { font: var(--fa-font-solid); margin-right: .3em; }"));
         for (String[] kind : new String[][] { { "success", "f058" }, { "danger", "f06a" }, { "warning", "f071" } }) {
@@ -153,19 +153,17 @@ public class IconsKeptTest {
         check("a badge with its own icon keeps only that one", css.contains(".badge:has(i[class*=\"fa-\"])::before { content: none; }"));
         check("every role's badge has its icon",
                 css.contains(".role-badge::before { font: var(--fa-font-solid); margin-right: .3em; }")
-                        && css.contains(".role-badge.superadmin::before { content: \"\\f521\"; content: \"\\f521\" / \"\"; }")
-                        && css.contains(".role-badge.admin::before { content: \"\\f505\"; content: \"\\f505\" / \"\"; }")
-                        && css.contains(".role-badge.operator::before { content: \"\\f4fe\"; content: \"\\f4fe\" / \"\"; }")
-                        && css.contains(".role-badge.viewer::before { content: \"\\f06e\"; content: \"\\f06e\" / \"\"; }"));
+                        && css.contains(".role-badge.role-superadmin::before { content: \"\\f521\"; content: \"\\f521\" / \"\"; }")
+                        && css.contains(".role-badge.role-admin::before { content: \"\\f505\"; content: \"\\f505\" / \"\"; }")
+                        && css.contains(".role-badge.role-operator::before { content: \"\\f4fe\"; content: \"\\f4fe\" / \"\"; }")
+                        && css.contains(".role-badge.role-viewer::before { content: \"\\f06e\"; content: \"\\f06e\" / \"\"; }"));
 
         System.out.println("== 7. In every page ==");
-        check("the signed-in pages have it (common-styles.css)",
-                Files.readString(Path.of(PAGES, "common-styles.css")).contains("{{part:state-icons-css}}"));
-        check("the sign-in page has it", Files.readString(Path.of(PAGES, "index.html")).contains("{{part:state-icons-css}}"));
-        check("the first-run page has it", Files.readString(Path.of(PAGES, "setup.html")).contains("{{part:state-icons-css}}"));
+        for (String page : List.of("head.html", "index.html", "setup.html"))
+            check(page + " has it, with the other shared styles", Files.readString(Path.of(PAGES, page)).split(Pattern.quote("{{part:last-css}}"), -1).length == 2);
         String content = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/content/PanelContent.java"));
-        check("PanelContent fills it in all three", content.contains("STATE_ICONS_CSS = resource(\"pages/state-icons.css\")")
-                && content.split(Pattern.quote("\"state-icons-css\", STATE_ICONS_CSS"), -1).length - 1 == 3);
+        check("PanelContent fills it in all three", content.contains("LAST_CSS = resource(\"pages/readable.css\") + resource(\"pages/frame.css\")")
+                && content.split(Pattern.quote("\"last-css\", LAST_CSS"), -1).length - 1 == 3);
 
         System.out.println(failed == 0 ? "\nALL PASSED" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
