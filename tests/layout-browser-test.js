@@ -14,6 +14,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const csp = require('./browser-csp');
+const { componentFaults } = require('./component-colours');
 
 const pages = process.argv[2];
 const shots = process.argv[3];
@@ -280,6 +281,16 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
         check('no choice (' + saved + '): the sign-in page follows the system', day === 'light fas fa-sun' && night === 'dark fas fa-moon');
     }
     await page.emulateMedia({ colorScheme: null });
+
+    console.log('\n== Every component of Bootstrap in the panel\'s colours ==');
+    for (const chosen of ['light', 'dark']) {
+        theme = chosen;
+        for (const where of ['/home', '/index', '/setup']) {
+            await page.goto(BASE + where);
+            const faults = await componentFaults(page);
+            check(where + ', ' + chosen + ': no blue of its own, readable, its marks seen' + (faults.length ? ': ' + faults.join(' | ') : ''), faults.length === 0);
+        }
+    }
 
     check('no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''), errors.length === 0);
     await browser.close();

@@ -2378,6 +2378,10 @@ window leaves the focus there, and Escape still closes it; on a 375 px screen th
 said with the window at its top brought into sight. With the pages before it fails (3 checks); the fix is in the shared
 panel-reboot.js (panelNoticeBox) and frame.css.
 
+**component-colours.js** (for layout-browser-test.js, the same file in the two panels) — every component of Bootstrap,
+in every state that has a colour, in the page and in the sign-in page, light and dark: no blue of Bootstrap's own, text at
+4.5 to 1, a field's edge, a select's arrow and a switch's knob at 3 to 1, the chosen one of a list not like the others.
+
 **layout-browser-test.js** — the frame in Chromium: the sidebar with four sections (with the Queue,
 Sending limits, Statistics and Administrators pages, which no link reached before), the entry of the
 page you are on, "Section › Page" in the top bar, "Skip to content" at the first Tab, the language

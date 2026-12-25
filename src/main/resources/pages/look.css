@@ -37,6 +37,7 @@
     --frame-bg: #10203f;
     --frame-line: #2b3f69;
     --kind-info: #1d4a9c;
+    --kind-bar: #1d4a9c;
     --kind-success: #146c43;
     --kind-warning: #8a5a00;
     --kind-danger: #b3151e;
@@ -98,6 +99,7 @@
     --link-hover: #c9dbff;
     --frame-bg: #101d35;
     --kind-info: #9dbdff;
+    --kind-bar: #3d6fd1;
     --kind-success: #8fd1b0;
     --kind-warning: #ffcf5c;
     --kind-danger: #ff9a9f;
@@ -203,14 +205,48 @@ pre, [data-theme="dark"] pre { background: var(--table-stripe); color: var(--tex
 .form-control, .form-select, .form-check-input, .input-group-text { border-color: var(--field-border); }
 .form-control, .form-select { background-color: var(--bg-input); color: var(--text-primary); }
 .form-control:focus, .form-select:focus, .form-check-input:focus, [data-theme="dark"] .form-control:focus, [data-theme="dark"] .form-select:focus { border-color: var(--text-primary); box-shadow: 0 0 0 3px var(--bs-focus-ring-color); outline: none; }
+.form-select { --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2310203f' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e"); }
+[data-theme="dark"] .form-select { --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23e8eefb' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e"); }
 .form-control::placeholder { color: var(--text-secondary); opacity: 1; }
-.form-check-input:checked { background-color: var(--kind-info); border-color: var(--kind-info); }
+.form-check-input:checked, .form-check-input[type=checkbox]:indeterminate { background-color: var(--kind-info); border-color: var(--kind-info); }
 [data-theme="dark"] .form-check-input { background-color: var(--bg-input); }
-[data-theme="dark"] .form-check-input:checked { background-color: #3d6fd1; border-color: #9dbdff; }
+[data-theme="dark"] :is(.form-check-input:checked, .form-check-input[type=checkbox]:indeterminate) { background-color: #3d6fd1; border-color: #9dbdff; }
+/* The knob of a switch that is off: seen in both themes, the same with the focus on it. */
+.form-switch .form-check-input:not(:checked) { --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23465370'/%3e%3c/svg%3e"); }
+[data-theme="dark"] .form-switch .form-check-input:not(:checked) { --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23a8b7d6'/%3e%3c/svg%3e"); }
+/* What Bootstrap paints in a blue of its own: a bar that fills, a slider, the pages of a list, the focus of a cross. */
+.progress, .progress-stacked { --bs-progress-bg: var(--table-hover); --bs-progress-bar-bg: var(--kind-bar); --bs-progress-bar-color: #fff; }
+.form-range::-webkit-slider-thumb, .form-range::-webkit-slider-thumb:active { background-color: var(--kind-bar); }
+.form-range::-moz-range-thumb, .form-range::-moz-range-thumb:active { background-color: var(--kind-bar); }
+.form-range:focus::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--bs-focus-ring-color); }
+.form-range:focus::-moz-range-thumb { box-shadow: 0 0 0 3px var(--bs-focus-ring-color); }
+.pagination { --bs-pagination-color: var(--text-primary); --bs-pagination-bg: var(--bg-card); --bs-pagination-border-color: var(--border-color); --bs-pagination-hover-color: var(--text-primary); --bs-pagination-hover-bg: var(--table-hover); --bs-pagination-hover-border-color: var(--border-color); --bs-pagination-focus-color: var(--text-primary); --bs-pagination-focus-bg: var(--table-hover); --bs-pagination-focus-box-shadow: 0 0 0 3px var(--bs-focus-ring-color); --bs-pagination-active-color: var(--main-text); --bs-pagination-active-bg: var(--main-bg); --bs-pagination-active-border-color: var(--main-bg); --bs-pagination-disabled-color: var(--text-secondary); --bs-pagination-disabled-bg: var(--bg-card); --bs-pagination-disabled-border-color: var(--border-color); }
+.btn-close { --bs-btn-close-focus-shadow: 0 0 0 3px var(--bs-focus-ring-color); }
+.nav-link:focus-visible { box-shadow: 0 0 0 3px var(--bs-focus-ring-color); }
+.text-bg-primary { background-color: var(--main-bg) !important; color: var(--main-text) !important; }
 .input-group-text { background-color: var(--table-stripe); color: var(--text-primary); }
 .form-label { font-weight: 600; }
 /* The words of a switch that cannot be changed now stay readable: they say what it is. */
 .form-check-input:disabled ~ .form-check-label, .form-check-input[disabled] ~ .form-check-label { opacity: .75; }
+
+/* ===== What opens and closes (Bootstrap's own is white and blue) ===== */
+.accordion {
+    --bs-accordion-bg: var(--bg-card);
+    --bs-accordion-color: var(--text-primary);
+    --bs-accordion-border-color: var(--border-color);
+    --bs-accordion-active-bg: var(--table-stripe);
+    --bs-accordion-active-color: var(--text-primary);
+    --bs-accordion-btn-bg: var(--bg-card);
+    --bs-accordion-btn-color: var(--text-primary);
+    --bs-accordion-btn-focus-border-color: var(--text-primary);
+    --bs-accordion-btn-focus-box-shadow: 0 0 0 3px var(--bs-focus-ring-color);
+}
+.accordion-item { background-color: var(--bg-card); color: var(--text-primary); border-color: var(--border-color); }
+.accordion-button { background-color: var(--bg-card); color: var(--text-primary); }
+.accordion-button:not(.collapsed) { background-color: var(--table-stripe); color: var(--text-primary); box-shadow: inset 0 -1px 0 var(--border-color); }
+.accordion-button:focus { border-color: var(--text-primary); box-shadow: 0 0 0 3px var(--bs-focus-ring-color); }
+[data-theme="dark"] .accordion-button::after { filter: invert(1) grayscale(100%) brightness(200%); }
+.accordion-body { background-color: var(--bg-card); color: var(--text-primary); }
 
 /* ===== Tabs: the line of the site's menu, not a folder ===== */
 .nav-tabs { --bs-nav-tabs-border-color: var(--border-color); gap: 0 .25rem; }

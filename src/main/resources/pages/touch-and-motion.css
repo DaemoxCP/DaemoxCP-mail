@@ -24,7 +24,7 @@
     .form-check .form-check-input { margin-top: calc(10px + .25em); }
     label:has(> input[type="checkbox"], > input[type="radio"]) { min-height: 44px; min-width: 44px; }
     .sidebar-link, .nav-link, .dropdown-item { min-height: 44px; display: flex; align-items: center; }
-    summary { padding-block: 10px; }
+    summary { padding-block: 10px; padding-block: max(10px, calc(22px - .5lh)); }
     .CodeMirror textarea { font-size: 1rem; }
 }
 /*
