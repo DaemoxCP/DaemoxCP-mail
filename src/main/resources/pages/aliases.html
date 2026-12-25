@@ -90,6 +90,7 @@
 
         function loadAliasDomains() {
             fetch('/api/domains').then(r => r.json()).then(data => {
+                if (panelRefused(data)) return;
                 const domainList = data.domains || [];
                 const select = document.getElementById('alDomain');
                 select.innerHTML = domainList.map(d => '<option value="' + escHtml(d.domain) + '">' + escHtml(d.domain) + '</option>').join('');

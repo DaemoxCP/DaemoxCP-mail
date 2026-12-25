@@ -614,7 +614,25 @@ error, a mode or a group refused said nothing.
 `fail2ban-notices-browser-test.js` (Playwright, simulated server): the Security page's notices for Fail2ban's reload,
 restart and start, each failed and done: a failure one red notice (role="alert") with the server's message and the
 command's output, a success one green notice (role="status"). On the page before it fails (6 checks): every answer was a
-green notice, with "❌" in front of a failure, a mark panelSay does not read.
+green notice, with "❌" in front of a failure, a mark panelSay does not read. Since 25/12/2026 also an address banned and
+freed, fail2ban stopped, the mail jails installed and the permanent bans read again, each refused, done and without an
+answer (`panelSayAnswer`, panel-reboot.js).
+
+`blacklist-browser-test.js` (Playwright, simulated server): the DNS page's blacklist check says "All clean" only when
+every list answered; one that did not is on the page, with why. What the lists answer is `BlacklistRetryTest`, on the VM.
+
+`lost-answer-browser-test.js` (Playwright, simulated server): every page of the menu opened with nobody answering, then
+with a proxy's page in place of every answer, then with every answer refused: each says it, once, and none shows an empty
+list as if there were nothing. Then a domain added with no connection (one red notice, once more after it is closed) and
+one whose deletion is refused. On the pages before 25/12/2026 some forty requests said nothing (`unanswered`, head.html).
+
+`named-buttons.js` (node, no browser, no panel; called by check-pages.sh; the same file in DaemoxCP Web): every button
+and card that a text sends to, between quotes, is on the pages today with that name, in both languages. A renamed button
+leaves behind the sentences that send to it. The names of other programs are in `named-buttons.txt`, one per line.
+
+`notice-kinds.js` (node, no browser, no panel; called by check-pages.sh; the same file in DaemoxCP Web): in the scripts
+of every page, no notice of a fixed kind says words that depend on how it went. On the pages before 25/12/2026 it names
+six: "Done" in red on Home and for the permanent bans, four answers of the Security page said without looking at them.
 
 `refused-answers-browser-test.js` (Playwright, simulated server): a refused answer said as one on the pages that draw
 what comes back (`panelRefused`, panel-reboot.js): the DNS check of a domain; "fix everything" of Fail2ban, Unbound and

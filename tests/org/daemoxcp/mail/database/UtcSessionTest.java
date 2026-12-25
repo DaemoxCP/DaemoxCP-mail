@@ -122,6 +122,13 @@ public class UtcSessionTest {
         String server = "jdbc:mysql://127.0.0.1:" + (port != null ? port : "3306") + "/";
         String options = "?useSSL=true&requireSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&autoReconnect=true";
         try (Connection root = DriverManager.getConnection(server + options, "root", password); Statement st = root.createStatement()) {
+            // On a server whose clock is UTC there is no hour of difference to see: said, never taken for a fault
+            try (ResultSet zone = st.executeQuery("SELECT CONVERT_TZ('2000-07-01 00:00:00', '+00:00', @@global.time_zone)")) {
+                if (zone.next() && "2000-07-01 00:00:00".equals(String.valueOf(zone.getString(1)).replaceAll("\\.0+$", ""))) {
+                    System.out.println("\nNOT TRIED with MySQL: its clock is UTC. Start the test MySQL with TZ=Europe/Rome.");
+                    System.exit(failed == 0 ? 2 : 1);
+                }
+            }
             st.execute("DROP DATABASE IF EXISTS " + DB);
             st.execute("CREATE DATABASE " + DB);
         }

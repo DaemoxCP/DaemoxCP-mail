@@ -322,21 +322,19 @@ final class FilterHandlers {
             org.daemoxcp.mail.security.BlacklistChecker checker = new org.daemoxcp.mail.security.BlacklistChecker();
             JSONArray reports = new JSONArray();
 
-            // If not specified, use the server IP + all the domains in the DB
+            // If not specified, the server's IPv4 address and every domain of the panel. A server without a public IPv4,
+            // or one that could not be read, is said: those lists are for IPv4 addresses.
             if ((ip == null || ip.isEmpty()) && (domain == null || domain.isEmpty())) {
                 String serverIp = server.dnsGenerator != null ? server.dnsGenerator.detectServerIp() : null;
-                if (serverIp != null && !serverIp.isEmpty()) {
-                    reports.put(reportToJson(checker.checkIp(serverIp)));
+                if (serverIp == null || !org.daemoxcp.mail.security.DnsRecordsGenerator.isPublicIpv4(serverIp)) {
+                    serverIp = null;
+                    response.put("note", I18n.tr("server.bl.noIpv4"));
                 }
-                // Domains configured in the panel
-                try {
-                    java.util.List<MailDatabase.Domain> domains = Main.mailDatabase.domainStore.getDomains();
-                    for (MailDatabase.Domain d : domains) {
-                        if (d.domain != null && !d.domain.isEmpty()) {
-                            reports.put(reportToJson(checker.checkDomain(d.domain)));
-                        }
-                    }
-                } catch (Exception ignored) {}
+                java.util.List<String> domains = new java.util.ArrayList<>();
+                for (MailDatabase.Domain d : Main.mailDatabase.domainStore.getDomains()) {
+                    if (d.domain != null && !d.domain.isEmpty()) domains.add(d.domain);
+                }
+                for (org.daemoxcp.mail.security.BlacklistChecker.BlacklistReport r : checker.check(serverIp, domains)) reports.put(reportToJson(r));
             } else {
                 if (ip != null && !ip.isEmpty()) {
                     if (!org.daemoxcp.mail.security.InputValidator.isValidIp(ip)) {
@@ -372,7 +370,6 @@ final class FilterHandlers {
         jo.put("listed_count", rep.listedCount);
         jo.put("clean_count", rep.cleanCount);
         jo.put("error_count", rep.errorCount);
-        jo.put("web_only_count", rep.webOnlyCount);
         jo.put("elapsed_ms", rep.elapsedMs);
         JSONArray arr = new JSONArray();
         for (org.daemoxcp.mail.security.BlacklistChecker.CheckResult cr : rep.results) {
@@ -382,7 +379,6 @@ final class FilterHandlers {
             e.put("lookup_url", cr.lookupUrl);
             e.put("listed", cr.listed);
             e.put("error", cr.error);
-            e.put("web_only", cr.webOnly);
             if (cr.responseCode != null) e.put("response_code", cr.responseCode);
             e.put("message", cr.message);
             arr.put(e);

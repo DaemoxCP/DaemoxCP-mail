@@ -65,8 +65,8 @@ the FreeBSD package, running under FreeBSD's `rc.d`, with its configuration wher
 
 It is **careful**. The panel never changes anything it cannot check, and it says why when it refuses:
 
-- every configuration it writes is tested (`postfix check`, `doveconf`, `nginx -t`, `pfctl -nf`,
-  `fail2ban-client -t`) before it is used;
+- the configurations of the services are tested before they are used (`postfix check`, `doveconf`, `nginx -t`,
+  `pfctl -nf`, `fail2ban-client -t`);
 - an update of the mail packages is rehearsed before it runs;
 - every risky operation keeps a way back, as a ZFS boot environment or a copy of the file.
 
@@ -89,7 +89,8 @@ It is **careful**. The panel never changes anything it cannot check, and it says
   `452 4.2.2`, so the sender keeps it and retries for a few days, and nothing is lost if space is freed meanwhile. The
   *Mailboxes* page shows how much each mailbox uses. With Dovecot 2.3 they are not applied, and the page says so: the
   *Updates* page moves the server to 2.4.
-- Sieve filters and vacation replies, compiled and checked server side.
+- Sieve filters, forwarding and vacation replies. The mail server checks each one before it is saved: one it refuses is not
+  saved, and the window says why.
 - Spam goes to Junk. Mail that Rspamd marks as spam (`X-Spam: Yes`) is filed into the mailbox's *Junk* folder
   before any other rule, so vacation replies, forwarding and the mailbox's own filters never act on it. Every
   mailbox gets *Drafts*, *Sent*, *Trash* and *Junk*, marked as special-use folders (RFC 6154), so mail programs use
@@ -124,15 +125,17 @@ It is **careful**. The panel never changes anything it cannot check, and it says
 - Optional POP3 (off by default).
 
 **DNS and certificates**
-- One button, **Set up everything**, writes the records each domain needs on Cloudflare:
+- With your domains on Cloudflare, one button, **Set up everything**, writes the records each domain needs:
   - DKIM, SPF and DMARC;
   - MTA-STS (policy, TXT record and certificate);
   - Thunderbird autoconfig and the SRV records.
 
-  It never overwrites a record that is already there.
+  An SPF, DKIM or DMARC record that is already there is never overwritten; those of autoconfig, MTA-STS and SRV that
+  say something else are corrected. The MX record and the mail name's address are yours to write.
+- With the DNS elsewhere, the *DNS* page shows every record to write, ready to copy, and checks it once it is there.
 - DKIM keys rotated through the Cloudflare API, with a dedicated, least-privilege token per account.
 - Let's Encrypt certificates through `acme.sh` (the FreeBSD package, running as its own `acme` user), with the
-  DNS challenge on Cloudflare.
+  DNS challenge on Cloudflare, or over port 80 without it. Both renew by themselves.
 - Apple Mail configuration profiles (Mac, iPhone, iPad) and Thunderbird autoconfig: clients set themselves up.
   Tested with Apple Mail on macOS on a production server: the profile sets up the account, and mail is sent and
   received. An iPhone set up by hand with the settings in [Mail programs](#mail-programs) receives and sends too.
@@ -153,8 +156,8 @@ It is **careful**. The panel never changes anything it cannot check, and it says
 - **pf** firewall:
   - a default-deny policy;
   - blocking by country, over IPv4 and IPv6;
-  - the panel's port only from Cloudflare's addresses, a list the panel keeps up to date by itself;
-  - a card that keeps your provider's firewall in step with Cloudflare's address list.
+  - the panel's port only from Cloudflare's addresses, when its name goes through it, a list the panel keeps up to date by itself;
+  - a card with the rules for your provider's firewall, computed from the server's real ports and names.
 - **IPv4, IPv6 or both**: one choice in *Settings* that Postfix, Dovecot, the webmail, the public site on 443 and pf
   follow; SSH never changes. Before anything changes the panel checks that the server has an address and a
   default route in the family that stays, and says what would stop working: DNS records, Cloudflare, mail with
@@ -166,7 +169,7 @@ It is **careful**. The panel never changes anything it cannot check, and it says
   server reaching the internet over it; otherwise everything goes back as it was. Mail moves to IPv6 only with the
   IPv6 reverse DNS in place (Gmail and Microsoft require it). The panel never removes a working IPv4: your provider
   does (on Hetzner with the server off), then the panel cleans up what is left. A family you are using to reach the
-  panel is never removed, and SSH is never touched.
+  panel is never removed, and SSH's configuration never changes.
   With IPv4 and IPv6, a switch says whether mail also comes in over IPv6. Off (recommended): mail goes out over IPv6
   but comes in only over IPv4, where spam and attacks are filtered better. One name for everything, the mail name,
   with its AAAA and its IPv6 reverse DNS: whoever tries to deliver over IPv6 gets an immediate refusal from the
@@ -231,17 +234,20 @@ documentation (`203.0.113.0/24`, `2001:db8::/32`).</sub>
 
 | What | Needed |
 |---|---|
-| Operating system | **FreeBSD 15.1-RELEASE or later**. Nothing else. FreeBSD 15.0 reached its end of life on 30 September 2026 and no longer gets security fixes. |
+| Operating system | **FreeBSD 15.1-RELEASE or later**. Nothing else. FreeBSD 15.0 reached its end of life on 30 September 2026 and no longer gets security fixes. In FreeBSD's installer choose **Distribution Sets**: on a base system installed as *Packages* (pkgbase) the panel works, but FreeBSD's own updates are yours to install. |
 | Processor | **amd64** or **arm64**. Tested only on arm64, on Hetzner Cloud and on a test machine. |
 | File system | **ZFS**, for boot environments: the installation, updates and the panel's own upgrades keep a way back with `bectl`. |
 | Memory | **4 GB of RAM**. Measured on a running server: ClamAV 1–1.3 GB, the panel's two Java processes about 0.5 GB, MySQL 0.1–0.5 GB; 2.5–3 GB in all. |
 | Disk | at least 20 GB, plus the mail. |
 | Network | a public IPv4 address, a public IPv6 one, or both (with IPv6 only, mail to and from the many servers that still have only IPv4 does not get through), with a reverse DNS you can set, and outgoing port 25 open (many providers close it on new accounts). |
-| Access | root over SSH with a key. **The panel never touches the SSH configuration.** |
-| DNS | your mail domains on **Cloudflare** (the free plan is enough), and an API token limited to their zones. |
+| Access | root over SSH with a key. **The panel never changes SSH's configuration.** |
+| DNS | your mail domains, wherever you keep their DNS. **Cloudflare is recommended, not required** (the free plan is enough): there, with an API token limited to those zones, the panel writes the records by itself. [Without Cloudflare](#without-cloudflare) says what changes. |
 | Java | OpenJDK 25 (`pkg install openjdk25`). |
 | Names | three host names: one for mail, one for the webmail, one for the panel ([details](#what-you-need-before-you-start)). |
 | Browser | any current browser. For passkeys, one that supports them: Safari, Chrome, Edge or Firefox. |
+
+DaemoxCP is tested on virtual machines in [UTM](https://mac.getutm.app) (open source); its author runs it on servers at
+Hetzner, behind Cloudflare. You need none of the three: any server or virtual machine with what the table says is fine.
 
 ---
 
@@ -364,10 +370,11 @@ Each user can do exactly its job, and no more.
 
 ### Network
 
-- **pf**: default deny on inbound traffic. Open: SSH, the mail ports, and the web ports (behind Cloudflare).
-  The panel never writes a rule about SSH and never moves it.
-- **Cloudflare**: the panel (2096) and the webmail (8443) are reached through Cloudflare's proxy. The
-  *Firewall* page keeps your provider's firewall rule limited to Cloudflare's addresses.
+- **pf**: default deny on inbound traffic. Open: SSH, on the ports sshd uses, the mail ports and the web ports. SSH's
+  own configuration is never changed. One thing to know: an address banned for guessing (three bans in a day, or five
+  wrong sign-ins to the panel) is closed out of every port, SSH's too, until the ban ends.
+- **Cloudflare (recommended)**: the panel (2096) and the webmail (8443) reached through Cloudflare's proxy, and your
+  provider's firewall letting only Cloudflare's addresses reach them. The *Firewall* page has the list ready to paste.
 - **Only your addresses (recommended)**: a custom rule at Cloudflare blocks every address but yours on the panel's
   name (step 2 of the installation), so nobody else even sees its sign-in page.
 - **Cloudflare's addresses, kept up to date.** The panel uses Cloudflare's addresses twice: to believe the visitor's
@@ -430,8 +437,8 @@ In `/etc/rc.conf` it adds the lines that start these services with the server, t
 Rspamd and PHP, and `syslogd_flags="-ss"`, so that the system's log takes nothing from the network. In
 `/etc/periodic.conf`, the daily checks that belong to sendmail are turned off.
 
-**It never touches** SSH (its port, its keys, who gets in), the other users and their folders, a `pf.conf` that is not
-its own, and the packages and services that are not in this table.
+**It never changes** SSH's configuration (its port, its keys, who gets in), the other users and their folders, a
+`pf.conf` that is not its own, and the packages and services that are not in this table.
 
 ### Removing the panel, keeping the mail
 
@@ -482,7 +489,8 @@ minutes. Opening outgoing port 25 (step 1) depends on your provider and can take
 - **A server** with FreeBSD 15.1 or later (amd64 or arm64, tested on arm64 only) on **ZFS**, a public IPv4 address, a public
   IPv6 one or both, **4 GB of RAM** and at least 20 GB of disk.
 - **Root access over SSH with a key.**
-- **Your domains on Cloudflare** (their DNS is managed by Cloudflare).
+- **Your domains, with their DNS on Cloudflare** (the free plan is enough): it is the way we recommend, and the one this
+  guide follows. If you keep the DNS elsewhere, read [Without Cloudflare](#without-cloudflare) first.
 - **Three host names**, each with a precise role:
 
   | Name (example) | What it is | In Cloudflare |
@@ -526,7 +534,8 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
    opens them on request once the first invoice is paid: open a support request saying that the server is a
    mail server. Incoming mail works without this; outgoing mail stays in the queue. The panel checks it for
    you: *Diagnostics*, *Check everything*, "Outgoing mail (port 25)".
-3. **The provider's firewall.** Create a firewall with these **inbound** rules and attach it to the server.
+3. **The provider's firewall**, if it has one. Hetzner Cloud does (*Firewalls*), other providers do not. It stops the
+   requests before they reach the server. Create a firewall with these **inbound** rules and attach it to the server.
    Leave outbound traffic as it is.
 
    | Rule | Protocol | Ports | Sources |
@@ -554,6 +563,13 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
    is **not** stateful: there you also need the rule that lets in the answers to the server's own connections
    (TCP, ports 32768–65535, with the ACK flag).
 
+   **No firewall at your provider?** Go on: pf, FreeBSD's own firewall, does the work on the server, where the requests
+   arrive and are dropped, and the panel keeps its rules in order. With the panel's name behind Cloudflare, 2096 still
+   opens only to Cloudflare's addresses. Without Cloudflare it stays open to everyone: anyone can see the sign-in page,
+   and nobody gets in without your passkey or a code. The webmail, 8443, is open to everyone, for the owners of the
+   mailboxes. Everyone also sees port 22: let SSH take only keys, no passwords. Say it to the panel once it runs:
+   *Firewall* › *Your provider's firewall* › *My provider has no firewall*.
+
 ### Step 2 — At Cloudflare
 
 1. **DNS records**:
@@ -570,8 +586,8 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
 
    Repeat the MX record in every domain whose mail this server receives. SPF, DKIM, DMARC, MTA-STS, autoconfig
    and the SRV records are written later by the panel itself (step 7): you do not type them.
-2. **SSL/TLS encryption mode: Full (strict)**, in both domains. Cloudflare then talks to the server over HTTPS and checks its
-   certificate.
+2. **SSL/TLS encryption mode: Full (strict)**, in both domains. Cloudflare then talks to the server over HTTPS and
+   checks its certificate.
 3. **Two origin certificates**, one in each domain, because an origin certificate covers the names of one domain only.
    *SSL/TLS*, *Origin Server*, *Create Certificate*: key type RSA (2048), validity up to 15 years. Cloudflare shows the
    certificate and the private key once: save them at once, each as two files.
@@ -586,7 +602,7 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
 4. **An API token for the panel.** *My Profile*, *API Tokens*, *Create Token*, template *Edit zone DNS*. It
    already has **Zone › DNS › Edit**: add **Zone › Zone › Read**, and in *Zone Resources* › *Include* › *Specific
    zone* choose each mail domain. Never the Global API Key. You enter it in the panel in step 7.
-5. **Only your addresses reach the panel (recommended).** The panel asks for a passkey at every sign-in, but nobody
+5. **Only your addresses reach the panel (recommended).** Nobody signs in without a passkey or a code, but nobody
    else needs to see even its sign-in page. A custom rule at Cloudflare blocks every request to the panel that does
    not come from your addresses, before it reaches the server. The Free plan allows it: 5 custom rules and one list.
 
@@ -640,12 +656,26 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
    | Error 521 or 522 | Cloudflare does not reach the server: the panel is not running, or your provider's firewall does not let Cloudflare's addresses in on 2096 |
    | Error 525 or 526 | The certificate you gave the panel (step 6, option 2) is not for the panel's name, or has ended: make an origin certificate for `mail1.example.net` |
    | "Misdirected request: this server does not answer to this name" | The panel answers only to its own name. Give it the name you opened in option 2 of the menu, or correct the DNS record: it leads to another server |
-   | The panel answers by the server's address | Your provider's firewall lets everyone in on 2096: only Cloudflare's addresses must |
+   | The panel answers by the server's address | Port 2096 is open to everyone. Your provider's firewall must let in only Cloudflare's addresses; on the server, turn on *Only from Cloudflare* in *Diagnostics* › *Who the panel recognizes as Cloudflare* |
    | You do not know which of these it is | *Settings* › *Who can open this panel* › *Check from outside* says it, and what to do |
 
-   The rule holds only together with
-   the provider's firewall of step 1, where 2096 accepts only Cloudflare's addresses: without it, whoever knows the
-   server's address could reach 2096 directly, skipping Cloudflare and the list.
+   The rule holds only because 2096 accepts only Cloudflare's addresses, at the provider's firewall of step 1 and, by
+   the panel's own work, in the server's pf: otherwise whoever knows the server's address could reach 2096 directly,
+   skipping Cloudflare and the list.
+
+### Without Cloudflare
+
+The mail server, the webmail and the panel work without it. What changes, step by step:
+
+| Step | With Cloudflare | Without |
+|---|---|---|
+| 1, the provider's firewall | panel and webmail (2096, 8443) only from Cloudflare's addresses | the panel, 2096, **only from your addresses**, like SSH (with no firewall at the provider, everyone can see its sign-in page); the webmail, 8443, from everyone, so that the owners of the mailboxes can open it |
+| 2, the records | the same table | the same records, where you keep the DNS. There is no proxy: the three names lead straight to the server |
+| 2, the certificates of the panel and the webmail | Cloudflare's *origin certificates*, valid for up to 15 years | a certificate for each of the two names from any authority browsers trust, with its chain. You paste them into step 6, and the new ones before they expire |
+| 2, the API token | the panel writes the records with it | not needed |
+| 6, the names | the menu says that a name leads through Cloudflare | for the panel it says that the name leads straight to the server: that is right, choose *Go on anyway* |
+| 7, the domains | **Set up everything** writes DKIM, SPF, DMARC, autoconfig, SRV and MTA-STS | the *DNS* page shows MX, SPF, DKIM, DMARC, autoconfig and SRV with the value to write: you copy each one where you keep the DNS, and the page says when it is right. DKIM keys are not rotated by themselves: you write the new record when you change the key. MTA-STS, which is optional, is set up by the panel only on Cloudflare |
+| 7, the mail name's certificate | Let's Encrypt through Cloudflare's DNS, renewed by itself | Let's Encrypt over port 80 (*SSL certificates*), renewed by itself: port 80 must stay open at your provider |
 
 ### Step 3 — The base system
 
@@ -663,6 +693,9 @@ The first time `pkg` runs it offers to install itself: answer yes. `freebsd-upda
 files it is going to change in a pager: press `q` to go on. `freebsd-update` keeps the system as it was
 in a boot environment (`bectl list` shows it) and may restart `sshd`: the SSH session you are in stays open.
 If it installed a new kernel, reboot (`shutdown -r now`) before going on.
+
+If `freebsd-update` answers that it does not work with a packaged base, FreeBSD was installed as *Packages*. On a new
+server, install it again and choose **Distribution Sets**: the panel brings FreeBSD's updates with this same command.
 
 ### Step 4 — Java
 
@@ -834,19 +867,20 @@ stop it.
 
    Sign in to the panel again: the restart ended your session. From now on it starts by itself at every boot.
    Try it: `shutdown -r now`, and after a minute or two the panel answers again.
-5. **Cloudflare.** On the *Cloudflare* page add the account with the token of step 2 (**Test token** first),
+5. **Cloudflare** (skip it if you keep the DNS elsewhere). On the *Cloudflare* page add the account with the token of step 2 (**Test token** first),
    then choose it for the mail server's certificate.
 6. **Let's Encrypt.** On the *SSL certificates* page, card "Let's Encrypt is not ready: acme.sh or its account is missing": write the email for the
    Let's Encrypt account and press **Install acme.sh**. It installs the FreeBSD package `security/acme.sh`,
    which runs as its own user `acme`, and creates the account.
 7. **Domains.** On *Domains*, **Add domain** for each mail domain. Then on *DNS* choose the domain (*Change
    domain*, at the top) and press **Set up everything**: DKIM, SPF, DMARC, autoconfig, the SRV records and
-   MTA-STS, with a Let's Encrypt certificate for the mail name and the MTA-STS names. It never overwrites a
-   record that is already there. Under the card every step gets a line with its outcome; a FAILED line says
-   what it needs.
+   MTA-STS, with a Let's Encrypt certificate for the mail name and the MTA-STS names. An SPF, DKIM or DMARC record that is
+   already there is never overwritten. Under the card every step gets a line with its outcome; a FAILED line says
+   what it needs. Without Cloudflare, copy the records the same page shows, then *SSL certificates* for the mail
+   name's certificate.
 8. **The provider's firewall.** *Firewall*, card **Your provider's firewall**: check its rules against the ones
-   of step 1, put Cloudflare's list in the panel and webmail rule, then press **I have put this list in my
-   provider's firewall**.
+   of step 1. If they name Cloudflare's addresses, put the list in the panel and webmail rule, then press **I have put
+   this list in my provider's firewall**.
 9. **Check everything.** *Diagnostics*, **Check everything**: what needs a look comes first, each with its next
    step.
 10. **Mailboxes and a test message.** Create the mailboxes (*Mailboxes*, **Add mailbox**). Then open the webmail,
@@ -1018,8 +1052,9 @@ before the last installation, and reboots after asking. Option 7 only reads.
 
 ### In an emergency, from the server's terminal
 
-What to do when the panel cannot be reached or you cannot sign in. Everything here is done as root over SSH: the
-panel never closes SSH, in pf or anywhere else, so the terminal is always the way in. The commands that start with
+What to do when the panel cannot be reached or you cannot sign in. Everything here is done as root over SSH. If SSH does
+not answer either, your address may be banned, and a ban closes every port: come in from another address (a phone's
+connection) or from your provider's console, and lift it with `fail2ban-client unban <your address>`. The commands that start with
 `java` are run from the panel's folder, `/home/panel`, with the panel running or not.
 
 | What happened | What to do |
@@ -1055,14 +1090,14 @@ panel never closes SSH, in pf or anywhere else, so the terminal is always the wa
 
 | Port | Service | Open to |
 |---|---|---|
-| 22 | SSH (never touched by the panel) | your own address |
+| 22 | SSH (its configuration is never changed by the panel) | your own address |
 | 25 | SMTP | everyone |
 | 465, 587 | SMTP submission (TLS, STARTTLS) | everyone |
 | 143, 993 | IMAP (STARTTLS, TLS) | everyone |
 | 110, 995 | POP3, only if turned on | everyone |
 | 80, 443 | certificates, MTA-STS | everyone |
-| 2096 | the panel | Cloudflare only (at your provider; in pf too, when its name goes through Cloudflare) |
-| 8443 | the webmail | Cloudflare only |
+| 2096 | the panel | Cloudflare only (at your provider; in pf too, when its name goes through Cloudflare); without Cloudflare, your own address |
+| 8443 | the webmail | Cloudflare only (at your provider); without Cloudflare, everyone |
 | 3306, 11332–11334, 53 | MySQL, Rspamd, the resolver | the server itself |
 
 ### Languages
@@ -1131,7 +1166,7 @@ the installation from the terminal, step by step. Then:
 | mail does not arrive | the MX record, the *Mail queue*, `/var/log/maillog` |
 | mail arrives as spam at the other side | *DNS*: DKIM, SPF and DMARC in place (*Set up everything*); the reverse DNS of the server's address is the mail name |
 | a client cannot sign in | the user name is the full address; *Fail2ban*: the address may be banned; the mailbox may be disabled |
-| the webmail or the panel does not open | the name is **Proxied** in Cloudflare, SSL/TLS is **Full (strict)**, and the provider's firewall lets Cloudflare's addresses reach 2096 and 8443 |
+| the webmail or the panel does not open, with Cloudflare | the name is **Proxied** in Cloudflare, SSL/TLS is **Full (strict)**, and the provider's firewall lets Cloudflare's addresses reach 2096 and 8443 |
 | the panel does not open after its name changed, or after Cloudflare's proxy was turned off | as root, from `/home/panel`: `java -jar daemoxcp-mail.jar --panel-port everyone`, then `--panel-port cloudflare` when it is set right ([In an emergency](#in-an-emergency-from-the-servers-terminal)) |
 | the panel does not answer | `service daemoxcp_mail status`, then `/var/db/daemoxcp-mail/panel.log` |
 | "Misdirected request" (421) | the panel was reached by IP or by another name: use its own name |

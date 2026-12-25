@@ -1,39 +1,35 @@
 package org.daemoxcp.mail.security;
 
 import org.daemoxcp.mail.i18n.I18n;
-import java.util.*;
-import java.util.concurrent.*;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Checks whether an IP is on a DNS blacklist (DNSBL) and whether a domain is on an
  * RHSBL (Right-Hand-Side blacklist, for domains).
  *
- * All queries are DNS-based: free, fast, no auth required.
- * At most 3 seconds per blacklist, in parallel with a thread pool.
+ * <p>Every question is a DNS query, free and without an account. The lists are asked all together; each is asked first
+ * for its own test entry, which every list keeps (RFC 5782, section 5: 127.0.0.2 for addresses, "test" for domains).
+ * A list that does not answer it is closed, or cannot be reached, or refuses this server: that is what its result says.
+ * Until 25/12/2026 such a list counted as "clean", and SORBS, closed on 5 June 2024, always did.
  *
- * Lists used (the most relevant for email reputation):
- *  - Spamhaus ZEN: combines SBL + XBL + PBL (the most important)
- *  - SpamCop: feedback loop of the main ISPs
- *  - Barracuda BRBL: used by many antispam gateways
- *  - SORBS, UCEPROTECT, Mailspike, PSBL: other, secondary ones
- *
- * When an IP is "listed", the response code (127.0.0.X) indicates the specific
- * reason; it is documented on the site of each blacklist.
+ * <p>When a target is listed, the response code (127.0.0.X) says why; it is documented on the list's own site.
  */
 public class BlacklistChecker {
 
-    /**
-     * DNSBL for IPs -- answer {@code 127.0.0.X} = listed.
-     */
-    // NOTE: SpamCop (bl.spamcop.net) is marked as WEB-ONLY because their NS
-    // chronically times out on DNS queries from many networks.
-    // The DNS check is skipped; the link for manual verification is offered instead.
-    private static final List<DnsblEntry> IP_BLACKLISTS = Arrays.asList(
+    /** The DNSBLs for addresses: an answer {@code 127.0.0.X} means listed. */
+    private static final List<DnsblEntry> IP_BLACKLISTS = List.of(
         new DnsblEntry("zen.spamhaus.org",            "Spamhaus ZEN",      "https://check.spamhaus.org/"),
-        new DnsblEntry("bl.spamcop.net",              "SpamCop",           "https://www.spamcop.net/w3m?action=checkblock&ip=", /*webOnly=*/ true,
-            "server.bl.spamcopWebOnly"),
+        new DnsblEntry("bl.spamcop.net",              "SpamCop",           "https://www.spamcop.net/bl.shtml"),
         new DnsblEntry("b.barracudacentral.org",      "Barracuda BRBL",    "https://www.barracudacentral.org/lookups/lookup-reputation"),
-        new DnsblEntry("dnsbl.sorbs.net",             "SORBS DNSBL",       "https://www.sorbs.net/lookup.shtml"),
         new DnsblEntry("psbl.surriel.com",            "PSBL",              "https://psbl.org/"),
         new DnsblEntry("cbl.abuseat.org",             "CBL (Abuseat)",     "https://www.abuseat.org/lookup.cgi"),
         new DnsblEntry("dnsbl-1.uceprotect.net",      "UCEPROTECT-1",      "https://www.uceprotect.net/en/rblcheck.php"),
@@ -44,34 +40,31 @@ public class BlacklistChecker {
         new DnsblEntry("bl.blocklist.de",             "blocklist.de",      "https://www.blocklist.de/")
     );
 
-    /**
-     * RHSBL for domains -- answer {@code 127.0.0.X} = listed.
-     */
-    private static final List<DnsblEntry> DOMAIN_BLACKLISTS = Arrays.asList(
+    /** The RHSBLs for domains: an answer {@code 127.0.0.X} means listed. */
+    private static final List<DnsblEntry> DOMAIN_BLACKLISTS = List.of(
         new DnsblEntry("dbl.spamhaus.org",   "Spamhaus DBL",    "https://check.spamhaus.org/"),
         new DnsblEntry("multi.surbl.org",    "SURBL Multi",     "https://www.surbl.org/surbl-analysis"),
         new DnsblEntry("dbl.nordspam.com",   "NordSpam DBL",    "https://www.nordspam.com/")
     );
 
+    /** How long the whole check may take: the page's request goes through Cloudflare, which waits 100 seconds. */
+    static final Duration LIMIT = Duration.ofSeconds(80);
+
+    private final Duration limit;
+
+    public BlacklistChecker() { this(LIMIT); }
+
+    BlacklistChecker(Duration limit) { this.limit = limit; }
+
     public static class DnsblEntry {
         public final String zone;
         public final String name;
         public final String lookupUrl;
-        /** If true, the DNS check is skipped and the user is invited to check via browser. */
-        public final boolean webOnly;
-        /** Message shown when webOnly=true. */
-        public final String webOnlyMessage;
 
         public DnsblEntry(String zone, String name, String lookupUrl) {
-            this(zone, name, lookupUrl, false, null);
-        }
-
-        public DnsblEntry(String zone, String name, String lookupUrl, boolean webOnly, String webOnlyMessage) {
             this.zone = zone;
             this.name = name;
             this.lookupUrl = lookupUrl;
-            this.webOnly = webOnly;
-            this.webOnlyMessage = webOnlyMessage;
         }
     }
 
@@ -84,120 +77,121 @@ public class BlacklistChecker {
         public String message;
         public boolean error;          // true on timeout or technical error
         public boolean timedOut;       // no answer in time: worth a second try (whatever the message says)
-        public boolean webOnly;        // true if the check is web-only
+
+        CheckResult() { }
+
+        CheckResult(DnsblEntry list) {
+            blacklistName = list.name;
+            blacklistZone = list.zone;
+            lookupUrl = list.lookupUrl;
+        }
+
+        CheckResult failed(String why) {
+            error = true;
+            listed = false;
+            message = why;
+            return this;
+        }
     }
 
     public static class BlacklistReport {
         public String target;          // IP or domain
-        public String type;            // "IP" o "DOMAIN"
+        public String type;            // "IP" or "DOMAIN"
         public List<CheckResult> results = new ArrayList<>();
         public int listedCount;
         public int cleanCount;
         public int errorCount;
-        public int webOnlyCount;
         public long elapsedMs;
+
+        private void add(CheckResult r) {
+            results.add(r);
+            if (r.error) errorCount++;
+            else if (r.listed) listedCount++;
+            else cleanCount++;
+        }
+    }
+
+    /** Checks an IPv4 address against the DNSBLs. Without a valid one, a report without results. */
+    public BlacklistReport checkIp(String ip) {
+        return check(ip, List.of()).get(0);
+    }
+
+    /** Checks a domain against the RHSBLs. Without a valid one, a report without results. */
+    public BlacklistReport checkDomain(String domain) {
+        return check(null, List.of(domain)).get(0);
     }
 
     /**
-     * Checks an IP against all the known DNSBLs.
-     * Runs in parallel, max 3 sec per blacklist.
+     * Checks an address (unless null) and any number of domains at once: a report each, in this order. Every list is
+     * asked by its own thread, the test entry first and then each target, so a list that does not answer costs its wait
+     * once and not once a domain. What has not come within the limit is in the report too, as an error with the list's name.
      */
-    public BlacklistReport checkIp(String ip) {
-        BlacklistReport report = new BlacklistReport();
-        report.target = ip;
-        report.type = "IP";
-        if (!isValidIPv4(ip)) {
-            report.results = new ArrayList<>();
-            return report;
+    public List<BlacklistReport> check(String ip, List<String> domains) {
+        long start = System.nanoTime();
+        List<BlacklistReport> reports = new ArrayList<>();
+        Map<String, String> addresses = new LinkedHashMap<>(), names = new LinkedHashMap<>();
+        if (ip != null) {
+            reports.add(report(ip, "IP"));
+            if (isValidIPv4(ip)) addresses.put(ip, reverseIpv4(ip));
         }
-
-        long start = System.currentTimeMillis();
-        String reversed = reverseIpv4(ip);
-        ExecutorService pool = Executors.newFixedThreadPool(Math.min(IP_BLACKLISTS.size(), 12));
-        List<Future<CheckResult>> futures = new ArrayList<>();
-
-        for (DnsblEntry bl : IP_BLACKLISTS) {
-            if (bl.webOnly) {
-                // Directly produces a "web-only" result without running DNS queries
-                final DnsblEntry blFinal = bl;
-                final String ipFinal = ip;
-                futures.add(pool.submit(I18n.withCurrentCallable(() -> {
-                    CheckResult cr = new CheckResult();
-                    cr.blacklistName = blFinal.name;
-                    cr.blacklistZone = blFinal.zone;
-                    // The SpamCop URL accepts the ip parameter at the end; if it is missing I append it
-                    cr.lookupUrl = blFinal.lookupUrl + (blFinal.lookupUrl.endsWith("=") ? ipFinal : "");
-                    cr.webOnly = true;
-                    cr.message = blFinal.webOnlyMessage != null
-                        ? I18n.tr(blFinal.webOnlyMessage)
-                        : I18n.tr("server.bl.webOnly");
-                    return cr;
-                })));
-            } else {
-                futures.add(pool.submit(I18n.withCurrentCallable(() -> queryDnsbl(reversed + "." + bl.zone, bl))));
-            }
+        for (String domain : domains) {
+            reports.add(report(domain, "DOMAIN"));
+            if (InputValidator.isValidDomain(domain)) names.put(domain, domain);
         }
-        for (Future<CheckResult> f : futures) {
+        ExecutorService pool = Executors.newFixedThreadPool(IP_BLACKLISTS.size() + DOMAIN_BLACKLISTS.size());
+        Map<DnsblEntry, Map<String, CheckResult>> answers = new LinkedHashMap<>();
+        List<Future<?>> asking = new ArrayList<>();
+        if (!addresses.isEmpty()) for (DnsblEntry list : IP_BLACKLISTS) asking.add(ask(pool, answers, list, "2.0.0.127", addresses));
+        if (!names.isEmpty()) for (DnsblEntry list : DOMAIN_BLACKLISTS) asking.add(ask(pool, answers, list, "test", names));
+        for (Future<?> f : asking) {
             try {
-                CheckResult r = f.get(35, TimeUnit.SECONDS); // covers 2 retries (max ~28s)
-                report.results.add(r);
-                if (r.webOnly) report.webOnlyCount++;
-                else if (r.error) report.errorCount++;
-                else if (r.listed) report.listedCount++;
-                else report.cleanCount++;
-            } catch (Exception e) {
-                report.errorCount++;
+                f.get(Math.max(1, limit.toNanos() - (System.nanoTime() - start)), TimeUnit.NANOSECONDS);
+            } catch (Exception late) {
+                f.cancel(true);   // its targets without an answer are said below
             }
         }
         pool.shutdownNow();
-        report.elapsedMs = System.currentTimeMillis() - start;
-        // Sort: first the listed (urgent), then the errors, then the clean
-        report.results.sort((a, b) -> {
-            // Order: listed -> error -> clean -> webOnly (at the bottom, they are informational)
-            int sa = a.listed ? 0 : (a.error ? 1 : (a.webOnly ? 3 : 2));
-            int sb = b.listed ? 0 : (b.error ? 1 : (b.webOnly ? 3 : 2));
-            return Integer.compare(sa, sb);
-        });
-        return report;
+        long elapsed = (System.nanoTime() - start) / 1_000_000;
+        for (BlacklistReport report : reports) {
+            boolean address = "IP".equals(report.type);
+            if (!(address ? addresses : names).containsKey(report.target)) continue;
+            for (DnsblEntry list : address ? IP_BLACKLISTS : DOMAIN_BLACKLISTS) {
+                CheckResult r;
+                synchronized (answers) { r = answers.get(list).get(report.target); }
+                if (r == null) {
+                    r = new CheckResult(list).failed(I18n.tr("server.bl.noAnswer", Map.of("s", String.valueOf(limit.toSeconds()))));
+                    r.timedOut = true;
+                }
+                report.add(r);
+            }
+            // The listed first (urgent), then the ones that could not be asked, then the clean
+            report.results.sort(java.util.Comparator.comparingInt(r -> r.listed ? 0 : r.error ? 1 : 2));
+            report.elapsedMs = elapsed;
+        }
+        return reports;
     }
 
-    /** Checks a domain against the RHSBLs. */
-    public BlacklistReport checkDomain(String domain) {
-        BlacklistReport report = new BlacklistReport();
-        report.target = domain;
-        report.type = "DOMAIN";
-        if (!InputValidator.isValidDomain(domain)) {
-            return report;
-        }
+    private static BlacklistReport report(String target, String type) {
+        BlacklistReport r = new BlacklistReport();
+        r.target = target;
+        r.type = type;
+        return r;
+    }
 
-        long start = System.currentTimeMillis();
-        ExecutorService pool = Executors.newFixedThreadPool(Math.min(DOMAIN_BLACKLISTS.size(), 6));
-        List<Future<CheckResult>> futures = new ArrayList<>();
-
-        for (DnsblEntry bl : DOMAIN_BLACKLISTS) {
-            futures.add(pool.submit(I18n.withCurrentCallable(() -> queryDnsbl(domain + "." + bl.zone, bl))));
-        }
-        for (Future<CheckResult> f : futures) {
-            try {
-                CheckResult r = f.get(35, TimeUnit.SECONDS); // covers 2 retries (max ~28s)
-                report.results.add(r);
-                if (r.webOnly) report.webOnlyCount++;
-                else if (r.error) report.errorCount++;
-                else if (r.listed) report.listedCount++;
-                else report.cleanCount++;
-            } catch (Exception e) {
-                report.errorCount++;
+    /** One list, in a thread of its own: its test entry, and only if it is there every target (its name, what to ask for). */
+    private Future<?> ask(ExecutorService pool, Map<DnsblEntry, Map<String, CheckResult>> answers, DnsblEntry list, String test,
+                          Map<String, String> targets) {
+        synchronized (answers) { answers.put(list, new LinkedHashMap<>()); }
+        return pool.submit(I18n.withCurrentCallable(() -> {
+            CheckResult known = queryDnsbl(test + "." + list.zone, list);
+            if (!known.listed && !known.error) known.failed(I18n.tr("server.bl.untested"));
+            for (Map.Entry<String, String> target : targets.entrySet()) {
+                CheckResult r = known.error ? known : queryDnsbl(target.getValue() + "." + list.zone, list);
+                synchronized (answers) { answers.get(list).put(target.getKey(), r); }
+                if (Thread.currentThread().isInterrupted()) return null;
             }
-        }
-        pool.shutdownNow();
-        report.elapsedMs = System.currentTimeMillis() - start;
-        report.results.sort((a, b) -> {
-            // Order: listed -> error -> clean -> webOnly (at the bottom, they are informational)
-            int sa = a.listed ? 0 : (a.error ? 1 : (a.webOnly ? 3 : 2));
-            int sb = b.listed ? 0 : (b.error ? 1 : (b.webOnly ? 3 : 2));
-            return Integer.compare(sa, sb);
-        });
-        return report;
+            return null;
+        }));
     }
 
     /**
@@ -207,13 +201,10 @@ public class BlacklistChecker {
      */
     private CheckResult queryDnsbl(String queryHost, DnsblEntry bl) {
         CheckResult r = queryDnsblOnce(queryHost, bl, 5, 2);
-        // Auto-retry on timeout: some blacklists (SpamCop, UCEPROTECT) have
-        // NS servers that are slow or intermittent from our network
+        // Auto-retry on timeout: a list's name servers may be slow or come and go
         if (r.error && r.timedOut) {
             CheckResult retry = queryDnsblOnce(queryHost, bl, 8, 3);
-            if (!retry.error || (retry.message != null && retry.message.equals(I18n.tr("server.bl.clean")))) {
-                return retry;
-            }
+            if (!retry.error) return retry;
             // If the second attempt fails too, update the message
             r.message = I18n.tr("server.bl.timeout2");
         }
@@ -221,10 +212,7 @@ public class BlacklistChecker {
     }
 
     private CheckResult queryDnsblOnce(String queryHost, DnsblEntry bl, int timeSeconds, int tries) {
-        CheckResult r = new CheckResult();
-        r.blacklistName = bl.name;
-        r.blacklistZone = bl.zone;
-        r.lookupUrl = bl.lookupUrl;
+        CheckResult r = new CheckResult(bl);
         try {
             int totalTimeout = timeSeconds * tries + 3; // wall clock max
             // Shell.run: stderr in the output too (dig prints network errors there with the ';;' prefix). Until
@@ -286,7 +274,6 @@ public class BlacklistChecker {
             //   127.255.255.253 = QUERY type prohibited
             //   127.255.255.254 = Query via OPEN/PUBLIC RESOLVER not allowed
             //   127.255.255.255 = Excessive queries / rate limited
-            // Other DNSBLs may use 127.0.0.1 as an "error" or 127.X as info.
             if (firstLine.startsWith("127.255.255.")) {
                 r.error = true;
                 r.responseCode = firstLine;
@@ -298,6 +285,11 @@ public class BlacklistChecker {
                     default -> I18n.tr("server.bl.blError", java.util.Map.of("c", String.valueOf(firstLine)));
                 };
                 r.message = specific;
+            } else if ("127.0.0.1".equals(firstLine)) {
+                // Never a listing (RFC 5782, section 2.1): SURBL answers it to who it does not let ask
+                r.error = true;
+                r.responseCode = firstLine;
+                r.message = I18n.tr("server.bl.blocked", java.util.Map.of("c", firstLine));
             } else if (firstLine.startsWith("127.")) {
                 r.listed = true;
                 r.responseCode = firstLine;

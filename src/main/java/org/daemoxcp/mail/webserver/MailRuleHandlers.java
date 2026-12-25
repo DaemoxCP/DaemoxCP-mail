@@ -111,8 +111,17 @@ final class MailRuleHandlers {
                         java.sql.Date startDate = startDateStr.isEmpty() ? null : java.sql.Date.valueOf(startDateStr);
                         java.sql.Date endDate = endDateStr.isEmpty() ? null : java.sql.Date.valueOf(endDateStr);
 
-                        if (Main.mailDatabase.mailRuleStore.saveAutoResponder(mailboxId, enabled, subject, bodyText, startDate, endDate, intervalHours)) {
-                            putRulesOutcome(response, server.regenerateSieveScript(mailboxId));
+                        MailDatabase.AutoResponder next = new MailDatabase.AutoResponder();
+                        next.enabled = enabled;
+                        next.subject = subject;
+                        next.body = bodyText;
+                        next.startDate = startDate;
+                        next.endDate = endDate;
+                        next.intervalHours = intervalHours;
+                        if (refused(response, enabled, g -> g.refusal(next))) {
+                            // said
+                        } else if (Main.mailDatabase.mailRuleStore.saveAutoResponder(mailboxId, enabled, subject, bodyText, startDate, endDate, intervalHours)) {
+                            putRulesOutcome(response, mailboxId);
                         } else {
                             response.put("success", false);
                             response.put("error", I18n.tr("server.autoresponder.saveFailed"));
@@ -202,10 +211,12 @@ final class MailRuleHandlers {
                             if (conditions == null || actions == null) {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.filter.badRules"));
+                            } else if (badAddress(response, actions) || refused(response, enabled, g -> g.refusal(filter(name, conditions, actions)))) {
+                                // said
                             } else if (Main.mailDatabase.mailRuleStore.createSieveFilter(mailboxId, name, priority, enabled,
                                     conditions.toString(), actions.toString())) {
                                 // The mailbox of the row just created: the one that exists (the table's constraint).
-                                putRulesOutcome(response, server.regenerateSieveScript(mailboxId));
+                                putRulesOutcome(response, mailboxId);
                             } else {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.filter.createFailed"));
@@ -226,9 +237,11 @@ final class MailRuleHandlers {
                             } else if (conditions == null || actions == null) {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.filter.badRules"));
+                            } else if (enabled && badAddress(response, actions) || refused(response, enabled, g -> g.refusal(filter(name, conditions, actions)))) {
+                                // said
                             } else if (Main.mailDatabase.mailRuleStore.updateSieveFilter(filterId, name, priority, enabled,
                                     conditions.toString(), actions.toString())) {
-                                putRulesOutcome(response, server.regenerateSieveScript(row.mailboxId));
+                                putRulesOutcome(response, row.mailboxId);
                             } else {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.filter.updateFailed"));
@@ -243,7 +256,7 @@ final class MailRuleHandlers {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.filter.notFound"));
                             } else if (Main.mailDatabase.mailRuleStore.deleteSieveFilter(filterId)) {
-                                putRulesOutcome(response, server.regenerateSieveScript(row.mailboxId));
+                                putRulesOutcome(response, row.mailboxId);
                             } else {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.filter.deleteFailed"));
@@ -299,6 +312,25 @@ final class MailRuleHandlers {
         return rules;
     }
 
+    /** A filter as it would be saved, to ask about it. */
+    private static MailDatabase.SieveFilter filter(String name, JSONArray conditions, JSONArray actions) {
+        MailDatabase.SieveFilter f = new MailDatabase.SieveFilter();
+        f.name = name;
+        f.enabled = true;
+        f.conditions = conditions.toString();
+        f.actions = actions.toString();
+        return f;
+    }
+
+    /** A forwarding rule as it would be saved, to ask about it. */
+    private static MailDatabase.ForwardingRule forward(String destination, boolean keepCopy) {
+        MailDatabase.ForwardingRule r = new MailDatabase.ForwardingRule();
+        r.destination = destination;
+        r.keepCopy = keepCopy;
+        r.enabled = true;
+        return r;
+    }
+
     /** The number of a row from the query: 0 (no row) if it is not a positive integer, instead of an exception. */
     private static int positiveId(String value) {
         try {
@@ -316,14 +348,44 @@ final class MailRuleHandlers {
      * ("saved"): the page shows the saved row, and whoever retries does not create it twice. The rules
      * are rewritten in full at the next successful save of the mailbox.
      */
-    private static void putRulesOutcome(JSONObject response, boolean written) {
-        if (written) {
+    private void putRulesOutcome(JSONObject response, int mailboxId) {
+        List<String> leftOut = new ArrayList<>();
+        boolean written = server.regenerateSieveScript(mailboxId, leftOut);
+        if (written && leftOut.isEmpty()) {
             response.put("success", true);
             return;
         }
         response.put("success", false);
         response.put("saved", true);
-        response.put("error", I18n.tr("server.sieve.notWritten"));
+        response.put("error", written ? I18n.tr("server.sieve.leftOut", Map.of("names", String.join(", ", leftOut))) : I18n.tr("server.sieve.notWritten"));
+    }
+
+    /**
+     * A rule Dovecot's compiler refuses is not saved (25/12/2026; until then it was, and the page said it was done): the
+     * answer says why, and nothing changed. A rule that is switched off is not asked about: nothing runs it.
+     */
+    private boolean refused(JSONObject response, boolean enabled, java.util.function.Function<org.daemoxcp.mail.integration.SieveGenerator, String> ask) {
+        String why = !enabled || server.sieveGenerator == null ? null : ask.apply(server.sieveGenerator);
+        if (why == null) return false;
+        response.put("success", false);
+        response.put("error", I18n.tr("server.sieve.refused", Map.of("why", why)));
+        return true;
+    }
+
+    /** Where a filter forwards the mail to must be an address, as in the forwarding rules: said in the page's words. */
+    private static boolean badAddress(JSONObject response, JSONArray actions) {
+        for (int i = 0; i < actions.length(); i++) {
+            JSONObject a = actions.getJSONObject(i);
+            if (List.of("forward", "redirect").contains(a.optString("type").toLowerCase(Locale.ROOT)) && badAddress(response, a.optString("value"))) return true;
+        }
+        return false;
+    }
+
+    private static boolean badAddress(JSONObject response, String destination) {
+        if (org.daemoxcp.mail.security.SafeNames.address(destination)) return false;
+        response.put("success", false);
+        response.put("error", I18n.tr("server.badEmail"));
+        return true;
     }
 
     // ============== FORWARDING API ==============
@@ -376,8 +438,10 @@ final class MailRuleHandlers {
                             String destination = req.optString("destination", "");
                             boolean keepCopy = req.optBoolean("keep_copy", true);
 
-                            if (Main.mailDatabase.mailRuleStore.createForwardingRule(mailboxId, destination, keepCopy)) {
-                                putRulesOutcome(response, server.regenerateSieveScript(mailboxId));
+                            if (badAddress(response, destination) || refused(response, true, g -> g.refusal(forward(destination, keepCopy)))) {
+                                // said
+                            } else if (Main.mailDatabase.mailRuleStore.createForwardingRule(mailboxId, destination, keepCopy)) {
+                                putRulesOutcome(response, mailboxId);
                             } else {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.forward.createFailed"));
@@ -393,8 +457,11 @@ final class MailRuleHandlers {
                             if (row == null) {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.forward.notFound"));
+                            } else if (enabled && badAddress(response, destination)
+                                    || refused(response, enabled, g -> g.refusal(forward(destination, keepCopy)))) {
+                                // said
                             } else if (Main.mailDatabase.mailRuleStore.updateForwardingRule(ruleId, destination, keepCopy, enabled)) {
-                                putRulesOutcome(response, server.regenerateSieveScript(row.mailboxId));
+                                putRulesOutcome(response, row.mailboxId);
                             } else {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.forward.updateFailed"));
@@ -409,7 +476,7 @@ final class MailRuleHandlers {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.forward.notFound"));
                             } else if (Main.mailDatabase.mailRuleStore.deleteForwardingRule(ruleId)) {
-                                putRulesOutcome(response, server.regenerateSieveScript(row.mailboxId));
+                                putRulesOutcome(response, row.mailboxId);
                             } else {
                                 response.put("success", false);
                                 response.put("error", I18n.tr("server.forward.deleteFailed"));

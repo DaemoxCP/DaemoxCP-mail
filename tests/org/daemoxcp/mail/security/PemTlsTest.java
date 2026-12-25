@@ -117,6 +117,14 @@ public class PemTlsTest {
         check("0.0.0.0 as the panel's name: saved with one warning", c.ok() && c.warnings().size() == 1
                 && c.warnings().get(0).contains("not a domain name"));
         // The panel's own self-signed certificate (PanelCertificate) for an address: IP SANs listed, two warnings
+        // Who issued it (25/12/2026): as Cloudflare names its Origin Server's authority, whose certificates only its proxy trusts.
+        openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj", "/C=US/O=CloudFlare, Inc./OU=CloudFlare Origin SSL Certificate Authority",
+                "-keyout", "origin.key", "-out", "origin.crt");
+        openssl("x509", "-req", "-in", "site.csr", "-CA", "origin.crt", "-CAkey", "origin.key", "-CAcreateserial", "-days", "30", "-out", "for-the-proxy.crt");
+        check("issued by Cloudflare's Origin Server, by itself, by anybody else, unreadable", PemTls.issuer(read("for-the-proxy.crt")) == PemTls.Issuer.CLOUDFLARE_PROXY
+                && PemTls.issuer(read("ca.crt")) == PemTls.Issuer.ITSELF && PemTls.issuer(read("site.crt")) == PemTls.Issuer.OTHER
+                && PemTls.issuer("-----BEGIN CERTIFICATE-----") == PemTls.Issuer.OTHER);
+
         openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj", "/CN=192.0.2.10",
                 "-addext", "subjectAltName=IP:192.0.2.10,DNS:localhost,IP:127.0.0.1", "-keyout", "self.key", "-out", "self.crt");
         c = PemTls.check("panel", "192.0.2.10", read("self.crt"), read("self.key"), "", now);

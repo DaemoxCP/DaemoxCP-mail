@@ -141,7 +141,7 @@ public class SieveGenerator {
      */
     private String generateForwardingRule(MailDatabase.ForwardingRule rule) {
         StringBuilder sieve = new StringBuilder();
-        sieve.append("# Forwarding to ").append(rule.destination).append("\n");
+        sieve.append("# Forwarding to ").append(oneLine(rule.destination)).append("\n");
 
         if (rule.keepCopy) {
             sieve.append("redirect :copy \"").append(escapeString(rule.destination)).append("\";\n");
@@ -158,7 +158,7 @@ public class SieveGenerator {
      */
     private String generateFilterRule(MailDatabase.SieveFilter filter) {
         StringBuilder rule = new StringBuilder();
-        rule.append("# Filter: ").append(filter.name).append("\n");
+        rule.append("# Filter: ").append(oneLine(filter.name)).append("\n");
 
         try {
             JSONArray conditions = new JSONArray(filter.conditions);
@@ -201,7 +201,7 @@ public class SieveGenerator {
                 rule.append("}\n");
             }
         } catch (Exception e) {
-            rule.append("# Error parsing filter: ").append(e.getMessage()).append("\n");
+            rule.append("# Error parsing filter: ").append(oneLine(e.getMessage())).append("\n");
         }
 
         rule.append("\n");
@@ -232,8 +232,9 @@ public class SieveGenerator {
             case "matches" -> ":matches";
             case "regex" -> ":regex";
             case "not_contains" -> ":contains"; // Will negate
-            case "greater" -> ":value \"gt\"";
-            case "less" -> ":value \"lt\"";
+            // Of the size only (RFC 5228, 5.9). Until 25/12/2026 :value "gt", which sievec refuses there.
+            case "greater" -> ":over";
+            case "less" -> ":under";
             default -> ":contains";
         };
 
@@ -246,13 +247,13 @@ public class SieveGenerator {
 
         if (field.equals("size")) {
             // Size comparison
-            result.append("size ").append(sieveOp).append(" ").append(value);
+            result.append("size ").append(sieveOp).append(" ").append(value.matches("[0-9]{1,10}[KMGkmg]?") ? value : "\"" + escapeString(value) + "\"");
         } else if (field.equals("body")) {
             // Body comparison
             result.append("body ").append(sieveOp).append(" \"").append(escapeString(value)).append("\"");
         } else {
             // Header comparison
-            result.append("header ").append(sieveOp).append(" \"").append(sieveField).append("\" \"").append(escapeString(value)).append("\"");
+            result.append("header ").append(sieveOp).append(" \"").append(escapeString(sieveField)).append("\" \"").append(escapeString(value)).append("\"");
         }
 
         return result.toString();
@@ -295,6 +296,63 @@ public class SieveGenerator {
         return s.replace("\r", "")
                 .replace("\\", "\\\\")
                 .replace("\"", "\\\"");
+    }
+
+    /** For a comment, which ends with its line: what comes after a line break would be a rule. */
+    private static String oneLine(String s) {
+        return s == null ? "" : s.replaceAll("\\p{Cntrl}", " ");
+    }
+
+    // ===================== A rule Dovecot refuses (25/12/2026) =====================
+    // sievec refuses a script whole for one wrong rule (a redirect to what is not an address, a regular expression that
+    // is not one), and Dovecot then runs none of the mailbox's rules. Until then such a rule was saved, the script
+    // written, and the page said it was done. Now each rule is asked about before it is saved, and one saved in the past
+    // is left out of the script, said by name, so that the others work.
+
+    /** Why sievec refuses this auto-reply, in its words; null when it takes it, or cannot be asked. */
+    public String refusal(MailDatabase.AutoResponder ar) { return why(generateVacationRule(ar)); }
+
+    /** The same of a forwarding rule. */
+    public String refusal(MailDatabase.ForwardingRule rule) { return why(generateForwardingRule(rule)); }
+
+    /** The same of a filter. */
+    public String refusal(MailDatabase.SieveFilter filter) { return why(generateFilterRule(filter)); }
+
+    private String why(String rule) {
+        ValidationResult r = validateScript(REQUIRE + rule);
+        return r.valid ? null : words(r.error);
+    }
+
+    /** The first error of sievec's text, without the script's name and line in front. Pure. */
+    static String words(String output) {
+        for (String line : String.valueOf(output).split("\n")) {
+            int at = line.indexOf(": error: ");
+            if (at < 0) continue;
+            String t = line.substring(at + ": error: ".length()).replaceAll("[^\\x20-\\x7E]", "?").strip();
+            return t.length() > 200 ? t.substring(0, 200) + "..." : t;
+        }
+        return "sievec";
+    }
+
+    /**
+     * The mailbox's script; when sievec refuses it whole, the same without the rules it refuses one by one, whose names
+     * go in {@code leftOut}.
+     */
+    public String acceptedScript(int mailboxId, MailRules rules, List<String> leftOut) {
+        String script = generateSieveScript(mailboxId, rules);
+        if (script.equals(REQUIRE) || validateScript(script).valid) return script;
+        MailDatabase.AutoResponder ar = rules.getAutoResponder(mailboxId);
+        boolean reply = ar == null || !ar.enabled || refusal(ar) == null;
+        if (!reply) leftOut.add(ar.subject);
+        List<MailDatabase.ForwardingRule> forwards = rules.getForwardingRules(mailboxId).stream()
+                .filter(r -> !r.enabled || refusal(r) == null || !leftOut.add(r.destination)).toList();
+        List<MailDatabase.SieveFilter> filters = rules.getSieveFilters(mailboxId).stream()
+                .filter(f -> !f.enabled || refusal(f) == null || !leftOut.add(f.name)).toList();
+        return generateSieveScript(mailboxId, new MailRules() {
+            @Override public MailDatabase.AutoResponder getAutoResponder(int id) { return reply ? ar : null; }
+            @Override public List<MailDatabase.ForwardingRule> getForwardingRules(int id) { return forwards; }
+            @Override public List<MailDatabase.SieveFilter> getSieveFilters(int id) { return filters; }
+        });
     }
 
     /**
@@ -373,8 +431,8 @@ public class SieveGenerator {
 
     /**
      * Checks a Sieve text with sievec, which runs as the sievec user and not as root (SieveCompiler, finding 218):
-     * the text comes from whoever writes the filters. Nobody calls it today. If sievec is missing or cannot be run,
-     * the text passes: Dovecot will check it at delivery, as before.
+     * the text comes from whoever writes the filters. If sievec is missing or cannot be run, the text passes: Dovecot
+     * will check it at delivery.
      */
     public ValidationResult validateScript(String script) {
         org.daemoxcp.mail.system.SieveCompiler.Outcome o = org.daemoxcp.mail.system.SieveCompiler.validate(script);

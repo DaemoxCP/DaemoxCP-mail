@@ -84,21 +84,25 @@ public class SetTimeOnSystem {
             # With the local recursive resolver on (LocalResolverScript, the installation
             # turns it on) DNS stays as it is: putting 1.1.1.1 back would make Spamhaus refuse
             # every query of rspamd (DBL_BLOCKED_OPENRESOLVER, measured on 29/10/2026).
-            DNS_SUMMARY="1.1.1.1, 1.0.0.1 (Cloudflare)"
+            DNS1=1.1.1.1
+            DNS2=1.0.0.1
+            # A server with IPv6 only cannot reach those two: the same resolvers by their IPv6 addresses.
+            if ! route -n get -inet default > /dev/null 2>&1 && route -n get -inet6 default > /dev/null 2>&1; then
+                DNS1=2606:4700:4700::1111
+                DNS2=2606:4700:4700::1001
+            fi
+            DNS_SUMMARY="$DNS1, $DNS2 (Cloudflare)"
             if [ "$(sysrc -n local_unbound_enable 2>/dev/null)" = "YES" ] && grep -q "^nameserver 127.0.0.1" /etc/resolv.conf; then
                 DNS_SUMMARY="127.0.0.1 (local_unbound, left as it is)"
                 echo "Local recursive resolver in use: resolv.conf and dhclient.conf left as they are."
             else
 
             # Update resolv.conf
-            if grep -q "nameserver 1.1.1.1" /etc/resolv.conf && grep -q "nameserver 1.0.0.1" /etc/resolv.conf; then
+            if grep -q "nameserver $DNS1" /etc/resolv.conf && grep -q "nameserver $DNS2" /etc/resolv.conf; then
                 echo "resolv.conf already contains Cloudflare DNS servers."
             else
                 echo "Updating /etc/resolv.conf..."
-                cat > /etc/resolv.conf << 'RESOLVCONF'
-nameserver 1.1.1.1
-nameserver 1.0.0.1
-RESOLVCONF
+                printf 'nameserver %s\\nnameserver %s\\n' "$DNS1" "$DNS2" > /etc/resolv.conf
                 echo "resolv.conf updated with Cloudflare DNS servers."
             fi
 

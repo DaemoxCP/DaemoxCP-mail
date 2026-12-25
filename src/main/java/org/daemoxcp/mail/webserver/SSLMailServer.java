@@ -874,6 +874,11 @@ public class SSLMailServer {
      * finding 221), with the reason in the panel log. Then Dovecot carries on with the previous rules.
      */
     boolean regenerateSieveScript(int mailboxId) {
+        return regenerateSieveScript(mailboxId, new ArrayList<>());
+    }
+
+    /** The same, with the names of the rules sievec refuses, which are left out (SieveGenerator.acceptedScript). */
+    boolean regenerateSieveScript(int mailboxId, List<String> leftOut) {
         if (sieveGenerator == null) {
             LOGGER.warning("Sieve rules of mailbox " + mailboxId + " not written: no Sieve generator (MySQL was not there at start)");
             return false;
@@ -883,7 +888,9 @@ public class SSLMailServer {
             LOGGER.warning("Sieve rules of mailbox " + mailboxId + " not written: no such mailbox");
             return false;
         }
-        return sieveGenerator.saveSieveScript(mailbox.email, sieveGenerator.generateSieveScript(mailboxId, Main.mailDatabase.mailRuleStore));
+        String script = sieveGenerator.acceptedScript(mailboxId, Main.mailDatabase.mailRuleStore, leftOut);
+        if (!leftOut.isEmpty()) LOGGER.warning("Sieve rules of mailbox " + mailboxId + ": sievec refuses " + leftOut.size() + " of them, left out");
+        return sieveGenerator.saveSieveScript(mailbox.email, script);
     }
 
     // ============== REQUEST SIZE LIMITING ==============

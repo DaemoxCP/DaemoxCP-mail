@@ -76,6 +76,11 @@
         function loadDomains() {
             fetch('/api/domains').then(r => r.json()).then(data => {
                 const tbody = document.getElementById('domainsTable');
+                // Refused: said, never "no domain"
+                if (data.success === false) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger">' + escHtml(data.error || t('common.errorShort')) + '</td></tr>';
+                    return;
+                }
                 if (!data.domains || data.domains.length === 0) {
                     tbody.innerHTML = '<tr><td colspan="6" class="text-center">' + escHtml(t('dom.none')) + '</td></tr>';
                     return;
@@ -120,7 +125,10 @@
         async function deleteDomain(id) {
             if (!await panelConfirmDanger(t('dom.confirmDelete'))) return;
             fetch('/api/domains?id=' + id, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: csrfToken }) })
-                .then(() => loadDomains());
+                .then(r => r.json()).then(data => {
+                    if (!data.success) panelSay('danger', data.error || t('mbx.deleteFailed'));
+                    loadDomains();
+                });
         }
 
         function viewDns(domain) {

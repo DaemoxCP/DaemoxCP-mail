@@ -69,15 +69,20 @@ public final class Fail2banAutoSetup {
             // 4b'. The Postfix filter of an older set-up: port 465 and every mechanism counted (Fail2banJailSetup)
             boolean postfixChanged = installed && Fail2banJailSetup.refreshPostfixFilter(
                     Paths.get(FILTER_DIR, Fail2banJailSetup.POSTFIX_FILTER_NAME));
+            // 4b''. The webmail's jail closes the webmail's port (Fail2banJailSetup)
+            boolean webmailChanged = installed && Fail2banJailSetup.refreshWebmailPorts(Paths.get(MAIL_JAILS), Fail2banJailSetup.webmailPort());
             // 4c. A banned address's open connections closed too, to its jail's ports (Fail2banOpenConnections)
             boolean banChanged = Fail2banOpenConnections.ensureQuietly();
             // 5. Permaban setup (file + pf anchor)
             ensurePermanentBanSetup();
             // 6. Reload Fail2ban if we changed something. A reload is enough for a new backend: fail2ban stops
             //    each jail whose backend changed and starts it again with the new one (measured on 16/12/2026).
-            if (filterChanged || jailChanged || backendChanged || authJailChanged || postfixChanged || banChanged) {
+            if (filterChanged || jailChanged || backendChanged || authJailChanged || postfixChanged || webmailChanged || banChanged) {
                 reloadFail2ban();
             }
+            // A reload reads the new ports but leaves pf's rule as it was: only a restart of the jail writes it again,
+            // and its bans stay (measured on 25/12/2026).
+            if (webmailChanged) restartJail("roundcube-auth");
             // 7. The jails of the mail services, if missing
             ensureMailJailsIfMissing();
             // 8. If a block would stop nothing, say so: an unprotected panel must not
@@ -643,6 +648,13 @@ public final class Fail2banAutoSetup {
         } catch (Exception e) {
             LOGGER.warning("[Fail2banAutoSetup] Fail2ban reload failed: " + e.getMessage());
         }
+    }
+
+    private static void restartJail(String jail) {
+        if (!Files.isExecutable(Paths.get(Fail2banClient.PATH))) return;
+        org.daemoxcp.mail.util.Shell.Result r = Fail2banClient.run(java.time.Duration.ofSeconds(60), "reload", "--restart", jail);
+        if (r.success()) LOGGER.info("[Fail2banAutoSetup] jail " + jail + " restarted: its new ports are in pf, its bans stay");
+        else LOGGER.warning("[Fail2banAutoSetup] jail " + jail + " not restarted (exit " + r.exitCode() + "): its bans close the ports of before");
     }
 
     // ================== EMBEDDED CONFIG CONTENT ==================

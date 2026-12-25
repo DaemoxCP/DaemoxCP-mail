@@ -25,14 +25,20 @@ import java.util.regex.Pattern;
 /**
  * The provider's firewall in front of the server, and the Cloudflare addresses to put in it (finding 245).
  *
- * <p>The panel (2096) and the webmail (8443) go through the Cloudflare proxy: in the provider's firewall (Hetzner Cloud
- * or another) those two ports must be open only to the Cloudflare ranges, and that list changes now and then. The
+ * <p>The panel (2096) and the webmail (8443), when their names go through the Cloudflare proxy: in the provider's
+ * firewall (Hetzner Cloud or another) those two ports must be open only to the Cloudflare ranges, and that list changes
+ * now and then. Without the proxy (25/12/2026: until then the card closed them to everyone but Cloudflare also there)
+ * the panel's port is for the administrator's addresses only, like SSH, and the webmail's for everyone. The
  * Hetzner Cloud firewall does have an API, but its token is "Read" or "Read &amp; Write" on the whole project: a
  * token that can change the firewall can also delete the server, and must not be on the mail server. So the
  * list is updated by hand, and the panel helps: it downloads it from cloudflare.com, shows it ready to paste, with the
  * rules to create (derived from the real ports: sshd, mail, POP3 if it is on, the panel and the webmail), and remembers
  * the fingerprint of the list the administrator said they put in. When Cloudflare changes it, Diagnostics says so
  * until the administrator confirms again.
+ *
+ * <p>Not every provider has one (25/12/2026). Until then, on a server of such a provider, Diagnostics asked for ever to
+ * put the list in a firewall that is not there. The administrator says so once, and may take it back: this server's own
+ * pf does the work then.
  *
  * <p>The panel does not see the provider's firewall: "confirmed" only means that someone said they did it.
  * The fingerprint is the SHA-256 of the sorted list; the state is in a root file, 0600.
@@ -94,36 +100,68 @@ public final class ProviderFirewall {
 
     /** The confirmed fingerprint and when, or null. */
     static JSONObject acknowledged() {
+        JSONObject j = saved();
+        return j != null && FINGERPRINT.matcher(j.optString("fingerprint", "")).matches() ? j : null;
+    }
+
+    /** When the administrator said that the provider has no firewall, or null. */
+    static JSONObject none() {
+        JSONObject j = saved();
+        return j != null && j.opt("none") == Boolean.TRUE ? j : null;
+    }
+
+    /** What the administrator said last, or null. */
+    private static JSONObject saved() {
         try {
             if (!Files.isRegularFile(statePath, LinkOption.NOFOLLOW_LINKS) || Files.size(statePath) > 4096) return null;
-            JSONObject j = new JSONObject(Files.readString(statePath, StandardCharsets.UTF_8));
-            String fp = j.optString("fingerprint", "");
-            return FINGERPRINT.matcher(fp).matches() ? j : null;
+            return new JSONObject(Files.readString(statePath, StandardCharsets.UTF_8));
         } catch (Exception e) {
             return null;
         }
     }
 
-    /** The rules to create in the provider's firewall, from this server's real ports. */
-    static JSONObject rules(SortedSet<Integer> ssh, int panelPort, int webmailPort, boolean pop3) {
+    /** The panel or the webmail: its port, its name, and whether that goes through Cloudflare's proxy (null: not in the DNS). */
+    record Door(int port, String name, Boolean cloudflare) {
+        static Door of(int port, String name) {
+            String n = name == null ? "" : name.trim();
+            // Without a name it is opened by its address, straight.
+            return new Door(port, n, PemTls.dnsName(n) ? ZoneDns.throughCloudflare(n) : Boolean.FALSE);
+        }
+    }
+
+    /**
+     * The rules to create in the provider's firewall, from this server's real ports. "cloudflare": the ports for the
+     * list; "yours": for the administrator's addresses, like SSH; "everyone"; "unknown": the names not in the DNS yet.
+     */
+    static JSONObject rules(SortedSet<Integer> ssh, Door panel, Door webmail, boolean pop3) {
         SortedSet<Integer> mail = new TreeSet<>(PfPolicy.FIXED);
         if (pop3) mail.addAll(List.of(110, 995));
         SortedSet<Integer> sshPorts = ssh.isEmpty() ? new TreeSet<>(List.of(22)) : ssh;
-        SortedSet<Integer> cf = new TreeSet<>();
-        if (panelPort > 0) cf.add(panelPort);
-        if (webmailPort > 0) cf.add(webmailPort);
-        return new JSONObject().put("ssh", new JSONArray(sshPorts)).put("open", new JSONArray(mail))
-                .put("cloudflare", new JSONArray(cf)).put("pop3", pop3);
+        JSONObject web = new JSONObject();
+        for (Door d : List.of(panel, webmail)) {
+            if (d.port() <= 0) continue;
+            String from = d.cloudflare() == null ? "unknown" : d.cloudflare() ? "cloudflare" : d == panel ? "yours" : "everyone";
+            web.put(d == panel ? "panel" : "webmail", new JSONObject().put("port", d.port()).put("name", d.name()).put("from", from));
+        }
+        return new JSONObject().put("ssh", new JSONArray(sshPorts)).put("open", new JSONArray(mail)).put("web", web).put("pop3", pop3);
     }
 
     /** The state for the page and for Diagnostics. */
     public static JSONObject state() {
         JSONObject r = new JSONObject().put("success", true);
         SortedSet<Integer> ssh = PfPolicy.sshPorts(Shell.run(Duration.ofSeconds(15), "sockstat", "-46l", "-P", "tcp").output());
-        r.put("rules", rules(ssh, port(configValue("panel_port")),
-                port(org.daemoxcp.mail.Main.dbManager == null ? null : org.daemoxcp.mail.Main.dbManager.getRoundcubePort()),
-                org.daemoxcp.mail.system.Pop3.wanted()));
-        return withList(r, official(false), acknowledged());
+        JSONObject rules = rules(ssh, Door.of(port(configValue("panel_port")), configValue("panel_host")),
+                Door.of(port(configValue("roundcube_port")), configValue("roundcube_domain")), org.daemoxcp.mail.system.Pop3.wanted());
+        r.put("rules", rules);
+        JSONObject none = none();
+        if (none != null) return r.put("state", "none").put("at", none.optString("at", ""));
+        return throughCloudflare(rules) ? withList(r, official(false), acknowledged()) : r.put("state", "direct");
+    }
+
+    /** Whether Cloudflare's list is of use: with neither name through its proxy there is nothing to copy or to confirm. */
+    static boolean throughCloudflare(JSONObject rules) {
+        JSONObject web = rules.getJSONObject("web");
+        return web.keySet().stream().anyMatch(k -> "cloudflare".equals(web.getJSONObject(k).getString("from")));
     }
 
     /** The part about the list and the comparison with the confirmed one: pure with respect to its arguments. */
@@ -151,14 +189,27 @@ public final class ProviderFirewall {
         if (o == null) return new JSONObject().put("success", false).put("error", I18n.tr("pfw.downloadFailed"));
         if (!fp.equals(fingerprint(o)))
             return new JSONObject().put("success", false).put("error", I18n.tr("pfw.listChanged"));
-        JSONObject j = new JSONObject().put("fingerprint", fp).put("at", Instant.now().toString());
+        return save(new JSONObject().put("fingerprint", fp));
+    }
+
+    /** The administrator says that the provider has no firewall; false takes it back, and the rules are to create again. */
+    public static JSONObject noFirewall(boolean none) {
+        if (none) return save(new JSONObject().put("none", true));
         try {
-            write(statePath, j.toString());
+            if (none() != null) Files.deleteIfExists(statePath);
         } catch (IOException e) {
             return new JSONObject().put("success", false).put("error", I18n.tr("pfw.notSaved"));
         }
-        JSONObject r = state();
-        return r.put("success", true);
+        return state();
+    }
+
+    private static JSONObject save(JSONObject said) {
+        try {
+            write(statePath, said.put("at", Instant.now().toString()).toString());
+        } catch (IOException e) {
+            return new JSONObject().put("success", false).put("error", I18n.tr("pfw.notSaved"));
+        }
+        return state();
     }
 
     /** Atomic write, 0600 owned by root: a temporary file in the same folder, then rename. */

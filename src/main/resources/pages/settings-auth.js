@@ -67,7 +67,10 @@
         async function loadAccount() {
             let d = {};
             try { d = await (await fetch('/api/account')).json(); } catch (e) { d = {}; }
-            if (!d.success) { accEmpty(document.getElementById('passkeysList'), t('set.loadFailed')); return; }
+            if (!d.success) {
+                for (const id of ['passkeysList', 'sessionsList']) if (document.getElementById(id)) accEmpty(document.getElementById(id), d.error || t('set.loadFailed'));
+                return;
+            }
             acc.passkeysAvailable = !!d.passkeysAvailable;
             acc.hasEmail = !!d.email;
             acc.hasPasskeys = d.passkeys.length > 0;

@@ -6,7 +6,7 @@
 
     <groupId>org.daemoxcp.mail</groupId>
     <artifactId>daemoxcp-mail</artifactId>
-    <version>1.0.7</version>
+    <version>1.0.8</version>
 
     <name>DaemoxCP Mail</name>
     <description>Native mail server control panel for FreeBSD 15+</description>

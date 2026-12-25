@@ -421,6 +421,7 @@
 
         function loadDkimStatus(domainId) {
             fetch('/api/dkim?id=' + domainId).then(r => r.json()).then(data => {
+                if (panelRefused(data)) return;
                 const status = document.getElementById('dkimStatus');
                 const rotateBtn = document.getElementById('rotateDkimBtn');
                 const verifyBtn = document.getElementById('verifyActiveDkimBtn');

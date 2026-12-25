@@ -67,11 +67,18 @@ name_certificate_key() {
   flat | grep -qF "${OWN}" && ok "  and this server's address" || no "  without this server's address (${OWN})"
   keys Tab Enter; sees "1 of ${n}" "  Back: the question again"
   v "echo '${OWN} ${name}' >> /etc/hosts"
-  wipe; typed "${name}"; keys Enter Enter; sees "Proxied" "a name straight to the server: said, with what to click" 60
-  v "sed -i '' '/ ${name}\$/d' /etc/hosts; echo '${CF} ${name}' >> /etc/hosts"
-  # Java keeps an address for 30 seconds; a real zone is asked directly (ZoneDns)
-  sleep 31
-  keys Enter; sees "2 of ${n}" "put right at Cloudflare while the window waits: \"Try again\" goes on" 60
+  if [[ "${files}" == webmail ]]; then
+    # The webmail straight to the server is as good: the mail's name shows its address to everyone anyway
+    wipe; typed "${name}"; keys Enter Enter; sees "2 of ${n}" "a name straight to the server: as good as through Cloudflare" 60
+    flat | grep -qF "Without the proxy: one for ${name} from an authority the browsers know" && ok "  and the certificate that goes with it" || no "  without the certificate that goes with it"
+    v "sed -i '' '/ ${name}\$/d' /etc/hosts; echo '${CF} ${name}' >> /etc/hosts"
+  else
+    wipe; typed "${name}"; keys Enter Enter; sees "Proxied" "a name straight to the server: said, with what to click" 60
+    v "sed -i '' '/ ${name}\$/d' /etc/hosts; echo '${CF} ${name}' >> /etc/hosts"
+    # Java keeps an address for 30 seconds; a real zone is asked directly (ZoneDns)
+    sleep 31
+    keys Enter; sees "2 of ${n}" "put right at Cloudflare while the window waits: \"Try again\" goes on" 60
+  fi
   nothing_saved
   echo "-- the certificate"
   pasted ${T}/${files}.key; next; sees "This is the private key" "the key pasted in the certificate's place"; keys Enter

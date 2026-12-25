@@ -82,6 +82,8 @@
                 if (r.state === 'current') return ['ok', t('pfw.v.current')];
                 if (r.state === 'changed') return ['warn', t('pfw.v.changed'), go];
                 if (r.state === 'never') return ['todo', t('pfw.v.never'), go];
+                if (r.state === 'none') return ['ok', t('pfw.v.none')];
+                if (r.state === 'direct') return ['ok', t('pfw.v.direct')];
                 return ['info', r.error || t('pfw.downloadFailed')];
             } },
         ];

@@ -89,7 +89,7 @@ public final class SieveRulesRefresh {
                     for (MailDatabase.Mailbox m : db.mailboxStore.getAllMailboxes()) out.add(new Box(m.id, m.email));
                     return out;
                 }
-                @Override public String generate(Box b) { return generator.generateSieveScript(b.id(), db.mailRuleStore); }
+                @Override public String generate(Box b) { return generator.acceptedScript(b.id(), db.mailRuleStore, new ArrayList<>()); }
                 @Override public String current(Box b) { return generator.getSieveScript(b.email()); }
                 @Override public boolean write(Box b, String script) { return generator.saveSieveScript(b.email(), script); }
             });

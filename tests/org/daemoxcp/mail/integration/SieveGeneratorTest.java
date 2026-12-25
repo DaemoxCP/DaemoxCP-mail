@@ -48,6 +48,17 @@ public class SieveGeneratorTest {
             return this;
         }
 
+        /** A filter with everything of its own, as the page's window makes it. */
+        public Rules filter(String name, String field, String operator, String value, String type, String actionValue) {
+            SieveFilter f = new SieveFilter();
+            f.name = name;
+            f.enabled = true;
+            f.conditions = new org.json.JSONArray().put(new org.json.JSONObject().put("field", field).put("operator", operator).put("value", value)).toString();
+            f.actions = new org.json.JSONArray().put(new org.json.JSONObject().put("type", type).put("value", actionValue)).toString();
+            filters.add(f);
+            return this;
+        }
+
         public Rules forward(String destination, boolean keepCopy) {
             ForwardingRule r = new ForwardingRule();
             r.destination = destination;
@@ -122,6 +133,36 @@ public class SieveGeneratorTest {
         check("  the script ends with the last rule, not with the old default action",
                 !all.contains("# Default action") && all.endsWith("}\n\n"));
 
+        String size = generator.generateSieveScript(1, new Rules().filter("big", "size", "greater", "10M", "move", "Big")
+                .filter("small", "size", "less", "2048", "move", "Small").filter("odd", "size", "greater", "ten", "move", "Odd"));
+        generated.add(new String[]{"size", size.replace("size :over \"ten\"", "size :over 10")});
+        check("size: :over and :under, a number as a number, anything else as a text sievec refuses", size.contains("if size :over 10M {")
+                && size.contains("if size :under 2048 {") && size.contains("if size :over \"ten\" {"));
+        String lines = generator.generateSieveScript(1, new Rules().filter("one\nkeep;", "subject", "is", "x", "move", "Junk").forward("bob@example.test\nstop;", true));
+        check("a line break in a name or an address stays in its comment", lines.contains("# Filter: one keep;\n") && lines.contains("# Forwarding to bob@example.test stop;\n"));
+        check("sievec's words, without the script's name and line", "invalid regular expression".equals(SieveGenerator.words(
+                "rules: line 3: error: invalid regular expression\nrules: line 9: error: another\n")) && !SieveGenerator.words("").isEmpty());
+
+        // sievec here is what the rules make it say: a rule whose text has "refused" in it.
+        SieveGenerator judged = new SieveGenerator() {
+            @Override public ValidationResult validateScript(String script) {
+                return script.contains("refused") ? new ValidationResult(false, "rules: line 2: error: refused it is") : new ValidationResult(true, null);
+            }
+        };
+        Rules some = new Rules().away("Away", "Back").forward("bob@example.test", true).filter("good", "move", "Junk").filter("bad", "move", "refused");
+        List<String> leftOut = new ArrayList<>();
+        String without = judged.acceptedScript(1, some, leftOut);
+        check("a filter it refuses is left out, by name; everything else stays " + leftOut, leftOut.equals(List.of("move bad")) && !without.contains("refused")
+                && without.contains("vacation") && without.contains("bob@example.test") && without.contains("\"Junk\""));
+        leftOut.clear();
+        without = judged.acceptedScript(1, new Rules().away("Away", "refused").forward("refused@example.test", true).filter("good", "move", "Junk"), leftOut);
+        check("  the auto-reply and a forward the same " + leftOut, leftOut.equals(List.of("Away", "refused@example.test")) && !without.contains("refused") && without.contains("\"Junk\""));
+        leftOut.clear();
+        check("  with nothing to refuse, the script as it is", judged.acceptedScript(1, new Rules().filter("spam", "move", "Junk"), leftOut).equals(move) && leftOut.isEmpty());
+        Rules off = new Rules().filter("good", "move", "Junk").filter("bad", "move", "refused");
+        off.filters.get(1).enabled = false;
+        check("  one that is switched off is not in it, and not named", judged.acceptedScript(1, off, leftOut).contains("\"Junk\"") && leftOut.isEmpty());
+
         System.out.println("\n== 2. sievec accepts every script ==");
         boolean e2e = "yes".equals(System.getProperty("e2e.vm"));
         Path sievec = Path.of("/usr/local/bin/sievec");
@@ -137,6 +178,22 @@ public class SieveGeneratorTest {
                     int code = p.waitFor();
                     check("sievec: " + g[0] + (code == 0 ? "" : " -> " + out), code == 0);
                 }
+                // And what it refuses is said before saving, with its own words (25/12/2026).
+                String[][] wrong = {{"subject", "regex", "(", "move", "Junk"}, {"size", "greater", "ten", "move", "Junk"},
+                        {"subject", "is", "x", "forward", "not an address"}, {"subject", "is", "x", "forward", ""}};
+                for (String[] w : wrong) {
+                    Rules r = new Rules().filter("w", w[0], w[1], w[2], w[3], w[4]).filter("good", "move", "Junk");
+                    String why = generator.refusal(r.filters.get(0));
+                    List<String> out = new ArrayList<>();
+                    String rest = generator.acceptedScript(1, r, out);
+                    System.out.println("    " + String.join(" ", w) + ": " + why);
+                    check("refused, and left out of a script it then takes", why != null && !why.contains("line ") && out.equals(List.of("w"))
+                            && generator.validateScript(rest).valid && rest.contains("move good"));
+                }
+                check("the good ones are not refused", generator.refusal(new Rules().filter("spam", "move", "Junk").filters.get(0)) == null
+                        && generator.refusal(new Rules().filter("s", "size", "greater", "10M", "move", "Big").filters.get(0)) == null
+                        && generator.refusal(new Rules().away("Away \"for\" a week", "Back on Monday.\nBye.").autoResponder) == null
+                        && generator.refusal(new Rules().forward("bob@example.test", true).forwards.get(0)) == null);
             } finally {
                 new ProcessBuilder("rm", "-rf", dir.toString()).start().waitFor();
             }

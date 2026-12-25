@@ -10,6 +10,7 @@
                 <div class="card-body">
                     <p class="small mb-2">{{t:pfw.intro.html}}</p>
                     <div id="pfw-state" role="status" aria-live="polite"><span class="text-muted small">{{t:pfw.loading}}</span></div>
+                    <div id="pfw-todo">
                     <div class="table-responsive">
                         <table class="table table-sm mb-2">
                             <caption class="small">{{t:pfw.rulesCaption}}</caption>
@@ -19,6 +20,7 @@
                         </table>
                     </div>
                     <p class="small text-muted mb-2">{{t:pfw.nothingElse.html}}</p>
+                    <div id="pfw-cloudflare">
                     <label for="pfw-list" class="form-label small fw-bold mb-1">{{t:pfw.listLabel}}</label>
                     <textarea id="pfw-list" class="form-control form-control-sm font-monospace mb-2" rows="4" readonly
                               aria-describedby="pfw-list-help"></textarea>
@@ -29,7 +31,10 @@
                         <button type="button" class="btn btn-sm btn-primary" id="pfw-ack" data-on-click="pfwAck()" disabled>
                             <i class="fas fa-check me-1" aria-hidden="true"></i>{{t:pfw.ack}}</button>
                     </div>
-                    <div id="pfw-outcome" role="status" aria-live="polite"></div>
+                    </div>
                     <p class="small text-muted mb-0 mt-2">{{t:pfw.why.html}}</p>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary mt-3" id="pfw-none" data-on-click="pfwNone()" disabled>{{t:pfw.none}}</button>
+                    <div id="pfw-outcome" class="mt-2" role="status" aria-live="polite"></div>
                 </div>
             </div>

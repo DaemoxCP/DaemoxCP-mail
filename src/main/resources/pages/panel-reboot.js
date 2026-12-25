@@ -292,8 +292,6 @@ function panelSay(kind, text) {
     return n;
 }
 
-// A notice taken away. Inside a window, if it had the focus (its own close button), the focus goes to the window:
-// left on the body, Escape no longer closed the window (sieve-rules-browser-test.js, 15/12/2026).
 // A refused answer said as one, for the pages that draw what comes back (a report, a table, the next step) and would
 // otherwise draw it empty and say nothing: true, after a red notice with the server's words, when the server answered
 // success false. Until 15/12/2026 a refused DNS check, "fix everything" or hostname change showed an empty result.
@@ -303,6 +301,21 @@ function panelRefused(data) {
     return true;
 }
 
+// The outcome of a request, said as what it is: green when the server answered success, red when it did not, with the
+// server's own words (a refusal's summary and its reason, when it gives both). For whoever only says how it went: the
+// kind comes from the answer, never written beside the words. Until 25/12/2026 a service started from Home, the reload
+// of the permanent bans and the mail jails' installation said "Done" in red, and a refused ban was blue, as if done
+// (tests/notice-kinds.js looks for every call that fixes the kind of words that depend on the answer).
+function panelSayAnswer(data) {
+    var ok = !!data && data.success === true;
+    var words = !data ? [] : ok ? [data.message] : [data.message, data.error];
+    words = words.filter(function (w, i) { return w && words.indexOf(w) === i; });
+    panelSay(ok ? 'success' : 'danger', words.join('\n') || t(ok ? 'common.done' : 'common.errorShort'));
+    return ok;
+}
+
+// A notice taken away. Inside a window, if it had the focus (its own close button), the focus goes to the window:
+// left on the body, Escape no longer closed the window (sieve-rules-browser-test.js, 15/12/2026).
 function panelNoticeDrop(n) {
     var m = n.closest('.modal');
     var had = n.contains(document.activeElement);
