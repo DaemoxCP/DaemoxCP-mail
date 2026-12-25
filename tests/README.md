@@ -2017,6 +2017,10 @@ taken away, an aria-describedby naming an id that is not there): each red.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageAccessibilityTest
 
+**OutlineButtonsTest** — every outlined button the pages use has its colours for the dark theme in ReadableColors (one was dark
+on dark, on a notice seen only after a power cut, where the browser's contrast test had never passed). Only reads the
+sources, anywhere.
+
 **PageHeadingsTest** — the outline of every page as the panel builds it (each PanelContent.get...Html(), its parts put
 in): what a screen reader lists and walks with its heading keys. One h1, the page's title, first; no level skipped on
 the way down; in a dialog the title is an h2 (class modal-title) and the other headings h3 or below, without skipping.
