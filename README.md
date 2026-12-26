@@ -773,7 +773,7 @@ mount | grep -q ' on /proc ' || mount /proc; java -version
 ### Step 6 — The terminal menu
 
 Open the menu from the panel's folder (from your computer: `ssh -t root@203.0.113.10`). An ordinary window of 80 × 24
-characters is enough; only the whole forms of options 2 and 3, *Everything on one page*, want 110 × 36.
+characters is enough.
 
 ```bash
 cd /home/panel && java -jar daemoxcp-mail.jar

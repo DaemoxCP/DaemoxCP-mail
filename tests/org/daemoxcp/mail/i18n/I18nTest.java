@@ -75,12 +75,12 @@ public class I18nTest {
         onlyEn.removeAll(it.keySet());
         check("Italian and English are complete: the same keys" + (onlyIt.isEmpty() ? "" : "; only in Italian: " + onlyIt)
                 + (onlyEn.isEmpty() ? "" : "; only in English: " + onlyEn), onlyIt.isEmpty() && onlyEn.isEmpty());
-        // An English label nobody translated: "Reload config", "Postfix config" (26/12/2026). A country's name, a command
+        // An English label nobody translated: "Reload config", "Postfix config" (26/12/2026). The name of a country or of a continent, a command
         // and a date's pattern are the same in both.
         List<String> sameText = new ArrayList<>();
         for (Map.Entry<String, String> e : it.entrySet()) {
             String k = e.getKey();
-            if (!e.getValue().equals(en.get(k)) || k.startsWith("country.") || k.equals("footer.notice") || k.endsWith(".fix")
+            if (!e.getValue().equals(en.get(k)) || k.startsWith("country.") || k.startsWith("console.tz.area.") || k.equals("footer.notice") || k.endsWith(".fix")
                     || k.endsWith("datePattern")) continue;
             Matcher word = Pattern.compile("[A-Za-z][A-Za-z0-9']{2,}").matcher(e.getValue().replaceAll("<[^>]*>|\\{[^}]*\\}", " "));
             while (word.find()) if (!SAME_WORDS.contains(word.group().toLowerCase(java.util.Locale.ROOT))) sameText.add(k + " (" + word.group() + ")");

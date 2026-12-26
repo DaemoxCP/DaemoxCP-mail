@@ -1,6 +1,5 @@
 package org.daemoxcp.mail.gui;
 
-import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.gui2.*;
 import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
 import org.daemoxcp.mail.i18n.I18n;
@@ -11,7 +10,6 @@ import org.daemoxcp.mail.system.Product;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -27,12 +25,12 @@ import java.util.regex.Pattern;
  * </ul>
  */
 public class ModifyData implements GuidedSetup.Form {
-    private TextBox panelPort;
-    private TextBox panelHost;
-    private TextBox panelSslCert;
-    private TextBox panelSslCertKey;
-    private TextBox panelSslChain;
-    private TextBox panelSessionPrefix;
+    private FormLayout.Box panelPort;
+    private FormLayout.Box panelHost;
+    private FormLayout.Box panelSslCert;
+    private FormLayout.Box panelSslCertKey;
+    private FormLayout.Box panelSslChain;
+    private FormLayout.Box panelSessionPrefix;
 
     private Button submitButton;
     private Button exitButton;
@@ -44,8 +42,6 @@ public class ModifyData implements GuidedSetup.Form {
     private static final Pattern HOST_PATTERN = Pattern.compile("^[a-zA-Z0-9.-]+$");
     private static final Pattern PREFIX_PATTERN = Pattern.compile("^[a-zA-Z0-9_-]{1,20}$");
 
-    /** The hints wrap here: the form is then no wider than its fields. */
-    static final int HINT_WIDTH = 78;
     private static final String PORT_HINT = "[0-9] (1-65535)";
 
     public ModifyData(dataBaseManager dbmanager) {
@@ -55,12 +51,12 @@ public class ModifyData implements GuidedSetup.Form {
     }
 
     private void initializeComponents() {
-        this.panelPort = new TextBox(new TerminalSize(40, 1));
-        this.panelHost = new TextBox(new TerminalSize(40, 1));
-        this.panelSslCert = new TextBox(new TerminalSize(40, 3));
-        this.panelSslCertKey = new TextBox(new TerminalSize(40, 3));
-        this.panelSslChain = new TextBox(new TerminalSize(40, 2));
-        this.panelSessionPrefix = new TextBox(new TerminalSize(40, 1));
+        this.panelPort = new FormLayout.Box(1);
+        this.panelHost = new FormLayout.Box(1);
+        this.panelSslCert = new FormLayout.Box(3);
+        this.panelSslCertKey = new FormLayout.Box(3);
+        this.panelSslChain = new FormLayout.Box(2);
+        this.panelSessionPrefix = new FormLayout.Box(1);
 
         // While typing only the allowed characters get through; the real check is in validateInputs
         panelPort.setValidationPattern(Pattern.compile("[0-9]*"));
@@ -148,63 +144,17 @@ public class ModifyData implements GuidedSetup.Form {
     // ===================== The whole form =====================
 
     public void show(MultiWindowTextGUI gui) {
-        this.window = new BasicWindow(I18n.tr("console.cfg.title"));
-
-        Panel mainPanel = new Panel(new GridLayout(1).setVerticalSpacing(0));
-        mainPanel.addComponent(createFormPanel().withBorder(Borders.singleLine(I18n.tr("console.cfg.settings"))));
-        mainPanel.addComponent(createHintsPanel().withBorder(Borders.singleLine(I18n.tr("console.allowedChars"))));
-
-        Panel buttonPanel = new Panel(new LinearLayout(Direction.HORIZONTAL));
-        buttonPanel.addComponent(submitButton);
-        buttonPanel.addComponent(new EmptySpace(new TerminalSize(1, 0)));
-        buttonPanel.addComponent(exitButton);
-        mainPanel.addComponent(buttonPanel);
-
-        window.setComponent(mainPanel.withBorder(Borders.doubleLine()));
-        window.setHints(Arrays.asList(Window.Hint.CENTERED));
         this.gui = gui;
-        // Esc does what "Exit" does: the form asks before it leaves what was typed.
-        window.addWindowListener(new WindowListenerAdapter() {
-            @Override
-            public void onUnhandledInput(Window w, com.googlecode.lanterna.input.KeyStroke key, java.util.concurrent.atomic.AtomicBoolean handled) {
-                if (key.getKeyType() != com.googlecode.lanterna.input.KeyType.Escape) return;
-                handled.set(true);
-                onExit();
-            }
-        });
+        FormLayout form = new FormLayout()
+                .add(I18n.tr("console.cfg.port"), panelPort, PORT_HINT)
+                .add(I18n.tr("console.cfg.host"), panelHost, I18n.tr("console.cfg.hostHint"))
+                .add(I18n.tr("console.cfg.cert"), panelSslCert, I18n.tr("console.cfg.pemHint"))
+                .add(I18n.tr("console.cfg.key"), panelSslCertKey, I18n.tr("console.cfg.pemHint"))
+                .add(I18n.tr("console.cfg.chain"), panelSslChain, I18n.tr("console.cfg.pemHint"))
+                .add(I18n.tr("console.cfg.prefix"), panelSessionPrefix, I18n.tr("console.cfg.prefixHint"));
+        this.window = form.window(gui.getScreen().getTerminalSize(), I18n.tr("console.cfg.title"), "",
+                I18n.tr("console.cfg.settings"), I18n.tr("console.allowedChars"), this::onExit, submitButton, exitButton);
         gui.addWindowAndWait(window);
-    }
-
-    private Panel createFormPanel() {
-        Panel formPanel = new Panel(new GridLayout(2).setHorizontalSpacing(3).setVerticalSpacing(0));
-        addField(formPanel, I18n.tr("console.cfg.port"), panelPort);
-        addField(formPanel, I18n.tr("console.cfg.host"), panelHost);
-        addField(formPanel, I18n.tr("console.cfg.cert"), panelSslCert);
-        addField(formPanel, I18n.tr("console.cfg.key"), panelSslCertKey);
-        addField(formPanel, I18n.tr("console.cfg.chain"), panelSslChain);
-        addField(formPanel, I18n.tr("console.cfg.prefix"), panelSessionPrefix);
-        return formPanel;
-    }
-
-    private Panel createHintsPanel() {
-        Panel hintsPanel = new Panel(new GridLayout(2).setHorizontalSpacing(2).setVerticalSpacing(0));
-        addHint(hintsPanel, I18n.tr("console.hint.port"), PORT_HINT);
-        addHint(hintsPanel, I18n.tr("console.hint.host"), I18n.tr("console.cfg.hostHint"));
-        addHint(hintsPanel, I18n.tr("console.hint.prefix"), I18n.tr("console.cfg.prefixHint"));
-        addHint(hintsPanel, I18n.tr("console.hint.certKey"), I18n.tr("console.cfg.pemHint"));
-        return hintsPanel;
-    }
-
-    /** A field with its name and the button that empties it; the webmail's form has the same. */
-    static void addField(Panel panel, String labelText, TextBox textBox) {
-        panel.addComponent(new Label(labelText));
-        panel.addComponent(Panels.horizontal(textBox, new EmptySpace(new TerminalSize(1, 1)),
-                new Button(I18n.tr("console.clear"), () -> textBox.setText(""))));
-    }
-
-    static void addHint(Panel panel, String label, String hint) {
-        panel.addComponent(new Label(label));
-        panel.addComponent(new Label(Welcome.wrap(hint, HINT_WIDTH)));
     }
 
     private String resolvedCert = "", resolvedKey = "", resolvedChain = "";

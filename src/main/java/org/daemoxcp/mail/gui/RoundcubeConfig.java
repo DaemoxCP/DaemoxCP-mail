@@ -1,6 +1,5 @@
 package org.daemoxcp.mail.gui;
 
-import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.gui2.*;
 import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
 import org.daemoxcp.mail.i18n.I18n;
@@ -12,7 +11,6 @@ import org.daemoxcp.mail.system.InstallNames;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -25,11 +23,11 @@ import java.util.regex.Pattern;
  * files that must stay where they are, because nginx reads them from there.
  */
 public class RoundcubeConfig implements GuidedSetup.Form {
-    private TextBox domainBox;
-    private TextBox portBox;
-    private TextBox certBox;
-    private TextBox keyBox;
-    private TextBox chainBox;
+    private FormLayout.Box domainBox;
+    private FormLayout.Box portBox;
+    private FormLayout.Box certBox;
+    private FormLayout.Box keyBox;
+    private FormLayout.Box chainBox;
 
     private Button submitButton;
     private Button exitButton;
@@ -48,11 +46,11 @@ public class RoundcubeConfig implements GuidedSetup.Form {
     }
 
     private void initializeComponents() {
-        this.domainBox = new TextBox(new TerminalSize(40, 1));
-        this.portBox = new TextBox(new TerminalSize(40, 1));
-        this.certBox = new TextBox(new TerminalSize(40, 1));
-        this.keyBox = new TextBox(new TerminalSize(40, 1));
-        this.chainBox = new TextBox(new TerminalSize(40, 1));
+        this.domainBox = new FormLayout.Box(1);
+        this.portBox = new FormLayout.Box(1);
+        this.certBox = new FormLayout.Box(1);
+        this.keyBox = new FormLayout.Box(1);
+        this.chainBox = new FormLayout.Box(1);
 
         domainBox.setValidationPattern(Pattern.compile("[a-zA-Z0-9.-]*"));
         portBox.setValidationPattern(Pattern.compile("[0-9]*"));
@@ -180,51 +178,17 @@ public class RoundcubeConfig implements GuidedSetup.Form {
     // ===================== The whole form =====================
 
     public void show(MultiWindowTextGUI gui) {
-        this.window = new BasicWindow(I18n.tr("console.rc.title"));
-
-        Panel mainPanel = new Panel(new GridLayout(1).setVerticalSpacing(0));
-        mainPanel.addComponent(new Label(Welcome.wrap(I18n.tr("console.rc.required"), ModifyData.HINT_WIDTH)));
-        mainPanel.addComponent(createFormPanel().withBorder(Borders.singleLine(I18n.tr("console.rc.settings"))));
-        mainPanel.addComponent(createHintsPanel().withBorder(Borders.singleLine(I18n.tr("console.examples"))));
-
-        Panel buttonPanel = new Panel(new LinearLayout(Direction.HORIZONTAL));
-        buttonPanel.addComponent(submitButton);
-        buttonPanel.addComponent(new EmptySpace(new TerminalSize(1, 0)));
-        buttonPanel.addComponent(exitButton);
-        mainPanel.addComponent(buttonPanel);
-
-        window.setComponent(mainPanel.withBorder(Borders.doubleLine()));
-        window.setHints(Arrays.asList(Window.Hint.CENTERED));
         this.gui = gui;
-        // Esc does what "Cancel" does: the form asks before it leaves what was typed.
-        window.addWindowListener(new WindowListenerAdapter() {
-            @Override
-            public void onUnhandledInput(Window w, com.googlecode.lanterna.input.KeyStroke key, java.util.concurrent.atomic.AtomicBoolean handled) {
-                if (key.getKeyType() != com.googlecode.lanterna.input.KeyType.Escape) return;
-                handled.set(true);
-                onExit();
-            }
-        });
+        String files = I18n.tr("console.rc.sslPathsHint") + "\n" + I18n.tr("console.rc.sslEmptyHint");
+        FormLayout form = new FormLayout()
+                .add(I18n.tr("console.rc.domain"), domainBox, "webmail.example.net")
+                .add(I18n.tr("console.hint.port"), portBox, I18n.tr("console.rc.portExamples"))
+                .add(I18n.tr("console.rc.certPath"), certBox, files)
+                .add(I18n.tr("console.rc.keyPath"), keyBox, files)
+                .add(I18n.tr("console.rc.chainPath"), chainBox, files);
+        this.window = form.window(gui.getScreen().getTerminalSize(), I18n.tr("console.rc.title"), I18n.tr("console.rc.required"),
+                I18n.tr("console.rc.settings"), I18n.tr("console.examples"), this::onExit, submitButton, exitButton);
         gui.addWindowAndWait(window);
-    }
-
-    private Panel createFormPanel() {
-        Panel formPanel = new Panel(new GridLayout(2).setHorizontalSpacing(3).setVerticalSpacing(0));
-        ModifyData.addField(formPanel, I18n.tr("console.rc.domain"), domainBox);
-        ModifyData.addField(formPanel, I18n.tr("console.hint.port"), portBox);
-        ModifyData.addField(formPanel, I18n.tr("console.rc.certPath"), certBox);
-        ModifyData.addField(formPanel, I18n.tr("console.rc.keyPath"), keyBox);
-        ModifyData.addField(formPanel, I18n.tr("console.rc.chainPath"), chainBox);
-        return formPanel;
-    }
-
-    private Panel createHintsPanel() {
-        Panel hintsPanel = new Panel(new GridLayout(2).setHorizontalSpacing(2).setVerticalSpacing(0));
-        ModifyData.addHint(hintsPanel, I18n.tr("console.rc.domain"), "webmail.example.net");
-        ModifyData.addHint(hintsPanel, I18n.tr("console.hint.port"), I18n.tr("console.rc.portExamples"));
-        ModifyData.addHint(hintsPanel, I18n.tr("console.rc.sslPaths"), I18n.tr("console.rc.sslPathsHint"));
-        ModifyData.addHint(hintsPanel, "", I18n.tr("console.rc.sslEmptyHint"));
-        return hintsPanel;
     }
 
     /** The fields as typed: what is checked and what is saved, never trimmed. */
