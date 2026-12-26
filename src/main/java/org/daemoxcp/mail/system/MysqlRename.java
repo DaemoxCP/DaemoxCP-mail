@@ -361,11 +361,16 @@ public final class MysqlRename {
                 Shell.Result r = Shell.run(java.time.Duration.ofSeconds(30), "/usr/local/sbin/postmap", "-q", MailDbUsers.PROBE, "mysql:" + map);
                 if (!MailDbUsers.postmapAnswered(r)) return "postmap -q on " + map + ": " + first(r.outputTrim());
             }
-            if (DovecotAuthWorker.running()) {
-                int rc = DovecotAuthWorker.lookup();
-                if (!DovecotAuthWorker.LOOKUP_OK.contains(rc)) return "doveadm auth lookup: exit " + rc;
+            if (!DovecotAuthWorker.running()) return null;
+            try {
+                return AfterReload.settled(() -> {
+                    int rc = DovecotAuthWorker.lookup();
+                    return DovecotAuthWorker.LOOKUP_OK.contains(rc) ? null : "doveadm auth lookup: exit " + rc;
+                });
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return "interrupted";
             }
-            return null;
         }
     }
 }

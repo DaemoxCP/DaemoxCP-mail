@@ -159,18 +159,19 @@ public final class DovecotPrivilegedGroup {
 
     /**
      * After the reload: a real imap of the mailbox logs in, and runs without the group. Retries for 10 s: auth
-     * restarts.
+     * restarts, and until then the configuration of before may still answer.
      */
     static String verify(String mailbox, int gid) throws Exception {
         if (gid < 0) return "the group mail is not in " + GROUPS;
         String last = "";
         for (int i = 0; i < 10; i++) {
             String[] p = userProcess(mailbox);
-            if (p[0] != null) return keepsGroup(p[0], gid) ? "an imap of " + mailbox + " still has the group mail: " + p[0].trim() : null;
-            last = p[1];
+            if (p[0] != null && !keepsGroup(p[0], gid)) return null;
+            last = p[0] != null ? "an imap of " + mailbox + " still has the group mail: " + p[0].trim()
+                    : "doveadm exec imap -u " + mailbox + " does not log in after the reload (" + first(p[1]) + ")";
             Thread.sleep(1000);
         }
-        return "doveadm exec imap -u " + mailbox + " does not log in after the reload (" + first(last) + ")";
+        return last;
     }
 
     /**

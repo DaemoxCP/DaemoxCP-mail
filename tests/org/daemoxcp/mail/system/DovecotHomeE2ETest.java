@@ -135,9 +135,14 @@ public class DovecotHomeE2ETest {
         check("put back, and said why", r != null && r.startsWith("ROLLED_BACK") && r.contains("doveadm user"));
         check("  the configuration exactly as before", Files.readString(DovecotHome.authSql).equals(savedConf));
         check("  the copy it had made is gone", !Files.exists(fakeAlice.resolve("home")) && Files.exists(fakeAlice.resolve(".dovecot.lda-dupes")));
-        check("  Dovecot gives the home of before again", home(ALICE).equals(aliceDir.toString()));
+        // It has just been told to reload: asked at once, it may still give the home that was refused.
+        String again = home(ALICE);
+        for (int i = 0; i < 20 && !again.equals(aliceDir.toString()); i++) { Thread.sleep(500); again = home(ALICE); }
+        check("  Dovecot gives the home of before again: " + again, again.equals(aliceDir.toString()));
 
         System.out.println("\n== 3. DovecotHome as at boot ==");
+        // Right after the reload of part 2: on Dovecot 2.4 the authentication of before still answers for some hundredths
+        // of a second, and until 26/12/2026 this good change was put back for that, every time.
         r = DovecotHome.ensure();
         System.out.println("  " + r);
         check("done", r == null);
