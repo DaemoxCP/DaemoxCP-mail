@@ -199,11 +199,13 @@ carries the fingerprint the card showed and that the job ran that one. It signs 
 its session the fresh confirmation with the `confirm` mode of `signed-jobs-setup.sh` (VM only). It also reports
 every JavaScript error of the pages it opens.
 
-`os-patch-browser-test.js` does the FreeBSD patches on the test VM as a person would (finding 196), in two phases:
+`os-patch-browser-test.js` does the FreeBSD patches on the test VM as a person would (finding 196), in phases:
 `install` (check for updates if none is known; the FreeBSD row with the patches ready and no button of its own, the
 patches as the first step of "Update everything" at the top, finding 207; the confirmation, the progress in one line
 with the details closed, the outcome with what is installed and the restart left, the FreeBSD row with the restart's
-button; the operation logs in Diagnostics with the job's log on disk; the restart from the panel's window) and
+button; the operation logs in Diagnostics with the job's log on disk; the restart from the panel's window; when the
+panel's Java is among the updates, the panel that stops to change it, and the sign-in again), `restart` (from there on,
+on a VM that has only the restart left) and
 `after` (once the VM is back: nothing left in the FreeBSD row, the logs written before the restart still there). It
 changes the VM: patches, a boot environment, a restart.
 
@@ -1176,7 +1178,10 @@ binary replaced only where it differs and kept where it is the same, so the seco
 does not compile counted by its status, never by its path; rules that cannot be listed: nothing compiled. On a folder
 made by the test: only domain/name/.dovecot.sieve starting with the panel's require lines, never through a link to a
 folder or a file, never a file too big. On the VM the move to Dovecot 2.4 from the page and upgrade-panel.sh do it with
-real deliveries: no Sieve error in the maillog after the move, and the binaries compiled again once.
+real deliveries: no Sieve error in the maillog after the move, and the binaries compiled again once. Since 26/12/2026
+the three rules of the whole server too (spam into Junk runs on every message: until then they waited for the panel's next
+start, and `DovecotHomeE2ETest`, `Dovecot24MoveE2ETest` and the move from the page look at them), and after every update
+that changes Pigeonhole: the test reads the sources, so that no update that looks at Postfix's maps after pkg forgets it.
 
 **DovecotMasterUserTest** — Dovecot's master user, the one «Open webmail» logs in with, gets a real hash (finding 227).
 FullMailServerScript asked `doveadm pw` for the hash before dovecot.conf existed: doveadm exited with 75 and
@@ -3104,6 +3109,7 @@ the panel's resources) claims a permission or a licence from a trademark owner.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.GuidedSetupTest       # openssl, a database/ folder of its own
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.MenuTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.ZoneListTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InstallCheckTest   # as root on FreeBSD the real reading too
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.OutsideCheckTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.ZoneDnsTest
@@ -3117,7 +3123,9 @@ the panel's resources) claims a permission or a licence from a trademark owner.
 **GuidedSetupTest** — menu options 2 and 3 one question at a time, and option 4's question about the mail's name, on a terminal of 80 x 24 that is not there, key by
 key, in both languages: every window whole on the screen, every mistake of a first installation refused with its own
 words, then what is saved read back from the database. **MenuTest** — the menu in that same terminal: the next step at the
-top, every entry, the way out. **InstallCheckTest** — "Check the installation" and `--check`: a good installation says
+top, every entry, the way out. **ZoneListTest** — the time zone from the list of them all: none lost, the server's own
+kept by two Enters, a letter that goes to a city, Esc back to the areas, a name written wrong and asked again.
+**InstallCheckTest** — "Check the installation" and `--check`: a good installation says
 everything is in order, and each mistake is found by itself with what to do; what stops an installation before it starts.
 **OutsideCheckTest** — what a stranger gets from the panel's name, each answer told apart. **ZoneDnsTest** — the name asked
 of its own zone's name servers, with a DNS made by the test: who has just added a record and presses "Try again" hears the
