@@ -105,7 +105,11 @@ function replies(o, st) {
         jump_cancel: { success: true, note: 'Move cancelled.' },
         os_upgrade_verify: { success: true, allGood: true, checks: [{ label: 'Services', level: 'ok', detail: 'All up.' }], environments: { success: false } },
         // After "Update everything" (st.allDone, finding 207) nothing is left; before, the other packages, dovecot and Java.
-        packages_overview: st.allDone ? { success: true, procedures: { java: false, roundcube: false, roundcubePackage: 'roundcube-php84', mysql84: false, python: false },
+        packages_overview: o.heldOnly ? { success: true, procedures: { java: false, roundcube: false, roundcubePackage: 'roundcube-php84', mysql84: false, python: false },
+            summary: { updates: 1, stackUpdates: 1, vulnerable: 0, fixable: 0, locked: 39 }, others: [],
+            packages: [{ name: 'php84', role: 'PHP', installed: '8.4.19', available: '9.0.1', update: true, locked: true, stack: true, majorJump: true, canUpdate: false,
+                whyNot: 'A new major version: not from here.' }] }
+        : st.allDone ? { success: true, procedures: { java: false, roundcube: false, roundcubePackage: 'roundcube-php84', mysql84: false, python: false },
             summary: { updates: 0, stackUpdates: 0, vulnerable: 1, fixable: 0, locked: 39 }, others: [],
             packages: [{ name: 'postfix-mysql', role: 'SMTP', installed: '3.11.7', available: '', update: false, locked: true, stack: true }] }
         : { success: true, procedures: { java: true, roundcube: !!o.roundcube && !st.rcDone, roundcubePackage: 'roundcube-php84', mysql84: false, python: false,
@@ -452,6 +456,16 @@ let slowReads = null;
     check('only the row that stops it, with what to do', /Restart pending/.test(why) && /Restart the server first/.test(why) && !/Current version/.test(why));
     check('  nothing started', !bl.calls.some(c => c.action === 'os_upgrade_prepare') && !await bl.page.$('#panelAskModal.show'));
     await bl.page.close();
+
+    console.log('\n== 4c2. Only an update that cannot be done from here: not "nothing to update" ==');
+    const held = await open(ctx, 'updates', 'en', { heldOnly: true, noPatches: true, reboot: 'none' });
+    allErrors.push(held.errors); allDialogs.push(held.dialogs);
+    await centerReady(held.page);
+    const heldTop = await held.page.innerText('#uc-all .uc-head');
+    check('the top row says one is held back and where its reason is, with no button', heldTop.includes(EN['uc.everythingHeld.one'].replace('{n}', '1'))
+        && !heldTop.includes(EN['uc.everythingNone']) && await held.page.$$eval('#uc-all .uc-head button', b => b.length) === 0);
+    check('  and the reason is there', (await held.page.innerText('#uc-packages')).includes('A new major version: not from here.'));
+    await held.page.close();
 
     console.log('\n== 4d. Roundcube is a step of Update everything (finding 207) ==');
     const rc = await open(ctx, 'updates', 'en', { roundcube: true, noPatches: true, reboot: 'none' });

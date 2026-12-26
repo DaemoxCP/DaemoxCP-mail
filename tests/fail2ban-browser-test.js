@@ -57,7 +57,7 @@ function tr(lang, key, vars) { return (LANG[lang][key] || '?' + key).replace(/\{
 let failures = 0;
 function check(what, ok) { console.log((ok ? '  OK     ' : '  FAILED ') + what); if (!ok) failures++; }
 function remote(cmd) { return execFileSync('ssh', SSH.concat([REMOTE, cmd]), { encoding: 'utf8' }); }
-function code(out) { const m = out.match(/One-time access code for [^:]*: (\d{4} \d{4} \d{4})/); return m ? m[1] : ''; }
+function code(out) { const m = out.match(/: (\d{4} \d{4} \d{4})/); return m ? m[1] : ''; }
 function portOpen(port) {
     return new Promise(resolve => { const s = net.connect(port, '127.0.0.1', () => { s.destroy(); resolve(true); }); s.on('error', () => resolve(false)); });
 }
@@ -135,6 +135,9 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         await page.fill('#consoleCode', code(remote('cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null')));
         await Promise.all([page.waitForURL(u => !u.pathname.endsWith('/index'), { timeout: 30000 }), page.click('#btnConsole')]);
 
+        // The answers of the parts before the ninth are read in English, whatever the administrator had chosen.
+        const savedLanguage = await page.evaluate(() => document.documentElement.lang);
+        await post('/api/language', { language: 'en' });
         console.log('== 1. The page and the status ==');
         await page.goto(BASE + '/security');
         // The Security page's opening asks fail2ban about every jail from several cards, one Python each: with the
@@ -330,7 +333,8 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
 
         console.log('\n== 9. The answers in Italian ==');
         // The language of an answer is the request's (the language cookie, then the browser's): a second browser in
-        // Italian, signed in on its own.
+        // Italian, signed in on its own. The language the administrator saved comes before both on every page: it is
+        // Italian for this part, and what it was at the end.
         const itContext = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'it-IT' });
         await itContext.addCookies([{ name: '__Host-lang', value: 'it', url: BASE + '/', secure: true }]);
         page = await itContext.newPage();
@@ -339,6 +343,8 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         await page.click('#linkConsole');
         await page.fill('#consoleCode', code(remote('cd /home/panel && /usr/local/openjdk25/bin/java -jar daemoxcp-mail.jar --lang en --access-code 2>/dev/null')));
         await Promise.all([page.waitForURL(u => !u.pathname.endsWith('/index'), { timeout: 30000 }), page.click('#btnConsole')]);
+        const inItalian = await post('/api/language', { language: 'it' });
+        check('the administrator\'s language set to Italian (it was ' + savedLanguage + ')', inItalian.success === true);
         await page.goto(BASE + '/security');
         // The Security page's opening asks fail2ban about every jail from several cards, one Python each: with the
         // panel just started, as every live test starts, it takes up to 30 s on the VM's four processors.
@@ -363,6 +369,7 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         for (let i = 0; i < 30 && !same(back = (f2b('status').split('\n').find(l => /Jail list:/.test(l)) || '').replace(/.*Jail list:/, '').split(',').map(x => x.trim()).filter(Boolean), jails); i++)
             await new Promise(res => setTimeout(res, 1000));
         check('after the reload the same jails', same(back, jails));
+        check('the administrator\'s language back to ' + savedLanguage, (await post('/api/language', { language: savedLanguage })).success === true);
 
         console.log('\n== The machine as it was ==');
         check('pf.conf, loader.conf and the start at boot of fail2ban and pf the same as at the start',

@@ -7243,6 +7243,8 @@
   "uc.everything.one": "Aggiorna tutto ({n} passo)...",
   "uc.everything.other": "Aggiorna tutto ({n} passi)...",
   "uc.everythingNone": "Niente da aggiornare, rispetto agli elenchi scaricati. «Cerca aggiornamenti», in alto, scarica quelli nuovi.",
+  "uc.everythingHeld.one": "Per ora da qui non c'è niente da fare: {n} aggiornamento è trattenuto, e il motivo è in Pacchetti.",
+  "uc.everythingHeld.other": "Per ora da qui non c'è niente da fare: {n} aggiornamenti sono trattenuti, ciascuno col suo motivo in Pacchetti.",
   "uc.everythingPlainBlocked": "Il piano degli altri pacchetti toglierebbe o retrocederebbe pacchetti: il pannello non lo esegue. L'elenco qui sotto dice quali pacchetti aspettano.",
   "uc.everythingProtectFirst": "Prima proteggili: il piano degli altri pacchetti li cambierebbe senza i loro controlli.",
   "uc.allOs": "Patch di FreeBSD fino a {target}",
