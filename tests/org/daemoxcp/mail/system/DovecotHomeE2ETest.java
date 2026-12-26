@@ -368,7 +368,9 @@ public class DovecotHomeE2ETest {
         if (mysql(sql.toString()) == null) throw new IllegalStateException("cannot create the test mailboxes in " + db);
         logStart = Files.size(MAILLOG);
         run(20, "doveadm", "mailbox", "create", "-s", "-u", ALICE, "Own");
-        System.out.println("test mailboxes in " + DOMAIN + "; " + run(20, "pkg", "query", "%n-%v", "dovecot-pigeonhole-mysql").trim()
+        // The package's name has the version in it from 2.4 on: dovecot24-pigeonhole-mysql
+        String pigeonhole = run(20, "pkg", "query", "-g", "%n-%v", "dovecot*-pigeonhole-mysql");
+        System.out.println("test mailboxes in " + DOMAIN + "; " + (pigeonhole == null ? "no Pigeonhole package" : pigeonhole.trim())
                 + "; homes already there: " + homesBefore.size());
     }
 
