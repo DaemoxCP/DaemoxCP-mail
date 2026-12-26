@@ -504,7 +504,9 @@ minutes. Opening outgoing port 25 (step 1) depends on your provider and can take
   The webmail and the panel are two names because each has its own certificate, its own configuration in the
   menu (options 3 and 2) and its own port. The mail name must be different from both: mail (25, 465, 587, 993) does not go through
   Cloudflare's proxy, the two web names do. Cloudflare proxies HTTPS on 443, 2053, 2083, 2087, **2096** and
-  **8443**: that is why the panel and the webmail use those two ports.
+  **8443**: that is why the panel and the webmail use those two ports. The menu lets you write others (*Everything on one
+  page*): behind Cloudflare the panel can have 2053, 2083, 2087 or 8443 if the webmail is not there, and the webmail those
+  or 443. The same port then goes in your provider's firewall.
 
 The three names live in two domains, both on Cloudflare:
 

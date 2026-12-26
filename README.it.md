@@ -514,7 +514,9 @@ minuti. L'apertura della porta 25 in uscita (passo 1) dipende dal fornitore e pu
   Webmail e pannello hanno due nomi perché ognuno ha il suo certificato, la sua configurazione nel menu (opzioni
   3 e 2) e la sua porta. Il nome della posta deve essere diverso da tutti e due: la posta (25, 465, 587, 993) non passa dal proxy di Cloudflare,
   i due nomi web sì. Cloudflare fa da proxy HTTPS sulle porte 443, 2053, 2083, 2087, **2096** e **8443**: per
-  questo pannello e webmail usano quelle due.
+  questo pannello e webmail usano quelle due. Il menu ti lascia scriverne altre (*Tutto in una pagina*): dietro Cloudflare
+  il pannello può avere 2053, 2083, 2087 o 8443 se non c'è già la webmail, e la webmail quelle o la 443. La stessa porta va
+  poi nel firewall del tuo fornitore.
 
 I tre nomi stanno in due domini, tutti e due su Cloudflare:
 
