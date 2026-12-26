@@ -1,0 +1,295 @@
+/*
+ * The look of DaemoxCP, THE SAME FILE in DaemoxCP Web (assets/look.css) and DaemoxCP Mail (pages/look.css), and the look
+ * of the project's site: the logo's two colours, the navy and the red, flat surfaces separated by a line instead of a
+ * shadow, bold headings, one kind of main button. No fonts, pictures or files from elsewhere.
+ *
+ * The names of the first block are the panel's own (every page's style reads them); the ones that begin with --bs- are
+ * Bootstrap's. Red is only for what deletes, stops or cannot be undone, and for the brand: the main button is navy (near
+ * white in the dark theme), as on the site. Every pair of colours here is at least 4.5:1 for a text and 3:1 for the edge
+ * of a field or a button (WCAG 1.4.3 and 1.4.11), measured on every page by tests/contrast-browser-test.js.
+ */
+:root {
+    color-scheme: light;
+    --brand-navy: #10203f;
+    --brand-red: #e3212b;
+    --bg-body: #ffffff;
+    --bg-card: #ffffff;
+    --bg-input: #ffffff;
+    --text-primary: #10203f;
+    --text-secondary: #465370;
+    --text-muted: #465370;
+    --border-color: #cdd6e6;
+    --field-border: #74829f;
+    --table-bg: transparent;
+    --table-stripe: #eef2f9;
+    --table-hover: #e3e9f4;
+    --shadow-color: rgba(16, 32, 63, .18);
+    --dropdown-bg: #ffffff;
+    --modal-bg: #ffffff;
+    --alert-bg: #eef2f9;
+    --accent-bg: #c4161f;
+    --accent-text: #c4161f;
+    --main-bg: #10203f;
+    --main-bg-hover: #24407a;
+    --main-text: #ffffff;
+    --link: #1d4a9c;
+    --link-hover: #10203f;
+    --frame-bg: #10203f;
+    --frame-line: #2b3f69;
+    --kind-info: #1d4a9c;
+    --kind-bar: #1d4a9c;
+    --kind-success: #146c43;
+    --kind-warning: #8a5a00;
+    --kind-danger: #b3151e;
+    --wash-info: #e0eafb;
+    --wash-success: #dcefe5;
+    --wash-warning: #fcf0cd;
+    --wash-danger: #fbe2e4;
+    --console-bg: #0b1527;
+    --console-text: #d7e1f5;
+    --console-line: #1c2f59;
+    --bs-body-font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+    --bs-font-monospace: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    --bs-body-bg: var(--bg-body);
+    --bs-body-color: var(--text-primary);
+    --bs-emphasis-color: var(--text-primary);
+    --bs-heading-color: var(--text-primary);
+    --bs-secondary-color: var(--text-secondary);
+    --bs-secondary-bg: var(--table-stripe);
+    --bs-tertiary-bg: var(--table-stripe);
+    --bs-border-color: var(--border-color);
+    --bs-border-radius: 6px;
+    --bs-border-radius-sm: 5px;
+    --bs-border-radius-lg: 6px;
+    --bs-border-radius-xl: 6px;
+    --bs-link-color: var(--link);
+    --bs-link-color-rgb: 29, 74, 156;
+    --bs-link-hover-color: var(--link-hover);
+    --bs-link-hover-color-rgb: 16, 32, 63;
+    --bs-code-color: #8f1a56;
+    --bs-primary: #1d4a9c;
+    --bs-primary-rgb: 29, 74, 156;
+    --bs-secondary-rgb: 70, 83, 112;
+    --bs-success-rgb: 20, 108, 67;
+    --bs-danger-rgb: 179, 21, 30;
+    --bs-dark-rgb: 16, 32, 63;
+    --bs-focus-ring-color: rgba(227, 33, 43, .35);
+}
+[data-theme="dark"] {
+    color-scheme: dark;
+    --bg-body: #0b1527;
+    --bg-card: #101d35;
+    --bg-input: #0b1527;
+    --text-primary: #e8eefb;
+    --text-secondary: #a8b7d6;
+    --text-muted: #a8b7d6;
+    --border-color: #2b3f69;
+    --field-border: #6d80ad;
+    --table-stripe: #16264a;
+    --table-hover: #1c2f59;
+    --shadow-color: rgba(0, 0, 0, .5);
+    --dropdown-bg: #14233f;
+    --modal-bg: #101d35;
+    --alert-bg: #16264a;
+    --accent-text: #ff8f95;
+    --main-bg: #e8eefb;
+    --main-bg-hover: #ffffff;
+    --main-text: #0b1527;
+    --link: #9dbdff;
+    --link-hover: #c9dbff;
+    --frame-bg: #101d35;
+    --kind-info: #9dbdff;
+    --kind-bar: #3d6fd1;
+    --kind-success: #8fd1b0;
+    --kind-warning: #ffcf5c;
+    --kind-danger: #ff9a9f;
+    --wash-info: #17305a;
+    --wash-success: #12352c;
+    --wash-warning: #3a3018;
+    --wash-danger: #401b2a;
+    --console-bg: #070e1b;
+    --bs-link-color-rgb: 157, 189, 255;
+    --bs-link-hover-color-rgb: 201, 219, 255;
+    --bs-code-color: #f3b0d0;
+}
+
+/* ===== The page ===== */
+body { background-color: var(--bg-body); color: var(--text-primary); font-family: var(--bs-body-font-family); }
+.content-container { background: none; border-radius: 0; box-shadow: none; padding: 0; }
+main.container, .restart-strip.container { max-width: 82rem; padding-left: clamp(1rem, 3vw, 2.5rem); padding-right: clamp(1rem, 3vw, 2.5rem); }
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 { font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+.page-title { font-size: clamp(1.75rem, 1.35rem + 1.6vw, 2.35rem); letter-spacing: -.025em; line-height: 1.1; }
+.section-title { font-size: 1.4rem; letter-spacing: -.015em; }
+.page-title i, .section-title i { color: var(--accent-text); }
+.page-lead { font-size: 1.08rem; line-height: 1.5; max-width: 70ch; text-wrap: pretty; }
+.text-secondary, [data-theme="dark"] .text-secondary, .text-muted, [data-theme="dark"] .text-muted { color: var(--text-secondary) !important; }
+hr { border-color: var(--border-color); opacity: 1; }
+a { text-underline-offset: .18em; }
+:focus-visible { outline: 3px solid var(--brand-red); outline-offset: 2px; }
+[data-theme="dark"] :focus-visible { outline-color: #ff7a80; }
+#main:focus { outline: none; }
+
+/* ===== The frame ===== */
+/* Bootstrap makes an offcanvas-lg transparent on a wide screen with !important: the colour as a picture stays. */
+.sidebar { background: linear-gradient(var(--frame-bg), var(--frame-bg)) var(--frame-bg); }
+[data-theme="dark"] .sidebar { border-right: 1px solid var(--border-color); }
+.sidebar-brand { font-weight: 700; font-size: 1.12rem; letter-spacing: -.01em; padding-top: 1.1rem; }
+.sidebar-mark { width: 2.1rem; height: 2.1rem; }
+.sidebar-section-title { letter-spacing: .02em; text-transform: none; font-size: .82rem; color: #a8b7d6; padding-top: 1.05rem; }
+.sidebar-link { color: #e8eefb; margin: 0 .6rem; padding: .42rem .65rem; border-left: 0; border-radius: 6px; }
+.sidebar-link:hover { background: rgba(255, 255, 255, .08); }
+.sidebar-link.active { background: rgba(255, 255, 255, .13); font-weight: 700; box-shadow: inset 3px 0 var(--brand-red); }
+.topbar { background: var(--bg-body); box-shadow: none; }
+.topbar-title { font-weight: 700; }
+.theme-toggle { border-color: var(--field-border); }
+.footer, [data-theme="dark"] .footer { background-color: var(--frame-bg) !important; border-top: 6px solid var(--brand-red); }
+
+/* ===== Home: the panel's name and its server, as a server on the project's site ===== */
+.welcome-banner { background: var(--brand-navy); border-top: 6px solid var(--brand-red); border-radius: 6px; padding: 1.4rem 1.5rem; }
+.welcome-banner .page-title, .welcome-banner .page-title i { color: inherit; }
+.welcome-banner .server-line { font-family: var(--bs-font-monospace); font-size: .95rem; color: #c3cfe8; }
+[data-theme="dark"] .welcome-banner { background: #14233f; }
+[data-theme="dark"] .welcome-banner .server-line { color: #c3cfe8; }
+.stat-card, [data-theme="dark"] .stat-card { border-top: 3px solid var(--edge, var(--text-primary)); }
+
+/* ===== Cards, tables, windows ===== */
+.card { --bs-card-bg: var(--bg-card); --bs-card-border-color: var(--border-color); --bs-card-cap-bg: var(--table-stripe); --bs-card-border-radius: 6px; --bs-card-inner-border-radius: 5px; box-shadow: none; }
+.card-header { font-weight: 700; padding: .75rem 1rem; }
+.card-heading { font-size: 1.05rem; }
+.table { --bs-table-bg: transparent; --bs-table-color: var(--text-primary); --bs-table-striped-bg: var(--table-stripe); --bs-table-striped-color: var(--text-primary); --bs-table-hover-bg: var(--table-hover); --bs-table-hover-color: var(--text-primary); --bs-table-border-color: var(--border-color); }
+.table > thead { font-size: .92rem; }
+.table > thead th { border-bottom: 2px solid var(--field-border); }
+.table-light, [data-theme="dark"] .table-light { --bs-table-bg: transparent !important; --bs-table-color: var(--text-secondary) !important; --bs-table-border-color: var(--border-color); }
+[data-theme="dark"] .table > :not(caption) > * > * { background-color: var(--bs-table-bg); }
+/* A row with a meaning: a light wash of its colour under the page's own text, in both themes. */
+.table-success { --bs-table-bg: var(--wash-success); }
+.table-info { --bs-table-bg: var(--wash-info); }
+.table-warning { --bs-table-bg: var(--wash-warning); }
+.table-danger { --bs-table-bg: var(--wash-danger); }
+.table :is(.table-success, .table-info, .table-warning, .table-danger), .table:is(.table-success, .table-info, .table-warning, .table-danger) { --bs-table-color: var(--text-primary); --bs-table-striped-color: var(--text-primary); --bs-table-hover-color: var(--text-primary); --bs-table-border-color: var(--border-color); }
+.modal-content { background-color: var(--modal-bg); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px; box-shadow: 0 1.5rem 4rem var(--shadow-color); }
+.dropdown-menu { background-color: var(--dropdown-bg); border-color: var(--border-color); box-shadow: 0 .5rem 1.5rem var(--shadow-color); --bs-dropdown-link-color: var(--text-primary); --bs-dropdown-link-hover-color: var(--text-primary); --bs-dropdown-link-hover-bg: var(--table-hover); --bs-dropdown-link-active-bg: var(--main-bg); --bs-dropdown-link-active-color: var(--main-text); }
+.list-group { --bs-list-group-bg: var(--bg-card); --bs-list-group-color: var(--text-primary); --bs-list-group-border-color: var(--border-color); --bs-list-group-action-hover-bg: var(--table-hover); --bs-list-group-action-hover-color: var(--text-primary); --bs-list-group-active-bg: var(--main-bg); --bs-list-group-active-border-color: var(--main-bg); --bs-list-group-active-color: var(--main-text); }
+/* What deletes or stops, and what asks for care, is said by a line on the window's top edge: its header stays the window's. */
+.modal-header { border-color: var(--border-color); border-radius: 5px 5px 0 0; }
+.modal-header.modal-danger { box-shadow: inset 0 5px 0 var(--kind-danger); }
+.modal-header.modal-caution { box-shadow: inset 0 5px 0 var(--kind-warning); }
+.modal-header:is(.modal-danger, .modal-caution) .modal-title i { color: var(--kind-danger); }
+.modal-header.modal-caution .modal-title i { color: var(--kind-warning); }
+:is(.btn, .list-group-item.active) :is(.text-muted, .text-secondary), [data-theme="dark"] :is(.btn, .list-group-item.active) :is(.text-muted, .text-secondary) { color: inherit !important; }
+code, [data-theme="dark"] code { background: none; }
+pre, [data-theme="dark"] pre { background: var(--table-stripe); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px; padding: .75rem 1rem; }
+
+/* ===== Buttons: 6 px corners, the main one navy ===== */
+.btn { --bs-btn-border-radius: 6px; --bs-btn-font-weight: 500; --bs-btn-focus-box-shadow: none; }
+.btn-sm { --bs-btn-border-radius: 5px; }
+.btn-lg { --bs-btn-border-radius: 6px; }
+.btn-primary, .btn-panel, [data-theme="dark"] .btn-panel {
+    --bs-btn-color: var(--main-text); --bs-btn-bg: var(--main-bg); --bs-btn-border-color: var(--main-bg);
+    --bs-btn-hover-color: var(--main-text); --bs-btn-hover-bg: var(--main-bg-hover); --bs-btn-hover-border-color: var(--main-bg-hover);
+    --bs-btn-active-color: var(--main-text); --bs-btn-active-bg: var(--main-bg-hover); --bs-btn-active-border-color: var(--main-bg-hover);
+    --bs-btn-disabled-color: var(--main-text); --bs-btn-disabled-bg: var(--main-bg); --bs-btn-disabled-border-color: var(--main-bg);
+    font-weight: 700;
+}
+.btn-panel, .btn-panel:hover { background-color: var(--bs-btn-bg); border-color: var(--bs-btn-border-color); color: var(--bs-btn-color); }
+.btn-panel:hover { background-color: var(--bs-btn-hover-bg); border-color: var(--bs-btn-hover-border-color); }
+.btn-success { --bs-btn-bg: #146c43; --bs-btn-border-color: #146c43; --bs-btn-hover-bg: #0f5535; --bs-btn-hover-border-color: #0f5535; --bs-btn-active-bg: #0f5535; --bs-btn-active-border-color: #0f5535; --bs-btn-disabled-bg: #146c43; --bs-btn-disabled-border-color: #146c43; }
+/* The outlined ones: the page's own ink, no blue and no grey of Bootstrap's. Signing out is one: it deletes nothing. */
+.btn-outline-primary, [data-theme="dark"] .btn-outline-primary { --bs-btn-color: var(--link); --bs-btn-border-color: var(--link); --bs-btn-hover-color: var(--main-text); --bs-btn-hover-bg: var(--main-bg); --bs-btn-hover-border-color: var(--main-bg); --bs-btn-active-color: var(--main-text); --bs-btn-active-bg: var(--main-bg); --bs-btn-active-border-color: var(--main-bg); --bs-btn-disabled-color: var(--link); --bs-btn-disabled-border-color: var(--link); }
+.btn-outline-secondary, [data-theme="dark"] .btn-outline-secondary { --bs-btn-color: var(--text-primary); --bs-btn-bg: transparent; --bs-btn-border-color: var(--field-border); --bs-btn-hover-color: var(--text-primary); --bs-btn-hover-bg: var(--table-hover); --bs-btn-hover-border-color: var(--text-primary); --bs-btn-active-color: var(--main-text); --bs-btn-active-bg: var(--main-bg); --bs-btn-active-border-color: var(--main-bg); --bs-btn-disabled-color: var(--text-primary); --bs-btn-disabled-border-color: var(--field-border); }
+.btn-danger { --bs-btn-color: #fff; --bs-btn-bg: #b3151e; --bs-btn-border-color: #b3151e; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #8f1118; --bs-btn-hover-border-color: #8f1118; --bs-btn-active-bg: #8f1118; --bs-btn-active-border-color: #8f1118; --bs-btn-disabled-bg: #b3151e; --bs-btn-disabled-border-color: #b3151e; }
+.btn-secondary, [data-theme="dark"] .btn-secondary { --bs-btn-color: var(--text-primary); --bs-btn-bg: var(--table-stripe); --bs-btn-border-color: var(--field-border); --bs-btn-hover-color: var(--text-primary); --bs-btn-hover-bg: var(--table-hover); --bs-btn-hover-border-color: var(--text-secondary); --bs-btn-active-color: var(--text-primary); --bs-btn-active-bg: var(--table-hover); --bs-btn-active-border-color: var(--text-secondary); --bs-btn-disabled-color: var(--text-primary); --bs-btn-disabled-bg: var(--table-stripe); --bs-btn-disabled-border-color: var(--field-border); background-color: var(--bs-btn-bg); border-color: var(--bs-btn-border-color); color: var(--bs-btn-color); }
+.btn-secondary:hover, [data-theme="dark"] .btn-secondary:hover { background-color: var(--bs-btn-hover-bg); }
+
+/* ===== Fields ===== */
+.form-control, .form-select, .form-check-input, .input-group-text { border-color: var(--field-border); }
+.form-control, .form-select { background-color: var(--bg-input); color: var(--text-primary); }
+.form-control:focus, .form-select:focus, .form-check-input:focus, [data-theme="dark"] .form-control:focus, [data-theme="dark"] .form-select:focus { border-color: var(--text-primary); box-shadow: 0 0 0 3px var(--bs-focus-ring-color); outline: none; }
+.form-select { --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2310203f' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e"); }
+[data-theme="dark"] .form-select { --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23e8eefb' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e"); }
+.form-control::placeholder { color: var(--text-secondary); opacity: 1; }
+.form-check-input:checked, .form-check-input[type=checkbox]:indeterminate { background-color: var(--kind-info); border-color: var(--kind-info); }
+[data-theme="dark"] .form-check-input { background-color: var(--bg-input); }
+[data-theme="dark"] :is(.form-check-input:checked, .form-check-input[type=checkbox]:indeterminate) { background-color: #3d6fd1; border-color: #9dbdff; }
+/* The knob of a switch that is off: seen in both themes, the same with the focus on it. */
+.form-switch .form-check-input:not(:checked) { --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23465370'/%3e%3c/svg%3e"); }
+[data-theme="dark"] .form-switch .form-check-input:not(:checked) { --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23a8b7d6'/%3e%3c/svg%3e"); }
+/* What Bootstrap paints in a blue of its own: a bar that fills, a slider, the pages of a list, the focus of a cross. */
+.progress, .progress-stacked { --bs-progress-bg: var(--table-hover); --bs-progress-bar-bg: var(--kind-bar); --bs-progress-bar-color: #fff; }
+.form-range::-webkit-slider-thumb, .form-range::-webkit-slider-thumb:active { background-color: var(--kind-bar); }
+.form-range::-moz-range-thumb, .form-range::-moz-range-thumb:active { background-color: var(--kind-bar); }
+.form-range:focus::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--bs-focus-ring-color); }
+.form-range:focus::-moz-range-thumb { box-shadow: 0 0 0 3px var(--bs-focus-ring-color); }
+.pagination { --bs-pagination-color: var(--text-primary); --bs-pagination-bg: var(--bg-card); --bs-pagination-border-color: var(--border-color); --bs-pagination-hover-color: var(--text-primary); --bs-pagination-hover-bg: var(--table-hover); --bs-pagination-hover-border-color: var(--border-color); --bs-pagination-focus-color: var(--text-primary); --bs-pagination-focus-bg: var(--table-hover); --bs-pagination-focus-box-shadow: 0 0 0 3px var(--bs-focus-ring-color); --bs-pagination-active-color: var(--main-text); --bs-pagination-active-bg: var(--main-bg); --bs-pagination-active-border-color: var(--main-bg); --bs-pagination-disabled-color: var(--text-secondary); --bs-pagination-disabled-bg: var(--bg-card); --bs-pagination-disabled-border-color: var(--border-color); }
+.btn-close { --bs-btn-close-focus-shadow: 0 0 0 3px var(--bs-focus-ring-color); }
+.nav-link:focus-visible { box-shadow: 0 0 0 3px var(--bs-focus-ring-color); }
+.text-bg-primary { background-color: var(--main-bg) !important; color: var(--main-text) !important; }
+.input-group-text { background-color: var(--table-stripe); color: var(--text-primary); }
+.form-label { font-weight: 600; }
+/* The words of a switch that cannot be changed now stay readable: they say what it is. */
+.form-check-input:disabled ~ .form-check-label, .form-check-input[disabled] ~ .form-check-label { opacity: .75; }
+
+/* ===== What opens and closes (Bootstrap's own is white and blue) ===== */
+.accordion {
+    --bs-accordion-bg: var(--bg-card);
+    --bs-accordion-color: var(--text-primary);
+    --bs-accordion-border-color: var(--border-color);
+    --bs-accordion-active-bg: var(--table-stripe);
+    --bs-accordion-active-color: var(--text-primary);
+    --bs-accordion-btn-bg: var(--bg-card);
+    --bs-accordion-btn-color: var(--text-primary);
+    --bs-accordion-btn-focus-border-color: var(--text-primary);
+    --bs-accordion-btn-focus-box-shadow: 0 0 0 3px var(--bs-focus-ring-color);
+}
+.accordion-item { background-color: var(--bg-card); color: var(--text-primary); border-color: var(--border-color); }
+.accordion-button { background-color: var(--bg-card); color: var(--text-primary); }
+.accordion-button:not(.collapsed) { background-color: var(--table-stripe); color: var(--text-primary); box-shadow: inset 0 -1px 0 var(--border-color); }
+.accordion-button:focus { border-color: var(--text-primary); box-shadow: 0 0 0 3px var(--bs-focus-ring-color); }
+[data-theme="dark"] .accordion-button::after { filter: invert(1) grayscale(100%) brightness(200%); }
+.accordion-body { background-color: var(--bg-card); color: var(--text-primary); }
+
+/* ===== Tabs: the line of the site's menu, not a folder ===== */
+.nav-tabs { --bs-nav-tabs-border-color: var(--border-color); gap: 0 .25rem; }
+.nav-tabs .nav-link { border: 0; color: var(--text-secondary); padding: .7rem .9rem; border-radius: 6px 6px 0 0; }
+.nav-tabs .nav-link:hover { background: var(--table-stripe); color: var(--text-primary); }
+.nav-tabs .nav-link.active, [data-theme="dark"] .nav-tabs .nav-link.active { background: none; color: var(--text-primary); font-weight: 700; box-shadow: inset 0 -3px var(--brand-red); }
+.nav-pills .nav-link { border-radius: 6px; }
+.nav-pills .nav-link.active, [data-theme="dark"] .nav-pills .nav-link.active { background-color: var(--main-bg); color: var(--main-text); }
+
+/* ===== Notices: the text in the page's own colour, the kind said by the icon and the bar ===== */
+.alert, [data-theme="dark"] .alert { --kind: var(--text-secondary); background-color: var(--alert-bg); color: var(--text-primary); border: 1px solid var(--border-color); border-left: 5px solid var(--kind); border-radius: 6px; }
+.alert-info, .alert-primary, [data-theme="dark"] .alert-info, [data-theme="dark"] .alert-primary { --kind: var(--kind-info); }
+.alert-success, [data-theme="dark"] .alert-success { --kind: var(--kind-success); }
+.alert-warning, [data-theme="dark"] .alert-warning { --kind: var(--kind-warning); }
+.alert-danger, [data-theme="dark"] .alert-danger { --kind: var(--kind-danger); }
+.alert::before { color: var(--kind); }
+.alert > i:first-child, .alert > :is(h2, h3, h4, h5, .h5, strong):first-child > i:first-child { color: var(--kind); }
+.alert .alert-link { color: inherit; }
+
+/* ===== Consoles and logs: a terminal's dark sheet, in both themes ===== */
+.log-viewer, .log-container, .console-output, .upd-log { background: var(--console-bg); color: var(--console-text); border: 1px solid var(--border-color); border-radius: 6px; font-family: var(--bs-font-monospace); }
+:is(.log-viewer, .log-container, .console-output) :is(.error, .log-error, .log-ERROR) { color: #ff9a9f; }
+:is(.log-viewer, .log-container, .console-output) :is(.warning, .log-warning, .log-WARNING) { color: #ffcf5c; }
+:is(.log-viewer, .log-container, .console-output) :is(.success, .log-INFO) { color: #8fd1b0; }
+:is(.log-viewer, .log-container, .console-output) :is(.info, .log-info) { color: #9dbdff; }
+:is(.log-viewer, .log-container, .console-output) :is(.text-muted, .log-DEBUG) { color: #a8b7d6 !important; }
+:is(.log-viewer, .log-container) :is(.log-line, .log-entry) { border-bottom: 1px solid var(--console-line); }
+:is(.log-viewer, .log-container) :is(.log-line, .log-entry):hover { background: #16264a; }
+
+/* ===== Badges ===== */
+.badge { --bs-badge-border-radius: 4px; --bs-badge-font-weight: 600; }
+.badge.bg-info { --bs-info-rgb: 11, 114, 133; }
+.role-badge.role-superadmin { background-color: #b3151e; }
+.role-badge.role-admin { background-color: #1d4a9c; }
+.role-badge.role-operator { background-color: #146c43; }
+.role-badge.role-viewer { background-color: #465370; }
+
+/* ===== The sign-in and first-run pages: a sheet with the logo's red line, no floating card ===== */
+.login-container, .setup-card { background: var(--bg-card); border: 1px solid var(--border-color); border-top: 6px solid var(--brand-red); border-radius: 6px; box-shadow: none; }
+.btn-passkey, .btn-passkey:hover, .btn-passkey:focus { background-color: var(--main-bg); border-color: var(--main-bg); color: var(--main-text); border-radius: 6px; font-weight: 700; letter-spacing: 0; }
+.btn-passkey:hover { background-color: var(--main-bg-hover); border-color: var(--main-bg-hover); }
+.btn-passkey:active { transform: none; }
+.passkey-prompt .passkey-badge, [data-theme="dark"] .passkey-prompt .passkey-badge { background: var(--table-stripe); border-color: var(--border-color); }
+.passkey-prompt .passkey-badge i, [data-theme="dark"] .passkey-prompt .passkey-badge i { color: var(--accent-text); }
+.login-link { --bs-btn-color: var(--link); --bs-btn-hover-color: var(--link-hover); --bs-btn-active-color: var(--link-hover); color: var(--link); }
+.theme-toggle-login { border-radius: 6px; box-shadow: none; padding: .25rem .6rem; font-size: 1rem; background: none; border-color: var(--field-border); }

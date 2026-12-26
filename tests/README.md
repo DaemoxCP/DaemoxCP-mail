@@ -583,7 +583,7 @@ with what is behind it (its background composed up to the first opaque one; each
 of the sidebar and the account page, in the light and in the dark theme (the admin's choice left as it is), with the
 collapsed sections, the tabs, every dialog and the services' users table shown; everything that lights up under the
 pointer (buttons, links, list and menu items, the first rows of a table) is measured again there. On the panel before
-ReadableColors, 57 checks failed out of about 7,500 texts: in the dark theme the texts Bootstrap paints with its
+these colours (readable.css), 57 checks failed out of about 7,500 texts: in the dark theme the texts Bootstrap paints with its
 secondary colour (form-text, text-body-secondary) were near black on the dark cards (1.1:1), and Bootstrap's info and
 warning as text, its pink for code and the panel's red under white did not reach 4.5:1 in either theme. Under the
 pointer it then found the recommended value's green star on Security's preset buttons (1.1:1 on the filled button). It
@@ -724,14 +724,14 @@ header that had stayed a table cell.
 `icons-browser-test.js` (Playwright and Node, VM): a free Font Awesome icon on everything that has one (18/12/2026,
 the owner's wish), signed in, on the sign-in page and the 19 pages of the menu (the first domain chosen on DNS), after
 their scripts have run, hidden parts too: every button, button-looking link, tab, menu entry and dropdown item with
-words has an icon beside them; the language switch's buttons (IT, EN) are named by the icon before the group; every
+words has an icon beside them; the language's button has the globe; every
 heading h1 to h4 has an icon, or says that its icon is the one drawn right above it (data-icon-above) and that one is
-there; every notice shows an icon, its own or the one state-icons.css draws for its kind; every green, red or yellow
+there; every notice shows an icon, its own or the one frame.css draws for its kind; every green, red or yellow
 badge shows an icon for its colour and every role's badge the role's icon; every icon is decorative (aria-hidden) or an
 image with a name (role="img" and aria-label: the home page's DNS ticks). At least 750 controls, 230 headings and 60
 badges, or the test fails. On the test VM's panel with a domain, a mailbox and an alias: ALL OK (865 controls, 271
 headings, 73 badges, 79 notices). With the code before: 78 FAILED (138 buttons, 39 headings, 30 notices and 68 badges
-without an icon, and the language switch without its name). Planted, each red: a page's button without its icon, the
+without an icon, and the language's button without its globe). Planted, each red: a page's button without its icon, the
 notices' icons taken away, the superadmin's role without its icon.
 
 `session-idle-browser-test.js` (Playwright and Node, VM): the half hour without activity and its warning, signed in,
@@ -2044,7 +2044,7 @@ taken away, an aria-describedby naming an id that is not there): each red.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageAccessibilityTest
 
-**OutlineButtonsTest** — every outlined button the pages use has its colours for the dark theme in ReadableColors (one was dark
+**OutlineButtonsTest** — every outlined button the pages use has its colours for the dark theme in readable.css (one was dark
 on dark, on a notice seen only after a power cut, where the browser's contrast test had never passed). Only reads the
 sources, anywhere.
 
@@ -2062,8 +2062,9 @@ collapsed guide, a dialog's title an h5, a dialog's heading an h2, Layout's conf
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.PageHeadingsTest
 
 **PageShapeTest** — one look and one way of speaking for this panel and DaemoxCP Web (23/12/2026): who knows one finds everything
-in the same place in the other. The same test is in both repositories. It wants page-shape.css to be, byte for byte, the
-file the two share (its SHA-256 is written in both tests: a change made in one panel only turns the other red); every
+in the same place in the other. The same test is in both repositories. It wants the six stylesheets every page has (panel.css, page-shape.css, readable.css, frame.css, look.css and
+touch-and-motion.css) to be, byte for byte, the files the two share (their SHA-256 are written in both tests: a change
+made in one panel only turns the other red), and every page to have them in that order; every
 page of the menu to have the menu's own name and icon as its title, once, and one sentence under it saying what the
 page is for; and one meaning for each colour, in every page and script: a restart is yellow, "Refresh" is grey, no light
 blue button, no card header or card edge of a colour of its own, every table's head with the same look. Each rule is
@@ -2074,8 +2075,8 @@ then tried on a line that breaks it.
 **TouchAndMotionTest** — the panel under a finger and for who asked the system for less motion, read in the pages as
 PanelContent builds them and in their sources. touch-and-motion.css exists and has its rules: under pointer: coarse
 every button 44 by 44 px and a field's text 16 px, under prefers-reduced-motion: reduce no transition and no smooth
-scrolling. Every page (each PanelContent.get...Html(), at least 20) carries those rules whole: the signed-in pages
-through common-styles.css, the sign-in and the first-run page in their own styles. No touch-target is left (its 44 px is
+scrolling. Every page (each PanelContent.get...Html(), at least 20) carries those rules whole: the signed-in pages,
+the sign-in and the first-run page too. No touch-target is left (its 44 px is
 everybody's now), and every scroll a script makes with a behavior asks panelScrollBehavior(), the one place that knows
 whether the system asked for less motion (at least 6). It reads the rules, not the screen: touch-motion-browser-test.js
 measures them. On 14/12/2026 only the 50 buttons given touch-target by hand had 44 px, nothing but the SSL page's cards
@@ -2088,14 +2089,14 @@ button's or a heading's words, and the rules shared by all pages (icons-browser-
 open). No script sets textContent or innerText of a button, a button-looking link or a heading that has an icon in its
 page, or is empty there for a script to fill (by its id, written out or kept in a variable): it calls
 panelIconText(element, icon, words) (panel-reboot.js), which puts a decorative icon before the words as text. Every
-icon written in a page, the frame or a script is decorative (aria-hidden="true"), or an image with a name. state-icons.css
+icon written in a page, the frame or a script is decorative (aria-hidden="true"), or an image with a name. frame.css
 gives every notice the icon of its kind (danger, warning, success, info) with an empty alternative text, every green,
 red and yellow badge the icon of its colour, every role's badge the role's icon, and a notice or badge with its own icon
-keeps only that one; it is in every page (common-styles.css, the sign-in and the first-run page). The language switch
-(the IT/EN buttons, or the menu with three languages or more) has the icon that names it. Planted, each red: a dialog's
+keeps only that one; it is in every page (the signed-in ones, the sign-in and the first-run page). The language's
+button has the globe. Planted, each red: a dialog's
 title rewritten with textContent by its id, the shared dialog's button through a variable, an empty title filled with
-textContent, an icon read aloud, the warning notices without their icon, the language switch without its icon, the
-first-run page without state-icons.css, the viewer's role without its icon.
+textContent, an icon read aloud, the warning notices without their icon, the language's button without its globe, the
+first-run page without frame.css, the viewer's role without its icon.
 
     java -cp tests org.daemoxcp.mail.content.IconsKeptTest
 
@@ -2105,12 +2106,13 @@ the same keys. Every language, partial ones too, has only keys Italian has, no e
 {values}, only the plural forms CLDR gives it, a written plural rule, and no right-to-left language
 yet. Each of these rules is also run on a bad file made in the test, to see it fail for the right
 reason. Then any number of languages: the files found, the fallback chain (the language, English,
-Italian), the plural forms of ten languages, the names of the languages in their own language, two
-buttons for two languages and a menu for three, the database procedure taking exactly the panel's
-languages. Every {{t:key}} and every t('key') of the scripts exists in Italian and English; no script
-hides the t function behind a variable with the same name; a completed page has no placeholders
-left. Then the language of a request (Accept-Language with the weights, the cookie) and the frame:
-the four sections, every page served by the panel in the menu, the page you are on marked.
+Italian), the plural forms of ten languages, the names of the languages in their own language, the
+menu behind the globe with two languages and with three, no list of languages in the database (a new
+one is its file alone). Every {{t:key}} and every t('key') of the scripts exists in Italian and
+English; no script hides the t function behind a variable with the same name; a completed page has
+no placeholders left. Then the language of a request (Accept-Language with the weights, the cookie)
+and the frame: the four sections, every page served by the panel in the menu, the page you are on
+marked.
 
 **LanguageRoutesTest** — the languages on the real server (SSLMailServer), over HTTPS, with the
 test MySQL: the dictionary /i18n/(language).js, the language of the sign-in page (cookie before the
@@ -2375,19 +2377,26 @@ ends on the page; with "Go ahead?" over the edit window a notice goes to the one
 the page; the database strip inside the window while a request waits; a notice closed from the keyboard inside the
 window leaves the focus there, and Escape still closes it; on a 375 px screen the window's buttons free, and a notice
 said with the window at its top brought into sight. With the pages before it fails (3 checks); the fix is in the shared
-panel-reboot.js (panelNoticeBox) and common-styles.css.
+panel-reboot.js (panelNoticeBox) and frame.css.
+
+**component-colours.js** (for layout-browser-test.js, the same file in the two panels) — every component of Bootstrap,
+in every state that has a colour, in the page and in the sign-in page, light and dark: no blue of Bootstrap's own, text at
+4.5 to 1, a field's edge, a select's arrow and a switch's knob at 3 to 1, the chosen one of a list not like the others.
 
 **layout-browser-test.js** — the frame in Chromium: the sidebar with four sections (with the Queue,
 Sending limits, Statistics and Administrators pages, which no link reached before), the entry of the
 page you are on, "Section › Page" in the top bar, "Skip to content" at the first Tab, the language
 change (the request with the CSRF token, the page coming back in English, the scripts' English
-dictionary, and back), each button named in its own language, the language choice on the sign-in and
-installation pages, the menu on the phone (it opens, takes the focus, closes with Esc and with the
-X), no sideways scrolling, the dark theme. With three languages, the menu PageGenerator writes
-(language-select.html) in place of the buttons: its label, each language in its own language, the
-choice sent with the token, a refused language shown in an alert. The plural forms: for every
-language in I18n.PLURAL_RULES and 136 numbers, the form Java gives (plural-categories.json) is the
-one Chromium's Intl.PluralRules gives; tn() falls back to .other for a form the file does not have.
+dictionary, and back), the globe with the language in use and its list (opened and closed with the
+keyboard, each language in its own language, the one in use ticked, the code alone on a phone and
+the list inside the page), the same on the sign-in and installation pages, the sidebar on the phone
+(it opens, takes the focus, closes with Esc and with the X), no sideways scrolling, the dark theme.
+Whatever languages the panel has, these pages get the menu of Italian and English that PageGenerator
+writes (language-menu.xx.html). With three languages (language-menu-three.html): one more line in
+the list, the choice sent with the token, a refused language shown in an alert. The plural forms:
+for every language in I18n.PLURAL_RULES and 136 numbers, the form Java gives
+(plural-categories.json) is the one Chromium's Intl.PluralRules gives; tn() falls back to .other for
+a form the file does not have.
 
 **MailQueueTest** — Postfix's queue (MailQueueManager) with a fake executor that records the
 commands instead of running them. The queue ID never reaches a shell: every command is a list of
@@ -3042,7 +3051,7 @@ its own); after the panel's start, the server's own list and pf.conf. Parts 4 an
 
 **ProjectLinksTest** — the project's and its author's links (the panel's repository, the DaemoxCP organisation, the
 author's website, "Buy me a coffee", and since 18/12/2026 the FreeBSD website and the trademark notices) on every page,
-the sign-in page included: one part (`footer-links.html`, with its style `footer-links.css`) used by the footer of the
+the sign-in page included: one part (`footer-links.html`, with its style in `frame.css`) used by the footer of the
 pages after the sign-in and by the sign-in page's own footer; exactly those six, https, each in a new tab with
 `rel="noopener noreferrer"` (the panel's address stays private), the new tab said to a screen reader, the icon
 decorative, inside a named navigation landmark; their texts in every language file; no other file writes one of the

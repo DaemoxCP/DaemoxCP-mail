@@ -3,7 +3,7 @@
 // that came after them could not be pressed; the errors of a Mailboxes window lay over its own fields; and for a screen
 // reader an open window (aria-modal) hides the rest of the page, so a notice outside it was not read at all. Now, with
 // a window open, the page's notices are under its backdrop, and what is said meanwhile goes inside the window on top,
-// above its buttons; a window that closes gives its notices to the page (shared panel-reboot.js and common-styles.css).
+// above its buttons; a window that closes gives its notices to the page (shared panel-reboot.js and frame.css).
 //
 //  1. Mailboxes, "Edit" three times while the server fails: three red notices at the top of the page.
 //  2. "Edit" again, the server answers: the window opens; the three notices are under it (what is at their middle is

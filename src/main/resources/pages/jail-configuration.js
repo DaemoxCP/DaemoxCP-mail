@@ -117,7 +117,7 @@
                 //  - border: solid blue if active, semi-transparent grey if inactive
                 //  - background: transparent blue tint if active, no background if inactive
                 //    (so the color of the parent container stays visible)
-                const borderColor = isActive ? '#0d6efd' : 'rgba(128,128,128,0.35)';
+                const borderColor = isActive ? 'var(--kind-info)' : 'var(--field-border)';
                 const bg = isActive ? 'rgba(13,110,253,0.15)' : 'transparent';
                 return '<div class="filter-option" data-value="' + escHtml(p.value) + '" '
                      + 'data-style="cursor:pointer; padding:10px; border:2px solid ' + borderColor + '; border-radius:6px; background:' + bg + '" '
@@ -146,7 +146,7 @@
             const cards = document.querySelectorAll('.filter-option');
             cards.forEach(c => {
                 const active = c.getAttribute('data-value') === value;
-                c.style.borderColor = active ? '#0d6efd' : 'rgba(128,128,128,0.35)';
+                c.style.borderColor = active ? 'var(--kind-info)' : 'var(--field-border)';
                 c.style.background = active ? 'rgba(13,110,253,0.15)' : 'transparent';
             });
             // Store the selection (for the next save)
@@ -195,7 +195,7 @@
             el.innerHTML = ips.map(ip =>
                 '<span class="badge bg-light text-dark border me-1 mb-1" data-style="font-size:.8rem">' +
                 '<code>' + escHtml(ip) + '</code>' +
-                ' <button class="btn btn-link btn-sm p-0 ms-1" data-style="font-size:.75rem;color:#dc3545" data-ip="' + escHtml(ip) + '" data-on-click="removeIgnoreIp(this.dataset.ip)" title="' + escHtml(t('jc.removeIgnore')) + '" aria-label="' + escHtml(t('jc.removeIgnore')) + ' ' + escHtml(ip) + '"><i class="fas fa-times" aria-hidden="true"></i></button>' +
+                ' <button class="btn btn-link btn-sm p-0 ms-1" data-style="font-size:.75rem;color:var(--kind-danger)" data-ip="' + escHtml(ip) + '" data-on-click="removeIgnoreIp(this.dataset.ip)" title="' + escHtml(t('jc.removeIgnore')) + '" aria-label="' + escHtml(t('jc.removeIgnore')) + ' ' + escHtml(ip) + '"><i class="fas fa-times" aria-hidden="true"></i></button>' +
                 '</span>'
             ).join('');
         }

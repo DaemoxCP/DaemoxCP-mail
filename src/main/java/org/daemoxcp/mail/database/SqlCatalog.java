@@ -1734,10 +1734,11 @@ public final class SqlCatalog {
     public static final String WEB_GRANT_GET_ADMIN_LANGUAGE = "GRANT EXECUTE ON PROCEDURE get_admin_language" + WEB_TO;
 
     /**
-     * MAIL_SET_ADMIN_LANGUAGE in the web part, only for the session's administrator: their language, only one
-     * of the panel's languages. The list is written here, because the catalog is only text: a new language (a file
-     * in lang/) must be added here too, and I18nTest fails until the list equals I18n.LANGUAGES. The changed
-     * text makes the procedure get recreated by itself at the first boot (WebDbAccess compares the fingerprint).
+     * MAIL_SET_ADMIN_LANGUAGE in the web part, only for the session's administrator: their language, two small letters
+     * (an ISO 639-1 code) and nothing else. Which languages there are only the panel knows (the files in lang/): it
+     * saves none it does not have, and one it does not know counts as none when it is read. So a new language is its
+     * file alone, as in DaemoxCP Web (until 1.0.8 it had to be added here too). The two letters are looked at one by
+     * one: a pattern's end would let a line end pass.
      */
     public static final String WEB_CALL_SET_ADMIN_LANGUAGE = "CALL set_admin_language(?, ?, ?)";
 
@@ -1746,7 +1747,7 @@ public final class SqlCatalog {
             + ", IN p_language VARCHAR(5), IN p_username VARCHAR(50) CHARACTER SET ascii)" + WEB_BEGIN
             + "    DECLARE v_admin INT;\n"
             + "    CALL web_session_admin(p_session, '', v_admin);\n"
-            + "    IF p_language IS NOT NULL AND p_language NOT IN ('it', 'en') THEN\n"
+            + "    IF p_language IS NOT NULL AND (CHAR_LENGTH(p_language) <> 2 OR NOT REGEXP_LIKE(p_language, '^[a-z][a-z]', 'c')) THEN\n"
             + "        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Language not allowed';\n"
             + "    END IF;\n"
             + "    UPDATE panel_admin SET language = p_language WHERE id = v_admin AND username = p_username;\n"

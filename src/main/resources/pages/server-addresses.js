@@ -339,7 +339,7 @@
                 const head = addrEl('div', 'd-flex flex-wrap gap-2 align-items-baseline');
                 const badge = addrEl('span', 'badge ' + (s.status === 'done' ? 'bg-success' : s.status === 'now' ? 'bg-primary'
                         : s.status === 'blocked' ? 'bg-warning text-dark' : 'bg-secondary'), (i + 1) + '. ' + addrStatusText(s.status));
-                // Done and blocked have the icon of their colour (state-icons.css); now and next their own.
+                // Done and blocked have the icon of their colour (frame.css); now and next their own.
                 if (s.status === 'now' || s.status === 'next') panelIconText(badge, s.status === 'now' ? 'fa-play' : 'fa-forward', (i + 1) + '. ' + addrStatusText(s.status));
                 head.append(badge, addrEl('span', s.status === 'now' || s.status === 'blocked' ? 'fw-semibold' : '', addrStepTitle(s.id)),
                         addrEl('span', 'small text-muted', addrWhoText(s.who)));

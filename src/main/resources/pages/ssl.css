@@ -1,21 +1,20 @@
-.cert-info { background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 15px; }
-.cert-valid { border-left: 4px solid #198754; }
-.cert-expiring { border-left: 4px solid #ffc107; }
-.cert-expired { border-left: 4px solid #dc3545; }
+.cert-info { background: var(--table-stripe); padding: 15px; border-radius: 6px; margin-bottom: 15px; }
+.cert-valid { border-left: 4px solid var(--kind-success); }
+.cert-expiring { border-left: 4px solid var(--kind-warning); }
+.cert-expired { border-left: 4px solid var(--kind-danger); }
 .option-card { transition: all 0.3s; cursor: pointer; }
 /* The three choices are buttons (keyboard and screen readers reach them): a card's look, the focus visible. */
 button.option-card { color: inherit; font: inherit; padding: 0; }
-.option-card:focus-visible { outline: 3px solid #0d6efd; outline-offset: 2px; }
 .option-card:hover { transform: translateY(-5px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
 /* Less motion asked: the card does not rise either (no transition is touch-and-motion.css's). After the rule it undoes:
    before it, with the same weight, it lost. */
 @media (prefers-reduced-motion: reduce) { .option-card:hover { transform: none; } }
-.option-card.selected { border: 2px solid #0d6efd; }
-.step-number { width: 30px; height: 30px; background: #0d6efd; color: white; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-right: 10px; }
-.dns-record { font-family: monospace; background: #f1f1f1; padding: 10px; border-radius: 5px; word-break: break-all; }
+.option-card.selected { border: 2px solid var(--kind-info); }
+.step-number { width: 30px; height: 30px; background: var(--main-bg); color: var(--main-text); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-right: 10px; }
+.dns-record { font-family: var(--bs-font-monospace); background: var(--table-stripe); padding: 10px; border-radius: 5px; word-break: break-all; }
 .copy-btn { cursor: pointer; }
-.copy-btn:hover { color: #0d6efd; }
-.cert-self-signed { border-left: 4px solid #dc3545; }
+.copy-btn:hover { color: var(--kind-info); }
+.cert-self-signed { border-left: 4px solid var(--kind-danger); }
 /* Dark mode overrides */
 [data-theme="dark"] .cert-info { background: var(--table-stripe); color: var(--text-primary); }
 [data-theme="dark"] .dns-record { background: var(--table-stripe); color: var(--text-primary); }

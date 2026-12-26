@@ -105,7 +105,11 @@ function replies(o, st) {
         jump_cancel: { success: true, note: 'Move cancelled.' },
         os_upgrade_verify: { success: true, allGood: true, checks: [{ label: 'Services', level: 'ok', detail: 'All up.' }], environments: { success: false } },
         // After "Update everything" (st.allDone, finding 207) nothing is left; before, the other packages, dovecot and Java.
-        packages_overview: st.allDone ? { success: true, procedures: { java: false, roundcube: false, roundcubePackage: 'roundcube-php84', mysql84: false, python: false },
+        packages_overview: o.heldOnly ? { success: true, procedures: { java: false, roundcube: false, roundcubePackage: 'roundcube-php84', mysql84: false, python: false },
+            summary: { updates: 1, stackUpdates: 1, vulnerable: 0, fixable: 0, locked: 39 }, others: [],
+            packages: [{ name: 'php84', role: 'PHP', installed: '8.4.19', available: '9.0.1', update: true, locked: true, stack: true, majorJump: true, canUpdate: false,
+                whyNot: 'A new major version: not from here.' }] }
+        : st.allDone ? { success: true, procedures: { java: false, roundcube: false, roundcubePackage: 'roundcube-php84', mysql84: false, python: false },
             summary: { updates: 0, stackUpdates: 0, vulnerable: 1, fixable: 0, locked: 39 }, others: [],
             packages: [{ name: 'postfix-mysql', role: 'SMTP', installed: '3.11.7', available: '', update: false, locked: true, stack: true }] }
         : { success: true, procedures: { java: true, roundcube: !!o.roundcube && !st.rcDone, roundcubePackage: 'roundcube-php84', mysql84: false, python: false,
@@ -157,6 +161,7 @@ function replies(o, st) {
             : o.javaTurn ? { success: true, running: true, java: true, who: "the update of the panel's Java",
                 log: '[1/7] Packing the current JVM as a way back...\n[2/7] Downloading the new packages, with the panel still answering...' }
             : o.javaEnds && st.turnCalls <= 1 ? { success: true, running: true, java: true, who: "the update of the panel's Java", log: '[1/7] Packing' }
+            : st.turnHeld ? { success: true, running: true, who: 'the package lists' }
             : o.turn && st.turnCalls <= 2 ? { success: true, running: true, who: 'check for updates, just started', jobId: 'srch-9' }
             : { success: true, running: false, javaOutcome: o.javaOutcome },
         os_patch_install: { success: true, jobId: 'osp-1' },
@@ -243,7 +248,8 @@ let slowReads = null;
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-GB', timezoneId: 'Europe/Rome' });
 
     console.log('== 1. The restart banner ==');
-    let { page, calls, errors, dialogs } = await open(ctx, 'updates', 'en');
+    const first = await open(ctx, 'updates', 'en');
+    let { page, calls, errors, dialogs } = first;
     allErrors.push(errors); allDialogs.push(dialogs);
     const shown = await page.waitForSelector('#panelRebootBanner:not([hidden])', { timeout: 10000 }).then(() => true, () => false);
     check('the banner is shown on Updates', shown);
@@ -308,9 +314,15 @@ let slowReads = null;
     await page.waitForFunction(() => document.getElementById('panelAskModal').contains(document.activeElement), null, { timeout: 2000 }).catch(() => {});
     check('  the panel\'s window, labelled, with the focus inside', await page.$eval('#panelAskModal', m => m.getAttribute('aria-labelledby') === 'panelAskTitle'
         && m.contains(document.activeElement)));
+    // The panel was downloading the lists while the checks ran, and has just ended: the next question is seconds away
+    first.st.turnHeld = true;
+    await page.evaluate(() => ucTurn());
+    check('  the panel downloading the lists meanwhile: the button waits', await page.isDisabled('#uc-all .uc-head button[data-on-click="ucEverything()"]'));
+    first.st.turnHeld = false;
     await page.click('#panelAskModal .modal-footer [data-bs-dismiss="modal"]');
     await page.waitForSelector('#panelAskModal', { state: 'hidden' });
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(700);
+    check('  and after Cancel it can be pressed at once', await page.isEnabled('#uc-all .uc-head button[data-on-click="ucEverything()"]'));
     check('cancelled: nothing starts, and the button is still there (it disappeared before)', !calls.some(c => c.action === 'update_everything')
         && await page.$$eval('#uc-all .uc-head button[data-on-click="ucEverything()"]', b => b.length === 1) && await page.$eval('#uc-all-detail', d => d.hidden));
     await page.click('#uc-all .uc-head button[data-on-click="ucEverything()"]');
@@ -444,6 +456,16 @@ let slowReads = null;
     check('only the row that stops it, with what to do', /Restart pending/.test(why) && /Restart the server first/.test(why) && !/Current version/.test(why));
     check('  nothing started', !bl.calls.some(c => c.action === 'os_upgrade_prepare') && !await bl.page.$('#panelAskModal.show'));
     await bl.page.close();
+
+    console.log('\n== 4c2. Only an update that cannot be done from here: not "nothing to update" ==');
+    const held = await open(ctx, 'updates', 'en', { heldOnly: true, noPatches: true, reboot: 'none' });
+    allErrors.push(held.errors); allDialogs.push(held.dialogs);
+    await centerReady(held.page);
+    const heldTop = await held.page.innerText('#uc-all .uc-head');
+    check('the top row says one is held back and where its reason is, with no button', heldTop.includes(EN['uc.everythingHeld.one'].replace('{n}', '1'))
+        && !heldTop.includes(EN['uc.everythingNone']) && await held.page.$$eval('#uc-all .uc-head button', b => b.length) === 0);
+    check('  and the reason is there', (await held.page.innerText('#uc-packages')).includes('A new major version: not from here.'));
+    await held.page.close();
 
     console.log('\n== 4d. Roundcube is a step of Update everything (finding 207) ==');
     const rc = await open(ctx, 'updates', 'en', { roundcube: true, noPatches: true, reboot: 'none' });

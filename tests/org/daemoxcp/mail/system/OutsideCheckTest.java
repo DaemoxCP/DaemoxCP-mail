@@ -102,6 +102,11 @@ public class OutsideCheckTest {
         check("to none of them: yes", OutsideCheck.elsewhere(List.of("203.0.113.9"), own));
         check("one of the two not known: nothing is said", !OutsideCheck.elsewhere(List.of(), own) && !OutsideCheck.elsewhere(List.of("203.0.113.9"), List.of()));
 
+        check("an address nobody reaches from outside (a home network, a provider's NAT, this machine) is not one to compare",
+                java.util.stream.Stream.of("192.168.1.5", "10.0.0.2", "100.64.0.1", "100.127.255.254", "127.0.0.1", "169.254.1.1", "fe80::1", "fd00::1", "not one")
+                        .noneMatch(OutsideCheck::everyoneReaches)
+                && java.util.stream.Stream.of("9.9.9.9", "100.63.255.255", "100.128.0.1", "2620:fe::9").allMatch(OutsideCheck::everyoneReaches));
+
         System.out.println("\n== The texts ==");
         for (String lang : new String[]{"en", "it"}) {
             I18n.setCurrent(lang);

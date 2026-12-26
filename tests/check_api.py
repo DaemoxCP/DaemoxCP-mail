@@ -67,6 +67,14 @@ WEBSERVER = os.path.dirname(ROUTES)
 FILE_MARK = "\n/* ---- the next file ---- */\n"
 ROUTES_FILES = [ROUTES] + [f for f in sorted(_routes_glob.glob(os.path.join(WEBSERVER, "*.java")))
                            if f != ROUTES and "Split out of {@link SSLMailServer}" in open(f, encoding="utf-8", errors="replace").read()]
+# A route served by a class of its own made on the spot, context(..., new PanelDoorHandler(this)::handle): its file too.
+OWN_HANDLERS = {}
+for _c in re.findall(r"\bnew (\w+)\(this\)::\w+\s*\)", open(ROUTES, encoding="utf-8", errors="replace").read()):
+    _f = os.path.join(WEBSERVER, _c + ".java")
+    if os.path.exists(_f):
+        OWN_HANDLERS[_c] = open(_f, encoding="utf-8", errors="replace").read()
+        if _f not in ROUTES_FILES:
+            ROUTES_FILES.append(_f)
 routes = FILE_MARK.join(open(f, encoding="utf-8", errors="replace").read() for f in ROUTES_FILES)
 # The server's fields that hold those classes, in the block the split wrote ("// The groups split out of this class",
 # then final MailboxHandlers mailboxHandlers = new MailboxHandlers(this); ...): a route handled through one of them is
@@ -253,6 +261,11 @@ reads = {}
 for n, (action, start) in enumerate(cases):
     end = case_end(cases, n)
     reads.setdefault(action, set()).update(READING.findall(routes[start:end]))
+# "check".equals(req.optString("action")): an action read without a case, in the class of a route of its own
+EQUALS = re.compile(r'"([a-z0-9_]+)"\.equals\(\s*\w+\.optString\(\s*"action"')
+for _text in OWN_HANDLERS.values():
+    for action in EQUALS.findall(_text):
+        reads.setdefault(action, set()).update(READING.findall(_text))
 reads_anywhere = set(READING.findall(routes))
 
 print(f"  updApi calls with a literal action: {len(sent)} distinct actions"
@@ -321,7 +334,10 @@ for m in re.finditer(r'context\(\s*"(/[^"]*)"', routes):
     nxt = routes.find("context(", m.end())
     seg = routes[m.end():nxt if nxt > 0 else len(routes)]
     h = re.search(r"\b(\w+)::(\w+)\s*\)", seg)
-    if h:
+    own = re.search(r"\bnew (\w+)\(this\)::(\w+)\s*\)", seg)
+    if own and own.group(1) in OWN_HANDLERS and (not h or own.start() < h.start()):
+        handlers[m.group(1)] = ("new " + own.group(1), own.group(2))
+    elif h:
         handlers[m.group(1)] = (h.group(1), h.group(2))
 methods = {}
 for m in re.finditer(r"(?:private|public|protected|static)[\w<>\[\], ?]*\s(\w+)\(([^)]*)\)\s*(?:throws [\w., ]+)?\{", routes):
@@ -358,7 +374,7 @@ def route_facts(pieces):
         source += r"|\b(?:%s)" % "|".join(sorted(receivers))
     body_read = re.compile(r"(?:%s)\.(opt|get)([A-Za-z]*)\(\s*\"([A-Za-z_][A-Za-z0-9_]*)\"" % source)
     marker = re.compile(r'case\s+"([a-z0-9_]+)"(?:\s*,\s*"[a-z0-9_]+")*\s*->|"([a-z0-9_]+)"\.equals\(\s*action\s*\)'
-                        r'|\baction\.equals\(\s*"([a-z0-9_]+)"\s*\)')
+                        r'|\baction\.equals\(\s*"([a-z0-9_]+)"\s*\)|"([a-z0-9_]+)"\.equals\(\s*\w+\.optString\(\s*"action"')
     actions, shared, per_action, everywhere, structured = set(), set(), {}, set(), set()
     # Piece by piece: a read belongs to the last action named before it in its own piece; before any (or in a
     # method the handler calls, whose action the handler chose) it is shared.
@@ -393,7 +409,10 @@ for route, query, body, line in calls:
         fetch_failures.append(f"{where}: no route of SSLMailServer has this path")
         continue
     owner, name = handlers[route]
-    if owner != "this" and owner not in GROUP_FIELDS:
+    if owner.startswith("new "):
+        name = owner
+        facts.setdefault(name, route_facts([OWN_HANDLERS[owner[4:]]]))
+    elif owner != "this" and owner not in GROUP_FIELDS:
         elsewhere.add(route)
         continue
     if name not in facts:

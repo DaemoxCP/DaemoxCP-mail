@@ -40,7 +40,8 @@
             pfwNoFirewall = r.state === 'none';
             document.getElementById('pfw-todo').hidden = pfwNoFirewall;
             const none = document.getElementById('pfw-none');
-            none.textContent = t(pfwNoFirewall ? 'pfw.noneBack' : 'pfw.none');
+            none.querySelector('span').textContent = t(pfwNoFirewall ? 'pfw.noneBack' : 'pfw.none');
+            none.querySelector('i').className = 'fas me-1 ' + (pfwNoFirewall ? 'fa-shield-halved' : 'fa-ban');
             none.disabled = !r.success;
             const list = document.getElementById('pfw-list');
             list.value = r.commaList || '';

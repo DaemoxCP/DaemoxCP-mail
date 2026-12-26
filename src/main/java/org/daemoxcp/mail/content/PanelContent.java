@@ -72,11 +72,11 @@ public class PanelContent {
      * because generateAllContent writes the files.
      */
     public static final String UNAVAILABLE_STYLE = PageAssets.stylesheet(
-            "body{background:#16213e;color:#e6e6e6;font-family:-apple-system,Segoe UI,Roboto,sans-serif;"
+            "body{background:#0b1527;color:#e8eefb;font-family:\"Helvetica Neue\",Helvetica,Arial,\"Liberation Sans\",sans-serif;"
             + "display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:1.5rem}"
-            + ".c{max-width:38rem;background:#1a1a2e;border:1px solid #2b2b45;border-radius:12px;padding:2rem}"
-            + "h1{font-size:1.3rem;margin:0 0 1rem;color:#ff6b83}"
-            + "p{line-height:1.6;margin:0 0 1rem}a{color:#8ab4ff}", true);
+            + ".c{max-width:38rem;background:#101d35;border:1px solid #2b3f69;border-top:6px solid #e3212b;border-radius:6px;padding:2rem}"
+            + "h1{font-size:1.3rem;margin:0 0 1rem;color:#ffffff}"
+            + "p{line-height:1.6;margin:0 0 1rem}a{color:#9dbdff}", true);
 
     private static String getJarDirectory() throws URISyntaxException {
         String jarPath = PanelContent.class.getProtectionDomain().getCodeSource().getLocation().toURI().getPath();
@@ -161,33 +161,23 @@ public class PanelContent {
 
     // ============== COMMON TEMPLATES FOR PAGES ==============
 
-    /**
-     * Targets of 44 px and fields' text of 16 px under a finger, no motion for who asked for less: the same rules in
-     * the signed-in pages, the sign-in and the first-run page (r9).
-     */
-    private static final String TOUCH_AND_MOTION_CSS = resource("pages/touch-and-motion.css");
-    /**
-     * The project's and its author's links, and their style: one file each, in the footer of every page and in the
-     * sign-in page's (18/12/2026: until then only after the sign-in).
-     */
+    /** The project's and its author's links, one file: in the footer of every page, the sign-in page's too (18/12/2026). */
     private static final String FOOTER_LINKS = resource("pages/footer-links.html");
-    private static final String FOOTER_LINKS_CSS = resource("pages/footer-links.css");
-    /**
-     * The icon of a notice's kind, of a green, red or yellow badge, of a role and of the language switch (18/12/2026):
-     * the same rules in the signed-in pages, the sign-in and the first-run page.
-     */
-    private static final String STATE_ICONS_CSS = resource("pages/state-icons.css");
-
-    /** The shape of every page (title, what it does, its parts): the same file as DaemoxCP Web's assets/page-shape.css. */
-    private static final String PAGE_SHAPE_CSS = resource("pages/page-shape.css");
 
     /**
-     * Common CSS styles used across all pages
+     * The styles of the signed-in pages, before the page's own: panel.css (the dark theme of Bootstrap's parts, the
+     * sidebar, the top bar, the tables on a phone), the few only this panel has (mail.css), and every page's shape.
      */
-    private static String getCommonStyles() {
-        return fill("pages/common-styles.css", "page-shape-css", PAGE_SHAPE_CSS, "readable-colors-css", ReadableColors.CSS, "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
-                "footer-links-css", FOOTER_LINKS_CSS, "state-icons-css", STATE_ICONS_CSS);
-    }
+    private static final String FIRST_CSS = resource("pages/panel.css") + resource("pages/mail.css") + resource("pages/page-shape.css");
+
+    /**
+     * The styles of every page, the sign-in and the first-run page too, after the page's own: the colours readable in
+     * both themes, the notices, the footer's links and the icons of a state and of a role (frame.css), the project's
+     * look, and last the targets of 44 px and the text of 16 px under a finger and no motion for who asked for less.
+     * Every file but mail.css is, byte for byte, the one of DaemoxCP Web, linked there in the same order (PageShapeTest).
+     */
+    private static final String LAST_CSS = resource("pages/readable.css") + resource("pages/frame.css") + resource("pages/look.css")
+            + resource("pages/touch-and-motion.css");
 
     /**
      * The start of every page with the frame: the <head> and the placeholder of the sidebar and of the
@@ -207,8 +197,9 @@ public class PanelContent {
         return fill("pages/head.html",
                 "title-key", titleKey,
                 "page-assets-actions", PageAssets.ACTIONS,
-                "common-styles", getCommonStyles(),
+                "first-css", FIRST_CSS,
                 "extra-styles", (extraStyles != null ? extraStyles : ""),
+                "last-css", LAST_CSS,
                 "page-name", pageName,
                 "placeholder", Layout.placeholder(pageName));
     }
@@ -248,10 +239,7 @@ public class PanelContent {
         int year = java.time.Year.now().getValue();
         return fill("pages/index.html",
                 "page-assets-actions", PageAssets.ACTIONS,
-                "readable-colors-css", ReadableColors.CSS,
-                "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
-                "footer-links-css", FOOTER_LINKS_CSS,
-                "state-icons-css", STATE_ICONS_CSS,
+                "last-css", LAST_CSS,
                 "footer-links", FOOTER_LINKS,
                 "web-authn-script", getWebAuthnScript()).replace("{{YEAR}}", String.valueOf(year));
     }
@@ -265,9 +253,7 @@ public class PanelContent {
     public static String getSetupHtml() {
         return fill("pages/setup.html",
                 "page-assets-actions", PageAssets.ACTIONS,
-                "readable-colors-css", ReadableColors.CSS,
-                "touch-and-motion-css", TOUCH_AND_MOTION_CSS,
-                "state-icons-css", STATE_ICONS_CSS);
+                "last-css", LAST_CSS);
     }
 
     // ============== HOME.HTML ==============
@@ -641,7 +627,7 @@ public class PanelContent {
     static String roleMatrix() {
         StringBuilder head = new StringBuilder();
         for (String role : org.daemoxcp.mail.security.AuthStore.ROLES)
-            head.append("<th scope=\"col\" class=\"text-center\"><span class=\"badge role-badge ").append(role)
+            head.append("<th scope=\"col\" class=\"text-center\"><span class=\"badge role-badge role-").append(role)
                 .append("\">{{t:").append(roleKey(role)).append("}}</span></th>");
         StringBuilder rows = new StringBuilder();
         for (String[] area : ROLE_AREAS) {

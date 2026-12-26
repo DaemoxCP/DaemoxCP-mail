@@ -11,8 +11,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * The rules for a finger and for less motion are in every page the panel builds, not in a few: the signed-in pages
- * (through common-styles.css), the sign-in and the first-run page each carry touch-and-motion.css whole. No button
+ * The rules for a finger and for less motion are in every page the panel builds, not in a few: the signed-in pages,
+ * the sign-in and the first-run page each carry touch-and-motion.css whole. No button
  * carries its own size for a finger any more (the class touch-target, given by hand to 50 buttons until 14/12/2026:
  * the others were 31 px high). Every script that scrolls with a behavior asks panelScrollBehavior(), which says 'auto'
  * when the system asks for less motion: six scrolls, in four files, were smooth for everyone. What the browser makes

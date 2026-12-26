@@ -1,13 +1,8 @@
-.jail-card { border-left: 4px solid #dc3545; }
-.jail-card.enabled { border-color: #198754; }
+.jail-card { border-left: 4px solid var(--kind-danger); }
+.jail-card.enabled { border-left-color: var(--kind-success); }
 .ban-event { font-size: 0.85rem; padding: 8px; border-left: 3px solid; margin-bottom: 5px; }
-.ban-event.ban { border-color: #dc3545; background: #fff5f5; }
-[data-theme="dark"] .ban-event.ban { background: rgba(220, 53, 69, .14); }
-.ban-event.unban { border-color: #198754; background: #f5fff5; }
-[data-theme="dark"] .ban-event.unban { background: rgba(25, 135, 84, .14); }
-.ip-badge { font-family: monospace; background: #f8f9fa; color: #212529; padding: 2px 6px; border-radius: 3px; }
+.ban-event.ban { border-color: var(--kind-danger); background: var(--wash-danger); }
+.ban-event.unban { border-color: var(--kind-success); background: var(--wash-success); }
+.ip-badge { font-family: var(--bs-font-monospace); background: var(--table-stripe); color: var(--text-primary); padding: 2px 6px; border-radius: 3px; }
 [data-theme="dark"] .ip-badge { background: var(--table-stripe); color: var(--text-primary); border: 1px solid var(--border-color); }
 /* Form helper text -- readable in both light and dark */
-.form-text, .form-text.small { color: #6c757d; }
-[data-theme="dark"] .form-text, [data-theme="dark"] .form-text.small { color: #adb5bd !important; }
-[data-theme="dark"] small.text-muted, [data-theme="dark"] .text-muted small, [data-theme="dark"] .small.text-muted { color: #adb5bd !important; }

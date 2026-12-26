@@ -162,7 +162,12 @@
                     // The plan of the other packages would remove or downgrade something: it is not "nothing to
                     // update".
                     ucHead('all', 'todo', t('uc.everythingTitle'), t('uc.everythingPlainBlocked'));
-                } else ucHead('all', 'ok', t('uc.everythingTitle'), gdDone.all || t('uc.everythingNone'));
+                } else {
+                    // Updates that wait but cannot be done from here (a new major version): not "nothing to update".
+                    const waiting = rows.filter(p => p.update && p.locked && !p.javaFlow && !(proc.roundcube && p.name === proc.roundcubePackage)).length;
+                    if (waiting && !gdDone.all) ucHead('all', 'todo', t('uc.everythingTitle'), tn('uc.everythingHeld', waiting));
+                    else ucHead('all', 'ok', t('uc.everythingTitle'), gdDone.all || t('uc.everythingNone'));
+                }
             }
 
             // 1. The base system, guided (finding 196): a sentence and the button of the next step. First a release
@@ -579,6 +584,9 @@
                 // Cancelled: everything as it was, with the button in its place.
                 document.getElementById('uc-all-detail').hidden = true;
                 ucRender();
+                // Asked again now: the checks may have found the panel downloading the lists, and the button would wait
+                // for the next question, seconds later.
+                ucTurn();
                 return;
             }
             const a = await updApi('update_everything', { confirm: 'UPDATE',

@@ -1,5 +1,5 @@
 // The frame of the mail panel pages in Chromium: the sectioned sidebar, the top bar, the panel that
-// opens on a phone, the "Skip to content" link and the language switch, also on the login page.
+// opens on a phone, the "Skip to content" link and the language menu, also on the login page.
 // With three or more languages the switch is a menu: PageGenerator writes it (language-select.html) and
 // the page /home3 is the home page with that menu in place of the buttons. The plural forms: the
 // category Java gives (plural-categories.json) must be the one Chromium's Intl.PluralRules gives.
@@ -14,6 +14,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const csp = require('./browser-csp');
+const { componentFaults } = require('./component-colours');
 
 const pages = process.argv[2];
 const shots = process.argv[3];
@@ -21,8 +22,9 @@ const resources = path.join(__dirname, '..', 'src', 'main', 'resources');
 // The Italian page is checked against the texts of it.json, never written here.
 const IT = JSON.parse(fs.readFileSync(path.join(resources, 'lang', 'it.json'), 'utf8'));
 const EN = JSON.parse(fs.readFileSync(path.join(resources, 'lang', 'en.json'), 'utf8'));
-// The two-button switch of the frame, after its icon, replaced on /home3 by the menu for three languages
-const BUTTONS = /<div class="lang-switch"><i class="fas fa-language" aria-hidden="true"><\/i><div class="btn-group btn-group-sm" role="group" aria-label="[^"]*">(?:<button [^>]*data-set-lang="[a-z]{2}"[^>]*>[A-Z]{2}<\/button>)+<\/div><\/div>/g;
+// The language menu as Layout writes it. Whatever the panel's languages are, the pages here get the one of Italian and
+// English (language-menu.xx.html), and /home3 the one of three languages.
+const SWITCH = /<div class="dropdown lang-switch">[\s\S]*?<\/ul><\/div>/g;
 let menuSwaps = 0;
 const BASE = 'http://panel.test';
 let failed = 0;
@@ -43,10 +45,8 @@ async function serve(route) {
         const f = path.join(pages, PAGES[p] + (language === 'it' ? '' : '.' + language) + '.html');
         let html = fs.readFileSync(f, 'utf8').replace(/\{\{CSRF_TOKEN\}\}/g, 'csrf-test')
             .replace(/\{\{THEME\}\}/g, theme).replace(/\{\{COLOR_SCHEME\}\}/g, theme === 'auto' ? 'light dark' : theme);
-        if (p === '/home3') {
-            const menu = fs.readFileSync(path.join(pages, 'language-select.html'), 'utf8');
-            html = html.replace(BUTTONS, () => { menuSwaps++; return menu; });
-        }
+        const choice = fs.readFileSync(path.join(pages, p === '/home3' ? 'language-menu-three.html' : 'language-menu.' + language + '.html'), 'utf8');
+        html = html.replace(SWITCH, () => { if (p === '/home3') menuSwaps++; return choice; });
         return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html, headers: csp.headers(pages) });
     }
     if (p.startsWith('/assets/')) return csp.asset(route, pages, p);
@@ -112,48 +112,60 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
     await page.keyboard.press('Enter');
     check('and Enter moves to the page content', await page.evaluate(() => document.activeElement.id) === 'main');
 
-    console.log('\n== The language switch ==');
-    check('Italian: IT pressed, EN not', await page.getAttribute('[data-set-lang="it"]', 'aria-pressed') === 'true'
-        && await page.getAttribute('[data-set-lang="en"]', 'aria-pressed') === 'false'
-        && await page.getAttribute('html', 'lang') === 'it');
-    await Promise.all([page.waitForNavigation(), page.click('[data-set-lang="en"]')]);
+    console.log('\n== The language menu ==');
+    const GLOBE = '.lang-switch .dropdown-toggle';
+    const choose = async l => { await page.click(GLOBE); await page.click(`[data-set-lang="${l}"]`); };
+    const ticked = () => page.$$eval('.lang-switch [aria-current="true"]', e => e.map(x => x.dataset.setLang).join(' '));
+    check('Italian: the globe says it, the list is closed', await text(page, GLOBE) === IT['layout.language'] + ': ItalianoIT'
+        && await page.isVisible('.lang-switch .fa-globe') && await page.isVisible('.lang-switch .lang-name') && !await page.isVisible('.lang-switch .lang-code')
+        && !await page.isVisible('[data-set-lang="en"]') && await page.getAttribute('html', 'lang') === 'it');
+    await page.focus(GLOBE);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    check('with the keyboard: Enter opens it, the arrow goes to the first language', await page.isVisible('[data-set-lang="en"]')
+        && await page.evaluate(() => document.activeElement.dataset.setLang) === 'it' && await page.getAttribute(GLOBE, 'aria-expanded') === 'true');
+    check('each language in its own language, the one in use ticked and no other', await ticked() === 'it'
+        && await page.$$eval('.lang-switch [data-set-lang]', e => e.map(x => x.lang + ':' + x.textContent + ':' + getComputedStyle(x.querySelector('.fa-check')).visibility).join(' ')) === 'it:Italiano:visible en:English:hidden');
+    if (shots) await page.screenshot({ path: path.join(shots, 'language-menu.png') });
+    await page.keyboard.press('Escape');
+    check('Esc closes it and gives the focus back to the globe', !await page.isVisible('[data-set-lang="en"]')
+        && await page.evaluate(() => document.activeElement.classList.contains('dropdown-toggle')));
+    await Promise.all([page.waitForNavigation(), choose('en')]);
     check('the request: language and CSRF token', changes.length === 1 && changes[0].language === 'en' && changes[0].csrf_token === 'csrf-test');
     check('the page comes back in English: lang, sections, top bar, logout', await page.getAttribute('html', 'lang') === 'en'
         && JSON.stringify(await page.$$eval('.sidebar-section-title', e => e.map(x => x.textContent.trim()))) === JSON.stringify(['Mail', 'DNS and certificates', 'Security', 'System'])
         && await text(page, '.topbar-title') === 'DNS and certificates › DNS' && await text(page, '#logoutButton') === 'Log out');
-    check('EN pressed, the title and the footer in English', await page.getAttribute('[data-set-lang="en"]', 'aria-pressed') === 'true'
+    check('English ticked, the title and the footer in English', await ticked() === 'en'
         && (await page.title()) === 'DNS - DaemoxCP Mail' && (await text(page, 'footer')).includes(EN['footer.text']));
     check('the script dictionary is the English one', await page.evaluate(() => window.I18N_LANG === 'en' && t('nav.updates') === 'Updates'));
     if (shots) await page.screenshot({ path: path.join(shots, 'frame-english.png') });
-    await page.click('[data-set-lang="en"]');
+    await choose('en');
     await page.waitForTimeout(300);
-    check('pressing the current language again sends nothing', changes.length === 1);
-    await Promise.all([page.waitForNavigation(), page.click('[data-set-lang="it"]')]);
+    check('choosing the current language again sends nothing', changes.length === 1);
+    await Promise.all([page.waitForNavigation(), choose('it')]);
     check('and back to Italian', await page.getAttribute('html', 'lang') === 'it' && await text(page, '.topbar-title') === IT['nav.section.dns'] + ' › ' + IT['nav.dns']);
 
-    check('each button says its language in that language (title and lang)', await page.getAttribute('[data-set-lang="it"]', 'title') === 'Italiano'
-        && await page.getAttribute('[data-set-lang="en"]', 'title') === 'English' && await page.getAttribute('[data-set-lang="en"]', 'lang') === 'en');
-
-    console.log('\n== With three languages: a menu ==');
+    console.log('\n== With three languages: the same menu ==');
     menuSwaps = 0;
     await page.goto(BASE + '/home3');
-    check('the page has the menu in place of the buttons', menuSwaps === 1 && await page.locator('[data-set-lang]').count() === 0
-        && await page.isVisible('select#languageSelect'));
-    check('the menu has its name for screen readers (label for): ' + IT['layout.language'],
-        await page.evaluate(() => document.getElementById('languageSelect').labels[0].textContent.trim()) === IT['layout.language']);
-    const options = await page.$$eval('#languageSelect option', o => o.map(x => x.value + ':' + x.lang + ':' + x.textContent + (x.selected ? ':selected' : '')));
-    check('each language in its own language, the current one chosen: ' + options.join(' '),
-        options.join(' ') === 'it:it:Italiano:selected en:en:English es:es:Español');
+    const names = await page.$$eval('.lang-switch [data-set-lang]', e => e.map(x => x.dataset.setLang + ':' + x.lang + ':' + x.textContent));
+    check('one more line in the list, nothing else changes: ' + names.join(' '), menuSwaps === 1 && await ticked() === 'it'
+        && names.join(' ') === 'it:it:Italiano en:en:English es:es:Español');
+    await page.evaluate(() => { panelSay('danger', 'a long notice in the same corner '.repeat(4)); });
+    await page.click(GLOBE);
+    check('open, it is above a notice that comes out at the same corner', await page.evaluate(() => {
+        const b = document.querySelector('[data-set-lang="es"]').getBoundingClientRect(), n = document.querySelector('#panelNotices .alert').getBoundingClientRect();
+        return n.top < b.bottom && n.left < b.right && document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2).closest('.lang-switch') !== null;
+    }));
+    await page.click(GLOBE);
     const before = changes.length;
-    await Promise.all([page.waitForNavigation(), page.selectOption('#languageSelect', 'en')]);
+    await Promise.all([page.waitForNavigation(), choose('en')]);
     check('choosing English sends the request with the token and reloads in English', changes.length === before + 1
         && changes[before].language === 'en' && changes[before].csrf_token === 'csrf-test' && await page.getAttribute('html', 'lang') === 'en');
-    await page.selectOption('#languageSelect', 'es');
+    await choose('es');
     await page.waitForSelector('#panelNotices [role=alert]');
     check('a language the server refuses: the error, in a notice the screen reader reads', changes.length === before + 2
         && (await text(page, '#panelNotices [role=alert]')).includes(EN['layout.languageError']) && await page.getAttribute('html', 'lang') === 'en');
-    await page.focus('#languageSelect');
-    check('the menu is reached and used with the keyboard (a native select)', await page.evaluate(() => document.activeElement.id) === 'languageSelect');
     language = 'it';
 
     console.log('\n== Plural forms ==');
@@ -181,38 +193,27 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
 
     console.log('\n== Before logging in ==');
     await page.goto(BASE + '/index');
-    check('the login page has IT/EN and the theme button, without the frame', await page.isVisible('[data-set-lang="en"]')
+    check('the login page has the language menu and the theme button, without the frame', await page.isVisible(GLOBE)
         && await page.isVisible('.theme-toggle-login') && await page.locator('#sidebar').count() === 0);
     const beforeLogin = changes.length;
-    await Promise.all([page.waitForNavigation(), page.click('[data-set-lang="en"]')]);
+    await Promise.all([page.waitForNavigation(), choose('en')]);
     check('it switches with the login page token', changes.length === beforeLogin + 1 && changes[beforeLogin].csrf_token === 'csrf-test'
         && await page.getAttribute('html', 'lang') === 'en');
-    // The pressed language before signing in: the panel's red under white text, as on DaemoxCP Web's sign-in page
-    // (until 20/12/2026 Bootstrap's grey); the other button not red. In both themes on the sign-in page.
-    const pressed = () => page.evaluate(() => {
-        const look = el => { const c = getComputedStyle(el); return c.backgroundColor + '|' + c.color; };
-        return { on: look(document.querySelector('[data-set-lang][aria-pressed="true"]')),
-                 off: look(document.querySelector('[data-set-lang][aria-pressed="false"]')) };
-    });
-    const RED = 'rgb(196, 45, 71)|rgb(255, 255, 255)';
-    let seen = await pressed();
-    check('sign-in page, light theme: the pressed language is red, the other is not (' + seen.on + ')',
-        seen.on === RED && !seen.off.startsWith('rgb(196, 45, 71)'));
-    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
-    seen = await pressed();
-    check('sign-in page, dark theme: the pressed language is red, the other is not (' + seen.on + ')',
-        seen.on === RED && !seen.off.startsWith('rgb(196, 45, 71)'));
     await page.goto(BASE + '/setup');
-    check('the setup page has the switch too', await page.isVisible('[data-set-lang="it"]')
-        && await page.getAttribute('[data-set-lang="en"]', 'aria-pressed') === 'true');
-    seen = await pressed();
-    check('setup page: the pressed language is red, the other is not (' + seen.on + ')',
-        seen.on === RED && !seen.off.startsWith('rgb(196, 45, 71)'));
+    check('the setup page has the menu too', await page.isVisible(GLOBE) && await ticked() === 'en');
     language = 'it';
 
     console.log('\n== On a phone ==');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(BASE + '/admins');
+    check('the globe shows the code alone, the name stays for a screen reader', await page.isVisible('.lang-switch .lang-code')
+        && await page.evaluate(() => document.querySelector('.lang-switch .lang-name').offsetWidth) <= 1);
+    await page.click(GLOBE);
+    check('and its list stays inside the page', await page.evaluate(() => {
+        const box = document.querySelector('.lang-switch .dropdown-menu').getBoundingClientRect();
+        return box.width > 0 && box.left >= 0 && box.right <= window.innerWidth;
+    }));
+    await page.click(GLOBE);
     check('the sidebar is closed, the menu button is visible', !(await page.isVisible('.sidebar-link.active')) && await page.isVisible('.topbar-toggle'));
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
     check('the page does not scroll sideways: ' + wide + 'px', wide <= 390);
@@ -240,9 +241,61 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
     await page.goto(BASE + '/home');
     await page.waitForTimeout(300);
     check('the top bar takes the dark theme colors', await page.evaluate(() =>
-        getComputedStyle(document.querySelector('.topbar')).backgroundColor) === 'rgb(45, 50, 56)');
+        getComputedStyle(document.querySelector('.topbar')).backgroundColor) === 'rgb(11, 21, 39)');
     check('the theme button shows the moon', await page.getAttribute('#themeIcon', 'class') === 'fas fa-moon');
     if (shots) await page.screenshot({ path: path.join(shots, 'frame-dark.png') });
+
+    // The same switch and the same theme before and after signing in: until 1.0.8 the language in use was red on the sign-in
+    // page and grey inside, and the mail panel's sign-in page kept the sun in the dark theme (seen by the owner, 25/12/2026).
+    console.log('\n== The top right, before and after signing in ==');
+    const LOOK = ['color', 'backgroundColor', 'borderTopColor', 'fontSize', 'fontWeight', 'height'];
+    const corner = async () => {
+        await page.click(GLOBE);
+        await page.waitForTimeout(400); // Bootstrap's buttons fade from one colour to the other
+        const seen = await page.evaluate(names => ['.dropdown-toggle', '.dropdown-menu', '.active', '[data-set-lang]:not(.active)'].map(w => {
+            const s = getComputedStyle(document.querySelector('.lang-switch ' + w));
+            return names.map(n => s[n]).join(' ');
+        }), LOOK);
+        await page.click(GLOBE);
+        return seen;
+    };
+    for (const chosen of ['light', 'dark']) {
+        theme = chosen;
+        await page.evaluate(v => localStorage.setItem('theme', v), chosen);
+        await page.goto(BASE + '/index');
+        await page.waitForTimeout(300);
+        const before = await corner();
+        const icon = await page.getAttribute('#themeIconLogin', 'class');
+        check('sign-in, ' + chosen + ': the theme button shows the ' + (chosen === 'dark' ? 'moon' : 'sun'), icon === (chosen === 'dark' ? 'fas fa-moon' : 'fas fa-sun'));
+        await page.goto(BASE + '/home');
+        await page.waitForTimeout(300);
+        const after = await corner();
+        check('  the language menu looks the same as inside: ' + before[0], JSON.stringify(before) === JSON.stringify(after));
+        if (JSON.stringify(before) !== JSON.stringify(after)) console.log('         inside: ' + after.join(' | ') + '\n         before: ' + before.join(' | '));
+    }
+    for (const saved of ['auto', null]) {
+        await page.goto(BASE + '/index');
+        await page.evaluate(v => { if (v) localStorage.setItem('theme', v); else localStorage.removeItem('theme'); }, saved);
+        await page.emulateMedia({ colorScheme: 'light' });
+        await page.goto(BASE + '/index');
+        const seen = () => page.evaluate(() => document.documentElement.getAttribute('data-theme') + ' ' + document.getElementById('themeIconLogin').className);
+        const day = await seen();
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.waitForTimeout(200);
+        const night = await seen();
+        check('no choice (' + saved + '): the sign-in page follows the system', day === 'light fas fa-sun' && night === 'dark fas fa-moon');
+    }
+    await page.emulateMedia({ colorScheme: null });
+
+    console.log('\n== Every component of Bootstrap in the panel\'s colours ==');
+    for (const chosen of ['light', 'dark']) {
+        theme = chosen;
+        for (const where of ['/home', '/index', '/setup']) {
+            await page.goto(BASE + where);
+            const faults = await componentFaults(page);
+            check(where + ', ' + chosen + ': no blue of its own, readable, its marks seen' + (faults.length ? ': ' + faults.join(' | ') : ''), faults.length === 0);
+        }
+    }
 
     check('no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''), errors.length === 0);
     await browser.close();

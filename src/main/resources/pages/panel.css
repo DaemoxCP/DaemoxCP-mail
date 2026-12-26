@@ -1,0 +1,183 @@
+/*
+ * The styles every page of the panel starts from: the dark theme of Bootstrap's parts, the sidebar and the top bar, the
+ * tables on a phone. The same file, byte for byte, in DaemoxCP Web and DaemoxCP Mail (PageShapeTest); what only one of
+ * them has is in its web.css or mail.css, right after this one.
+ */
+/* The names of the colours (--bg-card, --text-primary...) and the look of buttons, tabs, notices: look.css, loaded after. */
+/* ===== BASE STYLES ===== */
+body { display: flex; flex-direction: column; min-height: 100vh; transition: background-color 0.3s, color 0.3s; }
+.content { flex: 1 0 auto; }
+.footer { flex-shrink: 0; }
+/* ===== DARK THEME OVERRIDES ===== */
+[data-theme="dark"] .card { background-color: var(--bg-card); border-color: var(--border-color); }
+[data-theme="dark"] .card-header { background-color: var(--table-stripe); border-color: var(--border-color); color: var(--text-primary); }
+[data-theme="dark"] .card-body { background-color: var(--bg-card); color: var(--text-primary); }
+[data-theme="dark"] .table { --bs-table-bg: var(--table-bg); --bs-table-striped-bg: var(--table-stripe); --bs-table-hover-bg: var(--table-hover); color: var(--text-primary); }
+[data-theme="dark"] .table th, [data-theme="dark"] .table td { border-color: var(--border-color); }
+[data-theme="dark"] .form-control, [data-theme="dark"] .form-select { background-color: var(--bg-input); border-color: var(--field-border); color: var(--text-primary); }
+[data-theme="dark"] .form-control:focus, [data-theme="dark"] .form-select:focus { background-color: var(--bg-input); color: var(--text-primary); }
+[data-theme="dark"] .form-control::placeholder { color: var(--text-muted); }
+[data-theme="dark"] .modal-content { background-color: var(--modal-bg); color: var(--text-primary); }
+[data-theme="dark"] .modal-header, [data-theme="dark"] .modal-footer { border-color: var(--border-color); }
+[data-theme="dark"] .dropdown-menu { background-color: var(--dropdown-bg); border-color: var(--border-color); }
+[data-theme="dark"] .dropdown-item:not(.active) { color: var(--text-primary); }
+[data-theme="dark"] .dropdown-item:not(.active):hover { background-color: var(--table-hover); color: var(--text-primary); }
+[data-theme="dark"] .dropdown-divider { border-color: var(--border-color); }
+[data-theme="dark"] .list-group-item:not(.active) { background-color: var(--bg-card); border-color: var(--border-color); color: var(--text-primary); }
+[data-theme="dark"] .nav-tabs .nav-link { color: var(--text-secondary); text-decoration: none; }
+[data-theme="dark"] .nav-pills .nav-link { color: var(--text-primary); text-decoration: none; }
+[data-theme="dark"] .bg-light { background-color: var(--table-stripe) !important; }
+[data-theme="dark"] h1, [data-theme="dark"] h2, [data-theme="dark"] h3, [data-theme="dark"] h4, [data-theme="dark"] h5, [data-theme="dark"] h6 { color: var(--text-primary); }
+
+/*
+ * A card's title is a heading (r9: what looks like a title is one for a screen reader too, at its level in the page's
+ * outline), with the look the header's text had, not a heading's: size, weight, colour, no margin. Two classes, so the
+ * dark theme's colour for headings above does not win over the header's own (white on a coloured header).
+ */
+.card-header .card-heading { font-size: inherit; font-weight: inherit; line-height: inherit; color: inherit; margin: 0; }
+[data-theme="dark"] .input-group-text { background-color: var(--table-stripe); border-color: var(--field-border); color: var(--text-primary); }
+[data-theme="dark"] pre, [data-theme="dark"] code { color: #f8f9fa; }
+[data-theme="dark"] .table-light th { background-color: var(--table-stripe) !important; color: var(--text-primary) !important; border-color: var(--border-color) !important; }
+[data-theme="dark"] .table-bordered { border-color: var(--border-color); }
+[data-theme="dark"] .table-bordered td, [data-theme="dark"] .table-bordered th { border-color: var(--border-color) !important; }
+[data-theme="dark"] .table > :not(caption) > * > * { color: var(--text-primary); }
+[data-theme="dark"] .table-striped > tbody > tr:nth-of-type(odd) > * { background-color: var(--table-stripe); }
+[data-theme="dark"] .table-hover > tbody > tr:hover > * { background-color: var(--table-hover); }
+[data-theme="dark"] strong { color: var(--text-primary); }
+[data-theme="dark"] .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
+[data-theme="dark"] .form-label { color: var(--text-primary); }
+[data-theme="dark"] .form-check-label { color: var(--text-primary); }
+[data-theme="dark"] label { color: var(--text-primary); }
+[data-theme="dark"] p { color: var(--text-primary); }
+[data-theme="dark"] .bg-white { background-color: var(--bg-input) !important; color: var(--text-primary) !important; }
+[data-theme="dark"] .border { border-color: var(--border-color) !important; }
+[data-theme="dark"] .form-control.bg-light, [data-theme="dark"] .bg-light { background-color: var(--table-stripe) !important; color: var(--text-primary) !important; }
+.cloudflare-icon { color: #f6821f; }
+/*
+ * ===== THE FRAME: sidebar with sections and top bar (Layout) =====
+ * From 992px the sidebar is fixed on the left and the page makes room for it; below that it is
+ * a panel that opens from the button at the top (Bootstrap's offcanvas-lg). The sign-in
+ * and first-run pages have no frame, and no space on the left (body:has).
+ */
+:root { --sidebar-width: 16.5rem; }
+.sidebar { --bs-offcanvas-width: 17.5rem; color: #fff; }
+.sidebar .offcanvas-header { border-bottom: 1px solid rgba(255, 255, 255, .15); }
+.sidebar .offcanvas-body { padding: 0; }
+.sidebar-brand { display: flex; align-items: center; gap: .6rem; padding: 1rem 1.25rem; color: #fff; text-decoration: none; white-space: nowrap; }
+.sidebar-brand:hover, .sidebar-brand:focus-visible { color: #fff; }
+/* The panel's mark (vendor/mark.svg) before the name. */
+.sidebar-mark { flex: none; }
+.sidebar-menu, .sidebar-menu ul { list-style: none; margin: 0; padding: 0; }
+.sidebar-menu { padding-bottom: 1.5rem; }
+.sidebar-section-title { display: block; padding: .85rem 1.25rem .3rem; font-weight: 700; }
+.sidebar-link { display: flex; align-items: center; gap: .7rem; text-decoration: none; }
+.sidebar-link i { width: 1.25rem; text-align: center; flex-shrink: 0; }
+.sidebar-link:hover { color: #fff; }
+.sidebar-link:focus-visible { outline: 2px solid #fff; outline-offset: -2px; color: #fff; }
+.sidebar-link.active { color: #fff; }
+@media (min-width: 992px) {
+    body:has(> #sidebar) { padding-left: var(--sidebar-width); }
+    .sidebar { position: fixed; top: 0; bottom: 0; left: 0; width: var(--sidebar-width); overflow-y: auto; z-index: 1030; }
+    .sidebar .offcanvas-body { display: block; }
+}
+.topbar { position: sticky; top: 0; z-index: 1020; display: flex; align-items: center; gap: .75rem; min-height: 3.5rem; padding: .5rem 1rem; color: var(--text-primary); border-bottom: 1px solid var(--border-color); }
+.topbar-toggle { color: var(--text-primary); font-size: 1.2rem; padding: .25rem .6rem; }
+.topbar-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.topbar-section { color: var(--text-secondary); font-weight: 400; }
+.topbar-sep { color: var(--text-secondary); margin: 0 .35rem; }
+.topbar-actions { margin-left: auto; display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
+.theme-toggle { cursor: pointer; padding: .25rem .6rem; border-radius: 6px; background: transparent; border: 1px solid var(--border-color); color: var(--text-primary); font-size: 1rem; line-height: 1.5; }
+.theme-toggle:hover { background: var(--table-hover); }
+.skip-link { position: absolute; top: .5rem; left: .5rem; z-index: 2000; padding: .5rem 1rem; background: #fff; color: #10203f; border-radius: 6px; }
+@media (max-width: 575.98px) { .topbar-section, .topbar-sep { display: none; } }
+/* A phone of 320 px used with fingers: the bar's buttons are 44 px each (touch-and-motion.css) and fit only with smaller
+   gaps. Before, every page scrolled sideways by 7 px there (touch-motion-browser-test.js). Under 360 px the page's name
+   has no room left but a letter's sliver: the page's own heading says it, just below (on a phone of 390 px it stays,
+   layout-browser-test.js). */
+@media (max-width: 399.98px) {
+    .topbar { gap: .5rem; padding: .5rem .75rem; }
+    .topbar-actions { gap: .25rem; }
+}
+@media (max-width: 359.98px) { .topbar-page { display: none; } }
+/* Nav tabs and pills - remove link underlines */
+.nav-tabs .nav-link, .nav-pills .nav-link { text-decoration: none !important; }
+.nav-tabs .nav-link:hover, .nav-tabs .nav-link:focus, .nav-pills .nav-link:hover, .nav-pills .nav-link:focus { text-decoration: none !important; }
+.table-responsive { overflow: visible; }
+/*
+ * Very long "words": names of sites, databases and users, addresses, paths, delivery errors (class `text-long`).
+ * They wrap even in the middle of a word, when needed, instead of widening the table or the
+ * window and the page with them: on a computer tables do not scroll inside their box.
+ * Only where the class is: a rule on all cells would also break the short
+ * words in narrow columns.
+ */
+.text-long { overflow-wrap: anywhere; }
+/*
+ * Text that says how it went: green, yellow, red readable in both themes.
+ * Bootstrap's text-success, text-warning and text-danger on the dark background fall below
+ * the minimum contrast of 4.5:1 (the green at 2.9:1).
+ */
+.text-ok { color: #146c43; }
+.text-caution { color: #7a4e00; }
+.text-risk { color: #b02a37; }
+[data-theme="dark"] .text-ok { color: #75d9a3; }
+[data-theme="dark"] .text-caution { color: #ffcf5c; }
+[data-theme="dark"] .text-risk { color: #f1aeb5; }
+/*
+ * ===== Phone and tablet: below 992px nothing must widen the page =====
+ * A page wider than the window scrolls entirely sideways. Rules for the cases that
+ * recur, instead of one patch per page (they act only when the content does not fit):
+ * - a table scrolls inside its box (.table-responsive above lets it overflow,
+ * for the dropdown menus in the rows: on a phone they stay only in the card tables), and in a table
+ * without a box long texts wrap inside the cell;
+ * - the rows "title on the left, commands on the right" (page and box headers)
+ * wrap, including the button groups marked text-nowrap;
+ * - long texts without spaces (keys, DNS records, paths, parameter names like
+ * innodb_flush_log_at_trx_commit in the labels) wrap.
+ */
+@media (max-width: 991.98px) {
+    .table-responsive { overflow-x: auto; }
+    .table-responsive:has(> .table-cards) { overflow-x: visible; }
+    /* Tables without a scrolling box: a long address or domain wraps inside the cell. */
+    table.table:not(.table-responsive table) td { overflow-wrap: anywhere; }
+    .d-flex.justify-content-between { flex-wrap: wrap; gap: .5rem; }
+    .d-flex.justify-content-between > .d-flex { flex-wrap: wrap; }
+    .d-flex.justify-content-between > .text-nowrap { white-space: normal !important; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    code { overflow-wrap: anywhere; }
+}
+/*
+ * Labels with long parameter names without spaces (opcache.interned_strings_buffer):
+ * wrapped at every width. Only below 992px was not enough: at exactly 992, in the narrow
+ * column of the PHP page, a label stuck out by 2px and the page scrolled sideways.
+ */
+.form-label { overflow-wrap: anywhere; }
+/*
+ * Tables that on phone and tablet (below 992px, like the dropdown menu) become cards:
+ * class `table-cards` on the <table>. Each cell shows the name of its column, taken
+ * from its data-label. Four or more columns do not fit in 375px: the table scrolled inside its
+ * box and the buttons of the last column stayed out of view.
+ */
+@media (max-width: 991.98px) {
+    .table-cards thead { display: none; }
+    /* A row's header (th scope="row", the name that opens a row of names and values) is a cell of the card too. */
+    .table-cards, .table-cards tbody, .table-cards tr, .table-cards td, .table-cards tbody th { display: block; width: 100%; }
+    .table-cards tr { border: 1px solid var(--border-color); border-radius: 8px; padding: .5rem .75rem; margin-bottom: .75rem; }
+    .table-cards td, .table-cards tbody th { border: 0; padding: .2rem 0; overflow-wrap: anywhere; }
+    .table-cards td[data-label]::before, .table-cards tbody th[data-label]::before { content: attr(data-label); display: block; font-size: .75rem; font-weight: normal; color: var(--text-secondary); }
+    .table-cards td:empty, .table-cards tbody th:empty { display: none; }
+}
+.dropdown-menu { z-index: 1050; }
+/* A long badge ("vulnerable · fix not in your catalog yet") goes on two lines instead of out of a 320-pixel screen
+   (r9): Bootstrap keeps every badge on one line. */
+.badge { white-space: normal; max-width: 100%; }
+.pre-wrap { white-space: pre-wrap; }
+
+/* The installation's check (Server page): the marks in a column of their own, the texts beside them. The addresses of
+   "Who can open this panel" (Settings): a field as long as an address, not as the page. */
+.install-check-mark { flex: none; min-width: 7.5rem; }
+.door-address { max-width: 26rem; }
+/* A check box alone in a table cell (select a row, select them all) sits in this label, which is its target. */
+.check-cell { display: inline-flex; align-items: center; justify-content: center; margin: 0; cursor: pointer; vertical-align: middle; }
+/* The text of a row of "Update the server" next to its icon, even when it is long: without a zero flex basis it wrapped
+   under the icon. */
+.uc-head > .flex-grow-1 { flex: 1 1 0; min-width: 0; }

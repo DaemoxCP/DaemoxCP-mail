@@ -314,7 +314,7 @@ async function shot(page, name) {
         await page.selectOption('#editRole', 'operator');
         await page.click('#editAdminModal .btn-primary');
         await confirmIfAsked(page);
-        await page.waitForFunction(() => document.querySelector('#adminsBody .role-badge.operator') !== null);
+        await page.waitForFunction(() => document.querySelector('#adminsBody .role-badge.role-operator') !== null);
         await viewer.goto(BASE + '/mailboxes');
         check('promoted to operator: the mailboxes are editable at the next page, no new sign-in',
             await viewer.locator('.topbar-readonly').count() === 0);

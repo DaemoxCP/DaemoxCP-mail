@@ -267,7 +267,7 @@ public class SSLMailServer {
         context("/fa", Access.PUBLIC, pages::handleStatic);
         context("/vendor", Access.PUBLIC, pages::handleStatic);
         // The scripts' dictionary and the language switch: the login and installation pages
-        // already have the IT/EN choice. /api/language checks the page token by itself.
+        // already have the language menu. /api/language checks the page token by itself.
         context("/i18n/", Access.PUBLIC, pages::handleI18nScript);
         // The pages' scripts and stylesheets as files (PageAssets): those of the protected pages
         // only to logged-in users, the handler checks it.

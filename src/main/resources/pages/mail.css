@@ -1,0 +1,8 @@
+/* The styles only DaemoxCP Mail has, after the shared panel.css (PageShapeTest). */
+#nav-placeholder, #footer-placeholder { display: contents; }
+/*
+ * Password field (passwordField): on a phone, next to the three buttons, the narrower padding leaves room for the
+ * password. Its text stays 16 px (touch-and-motion.css): with 14 px iOS zooms the page in when the field takes the
+ * focus; a password longer than the field scrolls inside it.
+ */
+@media (max-width: 575.98px) { .password-field { padding-left: .5rem; padding-right: .5rem; } }

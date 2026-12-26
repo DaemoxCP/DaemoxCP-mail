@@ -23,6 +23,7 @@
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
 const HOST = process.env.HOST || '127.0.0.1';
+// THEMES=light or THEMES=dark: one theme by itself, so that the two can run side by side
 const BASE = 'https://' + HOST + ':2096';
 const VM = 'ssh -i ' + process.env.HOME + '/.ssh/freebsd_test_vm -o IdentitiesOnly=yes -o ConnectTimeout=10 root@192.168.1.20';
 let failed = 0;
@@ -170,7 +171,7 @@ async function measureHover(page) {
         for (const i of r.images.slice(0, 3)) console.log('           (not measured: ' + i + ')');
     };
     try {
-        for (const theme of ['light', 'dark']) {
+        for (const theme of (process.env.THEMES || 'light,dark').split(',')) {
             console.log('\n== The ' + theme + ' theme');
             const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1400, height: 1000 },
                 locale: 'en-US', colorScheme: theme });

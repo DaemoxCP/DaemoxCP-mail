@@ -280,7 +280,15 @@ public class WebRoutinesTest {
             check("no procedure gives a password copy or hash, not even to the superadmin (Show password is the root part's)",
                     !refusal(() -> rows(w, "CALL get_mailbox_vault_copy(?, 1)", bossHash)).isEmpty()
                     && !refusal(() -> rows(w, "CALL get_mailbox_password_hash(?, 1)", bossHash)).isEmpty());
-            check("a language other than it or en: refused", refusal(() -> rows(w, "CALL set_admin_language(?, 'xx', 'wr-boss')", bossHash)).startsWith("45000"));
+            List<String> badCodes = List.of("''", "'e'", "'EN'", "'eN'", "'e1'", "'eng'", "'en-US'", "' en'", "'en '", "'en\\n'", "'è'", "'èn'"), taken = new ArrayList<>();
+            for (String code : badCodes)
+                if (!refusal(() -> rows(w, "CALL set_admin_language(?, " + code + ", 'wr-boss')", bossHash)).startsWith("45000")) taken.add(code);
+            check("a language that is not two small letters: refused" + (taken.isEmpty() ? "" : " (taken: " + taken + ")"), taken.isEmpty());
+            check("any two small letters: a new language of the panel needs nothing in the database",
+                    rows(w, "CALL set_admin_language(?, 'pt', 'wr-boss')", bossHash).equals(List.of("1"))
+                    && rows(TestSql(), "SELECT language FROM panel_admin WHERE username = 'wr-boss'").equals(List.of("pt")));
+            check("a language of someone else: nothing changes", rows(w, "CALL set_admin_language(?, 'it', 'wr-vera')", bossHash).equals(List.of("0")));
+            rows(w, "CALL set_admin_language(?, NULL, 'wr-boss')", bossHash);
             check("a theme of someone else: nothing changes",
                     rows(w, "CALL set_admin_theme(?, 'dark', 'wr-vera')", bossHash).equals(List.of("0")));
         }

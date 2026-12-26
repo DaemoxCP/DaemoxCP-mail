@@ -113,7 +113,7 @@ public class ProjectLinksTest {
         boolean notices = true;
         for (JSONObject t : List.of(en, it)) for (String n : NOTICES) notices &= t.optString("footer.notice").contains(n);
         check("the owners' notices word for word, in English, in both languages", notices);
-        check("GitHub's icon in white only, as GitHub's logo terms ask", Files.readString(pages.resolve("footer-links.css"))
+        check("GitHub's icon in white only, as GitHub's logo terms ask", Files.readString(pages.resolve("frame.css"))
                 .contains(".footer-links .fa-github { color: #fff; }"));
         check("  right after the links, on every page that has them, marked as English", footer.contains(
                 "</nav>\n            <p class=\"footer-notice mb-2\" lang=\"en\">{{t:footer.notice}}</p>"));
@@ -141,10 +141,10 @@ public class ProjectLinksTest {
         check("the sign-in page has them in its footer, the same part (until 18/12/2026 its footer was the copyright only)",
                 foot > 0 && end > foot && index.substring(foot, end).contains("{{part:footer-links}}")
                         && index.substring(foot, end).contains("{{t:footer.text}}"));
-        check("  with their style (footer-links.css, the same part as in the pages after the sign-in)",
-                index.contains("{{part:footer-links-css}}")
-                        && Files.readString(pages.resolve("common-styles.css")).contains("{{part:footer-links-css}}")
-                        && Files.readString(pages.resolve("footer-links.css")).contains(".footer-links a {"));
+        check("  with their style (frame.css, among the styles of every page)",
+                index.contains("{{part:last-css}}")
+                        && Files.readString(pages.resolve("head.html")).contains("{{part:last-css}}")
+                        && Files.readString(pages.resolve("frame.css")).contains(".footer-links a {"));
         List<String> ownLinks = new ArrayList<>();
         try (var list = Files.list(pages)) {
             for (Path p : list.sorted().toList()) {

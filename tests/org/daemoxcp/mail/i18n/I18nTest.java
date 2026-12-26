@@ -33,6 +33,14 @@ public class I18nTest {
         return new Layout.Viewer(name, role, org.daemoxcp.mail.security.AuthStore.permissionsOf(role));
     }
 
+    /** The words that Italian writes like English (names and terms): a text that is the same in both holds no other. */
+    static final Set<String> SAME_WORDS = Set.of(("account admin all anti antispam antivirus area auto backup blacklist build catch clamav client "
+            + "cloudflare col commit conf cron daemoxcp database dns dovecot efta email encrypt fail2ban file "
+            + "firewall freebsd ftp home host https imap info internet jail java jit kafka kernel let's loader mail "
+            + "mysql mysqli nato nginx password php pool pop3 postfix preload proc python quota repository "
+            + "roundcube rspamd schengen script server software spam ssl standard superadmin system tls token "
+            + "userland web webmail whitelist").split(" "));
+
     static void check(String what, boolean ok) {
         System.out.println((ok ? "  OK   " : "  FAILED ") + what);
         if (!ok) failed++;
@@ -67,6 +75,17 @@ public class I18nTest {
         onlyEn.removeAll(it.keySet());
         check("Italian and English are complete: the same keys" + (onlyIt.isEmpty() ? "" : "; only in Italian: " + onlyIt)
                 + (onlyEn.isEmpty() ? "" : "; only in English: " + onlyEn), onlyIt.isEmpty() && onlyEn.isEmpty());
+        // An English label nobody translated: "Reload config", "Postfix config" (26/12/2026). A country's name, a command
+        // and a date's pattern are the same in both.
+        List<String> sameText = new ArrayList<>();
+        for (Map.Entry<String, String> e : it.entrySet()) {
+            String k = e.getKey();
+            if (!e.getValue().equals(en.get(k)) || k.startsWith("country.") || k.equals("footer.notice") || k.endsWith(".fix")
+                    || k.endsWith("datePattern")) continue;
+            Matcher word = Pattern.compile("[A-Za-z][A-Za-z0-9']{2,}").matcher(e.getValue().replaceAll("<[^>]*>|\\{[^}]*\\}", " "));
+            while (word.find()) if (!SAME_WORDS.contains(word.group().toLowerCase(java.util.Locale.ROOT))) sameText.add(k + " (" + word.group() + ")");
+        }
+        check("no English label left in the Italian file " + sameText, sameText.isEmpty());
         // Renaming the code's names had also changed the words of the sentences (24/12/2026)
         Pattern renamed = Pattern.compile("(?<![\\w{./'-])(?:signature|n\u00e8)(?![\\w}-])|(?<![\\w{./-])l[a']? ?fingerprint(?![\\w}-])", Pattern.CASE_INSENSITIVE);
         List<String> badWords = it.entrySet().stream().filter(e -> renamed.matcher(e.getValue()).find()).map(Map.Entry::getKey).sorted().toList();
@@ -146,23 +165,21 @@ public class I18nTest {
                 && plural("ar", 2, "two") && plural("ar", 3, "few") && plural("ar", 11, "many") && plural("ar", 100, "other"));
         check("plural forms: Japanese only other; German like English", plural("ja", 1, "other") && plural("de", 1, "one")
                 && plural("de", 0, "other") && plural("en", 1, "one") && plural("en", 0, "other"));
-        String buttons = Layout.languageSwitch("it", List.of("it", "en"));
-        check("two languages: two buttons, the current one pressed, each named in its language",
-                buttons.contains("data-set-lang=\"it\" lang=\"it\" aria-pressed=\"true\" title=\"Italiano\">IT</button>")
-                && buttons.contains("data-set-lang=\"en\" lang=\"en\" aria-pressed=\"false\" title=\"English\">EN</button>")
-                && !buttons.contains("<select"));
-        String menu = Layout.languageSwitch("es", three);
-        check("three languages: a menu with its label, each language in its own language, the current one chosen",
-                menu.contains("<label class=\"visually-hidden\" for=\"languageSelect\">{{t:layout.language}}</label>")
-                && menu.contains("<select id=\"languageSelect\"") && menu.contains("data-set-lang-select")
-                && menu.contains("<option value=\"es\" lang=\"es\" selected>Español</option>")
-                && menu.contains("<option value=\"it\" lang=\"it\">Italiano</option>") && count(menu, " selected") == 1
-                && !menu.contains("data-set-lang=\""));
+        String two = Layout.languageSwitch("it", List.of("it", "en")), menu = Layout.languageSwitch("es", three);
+        check("the globe says which language is in use, its name in that language, its code for a phone",
+                two.contains("<i class=\"fas fa-globe\" aria-hidden=\"true\"></i><span class=\"visually-hidden\">{{t:layout.language}}: </span>"
+                    + "<span class=\"lang-name\" lang=\"it\">Italiano</span><span class=\"lang-code\" aria-hidden=\"true\">IT</span></button>")
+                && menu.contains("<span class=\"lang-name\" lang=\"es\">Español</span><span class=\"lang-code\" aria-hidden=\"true\">ES</span>"));
+        check("the list, with two languages or three: each in its own language, the current one marked",
+                count(two, "data-set-lang=\"") == 2 && count(menu, "data-set-lang=\"") == three.size() && count(two, "aria-current") == 1
+                && menu.contains("class=\"dropdown-item active\" aria-current=\"true\" data-set-lang=\"es\" lang=\"es\"><i class=\"fas fa-check\" aria-hidden=\"true\"></i>Español</button>")
+                && menu.contains("class=\"dropdown-item\" data-set-lang=\"it\" lang=\"it\"><i class=\"fas fa-check\" aria-hidden=\"true\"></i>Italiano</button>")
+                && count(menu, "aria-current") == 1);
         check("the frame uses the panel's languages", Layout.expand("<b>{{LANGUAGE_SWITCH}}</b>", "en", Layout.Viewer.NOBODY)
                 .contains(Layout.languageSwitch("en", I18n.LANGUAGES)));
-        check("the database procedure set_admin_language lists exactly the panel's languages (a new one goes in SqlCatalog too)",
-                org.daemoxcp.mail.database.SqlCatalog.WEB_CREATE_SET_ADMIN_LANGUAGE.contains("p_language NOT IN ("
-                        + String.join(", ", I18n.LANGUAGES.stream().map(l -> "'" + l + "'").toList()) + ")"));
+        check("no list of languages in the database: a new one is its file alone (set_admin_language)",
+                Pattern.compile("'(" + String.join("|", I18n.LANGUAGES) + ")'").matcher(
+                        org.daemoxcp.mail.database.SqlCatalog.WEB_CREATE_SET_ADMIN_LANGUAGE).results().count() == 0);
 
         System.out.println("\n== The pages ==");
         Set<String> used = new TreeSet<>();
@@ -279,7 +296,7 @@ public class I18nTest {
         check("en-US,en;q=0.9,it;q=0.8 -> en", I18n.fromAcceptLanguage("en-US,en;q=0.9,it;q=0.8").equals("en"));
         check("de,it;q=0.5 -> it (the first of ours)", I18n.fromAcceptLanguage("de,it;q=0.5").equals("it"));
         check("en;q=0.4,it;q=0.6 -> it (the weight counts, not the order)", I18n.fromAcceptLanguage("en;q=0.4,it;q=0.6").equals("it"));
-        check("de-DE,de;q=0.9 -> en (none of ours)", I18n.fromAcceptLanguage("de-DE,de;q=0.9").equals("en"));
+        check("qq-QQ,qq;q=0.9 -> en (none of ours)", I18n.fromAcceptLanguage("qq-QQ,qq;q=0.9").equals("en"));
         check("it;q=0 -> en (q=0 means no)", I18n.fromAcceptLanguage("it;q=0").equals("en"));
         check("EN, upper case -> en; empty or missing -> en", I18n.fromAcceptLanguage("EN").equals("en")
                 && I18n.fromAcceptLanguage("").equals("en") && I18n.fromAcceptLanguage(null).equals("en"));
@@ -288,7 +305,7 @@ public class I18nTest {
                 && I18n.fromCookie(List.of("x__Host-lang=en")) == null && I18n.fromCookie(null) == null);
         check("the cookie: one year, Secure, HttpOnly, SameSite, Path=/", I18n.cookieHeader("en")
                 .equals("__Host-lang=en; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Strict"));
-        check("an unknown language becomes Italian", I18n.normalize("fr").equals("it") && I18n.normalize(null).equals("it"));
+        check("an unknown language becomes Italian", I18n.normalize("qq").equals("it") && I18n.normalize(null).equals("it"));
 
         System.out.println("\n== The texts ==");
         check("render: the text goes in as safe HTML (D'Amico -> D&#39;Amico)",
@@ -316,11 +333,10 @@ public class I18nTest {
                 && frame.contains("class=\"sidebar-link active\" aria-current=\"page\" href=\"/queue\""));
         check("in the top bar: Mail > Queue", frame.contains("<span class=\"topbar-section\">{{t:nav.section.mail}}</span>")
                 && frame.contains("<span class=\"topbar-page\">{{t:nav.queue}}</span>"));
-        check("the active language is pressed", frame.contains("data-set-lang=\"it\" lang=\"it\" aria-pressed=\"true\"")
-                && frame.contains("data-set-lang=\"en\" lang=\"en\" aria-pressed=\"false\""));
+        check("the active language is marked", frame.contains(Layout.languageSwitch("it", I18n.LANGUAGES)));
         check("the theme and logout buttons keep the ids the page script binds", frame.contains("id=\"themeToggle\"")
                 && frame.contains("id=\"themeIcon\"") && frame.contains("id=\"logoutButton\""));
-        check("the login page gets only the language buttons", Layout.expand("<b>{{LANGUAGE_SWITCH}}</b>", "en", Layout.Viewer.NOBODY).contains("data-set-lang=\"en\" lang=\"en\" aria-pressed=\"true\"")
+        check("the login page gets only the language switch", Layout.expand("<b>{{LANGUAGE_SWITCH}}</b>", "en", Layout.Viewer.NOBODY).contains(Layout.languageSwitch("en", I18n.LANGUAGES))
                 && !Layout.expand("<b>{{LANGUAGE_SWITCH}}</b>", "en", Layout.Viewer.NOBODY).contains("sidebar"));
         check("a page without placeholder stays as it is", Layout.expand("<p>nothing</p>", "it", SUPERADMIN).equals("<p>nothing</p>"));
 
