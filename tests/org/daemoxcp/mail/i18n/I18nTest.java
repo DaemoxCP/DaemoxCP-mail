@@ -33,6 +33,14 @@ public class I18nTest {
         return new Layout.Viewer(name, role, org.daemoxcp.mail.security.AuthStore.permissionsOf(role));
     }
 
+    /** The words that Italian writes like English (names and terms): a text that is the same in both holds no other. */
+    static final Set<String> SAME_WORDS = Set.of(("account admin all anti antispam antivirus area auto backup blacklist build catch clamav client "
+            + "cloudflare col commit conf cron daemoxcp database dns dovecot efta email encrypt fail2ban file "
+            + "firewall freebsd ftp home host https imap info internet jail java jit kafka kernel let's loader mail "
+            + "mysql mysqli nato nginx password php pool pop3 postfix preload proc python quota repository "
+            + "roundcube rspamd schengen script server software spam ssl standard superadmin system tls token "
+            + "userland web webmail whitelist").split(" "));
+
     static void check(String what, boolean ok) {
         System.out.println((ok ? "  OK   " : "  FAILED ") + what);
         if (!ok) failed++;
@@ -67,6 +75,17 @@ public class I18nTest {
         onlyEn.removeAll(it.keySet());
         check("Italian and English are complete: the same keys" + (onlyIt.isEmpty() ? "" : "; only in Italian: " + onlyIt)
                 + (onlyEn.isEmpty() ? "" : "; only in English: " + onlyEn), onlyIt.isEmpty() && onlyEn.isEmpty());
+        // An English label nobody translated: "Reload config", "Postfix config" (26/12/2026). A country's name, a command
+        // and a date's pattern are the same in both.
+        List<String> sameText = new ArrayList<>();
+        for (Map.Entry<String, String> e : it.entrySet()) {
+            String k = e.getKey();
+            if (!e.getValue().equals(en.get(k)) || k.startsWith("country.") || k.equals("footer.notice") || k.endsWith(".fix")
+                    || k.endsWith("datePattern")) continue;
+            Matcher word = Pattern.compile("[A-Za-z][A-Za-z0-9']{2,}").matcher(e.getValue().replaceAll("<[^>]*>|\\{[^}]*\\}", " "));
+            while (word.find()) if (!SAME_WORDS.contains(word.group().toLowerCase(java.util.Locale.ROOT))) sameText.add(k + " (" + word.group() + ")");
+        }
+        check("no English label left in the Italian file " + sameText, sameText.isEmpty());
         // Renaming the code's names had also changed the words of the sentences (24/12/2026)
         Pattern renamed = Pattern.compile("(?<![\\w{./'-])(?:signature|n\u00e8)(?![\\w}-])|(?<![\\w{./-])l[a']? ?fingerprint(?![\\w}-])", Pattern.CASE_INSENSITIVE);
         List<String> badWords = it.entrySet().stream().filter(e -> renamed.matcher(e.getValue()).find()).map(Map.Entry::getKey).sorted().toList();
