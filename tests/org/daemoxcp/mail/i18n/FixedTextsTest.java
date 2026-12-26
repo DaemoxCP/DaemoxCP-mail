@@ -99,7 +99,7 @@ public class FixedTextsTest {
     static final Set<String> TECHNICAL_SCRIPT_TEXT = Set.of(
             "OVH:  Manager   Server   IP", "use_secure_urls in Roundcube:", "service daemoxcp_mail rcvar:\\n",
             "fail2ban-client status", "$ fail2ban-client get", "freebsd-update -r", "-RELEASE upgrade",
-            "Cloudflare IPv4", "Cloudflare IPv6", "(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)", "(min-width: 992px)", "Courier New",
+            "Cloudflare IPv4", "Cloudflare IPv6", "(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)", "(min-width: 992px)",
             "SASL.*authentication failed", "dovecot.*auth failed", "\\\\[daemoxcp-mail-auth\\\\] (Found|Ban)",
             "fail2ban.*(Ban |Found )",
             "SSL_accept error|TLS library problem|lost connection after (STARTTLS|EHLO)|http request",
@@ -107,7 +107,7 @@ public class FixedTextsTest {
             "ip.geoip.country ne \"", "ip.geoip.country eq \"", "https://www.openstreetmap.org/?mlat= &mlon= #map=8/ /",
             // the Cloudflare rule "Who can open this panel" makes, its look from outside, and classes
             "not ip.src in {", "(http.host in {\"", "curl -sk -m 8 -o /dev/null https://", "install-check-body flex-grow-1 text-break",
-            "4px solid #ffc107", "java -jar daemoxcp-mail.jar --access-code",
+            "4px solid var(--kind-success)", "4px solid var(--kind-warning)", "java -jar daemoxcp-mail.jar --access-code",
             // the update program's commands, shown by the Updates page under how an update ended
             "daemoxcp-mail-update rollback", "daemoxcp-mail-update rollback --full", "daemoxcp-mail-update status");
 
