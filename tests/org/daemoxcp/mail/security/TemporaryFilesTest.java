@@ -159,7 +159,7 @@ public class TemporaryFilesTest {
                     line++;
                     if (make.matcher(l).find()) outside.add(name + ":" + line);
                     String t = l.strip();
-                    if (shell.matcher(l).find() && !t.startsWith("//") && !t.startsWith("*") && !t.startsWith("#") && !shells.contains(name)) shells.add(name);
+                    if (shell.matcher(l).find() && !t.startsWith("//") && !t.startsWith("/*") && !t.startsWith("*") && !t.startsWith("#") && !shells.contains(name)) shells.add(name);
                     for (Matcher m = Pattern.compile("TemporaryFiles\\.(file|folder)\\(").matcher(l); m.find(); ) uses++;
                 }
             }
