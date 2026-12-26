@@ -104,6 +104,9 @@ async function diagnostics(page) {
     check('  the IMAP login and the LMTP delivery among them', /ok\s+IMAP login on 993/.test(lastTests) && /ok\s+LMTP delivery to/.test(lastTests));
     check('  the password process still not root, the database user still Dovecot\'s',
         /auth-worker\) runs as dovecot/.test(step7) && /now daemoxcp_mail_dovecot/.test(log));
+    // The rule that files spam into Junk runs on every message: compiled by 2.4 at once, not at the panel's next start.
+    const compiled = execSync(VM + " 'od -An -tx1 -j4 -N1 /usr/local/etc/dovecot/sieve/spam-to-junk.svbin' </dev/null").toString().trim();
+    check('  the server\'s own Sieve rule compiled by 2.4 (' + compiled + ')', compiled === '03');
     check('  no way back taken', !/Putting Dovecot 2\.3 back/.test(log));
     if (OUT) await page.locator('#uc-dovecot').screenshot({ path: OUT + '/dovecot24-done-vm.png' });
 
@@ -111,8 +114,9 @@ async function diagnostics(page) {
     const after = await diagnostics(page);
     console.log('    ' + after.level + ': ' + after.text.slice(0, 300));
     check('Dovecot fine: nothing about 2.4 left to look at', after.level === 'ok' || !/Dovecot/.test(after.text));
-    await page.evaluate(() => { const b = document.querySelector('#diagAllOk li[data-diag="compat"] button, #diagAllList li[data-diag="compat"] button'); if (b) b.click(); });
-    await page.waitForTimeout(3000);
+    // What is fine has no button in the list: the card's own "Verify", as a person would.
+    await page.click('#diag-compat .card-header button');
+    await page.waitForFunction(() => /Dovecot 2\.4 is installed/.test(document.getElementById('diag-compat').textContent), null, { timeout: 60000 }).catch(() => {});
     const card = await page.textContent('#diag-compat').catch(() => '');
     check('the compatibility card: 2.4 installed, the configuration in its format', /Dovecot 2\.4 is installed, and the configuration is in 2\.4 format/.test(card));
     if (OUT) await page.locator('#diag-compat').screenshot({ path: OUT + '/dovecot24-diagnostics-vm.png' }).catch(() => {});

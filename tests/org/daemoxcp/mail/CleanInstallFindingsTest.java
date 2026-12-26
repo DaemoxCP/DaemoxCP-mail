@@ -94,7 +94,7 @@ public class CleanInstallFindingsTest {
         String install = installation.substring(0, Math.max(0, installed));
         int mysql = install.lastIndexOf("org.daemoxcp.mail.system.MysqlListen.ensureAtBoot();");
         int pf = install.lastIndexOf("org.daemoxcp.mail.security.PfPolicy.ensureAtBoot();");
-        int cert = install.lastIndexOf("[AUTO] Self-signed certificate loaded");
+        int cert = install.lastIndexOf("[AUTO] The panel has made itself a certificate");
         check("MySQL on 127.0.0.1 and pf closed before «installed successfully»", mysql > 0 && pf > 0);
         check("  after the panel's port is in the configuration, MySQL first and pf last", cert > 0 && cert < mysql && mysql < pf);
 

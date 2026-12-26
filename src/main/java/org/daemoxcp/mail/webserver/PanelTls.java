@@ -4,12 +4,11 @@ import java.io.*;
 import java.nio.file.*;
 import java.security.*;
 import java.util.*;
-import java.util.logging.Level;
 import javax.net.ssl.*;
 
 /**
- * The panel's own TLS: the context made from the certificate and key the panel was given (PEM), or from its
- * keystore, and the self-signed certificate made when there is none yet.
+ * The panel's own TLS: the context made from the certificate and key in its configuration (PEM). When it was given none
+ * the start has made one before (PanelCertificate).
  *
  * <p>Split out of {@link SSLMailServer} (CLASS-SPLIT.md, stage 4l). Made with it, which it holds in server; it holds
  * this in tls.
@@ -23,33 +22,6 @@ final class PanelTls {
     }
 
     // ============== SSL SETUP ==============
-
-    SSLContext createSSLContext() throws Exception {
-        String jarDir = server.getJarDirectory();
-        Path keystorePath = Paths.get(jarDir, org.daemoxcp.mail.system.Product.SLUG + ".jks");
-        String keystorePassword = org.daemoxcp.mail.system.Product.SLUG;
-
-        if (!Files.exists(keystorePath)) {
-            SSLMailServer.LOGGER.info("Generating self-signed SSL certificate...");
-            generateSelfSignedCertificate(keystorePath.toString(), keystorePassword);
-        }
-
-        KeyStore keyStore = KeyStore.getInstance("JKS");
-        try (FileInputStream fis = new FileInputStream(keystorePath.toFile())) {
-            keyStore.load(fis, keystorePassword.toCharArray());
-        }
-
-        KeyManagerFactory kmf = KeyManagerFactory.getInstance("SunX509");
-        kmf.init(keyStore, keystorePassword.toCharArray());
-
-        TrustManagerFactory tmf = TrustManagerFactory.getInstance("SunX509");
-        tmf.init(keyStore);
-
-        SSLContext sslContext = SSLContext.getInstance("TLS");
-        sslContext.init(kmf.getKeyManagers(), tmf.getTrustManagers(), new SecureRandom());
-
-        return sslContext;
-    }
 
     /**
      * Create SSL context from PEM certificate and key content
@@ -135,29 +107,5 @@ final class PanelTls {
     private java.security.PrivateKey loadPrivateKeyFromString(String keyContent) throws Exception {
         // The same read as the check of menu option 2 (PemTls, finding 243).
         return org.daemoxcp.mail.security.PemTls.privateKey(keyContent);
-    }
-
-    private void generateSelfSignedCertificate(String keystorePath, String password) {
-        try {
-            // Built here, not with Shell.run: keytool runs once, at the first start from the terminal, with the
-            // terminal's input and output (inheritIO)
-            ProcessBuilder pb = new ProcessBuilder(
-                "keytool", "-genkeypair",
-                "-alias", org.daemoxcp.mail.system.Product.SLUG,
-                "-keyalg", "RSA",
-                "-keysize", "2048",
-                "-validity", "3650",
-                "-keystore", keystorePath,
-                "-storepass", password,
-                "-keypass", password,
-                "-dname", "CN=DaemoxCP Mail, OU=Mail, O=FreeBSD, L=Unknown, ST=Unknown, C=US"
-            );
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            pb.inheritIO();
-            Process p = pb.start();
-            p.waitFor();
-        } catch (Exception e) {
-            SSLMailServer.LOGGER.log(Level.SEVERE, "Failed to generate certificate", e);
-        }
     }
 }

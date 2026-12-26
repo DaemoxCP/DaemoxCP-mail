@@ -5,7 +5,9 @@
 // top (finding 207); the panel's confirmation; the progress in one line, the details closed; at the end the outcome
 // with what is installed and the restart left, and the FreeBSD row says it too, with the restart's button. Diagnostics,
 // Operation logs: Update everything, completed, with its log on disk. Then the restart from the panel's window, in one
-// minute. Other updates waiting on the VM go in the same job, after the patches.
+// minute. Other updates waiting on the VM go in the same job, after the patches. When the panel's Java is one of them the
+// panel stops at the end to change it, and starts again: the test waits for it and signs in again, as the page says.
+// Phase "restart": from there on, on a VM that has the patches already and only the restart left.
 // Phase "after" (once the VM is back): sign in again, the FreeBSD row says the patches are in and nothing is left, and
 // the operation logs written before the restart are still there.
 //
@@ -15,7 +17,7 @@
 //
 // Usage:
 //   ssh -i ~/.ssh/freebsd_test_vm -N -L 127.0.0.1:2096:127.0.0.1:2096 root@192.168.1.20 &
-//   NODE_PATH=<playwright node_modules> node tests/os-patch-browser-test.js install|after <screenshot-folder>
+//   NODE_PATH=<playwright node_modules> node tests/os-patch-browser-test.js install|restart|after <screenshot-folder>
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
 // The panel's name (HOST=panel.rehearsal.test on the test VM): once the panel has a name it refuses any other Host
@@ -86,11 +88,33 @@ async function logs(page) {
         await page.click('#panelAskGo');
         await page.waitForFunction(() => !document.getElementById('all-log-box').hidden, null, { timeout: 60000 });
         check('the progress in one line, the details closed', await page.$eval('#all-log-box', d => !d.hidden && !d.open));
-        await page.waitForFunction(() => /steps? done|Stopped at/.test(document.getElementById('all-run').innerText), null, { timeout: 3600000 });
-        const outcome = await text(page, '#all-run');
+        // The outcome stays a moment only when the panel stops right after, to change its Java: it is kept as soon as it shows.
+        let outcome = '';
+        for (let i = 0; i < 7200 && !/steps? done|Stopped at/.test(outcome); i++) {
+            const now = await text(page, '#all-run');
+            if (now) outcome = now;
+            else if (page.url().includes('/index')) break;
+            await page.waitForTimeout(500);
+        }
         console.log('  outcome: ' + outcome);
         check('the outcome: every step done, what is installed and the restart left', /steps? done/.test(outcome)
             && /Installed: FreeBSD 15\.1-RELEASE-p[0-9]+/.test(outcome) && /restart/.test(outcome));
+        if (/finish updating its Java/.test(outcome)) {
+            console.log('  the panel stops to change its Java');
+            const answers = () => execSync(VM + ' \'curl -sk -m 5 -o /dev/null -w "%{http_code}" -H "Host: ' + HOST + '" https://127.0.0.1:2096/index || true\'').toString().trim();
+            for (let i = 0; i < 60 && answers() === '200'; i++) await page.waitForTimeout(2000);
+            let back = '';
+            for (let i = 0; i < 150 && back !== '200'; i++) { await page.waitForTimeout(2000); back = answers(); }
+            check('  and it is back by itself, with its Java changed', back === '200');
+            await page.waitForTimeout(5000);
+            await context.clearCookies();
+            await signIn(page);
+        }
+    }
+    if (PHASE !== 'after') {
+        // The restart asks for the fresh confirmation too, and this may be a session just opened.
+        execSync(VM + " 'sh /root/signed/signed-jobs-setup.sh confirm-stop; sh /root/signed/signed-jobs-setup.sh confirm'");
+        await osRow(page);
         await page.waitForFunction(() => /One step left/.test(document.querySelector('#uc-os .uc-head').innerText), null, { timeout: 120000 });
         check('the FreeBSD row says the restart is left, and its button is there once',
             await page.$$eval('#uc-os button[data-on-click="panelRebootOpen()"]', b => b.filter(x => x.offsetParent).length) === 1);
@@ -102,7 +126,6 @@ async function logs(page) {
         await page.waitForFunction(() => /=== end:/.test(document.getElementById('jr-text').textContent), null, { timeout: 30000 });
         const journal = await page.locator('#jr-text').textContent();
         check('  its log on disk, with UTC times and the end', /=== job .* started 20.*Z ===/.test(journal) && /Z === end: completed/.test(journal));
-        console.log('  ' + execSync(VM + " 'sh /root/signed/signed-jobs-setup.sh confirm-stop'").toString().trim());
         // The restart, from the panel's window, in one minute.
         await page.goto(BASE + '/updates');
         await page.waitForSelector('#uc-os .uc-head button[data-on-click="panelRebootOpen()"]', { timeout: 300000 });
@@ -112,6 +135,7 @@ async function logs(page) {
         await page.click('#panelRebootGo');
         await page.waitForFunction(() => /restarts at/.test(document.getElementById('panelRebootBody').innerText), null, { timeout: 30000 });
         check('the restart is scheduled from the panel', true);
+        console.log('  ' + execSync(VM + " 'sh /root/signed/signed-jobs-setup.sh confirm-stop'").toString().trim());
     } else {
         const row = await osRow(page);
         console.log('  FreeBSD row: ' + row);

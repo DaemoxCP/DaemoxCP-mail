@@ -22,6 +22,42 @@ public final class WebmailCertificate {
     /** The CA chain by itself, for reference: it is in the full chain too. */
     public static Path chain() { return dir.resolve("chain.pem"); }
 
+    /** What the webmail starts with: the panel's certificate, one made here, or neither. */
+    public enum First { PANELS, MADE, NONE }
+
+    /** No certificate was given: no paths, or those of one made here before (self-signed, in this folder). */
+    public static boolean none(String certificate, String key) {
+        if (certificate == null || certificate.isBlank() || key == null || key.isBlank()) return true;
+        try {
+            return certificate.strip().equals(fullchain().toString()) && PemTls.issuer(Files.readString(fullchain())) == PemTls.Issuer.ITSELF;
+        } catch (IOException e) {
+            return true;
+        }
+    }
+
+    /**
+     * The certificate of a webmail that was given none, put in its folder: the panel's if it covers the webmail's name
+     * too and its key is its own, otherwise a self-signed one for that name ({@link PanelCertificate}). Until 26/12/2026
+     * it was the panel's whatever names it had, or the mail server's.
+     */
+    public static First first(String name, String panels, String panelsKey, String panelsChain) throws IOException {
+        if (covers(name, panels, panelsKey)) {
+            save(panels.strip() + "\n", panelsKey.strip() + "\n", panelsChain == null || panelsChain.isBlank() ? "" : panelsChain.strip() + "\n");
+            return First.PANELS;
+        }
+        PanelCertificate.Pair own = PanelCertificate.generate(name);
+        if (own == null) return First.NONE;
+        save(own.certificate(), own.key(), "");
+        return First.MADE;
+    }
+
+    /** The panel's certificate is good for the webmail too: it covers its name, is valid now, and the key is its own. Pure. */
+    public static boolean covers(String name, String certificate, String key) {
+        return certificate != null && !certificate.isBlank() && key != null && !key.isBlank()
+                && PemTls.issuer(certificate) != PemTls.Issuer.ITSELF
+                && PemTls.check("webmail", name, certificate, key, java.time.Instant.now()).errors().isEmpty();
+    }
+
     /**
      * Each file put whole, with its owner and mode from the first byte (install -S). The key was written with the panel's
      * umask and closed to 600 afterwards: readable by everyone in between, and half written while nginx could read it.

@@ -95,7 +95,7 @@ public final class OutsideCheck {
         private Map<String, String> params() {
             return Map.of("name", name.isEmpty() ? "-" : name, "port", String.valueOf(port), "status", String.valueOf(status),
                     "addresses", addresses.isEmpty() ? I18n.tr("server.outside.thisServer") : addresses,
-                    "ports", OutsideCheck.ports(),
+                    "ports", OutsideCheck.panelPorts(),
                     "service", Product.ID);
         }
 
@@ -108,10 +108,11 @@ public final class OutsideCheck {
     /** The ports Cloudflare's proxy carries HTTPS on (developers.cloudflare.com, "Network ports"). */
     static final java.util.SortedSet<Integer> HTTPS_PORTS = new java.util.TreeSet<>(java.util.List.of(443, 2053, 2083, 2087, 2096, 8443));
 
-    /** The same, to be shown. */
-    public static String ports() {
-        return HTTPS_PORTS.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(", "));
-    }
+    /** The ones the webmail can have, to be shown. */
+    public static String ports() { return OwnPorts.free("webmail", -1); }
+
+    /** The ones the panel can have: not 443, where only root may listen and mail programs look for their settings. */
+    static String panelPorts() { return OwnPorts.free("panel", -1); }
 
     /** Cloudflare gives up on a server that does not answer after 15 seconds or so: longer than that. */
     static final Duration LIMIT = Duration.ofSeconds(35);

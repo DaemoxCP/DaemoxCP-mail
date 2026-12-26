@@ -21,7 +21,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 [English](README.md) · **Italiano**
 
-Scritta: 17 novembre 2026 · Ultima modifica: 25 dicembre 2026
+Scritta: 17 novembre 2026 · Ultima modifica: 26 dicembre 2026
 
 <img src="docs/screenshots/it/home.png" alt="La pagina Home di DaemoxCP Mail: i record DNS che servono al server di posta, col valore attuale e quello atteso" width="900">
 
@@ -514,7 +514,9 @@ minuti. L'apertura della porta 25 in uscita (passo 1) dipende dal fornitore e pu
   Webmail e pannello hanno due nomi perché ognuno ha il suo certificato, la sua configurazione nel menu (opzioni
   3 e 2) e la sua porta. Il nome della posta deve essere diverso da tutti e due: la posta (25, 465, 587, 993) non passa dal proxy di Cloudflare,
   i due nomi web sì. Cloudflare fa da proxy HTTPS sulle porte 443, 2053, 2083, 2087, **2096** e **8443**: per
-  questo pannello e webmail usano quelle due.
+  questo pannello e webmail usano quelle due. Il menu ti lascia scriverne altre (*Tutto in una pagina*): dietro Cloudflare
+  il pannello può avere 2053, 2083, 2087 o 8443 se non c'è già la webmail, e la webmail quelle o la 443. La stessa porta va
+  poi nel firewall del tuo fornitore.
 
 I tre nomi stanno in due domini, tutti e due su Cloudflare:
 
@@ -788,7 +790,7 @@ mount | grep -q ' on /proc ' || mount /proc; java -version
 ### Passo 6 — Il menu nel terminale
 
 Apri il menu dalla cartella del pannello (dal tuo computer: `ssh -t root@203.0.113.10`). Basta una finestra normale di
-80 × 24 caratteri; solo i moduli interi delle opzioni 2 e 3, *Tutto in una pagina*, ne vogliono 110 × 36.
+80 × 24 caratteri.
 
 ```bash
 cd /home/panel && java -jar daemoxcp-mail.jar --lang it
@@ -804,9 +806,9 @@ sta per cambiare è selezionato *Annulla*: Tab fino a *OK*, poi Invio.
 
 Segui le opzioni in quest'ordine:
 
-1. **1) Fuso orario, orologio (NTP) e risolutore DNS.** Scrivi il fuso orario del server come nome IANA (per esempio
-   `Europe/Rome` o `UTC`): i nomi che non esistono vengono rifiutati. Il campo ha già il fuso attuale del server.
-   Accende anche NTP e imposta i DNS di Cloudflare (1.1.1.1 e 1.0.0.1); poi l'opzione 4 dà al server il suo
+1. **1) Fuso orario, orologio (NTP) e risolutore DNS.** Scegli il fuso orario del server dalla lista di tutti: la
+   zona, poi la città. Quello attuale del server è già selezionato: due Invio lo tengono. Con l'ultima voce si può anche
+   scriverne il nome. Accende anche NTP e imposta i DNS di Cloudflare (1.1.1.1 e 1.0.0.1); poi l'opzione 4 dà al server il suo
    risolutore locale.
 2. **2) Modifica la configurazione del pannello** — *Una domanda alla volta*: il nome del pannello
    (`mail1.example.net`), il suo certificato, la chiave. Ogni risposta è controllata prima della domanda dopo. Il nome viene cercato nel DNS: se non c'è, o non è su *Proxy*,

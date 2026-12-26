@@ -344,7 +344,7 @@ public final class DataFolderRename {
         @Override public String reload(Kind kind) {
             Shell.Result r = switch (kind) {
                 case PHP -> running("php_fpm") ? Shell.run(LONG, "service", "php_fpm", "onereload") : null;
-                case NGINX -> running("nginx") ? Shell.run(LONG, "service", "nginx", "onereload") : null;
+                case NGINX -> running("nginx") ? NginxReload.run(LONG, "onereload") : null;
                 case FAIL2BAN -> Shell.resolve("fail2ban-client") != null && Fail2banClient.run(SHORT, "ping").success()
                         ? Fail2banClient.run(LONG, "reload") : null;
                 case DOVECOT -> running("dovecot") ? Shell.run(LONG, "doveadm", "reload") : null;

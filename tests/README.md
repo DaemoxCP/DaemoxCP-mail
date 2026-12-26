@@ -93,7 +93,7 @@ is always zero. A test that does not start at all, read that way, looks passed.
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.FreshInstallDovecotTest
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.DovecotHomeTest
-    java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.DovecotHomeE2ETest   (VM, Dovecot 2.3, home of before)
+    java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.DovecotHomeE2ETest   (VM, Dovecot 2.3 or 2.4, home of before)
 
     java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.AddressTransformLinksTest   (VM, as root, real /var/vmail)
 
@@ -185,6 +185,13 @@ inventory photo and pkg (`UpdateManager.PlanWatch.afterTaken`, null in the servi
 The job must end in error naming it, with every line of the plan still where it said; with `-Doutside.when=before`
 the package goes in before the job instead, and those three checks must fail (finding 190).
 
+`StateBefore` puts one part of a throwaway server back as the panel's older versions left it, for the five tests that start
+there and that every new installation refuses with STOPPED: `rspamd` for RspamdBackendsE2ETest, `php` for
+PhpRoundcubeE2ETest, `lmtp` for LmtpSocketE2ETest, `home` for DovecotHomeE2ETest, `dovecot23` (Dovecot 2.3 from the catalog
+in place of 2.4) for Dovecot24MoveE2ETest. Only on a clone made to be deleted.
+
+    cd /home/panel && java -De2e.vm=yes -cp "<compiled tests>:<jar>" org.daemoxcp.mail.system.StateBefore rspamd
+
 `signed-jobs-browser-test.js` uses two of the same procedures, Python's move and the move to MySQL 8.4 (from their rows of "Update the server", finding 197; Roundcube is a step of "Update everything" since finding 207) in a real browser (Playwright with the Chrome installed on
 the Mac), against the panel of the test VM through an SSH tunnel: "Check prerequisites", the plan and its
 fingerprint in the card, start from the panel's window (the word goes in the request), the log to the end. It checks that the start request
@@ -192,11 +199,13 @@ carries the fingerprint the card showed and that the job ran that one. It signs 
 its session the fresh confirmation with the `confirm` mode of `signed-jobs-setup.sh` (VM only). It also reports
 every JavaScript error of the pages it opens.
 
-`os-patch-browser-test.js` does the FreeBSD patches on the test VM as a person would (finding 196), in two phases:
+`os-patch-browser-test.js` does the FreeBSD patches on the test VM as a person would (finding 196), in phases:
 `install` (check for updates if none is known; the FreeBSD row with the patches ready and no button of its own, the
 patches as the first step of "Update everything" at the top, finding 207; the confirmation, the progress in one line
 with the details closed, the outcome with what is installed and the restart left, the FreeBSD row with the restart's
-button; the operation logs in Diagnostics with the job's log on disk; the restart from the panel's window) and
+button; the operation logs in Diagnostics with the job's log on disk; the restart from the panel's window; when the
+panel's Java is among the updates, the panel that stops to change it, and the sign-in again), `restart` (from there on,
+on a VM that has only the restart left) and
 `after` (once the VM is back: nothing left in the FreeBSD row, the logs written before the restart still there). It
 changes the VM: patches, a boot environment, a restart.
 
@@ -1169,7 +1178,10 @@ binary replaced only where it differs and kept where it is the same, so the seco
 does not compile counted by its status, never by its path; rules that cannot be listed: nothing compiled. On a folder
 made by the test: only domain/name/.dovecot.sieve starting with the panel's require lines, never through a link to a
 folder or a file, never a file too big. On the VM the move to Dovecot 2.4 from the page and upgrade-panel.sh do it with
-real deliveries: no Sieve error in the maillog after the move, and the binaries compiled again once.
+real deliveries: no Sieve error in the maillog after the move, and the binaries compiled again once. Since 26/12/2026
+the three rules of the whole server too (spam into Junk runs on every message: until then they waited for the panel's next
+start, and `DovecotHomeE2ETest`, `Dovecot24MoveE2ETest` and the move from the page look at them), and after every update
+that changes Pigeonhole: the test reads the sources, so that no update that looks at Postfix's maps after pkg forgets it.
 
 **DovecotMasterUserTest** — Dovecot's master user, the one «Open webmail» logs in with, gets a real hash (finding 227).
 FullMailServerScript asked `doveadm pw` for the hash before dovecot.conf existed: doveadm exited with 75 and
@@ -3097,6 +3109,7 @@ the panel's resources) claims a permission or a licence from a trademark owner.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.GuidedSetupTest       # openssl, a database/ folder of its own
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.MenuTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.ZoneListTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InstallCheckTest   # as root on FreeBSD the real reading too
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.OutsideCheckTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.ZoneDnsTest
@@ -3104,14 +3117,26 @@ the panel's resources) claims a permission or a licence from a trademark owner.
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.WelcomeTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.ConsoleFormsTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.PemTlsTest        # openssl
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.OwnCertificateTest         # as root, openssl, a database/ folder of its own
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PortsTest           # as root with nginx, nginx's own answer too
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.NginxReloadTest     # with nginx, on one of its own too
     NODE_PATH=$(npm root -g) node tests/panel-door-browser-test.js <folder of the pages> [<folder for screenshots>]
     zsh tests/menu-mistakes.zsh mail <ssh key> <host> <panel folder> <jar's name> <server's address>
 
 **GuidedSetupTest** — menu options 2 and 3 one question at a time, and option 4's question about the mail's name, on a terminal of 80 x 24 that is not there, key by
 key, in both languages: every window whole on the screen, every mistake of a first installation refused with its own
 words, then what is saved read back from the database. **MenuTest** — the menu in that same terminal: the next step at the
-top, every entry, the way out. **InstallCheckTest** — "Check the installation" and `--check`: a good installation says
+top, every entry, the way out. **ZoneListTest** — the time zone from the list of them all: none lost, the server's own
+kept by two Enters, a letter that goes to a city, Esc back to the areas, a name written wrong and asked again.
+**InstallCheckTest** — "Check the installation" and `--check`: a good installation says
 everything is in order, and each mistake is found by itself with what to do; what stops an installation before it starts.
+**OwnCertificateTest** — the panel and the webmail without a certificate: the one made here has their own name, a start
+without one makes it and goes on, and the webmail takes the panel's only when it covers its name too. **PortsTest** — the
+panel and the webmail on other ports: one that a program of the server has is refused with its name, nginx asks the panel
+on its real port, the webmail and the public addresses together on 443, and no port written in anywhere else.
+**NginxReloadTest** — nginx's reload is over when the new configuration answers: on a real nginx of the test's own, asked
+right after it twenty times; a port another program has is a reload that failed, with nginx's reason; and no other code of
+the panel reloads nginx by itself.
 **OutsideCheckTest** — what a stranger gets from the panel's name, each answer told apart. **ZoneDnsTest** — the name asked
 of its own zone's name servers, with a DNS made by the test: who has just added a record and presses "Try again" hears the
 new answer, not the one the server's resolver remembers. **PanelDoorTest** — when "Who can open this panel"

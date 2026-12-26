@@ -17,6 +17,37 @@ final class RootPartStart {
     private RootPartStart() {}
 
     /**
+     * The panel has a certificate and its key. When it was given none (or half of the pair, which is of no use) it makes
+     * itself one, as the menu says when option 2 is saved without: self-signed, for its own name (PanelCertificate).
+     * Until 26/12/2026 the start stopped here. False, and why, when there is none to start with.
+     */
+    static boolean certificateReady() {
+        String host, port, prefix;
+        try (ResultSet r = Main.dbManager.get_data_config()) {
+            // No configuration at all: the start below says it.
+            if (!r.next()) return true;
+            String certificate = r.getString("panel_ssl_cert"), key = Main.dbManager.panelTlsKey();
+            if (certificate != null && !certificate.isBlank() && key != null && !key.isBlank()) return true;
+            host = r.getString("panel_host");
+            port = r.getString("panel_port");
+            prefix = r.getString("panel_sessions_prefix");
+        } catch (java.sql.SQLException e) {
+            System.out.println(Main.ANSI_RED + "ERROR: the panel's configuration cannot be read: " + e.getMessage() + Main.ANSI_RESET);
+            return false;
+        }
+        org.daemoxcp.mail.security.PanelCertificate.Pair own = org.daemoxcp.mail.security.PanelCertificate.generate(host);
+        if (own == null || !Main.dbManager.update_panel_config(host, port, own.certificate(), own.key(), "", prefix)) {
+            System.out.println(Main.ANSI_RED + "ERROR: the panel has no certificate, and "
+                    + (own == null ? "openssl could not make one." : "the one it has made could not be saved.") + Main.ANSI_RESET);
+            System.out.println(Main.ANSI_YELLOW + "Give it one with menu option 2, then start it again." + Main.ANSI_RESET);
+            return false;
+        }
+        System.out.println(Main.ANSI_GREEN + "The panel had no certificate and has made itself one: the browser warns about it, because nobody"
+                + " signed it. Give it a real one with menu option 2." + Main.ANSI_RESET);
+        return true;
+    }
+
+    /**
      * Starts the panel's server and keeps listening.
      *
      * @return true if the server started, false on every configuration error and if the
@@ -38,27 +69,16 @@ final class RootPartStart {
             return false;
         }
         org.daemoxcp.mail.system.StartedMark.clear();
+        if (!certificateReady()) {
+            Main.waitForEnter();
+            return false;
+        }
         try (ResultSet result = Main.dbManager.get_data_config()) {
             if (result.next()) {
                 String certContent = result.getString("panel_ssl_cert");
                 String keyContent = Main.dbManager.panelTlsKey();
                 int port = Integer.parseInt(result.getString("panel_port"));
                 String host = result.getString("panel_host");
-
-                // Validate SSL
-                if (certContent == null || certContent.trim().isEmpty()) {
-                    System.out.println(Main.ANSI_RED + "ERROR: SSL Certificate is empty!" + Main.ANSI_RESET);
-                    System.out.println(Main.ANSI_YELLOW + "Configure SSL in 'Edit Panel Configuration'" + Main.ANSI_RESET);
-                    Main.waitForEnter();
-                    return false;
-                }
-
-                if (keyContent == null || keyContent.trim().isEmpty()) {
-                    System.out.println(Main.ANSI_RED + "ERROR: SSL Private Key is empty!" + Main.ANSI_RESET);
-                    System.out.println(Main.ANSI_YELLOW + "Configure SSL in 'Edit Panel Configuration'" + Main.ANSI_RESET);
-                    Main.waitForEnter();
-                    return false;
-                }
 
                 if (!certContent.contains("-----BEGIN CERTIFICATE-----")) {
                     System.out.println(Main.ANSI_RED + "ERROR: Invalid SSL Certificate format!" + Main.ANSI_RESET);

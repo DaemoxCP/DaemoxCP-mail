@@ -21,7 +21,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 **English** · [Italiano](README.it.md)
 
-Written: 17 November 2026 · Last changed: 25 December 2026
+Written: 17 November 2026 · Last changed: 26 December 2026
 
 <img src="docs/screenshots/en/home.png" alt="The Home page of DaemoxCP Mail: the DNS records the mail server needs, with their current and expected values" width="900">
 
@@ -504,7 +504,9 @@ minutes. Opening outgoing port 25 (step 1) depends on your provider and can take
   The webmail and the panel are two names because each has its own certificate, its own configuration in the
   menu (options 3 and 2) and its own port. The mail name must be different from both: mail (25, 465, 587, 993) does not go through
   Cloudflare's proxy, the two web names do. Cloudflare proxies HTTPS on 443, 2053, 2083, 2087, **2096** and
-  **8443**: that is why the panel and the webmail use those two ports.
+  **8443**: that is why the panel and the webmail use those two ports. The menu lets you write others (*Everything on one
+  page*): behind Cloudflare the panel can have 2053, 2083, 2087 or 8443 if the webmail is not there, and the webmail those
+  or 443. The same port then goes in your provider's firewall.
 
 The three names live in two domains, both on Cloudflare:
 
@@ -773,7 +775,7 @@ mount | grep -q ' on /proc ' || mount /proc; java -version
 ### Step 6 — The terminal menu
 
 Open the menu from the panel's folder (from your computer: `ssh -t root@203.0.113.10`). An ordinary window of 80 × 24
-characters is enough; only the whole forms of options 2 and 3, *Everything on one page*, want 110 × 36.
+characters is enough.
 
 ```bash
 cd /home/panel && java -jar daemoxcp-mail.jar
@@ -789,9 +791,9 @@ changing anything. In a window with one field, Enter confirms what you typed. Wh
 
 Go through the options in this order:
 
-1. **1) Time zone, clock (NTP) and DNS resolver.** Write the server's time zone as an IANA name (for example
-   `Europe/Rome` or `UTC`): names that do not exist are refused. The field already holds the server's current
-   zone. It also turns on NTP and sets Cloudflare's DNS servers (1.1.1.1 and 1.0.0.1); option 4 then gives the
+1. **1) Time zone, clock (NTP) and DNS resolver.** Choose the server's time zone from the list of them all: the area,
+   then the city. The server's current zone is already selected: two Enters keep it. A name can be written too, with the
+   last entry. It also turns on NTP and sets Cloudflare's DNS servers (1.1.1.1 and 1.0.0.1); option 4 then gives the
    server its own local resolver.
 2. **2) Edit Panel Configuration** — *One question at a time*: the panel's name (`mail1.example.net`), its certificate,
    the key. Each answer is checked before the next question. The name is looked up in the DNS: if it is not there, or is

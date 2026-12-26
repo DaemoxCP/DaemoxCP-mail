@@ -464,6 +464,7 @@ public final class GuidedUpdate {
             // The maps before the services are restarted, and even if pkg exited with an error: that is
             // exactly when the machine may have been left halfway.
             String mapsProblem = PostfixMaps.afterUpgrade(mapsBefore, l -> job.write("  " + l)).problem();
+            SieveBinaries.afterUpdate(SignedPlans.changedNames(plan), job::write);
 
             if (code != 0) throw new IllegalStateException("pkg upgrade exited with code " + code);
             if (mapsProblem != null) throw org.daemoxcp.mail.util.ShownException.translated(mapsProblem);

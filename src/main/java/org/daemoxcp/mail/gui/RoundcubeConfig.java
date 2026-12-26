@@ -1,6 +1,5 @@
 package org.daemoxcp.mail.gui;
 
-import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.gui2.*;
 import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
 import org.daemoxcp.mail.i18n.I18n;
@@ -8,11 +7,11 @@ import org.daemoxcp.mail.security.PemTls;
 import org.daemoxcp.mail.security.WebmailCertificate;
 import org.daemoxcp.mail.sqli.dataBaseManager;
 import org.daemoxcp.mail.system.InstallNames;
+import org.daemoxcp.mail.system.OwnPorts;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -25,11 +24,11 @@ import java.util.regex.Pattern;
  * files that must stay where they are, because nginx reads them from there.
  */
 public class RoundcubeConfig implements GuidedSetup.Form {
-    private TextBox domainBox;
-    private TextBox portBox;
-    private TextBox certBox;
-    private TextBox keyBox;
-    private TextBox chainBox;
+    private FormLayout.Box domainBox;
+    private FormLayout.Box portBox;
+    private FormLayout.Box certBox;
+    private FormLayout.Box keyBox;
+    private FormLayout.Box chainBox;
 
     private Button submitButton;
     private Button exitButton;
@@ -41,6 +40,9 @@ public class RoundcubeConfig implements GuidedSetup.Form {
     private static final Pattern HOST_PATTERN = Pattern.compile("^[a-zA-Z0-9.-]+$");
     private static final Pattern PATH_PATTERN = Pattern.compile("^[a-zA-Z0-9./_-]*$");
 
+    /** The port it has now, and the panel's: a new one is checked against them (OwnPorts). */
+    private int savedPort = -1, panelPort = -1;
+
     public RoundcubeConfig(dataBaseManager dbmanager) {
         this.database_manager = dbmanager;
         initializeComponents();
@@ -48,11 +50,11 @@ public class RoundcubeConfig implements GuidedSetup.Form {
     }
 
     private void initializeComponents() {
-        this.domainBox = new TextBox(new TerminalSize(40, 1));
-        this.portBox = new TextBox(new TerminalSize(40, 1));
-        this.certBox = new TextBox(new TerminalSize(40, 1));
-        this.keyBox = new TextBox(new TerminalSize(40, 1));
-        this.chainBox = new TextBox(new TerminalSize(40, 1));
+        this.domainBox = new FormLayout.Box(1);
+        this.portBox = new FormLayout.Box(1);
+        this.certBox = new FormLayout.Box(1);
+        this.keyBox = new FormLayout.Box(1);
+        this.chainBox = new FormLayout.Box(1);
 
         domainBox.setValidationPattern(Pattern.compile("[a-zA-Z0-9.-]*"));
         portBox.setValidationPattern(Pattern.compile("[0-9]*"));
@@ -68,6 +70,8 @@ public class RoundcubeConfig implements GuidedSetup.Form {
             if (result.next()) {
                 setTextSafe(domainBox, result.getString("roundcube_domain"));
                 String port = result.getString("roundcube_port");
+                savedPort = OwnPorts.number(port);
+                panelPort = OwnPorts.number(result.getString("panel_port"));
                 if (port != null && !port.isEmpty()) portBox.setText(port);
                 setTextSafe(certBox, result.getString("roundcube_ssl_cert"));
                 setTextSafe(keyBox, result.getString("roundcube_ssl_key"));
@@ -112,14 +116,20 @@ public class RoundcubeConfig implements GuidedSetup.Form {
     }
 
     /**
-     * Without one of its own the webmail takes the panel's (ServerInstallation), which must cover its name too, or
-     * Cloudflare refuses it; without either, the installation makes a self-signed one.
+     * With a real certificate on the panel the webmail wants one too: the panel's, when it covers its name, or its own.
+     * With none on the panel, the installation makes a self-signed one (WebmailCertificate).
      */
     @Override public String withoutCertificate(String name) {
         String panels = panel("panel_ssl_cert");
-        if (panels.isEmpty()) return null;
+        if (panels.isEmpty() || PemTls.issuer(panels) == PemTls.Issuer.ITSELF) return null;
         List<String> errors = PemTls.certificateErrors(whose(), name, panels, java.time.Instant.now());
         return errors.isEmpty() ? null : I18n.tr("console.guide.webmail.cert.panels") + "\n" + String.join("\n", errors);
+    }
+
+    /** What the webmail gets when it is given none: the panel's, if it covers its name too, or one made at the installation. */
+    private String withoutOne(String name) {
+        boolean panels = WebmailCertificate.covers(name, panel("panel_ssl_cert"), text(database_manager.panelTlsKey()));
+        return I18n.tr(panels ? "console.rc.sslPanels" : "console.rc.sslMade", Map.of("name", name));
     }
 
     private String panel(String column) {
@@ -162,7 +172,7 @@ public class RoundcubeConfig implements GuidedSetup.Form {
             }
         }
         String port = String.valueOf(port());
-        if (!confirmed(name, port, check == null ? I18n.tr("console.rc.sslDefault") + "\n" : ModifyData.about(check))) return false;
+        if (!confirmed(name, port, check == null ? withoutOne(name) + "\n" : ModifyData.about(check))) return false;
         try {
             if (check != null) WebmailCertificate.save(full + "\n", own + "\n", "");
         } catch (java.io.IOException e) {
@@ -180,51 +190,17 @@ public class RoundcubeConfig implements GuidedSetup.Form {
     // ===================== The whole form =====================
 
     public void show(MultiWindowTextGUI gui) {
-        this.window = new BasicWindow(I18n.tr("console.rc.title"));
-
-        Panel mainPanel = new Panel(new GridLayout(1).setVerticalSpacing(0));
-        mainPanel.addComponent(new Label(Welcome.wrap(I18n.tr("console.rc.required"), ModifyData.HINT_WIDTH)));
-        mainPanel.addComponent(createFormPanel().withBorder(Borders.singleLine(I18n.tr("console.rc.settings"))));
-        mainPanel.addComponent(createHintsPanel().withBorder(Borders.singleLine(I18n.tr("console.examples"))));
-
-        Panel buttonPanel = new Panel(new LinearLayout(Direction.HORIZONTAL));
-        buttonPanel.addComponent(submitButton);
-        buttonPanel.addComponent(new EmptySpace(new TerminalSize(1, 0)));
-        buttonPanel.addComponent(exitButton);
-        mainPanel.addComponent(buttonPanel);
-
-        window.setComponent(mainPanel.withBorder(Borders.doubleLine()));
-        window.setHints(Arrays.asList(Window.Hint.CENTERED));
         this.gui = gui;
-        // Esc does what "Cancel" does: the form asks before it leaves what was typed.
-        window.addWindowListener(new WindowListenerAdapter() {
-            @Override
-            public void onUnhandledInput(Window w, com.googlecode.lanterna.input.KeyStroke key, java.util.concurrent.atomic.AtomicBoolean handled) {
-                if (key.getKeyType() != com.googlecode.lanterna.input.KeyType.Escape) return;
-                handled.set(true);
-                onExit();
-            }
-        });
+        String files = I18n.tr("console.rc.sslPathsHint") + "\n" + I18n.tr("console.rc.sslEmptyHint");
+        FormLayout form = new FormLayout()
+                .add(I18n.tr("console.rc.domain"), domainBox, "webmail.example.net")
+                .add(I18n.tr("console.hint.port"), portBox, I18n.tr("console.rc.portExamples"))
+                .add(I18n.tr("console.rc.certPath"), certBox, files)
+                .add(I18n.tr("console.rc.keyPath"), keyBox, files)
+                .add(I18n.tr("console.rc.chainPath"), chainBox, files);
+        this.window = form.window(gui.getScreen().getTerminalSize(), I18n.tr("console.rc.title"), I18n.tr("console.rc.required"),
+                I18n.tr("console.rc.settings"), I18n.tr("console.examples"), this::onExit, submitButton, exitButton);
         gui.addWindowAndWait(window);
-    }
-
-    private Panel createFormPanel() {
-        Panel formPanel = new Panel(new GridLayout(2).setHorizontalSpacing(3).setVerticalSpacing(0));
-        ModifyData.addField(formPanel, I18n.tr("console.rc.domain"), domainBox);
-        ModifyData.addField(formPanel, I18n.tr("console.hint.port"), portBox);
-        ModifyData.addField(formPanel, I18n.tr("console.rc.certPath"), certBox);
-        ModifyData.addField(formPanel, I18n.tr("console.rc.keyPath"), keyBox);
-        ModifyData.addField(formPanel, I18n.tr("console.rc.chainPath"), chainBox);
-        return formPanel;
-    }
-
-    private Panel createHintsPanel() {
-        Panel hintsPanel = new Panel(new GridLayout(2).setHorizontalSpacing(2).setVerticalSpacing(0));
-        ModifyData.addHint(hintsPanel, I18n.tr("console.rc.domain"), "webmail.example.net");
-        ModifyData.addHint(hintsPanel, I18n.tr("console.hint.port"), I18n.tr("console.rc.portExamples"));
-        ModifyData.addHint(hintsPanel, I18n.tr("console.rc.sslPaths"), I18n.tr("console.rc.sslPathsHint"));
-        ModifyData.addHint(hintsPanel, "", I18n.tr("console.rc.sslEmptyHint"));
-        return hintsPanel;
     }
 
     /** The fields as typed: what is checked and what is saved, never trimmed. */
@@ -264,6 +240,9 @@ public class RoundcubeConfig implements GuidedSetup.Form {
     private String validateInputs() {
         Typed t = typed();
         List<String> errors = new ArrayList<>(problems(t));
+        int port = OwnPorts.number(t.port());
+        String taken = port < 1 ? null : OwnPorts.problem(whose(), port, savedPort, panelPort, OwnPorts::listening);
+        if (taken != null) errors.add(taken);
         certCheck = null;
         if (errors.isEmpty() && !t.cert().isEmpty()) {
             try {
@@ -283,7 +262,7 @@ public class RoundcubeConfig implements GuidedSetup.Form {
             say("console.invalidTitle", I18n.tr("console.invalidText") + "\n\n" + validationErrors);
             return;
         }
-        String about = certCheck == null ? I18n.tr("console.rc.sslDefault") + "\n" : I18n.tr("console.rc.sslTheseFiles") + "\n" + ModifyData.about(certCheck);
+        String about = certCheck == null ? withoutOne(domainBox.getText()) + "\n" : I18n.tr("console.rc.sslTheseFiles") + "\n" + ModifyData.about(certCheck);
         if (!confirmed(domainBox.getText(), portBox.getText(), about)) return;
         if (saveDataToDatabase()) {
             say("console.savedTitle", I18n.tr("console.rc.saved", Map.of("url", url())));

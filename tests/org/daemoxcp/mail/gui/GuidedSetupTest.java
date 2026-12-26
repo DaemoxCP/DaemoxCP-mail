@@ -34,8 +34,6 @@ public class GuidedSetupTest {
     static int failed = 0;
     static final PrintStream OUT = System.out;
     static int COLUMNS = 80, ROWS = 24;
-    /** The terminal the README asks for the whole form. */
-    static final int FORM_COLUMNS = 110, FORM_ROWS = 36;
     static final String NAME = "mail1.example.net", WEBMAIL = "webmail.example.org", MAIL = "mail.example.org";
     static dataBaseManager db;
 
@@ -46,6 +44,18 @@ public class GuidedSetupTest {
         Path d = Files.createTempDirectory(Path.of("").toAbsolutePath(), "pair");
         Process p = new ProcessBuilder("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "30",
                 "-subj", "/CN=" + name, "-addext", "subjectAltName=DNS:" + name, "-keyout", "k.pem", "-out", "c.pem").directory(d.toFile()).redirectErrorStream(true).start();
+        String said = new String(p.getInputStream().readAllBytes());
+        if (p.waitFor() != 0) throw new IllegalStateException(said);
+        return new Pair(Files.readString(d.resolve("c.pem")), Files.readString(d.resolve("k.pem")));
+    }
+
+    /** One signed by an authority, as Cloudflare's and Let's Encrypt's are. */
+    static Pair signed(String name) throws Exception {
+        Path d = Files.createTempDirectory(Path.of("").toAbsolutePath(), "signed");
+        Process p = new ProcessBuilder("/bin/sh", "-ec", "openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj '/CN=Test CA' -keyout ca.key -out ca.crt\n"
+                + "openssl req -newkey rsa:2048 -nodes -subj /CN=site -keyout k.pem -out site.csr\nprintf 'subjectAltName=DNS:%s\\n' \"$1\" > san\n"
+                + "openssl x509 -req -in site.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 30 -extfile san -out c.pem", "sh", name)
+                .directory(d.toFile()).redirectErrorStream(true).start();
         String said = new String(p.getInputStream().readAllBytes());
         if (p.waitFor() != 0) throw new IllegalStateException(said);
         return new Pair(Files.readString(d.resolve("c.pem")), Files.readString(d.resolve("k.pem")));
@@ -151,8 +161,9 @@ public class GuidedSetupTest {
 
     /** Option 3: the webmail's name and certificate, with the panel's names already given. */
     static void webmail() throws Exception {
-        Pair own = generate(WEBMAIL);
+        Pair own = generate(WEBMAIL), mine = generate(NAME), signed = signed(NAME);
         for (String l : new String[]{"en", "it"}) {
+            db.update_panel_config(NAME, "2096", mine.certificate(), mine.key(), "", "p-");
             lang = l;
             I18n.setCurrent(l);
             OUT.println("\n== " + l + ": option 3, the webmail ==");
@@ -178,6 +189,13 @@ public class GuidedSetupTest {
             // Then straight to the server, without Cloudflare: as good, nothing to say.
             step(t("console.guide.webmail.cert.title"), t("console.guide.webmail.cert.text", "name", WEBMAIL),
                     t("console.guide.next"), t("console.guide.back"), t("console.clear"), t("console.cancel"));
+            // The panel has made its own: the webmail can go without too, and it is said what it will have.
+            key(KeyType.Tab, KeyType.Enter);
+            check("  left empty with a panel that has none either: the installation makes one", shows(t("console.rc.sslMade", "name", WEBMAIL)));
+            key(KeyType.Enter);
+            until(t("console.guide.webmail.cert.title"));
+            // With a real one on the panel, which does not cover the webmail's name.
+            db.update_panel_config(NAME, "2096", signed.certificate(), signed.key(), "", "p-");
             key(KeyType.Tab, KeyType.Enter);
             check("  left empty while the panel's does not cover it: said", shows(t("console.guide.webmail.cert.panels")) && words(screen()).contains(NAME));
             key(KeyType.Enter);
@@ -254,6 +272,33 @@ public class GuidedSetupTest {
 
     /** Where the webmail's certificate is written in this test. */
     static Path folder;
+
+    /**
+     * The whole form on this terminal: every name whole, the buttons, and what each field wants once one is in it, down to
+     * the last. Until 26/12/2026 it wanted a larger one, and here it lost names and explanations, more in Italian.
+     */
+    static void form(String form, Opened show, String wants, List<String> names, List<String> hints) throws Exception {
+        open(show);
+        until(t("console.guide.allTogether"));
+        key(KeyType.ArrowDown, KeyType.Enter);
+        until(t(wants));
+        String what = lang + ", " + form + ", the whole form in " + COLUMNS + " x " + ROWS + ": ";
+        String s = screen();
+        List<String> cut = new java.util.ArrayList<>();
+        for (String n : names) if (!s.contains(t(n))) cut.add(t(n));
+        check(what + "every name whole" + (cut.isEmpty() ? "" : ", but " + cut), cut.isEmpty());
+        check(what + "its frame whole, and both buttons", s.lines().filter(r -> r.contains("\u2514")).count() >= 3 && s.contains("\u255A") && shows(t("console.save").strip()));
+        if (!cut.isEmpty()) OUT.println(s);
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < names.size() * 2; i++) {
+            Thread.sleep(120);
+            for (String h : hints) if (words(screen()).contains(words(h).trim())) seen.add(h);
+            key(KeyType.Tab);
+        }
+        check(what + "what each field wants, whole when one is in it (" + seen.size() + " of " + hints.size() + ")", seen.containsAll(hints));
+        key(KeyType.Escape);
+        menu.interrupt();
+    }
 
     public static void main(String[] args) throws Exception {
         // Its own folder for the secrets, before anything reads where they are.
@@ -389,31 +434,20 @@ public class GuidedSetupTest {
         webmail();
         mail();
 
-        OUT.println("\n== The whole form, in the terminal the README asks for ==");
-        COLUMNS = 200;
-        ROWS = 80;
+        OUT.println("\n== The whole form, in the same terminal ==");
+        for (String readme : new String[]{"README.md", "README.it.md"}) {
+            String s = Files.readString(Path.of("src").toRealPath().getParent().resolve(readme));
+            check(readme + " asks for that terminal and no larger one", s.contains(COLUMNS + " × " + ROWS) && !s.contains("110 ×"));
+        }
         for (String l : new String[]{"en", "it"}) {
             lang = l;
             I18n.setCurrent(l);
-            for (String form : new String[]{"panel", "webmail"}) {
-            boolean panel = form.equals("panel");
-            open(gui -> { if (panel) new ModifyData(db).open(gui); else new RoundcubeConfig(db).open(gui); });
-            until(t("console.guide.allTogether"));
-            key(KeyType.ArrowDown, KeyType.Enter);
-            until(t(panel ? "console.allowedChars" : "console.examples"));
-            List<String> rows = screen().lines().map(String::stripTrailing).toList();
-            int first = COLUMNS, last = 0;
-            for (String r : rows) if (!r.isBlank()) { first = Math.min(first, r.length() - r.stripLeading().length()); last = Math.max(last, r.length()); }
-            int wide = last - first, tall = (int) rows.stream().filter(r -> !r.isBlank()).count();
-            // The shadow of a window takes two columns and one row more.
-            check(l + ", " + form + ": " + wide + " x " + tall + ", within " + FORM_COLUMNS + " x " + FORM_ROWS, wide > 60 && tall >= 18 && wide <= FORM_COLUMNS && tall <= FORM_ROWS);
-            for (String readme : new String[]{"README.md", "README.it.md"}) {
-                Path p = Path.of("src").toRealPath().getParent().resolve(readme);
-                check("  " + readme + " asks for that terminal", Files.readString(p).contains(FORM_COLUMNS + " × " + FORM_ROWS));
-            }
-            key(KeyType.Escape);
-            menu.interrupt();
-            }
+            form("panel", gui -> new ModifyData(db).open(gui), "console.allowedChars", List.of("console.cfg.port", "console.cfg.host",
+                    "console.cfg.cert", "console.cfg.key", "console.cfg.chain", "console.cfg.prefix"), List.of(t("console.cfg.portHint"), t("console.cfg.hostHint"),
+                    t("console.cfg.pemHint"), t("console.cfg.prefixHint")));
+            form("webmail", gui -> new RoundcubeConfig(db).open(gui), "console.examples", List.of("console.rc.domain", "console.hint.port",
+                    "console.rc.certPath", "console.rc.keyPath", "console.rc.chainPath"), List.of(t("console.rc.portExamples"),
+                    t("console.rc.sslPathsHint"), t("console.rc.sslEmptyHint")));
         }
 
         if (broken != null) broken.printStackTrace(OUT);

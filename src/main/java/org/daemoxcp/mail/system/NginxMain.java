@@ -117,6 +117,32 @@ __HEADERS__
                 .formatted(port, cert, key, port, domain, rcRoot, cert, key, fastcgiPass);
     }
 
+    /**
+     * The webmail's certificate and key in use, as nginx's file says: sites-enabled/roundcube.conf where there is one
+     * (written by the retired install_roundcube.sh), otherwise nginx.conf. Two empty texts when it is not known.
+     */
+    public static String[] webmailCertificate() {
+        Path old = conf.resolveSibling("sites-enabled").resolve("roundcube.conf"), file = Files.exists(old) ? old : conf;
+        try {
+            return Files.exists(file) ? certificateIn(Files.readString(file, StandardCharsets.UTF_8)) : new String[]{"", ""};
+        } catch (java.io.IOException e) {
+            LOGGER.warning("[NginxMain] the webmail's certificate could not be read in " + file + ": " + e.getMessage());
+            return new String[]{"", ""};
+        }
+    }
+
+    /** The certificate and the key named last in an nginx text (the webmail's block is after the one for other names). Pure. */
+    static String[] certificateIn(String text) {
+        String[] found = {"", ""};
+        for (String line : text.split("\n")) {
+            String t = line.trim();
+            if (!t.endsWith(";")) continue;
+            if (t.startsWith("ssl_certificate ")) found[0] = t.substring(16, t.length() - 1).trim();
+            else if (t.startsWith("ssl_certificate_key ")) found[1] = t.substring(20, t.length() - 1).trim();
+        }
+        return found;
+    }
+
     /** The installer's placeholders: the script replaces them with the values of its arguments. */
     public static final String P_DOMAIN = "__RC_DOMAIN__", P_PORT = "__RC_PORT__", P_CERT = "__RC_CERT__",
             P_KEY = "__RC_KEY__", P_ROOT = "__RC_ROOT__";
@@ -260,7 +286,7 @@ __HEADERS__
             String check = reloadAndCheck(domain, port.trim());
             if (check != null) {
                 WholeFile.write(conf, current);
-                Shell.run(Duration.ofSeconds(30), "service", "nginx", "reload");
+                NginxReload.run(Duration.ofSeconds(30), "reload");
                 LOGGER.warning("[NginxMain] ROLLED_BACK: " + check + "; nginx.conf put back as it was");
                 return;
             }
@@ -273,7 +299,7 @@ __HEADERS__
 
     /** Reload, then a real request to the webmail: the new headers are there, the nginx version is not. */
     static String reloadAndCheck(String domain, String port) throws InterruptedException {
-        if (!Shell.run(Duration.ofSeconds(30), "service", "nginx", "reload").success()) return "service nginx reload failed";
+        if (!NginxReload.run(Duration.ofSeconds(30), "reload").success()) return "service nginx reload failed";
         String last = "the webmail did not answer";
         for (int i = 0; i < 10; i++) {
             Thread.sleep(500);

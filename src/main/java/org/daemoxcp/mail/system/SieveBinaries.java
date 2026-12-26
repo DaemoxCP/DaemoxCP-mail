@@ -26,9 +26,15 @@ import java.util.logging.Logger;
  * lines: a hand-made script stays as it is) is compiled with the installed sievec, and the compiled file is
  * replaced only if it is different. The compiled file is deterministic (measured: two 2.4.5 compilations equal
  * byte for byte), so the second time round nothing is written. It is done at the start of the root part after
- * SieveRulesRefresh; in the switch to Dovecot 2.4 as soon as 2.4 has started; and again if the switch goes back
- * to 2.3. The folders are walked without following links; compiling and writing is SieveCompiler (sievec as the
- * sievec user, RootOnlyPath). In the log only the counts, never the addresses.
+ * SieveRulesRefresh; in the switch to Dovecot 2.4 as soon as 2.4 has started; again if the switch goes back
+ * to 2.3; and after every update that changed Pigeonhole. The folders are walked without following links; compiling
+ * and writing is SieveCompiler (sievec as the sievec user, RootOnlyPath). In the log only the counts, never the
+ * addresses.
+ *
+ * <p>With them the three rules the panel gives to the whole server ({@link #serverScripts}): spam into Junk, which runs
+ * on every message, and the two that teach Rspamd. Until 26/12/2026 only the panel's start compiled those again, so
+ * after the switch, and after going back, every message logged the errors above until the panel was restarted
+ * (measured with the switch made from the page: spam-to-junk.svbin still of 2.3 on Dovecot 2.4).
  */
 public final class SieveBinaries {
 
@@ -43,7 +49,7 @@ public final class SieveBinaries {
 
     /** What is needed, to test it without sievec or /var/mail. */
     interface Compiler {
-        /** The panel's rules; empty if Pigeonhole is not there. */
+        /** The rules of the mailboxes and of the whole server; empty if Pigeonhole is not there. */
         List<Path> scripts() throws IOException;
         /** Compiles and replaces the compiled file only if it is different (SieveCompiler.refresh). */
         SieveCompiler.Outcome refresh(Path script);
@@ -78,6 +84,34 @@ public final class SieveBinaries {
         return run(real());
     }
 
+    /** Pigeonhole's package, of 2.3 (dovecot-pigeonhole-mysql) and of later ones (dovecot24-pigeonhole-mysql). Pure. */
+    static boolean pigeonhole(String pkg) {
+        return pkg != null && pkg.matches("dovecot[0-9]*-pigeonhole(-.*)?");
+    }
+
+    /**
+     * After an update: when Pigeonhole is among the packages it changed, the rules compiled by the one installed now, with
+     * a line in the job's log. Without this, a new format waited for the panel's next start.
+     */
+    static void afterUpdate(java.util.Collection<String> changed, java.util.function.Consumer<String> log) {
+        afterUpdate(changed, log, real());
+    }
+
+    static void afterUpdate(java.util.Collection<String> changed, java.util.function.Consumer<String> log, Compiler c) {
+        if (changed.stream().noneMatch(SieveBinaries::pigeonhole)) return;
+        try {
+            Result r = run(c);
+            log.accept("    " + org.daemoxcp.mail.i18n.I18n.tr("server.um.dv24move.sieveBinaries", java.util.Map.of(
+                    "done", String.valueOf(r.recompiled()), "same", String.valueOf(r.unchanged()))));
+            // Not the update's failure: the rules work, compiled again at every message until they compile here
+            if (!r.failed().isEmpty())
+                log.accept("    " + org.daemoxcp.mail.i18n.I18n.tr("server.um.x.sieveNotCompiled",
+                        java.util.Map.of("n", String.valueOf(r.failed().size()))));
+        } catch (Throwable t) {
+            LOGGER.warning("[SieveBinaries] after an update: " + t);
+        }
+    }
+
     /** At the start of the root part, after SieveRulesRefresh. */
     public static void ensureAtBoot() {
         try {
@@ -100,12 +134,24 @@ public final class SieveBinaries {
         return new Compiler() {
             @Override public List<Path> scripts() throws IOException {
                 if (SieveCompiler.sievec() == null) return List.of();
-                return panelScripts(ROOT);
+                List<Path> all = new ArrayList<>(serverScripts().keySet());
+                all.removeIf(p -> !Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS));
+                all.addAll(panelScripts(ROOT));
+                return all;
             }
             @Override public SieveCompiler.Outcome refresh(Path script) {
-                return SieveCompiler.refresh(script);
+                return SieveCompiler.refresh(script, serverScripts().getOrDefault(script, List.of()));
             }
         };
+    }
+
+    /** The rules of the whole server, each with what sievec needs to compile it. The classes that write them say it. */
+    static java.util.Map<Path, List<String>> serverScripts() {
+        java.util.Map<Path, List<String>> m = new java.util.LinkedHashMap<>();
+        m.put(SpecialFolders.SCRIPT, List.of());
+        m.put(SpamLearning.spamScriptPath(), SpamLearning.SIEVEC_OPTIONS);
+        m.put(SpamLearning.hamScriptPath(), SpamLearning.SIEVEC_OPTIONS);
+        return m;
     }
 
     /** domain/name/.dovecot.sieve under root, without following links, only those the panel has written. */

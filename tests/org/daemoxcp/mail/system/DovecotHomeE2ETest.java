@@ -177,7 +177,7 @@ public class DovecotHomeE2ETest {
         check("  bob gets dave's autoreply", awaitReplies(DAVE, 1));
         List<String> daveLines = newLog(logBefore).stream().filter(l -> l.contains("lmtp(" + DAVE + ")")).toList();
         daveLines.forEach(l -> System.out.println("  " + l.replaceAll("^.*lmtp\\(", "lmtp(")));
-        check("  and no error from Dovecot about the duplicate database", daveLines.stream().noneMatch(l -> l.contains("Error")));
+        check("  and no error from Dovecot (the duplicate database, a rule compiled by another version)", daveLines.stream().noneMatch(l -> l.contains("Error")));
         check("  dave's mail where it always was", count(DAVE, "INBOX", "home-e2e dave") == 1 && Files.isDirectory(daveDir.resolve("cur")));
 
         System.out.println("\n== 5. Second run ==");
@@ -368,7 +368,9 @@ public class DovecotHomeE2ETest {
         if (mysql(sql.toString()) == null) throw new IllegalStateException("cannot create the test mailboxes in " + db);
         logStart = Files.size(MAILLOG);
         run(20, "doveadm", "mailbox", "create", "-s", "-u", ALICE, "Own");
-        System.out.println("test mailboxes in " + DOMAIN + "; " + run(20, "pkg", "query", "%n-%v", "dovecot-pigeonhole-mysql").trim()
+        // The package's name has the version in it from 2.4 on: dovecot24-pigeonhole-mysql
+        String pigeonhole = run(20, "pkg", "query", "-g", "%n-%v", "dovecot*-pigeonhole-mysql");
+        System.out.println("test mailboxes in " + DOMAIN + "; " + (pigeonhole == null ? "no Pigeonhole package" : pigeonhole.trim())
                 + "; homes already there: " + homesBefore.size());
     }
 

@@ -159,6 +159,15 @@ final class SignedPlans {
         return keys;
     }
 
+    /** The packages the plan installs, updates or reinstalls. Pure. */
+    static java.util.Set<String> changedNames(JSONObject plan) {
+        java.util.Set<String> names = new java.util.TreeSet<>();
+        JSONArray c = plan == null ? null : plan.optJSONArray("changes");
+        for (int i = 0; c != null && i < c.length(); i++)
+            if (!"remove".equals(c.getJSONObject(i).optString("type"))) names.add(c.getJSONObject(i).optString("name"));
+        return names;
+    }
+
     private static String changeKey(JSONObject x) {
         return x.optString("type") + "|" + x.optString("name") + "|" + x.optString("from") + "|" + x.optString("to");
     }
@@ -609,6 +618,8 @@ final class SignedPlans {
         JSONArray outside = compareWithInventory(job, watch.inventoryBefore(), plan, who);
         watch.sideEffects().checkConfig(job, plan, outside, restartFollows);
         String maps = PostfixMaps.afterUpgrade(watch.mapsBefore(), l -> job.write("  " + l)).problem();
+        // The move to Dovecot 2.4 does it itself, once 2.4 has started: there a rule that does not compile stops it.
+        if (!Dovecot24Move.WHO.equals(who)) SieveBinaries.afterUpdate(changedNames(plan), job::write);
         job.write(I18n.tr("server.um.runGuidedUpdate.12"));
         boolean notFollowed = false;
         JSONArray verification = UpgradeOutcome.verifyOutcome(plan);

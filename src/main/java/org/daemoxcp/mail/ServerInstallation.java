@@ -7,9 +7,9 @@ import java.io.*;
 import java.sql.ResultSet;
 import org.daemoxcp.mail.gui.Welcome;
 import org.daemoxcp.mail.scripts.*;
-import org.daemoxcp.mail.security.TemporaryFiles;
+import org.daemoxcp.mail.security.PanelCertificate;
+import org.daemoxcp.mail.security.WebmailCertificate;
 import org.daemoxcp.mail.system.InstallLocks;
-import org.daemoxcp.mail.util.WholeFile;
 
 /**
  * The mail server's installation from the menu and from a full reinstallation (ReinstallJob): the scripts written
@@ -331,61 +331,27 @@ public final class ServerInstallation {
         String roundcubeSslKey = Main.dbManager.getRoundcubeSslKey();
         String roundcubeSslChain = Main.dbManager.getRoundcubeSslChain();
 
-        // If Roundcube SSL is not configured, use Panel's SSL certificates
-        if ((roundcubeSslCert == null || roundcubeSslCert.isEmpty()) &&
-            (roundcubeSslKey == null || roundcubeSslKey.isEmpty())) {
-            try {
-                // Read panel's SSL certificates from database
-                try (java.sql.ResultSet configResult = Main.dbManager.get_data_config()) {
-                    if (configResult.next()) {
-                        String panelCert = configResult.getString("panel_ssl_cert");
-                        String panelKey = Main.dbManager.panelTlsKey();
-                        String panelChain = null;
-                        try {
-                            panelChain = configResult.getString("panel_ssl_chain");
-                        } catch (Exception ignored) {}
-
-                        if (panelCert != null && !panelCert.isEmpty() &&
-                            panelKey != null && !panelKey.isEmpty() &&
-                            panelCert.contains("-----BEGIN CERTIFICATE-----")) {
-
-                            // Save panel certificates to files for nginx
-                            String panelSslDir = "/usr/local/etc/ssl/panel";
-                            java.nio.file.Files.createDirectories(java.nio.file.Paths.get(panelSslDir));
-
-                            String panelCertPath = panelSslDir + "/fullchain.pem";
-                            String panelKeyPath = panelSslDir + "/privkey.pem";
-                            String panelChainPath = panelSslDir + "/chain.pem";
-
-                            WholeFile.write(java.nio.file.Paths.get(panelCertPath), panelCert);
-                            // The key goes to a temporary file, which Java creates 600 whatever the umask, renamed over
-                            // the target. Written in place and then chmod-ed, a new key was 644 (readable by every
-                            // user) until the chmod, and stayed so if the chmod failed, since its exit was not read
-                            java.nio.file.Path keyFile = java.nio.file.Paths.get(panelKeyPath);
-                            java.nio.file.Path keyTmp = TemporaryFiles.file(keyFile.getParent(), ".privkey.", ".new");
-                            try {
-                                java.nio.file.Files.writeString(keyTmp, panelKey);
-                                java.nio.file.Files.move(keyTmp, keyFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-                            } finally {
-                                java.nio.file.Files.deleteIfExists(keyTmp);
-                            }
-
-                            // Use panel's certificate paths for Roundcube
-                            roundcubeSslCert = panelCertPath;
-                            roundcubeSslKey = panelKeyPath;
-
-                            if (panelChain != null && !panelChain.isEmpty()) {
-                                WholeFile.write(java.nio.file.Paths.get(panelChainPath), panelChain);
-                                roundcubeSslChain = panelChainPath;
-                            }
-
-                            System.out.println(Main.ANSI_GREEN + "[SSL] Using Panel SSL certificates for Roundcube" + Main.ANSI_RESET);
-                        }
-                    }
+        // The webmail without a certificate of its own, or with the one an earlier installation made: the panel's if it
+        // covers the webmail's name too, otherwise one made here for that name (WebmailCertificate). In the
+        // configuration too: a change of the webmail's name from the panel starts from the certificate in use.
+        if (WebmailCertificate.none(roundcubeSslCert, roundcubeSslKey)) {
+            try (ResultSet config = Main.dbManager.get_data_config()) {
+                boolean there = config.next();
+                WebmailCertificate.First first = WebmailCertificate.first(roundcubeDomain, there ? config.getString("panel_ssl_cert") : null,
+                        Main.dbManager.panelTlsKey(), there ? config.getString("panel_ssl_chain") : null);
+                if (first == WebmailCertificate.First.NONE) {
+                    System.out.println(Main.ANSI_YELLOW + "[SSL] no certificate could be made for the webmail: it uses the mail server's" + Main.ANSI_RESET);
+                } else {
+                    roundcubeSslCert = WebmailCertificate.fullchain().toString();
+                    roundcubeSslKey = WebmailCertificate.key().toString();
+                    roundcubeSslChain = "";
+                    Main.dbManager.updateRoundcubeConfig(roundcubeDomain, roundcubePort, roundcubeSslCert, roundcubeSslKey, roundcubeSslChain);
+                    System.out.println(Main.ANSI_GREEN + (first == WebmailCertificate.First.PANELS
+                            ? "[SSL] The webmail uses the panel's certificate, which covers its name too"
+                            : "[SSL] A self-signed certificate made for the webmail's name") + Main.ANSI_RESET);
                 }
             } catch (Exception e) {
-                System.out.println(Main.ANSI_YELLOW + "[SSL] Could not load Panel certificates: " + e.getMessage() + Main.ANSI_RESET);
+                System.out.println(Main.ANSI_YELLOW + "[SSL] The webmail's certificate could not be prepared: " + e.getMessage() + Main.ANSI_RESET);
             }
         }
 
@@ -473,8 +439,7 @@ public final class ServerInstallation {
                 org.daemoxcp.mail.i18n.I18n.clearCurrent();
             }
 
-            // Auto-load the generated self-signed certificate ONLY if no certificate is configured
-            // This prevents overwriting user-configured Cloudflare certificates
+            // A certificate of the panel's own ONLY if none is configured: the ones given with option 2 stay
             try {
                 // Check if user already has certificates configured
                 boolean hasCertConfigured = false;
@@ -489,7 +454,7 @@ public final class ServerInstallation {
                     }
                 }
 
-                // Only load self-signed if no certificate is configured. The name, port and prefix written with
+                // The name, port and prefix written with
                 // option 2 stay (finding 244): before, they always became 0.0.0.0, 2096 and daemoxcp-mail-.
                 String keptHost = "", keptPort = "", keptPrefix = "";
                 try (ResultSet configResult = Main.dbManager.get_data_config()) {
@@ -500,33 +465,26 @@ public final class ServerInstallation {
                     }
                 }
                 if (!hasCertConfigured) {
-                    String certPath = "/usr/local/etc/ssl/mail/fullchain.pem";
-                    String keyPath = "/usr/local/etc/ssl/mail/privkey.pem";
-
-                    java.io.File certFile = new java.io.File(certPath);
-                    java.io.File keyFile = new java.io.File(keyPath);
-
-                    if (certFile.exists() && keyFile.exists()) {
-                        String certContent = new String(java.nio.file.Files.readAllBytes(certFile.toPath()));
-                        String keyContent = new String(java.nio.file.Files.readAllBytes(keyFile.toPath()));
-
-                        // Update panel config with the self-signed cert so web panel can start
-                        Main.dbManager.update_panel_config(
+                    // One of its own, for its own name (PanelCertificate). Without it the panel's start makes one.
+                    PanelCertificate.Pair own = PanelCertificate.generate(keptHost);
+                    boolean kept = Main.dbManager.update_panel_config(
                             org.daemoxcp.mail.security.PemTls.dnsName(keptHost) ? keptHost : "0.0.0.0",
                             keptPort.matches("[0-9]{1,5}") ? keptPort : "2096",
-                            certContent,
-                            keyContent,
+                            own == null ? "" : own.certificate(),
+                            own == null ? "" : own.key(),
                             "",          // chain (empty for self-signed)
                             keptPrefix.matches("[a-zA-Z0-9_-]{1,20}") ? keptPrefix : org.daemoxcp.mail.system.Product.SLUG + "-"
-                        );
-                        System.out.println(Main.ANSI_GREEN + "[AUTO] Self-signed certificate loaded into panel configuration" + Main.ANSI_RESET);
-                        System.out.println(Main.ANSI_YELLOW + "The panel uses the mail server's self-signed certificate for now:"
-                                + " set the panel's own certificate (for example the Cloudflare Origin Certificate) with"
-                                + " menu option 2." + Main.ANSI_RESET);
+                    );
+                    if (own != null && kept) {
+                        System.out.println(Main.ANSI_GREEN + "[AUTO] The panel has made itself a certificate" + Main.ANSI_RESET);
+                        System.out.println(Main.ANSI_YELLOW + "The browser warns about it, because nobody signed it: give the panel a real"
+                                + " certificate (for example the Cloudflare Origin Certificate) with menu option 2." + Main.ANSI_RESET);
+                    } else {
+                        System.out.println(Main.ANSI_YELLOW + "[PANEL] no certificate yet: the panel makes itself one when it starts" + Main.ANSI_RESET);
                     }
                 }
             } catch (Exception e) {
-                System.out.println(Main.ANSI_YELLOW + "[WARNING] Could not auto-load certificate: " + e.getMessage() + Main.ANSI_RESET);
+                System.out.println(Main.ANSI_YELLOW + "[WARNING] The panel's certificate could not be prepared: " + e.getMessage() + Main.ANSI_RESET);
             }
 
             // The installation ends with the server already closed (install from the README, 2026-11-20). The script

@@ -12,6 +12,7 @@ import org.daemoxcp.mail.security.PfPolicy;
 import org.daemoxcp.mail.security.ProviderFirewall;
 import org.daemoxcp.mail.security.ReverseDns;
 import org.daemoxcp.mail.security.RunAs;
+import org.daemoxcp.mail.security.WebmailCertificate;
 import org.daemoxcp.mail.util.Shell;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -553,12 +554,23 @@ public final class InstallCheck {
         if (!PemTls.dnsName(f.webmail) || f.webmail.equals(InstallNames.DEFAULT_WEBMAIL)) return;
         f.webmailThroughCloudflare = ZoneDns.throughCloudflare(f.webmail);
         if (Boolean.FALSE.equals(f.webmailThroughCloudflare)) f.webmailLeadsTo = OutsideCheck.leadsTo(f.webmail);
+        // Once installed, the one nginx uses: until 26/12/2026 a webmail that had started with the panel's, or with the mail
+        // server's, was looked at with the panel's of now.
+        String[] inUse = f.installed ? NginxMain.webmailCertificate() : new String[]{"", ""};
+        if (!inUse[0].isEmpty() && !inUse[1].isEmpty()) {
+            f.webmailPem = inUse[0];
+            f.webmailKey = inUse[1];
+        }
         f.webmailCertificate = !f.webmailPem.isEmpty() && !f.webmailKey.isEmpty();
         try {
-            // Without its own, the webmail takes the panel's (ServerInstallation), which must then cover its name.
+            // Without its own, the webmail takes the panel's if it covers its name too; otherwise the installation makes one.
             String cert = f.webmailCertificate ? PemTls.readFile(Path.of(f.webmailPem)) : f.panelPem;
             String key = f.webmailCertificate ? PemTls.readFile(Path.of(f.webmailKey)) : text(Main.dbManager.panelTlsKey());
             if (cert.isEmpty() || key.isEmpty()) return;
+            if (!f.webmailCertificate && !WebmailCertificate.covers(f.webmail, cert, key)) {
+                f.webmailSelfSigned = true;
+                return;
+            }
             f.webmailCertificateErrors = PemTls.check("webmail", f.webmail, cert, key, Instant.now()).errors();
             PemTls.Issuer by = PemTls.issuer(cert);
             f.webmailSelfSigned = by == PemTls.Issuer.ITSELF;

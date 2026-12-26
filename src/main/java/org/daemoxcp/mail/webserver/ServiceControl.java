@@ -63,7 +63,10 @@ final class ServiceControl {
         SSLMailServer.LOGGER.info("[EXEC] Running: service " + service + " " + action);
         // Shell.run: until 15/12/2026 the output was read to its end before the wait of 30 seconds, so a service that
         // hung held the page for good and the limit never fired
-        org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(30), "service", service, action);
+        java.time.Duration limit = java.time.Duration.ofSeconds(30);
+        org.daemoxcp.mail.util.Shell.Result r = service.equals("nginx") && action.equals("reload")
+                ? org.daemoxcp.mail.system.NginxReload.run(limit, action)
+                : org.daemoxcp.mail.util.Shell.run(limit, "service", service, action);
         if (r.timedOut()) {
             SSLMailServer.LOGGER.warning("[EXEC] Timeout after 30 s: stopped");
             return false;

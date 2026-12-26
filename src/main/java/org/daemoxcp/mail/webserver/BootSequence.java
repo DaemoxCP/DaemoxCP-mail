@@ -108,6 +108,10 @@ final class BootSequence {
             // otherwise it goes back as it was.
             org.daemoxcp.mail.system.NginxMain.ensureAtBoot();
 
+            // nginx asks the panel for the mail programs' settings on the port the panel has now: it was always 2096.
+            // Only those lines, with nginx -t and a reload; otherwise the files go back as they were.
+            org.daemoxcp.mail.system.PanelProxy.ensureAtBoot();
+
             // VRFY off: it told anyone on port 25 which mailboxes exist (r6). postconf -e, postfix check, reload
             // and a real VRFY that must get 502; otherwise it goes back as it was (PostfixVrfy).
             org.daemoxcp.mail.system.PostfixVrfy.ensureAtBoot();

@@ -515,7 +515,7 @@ public final class IpFamily {
         Shell.Result t = Shell.run(Duration.ofSeconds(30), "nginx", "-t");
         if (!t.success()) return "nginx: nginx -t refuses the listen lines for " + f.key + ": " + t.outputTrim();
         touched.add("nginx");
-        Shell.run(Duration.ofSeconds(60), "service", "nginx", "reload");
+        NginxReload.run(Duration.ofSeconds(60), "reload");
         for (int p : ports) if (!waitListening(p, f)) return "nginx: after the reload port " + p + " does not listen as " + f.key;
         return null;
     }
@@ -567,8 +567,10 @@ public final class IpFamily {
                 LOGGER.warning("[IpFamily] " + e.getKey() + " could not be put back: " + ex.getMessage());
             }
         }
-        for (String s : touched)
-            Shell.run(Duration.ofSeconds(90), "service", s, s.equals("nginx") ? "reload" : "restart");
+        for (String s : touched) {
+            if (s.equals("nginx")) NginxReload.run(Duration.ofSeconds(90), "reload");
+            else Shell.run(Duration.ofSeconds(90), "service", s, "restart");
+        }
         if (!before.isEmpty()) LOGGER.warning("[IpFamily] ROLLED_BACK: " + before.keySet() + " put back, " + touched + " restarted");
     }
 
