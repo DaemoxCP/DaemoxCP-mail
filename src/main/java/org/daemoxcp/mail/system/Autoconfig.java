@@ -417,10 +417,10 @@ public class Autoconfig {
                         .put("error", I18n.tr("server.autoconf.nginxRejected", java.util.Map.of("out", String.valueOf(test.output.trim()))));
             }
 
-            Outcome reloadOutcome = run("service", "nginx", "reload");
+            Outcome reloadOutcome = reloadNginx();
             if (reloadOutcome.code != 0) {
                 WholeFile.write(p, text);
-                run("service", "nginx", "reload");
+                reloadNginx();
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.autoconf.reloadFailed", java.util.Map.of("out", String.valueOf(reloadOutcome.output.trim()))));
             }
@@ -435,7 +435,7 @@ public class Autoconfig {
             lost.removeAll(policiesAfter);
             if (!lost.isEmpty()) {
                 WholeFile.write(p, text);
-                run("service", "nginx", "reload");
+                reloadNginx();
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.autoconf.stsLost", java.util.Map.of("list", String.valueOf(String.join(", ", lost)))));
             }
@@ -444,7 +444,7 @@ public class Autoconfig {
             r.put("stateAfter", after);
             if (!after.optBoolean("ready", false)) {
                 WholeFile.write(p, text);
-                run("service", "nginx", "reload");
+                reloadNginx();
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.autoconf.stillNotArriving", java.util.Map.of("why", String.valueOf(after.optString("why", "")), "copy", String.valueOf(copy))));
             }
@@ -482,6 +482,11 @@ public class Autoconfig {
      */
     private static Outcome run(String... cmd) {
         Shell.Result r = Shell.run(Shell.SERVICE_LIMIT, cmd);
+        return new Outcome(r.exitCode(), r.output());
+    }
+
+    private static Outcome reloadNginx() {
+        Shell.Result r = NginxReload.run(Shell.SERVICE_LIMIT, "reload");
         return new Outcome(r.exitCode(), r.output());
     }
 

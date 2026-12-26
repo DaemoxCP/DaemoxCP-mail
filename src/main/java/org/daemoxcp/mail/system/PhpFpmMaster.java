@@ -345,7 +345,7 @@ public final class PhpFpmMaster {
             return r.success() ? r.output() : null;
         }
         @Override public Shell.Result nginxTest() { return Shell.run(SHORT, "nginx", "-t"); }
-        @Override public Shell.Result nginxReload() { return Shell.run(SHORT, "service", "nginx", "onereload"); }
+        @Override public Shell.Result nginxReload() { return NginxReload.run(SHORT, "onereload"); }
         @Override public boolean webmailAnswers(String name, String port) {
             if (!name.matches("[A-Za-z0-9.-]+") || !port.matches("[0-9]+")) return false;
             Shell.Result r = Shell.run(SHORT, "curl", "-sk", "-m", "15", "--resolve", name + ":" + port + ":127.0.0.1",

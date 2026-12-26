@@ -118,8 +118,13 @@ public class WebProtection {
 
     public static String configuration(String cert, String key) {
         String webmail = org.daemoxcp.mail.Main.dbManager == null ? "" : org.daemoxcp.mail.Main.dbManager.getRoundcubePort();
-        // The listen lines of the family chosen in Settings (IpFamily); with no choice, IPv4 and IPv6 as always.
-        return IpFamily.withNginxListen(configuration(cert, key, PanelProxy.port(), "443".equals(webmail)), 443, IpFamily.chosen());
+        // The listen lines of the family chosen in Settings (IpFamily); with no choice, IPv4 and IPv6 as always. Beside the
+        // webmail only where the webmail listens, which is IPv4: the first block of a port answers every name there, and
+        // over IPv6 the webmail's own name would have got this one's 404.
+        boolean beside = "443".equals(webmail);
+        IpFamily.Family family = IpFamily.chosen();
+        return IpFamily.withNginxListen(configuration(cert, key, PanelProxy.port(), beside), 443,
+                family == null && beside ? IpFamily.Family.IPV4 : family);
     }
 
     /**
@@ -290,10 +295,10 @@ public class WebProtection {
                         .put("error", I18n.tr("server.pubweb.nginxRejectedRemoved", java.util.Map.of("out", String.valueOf(test.output.trim()))));
             }
 
-            RunResult reloadOutcome = run("service", "nginx", "reload");
+            RunResult reloadOutcome = reloadNginx();
             if (reloadOutcome.code != 0) {
                 if (before != null) WholeFile.write(f, before); else Files.deleteIfExists(f);
-                run("service", "nginx", "reload");
+                reloadNginx();
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.pubweb.reloadFailedRemoved", java.util.Map.of("out", String.valueOf(reloadOutcome.output.trim()))));
             }
@@ -427,10 +432,10 @@ public class WebProtection {
                         .put("error", I18n.tr("server.pubweb.nginxRejectedRestored", java.util.Map.of("out", String.valueOf(test.output.trim()))));
             }
 
-            RunResult reloadOutcome = run("service", "nginx", "reload");
+            RunResult reloadOutcome = reloadNginx();
             if (reloadOutcome.code != 0) {
                 WholeFile.write(Path.of(main), before);
-                run("service", "nginx", "reload");
+                reloadNginx();
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.pubweb.reloadFailedRestored", java.util.Map.of("out", String.valueOf(reloadOutcome.output.trim()))));
             }
@@ -578,6 +583,11 @@ public class WebProtection {
      */
     private static RunResult run(String... cmd) {
         Shell.Result r = Shell.run(Shell.SERVICE_LIMIT, cmd);
+        return new RunResult(r.exitCode(), r.output());
+    }
+
+    private static RunResult reloadNginx() {
+        Shell.Result r = NginxReload.run(Shell.SERVICE_LIMIT, "reload");
         return new RunResult(r.exitCode(), r.output());
     }
 

@@ -286,7 +286,7 @@ __HEADERS__
             String check = reloadAndCheck(domain, port.trim());
             if (check != null) {
                 WholeFile.write(conf, current);
-                Shell.run(Duration.ofSeconds(30), "service", "nginx", "reload");
+                NginxReload.run(Duration.ofSeconds(30), "reload");
                 LOGGER.warning("[NginxMain] ROLLED_BACK: " + check + "; nginx.conf put back as it was");
                 return;
             }
@@ -299,7 +299,7 @@ __HEADERS__
 
     /** Reload, then a real request to the webmail: the new headers are there, the nginx version is not. */
     static String reloadAndCheck(String domain, String port) throws InterruptedException {
-        if (!Shell.run(Duration.ofSeconds(30), "service", "nginx", "reload").success()) return "service nginx reload failed";
+        if (!NginxReload.run(Duration.ofSeconds(30), "reload").success()) return "service nginx reload failed";
         String last = "the webmail did not answer";
         for (int i = 0; i < 10; i++) {
             Thread.sleep(500);

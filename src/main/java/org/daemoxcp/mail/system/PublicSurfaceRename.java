@@ -371,7 +371,7 @@ public final class PublicSurfaceRename {
         // "one": they work even if nginx_enable is not YES in rc.conf.
         @Override public boolean nginxRunning() { return Shell.run(SHORT, "service", "nginx", "onestatus").success(); }
         @Override public Shell.Result nginxTest() { return Shell.run(SHORT, "nginx", "-t"); }
-        @Override public Shell.Result nginxReload() { return Shell.run(SHORT, "service", "nginx", "onereload"); }
+        @Override public Shell.Result nginxReload() { return NginxReload.run(SHORT, "onereload"); }
         @Override public boolean fail2banRunning() {
             return Shell.resolve("fail2ban-client") != null && Fail2banClient.run(SHORT, "ping").success();
         }

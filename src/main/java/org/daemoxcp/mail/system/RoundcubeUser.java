@@ -769,7 +769,7 @@ public final class RoundcubeUser {
         }
         @Override public Shell.Result nginxTest() { return Shell.run(SHORT, "nginx", "-t"); }
         // "one": they work even if nginx_enable is not YES in rc.conf.
-        @Override public Shell.Result nginxReload() { return Shell.run(SHORT, "service", "nginx", "onereload"); }
+        @Override public Shell.Result nginxReload() { return NginxReload.run(SHORT, "onereload"); }
         @Override public Shell.Result phpFpmTest() { return Shell.run(SHORT, "php-fpm", "-t"); }
         @Override public Shell.Result phpFpmReload() { return Shell.run(SHORT, "service", "php_fpm", "onereload"); }
 

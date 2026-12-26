@@ -78,14 +78,15 @@ public final class PanelProxy {
             }
             Shell.Result test = Shell.run(Duration.ofSeconds(30), "nginx", "-t");
             boolean running = Shell.run(Duration.ofSeconds(15), "service", "nginx", "status").success();
-            boolean good = test.success() && (!running || Shell.run(Duration.ofSeconds(30), "service", "nginx", "reload").success());
+            Shell.Result reload = test.success() && running ? NginxReload.run(Duration.ofSeconds(30), "reload") : null;
+            boolean good = test.success() && (reload == null || reload.success());
             if (good) {
                 LOGGER.info("[PanelProxy] DONE: nginx asks the panel for the mail programs' settings on port " + port + " (" + wrong.keySet() + ")");
                 return;
             }
             for (Map.Entry<Path, String> e : before.entrySet()) WholeFile.write(e.getKey(), e.getValue());
-            if (running) Shell.run(Duration.ofSeconds(30), "service", "nginx", "reload");
-            LOGGER.warning("[PanelProxy] ROLLED_BACK: nginx did not take port " + port + ": " + test.outputTrim());
+            if (running) NginxReload.run(Duration.ofSeconds(30), "reload");
+            LOGGER.warning("[PanelProxy] ROLLED_BACK: nginx did not take port " + port + ": " + (reload == null ? test : reload).outputTrim());
         } catch (Exception e) {
             LOGGER.warning("[PanelProxy] failed: " + e.getMessage());
         }

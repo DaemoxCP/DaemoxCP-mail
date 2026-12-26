@@ -3119,6 +3119,7 @@ the panel's resources) claims a permission or a licence from a trademark owner.
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.PemTlsTest        # openssl
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.OwnCertificateTest         # as root, openssl, a database/ folder of its own
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PortsTest           # as root with nginx, nginx's own answer too
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.NginxReloadTest     # with nginx, on one of its own too
     NODE_PATH=$(npm root -g) node tests/panel-door-browser-test.js <folder of the pages> [<folder for screenshots>]
     zsh tests/menu-mistakes.zsh mail <ssh key> <host> <panel folder> <jar's name> <server's address>
 
@@ -3133,6 +3134,9 @@ everything is in order, and each mistake is found by itself with what to do; wha
 without one makes it and goes on, and the webmail takes the panel's only when it covers its name too. **PortsTest** — the
 panel and the webmail on other ports: one that a program of the server has is refused with its name, nginx asks the panel
 on its real port, the webmail and the public addresses together on 443, and no port written in anywhere else.
+**NginxReloadTest** — nginx's reload is over when the new configuration answers: on a real nginx of the test's own, asked
+right after it twenty times; a port another program has is a reload that failed, with nginx's reason; and no other code of
+the panel reloads nginx by itself.
 **OutsideCheckTest** — what a stranger gets from the panel's name, each answer told apart. **ZoneDnsTest** — the name asked
 of its own zone's name servers, with a DNS made by the test: who has just added a record and presses "Try again" hears the
 new answer, not the one the server's resolver remembers. **PanelDoorTest** — when "Who can open this panel"
