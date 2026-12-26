@@ -23,7 +23,7 @@
 #    the series, so pkg really updates it (downloads, reinstalls the files, runs the scripts). The webmail database's
 #    schema is already the new one: updatedb.sh has nothing to do.
 #  - python: all real. py311-build from the catalog, locked like the rest of the stack; hidapi and libevent, orphans
-#    left by an old test, marked as installed on request for the duration, so that autoremove touches only the py311
+#    left by an old test where they are, marked as installed on request for the duration, so that autoremove touches only the py311
 #    family (with them the job skips it, and rightly).
 #  - mysql84: real 8.0 server and client, from the catalog; a new 8.0 datadir, with 8.4's databases and accounts
 #    loaded again (a logical dump, the accounts with their hash, never the password). 8.4's datadir is set aside. In
@@ -71,7 +71,7 @@ python)
     pkg query '%n %a' hidapi libevent > "$W/python-automatic-before.txt"
     pkg install -y py311-build
     pkg lock -y py311-build
-    pkg set -y -A 0 hidapi libevent
+    while read -r n _; do pkg set -y -A 0 "$n"; done < "$W/python-automatic-before.txt"
     echo "py311 now: $(pkg query %n | grep -E '^(py311-|python311$)' | tr '\n' ' ')"
     echo "autoremove would remove: $(pkg autoremove -n 2>/dev/null | sed -n 's/^	\([^:]*\):.*/\1/p' | tr '\n' ' ')"
     ;;
