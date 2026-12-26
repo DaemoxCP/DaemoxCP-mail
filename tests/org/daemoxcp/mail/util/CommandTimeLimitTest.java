@@ -52,7 +52,6 @@ public class CommandTimeLimitTest {
         {"Main.java", "int exitCode = process.waitFor()", "an installation script: pkg can take long, a limit would cut it"},
         {"UpdateManager.java", "int code = p.waitFor()", "a guard thread stops the process at its limit"},
         {"PkgBranch.java", "int code = p.waitFor()", "a guard thread stops the process at its limit"},
-        {"PanelTls.java", "p.waitFor();", "keytool, at the first start, before the panel serves"},
         {"ServiceControl.java", "int exitCode = process.waitFor()", "the mail configuration script: a limit would leave"
                 + " the files half written"},
         {"ReinstallJob.java", "pb.start().waitFor()", "daemon(8), which ends as soon as the child is detached"},
@@ -89,8 +88,6 @@ public class CommandTimeLimitTest {
                 + " panel and starts the new one, with the state and the lock in its environment"},
         {"AppleProfile.java", "new ProcessBuilder(cmd).redirectError(", "openssl cms, bytes in and out: a signed profile"
                 + " is binary"},
-        {"PanelTls.java", "\"keytool\", \"-genkeypair\"", "keytool at the first start, with the terminal's input"
-                + " and output"},
         {"ServiceControl.java", "\"/bin/sh\", scriptPath", "the mail configuration script: no limit on purpose, cut in"
                 + " the middle it would leave the files half written"},
         {"PostfixMaps.java", "tool, \"-s\", table", "postmap -s of a whole map, read as a stream and hashed"},
@@ -555,9 +552,10 @@ public class CommandTimeLimitTest {
                         && !(Boolean) withPrefix.invoke(null, "roundcube.php84-1.0  x\n", "roundcube-php")
                         && !(Boolean) withPrefix.invoke(null, "", "roundcube-php"));
         String install = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/ServerInstallation.java"));
-        check("the installation writes the panel's key 600 from the start, not in place and then chmod",
-                !install.contains("writeString(java.nio.file.Paths.get(panelKeyPath)") && !install.contains("\"chmod\", \"600\"")
-                        && install.contains("TemporaryFiles.file(keyFile.getParent()"));
+        String certificate = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/security/WebmailCertificate.java"));
+        check("the installation writes the webmail's key 600 from the start, not in place and then chmod",
+                !install.contains("panelKeyPath") && !install.contains("\"chmod\", \"600\"") && install.contains("WebmailCertificate.first(")
+                        && certificate.contains("ServiceFolderFile.put(key(), key, \"root\", \"wheel\", \"600\", null)"));
 
         slowInstallations();
 

@@ -5,6 +5,7 @@ import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.PemTls;
 import org.daemoxcp.mail.sqli.dataBaseManager;
+import org.daemoxcp.mail.system.OwnPorts;
 import org.daemoxcp.mail.system.Product;
 
 import java.sql.ResultSet;
@@ -42,7 +43,9 @@ public class ModifyData implements GuidedSetup.Form {
     private static final Pattern HOST_PATTERN = Pattern.compile("^[a-zA-Z0-9.-]+$");
     private static final Pattern PREFIX_PATTERN = Pattern.compile("^[a-zA-Z0-9_-]{1,20}$");
 
-    private static final String PORT_HINT = "[0-9] (1-65535)";
+
+    /** The port it has now, and the webmail's: a new one is checked against them (OwnPorts). */
+    private int savedPort = -1, webmailPort = -1;
 
     public ModifyData(dataBaseManager dbmanager) {
         this.database_manager = dbmanager;
@@ -71,6 +74,8 @@ public class ModifyData implements GuidedSetup.Form {
         try (ResultSet result = this.database_manager.get_data_config()) {
             if (result.next()) {
                 setTextSafe(panelPort, result.getString("panel_port"));
+                savedPort = OwnPorts.number(result.getString("panel_port"));
+                webmailPort = OwnPorts.number(result.getString("roundcube_port"));
                 setTextSafe(panelHost, result.getString("panel_host"));
                 setTextSafe(panelSslCert, result.getString("panel_ssl_cert"));
                 setTextSafe(panelSslCertKey, database_manager.panelTlsKey());
@@ -146,7 +151,7 @@ public class ModifyData implements GuidedSetup.Form {
     public void show(MultiWindowTextGUI gui) {
         this.gui = gui;
         FormLayout form = new FormLayout()
-                .add(I18n.tr("console.cfg.port"), panelPort, PORT_HINT)
+                .add(I18n.tr("console.cfg.port"), panelPort, I18n.tr("console.cfg.portHint"))
                 .add(I18n.tr("console.cfg.host"), panelHost, I18n.tr("console.cfg.hostHint"))
                 .add(I18n.tr("console.cfg.cert"), panelSslCert, I18n.tr("console.cfg.pemHint"))
                 .add(I18n.tr("console.cfg.key"), panelSslCertKey, I18n.tr("console.cfg.pemHint"))
@@ -220,6 +225,9 @@ public class ModifyData implements GuidedSetup.Form {
     private String validateInputs() {
         Typed t = typed();
         List<String> errors = new ArrayList<>(problems(t));
+        int port = OwnPorts.number(t.port());
+        String taken = port < 1 ? null : OwnPorts.problem(whose(), port, savedPort, webmailPort, OwnPorts::listening);
+        if (taken != null) errors.add(taken);
         resolvedCert = resolve(t.cert().strip(), I18n.tr("console.cfg.certName"), errors);
         resolvedKey = resolve(t.key().strip(), I18n.tr("console.cfg.keyName"), errors);
         resolvedChain = resolve(t.chain().strip(), I18n.tr("console.cfg.chainName"), errors);

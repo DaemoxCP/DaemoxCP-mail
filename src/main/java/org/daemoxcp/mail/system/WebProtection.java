@@ -117,6 +117,17 @@ public class WebProtection {
     }
 
     public static String configuration(String cert, String key) {
+        String webmail = org.daemoxcp.mail.Main.dbManager == null ? "" : org.daemoxcp.mail.Main.dbManager.getRoundcubePort();
+        // The listen lines of the family chosen in Settings (IpFamily); with no choice, IPv4 and IPv6 as always.
+        return IpFamily.withNginxListen(configuration(cert, key, PanelProxy.port(), "443".equals(webmail)), 443, IpFamily.chosen());
+    }
+
+    /**
+     * With the panel's port, and with the webmail on 443 too: there the webmail's own block for other names is the
+     * default one (NginxMain answers them 444), and nginx takes one default for a port. This block then answers by name,
+     * the two names mail programs and other mail servers ask for. Pure.
+     */
+    static String configuration(String cert, String key, int panelPort, boolean besideWebmail) {
         String text = """
             # DaemoxCP Mail's public surface on port 443.
             # Written by DaemoxCP Mail: do not edit by hand, it would be overwritten.
@@ -165,7 +176,7 @@ public class WebProtection {
 
                 # The only thing passed to the panel, and only on this exact path.
                 location = /mail/config-v1.1.xml {
-                    proxy_pass https://127.0.0.1:2096/autoconfig/mail/config-v1.1.xml;
+                    proxy_pass https://127.0.0.1:%s/autoconfig/mail/config-v1.1.xml;
                     proxy_set_header Host $host;
                     proxy_connect_timeout 3s;
                     proxy_read_timeout    5s;
@@ -175,9 +186,8 @@ public class WebProtection {
                 # Everything else does not exist.
                 location / { return 404; }
             }
-            """.formatted(cert, key, ACCESS_LOG, POLICY_FILE);
-        // The listen lines of the family chosen in Settings (IpFamily); with no choice, IPv4 and IPv6 as always.
-        return IpFamily.withNginxListen(text, 443, IpFamily.chosen());
+            """.formatted(cert, key, ACCESS_LOG, POLICY_FILE, String.valueOf(panelPort));
+        return !besideWebmail ? text : text.replace(" ssl default_server;", " ssl;").replace("server_name _;", "server_name mta-sts.* autoconfig.*;");
     }
 
     /*
@@ -550,7 +560,8 @@ public class WebProtection {
         RunResult a = run("sh", "-c",
                 "fetch -q -o - --no-verify-peer --no-verify-hostname -T 5 "
               + "https://127.0.0.1/.well-known/mta-sts.txt 2>/dev/null "
-              + "|| curl -sk --max-time 5 https://127.0.0.1/.well-known/mta-sts.txt");
+              // By name, for when the webmail is on 443 too and this block answers only to its names
+              + "|| curl -sk --max-time 5 --resolve mta-sts.invalid:443:127.0.0.1 https://mta-sts.invalid/.well-known/mta-sts.txt");
         boolean policy = a.output != null && a.output.contains("version: STSv1");
         r.put("policy", policy);
         if (!policy)

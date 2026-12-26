@@ -140,7 +140,10 @@ public final class ProviderFirewall {
         JSONObject web = new JSONObject();
         for (Door d : List.of(panel, webmail)) {
             if (d.port() <= 0) continue;
-            String from = d.cloudflare() == null ? "unknown" : d.cloudflare() ? "cloudflare" : d == panel ? "yours" : "everyone";
+            // A webmail on 443 shares it with MTA-STS, which every mail server asks for: that port is open to everyone, and
+            // a rule for Cloudflare only beside it would say the opposite.
+            String from = mail.contains(d.port()) ? "everyone"
+                    : d.cloudflare() == null ? "unknown" : d.cloudflare() ? "cloudflare" : d == panel ? "yours" : "everyone";
             web.put(d == panel ? "panel" : "webmail", new JSONObject().put("port", d.port()).put("name", d.name()).put("from", from));
         }
         return new JSONObject().put("ssh", new JSONArray(sshPorts)).put("open", new JSONArray(mail)).put("web", web).put("pop3", pop3);

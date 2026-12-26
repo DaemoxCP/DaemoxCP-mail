@@ -113,7 +113,7 @@ final class WebmailHandlers {
                 }
 
                 // Read actual SSL paths from nginx.conf
-                String[] nginxSslPaths = readNginxRoundcubeSslPaths();
+                String[] nginxSslPaths = org.daemoxcp.mail.system.NginxMain.webmailCertificate();
                 String certPath = nginxSslPaths[0].isEmpty() ? "/usr/local/etc/ssl/mail/fullchain.pem" : nginxSslPaths[0];
                 String keyPath = nginxSslPaths[1].isEmpty() ? "/usr/local/etc/ssl/mail/privkey.pem" : nginxSslPaths[1];
 
@@ -192,6 +192,19 @@ final class WebmailHandlers {
                     String currentCert = Main.dbManager != null ? Main.dbManager.getRoundcubeSslCert() : "";
                     String currentKey = Main.dbManager != null ? Main.dbManager.getRoundcubeSslKey() : "";
                     String currentChain = Main.dbManager != null ? Main.dbManager.getRoundcubeSslChain() : "";
+                    // Servers installed before 26/12/2026 with the panel's certificate, or the mail server's, on the
+                    // webmail have no paths here: the certificate in use stays. It became the mail server's.
+                    if (currentCert == null || currentCert.isEmpty() || currentKey == null || currentKey.isEmpty()) {
+                        String[] inUse = org.daemoxcp.mail.system.NginxMain.webmailCertificate();
+                        currentCert = inUse[0];
+                        currentKey = inUse[1];
+                    }
+                    // The one made here for the webmail's name follows the name.
+                    if (!newDomain.equals(oldDomain) && WebmailCertificate.none(currentCert, currentKey) && !currentCert.isEmpty()
+                            && WebmailCertificate.first(newDomain, null, null, null) == WebmailCertificate.First.MADE) {
+                        currentCert = WebmailCertificate.fullchain().toString();
+                        currentKey = WebmailCertificate.key().toString();
+                    }
 
                     // Step 1: Update SQLite roundcube_domain
                     boolean sqliteOk = false;
@@ -277,7 +290,7 @@ final class WebmailHandlers {
                     // A certificate with no key keeps the key in place (the page never has it: see the GET above),
                     // read here and checked against the certificate like a pasted one.
                     if (!certContent.isEmpty() && keyContent.isEmpty()) {
-                        String[] current = readNginxRoundcubeSslPaths();
+                        String[] current = org.daemoxcp.mail.system.NginxMain.webmailCertificate();
                         Path currentKey = Path.of(current[1].isEmpty() ? "/usr/local/etc/ssl/mail/privkey.pem" : current[1]);
                         if (!Files.isRegularFile(currentKey)) {
                             response.put("success", false);
@@ -454,35 +467,6 @@ final class WebmailHandlers {
         }
 
         server.sendJsonResponse(exchange, response);
-    }
-
-    /**
-     * Read current ssl_certificate and ssl_certificate_key from Nginx config.
-     * Checks sites-enabled/roundcube.conf first (written by the retired install_roundcube.sh), then nginx.conf
-     * (FullMailServerScript).
-     */
-    private String[] readNginxRoundcubeSslPaths() {
-        String[] result = {"", ""};
-        Path nginxConf = Path.of("/usr/local/etc/nginx/sites-enabled/roundcube.conf");
-        if (!Files.exists(nginxConf)) {
-            nginxConf = Path.of("/usr/local/etc/nginx/nginx.conf");
-        }
-        if (!Files.exists(nginxConf)) return result;
-
-        try {
-            List<String> lines = Files.readAllLines(nginxConf);
-            for (String line : lines) {
-                String trimmed = line.trim();
-                if (trimmed.startsWith("ssl_certificate ") && !trimmed.startsWith("ssl_certificate_key")) {
-                    result[0] = trimmed.replace("ssl_certificate", "").replace(";", "").trim();
-                } else if (trimmed.startsWith("ssl_certificate_key ")) {
-                    result[1] = trimmed.replace("ssl_certificate_key", "").replace(";", "").trim();
-                }
-            }
-        } catch (Exception e) {
-            SSLMailServer.LOGGER.warning("Could not read Nginx SSL paths: " + e.getMessage());
-        }
-        return result;
     }
 
     /**

@@ -131,28 +131,6 @@ public class SSLMailServer {
     private String sslCertContent;
     private String sslKeyContent;
 
-    public SSLMailServer(int port) throws Exception {
-        this.port = port;
-        this.server = HttpsServer.create(new InetSocketAddress(port), 0);
-
-        // Setup SSL
-        SSLContext sslContext = tls.createSSLContext();
-        server.setHttpsConfigurator(new HttpsConfigurator(sslContext) {
-            public void configure(HttpsParameters params) {
-                try {
-                    SSLContext context = getSSLContext();
-                    SSLParameters sslParams = context.getDefaultSSLParameters();
-                    params.setSSLParameters(sslParams);
-                } catch (Exception e) {
-                    LOGGER.log(Level.SEVERE, "Error configuring SSL", e);
-                }
-            }
-        });
-
-        // Setup routes
-        setupRoutes();
-    }
-
     /**
      * Constructor with SSL certificate and key content from SQLite config
      */

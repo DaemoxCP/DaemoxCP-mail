@@ -397,11 +397,11 @@ public class Autoconfig {
                 // static file could not, because the content depends on the domain.
                 String broken = MARKER + "\n"
                         + "    location = /mail/config-v1.1.xml {\n"
-                        + "        proxy_pass https://127.0.0.1:2096/autoconfig/mail/config-v1.1.xml;\n"
+                        + "        proxy_pass " + PanelProxy.url("/autoconfig/mail/config-v1.1.xml") + ";\n"
                         + "        proxy_set_header Host $host;\n"
                         + "    }\n"
                         + "    location = /.well-known/mta-sts.txt {\n"
-                        + "        proxy_pass https://127.0.0.1:2096/mta-sts/policy;\n"
+                        + "        proxy_pass " + PanelProxy.url("/mta-sts/policy") + ";\n"
                         + "        proxy_set_header Host $host;\n"
                         + "    }\n\n    ";
                 fresh = fresh.substring(0, i) + broken + fresh.substring(i);

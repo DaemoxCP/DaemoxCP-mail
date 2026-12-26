@@ -49,6 +49,18 @@ public class GuidedSetupTest {
         return new Pair(Files.readString(d.resolve("c.pem")), Files.readString(d.resolve("k.pem")));
     }
 
+    /** One signed by an authority, as Cloudflare's and Let's Encrypt's are. */
+    static Pair signed(String name) throws Exception {
+        Path d = Files.createTempDirectory(Path.of("").toAbsolutePath(), "signed");
+        Process p = new ProcessBuilder("/bin/sh", "-ec", "openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj '/CN=Test CA' -keyout ca.key -out ca.crt\n"
+                + "openssl req -newkey rsa:2048 -nodes -subj /CN=site -keyout k.pem -out site.csr\nprintf 'subjectAltName=DNS:%s\\n' \"$1\" > san\n"
+                + "openssl x509 -req -in site.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 30 -extfile san -out c.pem", "sh", name)
+                .directory(d.toFile()).redirectErrorStream(true).start();
+        String said = new String(p.getInputStream().readAllBytes());
+        if (p.waitFor() != 0) throw new IllegalStateException(said);
+        return new Pair(Files.readString(d.resolve("c.pem")), Files.readString(d.resolve("k.pem")));
+    }
+
     /** What a window does, opened in the menu's thread. */
     interface Opened { void on(MultiWindowTextGUI gui) throws Exception; }
 
@@ -149,8 +161,9 @@ public class GuidedSetupTest {
 
     /** Option 3: the webmail's name and certificate, with the panel's names already given. */
     static void webmail() throws Exception {
-        Pair own = generate(WEBMAIL);
+        Pair own = generate(WEBMAIL), mine = generate(NAME), signed = signed(NAME);
         for (String l : new String[]{"en", "it"}) {
+            db.update_panel_config(NAME, "2096", mine.certificate(), mine.key(), "", "p-");
             lang = l;
             I18n.setCurrent(l);
             OUT.println("\n== " + l + ": option 3, the webmail ==");
@@ -176,6 +189,13 @@ public class GuidedSetupTest {
             // Then straight to the server, without Cloudflare: as good, nothing to say.
             step(t("console.guide.webmail.cert.title"), t("console.guide.webmail.cert.text", "name", WEBMAIL),
                     t("console.guide.next"), t("console.guide.back"), t("console.clear"), t("console.cancel"));
+            // The panel has made its own: the webmail can go without too, and it is said what it will have.
+            key(KeyType.Tab, KeyType.Enter);
+            check("  left empty with a panel that has none either: the installation makes one", shows(t("console.rc.sslMade", "name", WEBMAIL)));
+            key(KeyType.Enter);
+            until(t("console.guide.webmail.cert.title"));
+            // With a real one on the panel, which does not cover the webmail's name.
+            db.update_panel_config(NAME, "2096", signed.certificate(), signed.key(), "", "p-");
             key(KeyType.Tab, KeyType.Enter);
             check("  left empty while the panel's does not cover it: said", shows(t("console.guide.webmail.cert.panels")) && words(screen()).contains(NAME));
             key(KeyType.Enter);
@@ -423,7 +443,7 @@ public class GuidedSetupTest {
             lang = l;
             I18n.setCurrent(l);
             form("panel", gui -> new ModifyData(db).open(gui), "console.allowedChars", List.of("console.cfg.port", "console.cfg.host",
-                    "console.cfg.cert", "console.cfg.key", "console.cfg.chain", "console.cfg.prefix"), List.of(t("console.cfg.hostHint"),
+                    "console.cfg.cert", "console.cfg.key", "console.cfg.chain", "console.cfg.prefix"), List.of(t("console.cfg.portHint"), t("console.cfg.hostHint"),
                     t("console.cfg.pemHint"), t("console.cfg.prefixHint")));
             form("webmail", gui -> new RoundcubeConfig(db).open(gui), "console.examples", List.of("console.rc.domain", "console.hint.port",
                     "console.rc.certPath", "console.rc.keyPath", "console.rc.chainPath"), List.of(t("console.rc.portExamples"),

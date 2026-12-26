@@ -3117,6 +3117,8 @@ the panel's resources) claims a permission or a licence from a trademark owner.
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.WelcomeTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.ConsoleFormsTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.PemTlsTest        # openssl
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.OwnCertificateTest         # as root, openssl, a database/ folder of its own
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PortsTest           # as root with nginx, nginx's own answer too
     NODE_PATH=$(npm root -g) node tests/panel-door-browser-test.js <folder of the pages> [<folder for screenshots>]
     zsh tests/menu-mistakes.zsh mail <ssh key> <host> <panel folder> <jar's name> <server's address>
 
@@ -3127,6 +3129,10 @@ top, every entry, the way out. **ZoneListTest** — the time zone from the list 
 kept by two Enters, a letter that goes to a city, Esc back to the areas, a name written wrong and asked again.
 **InstallCheckTest** — "Check the installation" and `--check`: a good installation says
 everything is in order, and each mistake is found by itself with what to do; what stops an installation before it starts.
+**OwnCertificateTest** — the panel and the webmail without a certificate: the one made here has their own name, a start
+without one makes it and goes on, and the webmail takes the panel's only when it covers its name too. **PortsTest** — the
+panel and the webmail on other ports: one that a program of the server has is refused with its name, nginx asks the panel
+on its real port, the webmail and the public addresses together on 443, and no port written in anywhere else.
 **OutsideCheckTest** — what a stranger gets from the panel's name, each answer told apart. **ZoneDnsTest** — the name asked
 of its own zone's name servers, with a DNS made by the test: who has just added a record and presses "Try again" hears the
 new answer, not the one the server's resolver remembers. **PanelDoorTest** — when "Who can open this panel"

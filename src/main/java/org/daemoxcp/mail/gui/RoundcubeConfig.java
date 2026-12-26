@@ -7,6 +7,7 @@ import org.daemoxcp.mail.security.PemTls;
 import org.daemoxcp.mail.security.WebmailCertificate;
 import org.daemoxcp.mail.sqli.dataBaseManager;
 import org.daemoxcp.mail.system.InstallNames;
+import org.daemoxcp.mail.system.OwnPorts;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -39,6 +40,9 @@ public class RoundcubeConfig implements GuidedSetup.Form {
     private static final Pattern HOST_PATTERN = Pattern.compile("^[a-zA-Z0-9.-]+$");
     private static final Pattern PATH_PATTERN = Pattern.compile("^[a-zA-Z0-9./_-]*$");
 
+    /** The port it has now, and the panel's: a new one is checked against them (OwnPorts). */
+    private int savedPort = -1, panelPort = -1;
+
     public RoundcubeConfig(dataBaseManager dbmanager) {
         this.database_manager = dbmanager;
         initializeComponents();
@@ -66,6 +70,8 @@ public class RoundcubeConfig implements GuidedSetup.Form {
             if (result.next()) {
                 setTextSafe(domainBox, result.getString("roundcube_domain"));
                 String port = result.getString("roundcube_port");
+                savedPort = OwnPorts.number(port);
+                panelPort = OwnPorts.number(result.getString("panel_port"));
                 if (port != null && !port.isEmpty()) portBox.setText(port);
                 setTextSafe(certBox, result.getString("roundcube_ssl_cert"));
                 setTextSafe(keyBox, result.getString("roundcube_ssl_key"));
@@ -110,14 +116,20 @@ public class RoundcubeConfig implements GuidedSetup.Form {
     }
 
     /**
-     * Without one of its own the webmail takes the panel's (ServerInstallation), which must cover its name too, or
-     * Cloudflare refuses it; without either, the installation makes a self-signed one.
+     * With a real certificate on the panel the webmail wants one too: the panel's, when it covers its name, or its own.
+     * With none on the panel, the installation makes a self-signed one (WebmailCertificate).
      */
     @Override public String withoutCertificate(String name) {
         String panels = panel("panel_ssl_cert");
-        if (panels.isEmpty()) return null;
+        if (panels.isEmpty() || PemTls.issuer(panels) == PemTls.Issuer.ITSELF) return null;
         List<String> errors = PemTls.certificateErrors(whose(), name, panels, java.time.Instant.now());
         return errors.isEmpty() ? null : I18n.tr("console.guide.webmail.cert.panels") + "\n" + String.join("\n", errors);
+    }
+
+    /** What the webmail gets when it is given none: the panel's, if it covers its name too, or one made at the installation. */
+    private String withoutOne(String name) {
+        boolean panels = WebmailCertificate.covers(name, panel("panel_ssl_cert"), text(database_manager.panelTlsKey()));
+        return I18n.tr(panels ? "console.rc.sslPanels" : "console.rc.sslMade", Map.of("name", name));
     }
 
     private String panel(String column) {
@@ -160,7 +172,7 @@ public class RoundcubeConfig implements GuidedSetup.Form {
             }
         }
         String port = String.valueOf(port());
-        if (!confirmed(name, port, check == null ? I18n.tr("console.rc.sslDefault") + "\n" : ModifyData.about(check))) return false;
+        if (!confirmed(name, port, check == null ? withoutOne(name) + "\n" : ModifyData.about(check))) return false;
         try {
             if (check != null) WebmailCertificate.save(full + "\n", own + "\n", "");
         } catch (java.io.IOException e) {
@@ -228,6 +240,9 @@ public class RoundcubeConfig implements GuidedSetup.Form {
     private String validateInputs() {
         Typed t = typed();
         List<String> errors = new ArrayList<>(problems(t));
+        int port = OwnPorts.number(t.port());
+        String taken = port < 1 ? null : OwnPorts.problem(whose(), port, savedPort, panelPort, OwnPorts::listening);
+        if (taken != null) errors.add(taken);
         certCheck = null;
         if (errors.isEmpty() && !t.cert().isEmpty()) {
             try {
@@ -247,7 +262,7 @@ public class RoundcubeConfig implements GuidedSetup.Form {
             say("console.invalidTitle", I18n.tr("console.invalidText") + "\n\n" + validationErrors);
             return;
         }
-        String about = certCheck == null ? I18n.tr("console.rc.sslDefault") + "\n" : I18n.tr("console.rc.sslTheseFiles") + "\n" + ModifyData.about(certCheck);
+        String about = certCheck == null ? withoutOne(domainBox.getText()) + "\n" : I18n.tr("console.rc.sslTheseFiles") + "\n" + ModifyData.about(certCheck);
         if (!confirmed(domainBox.getText(), portBox.getText(), about)) return;
         if (saveDataToDatabase()) {
             say("console.savedTitle", I18n.tr("console.rc.saved", Map.of("url", url())));

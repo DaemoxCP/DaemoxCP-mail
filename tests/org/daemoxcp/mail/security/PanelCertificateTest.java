@@ -162,6 +162,12 @@ public class PanelCertificateTest {
         rules = of.apply(false, true);
         check("  the webmail alone through Cloudflare: the list is of use", from(rules, "panel").equals("2096 yours")
                 && from(rules, "webmail").equals("8443 cloudflare") && ProviderFirewall.throughCloudflare(rules));
+        for (Boolean through : new Boolean[]{true, false, null}) {
+            JSONObject on443 = ProviderFirewall.rules(new java.util.TreeSet<>(List.of(22)), new ProviderFirewall.Door(2087, "mail1.example.net", true),
+                    new ProviderFirewall.Door(443, "webmail.example.org", through), false);
+            check("  the webmail on 443, where MTA-STS is too: open to everyone, whatever its name goes through (" + through + ")",
+                    from(on443, "webmail").equals("443 everyone") && from(on443, "panel").equals("2087 cloudflare"));
+        }
         rules = of.apply(null, false);
         check("  a name that is not in the DNS: not known yet, with the name", from(rules, "panel").equals("2096 unknown")
                 && rules.getJSONObject("web").getJSONObject("panel").getString("name").equals("mail1.example.net"));
