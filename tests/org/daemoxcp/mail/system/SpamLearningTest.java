@@ -142,6 +142,17 @@ public class SpamLearningTest {
             check("the link's target never read and still there", seen.stream().noneMatch(s -> s.contains("secret"))
                     && Files.readString(outside).equals("root's secret"));
 
+            Path half = Files.writeString(hamDir.resolve(".in.HHHHhh01"), "Subject: never written whole\n");
+            Files.setLastModifiedTime(half, FileTime.from(Instant.now().minus(Duration.ofMinutes(61))));
+            Path linked = Files.createSymbolicLink(hamDir.resolve(".in.llllLL02"), outside);
+            Path notOurs = Files.writeString(hamDir.resolve(".keep"), "x");
+            Files.setLastModifiedTime(notOurs, FileTime.from(Instant.now().minus(Duration.ofDays(9))));
+            check("one whose program stopped an hour ago: gone; the one being written, a link, another name stay",
+                    SpamLearner.removeUnfinished(spool, Instant.now()) == 1 && !Files.exists(half) && Files.exists(spam.resolve(".in.cccccccc"))
+                    && Files.isSymbolicLink(linked) && Files.readString(outside).equals("root's secret") && Files.exists(notOurs));
+            check("  the names are the ones the program gives", SpamLearning.programContent().contains("$dir/.in.XXXXXXXX")
+                    && learner.indexOf("removeUnfinished(spool, Instant.now())") < learner.indexOf("if (nothingWaiting(spool)) return;"));
+
             Files.writeString(spam.resolve("1700000010.eeeeeeee"), "Subject: a\n\na\n");
             Files.writeString(spam.resolve("1700000011.ffffffff"), "Subject: b\n\nb\n");
             java.util.Map<String, Integer> none = new java.util.LinkedHashMap<>();

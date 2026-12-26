@@ -1,5 +1,7 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.security.TemporaryFiles;
+
 import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
@@ -229,14 +231,20 @@ public final class RootSshKeys {
             Files.setPosixFilePermissions(DIR, PosixFilePermissions.fromString("rwx------"));
         }
         if (!current.isEmpty()) {
-            Path prev = Files.createTempFile(DIR, ".authorized_keys.", ".prev");
-            Files.writeString(prev, current, StandardCharsets.UTF_8);
-            Files.setPosixFilePermissions(prev, PosixFilePermissions.fromString("rw-------"));
-            Files.move(prev, PREVIOUS, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            replace(PREVIOUS, ".prev", current);
         }
-        Path tmp = Files.createTempFile(DIR, ".authorized_keys.", ".new");
-        Files.writeString(tmp, next, StandardCharsets.UTF_8);
-        Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-------"));
-        Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        replace(FILE, ".new", next);
+    }
+
+    /** The file whole or as it was, root's alone; the copy written beside it never stays. */
+    private static void replace(Path file, String suffix, String text) throws IOException {
+        Path tmp = TemporaryFiles.file(DIR, ".authorized_keys.", suffix);
+        try {
+            Files.writeString(tmp, text, StandardCharsets.UTF_8);
+            Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-------"));
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
     }
 }

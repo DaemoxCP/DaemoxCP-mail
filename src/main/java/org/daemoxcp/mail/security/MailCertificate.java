@@ -247,7 +247,7 @@ public final class MailCertificate {
 
     /** A temporary file in the same folder, its owner and modes set, then renamed over the target (never followed). */
     static void atomic(Path target, String text, String mode) throws IOException {
-        Path tmp = Files.createTempFile(target.getParent(), "." + target.getFileName() + ".", ".new");
+        Path tmp = TemporaryFiles.file(target.getParent(), "." + target.getFileName() + ".", ".new");
         try {
             Files.writeString(tmp, text, StandardCharsets.US_ASCII);
             PosixFileAttributeView v = Files.getFileAttributeView(tmp, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);

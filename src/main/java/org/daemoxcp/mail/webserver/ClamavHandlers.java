@@ -4,6 +4,7 @@ import com.sun.net.httpserver.*;
 import java.io.*;
 import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.ErrorText;
 import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONArray;
@@ -398,7 +399,7 @@ final class ClamavHandlers {
         try {
             // EICAR standard test string -- recognised by ALL antivirus software, harmless
             String eicar = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
-            tmp = java.nio.file.Files.createTempFile("eicar-test-", ".txt");
+            tmp = TemporaryFiles.file(TemporaryFiles.system(), "eicar-test-", ".txt");
             java.nio.file.Files.writeString(tmp, eicar, java.nio.charset.StandardCharsets.US_ASCII);
             // Perm 644 so the clamav user can read it
             try {

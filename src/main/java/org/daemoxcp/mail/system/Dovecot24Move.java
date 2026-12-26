@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.ErrorText;
 import org.daemoxcp.mail.util.Shell;
 import org.json.JSONArray;
@@ -478,7 +479,7 @@ public final class Dovecot24Move {
             job.advance(5, TOT);
             job.write("");
             job.write("[5/" + TOT + "] " + I18n.tr("server.um.dv24move.s5"));
-            script = Files.createTempFile("dovecot24-config-", ".sh");
+            script = TemporaryFiles.file(TemporaryFiles.system(), "dovecot24-config-", ".sh");
             Files.setPosixFilePermissions(script, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
             Files.writeString(script, "#!/bin/sh\nset -e\n" + org.daemoxcp.mail.scripts.DovecotConfig.fromPanelConfig().scriptFragment() + "\n");
             // The password from the ENVIRONMENT, as in the regeneration: not in the text of the script nor on the

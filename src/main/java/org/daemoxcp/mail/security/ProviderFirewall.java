@@ -216,7 +216,7 @@ public final class ProviderFirewall {
     static void write(Path file, String text) throws IOException {
         Path dir = file.getParent();
         Files.createDirectories(dir);
-        Path tmp = Files.createTempFile(dir, ".provider-firewall-", ".tmp",
+        Path tmp = TemporaryFiles.file(dir, ".provider-firewall-", ".tmp",
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         try {
             Files.writeString(tmp, text, StandardCharsets.UTF_8);

@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.BufferedReader;
@@ -116,7 +117,7 @@ public final class ManageSieveLocal {
                     + before + "): ManageSieve left as it is");
             return false;
         }
-        Path saved = Files.exists(file) ? Files.createTempFile(file.getParent().getParent(), ".managesieve-", ".saved") : null;
+        Path saved = Files.exists(file) ? TemporaryFiles.file(file.getParent().getParent(), ".managesieve-", ".saved") : null;
         if (saved != null) Files.copy(file, saved, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         try {
             write(file, content);

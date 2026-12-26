@@ -2,6 +2,8 @@
 
 [English](README.md) · **Italiano**
 
+Scritta: 22 novembre 2026 · Ultima modifica: 24 dicembre 2026
+
 Come sostituire il pannello che gira su un server con una release più nuova, e come tornare indietro. Fa tutto un
 solo programma, `daemoxcp-mail-update`: lo lancia il pulsante *Installa* della pagina *Aggiornamenti*, e puoi
 lanciarlo tu dal terminale del server. Mette il jar nuovo al suo posto e si ferma al primo segnale che qualcosa non

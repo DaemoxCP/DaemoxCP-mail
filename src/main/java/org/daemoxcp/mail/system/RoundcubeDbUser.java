@@ -4,6 +4,7 @@ import org.daemoxcp.mail.database.MysqlRoot;
 import org.daemoxcp.mail.database.SqlCatalog;
 import org.daemoxcp.mail.integration.RoundcubeSsoManager;
 import org.daemoxcp.mail.security.PanelSecrets;
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
@@ -769,7 +770,7 @@ public final class RoundcubeDbUser {
             String base = "https://" + s.name() + ":" + s.port() + "/";
             Path dir = null;
             try {
-                dir = Files.createTempDirectory(Path.of(WORK_DIR), ".roundcube-login-",
+                dir = TemporaryFiles.folder(Path.of(WORK_DIR), ".roundcube-login-",
                         PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
                 Path jar = dir.resolve("cookies"), url = dir.resolve("url");
                 Files.writeString(url, "url = \"" + base + "?_sso=" + t.token + "\"\n", StandardCharsets.UTF_8);

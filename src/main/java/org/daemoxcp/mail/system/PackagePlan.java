@@ -3,6 +3,7 @@ package org.daemoxcp.mail.system;
 import org.json.JSONArray;
 import org.daemoxcp.mail.i18n.I18n;
 import org.json.JSONObject;
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.Shell;
 
 import java.nio.charset.StandardCharsets;
@@ -373,6 +374,9 @@ public final class PackagePlan {
         }
     }
 
+    /** The name of the copies of pkg's database, before Java's own number. */
+    private static final String COPY = "panel-simulation.";
+
     /**
      * As above, for any command. The database copy is made if there is something to unlock or to forget; the
      * packages to forget are removed from the copy with JDBC (the rows, not the files: PKGDB_FORGET_PACKAGE), and
@@ -386,18 +390,20 @@ public final class PackagePlan {
         String copy = null;
         try {
             if (!toUnlock.isEmpty() || !cmd.forget().isEmpty()) {
+                // Before the free space is measured: a copy that an interrupted simulation left goes away here. A
+                // simulation lasts minutes, hours never: the copy, hundreds of megabytes, may be another job's in use.
+                try {
+                    copy = TemporaryFiles.folder(java.nio.file.Path.of("/var/tmp"), COPY, Duration.ofHours(6),
+                            java.nio.file.attribute.PosixFilePermissions.asFileAttribute(java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"))).toString();
+                } catch (java.io.IOException e) {
+                    return failed(I18n.tr("server.plan.noFolder", java.util.Map.of("d", e.getClass().getSimpleName())));
+                }
                 String db = dbFolder();
                 long kb = number(sh("du -sk \"$1\" 2>/dev/null | cut -f1", 120, db));
                 long free = number(sh("df -k /var/tmp 2>/dev/null | tail -1 | awk '{print $4}'", 30));
                 if (kb <= 0) return failed(I18n.tr("server.plan.cannotMeasure", java.util.Map.of("db", String.valueOf(db))));
                 if (free < kb * 2)
                     return failed(I18n.tr("server.plan.noSpace", java.util.Map.of("mb", String.valueOf(kb / 1024), "free", String.valueOf(free / 1024))));
-                copy = sh("mktemp -d /var/tmp/panel-simulation.XXXXXX 2>/dev/null", 30);
-                if (!copy.matches("/var/tmp/panel-simulation\\.[A-Za-z0-9]{6,}")) {
-                    String oddFolder = copy;
-                    copy = null;
-                    return failed(I18n.tr("server.plan.mktempFailed", java.util.Map.of("d", String.valueOf(oddFolder))));
-                }
                 Shell.Result cp = Shell.runShellWith(Duration.ofSeconds(600), "cp -Rp \"$1\"/. \"$2\"/ 2>&1", db, copy);
                 if (!cp.success()) return failed(I18n.tr("server.plan.copyFailed", java.util.Map.of("out", String.valueOf(cp.outputTrim()))));
                 for (String n : toUnlock) {
@@ -422,19 +428,19 @@ public final class PackagePlan {
                     .put("onBackup", copy != null)
                     .put("command", cmd.shown());
         } finally {
-            // The copy always goes away. The path is the one created by mktemp and verified above.
+            // The copy always goes away, whatever happened: the path is the one made above.
             if (copy != null) Shell.runShellWith(Duration.ofSeconds(300), "rm -rf \"$1\"", copy);
         }
     }
 
     /**
-     * Forgets those packages in the COPY of pkg's database (folder 'copy', created by mktemp above): database rows,
+     * Forgets those packages in the COPY of pkg's database (folder 'copy', made above): database rows,
      * not files. null if it worked, otherwise the reason. A name that is not there is an error: the plan would say
      * to remove something that is not there.
      */
     private static String forget(String copy, List<String> names) {
         if (names.isEmpty()) return null;
-        if (copy == null || !copy.matches("/var/tmp/panel-simulation\\.[A-Za-z0-9]{6,}")) return "not a simulation copy: " + copy;
+        if (copy == null || !copy.matches("/var/tmp/" + java.util.regex.Pattern.quote(COPY) + "[0-9]{1,20}")) return "not a simulation copy: " + copy;
         try (java.sql.Connection c = org.daemoxcp.mail.database.CatalogGuard.open("jdbc:sqlite:" + copy + "/local.sqlite")) {
             try (java.sql.Statement st = c.createStatement()) {
                 st.execute(org.daemoxcp.mail.database.SqlCatalog.PKGDB_FOREIGN_KEYS_ON);

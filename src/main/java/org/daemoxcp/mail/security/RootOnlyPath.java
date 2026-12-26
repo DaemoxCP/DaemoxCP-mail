@@ -67,7 +67,7 @@ public final class RootOnlyPath {
     private static final Set<PosixFilePermission> FOLDER_MODE = PosixFilePermissions.fromString("rwxr-xr-x");
 
     /** The user of the process: root for the root part. A folder of its own cannot be changed by anyone else. */
-    private static final int SELF = selfUid();
+    static final int SELF = selfUid();
 
     private static int selfUid() {
         try {

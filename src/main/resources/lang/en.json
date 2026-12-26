@@ -3424,7 +3424,7 @@
   "server.plan.familyConflict": "the plan would install {newer}, but {twin} of the same family is already installed and the two fight over the same files. The lock is not the cause here: {twin} is not protected.",
   "server.plan.familyLockedNewer": "the plan would install {newer} because {twin} is protected, and to pkg a protected package is \"not available\". I am not unlocking it: the catalog has a newer version ({installed} installed, {catalog} in the catalog), so unlocking it would be an update nobody asked for. Update {twin} from its own card first.",
   "server.plan.lockedUnknown": "pkg considers it locked, but it is not in the list of locked packages read earlier: reload the status",
-  "server.plan.mktempFailed": "mktemp did not create the folder for the simulation: {d}",
+  "server.plan.noFolder": "Cannot create the folder for the simulation in /var/tmp: {d}",
   "server.plan.noNewer": "(no newer version)",
   "server.plan.noSpace": "simulating needs a copy of the pkg database ({mb} MB) in /var/tmp, which has {free} MB free: at least twice as much is needed.",
   "server.plan.noTotal": "no total",

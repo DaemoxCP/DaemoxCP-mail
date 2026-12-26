@@ -7,6 +7,7 @@ import java.io.*;
 import java.sql.ResultSet;
 import org.daemoxcp.mail.gui.Welcome;
 import org.daemoxcp.mail.scripts.*;
+import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.system.InstallLocks;
 import org.daemoxcp.mail.util.WholeFile;
 
@@ -361,7 +362,7 @@ public final class ServerInstallation {
                             // the target. Written in place and then chmod-ed, a new key was 644 (readable by every
                             // user) until the chmod, and stayed so if the chmod failed, since its exit was not read
                             java.nio.file.Path keyFile = java.nio.file.Paths.get(panelKeyPath);
-                            java.nio.file.Path keyTmp = java.nio.file.Files.createTempFile(keyFile.getParent(), ".privkey.", ".new");
+                            java.nio.file.Path keyTmp = TemporaryFiles.file(keyFile.getParent(), ".privkey.", ".new");
                             try {
                                 java.nio.file.Files.writeString(keyTmp, panelKey);
                                 java.nio.file.Files.move(keyTmp, keyFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING,

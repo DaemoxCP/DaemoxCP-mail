@@ -24,6 +24,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 /**
  * The root part of the panel hands over to Rspamd the messages that users have moved into Junk or out of it
@@ -42,6 +43,9 @@ public final class SpamLearner {
     private static final Logger LOGGER = Logger.getLogger(SpamLearner.class.getName());
 
     static final Duration MAX_AGE = Duration.ofDays(7);
+    /** The names the program gives while it writes (SpamLearning.programContent, mktemp), and how long that can last at most. */
+    private static final Pattern UNFINISHED = Pattern.compile("\\.(in|check)\\.[A-Za-z0-9]{8}");
+    static final Duration WRITING = Duration.ofHours(1);
     static final int PER_ROUND = 200;
     static final String CONTROLLER = "http://127.0.0.1:11334/";
 
@@ -90,6 +94,26 @@ public final class SpamLearner {
         }
         out.sort(null);
         return out.size() > PER_ROUND ? out.subList(0, PER_ROUND) : out;
+    }
+
+    /**
+     * The messages whose program was stopped before it finished writing them (Dovecot restarted, a power cut): gone after
+     * an hour, or a piece of somebody's mail would stay there for good. Returns how many.
+     */
+    static int removeUnfinished(Path spool, Instant now) throws IOException {
+        int removed = 0;
+        for (String kind : SpamLearning.KINDS) {
+            Path dir = spool.resolve(kind);
+            if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) continue;
+            try (DirectoryStream<Path> s = Files.newDirectoryStream(dir)) {
+                for (Path p : s) {
+                    if (!UNFINISHED.matcher(p.getFileName().toString()).matches()) continue;
+                    BasicFileAttributes a = Files.readAttributes(p, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                    if (a.isRegularFile() && a.lastModifiedTime().toInstant().isBefore(now.minus(WRITING)) && Files.deleteIfExists(p)) removed++;
+                }
+            }
+        }
+        return removed;
     }
 
     /** The file without following links, at most expected bytes; null if it changed while being read. */
@@ -153,6 +177,8 @@ public final class SpamLearner {
         try {
             Path spool = Path.of(SpamLearning.SPOOL);
             if (!Files.isDirectory(spool, LinkOption.NOFOLLOW_LINKS)) return;
+            int unfinished = removeUnfinished(spool, Instant.now());
+            if (unfinished > 0) LOGGER.info("[SpamLearning] " + unfinished + " message(s) never written whole removed");
             if (nothingWaiting(spool)) return;
             String password = PanelSecrets.reread(PanelSecrets.RSPAMD_CONTROLLER_PASSWORD);
             if (password == null || password.isEmpty()) {
