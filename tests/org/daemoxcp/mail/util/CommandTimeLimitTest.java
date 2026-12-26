@@ -557,7 +557,7 @@ public class CommandTimeLimitTest {
         String install = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/ServerInstallation.java"));
         check("the installation writes the panel's key 600 from the start, not in place and then chmod",
                 !install.contains("writeString(java.nio.file.Paths.get(panelKeyPath)") && !install.contains("\"chmod\", \"600\"")
-                        && install.contains("createTempFile(keyFile.getParent()"));
+                        && install.contains("TemporaryFiles.file(keyFile.getParent()"));
 
         slowInstallations();
 
