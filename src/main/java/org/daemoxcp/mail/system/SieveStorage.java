@@ -135,9 +135,11 @@ public final class SieveStorage {
                 return putBack(current, "Dovecot did not reload");
             String mailbox = someMailbox(VMAIL);
             if (mailbox != null) {
-                Shell.Result list = Shell.run(Duration.ofSeconds(30), DOVEADM, "sieve", "list", "-u", mailbox);
-                if (!list.success() || list.outputTrim().contains("Error"))
-                    return putBack(current, "doveadm sieve list -u " + mailbox + " still fails: " + first(list.outputTrim()));
+                String fails = AfterReload.settled(() -> {
+                    Shell.Result list = Shell.run(Duration.ofSeconds(30), DOVEADM, "sieve", "list", "-u", mailbox);
+                    return list.success() && !list.outputTrim().contains("Error") ? null : first(list.outputTrim());
+                });
+                if (fails != null) return putBack(current, "doveadm sieve list -u " + mailbox + " still fails: " + fails);
             }
         }
         LOGGER.info("[SieveStorage] DONE: users' Sieve scripts (ManageSieve, the webmail's filters) in their mail folder,"

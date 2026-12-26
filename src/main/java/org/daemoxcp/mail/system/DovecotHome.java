@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -299,25 +300,27 @@ public final class DovecotHome {
 
     /**
      * Does Dovecot give the new home for a real mailbox? Null if yes; "UNVERIFIED ..." if no mailbox answers (a
-     * leftover folder of a removed mailbox is not a Dovecot user); otherwise the home it gives. Retries for about
-     * ten seconds: right after the reload the authentication process may not answer yet
-     * ("auth-master: userdb lookup: Disconnected unexpectedly", seen on the VM).
+     * leftover folder of a removed mailbox is not a Dovecot user); otherwise the home it gives. Right after the
+     * reload the authentication of before may still answer, with the home of before, or nobody may
+     * ("auth-master: userdb lookup: Disconnected unexpectedly", seen on the VM): asked again until it settles.
      */
     static String verify() throws InterruptedException {
         List<String> mailboxes = candidates(vmail, 5);
         if (mailboxes.isEmpty()) return null;
+        return AfterReload.settled(() -> asked(mailboxes, m -> Shell.run(Duration.ofSeconds(30), DOVEADM, "user", "-f", "home", "-u", m)));
+    }
+
+    /** One round of questions: the first mailbox that answers decides. */
+    static String asked(List<String> mailboxes, Function<String, Shell.Result> homeOf) {
         String said = "";
-        for (int attempt = 0; attempt < 10; attempt++) {
-            for (String mailbox : mailboxes) {
-                String[] p = mailbox.split("@");
-                String expected = of(p[1], p[0]).toString();
-                Shell.Result home = Shell.run(Duration.ofSeconds(30), DOVEADM, "user", "-f", "home", "-u", mailbox);
-                if (home.success())
-                    return home.outputTrim().equals(expected) ? null
-                            : "doveadm user -u " + mailbox + " gives the home " + first(home.outputTrim()) + ", not " + expected;
-                said = mailbox + ": " + first(home.outputTrim());
-            }
-            Thread.sleep(1000);
+        for (String mailbox : mailboxes) {
+            String[] p = mailbox.split("@");
+            String expected = of(p[1], p[0]).toString();
+            Shell.Result home = homeOf.apply(mailbox);
+            if (home.success())
+                return home.outputTrim().equals(expected) ? null
+                        : "doveadm user -u " + mailbox + " gives the home " + first(home.outputTrim()) + ", not " + expected;
+            said = mailbox + ": " + first(home.outputTrim());
         }
         return "UNVERIFIED " + said;
     }

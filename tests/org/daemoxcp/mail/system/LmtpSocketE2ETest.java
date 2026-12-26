@@ -18,7 +18,7 @@ import org.daemoxcp.mail.util.Shell;
  *     Postfix on it, a delivery still arrives;
  *  4. the move again: DONE (the VM stays as an upgraded server would be).
  * On a server not in the state of before (every fresh installation is already on the socket) it stops with STOPPED and
- * exit code 2 before changing anything: part 3 would put Postfix back on port 24 with nobody listening there.
+ * exit code 2 before changing anything, as it does without that mailbox: part 3 would put Postfix back on port 24 with nobody listening there.
  *   java -De2e.vm=yes -cp "tests:daemoxcp-mail.jar" org.daemoxcp.mail.system.LmtpSocketE2ETest
  */
 public class LmtpSocketE2ETest {
@@ -72,6 +72,11 @@ public class LmtpSocketE2ETest {
             System.out.println("STOPPED: this server is not in the state of before (the lmtp block the installer of main"
                     + " 09924051 wrote, Postfix on " + LmtpSocket.OLD_TRANSPORT + "); Postfix delivers with " + transportBefore
                     + ". Nothing was changed. The test needs a server installed before finding 234.");
+            System.exit(2);
+        }
+
+        if (!Shell.run(Duration.ofSeconds(30), "doveadm", "user", mailbox).success()) {
+            System.out.println("STOPPED: there is no mailbox " + mailbox + " to deliver to (give one with -De2e.mailbox). Nothing was changed.");
             System.exit(2);
         }
 

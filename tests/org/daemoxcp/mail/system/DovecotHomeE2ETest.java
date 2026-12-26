@@ -41,6 +41,8 @@ import java.util.stream.Stream;
  *  4. A mailbox whose rules the panel writes now: its home is there before the first delivery, and the first autoreply
  *     leaves no "duplicate db" error in the maillog.
  *  5. Second run: nothing changes.
+ *  6. Ten times the home of before and DovecotHome again: right after the reload the authentication of before still
+ *     answers for some hundredths of a second, and a good change must not be put back for that.
  * At the end the configuration goes back as it was, Dovecot reloads, the other mailboxes of the VM get their files back
  * in the root, and the test domain (dovecot-home.test: .test is reserved) is removed.
  *
@@ -185,6 +187,17 @@ public class DovecotHomeE2ETest {
         String conf = Files.readString(DovecotHome.authSql);
         check("nothing to do", DovecotHome.ensure() == null);
         check("  nothing changed", tree.equals(tree(VMAIL.resolve(DOMAIN))) && conf.equals(Files.readString(DovecotHome.authSql)));
+
+        System.out.println("\n== 6. Ten times in a row: the authentication of before never decides ==");
+        int good = 0;
+        for (int i = 0; i < 10; i++) {
+            Files.writeString(DovecotHome.authSql, savedConf);
+            run(60, "service", "dovecot", "reload");
+            Thread.sleep(1000);
+            String said = DovecotHome.ensure();
+            if (said == null && DovecotHome.usesHome(Files.readString(DovecotHome.authSql))) good++; else System.out.println("  " + said);
+        }
+        check("the new home taken " + good + " times of 10", good == 10);
     }
 
     // ---------------------------------------------------------------- the mail system
