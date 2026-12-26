@@ -89,6 +89,7 @@ function served(port, name) {
         before = JSON.parse(text);
         port = before.port || '8443';
         const keyBefore = hash(before.nginx_ssl_key);
+        const file = () => remote('stat -f %i ' + OWN + '/privkey.pem 2>/dev/null || true').trim(), fileBefore = file();
         certBefore = served(port, before.domain);
         console.log('    the webmail on ' + before.nginx_ssl_cert + ' and ' + before.nginx_ssl_key + ', served ' + certBefore.slice(-17));
         check('no private key in the answer', !/PRIVATE KEY/.test(text) && !('ssl_key_content' in before));
@@ -108,11 +109,14 @@ function served(port, name) {
         await page.click('[data-on-click="executeRcSslChange()"]');
         await confirmIfAsked();
         const done = await page.waitForFunction(() => getComputedStyle(document.getElementById('rcDomainStep3')).display !== 'none'
-            || document.querySelector('#panelNotices .alert'), null, { timeout: 60000 }).then(() => true, () => false);
-        const notice = await page.locator('#panelNotices .alert').allInnerTexts().catch(() => []);
-        check('saved, no "both are needed" (' + (notice.join(' | ').replace(/\s+/g, ' ') || 'steps shown') + ')', done && notice.length === 0);
+            || document.querySelector('#panelNotices .alert, #changeRcDomainModal .panel-dialog-notices .alert'), null, { timeout: 60000 }).then(() => true, () => false);
+        // A refusal is inside the window, which stays open: until 26/12/2026 it was waited for a minute and never said
+        const notice = await page.locator('#panelNotices .alert, #changeRcDomainModal .panel-dialog-notices .alert').allInnerTexts().catch(() => []);
+        check('saved, no "both are needed" (' + (notice.join(' | ').replace(/\s+/g, ' ') || (done ? 'steps shown' : 'no answer in a minute')) + ')', done && notice.length === 0);
         const after = JSON.parse(await state());
         check('nginx\'s key for the webmail is now its own copy (' + after.nginx_ssl_key + ')', after.nginx_ssl_key === OWN + '/privkey.pem');
+        // With the webmail's certificate already there the path says nothing: the file itself is a new one
+        check('written by this save', file() !== '' && file() !== fileBefore);
         check('the same key, by its hash', keyBefore !== '' && hash(after.nginx_ssl_key) === keyBefore);
         check('the key in place before is the same file it was', hash(before.nginx_ssl_key) === keyBefore);
         check('the webmail answers with the same certificate', served(port, before.domain) === certBefore && certBefore !== '');

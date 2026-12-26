@@ -76,6 +76,10 @@ public class OwnCertificateTest {
         try (var r = Main.dbManager.get_data_config()) { r.next(); return String.valueOf(r.getString(column)); }
     }
 
+    static String read(Path f) {
+        try { return Files.readString(f); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+
     static boolean start(String host, String certificate, String key) {
         Main.dbManager.update_panel_config(host, "2087", certificate, key, "", "kept-");
         return RootPartStart.certificateReady();
@@ -142,6 +146,15 @@ public class OwnCertificateTest {
         check("the panel's certificate is no longer the mail server's", !s.contains("ssl/mail/fullchain.pem") && s.contains("PanelCertificate.generate(keptHost)"));
         check("the webmail's paths are kept in the configuration", s.indexOf("WebmailCertificate.first(") > 0
                 && s.indexOf("updateRoundcubeConfig(roundcubeDomain", s.indexOf("WebmailCertificate.first(")) > 0);
+
+        System.out.println("\n== 5. The tests that run it write the certificate in a folder of their own");
+        // Until 26/12/2026 two of them wrote it over the test server's: the webmail there stayed with another name's.
+        List<Path> running;
+        try (var all = Files.walk(Path.of("tests/org"))) {
+            running = all.filter(f -> f.toString().endsWith(".java") && read(f).contains("getDeclaredMethod(\"" + "installOnTurn\"")).sorted().toList();
+        }
+        check("the tests that run the installation's body are found (" + running.size() + ")", running.size() >= 2);
+        for (Path f : running) check("  " + f.getFileName(), read(f).contains("TestHooks.webmailCertificateIn("));
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);
