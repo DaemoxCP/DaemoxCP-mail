@@ -21,7 +21,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 [English](README.md) · **Italiano**
 
-Scritta: 17 novembre 2026 · Ultima modifica: 25 dicembre 2026
+Scritta: 17 novembre 2026 · Ultima modifica: 26 dicembre 2026
 
 <img src="docs/screenshots/it/home.png" alt="La pagina Home di DaemoxCP Mail: i record DNS che servono al server di posta, col valore attuale e quello atteso" width="900">
 
@@ -804,9 +804,9 @@ sta per cambiare è selezionato *Annulla*: Tab fino a *OK*, poi Invio.
 
 Segui le opzioni in quest'ordine:
 
-1. **1) Fuso orario, orologio (NTP) e risolutore DNS.** Scrivi il fuso orario del server come nome IANA (per esempio
-   `Europe/Rome` o `UTC`): i nomi che non esistono vengono rifiutati. Il campo ha già il fuso attuale del server.
-   Accende anche NTP e imposta i DNS di Cloudflare (1.1.1.1 e 1.0.0.1); poi l'opzione 4 dà al server il suo
+1. **1) Fuso orario, orologio (NTP) e risolutore DNS.** Scegli il fuso orario del server dalla lista di tutti: la
+   zona, poi la città. Quello attuale del server è già selezionato: due Invio lo tengono. Con l'ultima voce si può anche
+   scriverne il nome. Accende anche NTP e imposta i DNS di Cloudflare (1.1.1.1 e 1.0.0.1); poi l'opzione 4 dà al server il suo
    risolutore locale.
 2. **2) Modifica la configurazione del pannello** — *Una domanda alla volta*: il nome del pannello
    (`mail1.example.net`), il suo certificato, la chiave. Ogni risposta è controllata prima della domanda dopo. Il nome viene cercato nel DNS: se non c'è, o non è su *Proxy*,

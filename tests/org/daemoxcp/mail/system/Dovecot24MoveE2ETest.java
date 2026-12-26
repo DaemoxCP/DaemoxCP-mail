@@ -101,6 +101,9 @@ public class Dovecot24MoveE2ETest {
         check("5 no list of unlocked packages left", !PackageQueue.statePresent());
         int compiledLines = log.split("Sieve rules of the panel compiled by the Pigeonhole installed now", -1).length - 1;
         check("6 the panel's Sieve rules compiled on 2.4 and again on 2.3 (" + compiledLines + " lines)", compiledLines == 2);
+        SieveBinaries.Result left = SieveBinaries.refreshNow();
+        check("6   none left compiled by 2.4, the server's own rules included (" + left.unchanged() + " right, " + left.recompiled()
+                + " compiled again now)", left.recompiled() == 0 && left.unchanged() > 0);
         end();
     }
 

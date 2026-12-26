@@ -61,6 +61,16 @@ public final class SystemTimeZone {
         return null;
     }
 
+    /** Every time zone that can be chosen: known to Java, and here as a regular file. In alphabetical order. */
+    public static java.util.List<String> all() {
+        return all(ZONEINFO);
+    }
+
+    static java.util.List<String> all(Path zoneinfo) {
+        return ZoneId.getAvailableZoneIds().stream().filter(z -> NAME.matcher(z).matches()
+                && Files.isRegularFile(zoneinfo.resolve(z), LinkOption.NOFOLLOW_LINKS)).sorted().toList();
+    }
+
     private static String printable(String s) {
         StringBuilder b = new StringBuilder();
         for (char c : s.toCharArray()) {

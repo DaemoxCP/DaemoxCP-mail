@@ -627,18 +627,12 @@ public class Main {
 
                     case 1: {
                         // Time zone, NTP and DNS. The time zone is chosen by whoever installs (finding 242):
-                        // before it was always Europe/Rome. The one the system already has is proposed, and a
-                        // wrong name does not go.
-                        String zone = showTextInputDialogWithDefault(gui, org.daemoxcp.mail.i18n.I18n.tr("console.tz.title"),
-                                org.daemoxcp.mail.i18n.I18n.tr("console.tz.ask"),
-                                org.daemoxcp.mail.system.SystemTimeZone.current());
-                        // Checked as typed: a name with a space at its edge is refused, never trimmed (rule r4).
+                        // before it was always Europe/Rome. Chosen from the list of them all (ZoneList), with
+                        // the one the system already has selected.
+                        String zone = org.daemoxcp.mail.gui.ZoneList.choose(gui, org.daemoxcp.mail.system.SystemTimeZone.current(),
+                                was -> showTextInputDialogWithDefault(gui, org.daemoxcp.mail.i18n.I18n.tr("console.tz.title"),
+                                        org.daemoxcp.mail.i18n.I18n.tr("console.tz.ask"), was));
                         if (zone == null) break;
-                        String zoneProblem = org.daemoxcp.mail.system.SystemTimeZone.problem(zone);
-                        if (zoneProblem != null) {
-                            new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.tz.title"), zoneProblem).show(gui);
-                            break;
-                        }
                         try {
                             screen.stopScreen();
                         } catch (IOException e) {

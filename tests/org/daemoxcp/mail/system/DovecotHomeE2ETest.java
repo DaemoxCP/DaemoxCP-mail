@@ -177,7 +177,7 @@ public class DovecotHomeE2ETest {
         check("  bob gets dave's autoreply", awaitReplies(DAVE, 1));
         List<String> daveLines = newLog(logBefore).stream().filter(l -> l.contains("lmtp(" + DAVE + ")")).toList();
         daveLines.forEach(l -> System.out.println("  " + l.replaceAll("^.*lmtp\\(", "lmtp(")));
-        check("  and no error from Dovecot about the duplicate database", daveLines.stream().noneMatch(l -> l.contains("Error")));
+        check("  and no error from Dovecot (the duplicate database, a rule compiled by another version)", daveLines.stream().noneMatch(l -> l.contains("Error")));
         check("  dave's mail where it always was", count(DAVE, "INBOX", "home-e2e dave") == 1 && Files.isDirectory(daveDir.resolve("cur")));
 
         System.out.println("\n== 5. Second run ==");

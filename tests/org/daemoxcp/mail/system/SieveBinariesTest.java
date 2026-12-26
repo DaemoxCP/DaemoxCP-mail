@@ -19,6 +19,10 @@ import java.util.Map;
  *  2. rules that cannot be listed: nothing compiled, the reason given;
  *  3. which files are the panel's rules: domain/name/.dovecot.sieve starting with the panel's require lines; a script
  *     written by hand, a link to a folder or to a file, a file too big, a missing root: left out.
+ *  4. the three rules of the whole server are among those compiled, the two that teach Rspamd with the options sievec
+ *     needs (until 26/12/2026 they waited for the panel's next start);
+ *  5. after an update: compiled only when Pigeonhole is among the packages it changed, a line in the job's log, one that
+ *     does not compile said; and every update that looks at Postfix's maps after pkg does this too.
  *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.SieveBinariesTest
  */
 public class SieveBinariesTest {
@@ -93,6 +97,43 @@ public class SieveBinariesTest {
             deleteTree(root);
             deleteTree(other);
         }
+
+        System.out.println("\n== 4. The rules of the whole server");
+        Map<Path, List<String>> server = SieveBinaries.serverScripts();
+        check("spam into Junk and the two that teach Rspamd: " + server.keySet(), server.keySet().equals(java.util.Set.of(
+                SpecialFolders.SCRIPT, SpamLearning.spamScriptPath(), SpamLearning.hamScriptPath())));
+        check("the two that teach Rspamd with sievec's options, the other without", server.get(SpecialFolders.SCRIPT).isEmpty()
+                && server.get(SpamLearning.spamScriptPath()).equals(SpamLearning.SIEVEC_OPTIONS)
+                && server.get(SpamLearning.hamScriptPath()).equals(SpamLearning.SIEVEC_OPTIONS));
+
+        System.out.println("\n== 5. After an update");
+        org.daemoxcp.mail.i18n.I18n.setCurrent("en");
+        List<String> log = new ArrayList<>();
+        Fake after = new Fake(List.of(a, b, c), f.answers);
+        SieveBinaries.afterUpdate(java.util.Set.of("dovecot-mysql", "postfix-mysql"), log::add, after);
+        check("Pigeonhole not touched: nothing compiled, nothing said", after.asked.isEmpty() && log.isEmpty());
+        for (String p : List.of("dovecot-pigeonhole-mysql", "dovecot24-pigeonhole-mysql", "dovecot24-pigeonhole")) {
+            log.clear(); after.asked.clear();
+            SieveBinaries.afterUpdate(java.util.Set.of("postfix-mysql", p), log::add, after);
+            check(p + " changed: every rule compiled, how many said, and the one that does not compile",
+                    after.asked.equals(List.of(a, b, c)) && log.size() == 2 && log.get(0).contains("1 compiled again, 1 already right")
+                            && log.get(1).contains("1 Sieve rule file(s)") && !String.join(" ", log).contains("carol"));
+        }
+        check("what a plan changes: not what it removes", SignedPlans.changedNames(new org.json.JSONObject().put("changes", new org.json.JSONArray()
+                .put(new org.json.JSONObject().put("type", "remove").put("name", "dovecot-pigeonhole-mysql"))
+                .put(new org.json.JSONObject().put("type", "upgrade").put("name", "rspamd")))).equals(java.util.Set.of("rspamd")));
+        Path src = Path.of("src/main/java/org/daemoxcp/mail/system");
+        int places = 0, without = 0;
+        try (var s = Files.list(src)) {
+            for (Path p : s.filter(x -> x.toString().endsWith(".java") && !x.endsWith("PostfixMaps.java")).toList()) {
+                String[] t = Files.readString(p).split("PostfixMaps\\.afterUpgrade\\(", -1);
+                for (int i = 1; i < t.length; i++) {
+                    places++;
+                    if (!t[i].substring(0, Math.min(500, t[i].length())).contains("SieveBinaries.afterUpdate(")) { without++; System.out.println("    without: " + p.getFileName()); }
+                }
+            }
+        }
+        check("the " + places + " places that look at Postfix's maps after pkg do it too", places >= 4 && without == 0);
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);

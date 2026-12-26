@@ -26,6 +26,9 @@ public final class Dovecot24Move {
 
     private Dovecot24Move() {}
 
+    /** What the panel's log calls this job (SignedPlans.checkPlanOutcome). */
+    static final String WHO = "Dovecot 2.4 move";
+
 
     // ===================== switch to Dovecot 2.4 (finding 213) =====================
 
@@ -470,7 +473,7 @@ public final class Dovecot24Move {
                 job.write(I18n.tr("server.um.runGuidedUpdate.10"));
                 insCode = UpdateManager.runLoggedWith(job, "pkg install -y -U \"$@\" 2>&1", 900, null, null, install.toArray(String[]::new));
             }
-            outcome = SignedPlans.checkPlanOutcome(job, watch, plan, "Dovecot 2.4 move", true);
+            outcome = SignedPlans.checkPlanOutcome(job, watch, plan, WHO, true);
             if (delCode != 0) throw new IllegalStateException("pkg delete exited with code " + delCode);
             for (String n : install)
                 if (insCode != 0 || !UpdateManager.ok("pkg info -e \"$1\"", 20, n)) throw org.daemoxcp.mail.util.ShownException.of("server.um.dv24move.notInstalled", Map.of("n", n));

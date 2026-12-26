@@ -554,6 +554,7 @@ public final class PackageMaintenance {
             // check for a file changed by a script (measured on the VM on 2026-10-31). And even
             // if pkg exited with an error: that is exactly when the machine may have been left halfway.
             String mapsProblem = PostfixMaps.afterUpgrade(mapsBefore, l -> job.write("  " + l)).problem();
+            SieveBinaries.afterUpdate(SignedPlans.changedNames(plan), job::write);
             PkgMessages.writeActionMessages(job, captured.toString());
 
             job.advance(4, TOTAL_STEPS);
@@ -785,6 +786,7 @@ public final class PackageMaintenance {
             // check for a file changed by a script (measured on the VM on 2026-10-31). And even
             // if pkg exited with an error: that is exactly when the machine may have been left halfway.
             String mapsProblem = PostfixMaps.afterUpgrade(mapsBefore, l -> job.write("  " + l)).problem();
+            SieveBinaries.afterUpdate(SignedPlans.changedNames(plan), job::write);
 
             // The problems are added to the message already there (for example pkg's non-zero
             // exit): none of the three must hide the others.
