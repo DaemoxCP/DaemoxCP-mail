@@ -185,6 +185,13 @@ inventory photo and pkg (`UpdateManager.PlanWatch.afterTaken`, null in the servi
 The job must end in error naming it, with every line of the plan still where it said; with `-Doutside.when=before`
 the package goes in before the job instead, and those three checks must fail (finding 190).
 
+`StateBefore` puts one part of a throwaway server back as the panel's older versions left it, for the five tests that start
+there and that every new installation refuses with STOPPED: `rspamd` for RspamdBackendsE2ETest, `php` for
+PhpRoundcubeE2ETest, `lmtp` for LmtpSocketE2ETest, `home` for DovecotHomeE2ETest, `dovecot23` (Dovecot 2.3 from the catalog
+in place of 2.4) for Dovecot24MoveE2ETest. Only on a clone made to be deleted.
+
+    cd /home/panel && java -De2e.vm=yes -cp "<compiled tests>:<jar>" org.daemoxcp.mail.system.StateBefore rspamd
+
 `signed-jobs-browser-test.js` uses two of the same procedures, Python's move and the move to MySQL 8.4 (from their rows of "Update the server", finding 197; Roundcube is a step of "Update everything" since finding 207) in a real browser (Playwright with the Chrome installed on
 the Mac), against the panel of the test VM through an SSH tunnel: "Check prerequisites", the plan and its
 fingerprint in the card, start from the panel's window (the word goes in the request), the log to the end. It checks that the start request
