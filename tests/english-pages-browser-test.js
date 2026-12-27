@@ -31,9 +31,9 @@ function check(what, ok) {
     if (!ok) failed++;
 }
 
-// Whole Italian words that do not exist in English (or are rare enough not to clash).
+// Whole Italian words that do not exist in English (or are rare enough not to clash); "non-SMTP" is English.
 const ITALIAN = ['il', 'lo', 'gli', 'della', 'delle', 'degli', 'dello', 'nel', 'nella', 'alla', 'dal', 'dalla',
-    'non', 'sono', 'che', 'una', 'con', 'questo', 'questa', 'quello', 'ancora', 'prima', 'dopo',
+    'non(?!-)', 'sono', 'che', 'una', 'con', 'questo', 'questa', 'quello', 'ancora', 'prima', 'dopo',
     'errore', 'nessun', 'nessuna', 'caricamento', 'seleziona', 'scegli', 'salva', 'annulla', 'chiudi',
     'elimina', 'aggiungi', 'modifica', 'verifica', 'dominio', 'domini', 'casella', 'caselle', 'chiave',
     'giorni', 'oggi', 'ieri', 'tutti', 'tutto', 'anche', 'quando', 'perché', 'già', 'più', 'può', 'è',

@@ -1799,6 +1799,15 @@ refuses every name, the tab says there are none (finding 172).
 languages, that the mail and the databases go back with it. On FreeBSD's standard ZFS layout they are inside it: until
 27/12/2026 nine texts did not say so, and some said the opposite.
 
+**PkgBranchE2ETest** (VM, as root, `-De2e.vm=yes`) — a change of package branch with the real pkg and the package servers out of
+reach: the branch, its configuration and its catalog are the ones from before. pkg throws a repository's catalog away
+when its address changes, before it has the new one; until 27/12/2026 the server was left without one, while the page said
+it was still there.
+
+**PanelPathsTest** (VM, as root) — the Paths page's list on a server with everything installed: every file and folder it
+names is there. Until 27/12/2026 two of Roundcube's logs had a name it does not write, and two entries were of a folder
+nothing makes. And the filter each mail jail has now, which the repair's diagnosis looks for.
+
 **WayBackDeletionE2ETest** (VM, as root, `-De2e.vm=yes`) — a boot environment deleted from the page gives its space back,
 with its snapshot, and the answer says how much it really was. Until 27/12/2026 the snapshot stayed, and the number was
 the one of `bectl list`, near zero right after a creation.

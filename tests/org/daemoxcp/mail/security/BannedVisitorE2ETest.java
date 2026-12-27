@@ -33,8 +33,8 @@ import java.util.regex.Pattern;
  *  3. from an address that is not Cloudflare's the header counts for nothing;
  *  4. a ban for the panel's sign-in: 403 from the panel, with what it is and how it is lifted, and from the webmail;
  *  5. fail2ban stopped: the ban is lifted, as in pf; started again: it is back; the unban: in again at once.
- *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.BannedVisitorE2ETest     (root, on the VM, from
- *   the panel's folder, with the panel started with this jar)
+ *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.BannedVisitorE2ETest     (root, on the VM,
+ *   with the panel started with this jar)
  */
 public class BannedVisitorE2ETest {
 
@@ -97,7 +97,7 @@ public class BannedVisitorE2ETest {
     static int webmailPort, panelPort;
 
     static Answer web(String visitor) throws Exception { return ask(PROXY, webmail, webmailPort, "GET /", "", "CF-Connecting-IP: " + visitor); }
-    static Answer pan(String visitor) throws Exception { return ask(PROXY, panel, panelPort, "GET /login", "", "CF-Connecting-IP: " + visitor); }
+    static Answer pan(String visitor) throws Exception { return ask(PROXY, panel, panelPort, "GET /index", "", "CF-Connecting-IP: " + visitor); }
 
     /** A sign-in to the webmail as a browser does it: the page with its token, then the form. */
     static int signIn(String visitor, String user) throws Exception {
@@ -134,8 +134,17 @@ public class BannedVisitorE2ETest {
         }
         webmailPort = Integer.parseInt(block.group(1));
         webmail = block.group(2);
-        panel = PfPolicy.panelHost();
-        panelPort = PfPolicy.panelPort();
+        // The panel that is running here: its own settings, not the ones of the test's folder
+        String port = "", name = "";
+        try (java.sql.Connection c = java.sql.DriverManager.getConnection("jdbc:sqlite:file:/home/panel/database/daemoxcp-mail.db?mode=ro");
+                java.sql.ResultSet r = c.createStatement().executeQuery("SELECT panel_host, panel_port FROM config")) {
+            if (r.next()) {
+                name = r.getString(1);
+                port = r.getString(2);
+            }
+        }
+        panel = name;
+        panelPort = Integer.parseInt(port);
         Path logins = Path.of(file.group(1));
         here = java.util.Collections.list(NetworkInterface.getNetworkInterfaces()).stream().flatMap(NetworkInterface::inetAddresses)
                 .filter(i -> i instanceof java.net.Inet4Address && !i.isLoopbackAddress()).map(InetAddress::getHostAddress).findFirst().orElseThrow();
@@ -206,7 +215,7 @@ public class BannedVisitorE2ETest {
         String text = org.daemoxcp.mail.i18n.I18n.t("en", "server.banned", java.util.Map.of("ip", ADMIN));
         check("  the page says what it is and how it is lifted, never kept", page.body().contains(org.daemoxcp.mail.i18n.I18n.escapeHtml(text))
                 && page.header("Cache-Control").contains("no-store") && page.header("X-Content-Type-Options").equals("nosniff"));
-        Answer italian = ask(PROXY, panel, panelPort, "GET /login", "", "CF-Connecting-IP: " + ADMIN, "Accept-Language: it");
+        Answer italian = ask(PROXY, panel, panelPort, "GET /index", "", "CF-Connecting-IP: " + ADMIN, "Accept-Language: it");
         check("  in the browser's language", italian.status() == 403 && italian.body().contains("<html lang=\"it\">")
                 && italian.body().contains(org.daemoxcp.mail.i18n.I18n.escapeHtml(org.daemoxcp.mail.i18n.I18n.t("it", "server.banned", java.util.Map.of("ip", ADMIN)))));
         Answer api = ask(PROXY, panel, panelPort, "GET /api/csrf-token", "", "CF-Connecting-IP: " + ADMIN);

@@ -770,7 +770,7 @@ final class Fail2banHealthHandlers {
             case "dovecot", "postfix-auth" -> "/var/log/maillog";
             case "roundcube-auth" -> {
                 String detected = server.fail2banManager.setup.getRoundcubeUserloginsPath();
-                yield detected != null ? detected : "/usr/local/www/roundcube/logs/userlogins";
+                yield detected != null ? detected : "/usr/local/www/roundcube/logs/userlogins.log";
             }
             case "rspamd" -> "/var/log/rspamd/rspamd.log";
             default -> null;
@@ -779,13 +779,9 @@ final class Fail2banHealthHandlers {
             return I18n.tr("server.f2bfix.diag.noLogpath", Map.of("path", logpath));
         }
 
-        // Filter file
-        String filterName = switch (jailName) {
-            case "postfix-auth" -> "postfix-sasl";
-            default -> jailName;
-        };
-        java.nio.file.Path filterPath = java.nio.file.Paths.get("/usr/local/etc/fail2ban/filter.d/" + filterName + ".conf");
-        if (!java.nio.file.Files.exists(filterPath)) {
+        // Filter file: the one the jail has now, which the page lets change
+        String filterName = org.daemoxcp.mail.security.Fail2banJailSetup.filterOf(jailName);
+        if (!org.daemoxcp.mail.security.Fail2banJailSetup.filterThere(filterName)) {
             return I18n.tr("server.f2bfix.diag.noFilter", Map.of("filter", filterName));
         }
 

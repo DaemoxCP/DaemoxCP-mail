@@ -82,7 +82,7 @@ public final class BannedVisitors {
             base=${DAEMOXCP_BANNED:-/var/db/daemoxcp-mail/banned}
             action=$1
             ban=$2
-            address=$3
+            address=$(printf '%s' "$3" | tr 'A-F' 'a-f')
             case $ban in
                 daemoxcp-mail-auth|recidive|permanent) places="panel webmail" ;;
                 roundcube) places=webmail ;;

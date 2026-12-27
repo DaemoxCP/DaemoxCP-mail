@@ -216,8 +216,13 @@ public class BannedVisitorsTest {
             Shell.Result pf = Shell.run(LIMIT, "/sbin/pfctl", "-a", "f2b/" + jail.getValue(), "-t", "f2b-" + jail.getValue(), "-T", "show");
             check("  and in pf, as before", pf.output().contains(ip));
             Fail2banClient.run(Duration.ofSeconds(30), "set", jail.getKey(), "unbanip", ip);
-            check("  the unban: gone at once, from pf too", waited(there, false)
-                    && !Shell.run(LIMIT, "/sbin/pfctl", "-a", "f2b/" + jail.getValue(), "-t", "f2b-" + jail.getValue(), "-T", "show").output().contains(ip));
+            // The program first, then pf: a moment between the two
+            boolean gone = waited(there, false), inPf = true;
+            for (int i = 0; i < 50 && inPf; i++) {
+                inPf = Shell.run(LIMIT, "/sbin/pfctl", "-a", "f2b/" + jail.getValue(), "-t", "f2b-" + jail.getValue(), "-T", "show").output().contains(ip);
+                if (inPf) Thread.sleep(100);
+            }
+            check("  the unban: gone at once, from pf too", gone && !inPf);
         }
         Fail2banPermanentBans permanent = new Fail2banManager().permanent;
         String ip = "192.0.2.214";

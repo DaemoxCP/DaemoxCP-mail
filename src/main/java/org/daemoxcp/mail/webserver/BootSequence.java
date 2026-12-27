@@ -109,6 +109,8 @@ final class BootSequence {
             // nginx.conf includes.
             org.daemoxcp.mail.system.NginxMain.ensureAtBoot();
             org.daemoxcp.mail.system.NginxRealIp.ensureAtBoot();
+            // The package catalogs a change of branch cut halfway had put aside
+            org.daemoxcp.mail.system.PkgBranch.dropCatalogsLeft();
 
             // nginx asks the panel for the mail programs' settings on the port the panel has now: it was always 2096.
             // Only those lines, with nginx -t and a reload; otherwise the files go back as they were.

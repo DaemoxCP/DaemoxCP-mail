@@ -188,7 +188,8 @@ public class Fail2banOpenConnectionsTest {
         check("  each one: fail2ban's ban, then the program with the address, its ports and protocol ("
                 + good + " of " + pf.size() + ")", good == pf.size());
         for (String[] what : new String[][] {{"actionunban", "unban '\\S+' '<ip>'", "-T delete <ip>"}, {"actionflush", "flush '\\S+'", "-T flush"},
-                {"actionstart", "flush '\\S+'", "pfctl -a f2b/"}}) {
+                // With both kinds of quotes in it Python writes the apostrophes with a backslash
+                {"actionstart", "flush \\\\?'[^']+'", "pfctl -a f2b/"}}) {
             int each = 0;
             for (String line : dump.split("\n")) if (line.matches(".*'" + what[0] + "', [\"']" + visitors + " " + what[1] + "\\\\n.*"
                     + java.util.regex.Pattern.quote(what[2]) + ".*")) each++;

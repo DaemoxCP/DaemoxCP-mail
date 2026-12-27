@@ -135,6 +135,7 @@ public class PkgBranchTest {
                 if ("no".equals(e.getValue().get("enabled"))) continue;
                 String u = expand(e.getValue().get("url"));
                 r.line("Updating " + e.getKey() + " repository catalogue...");
+                catalogOf(e.getKey(), u, unreachable == null || !u.contains(unreachable));
                 if (unreachable != null && u.contains(unreachable)) {
                     r.line("pkg: " + u + "/meta.conf: Not Found");
                     r.line("Error updating repositories!");
@@ -149,6 +150,40 @@ public class PkgBranchTest {
             return ports.endsWith("/latest") ? latestVersions : quarterlyVersions;
         }
         public Instant now() { return Instant.parse("2026-10-03T12:00:00Z"); }
+
+        // The catalogs on disk, as pkg keeps them: a folder for each repository, whose db knows the address it is of. With
+        // another address pkg throws it away before it downloads the new one (measured on 27/12/2026).
+        final Path disk = temporary();
+
+        static Path temporary() {
+            try {
+                return Files.createDirectories(Files.createTempDirectory("branch-catalogs").resolve("repos"));
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+
+        public CatalogAside catalogs() { return new CatalogAside(disk, disk.resolveSibling("aside")); }
+
+        String catalog(String repo) {
+            try {
+                Path db = disk.resolve(repo).resolve("db");
+                return Files.exists(db) ? Files.readString(db) : "none";
+            } catch (IOException e) {
+                return e.toString();
+            }
+        }
+
+        void catalogOf(String repo, String url, boolean downloads) {
+            try {
+                Path db = Files.createDirectories(disk.resolve(repo)).resolve("db");
+                if (Files.exists(db) && !Files.readString(db).equals(url)) Files.delete(db);
+                Files.writeString(db.resolveSibling("lock"), "");
+                if (downloads) Files.writeString(db, url);
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
 
         String seenBranch() { return PkgBranch.state(this).optString("branch"); }
     }
@@ -270,6 +305,33 @@ public class PkgBranchTest {
         real("the configuration went back to quarterly and the panel's file is not there", network.seenBranch().equals("quarterly")
                 && !network.folder.containsKey("zz-panel-branch.conf"));
         real("the log has pkg's error", String.join("\n", network.log).contains("Not Found"));
+
+        FakeSystem away = new FakeSystem();
+        away.pkgUpdate(x -> { });
+        String wasPorts = away.catalog("FreeBSD-ports"), wasKmods = away.catalog("FreeBSD-ports-kmods");
+        away.unreachable = "latest";
+        r = PkgBranch.change(away, logInto(away), "latest", PkgBranch.state(away).getString("fingerprint"));
+        real("the package servers do not answer: the catalogs of the branch of now are there as before, and it says so (" + away.catalog("FreeBSD-ports") + ")",
+                !r.getBoolean("success") && wasPorts.endsWith("/quarterly") && away.catalog("FreeBSD-ports").equals(wasPorts)
+                && away.catalog("FreeBSD-ports-kmods").equals(wasKmods) && r.getString("error").endsWith(org.daemoxcp.mail.i18n.I18n.tr("server.branch.catalogBack")));
+        real("  nothing left aside", !Files.exists(away.disk.resolveSibling("aside")));
+        away.unreachable = null;
+        r = PkgBranch.change(away, logInto(away), "latest", PkgBranch.state(away).getString("fingerprint"));
+        real("  they answer: the new catalogs, and nothing left aside", r.getBoolean("success") && away.catalog("FreeBSD-ports").endsWith("/latest")
+                && !Files.exists(away.disk.resolveSibling("aside")));
+        FakeSystem none = new FakeSystem();
+        none.unreachable = "latest";
+        Files.delete(none.disk);
+        r = PkgBranch.change(none, logInto(none), "latest", PkgBranch.state(none).getString("fingerprint"));
+        real("no catalog to keep: it does not say it is there — " + r.optString("error"), !r.getBoolean("success") && r.getString("error").endsWith(org.daemoxcp.mail.i18n.I18n.tr("server.branch.catalogGone")));
+        // A change cut by a power failure: what it had put aside goes at the start, or at the next change
+        FakeSystem cut = new FakeSystem();
+        cut.pkgUpdate(x -> { });
+        CatalogAside kept = cut.catalogs();
+        real("put aside, the folder is root's only and pkg's is empty", kept.put() && Files.getPosixFilePermissions(cut.disk.resolveSibling("aside")).size() == 3
+                && cut.catalog("FreeBSD-ports").equals("none"));
+        kept.drop();
+        real("  dropped: nothing of it is left", !Files.exists(cut.disk.resolveSibling("aside")) && !kept.back());
 
         FakeSystem alreadyLatest = new FakeSystem();
         alreadyLatest.folder.put("zz-panel-branch.conf", PkgBranch.content(PkgBranch.repository(new FakeSystem().pkgVv()), "latest", alreadyLatest.now()));

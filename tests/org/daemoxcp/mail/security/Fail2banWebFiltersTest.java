@@ -40,8 +40,12 @@ public class Fail2banWebFiltersTest {
     static final String REGEX = "/usr/local/bin/fail2ban-regex";
     static final Pattern LINES = Pattern.compile("Lines: (\\d+) lines, (\\d+) ignored, (\\d+) matched, (\\d+) missed");
 
-    /** The addresses fail2ban takes from the lines, with a filter's file or a name with its options. */
+    /**
+     * The addresses fail2ban takes from the lines, with a filter's file or a name with its options. A name alone would be
+     * looked for among the jails first, and jail.conf has one called postfix, which needs options it does not have here.
+     */
     static List<String> taken(Path dir, String filter, String... lines) throws Exception {
+        if (!filter.contains("/")) filter = "filter.d/" + filter;
         Path log = dir.resolve("lines.log");
         Files.writeString(log, String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
         Shell.Result sum = Shell.run(Duration.ofSeconds(60), REGEX, log.toString(), filter);
@@ -284,8 +288,8 @@ public class Fail2banWebFiltersTest {
         for (Path p : made) Files.delete(p);
         check("  the second time nothing", !Fail2banJailSetup.refreshPostfixLevel(List.of(jail), new Fail2banManager()));
         String fresh = "[postfix-auth]\nenabled = true\nfilter = postfix-sasl\n";
-        check("the installation again: mode=more comes back as mode=extra", Fail2banJailSetup.keepChosen(jails, fresh, n -> n.equals("postfix"))
-                .equals("[postfix-auth]\nenabled = true\nfilter = postfix[mode=extra]\n"));
+        check("the installation again: mode=more comes back as mode=extra, the attempts as chosen", Fail2banJailSetup.keepChosen(jails, fresh, n -> n.equals("postfix"))
+                .equals("[postfix-auth]\nenabled = true\nmaxretry = 5\nfilter = postfix[mode=extra]\n"));
     }
 
     static List<Path> list(Path folder) throws Exception {

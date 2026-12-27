@@ -280,7 +280,7 @@ public final class Fail2banJailSetup {
     private String generateMailJailsConfig() {
         String roundcubeLogpath = getRoundcubeUserloginsPath();
         if (roundcubeLogpath == null) {
-            roundcubeLogpath = "/usr/local/www/roundcube/logs/userlogins";
+            roundcubeLogpath = "/usr/local/www/roundcube/logs/userlogins.log";
         }
         return withWebmailPorts(generateMailJailsConfigImpl(roundcubeLogpath), webmailPort());
     }
@@ -395,7 +395,19 @@ public final class Fail2banJailSetup {
         return v.isEmpty() ? null : v;
     }
 
-    private static boolean filterThere(String name) {
+    /** The filter a jail of the mail jails' file has now, without its options; the panel's own when the file does not say. */
+    public static String filterOf(String jail) {
+        String of = null;
+        try {
+            String s = section(Files.readString(Paths.get(Fail2banAutoSetup.MAIL_JAILS)), jail);
+            of = s == null ? null : value(s, "filter");
+        } catch (java.io.IOException e) {
+            LOGGER.fine("[Fail2banManager] " + Fail2banAutoSetup.MAIL_JAILS + " not read: " + e.getMessage());
+        }
+        return of == null ? jail.equals("postfix-auth") ? "postfix-sasl" : jail : of.replaceFirst("\\[.*", "").trim();
+    }
+
+    public static boolean filterThere(String name) {
         return Files.exists(Paths.get(FILTER_D, name + ".conf")) || Files.exists(Paths.get(FILTER_D, name + ".local"));
     }
 
