@@ -249,7 +249,7 @@ public class MailboxPasswordTest {
             check("no copy: the message says how it fills in", !r.optBoolean("success") && r.optString("error").contains("next time someone signs in to webmail"));
             setColumn("password_encrypted", id, "bm90LWEtdmFsaWQtYmxvYi1hdC1hbGwtMTIzNDU2Nzg5MA==");
             r = reveal.apply(id);
-            check("unreadable copy: the master-key message", !r.optBoolean("success") && r.optString("error").contains("master key"));
+            check("unreadable copy: the message names the vault's private key", !r.optBoolean("success") && r.optString("error").contains("the vault's private key") && r.optString("error").contains("vault_private_key"));
             check("an unknown mailbox", reveal.apply(999999).optString("error").equals("Mailbox not found."));
             db.mailboxStore.updateMailboxPassword(id, second);
 

@@ -159,7 +159,7 @@ public class RateLimitsApiTest {
 
             System.out.println("\n== Global limits ==");
             JSONObject zero = post("{\"action\":\"save_global\",\"hourly\":0,\"daily\":50" + tok, en);
-            check("zero refused: " + zero.optString("error"), !zero.optBoolean("success") && zero.optString("error").startsWith("The hourly and daily limits must be at least 1"));
+            check("zero refused: " + zero.optString("error"), !zero.optBoolean("success") && zero.optString("error").startsWith("The hourly limit must be from 1 to 1,000,000 and the daily one from 1 to 10,000,000."));
             JSONObject low = post("{\"action\":\"save_global\",\"hourly\":100,\"daily\":50" + tok, en);
             check("daily below hourly refused: " + low.optString("error"), !low.optBoolean("success") && low.optString("error").contains("(50)"));
             JSONObject g1 = post("{\"action\":\"save_global\",\"hourly\":20,\"daily\":200" + tok, en);
@@ -224,7 +224,7 @@ public class RateLimitsApiTest {
                     "server.rl.noLimitRisk", java.util.Map.of("mailbox", "box@ratelimits.example"))));
             JSONObject free = post(mb + ",\"mode\":\"none\",\"tell_above\":200,\"confirmed\":true" + tok, en);
             check("confirmed: saved (" + free.optString("message") + ")", free.optBoolean("success")
-                    && free.optString("message").equals("Saved: this mailbox has no sending limit. You will be told by email when it sends more than 200 messages in an hour."));
+                    && free.optString("message").equals("Saved: this mailbox has no sending limit. While the periodic report is on, its recipient is told by email when it sends more than 200 messages in an hour."));
             check("the row: on, no limit, the count in max_per_hour, nothing else", count(c, "SELECT COUNT(*) FROM rate_limits WHERE"
                     + " target_type='mailbox' AND target_id=" + mailboxId + " AND enabled=1 AND no_limit=1 AND max_per_hour=200"
                     + " AND max_per_day=0 AND max_recipients=0") == 1);

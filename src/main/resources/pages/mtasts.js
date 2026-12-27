@@ -53,7 +53,7 @@
                    + (p.ok ? ' ' + escHtml(t('sts.answersOk'))
                            : '<div class="text-muted">' + escHtml(p.error || '') + '</div>') + '</td>'
                    + '<td class="text-end">' + (p.ok
-                       ? '<button class="btn btn-sm btn-outline-success" data-on-click="stsPublish(' + Number(d.id) + ', \'' + escHtml(d.domain) + '\')">'
+                       ? '<button class="btn btn-sm btn-outline-success" data-domain="' + escHtml(d.domain) + '" data-on-click="stsPublish(' + Number(d.id) + ', this.dataset.domain)">'
                          + '<i class="fas fa-cloud-arrow-up me-1" aria-hidden="true"></i>' + escHtml(t('sts.publish')) + '</button>'
                        : '<span class="small text-muted">' + escHtml(t('sts.mustAnswerFirst')) + '</span>') + '</td></tr>';
             });

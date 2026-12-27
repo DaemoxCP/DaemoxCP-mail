@@ -117,7 +117,7 @@ async function topRow(page) {
         await page.waitForSelector('#panelAskModal.show', { timeout: 900000 });
         const ask = await page.innerText('#panelAskModal .modal-content');
         console.log('    ' + ask.replace(/\n+/g, '\n    '));
-        check('every step numbered, in order, the way back said', /1\. /.test(ask) && /A way back is made before the first/.test(ask));
+        check('every step numbered, in order, the way back said', /1\. /.test(ask) && /a way back is made before the first/.test(ask));
         if (java) check('  with the Java: the page reloads on the sign-in page, sign in again', /reloads by itself on the sign-in page: sign in again/.test(ask));
         if (OUT) await page.locator('#panelAskModal .modal-content').screenshot({ path: OUT + '/everything-2-confirm.png' });
         const sent = page.waitForRequest(r => r.url().includes('/api/updates') && (r.postData() || '').includes('"update_everything"'));
