@@ -74,6 +74,10 @@ public class MailLogStatsTest {
         check("spam, for the mailbox it was going to (" + e + ")", e.size() == 2 && e.contains(new MailLogStats.Event(LocalDate.of(2026, 11, 18), "spam", "bob@example.test", 0)));
         check("a virus says so", e.contains(new MailLogStats.Event(LocalDate.of(2026, 11, 18), "virus", "bob@example.test", 0)));
 
+        e = feed(p, "Nov 18 03:23:00 mail postfix/cleanup[7]: 6666FFFF66: milter-reject: END-OF-MESSAGE from x[198.51.100.9]: 4.7.1 Try again later; from=<s@example.org> to=<bob@example.test> proto=ESMTP helo=<x>",
+                "Nov 18 03:24:00 mail postfix/cleanup[7]: 7777AAAA77: milter-reject: END-OF-MESSAGE from x[2001:db8::9]: 4.7.1 Greylisting in action; from=<s@example.org> to=<bob@example.test> proto=ESMTP helo=<x>");
+        check("put off, to be brought again: not spam (" + e + ")", e.isEmpty());
+
         System.out.println("\n== The day, in UTC ==");
         check("00:30 in Rome (winter) is the day before in UTC", LocalDate.of(2026, 11, 17).equals(p.day("Nov 18 00:30:00", NOW)));
         check("a single-digit day with two spaces", LocalDate.of(2026, 11, 5).equals(p.day("Nov  5 12:00:00", NOW)));

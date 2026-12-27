@@ -369,8 +369,8 @@ had (a fresh installation has one) is taken away for the run and put back exactl
 
 `MailLogStatsTest` (anywhere; the .bz2 part where bzip2 is) is the sent and received counts read from Postfix's log,
 without the real log: a message a mailbox sent (received by the local mailbox, sent once per recipient, outside too),
-incoming mail, a bounce of incoming and of sent mail, a deferral (nothing), Rspamd's refusals (spam, virus), the queue
-entry dropped at «removed»; the UTC day of syslog dates (00:30 in Rome, a single-digit day, December read in January,
+incoming mail, a bounce of incoming and of sent mail, a deferral (nothing), Rspamd's refusals (spam, virus) and
+what it puts off with a 4.x.x answer (nothing: until 27/12/2026 it counted as spam), the queue entry dropped at «removed»; the UTC day of syslog dates (00:30 in Rome, a single-digit day, December read in January,
 RFC 5424); the sums once per group; complete lines from a position; the rest of a turned-over file from maillog.0
 while newsyslog has not compressed it (same inode, even with a half-written .bz2 beside it), from its .bz2 once
 maillog.0 is gone, and a wait while neither is there (the real server at 00:00:02 on 21/11/2026), given up after 10
@@ -684,7 +684,9 @@ reached here.
 
 `logs-browser-test.js` (Playwright, VM): the Logs page, signed in, every count compared with grep on the machine. Its
 list has the logs the machine has, Fail2ban's among them; each of the thirteen ready filters reads its log (Fail2ban's
-for two, the mail log for the others but "errors") and shows as many lines as `grep -iE` finds in that log's last
+for two, Rspamd's for spam, the mail log for the others but "errors"), finds the lines it says and no other among real
+ones (until 27/12/2026 "Mail delivered" took the bounced too, "Bounced and rejected" left out what Rspamd refuses, and
+"Spam and viruses" read a log where neither Rspamd nor ClamAV writes), and shows as many lines as `grep -iE` finds in that log's last
 lines; a search shows as many results as `grep -E`; a quote, `$( )` and backticks written in the filter and the search
 fields run nothing (a probe folder stays empty), a search for `-v` answers, a negative number of lines gives one and a
 huge one at most 5,000; at the end no grep is left running. On the jar before 14/12/2026: the filter's quote ran its
