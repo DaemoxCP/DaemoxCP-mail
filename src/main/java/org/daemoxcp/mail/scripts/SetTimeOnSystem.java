@@ -92,7 +92,7 @@ public class SetTimeOnSystem {
                 DNS2=2606:4700:4700::1001
             fi
             DNS_SUMMARY="$DNS1, $DNS2 (Cloudflare)"
-            if [ "$(sysrc -n local_unbound_enable 2>/dev/null)" = "YES" ] && grep -q "^nameserver 127.0.0.1" /etc/resolv.conf; then
+            if sysrc -n local_unbound_enable 2>/dev/null | grep -qiE '^(yes|true|on|1)$' && grep -q "^nameserver 127.0.0.1" /etc/resolv.conf; then
                 DNS_SUMMARY="127.0.0.1 (local_unbound, left as it is)"
                 echo "Local recursive resolver in use: resolv.conf and dhclient.conf left as they are."
             else

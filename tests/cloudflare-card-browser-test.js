@@ -5,7 +5,7 @@
 //     code, not checked yet), and the panel's port only from Cloudflare, the switch on.
 //  2. "Check now": a list updated (what was added and removed), a list that could not be read, a list refused because
 //     a range is far too wide (nothing to take), a list refused because more than half of a family would go (what it
-//     changes, and "Take the new lists": a confirmation in the panel's window, then the list taken).
+//     changes, and "Take the new lists": a confirmation in the panel's window, then the list taken); a list pf did not take.
 //  3. The switch: off (every address), an error (the switch goes back), the name that does not go through Cloudflare,
 //     the name that cannot be resolved now.
 //  4. Home: the button reads the list in use and says when it was checked, or that the last check was refused.
@@ -119,6 +119,22 @@ async function waitBody(page, re) {
     check('  which ones, family by family', b.includes('Added: IPv4') && b.includes('198.51.100.0/24') && b.includes('Removed: IPv6')
         && b.includes('2c0f:f248::/32'));
     check('  and the list in use is Cloudflare\'s, taken on a date', b.includes('comes from Cloudflare\'s official lists, taken on'));
+    check('  pf goes by it too', b.includes(EN['cfi.inForce']) && !b.includes('Not everything on the server'));
+    await page.close();
+
+    // Until 27/12/2026 a list pf had refused was said "in use" there too.
+    const refusal = "pf's table NOT replaced (pfctl: Cannot allocate memory.)";
+    a.cf_check = Object.assign({}, a.cf_check, { behind: refusal });
+    a.cf_intervals = status({ behind: refusal });
+    ({ page, seen } = await open(ctx, 'diagnostics', 'en', a));
+    await waitBody(page, /compiled/);
+    check('pf did not take the last list: said when the page opens', (await body(page)).includes(fill(EN['cfi.behind'], { what: refusal })));
+    await page.click('button[data-on-click="cfCheck()"]');
+    await waitBody(page, /Updated from Cloudflare/);
+    b = await body(page);
+    check('  and after a check: the list taken, who did not take it, and not "pf now uses it"', b.includes(fill(EN['cfi.behind'], { what: refusal }))
+        && !b.includes(EN['cfi.inForce']));
+    a.cf_intervals = status();
     await page.close();
 
     a.cf_check = status({ last: { ok: false, checkedAt: '2026-11-26T08:00:00Z', error: 'network', url: 'https://www.cloudflare.com/ips-v4',

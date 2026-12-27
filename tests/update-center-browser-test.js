@@ -63,7 +63,7 @@ function replies(o, st) {
     return {
         os_status: o.os ? Object.assign({ success: true, installedKernel: '15.1-RELEASE-p6', uname: '15.1-RELEASE', userland: '15.1-RELEASE', arch: 'arm64 GENERIC',
                 restartNeeded: true, series: '15.1', updatableWithFreebsdUpdate: true, readyExist: true }, o.os)
-            : st.patched || st.allDone
+            : st.patched || st.allDone || st.newKernel
             ? { success: true, installedKernel: '15.1-RELEASE-p5', uname: '15.1-RELEASE', userland: '15.1-RELEASE-p6', arch: 'arm64 GENERIC',
                 restartNeeded: true, series: '15.1', updatableWithFreebsdUpdate: true, readyExist: false }
             : { success: true, installedKernel: '15.1-RELEASE', uname: '15.1-RELEASE', userland: '15.1-RELEASE', arch: 'arm64 GENERIC',
@@ -406,6 +406,15 @@ let slowReads = null;
     check('  the command, ready to copy', (await mv.page.innerText('#os-cmd')) === 'freebsd-update -r 15.2-RELEASE upgrade');
     check('  copy, I have run it, and cancel: ' + (await actions()).join(', '), (await actions()).length === 3);
     if (shots) await mv.page.locator('#uc-os').screenshot({ path: path.join(shots, 'os-move-step2.png') });
+    // Until 27/12/2026 only the log asked for the restart when step 1 had installed a new kernel.
+    const readAgain = () => mv.page.evaluate(async () => { await ucLoad(true); osReleaseRender(); });
+    mv.st.newKernel = true;
+    await readAgain();
+    check('step 1 installed a new kernel: the restart first, and no command yet (' + (await actions()).join(', ') + ')', await mv.page.$('#os-cmd') === null
+        && (await mv.page.innerText('#os-steps')).includes(EN['osu.s2.restart']) && (await actions()).join('|') === EN['osu.restartGo'] + '|' + EN['osu.cancel']);
+    mv.st.newKernel = false;
+    await readAgain();
+    check('  after the restart, the command', (await mv.page.innerText('#os-cmd')) === 'freebsd-update -r 15.2-RELEASE upgrade');
     await mv.page.click('#os-release button[data-on-click="osRelFetched()"]');
     await mv.page.waitForFunction(() => /does not see the downloaded release/.test(document.getElementById('up-body').innerText), null, { timeout: 10000 });
     check('"I have run it" before the command ended: the panel says it does not see the release yet', true);

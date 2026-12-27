@@ -109,8 +109,7 @@ final class ServiceControl {
     }
 
     boolean isSysrcYes(String key) {
-        return org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5), "/usr/sbin/sysrc", "-n", key)
-                .output().trim().equalsIgnoreCase("YES");
+        return org.daemoxcp.mail.util.RcValue.on(org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5), "/usr/sbin/sysrc", "-n", key).output());
     }
 
     /** Is the service running (ServiceState: its status exits with 0 within 5 seconds)? */

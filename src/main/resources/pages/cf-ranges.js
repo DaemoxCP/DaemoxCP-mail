@@ -123,7 +123,18 @@
                 return;
             }
             panelPortRender(r.panelPort);
-            el.innerHTML = cfLast(r.last) + cfPending(r) + cfLists(r);
+            el.innerHTML = cfLast(r.last) + cfBehind(r) + cfPending(r) + cfLists(r);
+        }
+
+        // The new list taken: whether pf and nginx go by it too.
+        function cfInForce(r) {
+            return r.behind ? '' : ' ' + escHtml(t('cfi.inForce'));
+        }
+
+        // pf or nginx did not take the list: said until they have it.
+        function cfBehind(r) {
+            return r.behind ? '<div class="alert alert-warning py-2 small mb-2" role="alert"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>'
+                + escHtml(t('cfi.behind', { what: r.behind })) + '</div>' : '';
         }
 
         // The lists kept aside, taken after a person has looked at them (a recent confirmation, the audit log).
@@ -139,7 +150,7 @@
             panelPortRender(r.panelPort);
             const l = r.last || {};
             el.innerHTML = '<div class="alert alert-success py-2 small mb-2" role="status"><i class="fas fa-circle-check me-1" aria-hidden="true"></i>'
-                + escHtml(t('cfi.taken', { added: l.v4.added.length + l.v6.added.length, removed: l.v4.removed.length + l.v6.removed.length })) + '</div>'
+                + escHtml(t('cfi.taken', { added: l.v4.added.length + l.v6.added.length, removed: l.v4.removed.length + l.v6.removed.length })) + cfInForce(r) + '</div>' + cfBehind(r)
                 + cfChanges(l) + cfLists(r);
         }
 
@@ -158,10 +169,10 @@
             if (r.justChecked) head = '<p class="small text-muted mb-2">' + escHtml(t('cfi.justChecked')) + '</p>' + cfLast(r.last);
             else if (l.ok === false || l.refused) head = cfLast(l);
             else if (r.changed) head = '<div class="alert alert-success py-2 small mb-2"><i class="fas fa-circle-check me-1" aria-hidden="true"></i>'
-                + escHtml(t('cfi.updated', { added: l.v4.added.length + l.v6.added.length, removed: l.v4.removed.length + l.v6.removed.length })) + '</div>';
+                + escHtml(t('cfi.updated', { added: l.v4.added.length + l.v6.added.length, removed: l.v4.removed.length + l.v6.removed.length })) + cfInForce(r) + '</div>';
             else head = '<div class="alert alert-success py-2 small mb-2"><i class="fas fa-circle-check me-1" aria-hidden="true"></i>'
                 + escHtml(t('cfi.unchanged')) + '</div>';
-            el.innerHTML = head + (r.pending ? cfPending(r) : r.justChecked ? '' : cfChanges(l)) + cfLists(r);
+            el.innerHTML = head + cfBehind(r) + (r.pending ? cfPending(r) : r.justChecked ? '' : cfChanges(l)) + cfLists(r);
         }
 
         document.addEventListener('DOMContentLoaded', () => {

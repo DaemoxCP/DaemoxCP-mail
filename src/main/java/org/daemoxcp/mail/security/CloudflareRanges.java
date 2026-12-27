@@ -313,14 +313,7 @@ public final class CloudflareRanges {
                 state.put("lastCheck", last);
                 writeState(after, state);
                 current = after;
-                String pf;
-                try {
-                    writeTable(after);
-                    pf = reloadPfTable();
-                } catch (java.io.IOException e) {
-                    pf = "; pf's table file NOT written (" + e.getMessage() + ")";
-                }
-                pf += touchPf ? org.daemoxcp.mail.system.NginxRealIp.afterRangesChanged() : "";
+                String pf = handOver(after, state);
                 LOGGER.info("[CloudflareRanges] DONE: Cloudflare's list updated from cloudflare.com: added "
                         + d.getJSONObject("v4").getJSONArray("added") + d.getJSONObject("v6").getJSONArray("added") + ", removed "
                         + d.getJSONObject("v4").getJSONArray("removed") + d.getJSONObject("v6").getJSONArray("removed") + pf);
@@ -328,10 +321,33 @@ public final class CloudflareRanges {
                 // Cloudflare's lists confirm the list in use: from now on it is Cloudflare's, as of this check.
                 if (!"cloudflare.com".equals(state.optString("source"))) state.put("updatedAt", now.toString()).put("source", "cloudflare.com");
                 state.put("lastCheck", last);
+                if (state.has("behind")) LOGGER.info("[CloudflareRanges] the list given again to what had not taken it" + handOver(before, state));
                 writeState(before, state);
             }
             return result(state, last, d);
         }
+    }
+
+    /** Who goes by the list, pf's table and nginx, and what they answered, for the log. The tests put their own. */
+    static java.util.function.Supplier<String> followers = () -> CloudflareRanges.touchPf ? reloadPfTable() + org.daemoxcp.mail.system.NginxRealIp.afterRangesChanged() : "";
+
+    /**
+     * The list in use given to pf and to nginx. When one of them does not take it, the state says so ("behind") and the page
+     * with it, and every check tries again. Until 27/12/2026 only the log knew, and the page said the new list was in force.
+     */
+    private static String handOver(Ranges r, JSONObject state) {
+        String said;
+        try {
+            writeTable(r);
+            said = followers.get();
+        } catch (java.io.IOException e) {
+            said = "; pf's table file NOT written (" + e.getMessage() + ")";
+        }
+        boolean refused = said.contains(" NOT ") || said.contains("LEFT: nginx -t"), before = state.has("behind");
+        if (refused) state.put("behind", said.substring(2));
+        else state.remove("behind");
+        if (refused || before) writeState(r, state);
+        return said;
     }
 
     private static JSONObject result(JSONObject state, JSONObject last, JSONObject d) {
@@ -367,14 +383,7 @@ public final class CloudflareRanges {
             state.put("lastCheck", last);
             writeState(after, state);
             current = after;
-            String pf;
-            try {
-                writeTable(after);
-                pf = reloadPfTable();
-            } catch (java.io.IOException e) {
-                pf = "; pf's table file NOT written (" + e.getMessage() + ")";
-            }
-            pf += touchPf ? org.daemoxcp.mail.system.NginxRealIp.afterRangesChanged() : "";
+            String pf = handOver(after, state);
             LOGGER.info("[CloudflareRanges] DONE: the lists kept aside taken by a person: removed "
                     + last.getJSONObject("v4").getJSONArray("removed") + last.getJSONObject("v6").getJSONArray("removed") + ", added "
                     + last.getJSONObject("v4").getJSONArray("added") + last.getJSONObject("v6").getJSONArray("added") + pf);
@@ -405,6 +414,7 @@ public final class CloudflareRanges {
         JSONObject last = state == null ? null : state.optJSONObject("lastCheck");
         if (last != null) s.put("last", last);
         if (state != null && state.has("pending")) s.put("pending", true);
+        if (state != null && state.has("behind")) s.put("behind", state.getString("behind"));
         return s;
     }
 

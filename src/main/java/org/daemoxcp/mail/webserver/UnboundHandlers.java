@@ -688,7 +688,7 @@ final class UnboundHandlers {
             // 3) Disable resolvconf if active (otherwise DHCP rewrites resolv.conf at reboot)
             try {
                 String currentVal = run(5, "/usr/sbin/sysrc", "-n", "resolvconf_enable").output().trim();
-                if (currentVal.equalsIgnoreCase("YES")) {
+                if (org.daemoxcp.mail.util.RcValue.on(currentVal)) {
                     org.daemoxcp.mail.util.Shell.Result off = run(5, "/usr/sbin/sysrc", "resolvconf_enable=NO");
                     if (off.success())
                         log.append("✓ ").append(I18n.tr("server.unbound.log.resolvconfDisabled")).append("\n");

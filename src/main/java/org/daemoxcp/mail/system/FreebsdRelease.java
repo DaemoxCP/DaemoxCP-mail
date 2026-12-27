@@ -187,8 +187,7 @@ public final class FreebsdRelease {
             // exists is the same gap between "installed" and "works" that I keep getting wrong.
             boolean rc = UpdateManager.ok("test -f \"$1\" -o -f /etc/rc.d/\"$2\"", 10, PanelRcScript.PATH, UpdateManager.RC_NAME);
             String enabledBy = UpdateManager.sh("sysrc -n \"$1\"_enable 2>/dev/null", 20, UpdateManager.RC_NAME).trim();
-            boolean enabled = "YES".equalsIgnoreCase(enabledBy) || "yes".equalsIgnoreCase(enabledBy)
-                    || "true".equalsIgnoreCase(enabledBy) || "1".equals(enabledBy);
+            boolean enabled = org.daemoxcp.mail.util.RcValue.on(enabledBy);
             boolean tested = UpdateManager.ok("test -f \"$1\"", 10, PanelRcScript.PIDFILE);
             r.put("rcPanel", rc).put("rcEnabled", enabled).put("rcTested", tested);
             UpdateManager.addCheck(checks, "panel", I18n.tr("server.um.systemUpgradePreflight.19"),

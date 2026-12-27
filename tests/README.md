@@ -2229,6 +2229,11 @@ With `-Droundcube.dir=<roundcubemail-1.6.x-complete unpacked>` and `php` it also
 real code (webmail-roundcube-test.php): the httpapi driver with its Guzzle and the daemoxcp_mail_sso
 plugin's login hook, against the panel.
 
+**RcValueTest** (anywhere; on FreeBSD against the server's own `/etc/rc.subr`) — a switch of rc.conf read as FreeBSD reads it:
+`true`, `on` and `1` are on, like `YES`. No source of the panel compares with `YES` alone.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.util.RcValueTest
+
 **ProcessStopTest** (anywhere) — a program the panel started is stopped also after the clock was stepped. On FreeBSD a
 process's start time moves with each step of the clock (ntpd's, or a virtual machine's that slept), and Java, which looks
 at it before it signals, from then on stops nothing and says nothing: a command past its limit stayed there for good

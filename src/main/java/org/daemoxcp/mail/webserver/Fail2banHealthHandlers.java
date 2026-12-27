@@ -726,7 +726,7 @@ final class Fail2banHealthHandlers {
     }
 
     boolean isFail2banEnabledAtBoot() {
-        return run(5, "/usr/sbin/sysrc", "-n", "fail2ban_enable").output().trim().equalsIgnoreCase("YES");
+        return org.daemoxcp.mail.util.RcValue.on(run(5, "/usr/sbin/sysrc", "-n", "fail2ban_enable").output());
     }
 
     /**
@@ -753,7 +753,7 @@ final class Fail2banHealthHandlers {
     }
 
     boolean isPfEnabledAtBoot() {
-        return run(5, "/usr/sbin/sysrc", "-n", "pf_enable").output().trim().equalsIgnoreCase("YES");
+        return org.daemoxcp.mail.util.RcValue.on(run(5, "/usr/sbin/sysrc", "-n", "pf_enable").output());
     }
 
     /** pf on. The implementation lives in Fail2banAutoSetup, a single one for the whole panel. */
