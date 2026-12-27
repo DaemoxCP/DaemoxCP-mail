@@ -10,6 +10,8 @@
 //   4. An address banned and freed, fail2ban stopped, the mail jails installed, the permanent bans read again: the same.
 //      Until 25/12/2026 the first three were a blue notice whatever happened, the other two a red one, "Done" included.
 //   5. The panel that does not answer: one red notice (four of them said nothing).
+//   6. The levels of a jail's filter: for Postfix three and "Custom", none that leaves the wrong passwords out (until
+//      27/12/2026 "Medium" and "DDoS" did); with such a filter in use a warning says it, with any other none.
 //
 // The server's own messages, in the panel's language, are checked by fail2ban-browser-test.js on the live panel.
 //
@@ -133,6 +135,28 @@ async function serve(route) {
             await fill();
             one('no answer: one red notice', await answer(action, null, fn, args), 'danger', '');
         }
+        console.log('\n== ' + (++i) + '. The levels of a jail\'s filter ==');
+        const levels = (jail, filter) => page.evaluate(([j, f]) => {
+            renderFilterOptions(j, f);
+            const box = document.getElementById('cfgFilterOptions'), custom = document.getElementById('cfgFilterCustom');
+            const warning = document.getElementById('cfgFilterNoPasswords');
+            return { offered: [...box.querySelectorAll('.filter-option')].map(o => o.dataset.value), warning: warning ? warning.textContent.trim() : '',
+                inUse: [...box.querySelectorAll('.filter-option')].filter(o => o.querySelector('.badge.bg-primary')).map(o => o.dataset.value),
+                custom: custom.classList.contains('d-none') ? '' : document.getElementById('cfgFilter').value, words: box.textContent, raw: /\bjc\.\w+/.test(box.textContent) };
+        }, [jail, filter]);
+        const own = await levels('postfix-auth', 'postfix-sasl');
+        check('Postfix: ' + own.offered.join(', '), JSON.stringify(own.offered) === JSON.stringify(['postfix-sasl', 'postfix[mode=extra]', 'postfix[mode=aggressive]', '__custom__']));
+        check('  the panel\'s own in use, no warning, every word there', JSON.stringify(own.inUse) === '["postfix-sasl"]' && own.warning === '' && !own.raw);
+        for (const f of ['postfix[mode=extra]', 'postfix[mode=aggressive]', 'postfix[mode=auth]', 'postfix[mode = extra, x=1]', 'my-own-filter', ''])
+            check('  [' + f + ']: no warning', (await levels('postfix-auth', f)).warning === '');
+        for (const f of ['postfix', 'postfix[mode=more]', 'postfix[mode=ddos]', 'postfix[mode=normal]', 'postfix[mode=rbl]']) {
+            const l = await levels('postfix-auth', f);
+            check('  [' + f + ']: the warning, and the filter in the box of its own', l.warning.includes('nobody is banned') && l.custom === f
+                && JSON.stringify(l.inUse) === '["__custom__"]');
+        }
+        const dovecot = await levels('dovecot', 'dovecot'), rspamd = await levels('rspamd', 'rspamd'), webmail = await levels('roundcube-auth', 'roundcube-auth');
+        check('Dovecot, Rspamd and the webmail: their own, no warning', JSON.stringify(dovecot.offered) === '["dovecot","dovecot[mode=aggressive]","__custom__"]'
+            && JSON.stringify(rspamd.offered) === '["rspamd","__custom__"]' && !webmail.offered.length && !dovecot.warning && !rspamd.warning && !webmail.warning);
     } catch (e) {
         check('the test went to the end (' + e.message.split('\n')[0] + ')', false);
     } finally {

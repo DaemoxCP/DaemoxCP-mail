@@ -13,7 +13,8 @@ import java.nio.file.Path;
  *  2. the repair of an existing file: the installer's old file gets server_tokens, the default_server block (with the
  *     webmail's listen lines and certificate) and the headers, once; a file that has its default_server keeps one; the
  *     panel's own file needs nothing; a file whose webmail block already has headers keeps them; a file without the webmail's
- *     name is not touched;
+ *     name is not touched; every one gets, once, the visitor's address behind Cloudflare, the refusal of a banned one in
+ *     the webmail's block and, before fastcgi_pass, the two lines that keep back what a client says of its address;
  *  3. the include of the public surface survives a rewrite, and is not doubled;
  *  4. the installer writes the same file: its shell fragment, run for real with paths full of & | and \, gives exactly
  *     what the panel writes with the same values.
@@ -76,6 +77,14 @@ public class NginxMainTest {
                 && block.contains("add_header Referrer-Policy \"same-origin\" always;"));
         check("no add_header inside a location", !inLocation(c, "add_header"));
         check("no CSP and no X-Frame-Options (Roundcube sends its own)", !c.contains("Content-Security-Policy") && !c.contains("X-Frame-Options"));
+        int refused = block.indexOf("if (-f /var/db/daemoxcp-mail/banned/webmail/$visitor_ban) { return 403; }");
+        check("the visitor's address behind Cloudflare and the ban's name in http, before the blocks",
+                c.indexOf("include /usr/local/etc/nginx/daemoxcp-mail-realip*.conf;") > c.indexOf("http {")
+                && c.indexOf("map $remote_addr $visitor_ban {") < def);
+        check("a banned address refused in the webmail's block, before any location, and only there", refused > 0
+                && refused < block.indexOf("location ") && c.indexOf("return 403;") == c.lastIndexOf("return 403;"));
+        check("what a client says of its address does not reach PHP", block.indexOf("fastcgi_param HTTP_X_FORWARDED_FOR \"\";") > block.indexOf("include fastcgi_params;")
+                && block.indexOf("fastcgi_param HTTP_X_REAL_IP \"\";") < block.indexOf("fastcgi_pass "));
         check("the PHP pool and the root as given", c.contains("fastcgi_pass unix:/var/run/php-fpm-roundcube.sock;")
                 && c.contains("root /usr/local/www/roundcube/public_html;"));
 
@@ -89,7 +98,8 @@ public class NginxMainTest {
                         + "        ssl_certificate_key /usr/local/etc/ssl/webmail/webmail-origin.key;\n\n        return 444;\n    }\n")
                 && fixed.indexOf("return 444;") < fixed.indexOf("server_name webmail.example.com;"));
         check("  once: a second pass finds nothing", fixed != null && NginxMain.harden(fixed, "webmail.example.com") == null);
-        check("  the rest of the file is the same", fixed != null && fixed.replaceAll("(?s)    # Default server.*?return 444;\\n    }\\n\\n", "")
+        check("  the rest of the file is the same", fixed != null && fixed.replace(NginxMain.VISITORS.stripTrailing(), "")
+                .replace(NginxMain.BANNED.stripTrailing(), "").replaceAll("(?s)    # Default server.*?return 444;\\n    }\\n\\n", "")
                 .replaceAll("(?m)^\\s*(# .*|server_tokens off;|add_header .*)\\n", "")
                 .replaceAll("\\n{2,}", "\n").equals(OLD_INSTALLER.replaceAll("\\n{2,}", "\n")));
         String dual = OLD_INSTALLER.replace("listen 8443 ssl;", "listen 8443 ssl;\n        listen [::]:8443 ssl;");
@@ -101,6 +111,15 @@ public class NginxMainTest {
         check("a file that already has its default_server (the real server's) gets only server_tokens and the headers",
                 prodFixed != null && prodFixed.indexOf("default_server") == prodFixed.lastIndexOf("default_server")
                 && prodFixed.contains("server_tokens off;") && prodFixed.contains("nosniff"));
+        // The file the panel wrote until 27/12/2026: the same without the three parts
+        String until = c.replace("\n" + NginxMain.VISITORS, "").replace("\n" + NginxMain.BANNED + "\n", "");
+        for (String line : NginxMain.NOT_PASSED_ON) until = until.replace("            " + line + "\n", "");
+        check("the file the panel wrote before: none of the three parts", !until.contains("banned") && !until.contains("realip") && !until.contains("X_REAL_IP")
+                && until.contains("fastcgi_pass "));
+        String now = NginxMain.harden(until, "webmail.example.com");
+        check("  after the repair it is the file of now, blank lines and the order of the two parts apart", now != null
+                && lines(now).equals(lines(c)) && now.contains("            fastcgi_param HTTP_X_REAL_IP \"\";\n            fastcgi_pass "));
+        check("  once", now != null && NginxMain.harden(now, "webmail.example.com") == null);
         check("the panel's own file needs nothing", NginxMain.harden(c, "webmail.example.com") == null);
         String own = OLD_INSTALLER.replace("server_name webmail.example.com;", "server_name webmail.example.com;\n        add_header X-Frame-Options DENY;");
         String ownFixed = NginxMain.harden(own, "webmail.example.com");
@@ -148,6 +167,11 @@ public class NginxMainTest {
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    /** The file's lines that are not blank, sorted: what is in it, wherever it is. */
+    static java.util.List<String> lines(String conf) {
+        return conf.lines().map(String::strip).filter(l -> !l.isEmpty()).sorted().toList();
     }
 
     /** True when a line starting with the word is inside a location block. */

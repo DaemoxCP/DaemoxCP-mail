@@ -245,6 +245,25 @@ final class RequestFilters {
     }
 
     /**
+     * An address a ban keeps out gets nothing from the panel, sign-in pages included (BannedVisitors): behind
+     * Cloudflare's proxy pf only sees Cloudflare's addresses, so its block never stopped the visitor. A 403 that says
+     * why and how an administrator lifts it, in the request's language.
+     */
+    void sendBanned(HttpExchange exchange, String address) throws IOException {
+        String text = I18n.tr("server.banned", java.util.Map.of("ip", address));
+        boolean api = exchange.getRequestURI().getPath().startsWith("/api") || "POST".equals(exchange.getRequestMethod());
+        byte[] body = (api ? new JSONObject().put("success", false).put("error", text).put("message", text).toString()
+                : "<!doctype html><html lang=\"" + I18n.current() + "\"><meta charset=\"utf-8\"><meta name=\"viewport\""
+                        + " content=\"width=device-width, initial-scale=1\"><title>403</title><p>" + I18n.escapeHtml(text) + "</p></html>")
+                .getBytes(StandardCharsets.UTF_8);
+        server.addSecurityHeaders(exchange);
+        exchange.getResponseHeaders().set("Content-Type", api ? "application/json; charset=UTF-8" : "text/html; charset=UTF-8");
+        exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        exchange.sendResponseHeaders(403, body.length);
+        try (java.io.OutputStream os = exchange.getResponseBody()) { os.write(body); }
+    }
+
+    /**
      * The CSRF token for every request that changes something, in a single place instead of handler by
      * handler: twenty-five authenticated routes accepted POSTs without asking for it. The pages
      * send it in the X-CSRF-Token header (the script in getHead adds it to every fetch); a

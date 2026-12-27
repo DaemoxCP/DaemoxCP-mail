@@ -154,7 +154,8 @@ It is **careful**. The panel never changes anything it cannot check, and it says
   server that cannot send mail yet is never stuck.
 - Administrators with roles and an audit log of every action.
 - **fail2ban** jails for Postfix, Dovecot, Roundcube, Rspamd and the panel itself, with permanent bans and a
-  recidive jail.
+  recidive jail. A banned address is refused by the panel and the webmail themselves too, so a ban works behind
+  Cloudflare's proxy, where pf sees only Cloudflare's addresses.
 - **pf** firewall:
   - a default-deny policy;
   - blocking by country, over IPv4 and IPv6;
@@ -322,6 +323,7 @@ Measured on a running server (`ps -ax -o user,command`):
 | `/var/run/daemoxcp-mail/root.sock` | `0660` | `root:daemoxcp_mail` | the channel between the two parts |
 | `/var/run/daemoxcp-mail/web/` | `0750` | `daemoxcp_mail:daemoxcp_mail` | the web part's pidfiles, written by its supervisor |
 | `/var/db/daemoxcp-mail/` | `0755` | `root:wheel` | the panel's state, logs, public MTA-STS files |
+| `/var/db/daemoxcp-mail/banned/` | `0711` | `root:wheel` | one file for each banned address: the web part and nginx look whether it is there, only root lists them |
 | `/var/log/daemoxcp-mail-auth.log` | `0640` | `daemoxcp_mail:wheel` | sign-ins, read by fail2ban |
 | `/var/vmail/` | `0770` | `vmail:vmail` | the mailboxes (Maildir) |
 | `/usr/local/etc/postfix/mysql-*.cf` | `0640` | `root:postfix` | Postfix's MySQL lookups |
@@ -409,7 +411,12 @@ Each user can do exactly its job, and no more.
   ```bash
   cd /home/panel && java -jar daemoxcp-mail.jar --panel-port cloudflare
   ```
-- **fail2ban** reads the panel's own sign-in log, `/var/log/daemoxcp-mail-auth.log`, along with the mail logs.
+- **fail2ban** reads the panel's own sign-in log, `/var/log/daemoxcp-mail-auth.log`, along with the mail logs and the
+  webmail's.
+- **Behind Cloudflare's proxy** pf sees only Cloudflare's addresses, so it cannot stop a banned visitor. The panel and the
+  webmail do it: they take the visitor's own address from the header `CF-Connecting-IP`, believed only when the
+  connection comes from Cloudflare's published ranges, and answer 403 to a banned one. For the webmail the ranges are in
+  `/usr/local/etc/nginx/daemoxcp-mail-realip.conf`, which the panel writes.
 
 ### Reporting a vulnerability
 
@@ -1172,6 +1179,7 @@ the installation from the terminal, step by step. Then:
 | a client cannot sign in | the user name is the full address; *Fail2ban*: the address may be banned; the mailbox may be disabled |
 | the webmail or the panel does not open, with Cloudflare | the name is **Proxied** in Cloudflare, SSL/TLS is **Full (strict)**, and the provider's firewall lets Cloudflare's addresses reach 2096 and 8443 |
 | the panel does not open after its name changed, or after Cloudflare's proxy was turned off | as root, from `/home/panel`: `java -jar daemoxcp-mail.jar --panel-port everyone`, then `--panel-port cloudflare` when it is set right ([In an emergency](#in-an-emergency-from-the-servers-terminal)) |
+| the webmail or the panel answers "403", or says that your address is banned | a ban keeps your address out: [In an emergency](#in-an-emergency-from-the-servers-terminal) |
 | the panel does not answer | `service daemoxcp_mail status`, then `/var/db/daemoxcp-mail/panel.log` |
 | "Misdirected request" (421) | the panel was reached by IP or by another name: use its own name |
 | the 12-digit code expired, or was lost | a new one, from `/home/panel`: `java -jar daemoxcp-mail.jar --access-code [name]` (the name when there are several administrators) |

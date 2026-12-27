@@ -47,6 +47,38 @@ public final class NginxMain {
                 server_tokens off;
             """;
 
+    /** The file with Cloudflare's ranges (NginxRealIp). With the star nginx starts without it too. */
+    static final String REAL_IP = "include " + NginxRealIp.INCLUDE + ";";
+
+    /** The visitor's own address behind Cloudflare, and the name a ban on it has (BannedVisitors): in the http block. */
+    static final String VISITORS = """
+                # The visitor's own address behind Cloudflare's proxy: the panel writes the file.
+                """ + REAL_IP + """
+
+                # The name of the file a ban on it has (below, in the webmail's block): for IPv6 its /64, whose zeros
+                # nginx writes short: 2001:db8:1::7 is of 2001:db8:1:0.
+                map $remote_addr $visitor_ban {
+                    default $remote_addr;
+                    "~^(?<net4>(?:[0-9a-f]+:){3}[0-9a-f]+):" $net4;
+                    "~^(?<net3>(?:[0-9a-f]+:){2}[0-9a-f]+)::" "$net3:0";
+                    "~^(?<net2>[0-9a-f]+:[0-9a-f]+)::" "$net2:0:0";
+                    "~^(?<net1>[0-9a-f]+)::(?<last>[0-9a-f]+)(?::[0-9a-f]+){4}$" "$net1:0:0:$last";
+                    "~^(?<net0>[0-9a-f]+)::" "$net0:0:0:0";
+                }
+            """;
+
+    /** An address a ban keeps out of the webmail, in its block: behind Cloudflare's proxy pf never sees it. */
+    static final String BANNED = """
+                    # An address fail2ban or the permanent ban keeps out: behind Cloudflare's proxy pf never sees it.
+                    if (-f /var/db/daemoxcp-mail/banned/webmail/$visitor_ban) { return 403; }
+            """;
+
+    /** What a client says about its own address does not reach Roundcube, which writes it in the log fail2ban reads. */
+    public static final java.util.List<String> NOT_PASSED_ON = java.util.List.of(
+            "# What a client writes about its own address stays out of the log fail2ban reads.",
+            "fastcgi_param HTTP_X_FORWARDED_FOR \"\";",
+            "fastcgi_param HTTP_X_REAL_IP \"\";");
+
     private NginxMain() {}
 
     /**
@@ -70,6 +102,7 @@ http {
     keepalive_timeout 65;
     client_max_body_size 50M;
 __TOKENS__
+__VISITORS__
     # Default server: reject requests on non-matching hostnames
     server {
         listen %s ssl default_server;
@@ -93,6 +126,7 @@ __TOKENS__
         ssl_protocols TLSv1.2 TLSv1.3;
         ssl_ciphers HIGH:!aNULL:!MD5;
 __HEADERS__
+__BANNED__
         location / {
             try_files $uri $uri/ /index.php?$args;
         }
@@ -107,13 +141,16 @@ __HEADERS__
             fastcgi_split_path_info ^(.+\\.php)(/.+)$;
             fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
             fastcgi_param PATH_INFO $fastcgi_path_info;
+__NOT_PASSED_ON__
             fastcgi_pass %s;
         }
 
         location ~ /\\. { deny all; }
     }
 }
-""".replace("__TOKENS__\n", "\n" + TOKENS).replace("__HEADERS__\n", "\n" + HEADERS)
+""".replace("__TOKENS__\n", "\n" + TOKENS).replace("__VISITORS__\n", "\n" + VISITORS)
+                .replace("__HEADERS__\n", "\n" + HEADERS).replace("__BANNED__\n", "\n" + BANNED + "\n")
+                .replace("__NOT_PASSED_ON__\n", "            " + String.join("\n            ", NOT_PASSED_ON) + "\n")
                 .formatted(port, cert, key, port, domain, rcRoot, cert, key, fastcgiPass);
     }
 
@@ -168,7 +205,9 @@ __HEADERS__
      * The lines missing from a panel file already on the server: server_tokens off in the http block; the
      * default_server block that answers 444 to other names, if no listen of the webmail port already is one (with the
      * same listen lines and the same certificate as the webmail block); the headers in the webmail block, if it does
-     * not have them already. Null if there is nothing to add, or if the file does not have the shape the panel writes
+     * not have them already; the visitor's address behind Cloudflare and a ban on it (27/12/2026), and in the location
+     * that asks PHP the two lines that keep back what a client says about its address. Null if there is nothing to add,
+     * or if the file does not have the shape the panel writes
      * (an http block and a server with the webmail name). Pure function.
      */
     static String harden(String current, String webmailDomain) {
@@ -190,23 +229,28 @@ __HEADERS__
         if (close < 0) return null;
         java.util.List<String> listens = new java.util.ArrayList<>();
         String cert = null, key = null;
-        boolean headers = false;
+        boolean headers = false, banned = false, notPassedOn = false;
+        int passes = -1;
         for (int i = open; i <= close; i++) {
             String t = lines[i].trim();
             if (t.startsWith("#")) continue;
+            if (t.contains("/banned/webmail/")) banned = true;
+            if (t.startsWith("fastcgi_param HTTP_X_FORWARDED_FOR ")) notPassedOn = true;
+            if (passes < 0 && t.startsWith("fastcgi_pass ")) passes = i;
             if (t.startsWith("listen ")) listens.add(t);
             if (t.startsWith("ssl_certificate ")) cert = t;
             if (t.startsWith("ssl_certificate_key ")) key = t;
             if (t.startsWith("add_header")) headers = true;
         }
         boolean tokens = current.matches("(?s).*(^|\\n)\\s*server_tokens\\s.*");
+        boolean visitors = current.contains("$visitor_ban {");
         boolean defaultServer = false;
         for (String l : lines) {
             String t = l.trim();
             if (t.startsWith("listen ") && t.contains("default_server")) defaultServer = true;
         }
         boolean addDefault = !defaultServer && !listens.isEmpty() && cert != null && key != null;
-        if (tokens && headers && !addDefault) return null;
+        if (tokens && headers && !addDefault && visitors && banned && (notPassedOn || passes < 0)) return null;
 
         StringBuilder out = new StringBuilder();
         for (int i = 0; i < lines.length; i++) {
@@ -217,16 +261,25 @@ __HEADERS__
                 out.append("        server_name _;\n\n        ").append(cert).append("\n        ").append(key)
                    .append("\n\n        return 444;\n    }\n\n");
             }
+            if (i == passes && !notPassedOn) {
+                String indent = l.substring(0, l.length() - l.stripLeading().length());
+                for (String line : NOT_PASSED_ON) out.append(indent).append(line).append("\n");
+            }
             out.append(l);
             if (i < lines.length - 1) out.append("\n");
             if (t.startsWith("#")) continue;
-            if (!tokens && (t.equals("http {") || t.equals("http{"))) {
-                out.append("\n").append(TOKENS.stripTrailing()).append("\n");
-                tokens = true;
+            if (t.equals("http {") || t.equals("http{")) {
+                if (!tokens) out.append("\n").append(TOKENS.stripTrailing()).append("\n");
+                if (!visitors) out.append("\n").append(VISITORS.stripTrailing()).append("\n");
+                tokens = visitors = true;
             }
             if (!headers && i == name) {
                 out.append("\n").append(HEADERS.stripTrailing()).append("\n");
                 headers = true;
+            }
+            if (!banned && i == name) {
+                out.append("\n").append(BANNED.stripTrailing()).append("\n");
+                banned = true;
             }
         }
         return out.toString();
@@ -291,7 +344,8 @@ __HEADERS__
                 return;
             }
             LOGGER.info("[NginxMain] DONE: nginx no longer says its version, other names get no answer on the webmail's"
-                    + " port, and the webmail sends HSTS, nosniff and Referrer-Policy (" + conf + ")");
+                    + " port, the webmail sends HSTS, nosniff and Referrer-Policy, and refuses the banned addresses behind"
+                    + " Cloudflare too (" + conf + ")");
         } catch (Throwable t) {
             LOGGER.warning("[NginxMain] ensureAtBoot exception: " + t.getMessage());
         }

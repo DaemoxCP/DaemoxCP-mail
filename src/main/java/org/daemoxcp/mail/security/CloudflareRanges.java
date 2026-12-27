@@ -320,6 +320,7 @@ public final class CloudflareRanges {
                 } catch (java.io.IOException e) {
                     pf = "; pf's table file NOT written (" + e.getMessage() + ")";
                 }
+                pf += touchPf ? org.daemoxcp.mail.system.NginxRealIp.afterRangesChanged() : "";
                 LOGGER.info("[CloudflareRanges] DONE: Cloudflare's list updated from cloudflare.com: added "
                         + d.getJSONObject("v4").getJSONArray("added") + d.getJSONObject("v6").getJSONArray("added") + ", removed "
                         + d.getJSONObject("v4").getJSONArray("removed") + d.getJSONObject("v6").getJSONArray("removed") + pf);
@@ -373,6 +374,7 @@ public final class CloudflareRanges {
             } catch (java.io.IOException e) {
                 pf = "; pf's table file NOT written (" + e.getMessage() + ")";
             }
+            pf += touchPf ? org.daemoxcp.mail.system.NginxRealIp.afterRangesChanged() : "";
             LOGGER.info("[CloudflareRanges] DONE: the lists kept aside taken by a person: removed "
                     + last.getJSONObject("v4").getJSONArray("removed") + last.getJSONObject("v6").getJSONArray("removed") + ", added "
                     + last.getJSONObject("v4").getJSONArray("added") + last.getJSONObject("v6").getJSONArray("added") + pf);
@@ -497,7 +499,7 @@ public final class CloudflareRanges {
         }
     }
 
-    /** False only in the tests: they never touch the kernel's table. */
+    /** False only in the tests: they never touch the kernel's table, nor nginx. */
     static boolean touchPf = true;
 
     /** The new list into pf's table, if pf has it loaded; the rest of pf is not touched. */
@@ -645,7 +647,7 @@ public final class CloudflareRanges {
     }
 
     /** A CIDR is valid if the network is a literal address of the expected family and the prefix fits. */
-    static boolean validCidr(String cidr, boolean v6) {
+    public static boolean validCidr(String cidr, boolean v6) {
         int slash = cidr.indexOf('/');
         if (slash < 0) return false;
         InetAddress network = address(cidr.substring(0, slash));

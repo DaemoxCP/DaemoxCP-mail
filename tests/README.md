@@ -3065,6 +3065,41 @@ no answer, the SSH one is still there and answers. All undone after.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banOpenConnectionsTest   (VM, as root)
 
+**Fail2banWebFiltersTest** — what each jail's filter counts, measured with fail2ban-regex on lines as Roundcube, Rspamd,
+Postfix and Dovecot write them. Until 27/12/2026 a wrong password tried on the webmail or on Rspamd's page was never
+counted, and two of the levels the page offered for Postfix ("Medium", `postfix[mode=more]`, and "DDoS") left the wrong
+passwords out. The webmail: every form counted against the client's own address, whatever the user name says; the earlier
+filter counted none. Every level the page offers (read from `jail-configuration.js`) counts a wrong password, and what the
+page says beside it. At the start: the webmail's filter written as `roundcube-auth.local`, beside the package's file and
+never over it, the panel's earlier Rspamd filter replaced, `mode=more` turned into `mode=extra` in the postfix-auth section
+only, with a copy; all once; an administrator's own left. Root on the VM, from the folder that has `src/`.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banWebFiltersTest   (VM, as root)
+
+**BannedVisitorsTest** — a banned address refused by the panel and the webmail themselves (`BannedVisitors`), because behind
+Cloudflare's proxy pf sees only Cloudflare's addresses. The program fail2ban's action runs, with a folder of the test's own:
+a ban, a second one on the same address and the unban of each, two addresses of one /64, a flush, a list set whole, which ban
+counts where, texts that are not addresses, 24 at once; who may read the folder. The name of an address's file: the program
+and the panel say the same. On the server: a ban asked of fail2ban is in the folder and in pf at once and gone with the
+unban, for each jail that counts, and so a permanent ban.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.BannedVisitorsTest   (VM, as root)
+
+**BannedVisitorE2ETest** — the same for real: one of Cloudflare's addresses on `lo0`, and from it requests with
+`CF-Connecting-IP`, as they come through the proxy. Wrong passwords on the webmail are in Roundcube's log with the visitor's
+address, not Cloudflare's nor the one written in `X-Forwarded-For`; a user name with new lines in it writes a whole false
+line in that log, naming somebody else, and it does not count; after the jail's attempts the visitor gets 403 and everyone else, through the same Cloudflare address, the webmail; the
+header from an address that is not Cloudflare's counts for nothing; a ban for the panel's sign-in is a 403 from the panel, in
+the browser's language, and from the webmail; fail2ban stopped lifts it and started puts it back.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.BannedVisitorE2ETest   (VM, as root)
+
+**NginxRealIpTest** — the visitor's own address behind Cloudflare for the webmail (`NginxRealIp`): the file's text, the name
+nginx's map gives to an address in every form it writes one, the same as the ban's file; on the server the file with the
+ranges in use, taken by nginx.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.NginxRealIpTest
+
 **Fail2banLogTest** — fail2ban's own log rotated (`Fail2banLog`): on FreeBSD nothing rotated `/var/log/fail2ban.log`
 (15.7 MB and 125,000 lines on the production server, never rotated since May). In a folder of the test's own: with
 fail2ban installed the panel's newsyslog file is written, root's 644, newsyslog reads it (7 kept, bzip2, no error)

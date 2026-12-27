@@ -105,8 +105,10 @@ final class BootSequence {
 
             // nginx does not reveal its version and the webmail sends HSTS, nosniff and Referrer-Policy: on servers
             // installed earlier only the missing lines are added, with nginx -t, reload and a real request;
-            // otherwise it goes back as it was.
+            // otherwise it goes back as it was. And the visitor's own address behind Cloudflare (NginxRealIp), in the file
+            // nginx.conf includes.
             org.daemoxcp.mail.system.NginxMain.ensureAtBoot();
+            org.daemoxcp.mail.system.NginxRealIp.ensureAtBoot();
 
             // nginx asks the panel for the mail programs' settings on the port the panel has now: it was always 2096.
             // Only those lines, with nginx -t and a reload; otherwise the files go back as they were.

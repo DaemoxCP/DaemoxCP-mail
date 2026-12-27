@@ -155,7 +155,8 @@ servizio è il pacchetto di FreeBSD, gira sotto `rc.d`, con la configurazione do
   passkey su un server che non riesce ancora a spedire posta non resta mai bloccato.
 - Amministratori con ruoli, e un registro delle azioni.
 - Jail di **fail2ban** per Postfix, Dovecot, Roundcube, Rspamd e il pannello stesso, con ban permanenti e la jail
-  recidive.
+  recidive. Un indirizzo bannato lo rifiutano anche il pannello e la webmail, da soli: così un ban vale anche dietro il
+  proxy di Cloudflare, dove pf vede solo gli indirizzi di Cloudflare.
 - Firewall **pf**:
   - tutto chiuso tranne quello che serve;
   - blocco per paese, in IPv4 e in IPv6;
@@ -324,6 +325,7 @@ Misurati su un server in uso (`ps -ax -o user,command`):
 | `/var/run/daemoxcp-mail/root.sock` | `0660` | `root:daemoxcp_mail` | il canale fra le due parti |
 | `/var/run/daemoxcp-mail/web/` | `0750` | `daemoxcp_mail:daemoxcp_mail` | i file pid della parte web, scritti dal suo supervisore |
 | `/var/db/daemoxcp-mail/` | `0755` | `root:wheel` | lo stato del pannello, i registri, i file pubblici di MTA-STS |
+| `/var/db/daemoxcp-mail/banned/` | `0711` | `root:wheel` | un file per ogni indirizzo bannato: la parte web e nginx guardano se c'è, l'elenco lo legge solo root |
 | `/var/log/daemoxcp-mail-auth.log` | `0640` | `daemoxcp_mail:wheel` | gli accessi, letti da fail2ban |
 | `/var/vmail/` | `0770` | `vmail:vmail` | le caselle (Maildir) |
 | `/usr/local/etc/postfix/mysql-*.cf` | `0640` | `root:postfix` | le ricerche di Postfix in MySQL |
@@ -418,8 +420,13 @@ Ognuno può fare esattamente il suo lavoro, e niente di più.
   ```bash
   cd /home/panel && java -jar daemoxcp-mail.jar --panel-port cloudflare
   ```
-- **fail2ban** legge, insieme ai registri della posta, il registro degli accessi del pannello,
+- **fail2ban** legge, insieme ai registri della posta e a quello della webmail, il registro degli accessi del pannello,
   `/var/log/daemoxcp-mail-auth.log`.
+- **Dietro il proxy di Cloudflare** pf vede solo gli indirizzi di Cloudflare, quindi non può fermare un visitatore
+  bannato. Lo fanno il pannello e la webmail: prendono l'indirizzo vero del visitatore dall'intestazione
+  `CF-Connecting-IP`, creduta solo quando la connessione arriva dagli intervalli pubblicati da Cloudflare, e a uno bannato
+  rispondono 403. Per la webmail gli intervalli sono in `/usr/local/etc/nginx/daemoxcp-mail-realip.conf`, che scrive il
+  pannello.
 
 ### Segnalare una vulnerabilità
 
@@ -1197,6 +1204,7 @@ terminale, passo per passo. Poi:
 | un programma di posta non entra | il nome utente è l'indirizzo completo; *Fail2ban*: l'indirizzo può essere bannato; la casella può essere disattivata |
 | la webmail o il pannello non si aprono, con Cloudflare | il nome è in **Proxy** su Cloudflare, SSL/TLS è **Full (strict)**, e il firewall del fornitore lascia arrivare gli indirizzi di Cloudflare sulla 2096 e sulla 8443 |
 | il pannello non si apre dopo che il suo nome è cambiato, o dopo aver spento il proxy di Cloudflare | da root, da `/home/panel`: `java -jar daemoxcp-mail.jar --panel-port everyone`, poi `--panel-port cloudflare` quando è a posto ([In caso di emergenza](#in-caso-di-emergenza-dal-terminale-del-server)) |
+| la webmail o il pannello risponde «403», o dice che il tuo indirizzo è bannato | un ban tiene fuori il tuo indirizzo: [In caso di emergenza](#in-caso-di-emergenza-dal-terminale-del-server) |
 | il pannello non risponde | `service daemoxcp_mail status`, poi `/var/db/daemoxcp-mail/panel.log` |
 | «Misdirected request» (421) | il pannello è stato chiamato per IP o con un altro nome: usa il suo nome |
 | il codice di 12 cifre è scaduto, o si è perso | uno nuovo, da `/home/panel`: `java -jar daemoxcp-mail.jar --access-code [nome]` (il nome quando gli amministratori sono più d'uno) |

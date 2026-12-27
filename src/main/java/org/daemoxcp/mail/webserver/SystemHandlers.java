@@ -608,7 +608,8 @@ final class SystemHandlers {
             f2bEntries.put(pathEntry(I18n.tr("server.paths.jailMail"), "/usr/local/etc/fail2ban/jail.d/mail.local", I18n.tr("server.paths.jailMailDesc")));
             f2bEntries.put(pathEntry(I18n.tr("server.paths.filterDir"), "/usr/local/etc/fail2ban/filter.d", I18n.tr("server.paths.filterDirDesc")));
             f2bEntries.put(pathEntry(I18n.tr("server.paths.filterPanel"), "/usr/local/etc/fail2ban/filter.d/daemoxcp-mail-auth.conf", I18n.tr("server.paths.filterPanelDesc")));
-            f2bEntries.put(pathEntry(I18n.tr("server.paths.filterRc"), "/usr/local/etc/fail2ban/filter.d/roundcube-auth.conf", I18n.tr("server.paths.filterRcDesc")));
+            f2bEntries.put(pathEntry(I18n.tr("server.paths.filterRc"), "/usr/local/etc/fail2ban/filter.d/roundcube-auth.local", I18n.tr("server.paths.filterRcDesc")));
+            f2bEntries.put(pathEntry(I18n.tr("server.paths.banned"), "/var/db/daemoxcp-mail/banned", I18n.tr("server.paths.bannedDesc")));
             f2bEntries.put(pathEntry(I18n.tr("server.paths.f2bLog"), "/var/log/fail2ban.log", I18n.tr("server.paths.f2bLogDesc")));
             categories.put(new JSONObject().put("name", "Fail2ban").put("entries", f2bEntries));
 

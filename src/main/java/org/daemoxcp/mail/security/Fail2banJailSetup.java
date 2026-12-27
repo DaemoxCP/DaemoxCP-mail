@@ -308,6 +308,7 @@ public final class Fail2banJailSetup {
             for (String key : List.of("maxretry", "findtime", "bantime", "filter", "ignoreip")) {
                 String value = value(old, key);
                 if (value == null || !CHOSEN.get(key).matcher(value).matches()) continue;
+                if (key.equals("filter")) value = countingPasswords(value);
                 if (key.equals("filter") && !filterThere.test(value.replaceFirst("\\[.*", ""))) continue;
                 String now = section(out, jail);
                 if (now == null) break;
@@ -321,6 +322,61 @@ public final class Fail2banJailSetup {
             }
         }
         return out;
+    }
+
+    /** fail2ban's postfix filter in the mode the page called "Medium" until 27/12/2026. */
+    private static final java.util.regex.Pattern POSTFIX_MORE =
+            java.util.regex.Pattern.compile("postfix\\[\\s*mode\\s*=\\s*more\\s*\\]");
+
+    /**
+     * The page's "Medium" level for Postfix was {@code postfix[mode=more]}, said to count the failed sign-ins: that mode
+     * counts the refused mail and leaves the passwords out ({@code extra} is the two together), so whoever chose it no
+     * longer banned anyone for guessing one. The mode that does what the page said, in its place; any other filter as it
+     * is. Measured with fail2ban-regex on the VM. Pure.
+     */
+    static String countingPasswords(String filter) {
+        return filter != null && POSTFIX_MORE.matcher(filter.trim()).matches() ? "postfix[mode=extra]" : filter;
+    }
+
+    /** {@link #countingPasswords} in the postfix-auth section of a jail file; the same text when it is not there. Pure. */
+    static String withPostfixLevel(String jailFile) {
+        StringBuilder out = new StringBuilder(jailFile.length() + 8);
+        boolean inside = false;
+        for (String line : jailFile.split("(?<=\n)")) {
+            if (line.startsWith("[")) inside = line.strip().equals("[postfix-auth]");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(filter[ \\t]*=[ \\t]*)(\\S.*?)([ \\t]*\\n?)$").matcher(line);
+            if (inside && m.matches()) line = m.group(1) + countingPasswords(m.group(2)) + m.group(3);
+            out.append(line);
+        }
+        return out.toString();
+    }
+
+    /** At startup, on a server where that level had been chosen. Returns whether a file changed: fail2ban must reload. */
+    static boolean refreshPostfixLevel() {
+        List<Path> files = new java.util.ArrayList<>(List.of(Paths.get(Fail2banManager.FAIL2BAN_DIR, "jail.local")));
+        try (java.util.stream.Stream<Path> s = Files.list(Paths.get(Fail2banManager.JAIL_D))) {
+            s.filter(p -> p.toString().endsWith(".local") || p.toString().endsWith(".conf")).sorted().forEach(files::add);
+        } catch (java.io.IOException e) {
+            // no jail.d: jail.local alone
+        }
+        return refreshPostfixLevel(files, new Fail2banManager());
+    }
+
+    static boolean refreshPostfixLevel(List<Path> files, Fail2banManager manager) {
+        boolean changed = false;
+        for (Path file : files) try {
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) continue;
+            String now = Files.readString(file, StandardCharsets.UTF_8), wanted = withPostfixLevel(now);
+            if (wanted.equals(now)) continue;
+            Files.copy(file, manager.backupCopy(file));
+            org.daemoxcp.mail.system.PanelMarker.replaceKeeping(file, wanted);
+            LOGGER.info("[Fail2banJailSetup] DONE: " + file + ": the jail postfix-auth had postfix[mode=more], which does not"
+                    + " count the wrong passwords: postfix[mode=extra], which counts them too");
+            changed = true;
+        } catch (Exception e) {
+            LOGGER.warning("[Fail2banJailSetup] Cannot bring " + file + " up to date: " + e.getMessage());
+        }
+        return changed;
     }
 
     /** The text of [jail] in a jail file, up to the next section; null if there is none. */
@@ -535,39 +591,13 @@ public final class Fail2banJailSetup {
         // Postfix SASL filter (postfix-sasl.conf)
         WholeFile.write(Paths.get(FILTER_D, POSTFIX_FILTER_NAME), POSTFIX_FILTER);
 
-        // Rspamd filter
-        String rspamdFilter = """
-            # DaemoxCP Mail - Rspamd web UI filter
-            [Definition]
-            failregex = ^.*\\[controller\\].*: <HOST> auth failed.*$
-                        ^.*controller:.*password_check.*<HOST>.*auth failure.*$
+        // The webmail's and Rspamd's (Fail2banWebFilters): the webmail's beside the package's own file, never over it
+        Fail2banWebFilters.rspamdIfMissing(Paths.get(FILTER_D));
+        Fail2banWebFilters.refresh(Paths.get(FILTER_D));
 
-            ignoreregex =
-            """;
-        WholeFile.write(Paths.get(FILTER_D, "rspamd.conf"), rspamdFilter);
-
-        // Roundcube auth filter -- format of Roundcube's 'userlogins' file on FreeBSD:
-        //   [DD-Mon-YYYY HH:MM:SS +ZZZZ]: <token> Failed login for user@dom from 1.2.3.4 in session ...
-        //   [DD-Mon-YYYY HH:MM:SS +ZZZZ]: <token> Successful login for user@dom (ID: 1) from 1.2.3.4 ...
-        // We ALWAYS OVERWRITE the filter (even if it exists with an obsolete pattern)
-        Path rcFilter = Paths.get(FILTER_D, "roundcube-auth.conf");
-        String roundcubeFilter = """
-            # DaemoxCP Mail - Roundcube sign-in filter
-            # Catches failed attempts from Roundcube's logs/userlogins file
-            [Definition]
-            failregex = ^\\[[^\\]]+\\]:\\s*<[^>]*>\\s+Failed login for .* from <HOST>.*$
-                        ^.*FAILED login for .* from <HOST>.*$
-                        ^.*Login failed for .* from <HOST>.*$
-                        ^.*Authentication failed for .* \\[client <HOST>\\].*$
-
-            ignoreregex =
-            """;
-        WholeFile.write(rcFilter, roundcubeFilter);
-
-        // Readable by all, as the package's filters: the three written here (until 16/12/2026 "chmod 644 *.conf" through a
-        // shell, every filter of the folder)
-        for (String name : new String[] {POSTFIX_FILTER_NAME, "rspamd.conf", "roundcube-auth.conf"})
-            Files.setPosixFilePermissions(Paths.get(FILTER_D, name),
-                    java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
+        // Readable by all, as the package's filters (until 16/12/2026 "chmod 644 *.conf" through a shell, every filter of
+        // the folder)
+        Files.setPosixFilePermissions(Paths.get(FILTER_D, POSTFIX_FILTER_NAME),
+                java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
     }
 }

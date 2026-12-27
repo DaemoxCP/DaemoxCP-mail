@@ -336,6 +336,11 @@ light_back() {
 # The panel's folder and the jar from the copy of this upgrade. The newer folder stays beside it, named $1-STAMP.
 back_folder() {
     BACK_ERROR=
+    # The addresses the webmail and the panel refuse, and the program fail2ban keeps them with: a version before 1.0.9 does
+    # not know them, and an address banned now would stay out of the webmail after its ban. One that does makes them again
+    # at its start, from what fail2ban bans then.
+    rm -f /usr/local/libexec/daemoxcp-mail/banned-visitors
+    rm -rf /var/db/daemoxcp-mail/banned
     if [ -d "$PANEL_DIR" ]; then
         mv "$PANEL_DIR" "$PANEL_DIR.$1-$STAMP" \
             || { BACK_ERROR="cannot set aside $PANEL_DIR"; return 1; }
