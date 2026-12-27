@@ -84,6 +84,10 @@ public class WebProtection {
      * nginx says to look, and write there.
      *
      * Relative paths are resolved against the nginx prefix, as nginx itself does.
+     *
+     * Only the folders nginx would read the panel's file from: "…/daemoxcp-mail-realip*.conf", which the panel puts
+     * at the top of nginx.conf (NginxRealIp), takes that one name. Counted as a folder (27/12/2026) it came first, the
+     * block for port 443 was written where nginx reads nothing, and a server that had it was told it had not.
      */
     public static java.util.List<String> includedFolders(String dump) {
         java.util.LinkedHashSet<String> outside = new java.util.LinkedHashSet<>();
@@ -96,12 +100,20 @@ public class WebProtection {
             int star = v.indexOf('*');
             if (star < 0) continue;
             int slash = v.lastIndexOf('/', star);
-            if (slash <= 0) continue;
+            if (slash <= 0 || !takes(v.substring(slash + 1), FILE_NAME)) continue;
             String folder = v.substring(0, slash);
             if (!folder.startsWith("/")) folder = NGINX_PREFIX + "/" + folder;
             outside.add(folder);
         }
         return new java.util.ArrayList<>(outside);
+    }
+
+    /** Whether nginx reads a file with this name through a pattern: * is any text without a slash, ? one character. */
+    static boolean takes(String pattern, String name) {
+        StringBuilder regex = new StringBuilder();
+        for (char c : pattern.toCharArray())
+            regex.append(c == '*' ? "[^/]*" : c == '?' ? "[^/]" : java.util.regex.Pattern.quote(String.valueOf(c)));
+        return name.matches(regex.toString());
     }
 
     /** The folder to write into: the first included one that exists and is writable. */

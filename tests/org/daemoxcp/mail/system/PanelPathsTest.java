@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.security.AcmeUser;
 import org.daemoxcp.mail.security.Fail2banJailSetup;
 import org.daemoxcp.mail.security.Fail2banManager;
 import org.json.JSONArray;
@@ -12,7 +13,8 @@ import java.nio.file.Path;
 /**
  * The Paths page's list on a server with everything installed: every file and folder it names is there (27/12/2026,
  * PanelPaths). Two of Roundcube's logs had a name it does not write, and two entries were of a folder nothing makes: the
- * page showed them as missing on every server. And the filter each mail jail has now, which the diagnosis looks for.
+ * page showed them as missing on every server. acme.sh comes with the first automatic certificate: on a server without
+ * it the page names where it will be, and says that it is not there. And the filter each mail jail has now, which the diagnosis looks for.
  *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PanelPathsTest     (root, on the VM)
  */
 public class PanelPathsTest {
@@ -34,6 +36,7 @@ public class PanelPathsTest {
         String panel = "/home/panel/database/daemoxcp-mail.db";
         JSONArray categories = PanelPaths.categories(new Fail2banManager().setup);
         int all = 0;
+        boolean acme = AcmeUser.layout() != null;
         for (Object c : categories) for (Object o : ((JSONObject) c).getJSONArray("entries")) {
             JSONObject e = (JSONObject) o;
             String path = e.getString("path");
@@ -43,6 +46,8 @@ public class PanelPathsTest {
             // Written at Roundcube's first error: a server without one has the folder, and the name is the one rotated
             else if (path.endsWith("/logs/errors.log") && !e.getBoolean("exists"))
                 check("  " + path + ": no error yet, the name the rotation has", Files.readString(Path.of("/usr/local/etc/newsyslog.conf.d/roundcube.conf")).contains(path));
+            else if (!acme && java.util.Set.of(AcmeUser.HOME, AcmeUser.SCRIPT, AcmeUser.CERT_HOME).contains(path))
+                check("  " + path + ": no acme.sh on this server, and the page says it is not there", !e.getBoolean("exists"));
             else check("  " + path + " is there", e.getBoolean("exists"));
         }
         check("every category (" + categories.length() + ") and entry (" + all + ")", categories.length() == 8 && all >= 33);

@@ -123,8 +123,8 @@ public class DnsSafetyTest {
             String txt = thrown(() -> cf.listTxtRecordsContaining("t", ZONE, null));
             String all = thrown(() -> cf.listRecords("t", ZONE));
             check("Cloudflare " + (m.equals("refuse") ? "refuses" : "answers something that is not JSON")
-                            + ": both reads throw, saying nothing was written (" + txt + ")",
-                    txt != null && all != null && txt.contains("I wrote nothing") && all.contains("I wrote nothing"));
+                            + ": both reads throw, saying it stopped there (" + txt + ")",
+                    txt != null && all != null && txt.contains("so I stopped here") && all.contains("so I stopped here"));
         }
         mode = "refuse";
         String why = thrown(() -> cf.listRecords("t", ZONE));

@@ -82,7 +82,7 @@ const NEWER = { version: '1.1.0', tag: 'v1.1.0', url: 'https://github.com/Daemox
         console.log('  (the panel got: ' + JSON.stringify({ ok: answer.ok, error: answer.error, newest: answer.newest }) + ')');
         check('GitHub was asked and the answer saved (' + answer.checkedAt + ')', !!answer.checkedAt);
         if (answer.error === 'not_found')
-            check('404: the card says the repository is not public yet (' + outcome + ')', /not public yet/.test(outcome) && /DaemoxCP\/DaemoxCP-mail/.test(outcome));
+            check('404: the card says the repository is not there (' + outcome + ')', /is not there \(404\)/.test(outcome) && /DaemoxCP\/DaemoxCP-mail/.test(outcome));
         else
             check('the card says the outcome in words (' + outcome + ')', outcome.length > 20 && !/undefined|\{|null/.test(outcome));
         check('no release told, there is none', await page.locator('#relOutcome .alert').count() === 0 || !!answer.newest);

@@ -186,7 +186,7 @@ async function served(route) {
         && await page.locator('#pk-body button[data-pkg="nginx"]', { hasText: 'Unlock' }).count() === 1);
     real('dovecot with the "wait" advisory: "held back"', (await page.textContent('#pk-body tbody tr:nth-of-type(3)')).includes('held back'));
     real('the panel\'s JDK says it has its own procedure, without a button', await page.locator('#pk-body .badge', { hasText: 'own procedure' }).count() === 1
-        && await page.locator('#pk-body button', { hasText: 'Java update procedure' }).count() === 0);
+        && await page.locator('#pk-body button', { hasText: 'Java' }).count() === 0);
     real('clamav up to date and not locked: Lock button', (await page.textContent('#pk-body tbody tr:has(code:text-is("clamav"))')).includes('up to date')
         && await page.locator('#pk-body button[data-pkg="clamav"]', { hasText: 'Lock' }).count() === 1);
     real('expat: "the update is not enough"', (await page.textContent('#pk-body tbody tr:has(code:text-is("expat"))')).includes('the update is not enough'));

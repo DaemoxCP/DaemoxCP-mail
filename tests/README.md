@@ -707,7 +707,7 @@ deleted it as root, 7 failed. Planted (no route check): 4 red.
 is. The page's own code draws the rows from answers made up in the browser (nothing asked of the server, nothing
 changed on it), the function is swapped for one that writes down what it got, and the button is clicked: the
 Cloudflare account on /dns, its label O'Brien \' "x" <b>&amp;, and a DKIM record left in the zone, its id and its
-selector with apostrophes and backslashes. With the code before: 4 FAILED (the page refused both actions, so neither
+selector with apostrophes and backslashes. Since 27/12/2026 also a domain of the MTA-STS table. With the code before: 4 FAILED (the page refused both actions, so neither
 function got anything, and the button's name did not have the label as it is).
 
 `page-names-browser-test.js` (Playwright and Node, VM): on every page of the menu, signed in, the names the page's own
@@ -1806,7 +1806,8 @@ it was still there.
 
 **PanelPathsTest** (VM, as root) — the Paths page's list on a server with everything installed: every file and folder it
 names is there. Until 27/12/2026 two of Roundcube's logs had a name it does not write, and two entries were of a folder
-nothing makes. And the filter each mail jail has now, which the repair's diagnosis looks for.
+nothing makes. Where acme.sh is not installed yet, the page says its three places are not there. And the filter each mail
+jail has now, which the repair's diagnosis looks for.
 
 **WayBackDeletionE2ETest** (VM, as root, `-De2e.vm=yes`) — a boot environment deleted from the page gives its space back,
 with its snapshot, and the answer says how much it really was. Until 27/12/2026 the snapshot stayed, and the number was
@@ -3129,6 +3130,12 @@ flood is answered 429, and fail2ban's jail for it counts those lines (fail2ban-r
 27/12/2026 nginx answered 503, its default, which the jail does not count: nobody was ever banned.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PublicLimitTest   (VM, as root)
+
+**PublicFolderTest** — where the block for port 443 is written: only a folder nginx reads the panel's file from. The
+panel's own nginx.conf is taken whole, with the line that includes one name only (daemoxcp-mail-realip*.conf): on
+27/12/2026 its folder was taken for the one of the blocks and nginx read nothing of what was written.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PublicFolderTest
 
 **NginxRealIpTest** — the visitor's own address behind Cloudflare for the webmail (`NginxRealIp`): the file's text, the name
 nginx's map gives to an address in every form it writes one, the same as the ban's file; on the server the file with the

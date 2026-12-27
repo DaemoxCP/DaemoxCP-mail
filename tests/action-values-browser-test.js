@@ -8,7 +8,7 @@
 // Here the page's own code draws the rows from answers made up in the browser (page.route: nothing is asked of the
 // server, nothing changed on it), the function the button calls is swapped for one that writes down what it got, and
 // the button is clicked: the Cloudflare account on /dns (its label), a DKIM record left in the zone (its id and its
-// selector), each with the hard characters.
+// selector), a domain of the MTA-STS table (its name), each with the hard characters.
 //
 // ONLY on the test machine. Usage:
 //   HOST=<panel name> CHROMIUM=<chrome binary> REMOTE=root@<test machine> REMOTE_KEY=<ssh key> \
@@ -24,6 +24,7 @@ const BASE = 'https://' + HOST + ':' + PORT;
 const LABEL = 'O\'Brien \\\' "x" <b>&amp;';
 const RECORD_ID = 'id\'1\\\\"2';
 const SELECTOR = 'sel\'ector\\';
+const DOMAIN = 'do\'main\\".example.test';
 let failed = 0;
 function check(what, ok) { console.log((ok ? '  OK     ' : '  FAILED ') + what); if (!ok) failed++; }
 function remote(cmd) { return execFileSync('ssh', SSH.concat([REMOTE, cmd]), { encoding: 'utf8' }); }
@@ -91,6 +92,26 @@ function portOpen(port) {
             const got = await page.evaluate(() => window.__got);
             check('deleteDkimOrphan got the id and the selector, byte for byte (got ' + JSON.stringify(got) + ')',
                 !!got && got[0] === RECORD_ID && got[1] === SELECTOR);
+        }
+
+        console.log('\n== A domain of the MTA-STS table: ' + DOMAIN);
+        await page.route('**/api/autodns', route => {
+            let body = {};
+            try { body = JSON.parse(route.request().postData() || '{}'); } catch (e) { /* not ours */ }
+            if (body.action !== 'mtasts_status') return route.abort();
+            route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, mode: 'testing', policy: 'version: STSv1',
+                recordTxt: 'v=STSv1; id=1', domains: [{ id: 77, domain: DOMAIN, webName: 'mta-sts.example.test', txtName: '_mta-sts.example.test',
+                    policyReachable: { ok: true } }] }) });
+        });
+        await page.evaluate(() => stsLoad());
+        await page.waitForSelector('button[data-on-click^="stsPublish"]', { state: 'attached', timeout: 20000 }).catch(() => {});
+        const publish = await page.$('button[data-on-click^="stsPublish"]');
+        check('its publish button is drawn', !!publish);
+        if (publish) {
+            await page.evaluate(() => { window.__got = null; window.stsPublish = function (id, domain) { window.__got = [id, domain]; }; });
+            await publish.evaluate(b => b.click());
+            const got = await page.evaluate(() => window.__got);
+            check('stsPublish got 77 and the domain, byte for byte (got ' + JSON.stringify(got) + ')', !!got && got[0] === 77 && got[1] === DOMAIN);
         }
         check('no action refused by the page' + (actionErrors.length ? ': ' + actionErrors.join(' | ') : ''), actionErrors.length === 0);
     } catch (e) {
