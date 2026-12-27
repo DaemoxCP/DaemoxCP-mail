@@ -103,7 +103,9 @@ public class WayBackTextsTest {
         before.put("server.osPatch.wayBack", before.optString("server.osPatch.wayBack").replace(said, ""));
         check("one text without the warning: found", silent(before).equals(List.of("server.osPatch.wayBack")));
         before.put(HOW, "To go back to one of these: bectl activate <name> and then restart.");
-        check("the page without it: every one is found", warning(before).isEmpty() && silent(before).size() >= 7);
+        long giving = before.keySet().stream().filter(k -> !WITHOUT.containsKey(k)
+                && (BESIDE.contains(k) || before.optString(k).contains("bectl activate"))).count();
+        check("the page without it: every one is found (" + giving + ")", warning(before).isEmpty() && giving > 1 && silent(before).size() == giving);
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);
