@@ -151,6 +151,9 @@ public class BannedVisitorE2ETest {
         boolean mine = Shell.run(LIMIT, "ifconfig", "lo0", "inet", PROXY + "/32", "alias").success();
         try {
             check("one of Cloudflare's addresses on lo0, for the test", mine && TrustedProxy.isCloudflare(PROXY));
+            // The lines of an earlier run are still in Roundcube's log: when another test moves the log away and back
+            // (ServiceFolderLinksTest) fail2ban reads it again from the top, as if they had just happened, and bans.
+            for (String ip : List.of(GUESSER, READER, ADMIN, FORGED)) client("unban", ip);
             check("before: the webmail and the panel answer the visitor (" + web(GUESSER).status() + ", " + pan(GUESSER).status() + ")",
                     web(GUESSER).status() == 200 && pan(GUESSER).status() == 200);
             webmailGuesser(logins);

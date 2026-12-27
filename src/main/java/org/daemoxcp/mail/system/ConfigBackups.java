@@ -83,6 +83,17 @@ public final class ConfigBackups {
     }
 
     /**
+     * In dir, start and the server's time to the second, or the first second after it whose name is free: with a name taken
+     * the copy was refused, and the second of two changes in the same second was not saved (until 27/12/2026).
+     */
+    public static Path free(Path dir, String start) {
+        LocalDateTime t = LocalDateTime.now();
+        Path target;
+        while (Files.exists(target = dir.resolve(start + STAMP.format(t)), LinkOption.NOFOLLOW_LINKS)) t = t.plusSeconds(1);
+        return target;
+    }
+
+    /**
      * Like {@link #copy}, for a file in a folder another user owns (/var/unbound is unbound's): the text root has already
      * read without following a link (ServiceFolderFile.read), put next to it by ServiceFolderFile as root's only.
      * Files.copy went through a link put there in the file's place, and made a copy of the file it pointed to, with its

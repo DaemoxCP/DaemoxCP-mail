@@ -366,7 +366,8 @@ public final class Fail2banJailSettings {
             manager.client("set", jailName, "addignoreip", ip);
             // 2. Persistence: in the jail's own section
             r.success = persistIgnored(jailName, ip, true);
-            r.message = I18n.tr(r.success ? "server.f2bm.ignoreAdded" : "server.f2bm.ignoreAddedNotSaved", java.util.Map.of("ip", String.valueOf(ip), "j", String.valueOf(jailName)));
+            var names = java.util.Map.of("ip", String.valueOf(ip), "j", String.valueOf(jailName));
+            r.message = r.success ? I18n.tr("server.f2bm.ignoreAdded", names) : I18n.tr("server.f2bm.ignoreAddedNotSaved", names);
         } catch (Exception e) {
             r.success = false;
             r.message = I18n.tr("server.f2bm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banJailSettings", e)));
@@ -395,7 +396,8 @@ public final class Fail2banJailSettings {
         try {
             manager.client("set", jailName, "delignoreip", ip);
             r.success = persistIgnored(jailName, ip, false);
-            r.message = I18n.tr(r.success ? "server.f2bm.ignoreRemoved" : "server.f2bm.ignoreRemovedNotSaved", java.util.Map.of("ip", String.valueOf(ip), "j", String.valueOf(jailName)));
+            var names = java.util.Map.of("ip", String.valueOf(ip), "j", String.valueOf(jailName));
+            r.message = r.success ? I18n.tr("server.f2bm.ignoreRemoved", names) : I18n.tr("server.f2bm.ignoreRemovedNotSaved", names);
         } catch (Exception e) {
             r.success = false;
             r.message = I18n.tr("server.f2bm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banJailSettings", e)));

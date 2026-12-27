@@ -414,9 +414,7 @@ public class Fail2banManager {
         // The older copies beyond the latest KEEP - 1: with the one the caller makes now, there are
         // KEEP again (ConfigBackups).
         org.daemoxcp.mail.system.ConfigBackups.prune(dir, original.getFileName().toString(), org.daemoxcp.mail.system.ConfigBackups.KEEP - 1);
-        return dir.resolve(original.getFileName().toString() + ".bak."
-            + java.time.LocalDateTime.now().format(
-                java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")));
+        return org.daemoxcp.mail.system.ConfigBackups.free(dir, original.getFileName().toString() + ".bak.");
     }
 
     /**

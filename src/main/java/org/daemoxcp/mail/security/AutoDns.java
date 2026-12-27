@@ -491,7 +491,8 @@ public class AutoDns {
 
     /** "mailbox" or "alias" in the reader's language: the answer of reportDelivery is for the code. */
     public static String kindWord(JSONObject delivery) {
-        return I18n.tr("alias".equals(delivery.optString("type")) ? "server.adns.kind.alias" : "server.adns.kind.mailbox");
+        boolean alias = "alias".equals(delivery.optString("type"));
+        return I18n.tr(alias ? "server.adns.kind.alias" : "server.adns.kind.mailbox");
     }
 
     /**
