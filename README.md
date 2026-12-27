@@ -21,7 +21,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 **English** · [Italiano](README.it.md)
 
-Written: 17 November 2026 · Last changed: 26 December 2026
+Written: 17 November 2026 · Last changed: 27 December 2026
 
 <img src="docs/screenshots/en/home.png" alt="The Home page of DaemoxCP Mail: the DNS records the mail server needs, with their current and expected values" width="900">
 
@@ -430,7 +430,7 @@ server of its own: on one that already does something else, read this before ins
 | **The panel starts**, the first time | two users without a password or a shell, `daemoxcp_mail` for the pages and `sievec` for the mail filters; the update program `/usr/local/sbin/daemoxcp-mail-update` |
 | **Menu, 1)** | the time zone, the clock's synchronisation, the DNS resolvers (`/etc/resolv.conf`, `/etc/dhclient.conf`) |
 | **Menu, 2) and 3)** | only the panel's own settings: its name and its certificate, and the webmail's |
-| **Menu, 4)** | the mail server. **What was there is deleted**: the configuration of Postfix, Dovecot and Rspamd, the mailboxes in `/var/vmail/`; before, on ZFS, a copy of the whole system is made, and option 6 goes back to it. The packages postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban and bind-tools, with their configuration and their users; `vmail`, the owner of the mail, and `roundcube`, for the webmail, also without a password or a shell. FreeBSD's own sendmail is turned off, and the system's messages go through Postfix. The server gets a DNS resolver of its own, `local_unbound`. The firewall `pf`, only when the server has no `/etc/pf.conf`: SSH stays open as it was, then mail, 80, 443, the webmail and the panel; a `pf.conf` of yours is never touched |
+| **Menu, 4)** | the mail server. **What was there is deleted**: the configuration of Postfix, Dovecot and Rspamd, the mail server's certificate, the mail in `/var/vmail/`, and the panel's tables in MySQL (domains, mailboxes, aliases, filters, administrators, settings, the log of the actions); before, on ZFS, a copy of the whole system is made, and option 6 goes back to it. The packages postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban and bind-tools, with their configuration and their users; `vmail`, the owner of the mail, and `roundcube`, for the webmail, also without a password or a shell. FreeBSD's own sendmail is turned off, and the system's messages go through Postfix. The server gets a DNS resolver of its own, `local_unbound`. The firewall `pf`, only when the server has no `/etc/pf.conf`: SSH stays open as it was, then mail, 80, 443, the webmail and the panel; in a `pf.conf` of yours the panel only adds its own lines, for the bans and the blocked addresses, after making a copy and only if `pfctl` accepts them, and it does not turn `pf` on |
 | ***SSL certificates***, the first request to Let's Encrypt | the package acme.sh, with its user `acme` |
 | ***Diagnostics***, "Start at boot" | the service `/usr/local/etc/rc.d/daemoxcp_mail` |
 | **Each mailbox** | its folder in `/var/vmail/`; no user of the system |
@@ -439,8 +439,9 @@ In `/etc/rc.conf` it adds the lines that start these services with the server, t
 Rspamd and PHP, and `syslogd_flags="-ss"`, so that the system's log takes nothing from the network. In
 `/etc/periodic.conf`, the daily checks that belong to sendmail are turned off.
 
-**It never changes** SSH's configuration (its port, its keys, who gets in), the other users and their folders, a
-`pf.conf` that is not its own, and the packages and services that are not in this table.
+**It never changes** SSH's configuration (its port, how one signs in), the other users and their folders, the rules already
+in a `pf.conf` that is not its own, and the packages and services that are not in this table. Root's SSH keys change only
+when you add or remove one yourself, in *Settings*, *Root's SSH keys*.
 
 ### Removing the panel, keeping the mail
 
@@ -1052,12 +1053,14 @@ Next step: option 2, the panel's name and its certificate.
 ```
 
 The line at the top is there while the installation is not finished. Option 6 brings back the boot environment taken
-before the last installation, and reboots after asking. Option 7 only reads.
+before the last installation, and reboots after asking: the mail that arrived since stays, the MySQL database (domains,
+mailboxes, aliases) goes back to that moment. Option 7 only reads.
 
 ### In an emergency, from the server's terminal
 
 What to do when the panel cannot be reached or you cannot sign in. Everything here is done as root over SSH. If SSH does
-not answer either, your address may be banned, and a ban closes every port: come in from another address (a phone's
+not answer either, your address may be banned: the ban for wrong sign-ins to the panel and the one for repeated bans
+close every port. Come in from another address (a phone's
 connection) or from your provider's console, and lift it with `fail2ban-client unban <your address>`. The commands that start with
 `java` are run from the panel's folder, `/home/panel`, with the panel running or not.
 
@@ -1071,9 +1074,9 @@ connection) or from your provider's console, and lift it with `fail2ban-client u
 | **The panel stopped answering after a step of *Server addresses*** | `cd /home/panel && java -jar daemoxcp-mail.jar --addresses show`, then `--addresses ipv6-off` or `--addresses ipv4-dhcp`. Without network, your provider's web console still reaches the server |
 | **The panel does not answer at all** | `service daemoxcp_mail status`, then `service daemoxcp_mail restart`. What it did is in its log: `tail -n 50 /var/db/daemoxcp-mail/panel.log` |
 | **An upgrade of the panel went wrong** | `daemoxcp-mail-update status` says how it ended. The panel from before: `daemoxcp-mail-update rollback`. Everything from before, MySQL included: `daemoxcp-mail-update rollback --full`, then `shutdown -r now`. See [tools/upgrade/README.md](tools/upgrade/README.md) |
-| **A reinstallation from the menu went wrong** | the terminal menu, option 6: the boot environment taken before it, then a reboot after asking |
+| **A reinstallation from the menu went wrong** | the terminal menu, option 6: the boot environment taken before it, then a reboot after asking. The mail that arrived since stays; the MySQL database (domains, mailboxes, aliases) goes back to that moment |
 | **Junk or Trash filled the mailboxes** | `cd /home/panel && java -jar daemoxcp-mail.jar --empty-folders junk all` (or `trash`, `both`, or the mailboxes by name): it says how many messages it deletes and asks you to type that number |
-| **pf seems to block something it should not** | `pfctl -sr` shows the rules in use; the panel keeps a copy of every `/etc/pf.conf` it replaced next to it, as `/etc/pf.conf.bak.<time>`. `pfctl -d` turns pf off for the moment and `pfctl -e` on again: turn it on yourself, because the panel keeps a pf that someone turned off as it is |
+| **pf seems to block something it should not** | `pfctl -sr` shows the rules in use; the panel keeps the last ten copies of the `/etc/pf.conf` it replaced next to it, as `/etc/pf.conf.bak.<time>`. `pfctl -d` turns pf off for the moment and `pfctl -e` on again: turn it on yourself, because the panel keeps a pf that someone turned off as it is |
 | **You need the terminal menu** (change the panel's name, port or certificate) | `service daemoxcp_mail stop`, then `cd /home/panel && java -jar daemoxcp-mail.jar`; when you are done, `service daemoxcp_mail start` |
 
 ### Where things are

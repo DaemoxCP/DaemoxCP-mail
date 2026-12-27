@@ -324,24 +324,50 @@ public final class PackageWayBack {
         }
     }
 
-    /**
-     * Removes a boot environment created by this class, and the snapshot it was born from if no
-     * other clone uses it. null if removed, otherwise the reason. It does not use "bectl destroy -o":
-     * after a promotion the origin snapshot may belong to another boot environment.
-     */
+    /** Removes a boot environment created by this class (remove). null if removed, otherwise the reason. */
     static String destroy(String name) {
         if (!OWN.matcher(name).matches() && !REINSTALL_OWN.matcher(name).matches())
             return "not a boot environment made before a package job or a reinstallation";
+        return remove(name);
+    }
+
+    /**
+     * Removes a boot environment, whoever made it, and the snapshot it was born from if no other clone uses it: without
+     * that, what was deleted from the system since keeps its space. The caller has checked that it is not in use and does
+     * not boot at the next restart. null if removed, otherwise the reason. It does not use "bectl destroy -o": after a
+     * promotion the origin snapshot may belong to another boot environment.
+     */
+    static String remove(String name) {
         String parent = parent();
         String origin = parent.isEmpty() ? "" : run("zfs get -H -o value origin \"$1\"/\"$2\" 2>/dev/null", 30, parent, name).outputTrim();
         Shell.Result d = run("bectl destroy -F \"$1\" 2>&1", 300, name);
         if (!d.success()) return d.outputTrim().isEmpty() ? "exit " + d.exitCode() : d.outputTrim();
-        if (origin.matches("[A-Za-z0-9_./:-]+@[A-Za-z0-9_.:-]+")) {
+        if (origin.matches(SNAPSHOT)) {
             String clones = run("zfs get -H -o value clones \"$1\" 2>/dev/null", 30, origin).outputTrim();
             if (clones.isEmpty() || "-".equals(clones)) run("zfs destroy \"$1\" 2>&1", 120, origin);
         }
         return null;
     }
+
+    /**
+     * The space deleting a boot environment gives back: what it holds itself, plus the blocks of the snapshot it was
+     * born from when no other boot environment was born from it (that snapshot goes too, remove). -1 if unknown.
+     */
+    static long heldBytes(String name) {
+        String parent = parent();
+        if (parent.isEmpty()) return -1;
+        String own = run("zfs get -Hp -o value used \"$1\"/\"$2\" 2>/dev/null", 30, parent, name).outputTrim();
+        if (!own.matches("[0-9]{1,18}")) return -1;
+        long held = Long.parseLong(own);
+        String origin = run("zfs get -H -o value origin \"$1\"/\"$2\" 2>/dev/null", 30, parent, name).outputTrim();
+        if (!origin.matches(SNAPSHOT)) return held;
+        if (!run("zfs get -H -o value clones \"$1\" 2>/dev/null", 30, origin).outputTrim().equals(parent + "/" + name)) return held;
+        String snapshot = run("zfs get -Hp -o value used \"$1\" 2>/dev/null", 30, origin).outputTrim();
+        return snapshot.matches("[0-9]{1,18}") ? held + Long.parseLong(snapshot) : held;
+    }
+
+    /** A snapshot's name as zfs writes it. */
+    private static final String SNAPSHOT = "[A-Za-z0-9_./:-]+@[A-Za-z0-9_.:-]+";
 
     /** Which of the DATA sit inside the boot environment in use (that is, would go back with it). */
     static List<String> dataInside() {

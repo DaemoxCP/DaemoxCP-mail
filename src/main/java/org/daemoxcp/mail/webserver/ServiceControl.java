@@ -57,6 +57,8 @@ final class ServiceControl {
         } catch (Exception e) {
             SSLMailServer.LOGGER.log(Level.WARNING, "Failed to regenerate mail configs", e);
         }
+        // Of a mailbox or a domain just deleted: its forwards and filters must not wait for the next one with that address
+        org.daemoxcp.mail.system.SieveRulesLeftBehind.sweepNow();
     }
 
     boolean executeServiceCommand(String service, String action) {

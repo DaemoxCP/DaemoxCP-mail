@@ -48,6 +48,11 @@ is always zero. A test that does not start at all, read that way, looks passed.
     java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.scripts.InstallScriptVersionTest
     java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.ReinstallReturnE2ETest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.NoBootEnvironmentTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.WayBackTextsTest
+    java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.WayBackDeletionE2ETest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.SieveRulesLeftBehindTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banKeepChosenTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeRenewalThresholdTest
     java [-De2e.vm=yes] -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InterruptionReportTest
     java [-De2e.vm=yes] -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.LockMarksTest
     expect tests/menu-way-back.exp <ssh key> <clone host> <panel folder on the clone> <jar>
@@ -629,6 +634,10 @@ answer (`panelSayAnswer`, panel-reboot.js).
 
 `blacklist-browser-test.js` (Playwright, simulated server): the DNS page's blacklist check says "All clean" only when
 every list answered; one that did not is on the page, with why. What the lists answer is `BlacklistRetryTest`, on the VM.
+
+`dkim-rotation-browser-test.js` (Playwright, simulated server): the card of a DKIM key's rotation says who published the
+new key's record, and who does the next step. Until 27/12/2026 a Cloudflare account on the domain was enough to read
+"already published by the panel", also with the manual way or after a refusal of Cloudflare's: nobody added the record.
 
 `lost-answer-browser-test.js` (Playwright, simulated server): every page of the menu opened with nobody answering, then
 with a proxy's page in place of every answer, then with every answer refused: each says it, once, and none shows an empty
@@ -1784,6 +1793,25 @@ rebooting; everything put back in the right order (bectl activate promotes). Onl
 always fails): the way back is not created and it is said, the space is not measured, the return
 refuses every name, the tab says there are none (finding 172).
 
+**WayBackTextsTest** — every text that sends to a boot environment (`bectl activate`, or the panel's button) says, in both
+languages, that the mail and the databases go back with it. On FreeBSD's standard ZFS layout they are inside it: until
+27/12/2026 nine texts did not say so, and some said the opposite.
+
+**WayBackDeletionE2ETest** (VM, as root, `-De2e.vm=yes`) — a boot environment deleted from the page gives its space back,
+with its snapshot, and the answer says how much it really was. Until 27/12/2026 the snapshot stayed, and the number was
+the one of `bectl list`, near zero right after a creation.
+
+**SieveRulesLeftBehindTest** — the filters and forwardings of a mailbox deleted go with it: until 27/12/2026 its script
+stayed on the disk, and a mailbox created again with the same address forwarded its mail as the old one did.
+
+**Fail2banKeepChosenTest** — "Install the mail jails" keeps the attempts, the times, the filter and the addresses never
+banned chosen for each jail, when they are values fail2ban takes; the rest is written again. Until 27/12/2026 everything
+went back to the panel's values.
+
+**AcmeRenewalThresholdTest** — when a certificate is renewed: the days chosen, never more than two thirds of the
+certificate's life (Let's Encrypt's go from 90 to 64 days in February 2027 and to 45 in 2028: sixty days before the end
+would mean every night). And a certificate pasted by the administrator is never replaced by one of Let's Encrypt's.
+
 **InterruptionReportTest** — the interrupted reinstallation in the periodic report: the most urgent
 thing, with its title and the command to go back; any other job stays as it was. With
 `-De2e.vm=yes` also the report's real data (`UpdateManager.reportData`). Finding 172.
@@ -2865,7 +2893,9 @@ test names.
 0.9.0 panel (18/11/2026): the last address taken off a list stayed in pf until a restart, because an empty list was
 written as `table <x> persist` with no braces and pf keeps a table's contents when the anchor is loaded again with
 such a line. The line of an empty list is `{ }`; on the VM, as root (`-De2e.vm=yes`), the real pfctl in an anchor no
-rule uses: loaded again as an empty list the table is empty, with the line of 0.9.0 it keeps the address.
+rule uses: loaded again as an empty list the table is empty, with the line of 0.9.0 it keeps the address. Since
+27/12/2026 also the country lists just downloaded (`loadNewLists`): which files an anchor reads; in the test's own anchor
+a list written again on the disk is in pf after it, one pf cannot read is said and the addresses of before stay.
 
 
 **TestWorkTest** (VM, as root) — `TestWork`, the folders of the tests that run as root: `newOwnDir` makes a folder

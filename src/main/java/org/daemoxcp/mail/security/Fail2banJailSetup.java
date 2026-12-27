@@ -1,6 +1,8 @@
 package org.daemoxcp.mail.security;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.util.List;
 import java.util.regex.*;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.WholeFile;
@@ -77,6 +79,11 @@ public final class Fail2banJailSetup {
             // Create mail jails configuration
             String mailJailsConfig = generateMailJailsConfig();
             Path mailJailsPath = Paths.get(Fail2banManager.JAIL_D, "mail.local");
+            if (Files.exists(mailJailsPath)) {   // what an administrator set on the jails stays
+                String before = Files.readString(mailJailsPath, StandardCharsets.UTF_8);
+                mailJailsConfig = keepChosen(before, mailJailsConfig, Fail2banJailSetup::filterThere);
+                if (!mailJailsConfig.equals(before)) Files.copy(mailJailsPath, manager.backupCopy(mailJailsPath));
+            }
             WholeFile.write(mailJailsPath, mailJailsConfig);
 
             // Create custom filters if needed
@@ -276,6 +283,64 @@ public final class Fail2banJailSetup {
             roundcubeLogpath = "/usr/local/www/roundcube/logs/userlogins";
         }
         return withWebmailPorts(generateMailJailsConfigImpl(roundcubeLogpath), webmailPort());
+    }
+
+    /** What the page of a jail changes in its section, and the shape a value must have to be kept. */
+    private static final java.util.Map<String, java.util.regex.Pattern> CHOSEN = java.util.Map.of(
+            "maxretry", java.util.regex.Pattern.compile("[1-9][0-9]{0,5}"),
+            "findtime", java.util.regex.Pattern.compile("[1-9][0-9]{0,9}[smhdw]?"),
+            "bantime", java.util.regex.Pattern.compile("-1|[1-9][0-9]{0,9}[smhdw]?"),
+            "ignoreip", java.util.regex.Pattern.compile("[0-9A-Za-z:./,_ -]{1,4000}"),
+            "filter", java.util.regex.Pattern.compile("[A-Za-z0-9_-]+(?:\\[[A-Za-z0-9_=,\\s-]*\\])?"));
+
+    /**
+     * The mail jails written again keep what an administrator set on them: attempts, times, addresses always allowed and
+     * filter of each jail, where the file of before holds a value that fail2ban would take. Until 27/12/2026 installing
+     * them again, or one of the page's repairs, put the defaults back without a word: an address of the owner's own on
+     * the allowed list could be banned from then on. Paths, ports and actions, which the repairs are for, are the new
+     * ones. filterThere: whether a filter of that name exists, or the jail would not start. Pure, apart from it.
+     */
+    static String keepChosen(String before, String fresh, java.util.function.Predicate<String> filterThere) {
+        String out = fresh;
+        for (String jail : List.of("dovecot", "postfix-auth", "roundcube-auth", "rspamd", "recidive")) {
+            String old = section(before, jail);
+            if (old == null) continue;
+            for (String key : List.of("maxretry", "findtime", "bantime", "filter", "ignoreip")) {
+                String value = value(old, key);
+                if (value == null || !CHOSEN.get(key).matcher(value).matches()) continue;
+                if (key.equals("filter") && !filterThere.test(value.replaceFirst("\\[.*", ""))) continue;
+                String now = section(out, jail);
+                if (now == null) break;
+                String line = key + " = " + value + "\n";
+                String changed = value(now, key) != null
+                        ? java.util.regex.Pattern.compile("(?m)^" + key + "[ \\t]*=.*\\n").matcher(now)
+                                .replaceFirst(java.util.regex.Matcher.quoteReplacement(line))
+                        : now.replaceFirst("(?m)^(enabled[ \\t]*=.*\\n)", "$1" + java.util.regex.Matcher.quoteReplacement(line));
+                int at = out.indexOf(now);
+                out = out.substring(0, at) + changed + out.substring(at + now.length());
+            }
+        }
+        return out;
+    }
+
+    /** The text of [jail] in a jail file, up to the next section; null if there is none. */
+    private static String section(String file, String jail) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?ms)^\\[" + java.util.regex.Pattern.quote(jail)
+                + "\\][ \\t]*\\n.*?(?=^\\[|\\z)").matcher(file);
+        return m.find() ? m.group() : null;
+    }
+
+    /** The value of a key in a section, its continuation lines with it; null if it is not there or is empty. */
+    private static String value(String section, String key) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^" + key + "[ \\t]*=[ \\t]*(.*(?:\\n[ \\t]+[^\\s#;=\\[][^=\\n]*)*)")
+                .matcher(section);
+        if (!m.find()) return null;
+        String v = m.group(1).replaceAll("\\s*\\n\\s*", " ").trim();
+        return v.isEmpty() ? null : v;
+    }
+
+    private static boolean filterThere(String name) {
+        return Files.exists(Paths.get(FILTER_D, name + ".conf")) || Files.exists(Paths.get(FILTER_D, name + ".local"));
     }
 
     /** The port the webmail listens on, as the panel's configuration says; empty when it is not known. */

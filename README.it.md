@@ -21,7 +21,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 [English](README.md) · **Italiano**
 
-Scritta: 17 novembre 2026 · Ultima modifica: 26 dicembre 2026
+Scritta: 17 novembre 2026 · Ultima modifica: 27 dicembre 2026
 
 <img src="docs/screenshots/it/home.png" alt="La pagina Home di DaemoxCP Mail: i record DNS che servono al server di posta, col valore attuale e quello atteso" width="900">
 
@@ -440,7 +440,7 @@ server tutto suo: su uno che fa già qualcos'altro, leggi qui prima di installar
 | **Parte il pannello**, la prima volta | due utenti senza password e senza shell, `daemoxcp_mail` per le pagine e `sievec` per i filtri della posta; il programma degli aggiornamenti `/usr/local/sbin/daemoxcp-mail-update` |
 | **Menu, 1)** | il fuso orario, la sincronizzazione dell'orologio, i server DNS (`/etc/resolv.conf`, `/etc/dhclient.conf`) |
 | **Menu, 2) e 3)** | solo le impostazioni del pannello: il suo nome e il suo certificato, e quelli della webmail |
-| **Menu, 4)** | il server di posta. **Quello che c'era viene cancellato**: la configurazione di Postfix, Dovecot e Rspamd, le caselle in `/var/vmail/`; prima, su ZFS, viene fatta una copia di tutto il sistema, e l'opzione 6 torna a quella. I pacchetti postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban e bind-tools, con la loro configurazione e i loro utenti; `vmail`, il proprietario della posta, e `roundcube`, per la webmail, anche loro senza password e senza shell. Il sendmail di FreeBSD viene spento, e i messaggi del sistema passano da Postfix. Il server ha un suo risolutore DNS, `local_unbound`. Il firewall `pf`, solo se sul server non c'è un `/etc/pf.conf`: SSH resta aperto com'era, poi la posta, la 80, la 443, la webmail e il pannello; un `pf.conf` tuo non viene mai toccato |
+| **Menu, 4)** | il server di posta. **Quello che c'era viene cancellato**: la configurazione di Postfix, Dovecot e Rspamd, il certificato del server di posta, la posta in `/var/vmail/`, e le tabelle del pannello in MySQL (domini, caselle, alias, filtri, amministratori, impostazioni, registro delle azioni); prima, su ZFS, viene fatta una copia di tutto il sistema, e l'opzione 6 torna a quella. I pacchetti postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban e bind-tools, con la loro configurazione e i loro utenti; `vmail`, il proprietario della posta, e `roundcube`, per la webmail, anche loro senza password e senza shell. Il sendmail di FreeBSD viene spento, e i messaggi del sistema passano da Postfix. Il server ha un suo risolutore DNS, `local_unbound`. Il firewall `pf`, solo se sul server non c'è un `/etc/pf.conf`: SSH resta aperto com'era, poi la posta, la 80, la 443, la webmail e il pannello; in un `pf.conf` tuo il pannello aggiunge solo le sue righe, per i ban e gli indirizzi bloccati, dopo averne fatto una copia e solo se `pfctl` le accetta, e non accende `pf` |
 | ***Certificati SSL***, la prima richiesta a Let's Encrypt | il pacchetto acme.sh, con il suo utente `acme` |
 | ***Diagnostica***, «Avvio automatico» | il servizio `/usr/local/etc/rc.d/daemoxcp_mail` |
 | **Ogni casella** | la sua cartella in `/var/vmail/`; nessun utente del sistema |
@@ -449,8 +449,9 @@ In `/etc/rc.conf` aggiunge le righe che fanno partire questi servizi con il serv
 gli utenti di Rspamd e di PHP, e `syslogd_flags="-ss"`, così il registro di sistema non prende niente dalla rete. In
 `/etc/periodic.conf` spegne i controlli giornalieri che riguardano sendmail.
 
-**Non cambia mai** la configurazione di SSH (la porta, le chiavi, chi entra), gli altri utenti e le loro cartelle, un
-`pf.conf` che non è il suo, e i pacchetti e i servizi che non sono in questa tabella.
+**Non cambia mai** la configurazione di SSH (la porta, il modo di entrare), gli altri utenti e le loro cartelle, le regole
+già scritte in un `pf.conf` che non è il suo, e i pacchetti e i servizi che non sono in questa tabella. Le chiavi SSH di
+root cambiano solo quando ne aggiungi o ne togli una tu, in *Impostazioni*, *Chiavi SSH di root*.
 
 ### Togliere il pannello e tenere la posta
 
@@ -1077,12 +1078,14 @@ Prossimo passo: opzione 2, il nome del pannello e il suo certificato.
 ```
 
 La riga in alto c'è finché l'installazione non è finita. L'opzione 6 riporta il boot environment preso prima dell'ultima
-installazione, e riavvia dopo aver chiesto. La 7 legge soltanto.
+installazione, e riavvia dopo aver chiesto: la posta arrivata dopo resta, il database MySQL (domini, caselle, alias) torna
+a quel momento. La 7 legge soltanto.
 
 ### In caso di emergenza, dal terminale del server
 
 Cosa fare quando il pannello non si raggiunge o non riesci a entrare. Tutto qui si fa da root via SSH. Se non risponde
-nemmeno SSH, forse il tuo indirizzo è bloccato, e un blocco chiude ogni porta: entra da un altro indirizzo (la
+nemmeno SSH, forse il tuo indirizzo è bloccato: il blocco per gli accessi sbagliati al pannello e quello per i blocchi
+ripetuti chiudono ogni porta. Entra da un altro indirizzo (la
 connessione di un telefono) o dalla console del fornitore, e toglilo con `fail2ban-client unban <il tuo indirizzo>`. I comandi che cominciano con
 `java` si lanciano dalla cartella del pannello, `/home/panel`, col pannello acceso o spento.
 
@@ -1096,9 +1099,9 @@ connessione di un telefono) o dalla console del fornitore, e toglilo con `fail2b
 | **Il pannello non risponde più dopo un passo di *Indirizzi del server*** | `cd /home/panel && java -jar daemoxcp-mail.jar --addresses show`, poi `--addresses ipv6-off` o `--addresses ipv4-dhcp`. Senza rete, la console web del fornitore raggiunge comunque il server |
 | **Il pannello non risponde proprio** | `service daemoxcp_mail status`, poi `service daemoxcp_mail restart`. Cosa ha fatto è nel suo registro: `tail -n 50 /var/db/daemoxcp-mail/panel.log` |
 | **Un aggiornamento del pannello è andato male** | `daemoxcp-mail-update status` dice com'è finito. Il pannello di prima: `daemoxcp-mail-update rollback`. Tutto com'era, MySQL compreso: `daemoxcp-mail-update rollback --full`, poi `shutdown -r now`. Vedi [tools/upgrade/README.it.md](tools/upgrade/README.it.md) |
-| **Una reinstallazione dal menu è andata male** | il menu nel terminale, opzione 6: il boot environment preso prima, poi un riavvio dopo aver chiesto |
+| **Una reinstallazione dal menu è andata male** | il menu nel terminale, opzione 6: il boot environment preso prima, poi un riavvio dopo aver chiesto. La posta arrivata dopo resta; il database MySQL (domini, caselle, alias) torna a quel momento |
 | **Junk o Trash hanno riempito le caselle** | `cd /home/panel && java -jar daemoxcp-mail.jar --empty-folders junk all` (o `trash`, `both`, o le caselle per nome): dice quanti messaggi cancella e chiede di scrivere quel numero |
-| **Il pf sembra bloccare qualcosa che non dovrebbe** | `pfctl -sr` mostra le regole in uso; il pannello tiene una copia di ogni `/etc/pf.conf` che ha sostituito accanto a lui, come `/etc/pf.conf.bak.<momento>`. `pfctl -d` spegne il pf per il momento e `pfctl -e` lo riaccende: riaccendilo tu, perché il pannello lascia com'è un pf che qualcuno ha spento |
+| **Il pf sembra bloccare qualcosa che non dovrebbe** | `pfctl -sr` mostra le regole in uso; il pannello tiene accanto a lui le ultime dieci copie dell'`/etc/pf.conf` che ha sostituito, come `/etc/pf.conf.bak.<momento>`. `pfctl -d` spegne il pf per il momento e `pfctl -e` lo riaccende: riaccendilo tu, perché il pannello lascia com'è un pf che qualcuno ha spento |
 | **Ti serve il menu del terminale** (cambiare nome, porta o certificato del pannello) | `service daemoxcp_mail stop`, poi `cd /home/panel && java -jar daemoxcp-mail.jar`; quando hai finito, `service daemoxcp_mail start` |
 
 ### Dove stanno le cose

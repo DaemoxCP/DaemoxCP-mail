@@ -24,93 +24,9 @@ import java.nio.file.Paths;
 import java.sql.ResultSet;
 
 /**
- * ╔══════════════════════════════════════════════════════════════════════════════╗
- * ║                     DaemoxCP Mail - Main Entry Point                     ║
- * ╠══════════════════════════════════════════════════════════════════════════════╣
- * ║  Native mail server control panel for FreeBSD 15+                            ║
- * ║  Similar to Mailcow but WITHOUT Docker - 100% native FreeBSD services        ║
- * ╠══════════════════════════════════════════════════════════════════════════════╣
- * ║                              MAIL SERVER STACK                                ║
- * ╠══════════════════════════════════════════════════════════════════════════════╣
- * ║                                                                               ║
- * ║  ┌─────────────────────────────────────────────────────────────────────────┐ ║
- * ║  │  SMTP SERVER: Postfix                                                   │ ║
- * ║  │  ─────────────────────────────────────────                              │ ║
- * ║  │  • Port 25   - Incoming mail (STARTTLS)                                 │ ║
- * ║  │  • Port 587  - Submission (STARTTLS + Auth)                             │ ║
- * ║  │  • Port 465  - Submission SSL (SMTPS + Auth)                            │ ║
- * ║  │  • Service name: postfix                                                │ ║
- * ║  │  • Config: /usr/local/etc/postfix/main.cf                               │ ║
- * ║  │  • MySQL tables: mysql-virtual-domains.cf, mysql-virtual-mailboxes.cf   │ ║
- * ║  │                                                                         │ ║
- * ║  │  NOTE: We use Postfix with MySQL virtual users.                         │ ║
- * ║  │        Delivery is via LMTP to Dovecot on port 24.                      │ ║
- * ║  └─────────────────────────────────────────────────────────────────────────┘ ║
- * ║                                                                               ║
- * ║  ┌─────────────────────────────────────────────────────────────────────────┐ ║
- * ║  │  IMAP SERVER: Dovecot (POP3 off)                                        │ ║
- * ║  │  ──────────────────────────────                                         │ ║
- * ║  │  • Port 143  - IMAP (STARTTLS)                                          │ ║
- * ║  │  • Port 993  - IMAPS (SSL)                                              │ ║
- * ║  │  • LMTP socket: private/dovecot-lmtp                                    │ ║
- * ║  │  • Config: /usr/local/etc/dovecot/                                      │ ║
- * ║  │  • Mailboxes: /var/vmail/{domain}/{user}                                │ ║
- * ║  └─────────────────────────────────────────────────────────────────────────┘ ║
- * ║                                                                               ║
- * ║  ┌─────────────────────────────────────────────────────────────────────────┐ ║
- * ║  │  ANTI-SPAM: Rspamd                                                      │ ║
- * ║  │  ─────────────────────                                                  │ ║
- * ║  │  • Port 11332 - Milter protocol (for Postfix milter)                    │ ║
- * ║  │  • Port 11333 - Normal worker                                           │ ║
- * ║  │  • Port 11334 - Controller/Web UI                                       │ ║
- * ║  │  • Config: /usr/local/etc/rspamd/                                       │ ║
- * ║  └─────────────────────────────────────────────────────────────────────────┘ ║
- * ║                                                                               ║
- * ║  ┌─────────────────────────────────────────────────────────────────────────┐ ║
- * ║  │  ANTIVIRUS: ClamAV                                                      │ ║
- * ║  │  ─────────────────────                                                  │ ║
- * ║  │  • Socket: /var/run/clamav/clamd.sock                                   │ ║
- * ║  │  • Services: clamav_clamd, clamav_freshclam (underscore on FreeBSD)     │ ║
- * ║  │  • Integrated with Rspamd for email scanning                            │ ║
- * ║  └─────────────────────────────────────────────────────────────────────────┘ ║
- * ║                                                                               ║
- * ║  ┌─────────────────────────────────────────────────────────────────────────┐ ║
- * ║  │  DATABASE: MySQL 8.0                                                    │ ║
- * ║  │  ─────────────────────                                                  │ ║
- * ║  │  • Port 3306                                                            │ ║
- * ║  │  • Database: daemoxcp_mail (configurable)                               │ ║
- * ║  │  • Tables: domains, mailboxes, aliases,                                 │ ║
- * ║  │            panel_admins, settings, rate_limits, etc.                    │ ║
- * ║  └─────────────────────────────────────────────────────────────────────────┘ ║
- * ║                                                                               ║
- * ║  ┌─────────────────────────────────────────────────────────────────────────┐ ║
- * ║  │  CACHE: Redis                                                           │ ║
- * ║  │  ─────────────────                                                      │ ║
- * ║  │  • Unix socket /var/run/redis/redis.sock, 0770 (group redis)            │ ║
- * ║  │  • Used by Rspamd for caching                                           │ ║
- * ║  └─────────────────────────────────────────────────────────────────────────┘ ║
- * ║                                                                               ║
- * ║  ┌─────────────────────────────────────────────────────────────────────────┐ ║
- * ║  │  SSL CERTIFICATES                                                       │ ║
- * ║  │  ─────────────────────                                                  │ ║
- * ║  │  • Path: /usr/local/etc/ssl/mail/                                       │ ║
- * ║  │  • fullchain.pem - Certificate + chain                                  │ ║
- * ║  │  • privkey.pem   - Private key                                          │ ║
- * ║  └─────────────────────────────────────────────────────────────────────────┘ ║
- * ║                                                                               ║
- * ╠══════════════════════════════════════════════════════════════════════════════╣
- * ║                           PANEL CONFIGURATION                                 ║
- * ╠══════════════════════════════════════════════════════════════════════════════╣
- * ║  • SQLite database: ./database/daemoxcp-mail.db (panel settings only)          ║
- * ║  • MySQL database: mail data (domains, users, aliases)                        ║
- * ║  • Web panel: HTTPS on port 2096 (configurable)                               ║
- * ║  • Terminal GUI: Lanterna library                                             ║
- * ╠══════════════════════════════════════════════════════════════════════════════╣
- * ║                                                                               ║
- * ║  IMPORTANT: This project uses Postfix with MySQL virtual users.               ║
- * ║  Postfix delivers to Dovecot via LMTP on port 24.                             ║
- * ║                                                                               ║
- * ╚══════════════════════════════════════════════════════════════════════════════╝
+ * The entry point of DaemoxCP Mail, the control panel of a mail server made of FreeBSD's own packages: Postfix, Dovecot,
+ * Rspamd with ClamAV and Redis, MySQL, nginx with PHP and Roundcube for the webmail. What each of them does, and where
+ * its configuration is, is in the package's description ({@code package-info.java}).
  *
  * Main keeps what every part shares: the databases, the sessions, MySQL's and the setup's flags, the console's
  * language, the scripts the menu runs and their dialogs, main() with its menu, and the connection from the
@@ -118,8 +34,7 @@ import java.sql.ResultSet;
  * installation and its way back), {@link RootPartStart} (the service's start), {@link WebPartMain} (the web part's
  * process) and {@link ConsoleCommands} (what the terminal does without the web).
  *
- * @author DaemoxCP Mail Team
- * @version 1.0
+ * @author Pietro Giuseppe D'Amico
  */
 public class Main {
 

@@ -220,14 +220,18 @@ public final class BootEnvironments {
                 return new JSONObject().put("success", false)
                         .put("error", I18n.tr("server.um.x.beNoDelete", java.util.Map.of("name", String.valueOf(name), "state", String.valueOf(found.getString("state")), "why", String.valueOf(found.getString("why")))));
 
-            String output = UpdateManager.sh("bectl destroy -F \"$1\" 2>&1", 300, name).trim();
+            // The space it holds, read before: the list's column says almost nothing right after a creation, and what
+            // comes back is that only if the snapshot it was born from goes too.
+            long held = PackageWayBack.heldBytes(name);
+            String space = held < 0 ? found.getString("space") : PackageWayBack.mb(held) + " MB";
+            String failed = PackageWayBack.remove(name), output = failed == null ? "" : failed;
             // The proof is that it no longer appears in the list, not that the command exited with zero.
             boolean via = !exists(name);
             return new JSONObject().put("success", via).put("name", name)
-                    .put("space", found.getString("space"))
+                    .put("space", space)
                     .put("output", output)
                     .put("note", via
-                        ? I18n.tr("server.um.x.beDeleted", java.util.Map.of("name", String.valueOf(name), "space", String.valueOf(found.getString("space"))))
+                        ? I18n.tr("server.um.x.beDeleted", java.util.Map.of("name", String.valueOf(name), "space", space))
                         : I18n.tr("server.um.deleteBootEnvironment.3"))
                     .put("error", via ? "" : I18n.tr("server.um.deleteBootEnvironment.4", java.util.Map.of("output", String.valueOf(output))));
         } catch (Exception e) {

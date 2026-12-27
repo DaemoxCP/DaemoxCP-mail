@@ -243,6 +243,7 @@ final class DnsHandlers {
                             response.put("pending_selector", info.pendingSelector);
                             response.put("pending_dns_name", info.pendingDnsName);
                             response.put("pending_dns_value", info.pendingDnsValue);
+                            response.put("pending_published", info.pendingPublished);
                         }
                         if (info.previousSelector != null) {
                             response.put("previous_selector", info.previousSelector);

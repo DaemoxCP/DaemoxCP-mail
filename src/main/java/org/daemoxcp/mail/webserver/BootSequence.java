@@ -166,6 +166,9 @@ final class BootSequence {
             // "Move" and "Copy" create the folder that does not exist (finding 229). Only the panel's files;
             // on the second boot it writes nothing.
             org.daemoxcp.mail.system.SieveRulesRefresh.ensureAtBoot(server.sieveGenerator);
+            // The rules of mailboxes deleted before 27/12/2026, which stayed on disk for the next mailbox with the same
+            // address (SieveRulesLeftBehind).
+            org.daemoxcp.mail.system.SieveRulesLeftBehind.sweepNow();
             // The compiled form of the panel's rules that the auto-reply reset removed: without it, Dovecot
             // recompiles them at every delivery and writes an error in the maillog (VacationTracking recompiles
             // only the rules in that state).

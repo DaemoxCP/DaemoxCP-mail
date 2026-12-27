@@ -82,7 +82,7 @@ the VM, except building the jars.
      php84-simplexml php84-sqlite3 php84-tokenizer php84-xml php84-xmlreader php84-xmlwriter
      php84-zip postfix-mysql py312-fail2ban redis roundcube-php84 rspamd`. On the bench they are 39: `php84-ldap` is
      not there;
-   - **the hash of Dovecot's master user.** The server has it, today's installations do not:
+   - **the hash of Dovecot's master user.** The server has it; the installations write it too since November 2026, so with a newer jar this step is already done:
 
      ```sh
      K=$(head -1 /var/db/mailpanel/dovecot_master.key)

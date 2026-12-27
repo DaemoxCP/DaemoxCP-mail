@@ -31,6 +31,15 @@ final class FilterHandlers {
     // ============== UNBOUND HEALTH CHECK (Resolver DNS locale) ==============
     // ============== FIREWALL API ==============
 
+    /** The lists just downloaded go to pf at once, if it uses country lists: the answer says it, or why it did not take them. */
+    private void sayListsLoaded(JSONObject response) {
+        org.daemoxcp.mail.security.PfFirewallManager.ListsLoaded l = server.firewallManager.loadNewLists();
+        if (!l.needed()) return;
+        response.put("message", response.getString("message") + " " + (l.problem() == null ? I18n.tr("server.fw.listsLoaded")
+                : I18n.tr("server.fw.listsNotLoaded", Map.of("error", l.problem()))));
+        if (l.problem() != null) response.put("success", false);
+    }
+
     /**
      * Endpoint /api/firewall -- pf firewall management with CIDR + GeoIP.
      *
@@ -195,6 +204,7 @@ final class FilterHandlers {
                         org.daemoxcp.mail.security.PfFirewallManager.SyncResult sr = server.firewallManager.syncCountry(cc);
                         response.put("success", sr.success);
                         response.put("message", sr.success ? sr.message : I18n.tr("server.errorWith", Map.of("error", String.valueOf(sr.error))));
+                        if (sr.success) sayListsLoaded(response);
                         response.put("country", sr.country);
                         response.put("cidr_count", sr.cidrCount);
                         server.audit.logAudit(sr.success ? "FW_GEO_SYNC_OK" : "FW_GEO_SYNC_FAIL", clientIp,
@@ -216,6 +226,7 @@ final class FilterHandlers {
                         response.put("success", ok == results.size());
                         response.put("results", arr);
                         response.put("message", I18n.tr("server.fw.synced", Map.of("ok", ok, "total", results.size())));
+                        if (ok > 0) sayListsLoaded(response);
                         server.audit.logAudit("FW_GEO_SYNC_ALL", clientIp, "ok=" + ok + "/" + results.size());
                     }
                     case "apply" -> {
