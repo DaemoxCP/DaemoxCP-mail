@@ -32,7 +32,8 @@ public class AcmeRenewalThresholdTest {
         check("60 days with 64 and 45: 42 and 30", of(60, 64) == 42 && of(60, 45) == 30);
         check("89 days with 90: 60", of(89, 90) == 60);
         check("a certificate of six days: four", of(30, 6) == 4);
-        check("one of a few hours: one day, never none", of(30, 0) == 1);
+        LocalDateTime now = LocalDateTime.of(2027, 3, 1, 8, 0);
+        check("one of a few hours: one day, never none", AcmeRenewal.thresholdFor(30, now, now.plusHours(6)) == 1);
         check("a certificate of one's own of a year or more: as chosen", of(30, 365) == 30 && of(60, 3650) == 60);
         for (int days : new int[]{6, 45, 64, 90, 365})
             for (int chosen : new int[]{1, 14, 30, 60, 89})

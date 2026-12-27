@@ -289,7 +289,7 @@ Misurati su un server in uso (`ps -ax -o user,command`):
 
 | Servizio | Processo | Utente | Perché |
 |---|---|---|---|
-| **DaemoxCP Mail** | parte root (`--web`) e il `daemon(8)` dello script rc, che la avvia e ne scrive il registro | `root` | Gestisce la macchina: pacchetti, servizi, firewall, configurazioni, boot environment. **Non apre nessuna porta**: risponde solo alla parte web, su un socket locale. |
+| **DaemoxCP Mail** | parte root (`--web`) e il `daemon(8)` dello script rc, che la avvia e ne scrive il registro | `root` | Gestisce la macchina: pacchetti, servizi, firewall, configurazioni, boot environment. **Non apre nessuna porta**, tranne la 80 mentre chiede un certificato a Let's Encrypt senza Cloudflare: risponde alla parte web, e a Postfix per i limiti d'invio, su socket locali. |
 | | parte web (`--web-part`) e il suo supervisore `daemon(8)` | `daemoxcp_mail` | Tutto ciò che risponde in rete (porta 2096). Quello che chiede root lo passa alla parte root su `/var/run/daemoxcp-mail/root.sock`. |
 | **Postfix** | `master` | `root` | Apre le porte della posta e consegna la posta di sistema. |
 | | `smtpd`, `qmgr`, `pickup`, … | `postfix` | Tutto ciò che parla con Internet. |
@@ -546,8 +546,8 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
    nome della posta (`mail.example.com`). Su Hetzner Cloud: il server, *Networking*, il pulsante di modifica
    accanto all'indirizzo. I grandi fornitori di posta rifiutano, o mettono nello spam, la posta da un indirizzo
    il cui DNS inverso non corrisponde.
-2. **Porte 25 e 465 in uscita.** Molti fornitori le chiudono sugli account nuovi. Hetzner Cloud le chiude tutte e
-   due e le apre su richiesta dopo il pagamento della prima fattura: apri una richiesta al supporto dicendo che il
+2. **Porte 25 e 465 in uscita.** Molti fornitori le tengono chiuse. Hetzner Cloud le chiude tutte e
+   due e le apre su richiesta dopo un mese da cliente, con la prima fattura pagata: nella richiesta scrivi che il
    server è un server di posta. La posta in arrivo funziona anche senza; quella in uscita resta in coda. Il
    pannello lo controlla per te: *Diagnostica*, *Controlla tutto*, «Posta in uscita (porta 25)».
 3. **Il firewall del fornitore**, se ne ha uno. Hetzner Cloud ce l'ha (*Firewalls*), altri fornitori no. Ferma le
@@ -606,7 +606,7 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
    controlla il certificato.
 3. **Due certificati d'origine**, uno per ciascuno dei due nomi, ognuno fatto nel suo dominio.
    *SSL/TLS*, *Origin Server*, *Create Certificate*: tipo di chiave RSA (2048), validità fino a 15 anni. Cloudflare
-   mostra certificato e chiave privata una volta sola: salvali subito, ognuno in due file.
+   mostra la chiave privata solo qui, mai più: salva subito certificato e chiave, ognuno nel suo file.
 
    | Nel dominio | Nome | Salvalo come |
    |---|---|---|
@@ -797,8 +797,8 @@ Apri il menu dalla cartella del pannello (dal tuo computer: `ssh -t root@203.0.1
 cd /home/panel && java -jar daemoxcp-mail.jar --lang it
 ```
 
-**Segui la riga in alto**: dice sempre il prossimo passo ancora da fare, nell'ordine qui sotto. E prima che
-l'installazione parta, il menu guarda che cosa la fermerebbe a metà (niente rete, disco pieno, un FreeBSD sbagliato, una
+**Segui la riga in alto**: dice sempre il prossimo passo ancora da fare, nell'ordine qui sotto, dal secondo in poi (il
+fuso orario lo guardi tu). E prima che l'installazione parta, il menu guarda che cosa la fermerebbe a metà (niente rete, disco pieno, un FreeBSD sbagliato, una
 cartella che l'utente del pannello non può aprire): in quel caso lo dice, con che cosa fare, e non tocca niente.
 
 Come ci si muove: frecce per muoverti, Invio per scegliere, Tab per passare al campo o al pulsante successivo, Esc per

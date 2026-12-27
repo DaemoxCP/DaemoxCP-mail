@@ -287,7 +287,7 @@ Measured on a running server (`ps -ax -o user,command`):
 
 | Service | Process | User | Why |
 |---|---|---|---|
-| **DaemoxCP Mail** | root part (`--web`) and the rc script's `daemon(8)`, which runs it and writes its log | `root` | It manages the machine: packages, services, firewall, configurations, boot environments. **It opens no port**: it only answers the web part on a local socket. |
+| **DaemoxCP Mail** | root part (`--web`) and the rc script's `daemon(8)`, which runs it and writes its log | `root` | It manages the machine: packages, services, firewall, configurations, boot environments. **It opens no port**, except 80 while it asks Let's Encrypt for a certificate without Cloudflare: it answers the web part, and Postfix for the sending limits, on local sockets. |
 | | web part (`--web-part`) and its `daemon(8)` supervisor | `daemoxcp_mail` | Everything that answers on the network (port 2096). It forwards what needs root to the root part on `/var/run/daemoxcp-mail/root.sock`. |
 | **Postfix** | `master` | `root` | Opens the mail ports and delivers system mail. |
 | | `smtpd`, `qmgr`, `pickup`, … | `postfix` | Everything that talks to the Internet. |
@@ -535,9 +535,9 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
    to the mail name (`mail.example.com`). On Hetzner Cloud: the server, *Networking*, the edit button next to
    the address. Big mail providers refuse or mark as spam mail from an address whose reverse DNS does not
    match.
-2. **Outgoing ports 25 and 465.** Many providers close them on new accounts. Hetzner Cloud closes both, and
-   opens them on request once the first invoice is paid: open a support request saying that the server is a
-   mail server. Incoming mail works without this; outgoing mail stays in the queue. The panel checks it for
+2. **Outgoing ports 25 and 465.** Many providers keep them closed. Hetzner Cloud closes both, and
+   opens them on request after a month as a customer, with the first invoice paid: say in the request that the
+   server is a mail server. Incoming mail works without this; outgoing mail stays in the queue. The panel checks it for
    you: *Diagnostics*, *Check everything*, "Outgoing mail (port 25)".
 3. **The provider's firewall**, if it has one. Hetzner Cloud does (*Firewalls*), other providers do not. It stops the
    requests before they reach the server. Create a firewall with these **inbound** rules and attach it to the server.
@@ -595,7 +595,7 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
    checks its certificate.
 3. **Two origin certificates**, one for each of the two names, each made in its own domain.
    *SSL/TLS*, *Origin Server*, *Create Certificate*: key type RSA (2048), validity up to 15 years. Cloudflare shows the
-   certificate and the private key once: save them at once, each as two files.
+   private key only here, never again: save certificate and key at once, each in its file.
 
    | In the domain | Host name | Save it as |
    |---|---|---|
@@ -782,8 +782,8 @@ characters is enough.
 cd /home/panel && java -jar daemoxcp-mail.jar
 ```
 
-**Follow the line at the top**: it always says the next step still to do, in the order below. And before the installation
-starts, the menu looks at what would stop it halfway (no network, a full disk, the wrong FreeBSD, a folder the panel's
+**Follow the line at the top**: it always says the next step still to do, in the order below, from the second on (the
+time zone is yours to look at). And before the installation starts, the menu looks at what would stop it halfway (no network, a full disk, the wrong FreeBSD, a folder the panel's
 own user cannot open): then it says so, with what to do, and touches nothing.
 
 How to move around: arrows to move, Enter to choose, Tab to go to the next field or button, Esc to go out without
