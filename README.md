@@ -593,7 +593,7 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
    and the SRV records are written later by the panel itself (step 7): you do not type them.
 2. **SSL/TLS encryption mode: Full (strict)**, in both domains. Cloudflare then talks to the server over HTTPS and
    checks its certificate.
-3. **Two origin certificates**, one in each domain, because an origin certificate covers the names of one domain only.
+3. **Two origin certificates**, one for each of the two names, each made in its own domain.
    *SSL/TLS*, *Origin Server*, *Create Certificate*: key type RSA (2048), validity up to 15 years. Cloudflare shows the
    certificate and the private key once: save them at once, each as two files.
 

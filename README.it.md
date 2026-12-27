@@ -604,7 +604,7 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
    e i record SRV li scrive dopo il pannello stesso (passo 7): non li scrivi tu.
 2. **Modalità di cifratura SSL/TLS: Full (strict)**, in tutti e due i domini. Cloudflare parla al server in HTTPS e ne
    controlla il certificato.
-3. **Due certificati d'origine**, uno in ogni dominio, perché un certificato d'origine copre i nomi di un dominio solo.
+3. **Due certificati d'origine**, uno per ciascuno dei due nomi, ognuno fatto nel suo dominio.
    *SSL/TLS*, *Origin Server*, *Create Certificate*: tipo di chiave RSA (2048), validità fino a 15 anni. Cloudflare
    mostra certificato e chiave privata una volta sola: salvali subito, ognuno in due file.
 
@@ -628,21 +628,21 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
    stesso riquadro, dice che cosa trovano tutti gli altri. A mano, o prima di installare il pannello:
 
    1. **L'elenco dei tuoi indirizzi.** Nell'account, *Configurations* › *Lists* › *Create new list* (ci porta anche
-      il link *Gestisci elenchi* accanto al valore di una regola; i nomi cambiano con la lingua della dashboard):
+      il link *Manage lists* accanto al valore di una regola; i nomi cambiano con la lingua della dashboard):
       tipo di contenuto **IP**, un nome come `panel_admins` (solo lettere minuscole, cifre e `_`), e i tuoi
       indirizzi: il tuo IPv4 e, se ce l'hai, la tua rete IPv6 come `/64`, perché l'indirizzo IPv6 di casa di solito
       cambia dentro il suo `/64`.
 
       Il piano Free dà un elenco solo per tutto l'account. Se Cloudflare dice che hai raggiunto il limite dei tuoi
       elenchi e quello che hai non è un elenco di indirizzi tuoi, l'elenco non serve: scrivi gli indirizzi dentro la
-      regola, separati da uno spazio (la regola del punto 2, con *Modifica espressione*):
+      regola, separati da uno spazio (la regola del punto 2, con *Edit expression*):
 
       ```
       (not ip.src in {198.51.100.7 2001:db8:1:2::/64})
       ```
 
-   2. **La regola.** Nella zona del pannello, *Regole di sicurezza* › *Crea regola* › *Regole personalizzate*:
-      campo **Indirizzo IP di origine**, operatore **non è nell'elenco**, valore `panel_admins`, azione **Blocca**.
+   2. **La regola.** Nella zona del pannello, *Security rules* › *Create rule* › *Custom rules*:
+      campo **IP Source Address**, operatore **is not in list**, valore `panel_admins`, azione **Block**.
       L'espressione che ne viene fuori:
 
       ```
@@ -650,7 +650,7 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
       ```
 
       Questa blocca tutta la zona, ed è giusto per un dominio tenuto per i pannelli. In un dominio che serve anche
-      la webmail, i nomi della posta o dei siti, limitala al nome del pannello (*Modifica espressione*):
+      la webmail, i nomi della posta o dei siti, limitala al nome del pannello (*Edit expression*):
 
       ```
       (http.host in {"panel.example.com" "panel.example.com:2096"} and not ip.src in $panel_admins)
