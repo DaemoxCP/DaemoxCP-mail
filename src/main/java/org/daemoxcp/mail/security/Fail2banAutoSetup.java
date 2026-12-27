@@ -104,6 +104,22 @@ public final class Fail2banAutoSetup {
     }
 
     /**
+     * What of the panel's own jail is not there: its log, its filter, its section, its log rotation. Every step of run()
+     * keeps its errors for itself, so whoever asked for the setup is told from here, and not from having asked.
+     */
+    public static java.util.List<String> missing() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String f : new String[]{LOG_FILE, FILTER_FILE, NEWSYSLOG_CONF})
+            if (!Files.isRegularFile(Paths.get(f))) out.add(f);
+        try {
+            if (!Files.readString(Paths.get(JAIL_LOCAL), StandardCharsets.UTF_8).contains(JAIL_MARKER)) out.add(JAIL_LOCAL + " " + JAIL_MARKER);
+        } catch (IOException e) {
+            out.add(JAIL_LOCAL);
+        }
+        return out;
+    }
+
+    /**
      * Setup of the permaban feature:
      *  1. Creates /var/db/daemoxcp-mail/permaban.list if missing
      *  2. Adds to /etc/pf.conf (if it exists): table <permaban> persist + block rule

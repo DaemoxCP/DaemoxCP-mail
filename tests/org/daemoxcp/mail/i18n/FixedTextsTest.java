@@ -102,8 +102,8 @@ public class FixedTextsTest {
             "Cloudflare IPv4", "Cloudflare IPv6", "(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)", "(min-width: 992px)",
             "SASL.*authentication failed", "dovecot.*auth failed", "\\\\[daemoxcp-mail-auth\\\\] (Found|Ban)",
             "fail2ban.*(Ban |Found )",
-            "SSL_accept error|TLS library problem|lost connection after (STARTTLS|EHLO)|http request",
-            "postfix/anvil|max connection", "connect from|disconnect from", "noopener noreferrer",
+            "SSL_accept error|TLS library problem|lost connection after (CONNECT|STARTTLS|EHLO)|http request|non-SMTP command|improper command pipelining",
+            "postfix/anvil|max connection", ": (dis)?connect from", "noopener noreferrer",
             "ip.geoip.country ne \"", "ip.geoip.country eq \"", "https://www.openstreetmap.org/?mlat= &mlon= #map=8/ /",
             // the Cloudflare rule "Who can open this panel" makes, its look from outside, and classes
             "not ip.src in {", "(http.host in {\"", "curl -sk -m 8 -o /dev/null https://", "install-check-body flex-grow-1 text-break",

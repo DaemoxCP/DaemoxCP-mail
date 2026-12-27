@@ -71,6 +71,19 @@ public final class PackageRemoval {
     }
 
     /**
+     * The panel's own classes that name a program's path only to look at it: its version, its expiry date, who uses it.
+     * Each one skips a program that is not there (test -x, or the version of a file that exists), so a removal does not
+     * break them. The list was UpdateManager alone, and when it was split into classes "Remove openssl" was refused every
+     * time because of the panel's own check (found on 27/12/2026). PackageReadsTest looks at each of them.
+     */
+    static final List<Class<?>> ONLY_LOOK = List.of(UpdateManager.class, PackageRemoval.class, PanelUsage.class,
+            OpensslExpiry.class, SoftwareVersions.class);
+
+    static boolean onlyLooks(String className) {
+        return ONLY_LOOK.stream().map(Class::getSimpleName).anyMatch(n -> className.equals(n) || className.startsWith(n + "$"));
+    }
+
+    /**
      * The libraries the linker knows, by file name: the last word of each "N:-lname.V => /dir/file" line of
      * ldconfig -r. Until 16/12/2026 the list was searched for " name" at the end of a line, with a space before the
      * name: there is a slash there, so the linker never found anything and only the search of the folders below
@@ -214,7 +227,6 @@ public final class PackageRemoval {
         JSONArray inJar = new JSONArray();
         long jarBytes = 0;
         int blockingJars = 0;
-        String myFile = UpdateManager.class.getSimpleName();
         if (jar != null && !jar.isBlank() && UpdateManager.ok("test -r \"$1\"", 15, jar)) {
             String n = UpdateManager.sh("tar -xOf \"$1\" 'org/daemoxcp/mail/*' 2>/dev/null | wc -c", 120, jar)
                     .trim().replaceAll("[^0-9]", "");
@@ -236,7 +248,7 @@ public final class PackageRemoval {
                     String f = line.trim();
                     if (f.isEmpty() || !f.endsWith(".class")) continue;
                     String className = f.substring(f.lastIndexOf('/') + 1).replace(".class", "");
-                    boolean mine = className.equals(myFile) || className.startsWith(myFile + "$");
+                    boolean mine = onlyLooks(className);
                     if (!mine) blockingJars++;
                     inJar.put(new JSONObject().put("className", className).put("file", f)
                             .put("selfReference", mine));
@@ -244,8 +256,7 @@ public final class PackageRemoval {
             }
         }
         r.put("jar", jar == null ? "" : jar).put("jarBytes", jarBytes)
-         .put("jarRead", jarBytes > 0).put("inJar", inJar).put("blockingJars", blockingJars)
-         .put("checkClass", myFile);
+         .put("jarRead", jarBytes > 0).put("inJar", inJar).put("blockingJars", blockingJars);
 
         // --- 3. the text files of the system: where the scripts that run later live ---
         JSONArray places = new JSONArray();
@@ -284,19 +295,23 @@ public final class PackageRemoval {
         r.put("places", places).put("totalBreak", totalBreak).put("totalHold", totalHold);
 
         // --- the verdict ---
-        // The reference in the class that RUNS this check does not block: it is
-        // the analysis naming what it must inspect, not a use that would break.
+        // A reference in a class that only looks (onlyLooks) does not block: it names what it must
+        // inspect, it is not a use that would break.
         boolean blocking = totalBreak > 0 || blockingJars > 0 || declareSoname.length() > 0;
         r.put("blocking", blocking);
         r.put("verdict", blocking ? "REFS_WOULD_BREAK" : "NO_REF_BREAKS");
+        java.util.TreeSet<String> lookers = new java.util.TreeSet<>();
+        for (int i = 0; i < inJar.length(); i++)
+            if (inJar.getJSONObject(i).optBoolean("selfReference"))
+                lookers.add(inJar.getJSONObject(i).getString("className").replaceFirst("\\$.*", ""));
         int auto = inJar.length() - blockingJars;
         r.put("explanation", blocking
                 ? I18n.tr("server.um.deepAnalysis.5", java.util.Map.of("pkg", String.valueOf(pkgName)))
                 : I18n.tr("server.um.x.deepClean", java.util.Map.of("pkg", String.valueOf(pkgName), "n", String.valueOf(totalHold)))
                   + (auto > 0
                      ? " " + (auto == 1
-                        ? I18n.tr("server.um.x.deepSelf.one", java.util.Map.of("file", String.valueOf(myFile)))
-                        : I18n.tr("server.um.x.deepSelf.other", java.util.Map.of("n", String.valueOf(auto), "file", String.valueOf(myFile))))
+                        ? I18n.tr("server.um.x.deepSelf.one", java.util.Map.of("file", String.join(", ", lookers)))
+                        : I18n.tr("server.um.x.deepSelf.other", java.util.Map.of("n", String.valueOf(auto), "file", String.join(", ", lookers))))
                      : ""));
         r.put("caveat", I18n.tr("server.um.deepAnalysis.6"));
         return r;

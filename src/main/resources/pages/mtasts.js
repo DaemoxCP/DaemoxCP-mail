@@ -53,7 +53,7 @@
                    + (p.ok ? ' ' + escHtml(t('sts.answersOk'))
                            : '<div class="text-muted">' + escHtml(p.error || '') + '</div>') + '</td>'
                    + '<td class="text-end">' + (p.ok
-                       ? '<button class="btn btn-sm btn-outline-success" data-on-click="stsPublish()">'
+                       ? '<button class="btn btn-sm btn-outline-success" data-on-click="stsPublish(' + Number(d.id) + ', \'' + escHtml(d.domain) + '\')">'
                          + '<i class="fas fa-cloud-arrow-up me-1" aria-hidden="true"></i>' + escHtml(t('sts.publish')) + '</button>'
                        : '<span class="small text-muted">' + escHtml(t('sts.mustAnswerFirst')) + '</span>') + '</td></tr>';
             });
@@ -85,11 +85,12 @@
             if (r.success) setTimeout(stsLoad, 900);
         }
 
-        async function stsPublish() {
+        // Each row publishes its own domain's record, not that of the domain chosen at the top of the page.
+        async function stsPublish(domainId, domain) {
             const el = document.getElementById('stsOutcome');
-            if (!await adConfirm(t('sts.confirmPublish'), t('ad.wordCreate'))) return;
+            if (!await adConfirm(t('sts.confirmPublish', { domain: domain }), t('ad.wordCreate'))) return;
             el.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('sts.publishing'));
-            const r = await stsApi('mtasts_txt', { confirm: 'CREATE' });
+            const r = await stsApi('mtasts_txt', { domain_id: domainId, confirm: 'CREATE' });
             el.innerHTML = '<div class="alert alert-' + (r.success ? 'success' : 'danger') + ' py-2 small mb-0">'
                          + escHtml(r.note || r.error) + '</div>';
             if (r.success) setTimeout(stsLoad, 1200);

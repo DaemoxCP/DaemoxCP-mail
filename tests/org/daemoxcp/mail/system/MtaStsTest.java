@@ -234,6 +234,9 @@ public class MtaStsTest {
             require("resolves(): a name that does not exist does not",
                     !MtaStsDns.resolves("name-that-does-not-exist-99887.invalid"));
             require("resolves(): a name without an address does not", !MtaStsDns.resolves("_mta-sts.gmail.com"));
+            // missing(): what the MTA-STS and Autoconfig pages ask before saying that a name is not in the DNS.
+            require("missing(): a name that does not exist is missing, one with an address is not",
+                    MtaStsDns.missing("name-that-does-not-exist-99887.invalid") && !MtaStsDns.missing("gmail.com"));
             // dnssec-failed.org has a deliberately broken DNSSEC: a validating resolver answers
             // SERVFAIL. If this one does, the reading must say NOT_ASKED, not ABSENT.
             if (digState("_mta-sts.dnssec-failed.org").equals("SERVFAIL")) {
@@ -251,6 +254,7 @@ public class MtaStsTest {
                 MtaStsDns.TxtReading l = MtaStsDns.readTxt(d);
                 require(d + " -> " + l.outcome + ", neither ABSENT nor PRESENT",
                         l.outcome == MtaStsDns.TxtOutcome.NOT_ASKED);
+                require(d + ": not called missing, the DNS was not asked", !MtaStsDns.missing(d));
             }
         }
 

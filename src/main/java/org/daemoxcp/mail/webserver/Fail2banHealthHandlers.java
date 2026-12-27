@@ -81,9 +81,12 @@ final class Fail2banHealthHandlers {
                     }
                     case "setup_mail_jail" -> {
                         org.daemoxcp.mail.security.Fail2banAutoSetup.run();
-                        response.put("success", true);
-                        response.put("message", I18n.tr("server.f2b.setupDone"));
-                        server.audit.logAudit("FAIL2BAN_AUTOSETUP_TRIGGERED", clientIp, "manual trigger from health page");
+                        List<String> missing = org.daemoxcp.mail.security.Fail2banAutoSetup.missing();
+                        response.put("success", missing.isEmpty());
+                        response.put("message", missing.isEmpty() ? I18n.tr("server.f2b.setupDone")
+                                : I18n.tr("server.f2b.setupMissing", Map.of("list", String.join(", ", missing))));
+                        server.audit.logAudit("FAIL2BAN_AUTOSETUP_TRIGGERED", clientIp, "manual trigger from health page"
+                                + (missing.isEmpty() ? "" : ": not there: " + String.join(", ", missing)));
                     }
                     case "install_mail_jails" -> {
                         Fail2banManager.InstallResult res = server.fail2banManager.setup.installMailJails();

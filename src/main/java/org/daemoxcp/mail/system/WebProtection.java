@@ -167,6 +167,9 @@ public class WebProtection {
                 # with a flood.
                 limit_req  zone=mailpub_req burst=10 nodelay;
                 limit_conn mailpub_conn 8;
+                # Said as 429, which the jail of this port counts: nginx's own answer is 503.
+                limit_req_status  429;
+                limit_conn_status 429;
 
                 access_log %s;
 
@@ -193,6 +196,22 @@ public class WebProtection {
             }
             """.formatted(cert, key, ACCESS_LOG, POLICY_FILE, String.valueOf(panelPort));
         return !besideWebmail ? text : text.replace(" ssl default_server;", " ssl;").replace("server_name _;", "server_name mta-sts.* autoconfig.*;");
+    }
+
+    /**
+     * The same file with whoever goes over the limits answered 429. Until 1.0.9 those lines were not there: nginx answered
+     * its own 503, which the jail does not count, so a flood was slowed down and never banned (found on 27/12/2026). Pure.
+     */
+    static String overLimitSaid(String conf) {
+        if (conf.contains("limit_req_status")) return conf;
+        return conf.replaceFirst("(?m)^([ \\t]*)limit_conn mailpub_conn 8;\\R",
+                "$0$1# Said as 429, which the jail of this port counts: nginx's own answer is 503.\n$1limit_req_status  429;\n$1limit_conn_status 429;\n");
+    }
+
+    /** At the panel's start, on servers whose site was written before: those lines only, with nginx -t and a reload. */
+    public static void ensureAtBoot() {
+        NginxFiles.putRight("WebProtection", (file, text) -> file.getFileName().toString().equals(FILE_NAME) ? overLimitSaid(text) : text,
+                "whoever goes over the limits of port 443 gets 429, which its jail counts");
     }
 
     /*

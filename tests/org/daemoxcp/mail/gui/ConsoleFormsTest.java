@@ -24,7 +24,7 @@ public class ConsoleFormsTest {
         if (!ok) failed++;
     }
 
-    static final String PORT = "2096", HOST = "panel.example.net", PREFIX = "daemoxcp-mail-";
+    static final String PORT = "2096", HOST = "panel.example.net";
     static final String PEM = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----";
 
     static String edge(String field) {
@@ -36,8 +36,8 @@ public class ConsoleFormsTest {
         return p.size() == 1 ? p.get(0) : p.size() + " problems: " + p;
     }
 
-    static List<String> panel(String port, String host, String prefix, String cert, String key, String chain) {
-        return ModifyData.problems(new ModifyData.Typed(port, host, prefix, cert, key, chain));
+    static List<String> panel(String port, String host, String cert, String key, String chain) {
+        return ModifyData.problems(new ModifyData.Typed(port, host, cert, key, chain));
     }
 
     static List<String> webmail(String domain, String port, String cert, String key, String chain) {
@@ -47,22 +47,21 @@ public class ConsoleFormsTest {
     public static void main(String[] args) throws Exception {
         I18n.setCurrent("en");
         System.out.println("== Option 2, as typed ==");
-        check("a form as it should be: nothing to say (" + panel(PORT, HOST, PREFIX, "", "", "") + ")", panel(PORT, HOST, PREFIX, "", "", "").isEmpty());
+        check("a form as it should be: nothing to say (" + panel(PORT, HOST, "", "", "") + ")", panel(PORT, HOST, "", "", "").isEmpty());
         for (String how : List.of("end", "start")) {
-            check("  the port with a space at its " + how + ": refused with its field's name", only(panel(spaced(PORT, how), HOST, PREFIX, "", "", "")).equals(edge("console.cfg.field.port")));
-            check("  the host too", only(panel(PORT, spaced(HOST, how), PREFIX, "", "", "")).equals(edge("console.cfg.field.host")));
-            check("  and the prefix", only(panel(PORT, HOST, spaced(PREFIX, how), "", "", "")).equals(edge("console.cfg.field.prefix")));
+            check("  the port with a space at its " + how + ": refused with its field's name", only(panel(spaced(PORT, how), HOST, "", "", "")).equals(edge("console.cfg.field.port")));
+            check("  the host too", only(panel(PORT, spaced(HOST, how), "", "", "")).equals(edge("console.cfg.field.host")));
         }
-        for (String port : new String[]{"", "0", "65536", "12a", "123456"}) check("port \"" + port + "\": refused", panel(port, HOST, PREFIX, "", "", "").size() == 1);
-        check("everything empty: each one said (" + panel("", "", "", "", "", "").size() + ")", panel("", "", "", "", "", "").size() == 3);
+        for (String port : new String[]{"", "0", "65536", "12a", "123456"}) check("port \"" + port + "\": refused", panel(port, HOST, "", "", "").size() == 1);
+        check("everything empty: each one said (" + panel("", "", "", "", "").size() + ")", panel("", "", "", "", "").size() == 2);
 
         System.out.println("\n== Certificate, key and chain ==");
-        check("a pasted PEM with its line ends around it: nothing to say", panel(PORT, HOST, PREFIX, "\n" + PEM + "\n", PEM + "\n", PEM + "\n\n").isEmpty());
-        check("a path with a space at its end: refused with the field's name", only(panel(PORT, HOST, PREFIX, "/root/panel.crt ", "/root/panel.key", "")).equals(edge("console.cfg.certName")));
-        check("  the key's at its start, the chain's: the same", only(panel(PORT, HOST, PREFIX, "/root/panel.crt", " /root/panel.key", "")).equals(edge("console.cfg.keyName"))
-                && only(panel(PORT, HOST, PREFIX, "", "", "/root/chain.pem\t")).equals(edge("console.cfg.chainName")));
-        check("a certificate without its key, a key without its certificate: said", only(panel(PORT, HOST, PREFIX, PEM, "", "")).equals(I18n.tr("console.cfg.keyNeeded"))
-                && only(panel(PORT, HOST, PREFIX, "", PEM, "")).equals(I18n.tr("console.cfg.certNeeded")));
+        check("a pasted PEM with its line ends around it: nothing to say", panel(PORT, HOST, "\n" + PEM + "\n", PEM + "\n", PEM + "\n\n").isEmpty());
+        check("a path with a space at its end: refused with the field's name", only(panel(PORT, HOST, "/root/panel.crt ", "/root/panel.key", "")).equals(edge("console.cfg.certName")));
+        check("  the key's at its start, the chain's: the same", only(panel(PORT, HOST, "/root/panel.crt", " /root/panel.key", "")).equals(edge("console.cfg.keyName"))
+                && only(panel(PORT, HOST, "", "", "/root/chain.pem\t")).equals(edge("console.cfg.chainName")));
+        check("a certificate without its key, a key without its certificate: said", only(panel(PORT, HOST, PEM, "", "")).equals(I18n.tr("console.cfg.keyNeeded"))
+                && only(panel(PORT, HOST, "", PEM, "")).equals(I18n.tr("console.cfg.certNeeded")));
 
         System.out.println("\n== Option 3, as typed ==");
         String name = "webmail.example.net";

@@ -781,7 +781,7 @@ final class UnboundHandlers {
             boolean stillForwarding = isUnboundUsingForwarder();
             boolean dnsblWorks = testDnsblQuery();
             r.put("success", !stillForwarding);
-            r.put("message", I18n.tr("server.unbound.recursiveOn") + " "
+            r.put("message", I18n.tr(stillForwarding ? "server.unbound.recursiveNotOn" : "server.unbound.recursiveOn") + " "
                 + (touched == 0 ? I18n.tr("server.unbound.forwardAlreadyClean") : I18n.tr("server.unbound.filesCommented", Map.of("n", touched))) + " "
                 + I18n.tr(dnsblWorks ? "server.unbound.spamhausOk" : "server.unbound.spamhausNotYet"));
             r.put("output", log.toString());

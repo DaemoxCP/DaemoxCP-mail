@@ -158,8 +158,9 @@ public final class VersionJump {
         } catch (Exception e) {
             return new JSONObject().put("success", false).put("error", ErrorText.forPage("cancelVersionJump", e));
         }
+        String be = st.optString("bootEnvironment", "");
         return new JSONObject().put("success", true)
-                .put("note", I18n.tr("server.um.jumpCancel.done", java.util.Map.of("be", st.optString("bootEnvironment", "?"))));
+                .put("note", be.isEmpty() ? I18n.tr("server.um.jumpCancel.doneNoBe") : I18n.tr("server.um.jumpCancel.done", java.util.Map.of("be", be)));
     }
 
     /**
@@ -520,7 +521,7 @@ public final class VersionJump {
                             job.write(I18n.tr("server.um.runJumpContinuation.22", java.util.Map.of("howMany", String.valueOf(howMany))));
                             for (int i = 0; i < Math.min(howMany, 20); i++)
                                 job.write("      " + broken.getJSONObject(i).optString("name")
-                                        + "  ->  " + broken.getJSONObject(i).optString("missing"));
+                                        + "  ->  " + broken.getJSONObject(i).optString("lib"));
                             job.write(I18n.tr("server.um.runJumpContinuation.23"));
                             job.write(I18n.tr("server.um.runJumpContinuation.24"));
                         }

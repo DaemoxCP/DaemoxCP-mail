@@ -146,7 +146,7 @@ public class ServerAddressesTest {
         final List<String> v6 = new ArrayList<>();
         final Map<String, String> rc = new LinkedHashMap<>();
         String route4 = "192.0.2.1", route6 = null;
-        boolean ifdisabled = true, duplicate = false, refuseRoute = false;
+        boolean ifdisabled = true, duplicate = false, refuseRoute = false, refuseRc = false;
         int tentativePolls = 1;
         final List<String> commands = new ArrayList<>();
 
@@ -178,6 +178,10 @@ public class ServerAddressesTest {
             } else if (c.startsWith("sysrc -f ") && cmd.length == 5 && cmd[3].equals("-x")) {
                 rc.remove(cmd[4]);
                 sync();
+            } else if (c.startsWith("sysrc -f ") && refuseRc) exit = 1;
+            else if (c.equals("dhclient vtnet0")) {
+                if (!v4.contains("198.51.100.20")) v4.add("198.51.100.20");
+                if (route4 == null) route4 = "198.51.100.1";
             } else if (c.startsWith("sysrc -f ")) {
                 String[] kv = cmd[3].split("=", 2);
                 rc.put(kv[0], kv[1]);
@@ -307,6 +311,28 @@ public class ServerAddressesTest {
         w.tentativePolls = 0;
         ServerAddresses.runner = w;
         check("without a working IPv6 the IPv4 configuration stays", !ServerAddresses.cleanIpv4().ok() && w.v4.size() == 1);
+
+        // Asked back by DHCP. Until 27/12/2026 an rc.conf that could not be written left the address and the route there,
+        // for a server that would not have them at its next start, and the page said "not added".
+        for (String why : List.of("none", "probe", "rc")) for (boolean had : new boolean[]{false, true}) {
+            FakeBsd x = new FakeBsd();
+            if (!had) { x.v4.clear(); x.route4 = null; }
+            x.refuseRc = why.equals("rc");
+            ServerAddresses.runner = x;
+            // The first question, whether IPv4 works already, is asked only where there is an address.
+            boolean[] asked = {!had};
+            ServerAddresses.probe = family -> {
+                if (!asked[0]) { asked[0] = true; return false; }
+                return !why.equals("probe");
+            };
+            ServerAddresses.Result back = ServerAddresses.addIpv4();
+            String before = had ? ", with an address that does not work there already" : "";
+            if (why.equals("none")) check("IPv4 back by DHCP" + before + ": the address, the route and rc.conf (" + back.message() + ")", back.ok()
+                    && x.v4.contains("198.51.100.20") && x.route4 != null && "DHCP".equals(x.rc.get("ifconfig_vtnet0")));
+            else check((why.equals("rc") ? "rc.conf not written" : "it does not reach the internet") + before + ": what DHCP gave is taken away, what was there stays ("
+                    + back.message() + ")", !back.ok() && back.message().equals(why.equals("rc") ? "server.addr.rcFailed" : "server.addr.probeFailedV4")
+                    && x.v4.equals(had ? List.of("192.0.2.10") : List.of()) && (had ? "192.0.2.1".equals(x.route4) : x.route4 == null) && !x.rc.containsKey("ifconfig_vtnet0"));
+        }
         ServerAddresses.probe = family -> true;
     }
 

@@ -169,7 +169,7 @@ public class MtaSts {
         JSONArray domains = new JSONArray();
         try {
             for (var d : Main.mailDatabase.domainStore.getDomains()) {
-                JSONObject j = new JSONObject().put("domain", d.domain)
+                JSONObject j = new JSONObject().put("id", d.id).put("domain", d.domain)
                         .put("webName", "mta-sts." + d.domain)
                         .put("txtName", "_mta-sts." + d.domain);
                 j.put("policyReachable", testPolicy("mta-sts." + d.domain, host, mode));
@@ -266,10 +266,10 @@ public class MtaSts {
         } catch (javax.net.ssl.SSLException e) {
             return r.put("ok", false).put("tls", true)
                     .put("error", I18n.tr("server.mtasts.certInvalid", java.util.Map.of("name", String.valueOf(webName))));
-        } catch (java.net.UnknownHostException e) {
-            return r.put("ok", false).put("dns", true)
-                    .put("error", I18n.tr("server.mtasts.noCname", java.util.Map.of("name", String.valueOf(webName))));
         } catch (Exception e) {
+            // HttpClient says ConnectException for a name that is not in the DNS too: the DNS is asked.
+            if (MtaStsDns.missing(webName)) return r.put("ok", false).put("dns", true)
+                    .put("error", I18n.tr("server.mtasts.noCname", java.util.Map.of("name", String.valueOf(webName))));
             return r.put("ok", false)
                     .put("error", I18n.tr("server.mtasts.unreachable", java.util.Map.of("err", String.valueOf(e.getClass().getSimpleName()))));
         }

@@ -385,7 +385,7 @@ public final class PanelUsage {
     /**
      * Who declares what, on the MySQL clients. It serves to answer with facts a question that
      * would otherwise be answered by intuition: why was a 9.7 client installed when the
-     * FreeBSD ports default (Mk/bsd.default-versions.mk, branches main and 2026Q3) is 8.4?
+     * FreeBSD ports default (Mk/bsd.default-versions.mk, branches main and 2026Q4) is 8.4?
      *
      * Three distinct things are looked at, which are easy to confuse as one:
      *  - what the INSTALLED package declares

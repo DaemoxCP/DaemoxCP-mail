@@ -241,7 +241,8 @@ public final class Fail2banBans {
 
             action.success = !output.toLowerCase().contains("error");
             action.output = output;
-            action.message = I18n.tr("server.f2bm.unbannedAll", java.util.Map.of("ip", ip));
+            action.message = action.success ? I18n.tr("server.f2bm.unbannedAll", java.util.Map.of("ip", ip))
+                    : I18n.tr("server.f2bm.unbanFailed", java.util.Map.of("o", output));
 
         } catch (Exception e) {
             action.success = false;

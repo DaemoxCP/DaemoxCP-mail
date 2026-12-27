@@ -1,16 +1,10 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.Main;
-import org.daemoxcp.mail.util.Shell;
-import org.daemoxcp.mail.util.WholeFile;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.logging.Logger;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -49,46 +43,15 @@ public final class PanelProxy {
         return LINE.matcher(conf).replaceAll("$1" + port + "$3");
     }
 
-    /** The files nginx reads, from nginx -T, that ask the panel on another port, each as it should be. Pure but for the reading. */
+    /** The files nginx reads, from nginx -T, that ask the panel on another port, each as it should be. */
     static Map<Path, String> wrong(String dump, int port) throws java.io.IOException {
-        Map<Path, String> out = new LinkedHashMap<>();
-        Matcher m = Pattern.compile("(?m)^# configuration file (\\S+):").matcher(dump);
-        while (m.find()) {
-            Path file = Path.of(m.group(1));
-            if (!Files.isRegularFile(file)) continue;
-            String now = Files.readString(file), right = on(now, port);
-            if (!right.equals(now)) out.put(file, right);
-        }
-        return out;
+        return NginxFiles.wrong(dump, (file, now) -> on(now, port));
     }
 
     /** At the panel's start: the port it answers on now, nginx -t, reload; otherwise the files as they were. */
     public static void ensureAtBoot() {
-        try {
-            if (Main.dbManager == null || Shell.resolve("nginx") == null) return;
-            Shell.Result dump = Shell.run(Duration.ofSeconds(20), "nginx", "-T");
-            int port = port();
-            Map<Path, String> wrong = dump.success() ? wrong(dump.output(), port) : Map.of();
-            if (wrong.isEmpty()) return;
-            Map<Path, String> before = new LinkedHashMap<>();
-            for (Path f : wrong.keySet()) before.put(f, Files.readString(f));
-            for (Map.Entry<Path, String> e : wrong.entrySet()) {
-                ConfigBackups.copy(e.getKey(), java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
-                WholeFile.write(e.getKey(), e.getValue());
-            }
-            Shell.Result test = Shell.run(Duration.ofSeconds(30), "nginx", "-t");
-            boolean running = Shell.run(Duration.ofSeconds(15), "service", "nginx", "status").success();
-            Shell.Result reload = test.success() && running ? NginxReload.run(Duration.ofSeconds(30), "reload") : null;
-            boolean good = test.success() && (reload == null || reload.success());
-            if (good) {
-                LOGGER.info("[PanelProxy] DONE: nginx asks the panel for the mail programs' settings on port " + port + " (" + wrong.keySet() + ")");
-                return;
-            }
-            for (Map.Entry<Path, String> e : before.entrySet()) WholeFile.write(e.getKey(), e.getValue());
-            if (running) NginxReload.run(Duration.ofSeconds(30), "reload");
-            LOGGER.warning("[PanelProxy] ROLLED_BACK: nginx did not take port " + port + ": " + (reload == null ? test : reload).outputTrim());
-        } catch (Exception e) {
-            LOGGER.warning("[PanelProxy] failed: " + e.getMessage());
-        }
+        if (Main.dbManager == null) return;
+        int port = port();
+        NginxFiles.putRight("PanelProxy", (file, now) -> on(now, port), "nginx asks the panel for the mail programs' settings on port " + port);
     }
 }

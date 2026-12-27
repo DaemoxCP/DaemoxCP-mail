@@ -408,7 +408,7 @@ public class DnsRecordsGenerator {
         return "<div class=\"alert alert-warning mb-2\">\n<strong><i class=\"fas fa-triangle-exclamation me-1\" aria-hidden=\"true\"></i>" + tx("dkimTodo.title") + "</strong>\n</div>\n"
             + "<div class=\"alert alert-primary mb-2\">\n<strong><i class=\"fas fa-location-dot me-1\" aria-hidden=\"true\"></i>" + tx("dkimTodo.zone", "zone", domain) + "</strong>\n</div>\n"
             + "<strong>" + tx("dkimTodo.how") + "</strong>\n<ol>\n"
-            + li(th("dkimTodo.1", "page", I18n.tr("nav.domains")))
+            + li(th("dkimTodo.1", "page", I18n.tr("nav.dns")))
             + li(th("dkimTodo.2", "domain", domain))
             + li(th("dkimTodo.3", "button", I18n.tr("dns.generateDkim")))
             + li(tx("dkimTodo.4"))

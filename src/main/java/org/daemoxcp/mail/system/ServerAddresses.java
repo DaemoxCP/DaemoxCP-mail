@@ -552,19 +552,28 @@ public final class ServerAddresses {
                 return job.fail("server.addr.dhcpFailed");
             }
             if (!probe.test("ipv4")) {
-                stopDhclient(job, iface);
-                for (String a : addresses(run(10, "ifconfig", iface).output(), false)) job.step(run(10, "ifconfig", iface, "inet", a, "-alias"));
-                job.step(run(10, "route", "-4", "delete", "default"));
+                undoDhcp(job, iface, s);
                 return job.fail("server.addr.probeFailedV4");
             }
             backupRcConf(job);
-            if (!job.step(run(10, "sysrc", "-f", rcConf.toString(), "ifconfig_" + iface + "=DHCP"))) return job.fail("server.addr.rcFailed");
+            if (!job.step(run(10, "sysrc", "-f", rcConf.toString(), "ifconfig_" + iface + "=DHCP"))) {
+                undoDhcp(job, iface, s);
+                return job.fail("server.addr.rcFailed");
+            }
             job.line("previous ifconfig_" + iface + ": " + (previous.isEmpty() ? "(none)" : previous));
             LOGGER.info("[ServerAddresses] DONE: IPv4 by DHCP on " + iface);
             return job.ok("server.addr.v4Added");
         } catch (Exception e) {
             return job.error(e);
         }
+    }
+
+    /** What dhclient just gave, taken away: its process, the address and the route; what was there before it stays. */
+    private static void undoDhcp(Job job, String iface, State before) {
+        stopDhclient(job, iface);
+        for (String a : addresses(run(10, "ifconfig", iface).output(), false))
+            if (!before.v4().addresses().contains(a)) job.step(run(10, "ifconfig", iface, "inet", a, "-alias"));
+        if (!before.v4().route()) job.step(run(10, "route", "-4", "delete", "default"));
     }
 
     /**

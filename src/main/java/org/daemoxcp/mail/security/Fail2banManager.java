@@ -337,9 +337,9 @@ public class Fail2banManager {
 
         try {
             String output = command(SERVICE_CMD, "fail2ban", "start");
-            action.success = true;
+            action.success = isRunning();
             action.output = output;
-            action.message = I18n.tr("server.f2bm.started");
+            action.message = action.success ? I18n.tr("server.f2bm.started") : I18n.tr("server.f2bm.notStarted", java.util.Map.of("o", output));
         } catch (Exception e) {
             action.success = false;
             action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
@@ -357,9 +357,9 @@ public class Fail2banManager {
 
         try {
             String output = command(SERVICE_CMD, "fail2ban", "stop");
-            action.success = true;
+            action.success = !isRunning();
             action.output = output;
-            action.message = I18n.tr("server.f2bm.stopped");
+            action.message = action.success ? I18n.tr("server.f2bm.stopped") : I18n.tr("server.f2bm.notStopped", java.util.Map.of("o", output));
         } catch (Exception e) {
             action.success = false;
             action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));

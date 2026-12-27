@@ -3105,6 +3105,26 @@ the browser's language, and from the webmail; fail2ban stopped lifts it and star
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.BannedVisitorE2ETest   (VM, as root)
 
+**Fail2banIgnoredTest** — an address always allowed, as it is written in a jail's section (`Fail2banJailSettings.withIgnored`),
+on texts alone. Until 27/12/2026 10.0.0.1 was taken as already there because 10.0.0.10 was, and the page said it was saved.
+Added, removed, the same address written another way, networks, IPv6, several lines of `ignoreip`, a jail with no line of its
+own (the addresses in force stay), the other sections never touched.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banIgnoredTest
+
+**Fail2banChangesE2ETest** — the changes of the *Fail2ban* page on the server's real fail2ban: the addresses always allowed
+still there after it read its files again; a filter that is not there refused, the jail working with the one it had and its file
+as it was; the values given to every jail leaving recidive's; an unban, a stop and a start said as they went. fail2ban's files
+put back at the end.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banChangesE2ETest   (VM, as root)
+
+**PublicLimitTest** — port 443's limit of requests with the server's real nginx, on a port and in a folder of the test's own: a
+flood is answered 429, and fail2ban's jail for it counts those lines (fail2ban-regex with the jail's own filter). Until
+27/12/2026 nginx answered 503, its default, which the jail does not count: nobody was ever banned.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PublicLimitTest   (VM, as root)
+
 **NginxRealIpTest** — the visitor's own address behind Cloudflare for the webmail (`NginxRealIp`): the file's text, the name
 nginx's map gives to an address in every form it writes one, the same as the ban's file; on the server the file with the
 ranges in use, taken by nginx.

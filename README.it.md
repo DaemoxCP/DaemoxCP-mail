@@ -121,8 +121,9 @@ servizio è il pacchetto di FreeBSD, gira sotto `rc.d`, con la configurazione do
   con i limiti globali (50 all'ora, 500 al giorno). Ogni casella ha il limite globale, un limite suo, oppure nessun
   limite, che il pannello salva solo dopo averne detto il rischio; puoi ricevere un avviso per email quando una casella
   così manda più di un numero che scegli tu. Prima di ogni messaggio che una casella manda dopo essersi autenticata,
-  Postfix chiede al pannello. Ogni destinatario conta come un messaggio. Oltre un limite chi manda riceve un rifiuto
-  temporaneo (`450 4.7.1`) che dice il perché. La posta in arrivo non si conta, e col pannello fermo la posta passa.
+  Postfix chiede al pannello. Ogni destinatario conta come un messaggio. Oltre il limite dell'ora o del giorno chi manda
+  riceve un rifiuto temporaneo (`450 4.7.1`), con troppi destinatari in un messaggio uno definitivo (`550 5.5.3`);
+  tutti e due dicono il perché. La posta in arrivo non si conta, e col pannello fermo la posta passa.
 - Statistiche: posta mandata e ricevuta per giorno e per dominio, spam e virus rifiutati da Rspamd, rimbalzi. Il
   pannello le conta dal registro di Postfix ogni minuto (giorni in UTC, solo le sue caselle, tenute 400 giorni); anche
   l'addestramento antispam e i numeri di Rspamd.
@@ -294,10 +295,10 @@ Misurati su un server in uso (`ps -ax -o user,command`):
 | | parte web (`--web-part`) e il suo supervisore `daemon(8)` | `daemoxcp_mail` | Tutto ciò che risponde in rete (porta 2096). Quello che chiede root lo passa alla parte root su `/var/run/daemoxcp-mail/root.sock`. |
 | **Postfix** | `master` | `root` | Apre le porte della posta e consegna la posta di sistema. |
 | | `smtpd`, `qmgr`, `pickup`, … | `postfix` | Tutto ciò che parla con Internet. |
-| **Dovecot** | processo principale, `config`, `log`, `anvil` | `root` | Apre le porte IMAP/POP3, avvia ogni accesso e ogni casella con l'utente giusto; con Dovecot 2.4 `anvil` deve raggiungere il processo di ogni sessione per contare e chiudere le connessioni. |
+| **Dovecot** | processo principale, `config`, `log`, `anvil`, `lmtp` | `root` | Apre le porte IMAP/POP3, avvia ogni accesso e ogni casella con l'utente giusto; con Dovecot 2.4 `anvil` deve raggiungere il processo di ogni sessione per contare e chiudere le connessioni; `lmtp` parte da root e passa all'utente della casella prima di consegnare. |
 | | `auth` | `dovecot` | Cerca le password. |
 | | accessi | `dovenull` | Il lato di rete prima dell'autenticazione. |
-| | IMAP, LMTP, caselle | `vmail` | La posta. |
+| | IMAP, POP3, caselle | `vmail` | La posta. |
 | **nginx** | master | `root` | Apre le porte web e legge le chiavi TLS. |
 | | worker | `www` | Servono le richieste. |
 | **PHP-FPM** | master | `roundcube` | Non esegue pagine: legge la configurazione e avvia il pool. Root serve solo per avviare pool con utenti diversi, e l'unico pool è quello di Roundcube. Un pool tuo con un altro utente vuole di nuovo il master da root: `sysrc -x php_fpm_user`, poi `service php_fpm restart`. |
@@ -395,12 +396,12 @@ Ognuno può fare esattamente il suo lavoro, e niente di più.
   aggiunge gli intervalli nuovi e toglie quelli spariti. *Diagnostica* › *Chi il pannello riconosce come Cloudflare*
   mostra l'elenco, l'ultimo controllo e cosa ha cambiato, e *Controlla ora* lo fa subito. Un elenco di chi merita
   fiducia non deve cambiare per una risposta qualunque, quindi un elenco nuovo si prende solo se tutti e due gli
-  scaricamenti hanno risposto bene, ogni riga è un intervallo valido non più largo di quelli di Cloudflare, e nessuna
-  famiglia perde più di metà dei suoi intervalli in una volta. Altrimenti l'elenco resta com'è, e la pagina e il
-  rapporto periodico dicono perché. Quando l'unico motivo è che sparirebbe più di metà di una famiglia (un giorno
-  Cloudflare potrebbe farlo davvero), la scheda mostra cosa aggiungono e tolgono gli elenchi nuovi, e *Prendi gli
-  elenchi nuovi* li prende dopo che hai confermato chi sei. La regola nel firewall del fornitore è tua e resta a mano
-  (passo 1 dell'installazione).
+  scaricamenti hanno risposto bene, ogni riga è un intervallo valido non più largo di un `/10` (IPv4) o di un `/16`
+  (IPv6), e nessuna famiglia perde più di metà dei suoi intervalli in una volta. Altrimenti l'elenco resta com'è, e la
+  pagina e il rapporto periodico dicono perché. Quando l'unico motivo è che sparirebbe più di metà di una famiglia (un
+  giorno Cloudflare potrebbe farlo davvero), la scheda mostra cosa aggiungono e tolgono gli elenchi nuovi, e *Prendi
+  gli elenchi nuovi* li prende dopo che hai confermato chi sei. La regola nel firewall del fornitore è tua e resta a
+  mano (passo 1 dell'installazione).
 - **La porta del pannello solo da Cloudflare.** Quando il nome del pannello passa dal proxy di Cloudflare (si risolve
   solo in indirizzi di Cloudflare), il pf fa entrare la 2096 solo dagli indirizzi di Cloudflare, una tabella che
   l'aggiornamento qui sopra rinfresca subito senza ricaricare il resto del pf. Così chi conosce l'indirizzo del
@@ -809,8 +810,9 @@ fuso orario lo guardi tu). E prima che l'installazione parta, il menu guarda che
 cartella che l'utente del pannello non può aprire): in quel caso lo dice, con che cosa fare, e non tocca niente.
 
 Come ci si muove: frecce per muoverti, Invio per scegliere, Tab per passare al campo o al pulsante successivo, Esc per
-uscire senza cambiare niente. In una finestra con un campo solo, Invio conferma ciò che hai scritto. Quando qualcosa
-sta per cambiare è selezionato *Annulla*: Tab fino a *OK*, poi Invio.
+uscire senza cambiare niente. In una finestra con un campo solo, Invio conferma ciò che hai scritto, oppure ti porta
+su *Avanti*: allora premilo di nuovo. Quando qualcosa sta per cambiare è selezionato *Annulla*: Tab fino a *OK*, poi
+Invio.
 
 Segui le opzioni in quest'ordine:
 
@@ -858,8 +860,10 @@ cd /home/panel && java -jar daemoxcp-mail.jar --check --lang it
  [GUARDA  ] Il certificato del pannello: È quello che il pannello si è fatto
             da solo: il browser avvisa, e Cloudflare in modalità Full (strict)
             lo rifiuta (errore 526).
-            -> Su Cloudflare, SSL/TLS, Origin Server, Create Certificate
-               per mail1.example.net; poi menu del terminale, opzione 2.
+            -> Col proxy di Cloudflare: su Cloudflare, SSL/TLS, Origin Server,
+               Create Certificate per mail1.example.net. Senza: un certificato
+               per mail1.example.net di un'autorità che i browser conoscono.
+               Poi menu del terminale, opzione 2.
  [OK      ] Il nome del server di posta: mail.example.com porta a questo
             server.
  [SISTEMA ] DNS inverso: 203.0.113.10: L'indirizzo non ha un DNS inverso.
@@ -909,7 +913,9 @@ ferma.
    - un certificato Let's Encrypt per il nome della posta e i nomi di MTA-STS.
 
    Un record SPF, DKIM o DMARC che c'è già non viene mai sovrascritto. Sotto la scheda ogni passo ha una riga col suo
-   esito, e una riga FALLITO dice cosa le serve. Senza Cloudflare copia i record che mostra la stessa pagina, poi
+   esito, e una riga FALLITA dice cosa le serve. La prima volta DMARC è FALLITA, perché i suoi rapporti vogliono
+   l'indirizzo `dmarc@` del dominio: crealo nella stessa pagina con *Crea la casella* o *Crea l'inoltro*, poi premi di
+   nuovo **Configura tutto**. Senza Cloudflare copia i record che mostra la stessa pagina, poi
    *Certificati SSL* per il certificato del nome della posta.
 8. **Il firewall del fornitore.** *Firewall*, scheda **Il firewall del tuo provider**:
    - confronta le sue regole con quelle del passo 1;
@@ -999,10 +1005,10 @@ telefono) con queste impostazioni:
   - nella pagina *Aggiornamenti*, che ha anche *Controlla adesso*;
   - nel rapporto periodico.
 
-  Nella pagina *Aggiornamenti*, *Installa la versione X* (dopo la conferma con la tua passkey) avvia il programma di
-  aggiornamento, `daemoxcp-mail-update`, in background, staccato dal pannello. La pagina mostra ogni passo, aspetta
-  mentre il pannello si riavvia, poi ti chiede di rientrare e dice com'è finita. Prima di toccare qualsiasi cosa il
-  programma:
+  Nella pagina *Aggiornamenti*, *Installa la versione X* (dopo una nuova conferma: la tua passkey, o un codice) avvia
+  il programma di aggiornamento, `daemoxcp-mail-update`, in background, staccato dal pannello. La pagina mostra ogni
+  passo, aspetta mentre il pannello si riavvia, poi ti chiede di rientrare e dice com'è finita. Prima di toccare
+  qualsiasi cosa il programma:
   - scarica la release e controlla la sua firma Ed25519 con la chiave pubblica del progetto, scritta dentro di lui,
     e lo SHA-256 del jar con quello firmato;
   - rifiuta una versione che non sia più nuova di quella in uso;
@@ -1059,7 +1065,7 @@ README: come, in [`tests/README.md`](tests/README.md).
 | `java -jar daemoxcp-mail.jar --create-admin <nome> <email>` | il primo amministratore, quando non ce n'è nessuno |
 | `java -jar daemoxcp-mail.jar --ip-family both\|ipv4\|ipv6\|ipv6out` | IPv4, IPv6, tutte e due, o tutte e due con la posta in IPv6 solo in uscita, come in *Impostazioni*, da root: la strada per tornare indietro quando una scelta ti ha chiuso fuori dal pannello |
 | `java -jar daemoxcp-mail.jar --addresses show\|ipv6-off\|ipv4-dhcp` | gli indirizzi del server, da root: vederli, togliere l'IPv6 aggiunto dal pannello (tornano le righe di `rc.conf` di prima), o riprendere l'IPv4 col DHCP |
-| `java -jar daemoxcp-mail.jar --empty-folders junk\|trash\|both all\|<casella>...` | svuota *Junk*, *Trash* o tutte e due, in ogni casella o in quelle indicate, da root: mostra quanti messaggi cancella e chiede di scrivere quel numero |
+| `java -jar daemoxcp-mail.jar --empty-folders junk\|trash\|both all\|<casella>...` | svuota *Junk*, *Trash* o tutte e due, in ogni casella attiva o in quelle attive indicate, da root: mostra quanti messaggi cancella e chiede di scrivere quel numero |
 | `java -jar daemoxcp-mail.jar --panel-port everyone\|cloudflare` | la porta del pannello aperta a ogni indirizzo, o solo a quelli di Cloudflare quando il nome del pannello passa dal proxy di Cloudflare, da root: il pf si riscrive subito |
 | `service daemoxcp_mail start\|stop\|restart\|status` | il pannello come servizio |
 | `daemoxcp-mail-update check\|upgrade\|rollback\|status` | l'aggiornamento del pannello, da root: l'ultima release e la sua firma, la sua installazione (il pulsante *Installa* lancia lo stesso), il ritorno indietro, com'è finito l'ultimo |

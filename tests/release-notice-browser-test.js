@@ -290,6 +290,7 @@ const NEWER = { version: '1.1.0', tag: 'v1.1.0', url: 'https://github.com/Daemox
             ['rolled back by itself', last('rolled_back'), /stopped at the step "State compared with the snapshot".*came back by itself/, 'daemoxcp-mail-update rollback --full /home/panel-upgrade-2026-12-16-100000', 'alert-warning'],
             ['rolled back by hand', last('rolled_back', { command: 'rollback', step: 'rollback', version: '1.0.2' }), /went back to version 1\.0\.2 on .*from the server's terminal/, '', 'alert-info'],
             ['failed before the swap', last('failed', { step: 'signature', message: 'the signature is not the project\'s' }), /did not go ahead \(step "Signature and fingerprint checked"/, '', 'alert-warning'],
+            ['a way back from the terminal that did not go on', last('failed', { command: 'rollback', step: 'rollback', message: 'the panel does not stop within 60 s' }), /way back to the version from before, asked at the server's terminal, stopped at step/, 'daemoxcp-mail-update status', 'alert-warning'],
             ['way back failed', last('rollback_failed', { step: 'rollback' }), /the way back by itself did not finish/, 'daemoxcp-mail-update rollback --full /home/panel-upgrade-2026-12-16-100000', 'alert-danger'],
             ['interrupted', last('interrupted', { step: 'first_start' }), /was interrupted at the step "First start, with the migrations"/, 'daemoxcp-mail-update status', 'alert-danger'],
         ];
