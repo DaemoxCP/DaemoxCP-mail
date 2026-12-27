@@ -50,7 +50,8 @@ import java.util.regex.Pattern;
  *       (sasl_username), one per recipient;</li>
  *   <li>bounced: the permanently failed deliveries, for the mailbox that had sent or, for incoming mail, the
  *       mailbox that was to receive;</li>
- *   <li>spam and virus: the messages Rspamd rejected (milter-reject), for the mailbox they were addressed to.</li>
+ *   <li>spam and virus: the messages Rspamd rejected (milter-reject), for the mailbox they were addressed to; not
+ *       those it put off (a 4.x.x answer), which the sender's server brings again.</li>
  * </ul>
  * Only the panel's mailboxes are counted: an external address never ends up in the table. At the first read it
  * starts from the end of the file: the counts begin from when this version runs, without counting twice what was
@@ -83,6 +84,8 @@ public final class MailLogStats {
     private static final Pattern ADDRESS = Pattern.compile("to=<([^>]*)>");
     private static final Pattern STATUS = Pattern.compile("status=([a-z]+)");
     private static final Pattern SIZE = Pattern.compile("size=(\\d+)");
+    /** "milter-reject: END-OF-MESSAGE from x[...]: 4.7.1 Try again later": put off, not refused; it comes again. */
+    private static final Pattern PUT_OFF = Pattern.compile("^milter-reject: \\S+ from \\S+: 4\\.\\d+\\.\\d+ ");
     private static final Pattern SASL = Pattern.compile("sasl_username=([^,\\s]+)");
     private static final DateTimeFormatter BSD = DateTimeFormatter.ofPattern("MMM d HH:mm:ss yyyy", Locale.ENGLISH);
 
@@ -144,7 +147,7 @@ public final class MailLogStats {
         /** Rspamd rejected the message: spam, or virus if it says so. Counted for the mailbox it was addressed to. */
         private List<Event> milterReject(String msg, String ts, ZonedDateTime now) {
             int at = msg.indexOf("milter-reject:");
-            if (at < 0) return List.of();
+            if (at < 0 || PUT_OFF.matcher(msg.substring(at)).find()) return List.of();
             Matcher a = ADDRESS.matcher(msg);
             LocalDate day = day(ts, now);
             if (!a.find() || day == null) return List.of();

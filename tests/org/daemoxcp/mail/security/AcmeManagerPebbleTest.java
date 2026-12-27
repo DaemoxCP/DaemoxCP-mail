@@ -461,6 +461,14 @@ public class AcmeManagerPebbleTest {
                 && logCount() == logs);
         m.restart = () -> org.daemoxcp.mail.system.RestartLock.State.NONE;
 
+        SETTINGS.set("ssl_type", "manual");   // as installManualCertificate leaves it in the panel's settings
+        String own = I18n.tr("server.acme.ownCert", Map.of("n", "@", "cn", HOST)).split("@")[0];
+        r = m.renewal.checkAndRenewCertificates(false);
+        check("the administrator's own certificate, due: never replaced by itself, said (" + r.message + ")", r.message.startsWith(own)
+                && logCount() == logs && before.equals(installedSerial()) && m.renewal.getLastCheckResult().startsWith("INFO|"));
+        check("  nor by a check from the page", m.renewal.checkAndRenewCertificates(true).message.startsWith(own) && before.equals(installedSerial()));
+        SETTINGS.set("ssl_type", "");
+
         r = null;
         try (ServerSocket busy = new ServerSocket()) {
             busy.bind(new InetSocketAddress(5002));

@@ -92,7 +92,7 @@ public final class AcmeInstalled {
         Instant now = Instant.now();
         info.daysUntilExpiry = (int) Math.floorDiv(Duration.between(now, c.getNotAfter().toInstant()).toSeconds(), 86400L);
         info.expired = now.isAfter(c.getNotAfter().toInstant());
-        info.expiringSoon = !info.expired && info.daysUntilExpiry <= (acme.database == null ? AcmeManager.RENEWAL_THRESHOLD_DAYS_DEFAULT : acme.renewal.getRenewalThresholdDays());
+        info.expiringSoon = !info.expired && info.daysUntilExpiry <= (acme.database == null ? AcmeManager.RENEWAL_THRESHOLD_DAYS_DEFAULT : acme.renewal.thresholdFor(info));
         List<String> names = PemTls.names(c);
         if (!names.isEmpty()) info.subjectAltNames = names;
         info.serial = c.getSerialNumber().toString(16).toUpperCase(Locale.ROOT);

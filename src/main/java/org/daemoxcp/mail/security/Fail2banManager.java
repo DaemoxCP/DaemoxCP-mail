@@ -337,9 +337,9 @@ public class Fail2banManager {
 
         try {
             String output = command(SERVICE_CMD, "fail2ban", "start");
-            action.success = true;
+            action.success = isRunning();
             action.output = output;
-            action.message = I18n.tr("server.f2bm.started");
+            action.message = action.success ? I18n.tr("server.f2bm.started") : I18n.tr("server.f2bm.notStarted", java.util.Map.of("o", output));
         } catch (Exception e) {
             action.success = false;
             action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
@@ -357,9 +357,9 @@ public class Fail2banManager {
 
         try {
             String output = command(SERVICE_CMD, "fail2ban", "stop");
-            action.success = true;
+            action.success = !isRunning();
             action.output = output;
-            action.message = I18n.tr("server.f2bm.stopped");
+            action.message = action.success ? I18n.tr("server.f2bm.stopped") : I18n.tr("server.f2bm.notStopped", java.util.Map.of("o", output));
         } catch (Exception e) {
             action.success = false;
             action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banManager", e)));
@@ -414,9 +414,7 @@ public class Fail2banManager {
         // The older copies beyond the latest KEEP - 1: with the one the caller makes now, there are
         // KEEP again (ConfigBackups).
         org.daemoxcp.mail.system.ConfigBackups.prune(dir, original.getFileName().toString(), org.daemoxcp.mail.system.ConfigBackups.KEEP - 1);
-        return dir.resolve(original.getFileName().toString() + ".bak."
-            + java.time.LocalDateTime.now().format(
-                java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")));
+        return org.daemoxcp.mail.system.ConfigBackups.free(dir, original.getFileName().toString() + ".bak.");
     }
 
     /**

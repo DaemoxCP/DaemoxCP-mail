@@ -31,7 +31,6 @@ public class ModifyData implements GuidedSetup.Form {
     private FormLayout.Box panelSslCert;
     private FormLayout.Box panelSslCertKey;
     private FormLayout.Box panelSslChain;
-    private FormLayout.Box panelSessionPrefix;
 
     private Button submitButton;
     private Button exitButton;
@@ -41,11 +40,12 @@ public class ModifyData implements GuidedSetup.Form {
 
     private static final Pattern PORT_PATTERN = Pattern.compile("^[0-9]{1,5}$");
     private static final Pattern HOST_PATTERN = Pattern.compile("^[a-zA-Z0-9.-]+$");
-    private static final Pattern PREFIX_PATTERN = Pattern.compile("^[a-zA-Z0-9_-]{1,20}$");
 
 
     /** The port it has now, and the webmail's: a new one is checked against them (OwnPorts). */
     private int savedPort = -1, webmailPort = -1;
+    /** Nothing uses it any more: saved again as it is, and not asked (until 1.0.9 this form wanted one). */
+    private String sessionsPrefix;
 
     public ModifyData(dataBaseManager dbmanager) {
         this.database_manager = dbmanager;
@@ -59,12 +59,10 @@ public class ModifyData implements GuidedSetup.Form {
         this.panelSslCert = new FormLayout.Box(3);
         this.panelSslCertKey = new FormLayout.Box(3);
         this.panelSslChain = new FormLayout.Box(2);
-        this.panelSessionPrefix = new FormLayout.Box(1);
 
         // While typing only the allowed characters get through; the real check is in validateInputs
         panelPort.setValidationPattern(Pattern.compile("[0-9]*"));
         panelHost.setValidationPattern(Pattern.compile("[a-zA-Z0-9.-]*"));
-        panelSessionPrefix.setValidationPattern(Pattern.compile("[a-zA-Z0-9_-]*"));
 
         this.submitButton = new Button(I18n.tr("console.save"), this::onSubmit);
         this.exitButton = new Button(I18n.tr("console.exit"), this::onExit);
@@ -85,7 +83,7 @@ public class ModifyData implements GuidedSetup.Form {
                 } catch (SQLException e) {
                     panelSslChain.setText("");
                 }
-                setTextSafe(panelSessionPrefix, result.getString("panel_sessions_prefix"));
+                sessionsPrefix = result.getString("panel_sessions_prefix");
             }
         } catch (SQLException e) {
             System.out.println(I18n.tr("console.cfg.loadFailed", Map.of("e", String.valueOf(e.getMessage()))));
@@ -155,8 +153,7 @@ public class ModifyData implements GuidedSetup.Form {
                 .add(I18n.tr("console.cfg.host"), panelHost, I18n.tr("console.cfg.hostHint"))
                 .add(I18n.tr("console.cfg.cert"), panelSslCert, I18n.tr("console.cfg.pemHint"))
                 .add(I18n.tr("console.cfg.key"), panelSslCertKey, I18n.tr("console.cfg.pemHint"))
-                .add(I18n.tr("console.cfg.chain"), panelSslChain, I18n.tr("console.cfg.pemHint"))
-                .add(I18n.tr("console.cfg.prefix"), panelSessionPrefix, I18n.tr("console.cfg.prefixHint"));
+                .add(I18n.tr("console.cfg.chain"), panelSslChain, I18n.tr("console.cfg.pemHint"));
         this.window = form.window(gui.getScreen().getTerminalSize(), I18n.tr("console.cfg.title"), "",
                 I18n.tr("console.cfg.settings"), I18n.tr("console.allowedChars"), this::onExit, submitButton, exitButton);
         gui.addWindowAndWait(window);
@@ -166,10 +163,10 @@ public class ModifyData implements GuidedSetup.Form {
     private PemTls.Check certCheck;
 
     /** The fields as typed: what is checked and what is saved, never trimmed. */
-    record Typed(String port, String host, String prefix, String cert, String key, String chain) { }
+    record Typed(String port, String host, String cert, String key, String chain) { }
 
     private Typed typed() {
-        return new Typed(panelPort.getText(), panelHost.getText(), panelSessionPrefix.getText(), panelSslCert.getText(),
+        return new Typed(panelPort.getText(), panelHost.getText(), panelSslCert.getText(),
                 panelSslCertKey.getText(), panelSslChain.getText());
     }
 
@@ -190,11 +187,6 @@ public class ModifyData implements GuidedSetup.Form {
         if (host.isEmpty()) out.add(I18n.tr("console.cfg.hostRequired"));
         else if (!host.equals(host.strip())) out.add(edge("console.cfg.field.host"));
         else if (!HOST_PATTERN.matcher(host).matches()) out.add(I18n.tr("console.cfg.hostBad", Map.of("hint", I18n.tr("console.cfg.hostHint"))));
-
-        String prefix = t.prefix();
-        if (prefix.isEmpty()) out.add(I18n.tr("console.cfg.prefixRequired"));
-        else if (!prefix.equals(prefix.strip())) out.add(edge("console.cfg.field.prefix"));
-        else if (!PREFIX_PATTERN.matcher(prefix).matches()) out.add(I18n.tr("console.cfg.prefixBad", Map.of("hint", I18n.tr("console.cfg.prefixHint"))));
 
         // Certificate and key go together. Both empty is allowed: at startup the panel makes a self-signed one.
         String cert = t.cert().strip(), key = t.key().strip();
@@ -271,8 +263,7 @@ public class ModifyData implements GuidedSetup.Form {
 
         StringBuilder message = new StringBuilder();
         message.append(I18n.tr("console.cfg.port")).append(" ").append(panelPort.getText()).append("\n");
-        message.append(I18n.tr("console.cfg.host")).append(" ").append(panelHost.getText()).append("\n");
-        message.append(I18n.tr("console.cfg.prefix")).append(" ").append(panelSessionPrefix.getText()).append("\n\n");
+        message.append(I18n.tr("console.cfg.host")).append(" ").append(panelHost.getText()).append("\n\n");
         message.append(certCheck == null ? I18n.tr("console.cfg.selfSignedAtStart") + "\n" : about(certCheck));
 
         // Cancel first: it is the button that has the focus
@@ -300,6 +291,6 @@ public class ModifyData implements GuidedSetup.Form {
 
     private boolean saveDataToDatabase() {
         return database_manager.update_panel_config(panelHost.getText(), panelPort.getText(), resolvedCert, resolvedKey,
-                resolvedChain, panelSessionPrefix.getText());
+                resolvedChain, sessionsPrefix);
     }
 }

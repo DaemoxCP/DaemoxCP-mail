@@ -156,7 +156,10 @@
                     if (last.command === 'rollback') { cls = 'alert-info'; text = t('rel.upd.rolledBackByHand', said); detail = false; break; }
                     text = t('rel.upd.rolledBack', said); command = 'daemoxcp-mail-update rollback --full ' + (last.work || '');
                     break;
-                case 'failed': text = t('rel.upd.failed', said); break;
+                case 'failed':
+                    // A way back asked at the terminal ends here too: there something may have changed already.
+                    if (last.command === 'rollback') { text = t('rel.upd.backFailed', said); command = 'daemoxcp-mail-update status'; break; }
+                    text = t('rel.upd.failed', said); break;
                 case 'rollback_failed':
                     cls = 'alert-danger'; text = t('rel.upd.rollbackFailed', said);
                     command = 'daemoxcp-mail-update rollback --full ' + (last.work || '');

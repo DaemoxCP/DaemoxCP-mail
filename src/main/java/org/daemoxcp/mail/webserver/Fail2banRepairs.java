@@ -241,8 +241,11 @@ final class Fail2banRepairs {
 
         // Step 3: setup daemoxcp-mail-auth jail (filter, log, jail entry)
         org.daemoxcp.mail.security.Fail2banAutoSetup.run();
+        java.util.List<String> jailMissing = org.daemoxcp.mail.security.Fail2banAutoSetup.missing();
         steps.put(health.server.services.buildStep("setup_panel_jail", I18n.tr("server.f2bfix.panelJail"),
-            new JSONObject().put("success", true).put("message", I18n.tr("server.f2bfix.doneIdempotent"))));
+            new JSONObject().put("success", jailMissing.isEmpty()).put("message", jailMissing.isEmpty() ? I18n.tr("server.f2bfix.doneIdempotent")
+                : I18n.tr("server.f2b.setupMissing", Map.of("list", String.join(", ", jailMissing))))));
+        if (!jailMissing.isEmpty()) anyFailed = true;
 
         // Step 4: install mail jails (check file + runtime)
         try {
@@ -313,8 +316,9 @@ final class Fail2banRepairs {
                     I18n.tr("server.f2bfix.banAction"), rr));
                 if (!rr.optBoolean("success", false)) anyFailed = true;
             } else {
+                // No active jail (Fail2ban stopped: it is started as the last step) is not "every jail is right".
                 steps.put(health.server.services.buildSkipStep("repair_ban_action",
-                    I18n.tr("server.f2bfix.banActionOk")));
+                    I18n.tr(diag.optInt("reviewed") > 0 ? "server.f2bfix.banActionOk" : "server.f2bfix.banActionNone")));
             }
         } catch (Exception e) {
             steps.put(health.server.services.buildErrorStep("repair_ban_action", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("runFixAll", e)))));

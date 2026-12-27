@@ -24,7 +24,8 @@ import java.util.regex.Pattern;
  * lists). Every port opened by mistake, or by a service nobody uses, was reachable by
  * anyone: on the production server ManageSieve (4190) and ntpd as a server (123/udp), which nobody uses from outside.
  *
- * <p>Now only the list below gets in, the rest is dropped; outgoing, everything passes:
+ * <p>Now only the list below gets in, the rest is dropped; outgoing, everything passes but the provider's metadata
+ * service, for root only, and mail over IPv6 when it is chosen so:
  * <ul>
  *   <li>SSH: the ports sshd listens on now, and port 22 in any case, open to everyone as before. SSH is not
  *       touched: its rule lets in what used to get in, and the blocks that concerned it
@@ -183,7 +184,8 @@ public final class PfPolicy {
         StringBuilder b = new StringBuilder();
         b.append(HEADER).append('\n');
         b.append("#\n");
-        b.append("# Incoming, only the list at the bottom passes, the rest is dropped; outgoing, everything passes.\n");
+        b.append("# Incoming, only the list at the bottom passes, the rest is dropped; outgoing, everything passes but the\n");
+        b.append("# provider's metadata").append(smtpOut6Blocked ? " and mail over IPv6" : "").append(", refused below.\n");
         b.append("# Before the list, the blocks: fail2ban, the permaban table, the panel's rules (countries,\n");
         b.append("# lists), which decide at once (quick). The panel rewrites it at every start from its\n");
         b.append("# configuration (PfPolicy); if you add rules of your own, it no longer touches it and says so in the log.\n\n");

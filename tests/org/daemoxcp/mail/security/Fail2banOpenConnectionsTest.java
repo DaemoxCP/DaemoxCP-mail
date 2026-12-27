@@ -88,7 +88,8 @@ public class Fail2banOpenConnectionsTest {
     }
 
     static String actionLine(Path script) {
-        return "actionban = %(known/actionban)s && { " + script + " '<ip>' '<closeports>' '<protocol>' || true; }";
+        return "actionban = " + BannedVisitors.script + " ban '<name>' '<ip>'\n"
+                + "            %(known/actionban)s && { " + script + " '<ip>' '<closeports>' '<protocol>' || true; }";
     }
 
     static void files(Path base) throws Exception {
@@ -177,14 +178,26 @@ public class Fail2banOpenConnectionsTest {
         String dump = Shell.run(LIMIT, Fail2banClient.PATH, "-c", conf.toString(), "-d").output();
         // The dump is Python's: a value with an apostrophe in it is written in double quotes
         List<String> pf = new ArrayList<>();
-        for (String line : dump.split("\n")) if (line.matches(".*'actionban', [\"']pfctl .*")) pf.add(line);
+        for (String line : dump.split("\n")) if (line.matches(".*'actionban', [\"'].*pfctl .*")) pf.add(line);
         check("jails with the pf action (" + pf.size() + ")", pf.size() >= 5);
         String program = java.util.regex.Pattern.quote(realScript.toString());
         int good = 0;
-        for (String line : pf) if (line.matches(".*'actionban', \"pfctl -a f2b/\\S+ -t f2b-\\S+ -T add <ip> && \\{ "
+        String visitors = java.util.regex.Pattern.quote(BannedVisitors.script.toString());
+        for (String line : pf) if (line.matches(".*'actionban', \"" + visitors + " ban '\\S+' '<ip>'\\\\n\\s*pfctl -a f2b/\\S+ -t f2b-\\S+ -T add <ip> && \\{ "
                 + program + " '<ip>' '[^']+' 'tcp' \\|\\| true; \\}\".*")) good++;
         check("  each one: fail2ban's ban, then the program with the address, its ports and protocol ("
                 + good + " of " + pf.size() + ")", good == pf.size());
+        for (String[] what : new String[][] {{"actionunban", "unban '\\S+' '<ip>'", "-T delete <ip>"}, {"actionflush", "flush '\\S+'", "-T flush"},
+                // With both kinds of quotes in it Python writes the apostrophes with a backslash
+                {"actionstart", "flush \\\\?'[^']+'", "pfctl -a f2b/"}}) {
+            int each = 0;
+            for (String line : dump.split("\n")) if (line.matches(".*'" + what[0] + "', [\"']" + visitors + " " + what[1] + "\\\\n.*"
+                    + java.util.regex.Pattern.quote(what[2]) + ".*")) each++;
+            check("  " + what[0] + ": the address for the panel and the webmail, then fail2ban's own (" + each + " of " + pf.size() + ")", each == pf.size());
+        }
+        int stops = 0;
+        for (String line : dump.split("\n")) if (line.matches(".*'actionstop', [\"'].*" + visitors + " flush '\\S+'.*")) stops++;
+        check("  actionstop: they are let in, as in pf (" + stops + " of " + pf.size() + ")", stops == pf.size());
         check("  dovecot's ports as its jail has them", dump.contains("f2b-dovecot -T add <ip> && { " + realScript
                 + " '<ip>' '" + DOVECOT_PORTS + "' 'tcp' || true; }\""));
         check("  recidive's: every port", dump.contains("f2b-recidive -T add <ip> && { " + realScript

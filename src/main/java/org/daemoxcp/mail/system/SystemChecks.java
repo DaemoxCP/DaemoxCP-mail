@@ -365,7 +365,7 @@ public final class SystemChecks {
                 t.append(I18n.tr("server.um.x.repLibsLost", java.util.Map.of("n", String.valueOf(broken.length())))).append('\n');
                 for (int i = 0; i < broken.length(); i++)
                     t.append("  ").append(broken.getJSONObject(i).optString("name"))
-                     .append("  ->  ").append(broken.getJSONObject(i).optString("missing")).append('\n');
+                     .append("  ->  ").append(broken.getJSONObject(i).optString("lib")).append('\n');
             }
 
             t.append("\n--- ").append(I18n.tr("server.um.x.repBe")).append(" ---\n");
@@ -400,6 +400,37 @@ public final class SystemChecks {
         }
     }
 
+    /** How what is installed of a component stands against its default: the outcome's code, and the names outside the default. */
+    static String[] outcomeOf(String component, String defaultValue, String installed) {
+        String outcome, outside = "";
+        if (installed.isEmpty()) {
+            outcome = "absent";
+        } else if ("base".equals(defaultValue)) {
+            // The default is the base system: the installed port is the anomaly.
+            outcome = "port-beside-base";
+        } else {
+            // ALL the installed values are compared, one by one. Looking for whether the
+            // default appears "somewhere" in the string was wrong: with
+            // py311 and py312 together it found py312 and declared everything consistent, hiding
+            // exactly the divergence the tab exists to show. The presence of the
+            // default does not prove the absence of anything else.
+            String expectedDigits = defaultValue.replaceAll("[^0-9]", "");
+            java.util.List<String> nonconforming = new ArrayList<>();
+            int conforming = 0;
+            for (String tok : installed.split("\\s+")) {
+                if (tok.isBlank()) continue;
+                if (tok.replaceAll("[^0-9]", "").contains(expectedDigits)) conforming++;
+                else nonconforming.add(tok);
+            }
+            if (nonconforming.isEmpty() && conforming > 0) outcome = "consistent";
+            else if (conforming == 0 && "PHP".equals(component) && nonconforming.size() == 1 && UpdateManager.PHP_BUILT.contains(nonconforming.getFirst()))
+                outcome = "built-too";
+            else if (conforming == 0) outcome = "DIVERGES";
+            else { outcome = "MIXED"; outside = String.join(", ", nonconforming); }
+        }
+        return new String[] {outcome, outside};
+    }
+
     /**
      * Compares the official defaults with what is really installed.
      * The "installed" column comes from the system, the "default" one from the official source:
@@ -409,30 +440,8 @@ public final class SystemChecks {
         JSONArray lines = new JSONArray();
         for (String[] d : UpdateManager.DEFAULTS) {
             String installed = UpdateManager.installedOf(d[0]).trim().replace("\n", " ");
-            String outcome, outside = "";
-            if (installed.isEmpty()) {
-                outcome = "absent";
-            } else if ("base".equals(d[1])) {
-                // The default is the base system: the installed port is the anomaly.
-                outcome = "port-beside-base";
-            } else {
-                // ALL the installed values are compared, one by one. Looking for whether the
-                // default appears "somewhere" in the string was wrong: with
-                // py311 and py312 together it found py312 and declared everything consistent, hiding
-                // exactly the divergence the tab exists to show. The presence of the
-                // default does not prove the absence of anything else.
-                String expectedDigits = d[1].replaceAll("[^0-9]", "");
-                java.util.List<String> nonconforming = new ArrayList<>();
-                int conforming = 0;
-                for (String tok : installed.split("\\s+")) {
-                    if (tok.isBlank()) continue;
-                    if (tok.replaceAll("[^0-9]", "").contains(expectedDigits)) conforming++;
-                    else nonconforming.add(tok);
-                }
-                if (nonconforming.isEmpty() && conforming > 0) outcome = "consistent";
-                else if (conforming == 0) outcome = "DIVERGES";
-                else { outcome = "MIXED"; outside = String.join(", ", nonconforming); }
-            }
+            String[] found = outcomeOf(d[0], d[1], installed);
+            String outcome = found[0], outside = found[1];
             JSONObject line = new JSONObject().put("component", d[0]).put("defaultValue", d[1])
                     .put("installed", installed).put("outcome", outcome).put("why", I18n.tr(d[2]));
             if (!outside.isEmpty()) line.put("outsideDefault", outside);
@@ -443,7 +452,7 @@ public final class SystemChecks {
             // Only for the inconsistent rows, and only for the values that really are package
             // names: for Python the column contains prefixes (py311), not packages, and
             // querying them would give an empty result that would look like "nobody requires it".
-            if (!"consistent".equals(outcome) && !"absent".equals(outcome)) {
+            if (!"consistent".equals(outcome) && !"absent".equals(outcome) && !"built-too".equals(outcome)) {
                 JSONArray who = new JSONArray();
                 for (String tok : installed.split("\\s+")) {
                     if (tok.isBlank() || !UpdateManager.isValidName(tok)) continue;

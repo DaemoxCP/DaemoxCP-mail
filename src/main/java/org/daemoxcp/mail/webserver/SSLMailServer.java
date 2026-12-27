@@ -444,6 +444,19 @@ public class SSLMailServer {
                 return "request language";
             }
         });
+        if (mode != Mode.ROOT_PART) context.getFilters().add(new Filter() {
+            @Override
+            public void doFilter(HttpExchange exchange, Chain chain) throws IOException {
+                String address = getClientIp(exchange);
+                if (!org.daemoxcp.mail.security.BannedVisitors.refused(address)) chain.doFilter(exchange);
+                else filters.sendBanned(exchange, address);
+            }
+
+            @Override
+            public String description() {
+                return "an address a ban keeps out";
+            }
+        });
         if (!PREFIX_ROUTES.contains(path)) {
             // HttpServer gives a route every path that begins with it: until 14/12/2026 "/api/mailboxesx" and
             // "/api/mailboxes/x" answered as "/api/mailboxes", "/index/x" as "/index", and "/" took any path

@@ -48,6 +48,11 @@ is always zero. A test that does not start at all, read that way, looks passed.
     java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.scripts.InstallScriptVersionTest
     java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.ReinstallReturnE2ETest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.NoBootEnvironmentTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.WayBackTextsTest
+    java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.WayBackDeletionE2ETest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.SieveRulesLeftBehindTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banKeepChosenTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeRenewalThresholdTest
     java [-De2e.vm=yes] -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InterruptionReportTest
     java [-De2e.vm=yes] -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.LockMarksTest
     expect tests/menu-way-back.exp <ssh key> <clone host> <panel folder on the clone> <jar>
@@ -364,8 +369,8 @@ had (a fresh installation has one) is taken away for the run and put back exactl
 
 `MailLogStatsTest` (anywhere; the .bz2 part where bzip2 is) is the sent and received counts read from Postfix's log,
 without the real log: a message a mailbox sent (received by the local mailbox, sent once per recipient, outside too),
-incoming mail, a bounce of incoming and of sent mail, a deferral (nothing), Rspamd's refusals (spam, virus), the queue
-entry dropped at «removed»; the UTC day of syslog dates (00:30 in Rome, a single-digit day, December read in January,
+incoming mail, a bounce of incoming and of sent mail, a deferral (nothing), Rspamd's refusals (spam, virus) and
+what it puts off with a 4.x.x answer (nothing: until 27/12/2026 it counted as spam), the queue entry dropped at «removed»; the UTC day of syslog dates (00:30 in Rome, a single-digit day, December read in January,
 RFC 5424); the sums once per group; complete lines from a position; the rest of a turned-over file from maillog.0
 while newsyslog has not compressed it (same inode, even with a half-written .bz2 beside it), from its .bz2 once
 maillog.0 is gone, and a wait while neither is there (the real server at 00:00:02 on 21/11/2026), given up after 10
@@ -630,6 +635,10 @@ answer (`panelSayAnswer`, panel-reboot.js).
 `blacklist-browser-test.js` (Playwright, simulated server): the DNS page's blacklist check says "All clean" only when
 every list answered; one that did not is on the page, with why. What the lists answer is `BlacklistRetryTest`, on the VM.
 
+`dkim-rotation-browser-test.js` (Playwright, simulated server): the card of a DKIM key's rotation says who published the
+new key's record, and who does the next step. Until 27/12/2026 a Cloudflare account on the domain was enough to read
+"already published by the panel", also with the manual way or after a refusal of Cloudflare's: nobody added the record.
+
 `lost-answer-browser-test.js` (Playwright, simulated server): every page of the menu opened with nobody answering, then
 with a proxy's page in place of every answer, then with every answer refused: each says it, once, and none shows an empty
 list as if there were nothing. Then a domain added with no connection (one red notice, once more after it is closed) and
@@ -675,7 +684,9 @@ reached here.
 
 `logs-browser-test.js` (Playwright, VM): the Logs page, signed in, every count compared with grep on the machine. Its
 list has the logs the machine has, Fail2ban's among them; each of the thirteen ready filters reads its log (Fail2ban's
-for two, the mail log for the others but "errors") and shows as many lines as `grep -iE` finds in that log's last
+for two, Rspamd's for spam, the mail log for the others but "errors"), finds the lines it says and no other among real
+ones (until 27/12/2026 "Mail delivered" took the bounced too, "Bounced and rejected" left out what Rspamd refuses, and
+"Spam and viruses" read a log where neither Rspamd nor ClamAV writes), and shows as many lines as `grep -iE` finds in that log's last
 lines; a search shows as many results as `grep -E`; a quote, `$( )` and backticks written in the filter and the search
 fields run nothing (a probe folder stays empty), a search for `-v` answers, a negative number of lines gives one and a
 huge one at most 5,000; at the end no grep is left running. On the jar before 14/12/2026: the filter's quote ran its
@@ -1784,6 +1795,34 @@ rebooting; everything put back in the right order (bectl activate promotes). Onl
 always fails): the way back is not created and it is said, the space is not measured, the return
 refuses every name, the tab says there are none (finding 172).
 
+**WayBackTextsTest** — every text that sends to a boot environment (`bectl activate`, or the panel's button) says, in both
+languages, that the mail and the databases go back with it. On FreeBSD's standard ZFS layout they are inside it: until
+27/12/2026 nine texts did not say so, and some said the opposite.
+
+**PkgBranchE2ETest** (VM, as root, `-De2e.vm=yes`) — a change of package branch with the real pkg and the package servers out of
+reach: the branch, its configuration and its catalog are the ones from before. pkg throws a repository's catalog away
+when its address changes, before it has the new one; until 27/12/2026 the server was left without one, while the page said
+it was still there.
+
+**PanelPathsTest** (VM, as root) — the Paths page's list on a server with everything installed: every file and folder it
+names is there. Until 27/12/2026 two of Roundcube's logs had a name it does not write, and two entries were of a folder
+nothing makes. And the filter each mail jail has now, which the repair's diagnosis looks for.
+
+**WayBackDeletionE2ETest** (VM, as root, `-De2e.vm=yes`) — a boot environment deleted from the page gives its space back,
+with its snapshot, and the answer says how much it really was. Until 27/12/2026 the snapshot stayed, and the number was
+the one of `bectl list`, near zero right after a creation.
+
+**SieveRulesLeftBehindTest** — the filters and forwardings of a mailbox deleted go with it: until 27/12/2026 its script
+stayed on the disk, and a mailbox created again with the same address forwarded its mail as the old one did.
+
+**Fail2banKeepChosenTest** — "Install the mail jails" keeps the attempts, the times, the filter and the addresses never
+banned chosen for each jail, when they are values fail2ban takes; the rest is written again. Until 27/12/2026 everything
+went back to the panel's values.
+
+**AcmeRenewalThresholdTest** — when a certificate is renewed: the days chosen, never more than two thirds of the
+certificate's life (Let's Encrypt's go from 90 to 64 days in February 2027 and to 45 in 2028: sixty days before the end
+would mean every night). And a certificate pasted by the administrator is never replaced by one of Let's Encrypt's.
+
 **InterruptionReportTest** — the interrupted reinstallation in the periodic report: the most urgent
 thing, with its title and the command to go back; any other job stays as it was. With
 `-De2e.vm=yes` also the report's real data (`UpdateManager.reportData`). Finding 172.
@@ -2189,6 +2228,11 @@ password), the panel's block only once, file not readable by other users.
 With `-Droundcube.dir=<roundcubemail-1.6.x-complete unpacked>` and `php` it also runs Roundcube's
 real code (webmail-roundcube-test.php): the httpapi driver with its Guzzle and the daemoxcp_mail_sso
 plugin's login hook, against the panel.
+
+**RcValueTest** (anywhere; on FreeBSD against the server's own `/etc/rc.subr`) — a switch of rc.conf read as FreeBSD reads it:
+`true`, `on` and `1` are on, like `YES`. No source of the panel compares with `YES` alone.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.util.RcValueTest
 
 **ProcessStopTest** (anywhere) — a program the panel started is stopped also after the clock was stepped. On FreeBSD a
 process's start time moves with each step of the clock (ntpd's, or a virtual machine's that slept), and Java, which looks
@@ -2865,7 +2909,9 @@ test names.
 0.9.0 panel (18/11/2026): the last address taken off a list stayed in pf until a restart, because an empty list was
 written as `table <x> persist` with no braces and pf keeps a table's contents when the anchor is loaded again with
 such a line. The line of an empty list is `{ }`; on the VM, as root (`-De2e.vm=yes`), the real pfctl in an anchor no
-rule uses: loaded again as an empty list the table is empty, with the line of 0.9.0 it keeps the address.
+rule uses: loaded again as an empty list the table is empty, with the line of 0.9.0 it keeps the address. Since
+27/12/2026 also the country lists just downloaded (`loadNewLists`): which files an anchor reads; in the test's own anchor
+a list written again on the disk is in pf after it, one pf cannot read is said and the addresses of before stay.
 
 
 **TestWorkTest** (VM, as root) — `TestWork`, the folders of the tests that run as root: `newOwnDir` makes a folder
@@ -3034,6 +3080,61 @@ holds an IMAP and an SSH connection open; dovecot's jail, then recidive, ban it:
 no answer, the SSH one is still there and answers. All undone after.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banOpenConnectionsTest   (VM, as root)
+
+**Fail2banWebFiltersTest** — what each jail's filter counts, measured with fail2ban-regex on lines as Roundcube, Rspamd,
+Postfix and Dovecot write them. Until 27/12/2026 a wrong password tried on the webmail or on Rspamd's page was never
+counted, and two of the levels the page offered for Postfix ("Medium", `postfix[mode=more]`, and "DDoS") left the wrong
+passwords out. The webmail: every form counted against the client's own address, whatever the user name says; the earlier
+filter counted none. Every level the page offers (read from `jail-configuration.js`) counts a wrong password, and what the
+page says beside it. At the start: the webmail's filter written as `roundcube-auth.local`, beside the package's file and
+never over it, the panel's earlier Rspamd filter replaced, `mode=more` turned into `mode=extra` in the postfix-auth section
+only, with a copy; all once; an administrator's own left. Root on the VM, from the folder that has `src/`.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banWebFiltersTest   (VM, as root)
+
+**BannedVisitorsTest** — a banned address refused by the panel and the webmail themselves (`BannedVisitors`), because behind
+Cloudflare's proxy pf sees only Cloudflare's addresses. The program fail2ban's action runs, with a folder of the test's own:
+a ban, a second one on the same address and the unban of each, two addresses of one /64, a flush, a list set whole, which ban
+counts where, texts that are not addresses, 24 at once; who may read the folder. The name of an address's file: the program
+and the panel say the same. On the server: a ban asked of fail2ban is in the folder and in pf at once and gone with the
+unban, for each jail that counts, and so a permanent ban.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.BannedVisitorsTest   (VM, as root)
+
+**BannedVisitorE2ETest** — the same for real: one of Cloudflare's addresses on `lo0`, and from it requests with
+`CF-Connecting-IP`, as they come through the proxy. Wrong passwords on the webmail are in Roundcube's log with the visitor's
+address, not Cloudflare's nor the one written in `X-Forwarded-For`; a user name with new lines in it writes a whole false
+line in that log, naming somebody else, and it does not count; after the jail's attempts the visitor gets 403 and everyone else, through the same Cloudflare address, the webmail; the
+header from an address that is not Cloudflare's counts for nothing; a ban for the panel's sign-in is a 403 from the panel, in
+the browser's language, and from the webmail; fail2ban stopped lifts it and started puts it back.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.BannedVisitorE2ETest   (VM, as root)
+
+**Fail2banIgnoredTest** — an address always allowed, as it is written in a jail's section (`Fail2banJailSettings.withIgnored`),
+on texts alone. Until 27/12/2026 10.0.0.1 was taken as already there because 10.0.0.10 was, and the page said it was saved.
+Added, removed, the same address written another way, networks, IPv6, several lines of `ignoreip`, a jail with no line of its
+own (the addresses in force stay), the other sections never touched.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banIgnoredTest
+
+**Fail2banChangesE2ETest** — the changes of the *Fail2ban* page on the server's real fail2ban: the addresses always allowed
+still there after it read its files again; a filter that is not there refused, the jail working with the one it had and its file
+as it was; the values given to every jail leaving recidive's; an unban, a stop and a start said as they went. fail2ban's files
+put back at the end.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banChangesE2ETest   (VM, as root)
+
+**PublicLimitTest** — port 443's limit of requests with the server's real nginx, on a port and in a folder of the test's own: a
+flood is answered 429, and fail2ban's jail for it counts those lines (fail2ban-regex with the jail's own filter). Until
+27/12/2026 nginx answered 503, its default, which the jail does not count: nobody was ever banned.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PublicLimitTest   (VM, as root)
+
+**NginxRealIpTest** — the visitor's own address behind Cloudflare for the webmail (`NginxRealIp`): the file's text, the name
+nginx's map gives to an address in every form it writes one, the same as the ban's file; on the server the file with the
+ranges in use, taken by nginx.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.NginxRealIpTest
 
 **Fail2banLogTest** — fail2ban's own log rotated (`Fail2banLog`): on FreeBSD nothing rotated `/var/log/fail2ban.log`
 (15.7 MB and 125,000 lines on the production server, never rotated since May). In a folder of the test's own: with

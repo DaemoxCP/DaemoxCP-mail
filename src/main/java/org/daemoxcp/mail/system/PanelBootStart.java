@@ -41,8 +41,7 @@ public final class PanelBootStart {
                     : (UpdateManager.ok("test -f /etc/rc.d/\"$1\"", 10, UpdateManager.RC_NAME) ? "/etc/rc.d/" + UpdateManager.RC_NAME : null);
             boolean installed = path != null;
             String enabledBy = UpdateManager.sh("sysrc -n \"$1\"_enable 2>/dev/null", 20, UpdateManager.RC_NAME).trim();
-            boolean enabled = "YES".equalsIgnoreCase(enabledBy) || "yes".equalsIgnoreCase(enabledBy)
-                    || "true".equalsIgnoreCase(enabledBy) || "1".equals(enabledBy);
+            boolean enabled = org.daemoxcp.mail.util.RcValue.on(enabledBy);
             r.put("success", true)
              .put("installed", installed)
              .put("enabled", enabled)

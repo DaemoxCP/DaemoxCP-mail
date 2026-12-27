@@ -511,7 +511,7 @@ async function repCopy() {
 }
 // The outcome arrives as a server code; here the name in the language of the page.
 function updOutcome(v) {
-    return ({ consistent: t('up.eConsistent'), DIVERGES: t('up.eDiverges'), MIXED: t('up.eMixed'), absent: t('up.eMissing'),
+    return ({ consistent: t('up.eConsistent'), DIVERGES: t('up.eDiverges'), MIXED: t('up.eMixed'), absent: t('up.eMissing'), 'built-too': t('up.eBuiltToo'),
               'port-beside-base': t('up.ePortBeside') })[v] || v;
 }
 
@@ -532,7 +532,7 @@ async function defCheck() {
     h += '<div class="table-responsive"><table class="table table-sm align-middle mb-2"><caption class="visually-hidden">' + escHtml(t('up.tableDefaults')) + '</caption><thead class="table-light"><tr>'
           + '<th scope="col">' + escHtml(t('up.colComponent')) + '</th><th scope="col">' + escHtml(t('up.colFbsdDefault')) + '</th><th scope="col">' + escHtml(t('up.colInstalled')) + '</th><th scope="col">' + escHtml(t('up.colResult')) + '</th></tr></thead><tbody>';
     (r.lines || []).forEach(x => {
-        const cls = x.outcome === 'consistent' ? 'upd-badge-ok'
+        const cls = x.outcome === 'consistent' || x.outcome === 'built-too' ? 'upd-badge-ok'
                   : (x.outcome === 'DIVERGES' ? 'upd-badge-stop' : 'upd-badge-warn');
         const outside = x.outsideDefault
             ? '<br><span class="small text-danger">' + escHtml(t('up.outsideDefault')) + ' <code>'

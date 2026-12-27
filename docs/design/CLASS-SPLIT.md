@@ -2,7 +2,7 @@
 
 13 December 2026. **Status: chosen by the owner on 13/12 ("Mail classes first", before DaemoxCP Web's first release);
 stage 1 done (section 4): `UpdateManager` by what each part does; stage 2 done (section 5): `SSLMailServer`'s handlers
-by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 under way (section 7): 4a `Main` by part, 4b
+by area; stage 3 done (section 6): the pages out of `PanelContent`; stage 4 done (section 7): 4a `Main` by part, 4b
 `Fail2banManager`, 4c `PeriodicReport`, 4d `MailDatabase`, 4e `DkimManager`, 4f `DnsRecordsGenerator`, 4g `PackagePlan`,
 4h `MtaStsSetup`, each by what each part does; 4i `SSLMailServer`'s boot sequence; 4j `Fail2banHealthHandlers`' repairs;
 4k `AcmeManager` by what each part does; 4l `SSLMailServer`'s TLS, forwarding, pages and audit file; 4m

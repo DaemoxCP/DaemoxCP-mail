@@ -45,6 +45,10 @@ public class SystemReadsTest {
         return "";
     }
 
+    static String outcome(String component, String defaultValue, String installed) {
+        return SystemChecks.outcomeOf(component, defaultValue, installed)[0];
+    }
+
     public static void main(String[] a) throws Exception {
         if (!UpdateManager.ok("command -v bectl >/dev/null 2>&1", 10)
                 || !PanelBootStart.autoStart().optBoolean("installed")) {
@@ -70,6 +74,14 @@ public class SystemReadsTest {
         check("Python: " + py, py.equals(words(installed(lines, "Python"))));
         check("  six components, each with its reason", lines.length() == 6
                 && lines.toList().stream().allMatch(l -> !((java.util.Map<?, ?>) l).get("why").toString().isBlank()));
+
+        // PHP's default went from 8.4 to 8.5 with 2026Q4: the 8.4 the panel installs is built by FreeBSD too, and is no fault.
+        check("  PHP: the default, another that is built too, one no longer built, two together",
+                "consistent".equals(outcome("PHP", "8.5", "php85")) && "built-too".equals(outcome("PHP", "8.5", "php84"))
+                && "DIVERGES".equals(outcome("PHP", "8.5", "php74")) && "MIXED".equals(outcome("PHP", "8.5", "php84 php85")));
+        check("  the others: only the default is in order", "DIVERGES".equals(outcome("MySQL", "8.4", "mysql97-server"))
+                && "consistent".equals(outcome("MySQL", "8.4", "mysql84-server")) && "MIXED".equals(outcome("Python", "3.12", "py311 py312"))
+                && "absent".equals(outcome("Java", "25", "")) && "port-beside-base".equals(outcome("OpenSSL", "base", "openssl35")));
 
         System.out.println("\n== 2. A boot environment by its exact name ==");
         String active = "";

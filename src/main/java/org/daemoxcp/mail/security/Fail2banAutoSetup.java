@@ -71,13 +71,20 @@ public final class Fail2banAutoSetup {
                     Paths.get(FILTER_DIR, Fail2banJailSetup.POSTFIX_FILTER_NAME));
             // 4b''. The webmail's jail closes the webmail's port (Fail2banJailSetup)
             boolean webmailChanged = installed && Fail2banJailSetup.refreshWebmailPorts(Paths.get(MAIL_JAILS), Fail2banJailSetup.webmailPort());
-            // 4c. A banned address's open connections closed too, to its jail's ports (Fail2banOpenConnections)
+            // 4b'''. The webmail's and Rspamd's filters read the lines those programs write, and a Postfix filter that did
+            //        not count the passwords is the one that does (Fail2banWebFilters, Fail2banJailSetup)
+            boolean filtersChanged = installed && Fail2banWebFilters.refresh(Paths.get(FILTER_DIR));
+            boolean levelChanged = installed && Fail2banJailSetup.refreshPostfixLevel();
+            // 4c. A banned address refused by the panel and the webmail too (BannedVisitors), and its open connections
+            //     closed, to its jail's ports (Fail2banOpenConnections, whose action runs both programs)
+            BannedVisitors.ensureQuietly();
             boolean banChanged = Fail2banOpenConnections.ensureQuietly();
             // 5. Permaban setup (file + pf anchor)
             ensurePermanentBanSetup();
             // 6. Reload Fail2ban if we changed something. A reload is enough for a new backend: fail2ban stops
             //    each jail whose backend changed and starts it again with the new one (measured on 16/12/2026).
-            if (filterChanged || jailChanged || backendChanged || authJailChanged || postfixChanged || webmailChanged || banChanged) {
+            if (filterChanged || jailChanged || backendChanged || authJailChanged || postfixChanged || webmailChanged || filtersChanged
+                    || levelChanged || banChanged) {
                 reloadFail2ban();
             }
             // A reload reads the new ports but leaves pf's rule as it was: only a restart of the jail writes it again,
@@ -85,6 +92,8 @@ public final class Fail2banAutoSetup {
             if (webmailChanged) restartJail("roundcube-auth");
             // 7. The jails of the mail services, if missing
             ensureMailJailsIfMissing();
+            // 7b. The addresses banned before now, for the panel and the webmail
+            BannedVisitors.sync(new Fail2banManager().permanent);
             // 8. If a block would stop nothing, say so: an unprotected panel must not
             //    look fine.
             warnIfBansWouldNotBite();
@@ -92,6 +101,22 @@ public final class Fail2banAutoSetup {
             // Never propagate -- the setup must not crash the panel
             LOGGER.warning("[Fail2banAutoSetup] Setup failed: " + t.getMessage());
         }
+    }
+
+    /**
+     * What of the panel's own jail is not there: its log, its filter, its section, its log rotation. Every step of run()
+     * keeps its errors for itself, so whoever asked for the setup is told from here, and not from having asked.
+     */
+    public static java.util.List<String> missing() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String f : new String[]{LOG_FILE, FILTER_FILE, NEWSYSLOG_CONF})
+            if (!Files.isRegularFile(Paths.get(f))) out.add(f);
+        try {
+            if (!Files.readString(Paths.get(JAIL_LOCAL), StandardCharsets.UTF_8).contains(JAIL_MARKER)) out.add(JAIL_LOCAL + " " + JAIL_MARKER);
+        } catch (IOException e) {
+            out.add(JAIL_LOCAL);
+        }
+        return out;
     }
 
     /**
@@ -175,7 +200,7 @@ public final class Fail2banAutoSetup {
 
     // ================== the jails of the mail services ==================
 
-    private static final String MAIL_JAILS = JAIL_D + "/mail.local";
+    static final String MAIL_JAILS = JAIL_D + "/mail.local";
 
     /**
      * Is there really a mail server on this machine?

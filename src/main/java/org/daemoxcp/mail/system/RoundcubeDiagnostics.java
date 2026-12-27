@@ -281,7 +281,9 @@ public final class RoundcubeDiagnostics {
                 i2 + "fastcgi_index index.php;",
                 i2 + "fastcgi_split_path_info ^(.+\\.php)(/.+)$;",
                 i2 + "fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;",
-                i2 + "fastcgi_param PATH_INFO $fastcgi_path_info;",
+                i2 + "fastcgi_param PATH_INFO $fastcgi_path_info;"));
+            for (String line : NginxMain.NOT_PASSED_ON) fresh.add(i2 + line);
+            fresh.addAll(java.util.List.of(
                 i2 + "fastcgi_pass " + passes + ";",
                 ind + "}"));
 

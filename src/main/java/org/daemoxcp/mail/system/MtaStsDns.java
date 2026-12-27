@@ -186,6 +186,21 @@ public final class MtaStsDns {
     }
 
     /**
+     * The DNS was asked and has nothing for this name; false when it could not be asked. HttpClient throws a
+     * ConnectException for a name that does not exist, so whoever wants to say "that name is not there" asks here: until
+     * 1.0.9 two pages waited for an UnknownHostException that never came, and said "not reachable" (found on 27/12/2026).
+     */
+    static boolean missing(String name) {
+        try {
+            java.net.InetAddress.getAllByName(name);
+            return false;
+        } catch (java.net.UnknownHostException e) {
+            java.util.List<String> answers = Shell.digAnswers(Shell.digShort(name));
+            return answers != null && answers.isEmpty();
+        }
+    }
+
+    /**
      * What DNS says about the _mta-sts record, with a dedicated value for "I did not ask".
      *
      * Before, this reading was a single boolean ("is the record there and is it the right one?")

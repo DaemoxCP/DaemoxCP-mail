@@ -147,6 +147,7 @@ final class PageServing {
             // paint, instead of finding it out later with /api/theme (that was the white flash).
             html = withTheme(exchange, html);
             // Replace system info placeholders
+            html = html.replace("{{PANEL_VERSION}}", I18n.escapeHtml(org.daemoxcp.mail.system.PanelInfo.build().version()));
             html = html.replace("{{JAVA_VERSION}}", "Java " + System.getProperty("java.version") + " (OpenJDK)");
             html = html.replace("{{PLATFORM}}", System.getProperty("os.name") + " " + System.getProperty("os.version"));
             html = html.replace("{{DATABASE}}", Main.mysqlAvailable ? "MySQL" : I18n.tr("server.notConnected"));

@@ -37,13 +37,13 @@
 
         // Available filter options, grouped by jail "family".
         // For each jail we show ONLY the options of its family (e.g. dovecot
-        // does not see the postfix presets). A "custom" option is always available.
+        // does not see the postfix presets). A "custom" option is always available. Every one of Postfix's counts the
+        // wrong passwords: until 27/12/2026 "Medium" was mode=more and there was a mode=ddos, which leave them out.
         const FILTER_PRESETS = {
             postfix: [
                 { value: 'postfix-sasl', label: t('jc.fSafe'), badge: t('jc.bNoScanner'), catches: t('jc.pfSaslCatches'), misses: t('jc.pfSaslMisses') },
-                { value: 'postfix[mode=more]', label: t('jc.fMedium'), badge: '', catches: t('jc.pfMoreCatches'), misses: t('jc.pfMoreMisses') },
-                { value: 'postfix[mode=aggressive]', label: t('jc.fAggressive'), badge: t('jc.bAntiBot'), catches: t('jc.pfAggCatches'), misses: t('jc.pfAggMisses') },
-                { value: 'postfix[mode=ddos]', label: 'DDoS', badge: t('jc.bVolume'), badgeIcon: 'fa-bolt', catches: t('jc.pfDdosCatches'), misses: t('jc.pfDdosMisses') }
+                { value: 'postfix[mode=extra]', label: t('jc.fMedium'), badge: '', catches: t('jc.pfMoreCatches'), misses: t('jc.pfMoreMisses') },
+                { value: 'postfix[mode=aggressive]', label: t('jc.fAggressive'), badge: t('jc.bAntiBot'), catches: t('jc.pfAggCatches'), misses: t('jc.pfAggMisses') }
             ],
             dovecot: [
                 { value: 'dovecot', label: t('jc.fSafe'), badge: t('jc.bNoScanner'), catches: t('jc.dvCatches'), misses: t('jc.dvMisses') },
@@ -64,6 +64,12 @@
             if (n.includes('dovecot')) return 'dovecot';
             if (n.includes('rspamd')) return 'rspamd';
             return 'other';
+        }
+
+        // fail2ban's own postfix filter counts a wrong password only in these modes (measured with fail2ban-regex).
+        function leavesPasswordsOut(filter) {
+            const m = /^postfix(?:\[(.*)\])?$/.exec((filter || '').trim());
+            return !!m && !/(^|,)\s*mode\s*=\s*(auth|extra|aggressive)\s*(,|$)/.test(m[1] || '');
         }
 
         function renderFilterOptions(jail, currentFilter) {
@@ -90,7 +96,7 @@
                 return;
             }
 
-            // Per famiglie note (postfix/dovecot/rspamd): card cliccabili + "Personalizzato"
+            // The known families (postfix, dovecot, rspamd): cards to click, and "Custom"
             const presets = (FILTER_PRESETS[family] || []).concat(FILTER_PRESETS.other);
 
             // Work out which preset matches the current filter; if none, it is custom
@@ -105,10 +111,14 @@
                 if (customInput) customInput.value = '';
             }
 
-            container.innerHTML = presets.map(p => {
+            const warning = family === 'postfix' && leavesPasswordsOut(currentFilter)
+                ? '<div class="alert alert-warning py-2 px-3 mb-0 small" id="cfgFilterNoPasswords">'
+                    + '<i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>' + escHtml(t('jc.pfNoPasswords')) + '</div>'
+                : '';
+            container.innerHTML = warning + presets.map(p => {
                 const isActive = (p.value === activeValue);
                 const badgeHtml = p.badge
-                    ? '<span class="badge bg-success ms-2" data-style="font-size:.65rem"><i class="fas ' + (p.badgeIcon || 'fa-star') + ' me-1" aria-hidden="true"></i>' + escHtml(p.badge) + '</span>'
+                    ? '<span class="badge bg-success ms-2" data-style="font-size:.65rem"><i class="fas fa-star me-1" aria-hidden="true"></i>' + escHtml(p.badge) + '</span>'
                     : '';
                 const inUseBadge = isActive
                     ? '<span class="badge bg-primary ms-2" data-style="font-size:.65rem"><i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('jc.inUse')) + '</span>'

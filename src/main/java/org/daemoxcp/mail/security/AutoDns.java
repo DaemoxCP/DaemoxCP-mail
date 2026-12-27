@@ -489,6 +489,12 @@ public class AutoDns {
         }
     }
 
+    /** "mailbox" or "alias" in the reader's language: the answer of reportDelivery is for the code. */
+    public static String kindWord(JSONObject delivery) {
+        boolean alias = "alias".equals(delivery.optString("type"));
+        return I18n.tr(alias ? "server.adns.kind.alias" : "server.adns.kind.mailbox");
+    }
+
     /**
      * Creates the alias dmarc@&lt;domain&gt; pointing to a chosen mailbox. No shortcut: it
      * first checks that the address is not already taken, and that the destination really
@@ -513,7 +519,7 @@ public class AutoDns {
             JSONObject already = reportDelivery(d);
             if (already.optBoolean("exists", false))
                 return r.put("success", false).put("alreadyExists", true)
-                        .put("error", I18n.tr("server.adns.existsAs", java.util.Map.of("address", String.valueOf(address), "kind", String.valueOf(already.optString("type")), "destination", String.valueOf(already.has("destination") ? " (" + I18n.tr("server.adns.toAddr", java.util.Map.of("v", String.valueOf(already.optString("destination")))) + ")" : ""))));
+                        .put("error", I18n.tr("server.adns.existsAs", java.util.Map.of("address", String.valueOf(address), "kind", kindWord(already), "destination", String.valueOf(already.has("destination") ? " (" + I18n.tr("server.adns.toAddr", java.util.Map.of("v", String.valueOf(already.optString("destination")))) + ")" : ""))));
 
             // Whitelist of allowed characters: it declares what CAN be there, not what cannot.
             if (!dest.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}$"))
@@ -561,7 +567,7 @@ public class AutoDns {
             JSONObject already = reportDelivery(d);
             if (already.optBoolean("exists", false))
                 return r.put("success", false).put("alreadyExists", true)
-                        .put("error", I18n.tr("server.adns.existsAsShort", java.util.Map.of("address", String.valueOf(address), "kind", String.valueOf(already.optString("type")), "destination", String.valueOf(already.has("destination") ? " (" + I18n.tr("server.adns.toAddr", java.util.Map.of("v", String.valueOf(already.optString("destination")))) + ")" : ""))));
+                        .put("error", I18n.tr("server.adns.existsAsShort", java.util.Map.of("address", String.valueOf(address), "kind", kindWord(already), "destination", String.valueOf(already.has("destination") ? " (" + I18n.tr("server.adns.toAddr", java.util.Map.of("v", String.valueOf(already.optString("destination")))) + ")" : ""))));
 
             String password = randomPassword();
             int id = database.mailboxStore.addMailbox(d.id, address, password, I18n.tr("server.adns.dmarcBoxName", java.util.Map.of("d", String.valueOf(d.domain))), 512);

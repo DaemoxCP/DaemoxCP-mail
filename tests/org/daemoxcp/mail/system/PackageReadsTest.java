@@ -24,7 +24,8 @@ import org.json.JSONObject;
  *  2. The panel's jar, copied into a folder whose name has spaces, a quote and $(touch ...), read by a second Java
  *     process started from it: panelUsage and deepAnalysis read every byte of the panel's classes (the sum the jar
  *     itself declares), with tar and with unzip, find the Dovecot commands the panel calls, and name exactly the
- *     classes that hold one of the package's paths; nothing in the folder's name runs.
+ *     classes that hold one of the package's paths; nothing in the folder's name runs. The panel's classes that only
+ *     look at a program do not block its removal, those that use it do; openssl's is only looked at.
  *  3. The libraries: ldconfig -r read by name (the old search never matched), a library the linker knows found even
  *     where the folder search does not reach, one that does not exist called missing.
  *  4. dovecot.conf by the panel: today's signature, an earlier one, none, and a path with a space.
@@ -140,6 +141,17 @@ public class PackageReadsTest {
             for (Object x : d.getJSONArray("inJar")) found.add(((JSONObject) x).getString("className"));
             check("  it names exactly the classes holding one of the package's " + searched.size() + " paths: "
                     + found.size(), !expected.isEmpty() && expected.equals(found));
+            Set<String> looking = new TreeSet<>(), blocking = new TreeSet<>();
+            for (Object x : d.getJSONArray("inJar")) (((JSONObject) x).getBoolean("selfReference") ? looking : blocking)
+                    .add(((JSONObject) x).getString("className").replaceFirst("\\$.*", ""));
+            check("  the classes that use Dovecot block its removal: " + blocking.size() + ", those that only look do not: " + looking,
+                    !blocking.isEmpty() && d.getInt("blockingJars") >= blocking.size() && looking.stream().noneMatch(blocking::contains));
+            // "Remove openssl" was refused every time for the panel's own check of it (found on 27/12/2026).
+            Set<String> openssl = new TreeSet<>();
+            for (String[] c : classes) if (c[0].endsWith(".class") && c[1].contains("/usr/local/bin/openssl"))
+                openssl.add(c[0].substring(c[0].lastIndexOf('/') + 1).replace(".class", ""));
+            check("  the classes that name the openssl package's program only look at it: " + openssl,
+                    !openssl.isEmpty() && openssl.stream().allMatch(PackageRemoval::onlyLooks));
             JSONObject etc = null;
             JSONArray places = d.optJSONArray("places");
             for (int i = 0; places != null && i < places.length(); i++)

@@ -77,7 +77,7 @@ public class DomainSetup {
             String target = existingReportDestination();
             JSONObject deliveryState = auto.reportDelivery(d);
             if (deliveryState.optBoolean("exists", false))
-                put.accept(entry(I18n.tr("server.cfgdom.reportBox"), true, I18n.tr("server.cfgdom.boxPresent", java.util.Map.of("kind", String.valueOf(deliveryState.optString("type"))))));
+                put.accept(entry(I18n.tr("server.cfgdom.reportBox"), true, I18n.tr("server.cfgdom.boxPresent", java.util.Map.of("kind", AutoDns.kindWord(deliveryState)))));
             else if (target == null)
                 put.accept(entry(I18n.tr("server.cfgdom.reportBox"), false,
                         I18n.tr("server.cfgdom.boxNoSource")));

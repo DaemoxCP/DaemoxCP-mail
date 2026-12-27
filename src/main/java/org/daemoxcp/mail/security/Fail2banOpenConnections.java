@@ -43,7 +43,11 @@ public final class Fail2banOpenConnections {
         return "# " + org.daemoxcp.mail.system.PanelMarker.WRITTEN + ": a banned address's open connections closed";
     }
 
-    /** action.d/pf.local: fail2ban's ban, then the program with the address and the jail's ports. */
+    /**
+     * action.d/pf.local: fail2ban's ban, then the program with the address and the jail's ports. And the address kept
+     * for the panel and the webmail, which refuse it themselves where pf sees Cloudflare's (BannedVisitors): before pf's
+     * own command, so that a pf that is off does not keep it from them.
+     */
     static String actionText() {
         return marker() + ", to its jail's ports.\n"
             + "# Rewritten at every start while this line is the first: to keep a pf.local of your own, remove it.\n"
@@ -51,8 +55,17 @@ public final class Fail2banOpenConnections {
             + "# pf blocks a banned address's new connections; the ones it has open would go on. The program\n"
             + "# closes them, never one to SSH. It runs only when the address went in the table, and always ends\n"
             + "# well: a ban is not undone by it. The values in quotes: one fail2ban could not fill stays a word.\n"
+            + "# The other program keeps the address for the panel and the webmail, which refuse it themselves:\n"
+            + "# behind Cloudflare's proxy pf sees only Cloudflare's addresses.\n"
             + "[Definition]\n"
-            + "actionban = %(known/actionban)s && { " + script + " '<ip>' '<closeports>' '<protocol>' || true; }\n"
+            + "actionstart = " + BannedVisitors.script + " flush '<name>'\n"
+            + "              %(known/actionstart)s\n"
+            + "actionban = " + BannedVisitors.script + " ban '<name>' '<ip>'\n"
+            + "            %(known/actionban)s && { " + script + " '<ip>' '<closeports>' '<protocol>' || true; }\n"
+            + "actionunban = " + BannedVisitors.script + " unban '<name>' '<ip>'\n"
+            + "              %(known/actionunban)s\n"
+            + "actionflush = " + BannedVisitors.script + " flush '<name>'\n"
+            + "              %(known/actionflush)s\n"
             + "\n"
             + "[Init]\n"
             + "# The jail's ports and protocol, as its pf action has them (pf[port=..., protocol=...])\n"

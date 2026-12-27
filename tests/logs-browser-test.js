@@ -4,11 +4,13 @@
 // test's own probes would create if a field were shell (they must not exist), in a folder of its own it removes.
 //
 //   1. The page loads with no script error; its list has the logs the machine has, Fail2ban's among them.
-//   2. Each ready filter: the log it reads (Fail2ban's for two, the mail log for the others but "errors", which stays on
-//      the log chosen), the lines it shows, as many as grep -iE finds in that log's last lines. Until 14/12/2026 the
+//   2. Each ready filter: the log it reads (Fail2ban's for two, Rspamd's for spam, the mail log for the others but
+//      "errors", which stays on the log chosen), the lines it shows, as many as grep -iE finds in that log's last lines. Until 14/12/2026 the
 //      filter was read as a basic expression, where the | and the parentheses of twelve of the thirteen are plain
 //      characters: they found nothing. "Panel brute force" looked for a word the panel never writes, and it and
-//      "Fail2ban events" read a log that has no Fail2ban line.
+//      "Fail2ban events" read a log that has no Fail2ban line. Then what each finds, on lines as the programs write them:
+//      until 27/12/2026 "Mail delivered" took the bounced and the deferred too (relay=), "Bounced and rejected" left out
+//      what Rspamd refuses (milter-reject), and "Spam and viruses" read the mail log, where neither of the two writes.
 //   3. The search: the results of an extended expression, as many as grep -E finds.
 //   4. The page's two fields never run anything: a quote, $( ) and backticks written in the filter and in the search
 //      leave no file behind (until 14/12 the filter's quote ran its command in the root part), and a search for -v
@@ -100,12 +102,38 @@ function near(a, b) { return Math.abs(a - b) <= 3; }
             return logs.every(l => l === 'fail2ban');
         })());
         check('the mail log\'s filters read it, also after Fail2ban\'s (scanners: ' + read['scanners'] + ', tls: ' + read['tls'] + ')',
-            presets.filter(p => !['brute-panel', 'banned', 'errors'].includes(p.id)).every(p => read[p.id] === 'maillog'));
+            presets.filter(p => !['brute-panel', 'banned', 'errors', 'spam'].includes(p.id)).every(p => read[p.id] === 'maillog'));
+        check('"Spam and viruses" reads Rspamd\'s log (' + read['spam'] + ')', read['spam'] === 'rspamd');
+        // Lines as the programs write them, taken from a real server with other names: which filters find each
+        const LINES = [
+            [['mail-sent'], 'postfix/smtp[1]: A1: to=<a@example.net>, relay=mx.example.net[192.0.2.1]:25, delay=1, delays=0/0/0/1, dsn=2.0.0, status=sent (250 2.0.0 Ok)'],
+            [['mail-sent'], 'postfix/lmtp[1]: A1: to=<a@example.com>, relay=mail.example.com[private/dovecot-lmtp], delay=1, dsn=2.0.0, status=sent (250 2.0.0 <a@example.com> x Saved)'],
+            [['mail-bounce'], 'postfix/smtp[1]: A2: to=<b@example.net>, relay=mx.example.net[192.0.2.1]:25, delay=1, dsn=5.1.1, status=bounced (host said: 550 5.1.1 no such user (in reply to RCPT TO command))'],
+            [['mail-bounce'], 'postfix/smtp[1]: A3: to=<b@example.net>, relay=none, delay=30, dsn=4.4.1, status=deferred (connect to mx.example.net[192.0.2.1]:25: Operation timed out)'],
+            [['mail-bounce'], 'postfix/qmgr[1]: A3: from=<a@example.com>, status=expired, returned to sender'],
+            [['mail-bounce'], 'postfix/smtpd[1]: NOQUEUE: reject: RCPT from unknown[192.0.2.9]: 454 4.7.1 <x@example.org>: Relay access denied; proto=ESMTP helo=<x>'],
+            [['mail-bounce'], 'postfix/cleanup[1]: A4: milter-reject: END-OF-MESSAGE from unknown[192.0.2.9]: 5.7.1 Gtube pattern; proto=ESMTP helo=<x>'],
+            [['scanners'], 'postfix/smtpd[1]: lost connection after CONNECT from unknown[192.0.2.9]'],
+            [['scanners'], 'postfix/smtpd[1]: improper command pipelining after CONNECT from unknown[192.0.2.9]: x'],
+            [['brute-smtp'], 'postfix/smtpd[1]: warning: unknown[192.0.2.9]: SASL LOGIN authentication failed: (reason unavailable), sasl_username=x'],
+            [['connections'], 'postfix/smtpd[1]: disconnect from unknown[192.0.2.9] ehlo=1 quit=1 commands=2'],
+            [['anvil'], 'postfix/anvil[1]: statistics: max cache size 1 at Dec 27 10:00:00'],
+            [['spam'], '2026-12-27 13:12:01 #1(rspamd_proxy) <a>; proxy; rspamd_task_write_log: id: <x>, qid: <A4>, ip: 192.0.2.9, from: <x@example.org>, (default: T (reject): [18.20/15.00] [X(1.00){}]), len: 9'],
+            [['spam'], '2026-12-27 13:12:01 #1(rspamd_proxy) <a>; proxy; rspamd_task_write_log: id: <x>, qid: <A5>, ip: 192.0.2.9, from: <x@example.org>, (default: F (no action): [4.00/15.00] [CLAM_VIRUS(4.00){Eicar-Test-Signature;}]), len: 9'],
+            [[], '2026-12-27 13:12:01 #1(rspamd_proxy) <a>; proxy; rspamd_task_write_log: id: <x>, qid: <A6>, ip: 192.0.2.9, from: <x@example.org>, (default: F (no action): [-0.10/15.00] [CLAM_VIRUS_FAIL(0.00){timeout;}]), len: 9'],
+            [['banned'], '2026-12-27 13:12:01,000 fail2ban.actions [1]: NOTICE  [dovecot] Unban 192.0.2.9'],
+            [['banned', 'brute-panel'], '2026-12-27 13:12:01,000 fail2ban.filter [1]: INFO    [daemoxcp-mail-auth] Found 192.0.2.9 - 2026-12-27 13:12:01'],
+        ];
+        const about = presets.filter(p => !['errors', 'tls', 'known-scanners'].includes(p.id));
+        for (const [ids, line] of LINES) {
+            const found = about.filter(p => new RegExp(p.regex, 'i').test(line)).map(p => p.id).sort();
+            check('found by ' + (ids.join(' and ') || 'none') + ': ' + line.replace(/^[-0-9]+ [0-9:,]+ /, '').slice(0, 90) + (found.join() === ids.slice().sort().join() ? '' : ' -> ' + found.join(' and ')), found.join() === ids.slice().sort().join());
+        }
         check('at least three filters with | or parentheses have lines to find on this machine (' + telling + ')', telling >= 3);
 
         console.log('\n== 3. The search ==');
         await page.selectOption('#logSelect', 'maillog');
-        const pattern = 'status=sent|relay=';
+        const pattern = 'status=sent|connect from';
         await page.fill('#searchPattern', pattern);
         let answer = page.waitForResponse(r => r.url().endsWith('/api/logs') && r.request().method() === 'POST');
         await page.press('#searchPattern', 'Enter');

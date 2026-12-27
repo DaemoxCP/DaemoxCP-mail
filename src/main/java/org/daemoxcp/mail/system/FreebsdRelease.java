@@ -187,8 +187,7 @@ public final class FreebsdRelease {
             // exists is the same gap between "installed" and "works" that I keep getting wrong.
             boolean rc = UpdateManager.ok("test -f \"$1\" -o -f /etc/rc.d/\"$2\"", 10, PanelRcScript.PATH, UpdateManager.RC_NAME);
             String enabledBy = UpdateManager.sh("sysrc -n \"$1\"_enable 2>/dev/null", 20, UpdateManager.RC_NAME).trim();
-            boolean enabled = "YES".equalsIgnoreCase(enabledBy) || "yes".equalsIgnoreCase(enabledBy)
-                    || "true".equalsIgnoreCase(enabledBy) || "1".equals(enabledBy);
+            boolean enabled = org.daemoxcp.mail.util.RcValue.on(enabledBy);
             boolean tested = UpdateManager.ok("test -f \"$1\"", 10, PanelRcScript.PIDFILE);
             r.put("rcPanel", rc).put("rcEnabled", enabled).put("rcTested", tested);
             UpdateManager.addCheck(checks, "panel", I18n.tr("server.um.systemUpgradePreflight.19"),
@@ -301,8 +300,9 @@ public final class FreebsdRelease {
             job.advance(3, TOT);
             job.write("");
             job.write(I18n.tr("server.um.runSystemPreparation.4", java.util.Map.of("total", String.valueOf(TOT))));
+            boolean wayBack = pf.optBoolean("bootEnvironment", false);
             String beName = BootEnvironments.BE_PREFIX + target.replace(".", "") + "-" + ts;
-            if (!pf.optBoolean("bootEnvironment", false)) {
+            if (!wayBack) {
                 job.write(I18n.tr("server.um.runSystemPreparation.5"));
                 job.write(I18n.tr("server.um.runSystemPreparation.6"));
             } else if (UpdateManager.ok("bectl create \"$1\"", 300, beName)) {
@@ -352,11 +352,12 @@ public final class FreebsdRelease {
             // it is reopened tomorrow, and a jump prepared but not started can be canceled (cancelVersionJump).
             VersionJump.writeJumpState(new JSONObject().put("phase", "prepared").put("target", target)
                     .put("preparedUtc", java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString())
-                    .put("bootEnvironment", beName).put("steps", new JSONArray()));
+                    .put("bootEnvironment", wayBack ? beName : "").put("steps", new JSONArray()));
             job.status = "completed";
             job.write("");
             job.write("=== " + I18n.tr("server.um.x.prepDone") + " ===");
-            job.write(I18n.tr("server.um.runSystemPreparation.18", java.util.Map.of("backup", String.valueOf(bk), "beName", String.valueOf(beName))));
+            job.write(wayBack ? I18n.tr("server.um.runSystemPreparation.18", java.util.Map.of("backup", String.valueOf(bk), "beName", String.valueOf(beName)))
+                    : I18n.tr("server.um.runSystemPreparation.18NoBe", java.util.Map.of("backup", String.valueOf(bk))));
             job.write(I18n.tr("server.um.runSystemPreparation.19"));
             job.write(I18n.tr("server.um.runSystemPreparation.20"));
         } catch (Exception e) {

@@ -21,7 +21,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 [English](README.md) · **Italiano**
 
-Scritta: 17 novembre 2026 · Ultima modifica: 26 dicembre 2026
+Scritta: 17 novembre 2026 · Ultima modifica: 27 dicembre 2026
 
 <img src="docs/screenshots/it/home.png" alt="La pagina Home di DaemoxCP Mail: i record DNS che servono al server di posta, col valore attuale e quello atteso" width="900">
 
@@ -121,8 +121,9 @@ servizio è il pacchetto di FreeBSD, gira sotto `rc.d`, con la configurazione do
   con i limiti globali (50 all'ora, 500 al giorno). Ogni casella ha il limite globale, un limite suo, oppure nessun
   limite, che il pannello salva solo dopo averne detto il rischio; puoi ricevere un avviso per email quando una casella
   così manda più di un numero che scegli tu. Prima di ogni messaggio che una casella manda dopo essersi autenticata,
-  Postfix chiede al pannello. Ogni destinatario conta come un messaggio. Oltre un limite chi manda riceve un rifiuto
-  temporaneo (`450 4.7.1`) che dice il perché. La posta in arrivo non si conta, e col pannello fermo la posta passa.
+  Postfix chiede al pannello. Ogni destinatario conta come un messaggio. Oltre il limite dell'ora o del giorno chi manda
+  riceve un rifiuto temporaneo (`450 4.7.1`), con troppi destinatari in un messaggio uno definitivo (`550 5.5.3`);
+  tutti e due dicono il perché. La posta in arrivo non si conta, e col pannello fermo la posta passa.
 - Statistiche: posta mandata e ricevuta per giorno e per dominio, spam e virus rifiutati da Rspamd, rimbalzi. Il
   pannello le conta dal registro di Postfix ogni minuto (giorni in UTC, solo le sue caselle, tenute 400 giorni); anche
   l'addestramento antispam e i numeri di Rspamd.
@@ -155,7 +156,8 @@ servizio è il pacchetto di FreeBSD, gira sotto `rc.d`, con la configurazione do
   passkey su un server che non riesce ancora a spedire posta non resta mai bloccato.
 - Amministratori con ruoli, e un registro delle azioni.
 - Jail di **fail2ban** per Postfix, Dovecot, Roundcube, Rspamd e il pannello stesso, con ban permanenti e la jail
-  recidive.
+  recidive. Un indirizzo bannato lo rifiutano anche il pannello e la webmail, da soli: così un ban vale anche dietro il
+  proxy di Cloudflare, dove pf vede solo gli indirizzi di Cloudflare.
 - Firewall **pf**:
   - tutto chiuso tranne quello che serve;
   - blocco per paese, in IPv4 e in IPv6;
@@ -289,14 +291,14 @@ Misurati su un server in uso (`ps -ax -o user,command`):
 
 | Servizio | Processo | Utente | Perché |
 |---|---|---|---|
-| **DaemoxCP Mail** | parte root (`--web`) e il `daemon(8)` dello script rc, che la avvia e ne scrive il registro | `root` | Gestisce la macchina: pacchetti, servizi, firewall, configurazioni, boot environment. **Non apre nessuna porta**: risponde solo alla parte web, su un socket locale. |
+| **DaemoxCP Mail** | parte root (`--web`) e il `daemon(8)` dello script rc, che la avvia e ne scrive il registro | `root` | Gestisce la macchina: pacchetti, servizi, firewall, configurazioni, boot environment. **Non apre nessuna porta**, tranne la 80 mentre chiede un certificato a Let's Encrypt senza Cloudflare: risponde alla parte web, e a Postfix per i limiti d'invio, su socket locali. |
 | | parte web (`--web-part`) e il suo supervisore `daemon(8)` | `daemoxcp_mail` | Tutto ciò che risponde in rete (porta 2096). Quello che chiede root lo passa alla parte root su `/var/run/daemoxcp-mail/root.sock`. |
 | **Postfix** | `master` | `root` | Apre le porte della posta e consegna la posta di sistema. |
 | | `smtpd`, `qmgr`, `pickup`, … | `postfix` | Tutto ciò che parla con Internet. |
-| **Dovecot** | processo principale, `config`, `log`, `anvil` | `root` | Apre le porte IMAP/POP3, avvia ogni accesso e ogni casella con l'utente giusto; con Dovecot 2.4 `anvil` deve raggiungere il processo di ogni sessione per contare e chiudere le connessioni. |
+| **Dovecot** | processo principale, `config`, `log`, `anvil`, `lmtp` | `root` | Apre le porte IMAP/POP3, avvia ogni accesso e ogni casella con l'utente giusto; con Dovecot 2.4 `anvil` deve raggiungere il processo di ogni sessione per contare e chiudere le connessioni; `lmtp` parte da root e passa all'utente della casella prima di consegnare. |
 | | `auth` | `dovecot` | Cerca le password. |
 | | accessi | `dovenull` | Il lato di rete prima dell'autenticazione. |
-| | IMAP, LMTP, caselle | `vmail` | La posta. |
+| | IMAP, POP3, caselle | `vmail` | La posta. |
 | **nginx** | master | `root` | Apre le porte web e legge le chiavi TLS. |
 | | worker | `www` | Servono le richieste. |
 | **PHP-FPM** | master | `roundcube` | Non esegue pagine: legge la configurazione e avvia il pool. Root serve solo per avviare pool con utenti diversi, e l'unico pool è quello di Roundcube. Un pool tuo con un altro utente vuole di nuovo il master da root: `sysrc -x php_fpm_user`, poi `service php_fpm restart`. |
@@ -324,6 +326,7 @@ Misurati su un server in uso (`ps -ax -o user,command`):
 | `/var/run/daemoxcp-mail/root.sock` | `0660` | `root:daemoxcp_mail` | il canale fra le due parti |
 | `/var/run/daemoxcp-mail/web/` | `0750` | `daemoxcp_mail:daemoxcp_mail` | i file pid della parte web, scritti dal suo supervisore |
 | `/var/db/daemoxcp-mail/` | `0755` | `root:wheel` | lo stato del pannello, i registri, i file pubblici di MTA-STS |
+| `/var/db/daemoxcp-mail/banned/` | `0711` | `root:wheel` | un file per ogni indirizzo bannato: la parte web e nginx guardano se c'è, l'elenco lo legge solo root |
 | `/var/log/daemoxcp-mail-auth.log` | `0640` | `daemoxcp_mail:wheel` | gli accessi, letti da fail2ban |
 | `/var/vmail/` | `0770` | `vmail:vmail` | le caselle (Maildir) |
 | `/usr/local/etc/postfix/mysql-*.cf` | `0640` | `root:postfix` | le ricerche di Postfix in MySQL |
@@ -393,12 +396,12 @@ Ognuno può fare esattamente il suo lavoro, e niente di più.
   aggiunge gli intervalli nuovi e toglie quelli spariti. *Diagnostica* › *Chi il pannello riconosce come Cloudflare*
   mostra l'elenco, l'ultimo controllo e cosa ha cambiato, e *Controlla ora* lo fa subito. Un elenco di chi merita
   fiducia non deve cambiare per una risposta qualunque, quindi un elenco nuovo si prende solo se tutti e due gli
-  scaricamenti hanno risposto bene, ogni riga è un intervallo valido non più largo di quelli di Cloudflare, e nessuna
-  famiglia perde più di metà dei suoi intervalli in una volta. Altrimenti l'elenco resta com'è, e la pagina e il
-  rapporto periodico dicono perché. Quando l'unico motivo è che sparirebbe più di metà di una famiglia (un giorno
-  Cloudflare potrebbe farlo davvero), la scheda mostra cosa aggiungono e tolgono gli elenchi nuovi, e *Prendi gli
-  elenchi nuovi* li prende dopo che hai confermato chi sei. La regola nel firewall del fornitore è tua e resta a mano
-  (passo 1 dell'installazione).
+  scaricamenti hanno risposto bene, ogni riga è un intervallo valido non più largo di un `/10` (IPv4) o di un `/16`
+  (IPv6), e nessuna famiglia perde più di metà dei suoi intervalli in una volta. Altrimenti l'elenco resta com'è, e la
+  pagina e il rapporto periodico dicono perché. Quando l'unico motivo è che sparirebbe più di metà di una famiglia (un
+  giorno Cloudflare potrebbe farlo davvero), la scheda mostra cosa aggiungono e tolgono gli elenchi nuovi, e *Prendi
+  gli elenchi nuovi* li prende dopo che hai confermato chi sei. La regola nel firewall del fornitore è tua e resta a
+  mano (passo 1 dell'installazione).
 - **La porta del pannello solo da Cloudflare.** Quando il nome del pannello passa dal proxy di Cloudflare (si risolve
   solo in indirizzi di Cloudflare), il pf fa entrare la 2096 solo dagli indirizzi di Cloudflare, una tabella che
   l'aggiornamento qui sopra rinfresca subito senza ricaricare il resto del pf. Così chi conosce l'indirizzo del
@@ -418,8 +421,13 @@ Ognuno può fare esattamente il suo lavoro, e niente di più.
   ```bash
   cd /home/panel && java -jar daemoxcp-mail.jar --panel-port cloudflare
   ```
-- **fail2ban** legge, insieme ai registri della posta, il registro degli accessi del pannello,
+- **fail2ban** legge, insieme ai registri della posta e a quello della webmail, il registro degli accessi del pannello,
   `/var/log/daemoxcp-mail-auth.log`.
+- **Dietro il proxy di Cloudflare** pf vede solo gli indirizzi di Cloudflare, quindi non può fermare un visitatore
+  bannato. Lo fanno il pannello e la webmail: prendono l'indirizzo vero del visitatore dall'intestazione
+  `CF-Connecting-IP`, creduta solo quando la connessione arriva dagli intervalli pubblicati da Cloudflare, e a uno bannato
+  rispondono 403. Per la webmail gli intervalli sono in `/usr/local/etc/nginx/daemoxcp-mail-realip.conf`, che scrive il
+  pannello.
 
 ### Segnalare una vulnerabilità
 
@@ -440,7 +448,7 @@ server tutto suo: su uno che fa già qualcos'altro, leggi qui prima di installar
 | **Parte il pannello**, la prima volta | due utenti senza password e senza shell, `daemoxcp_mail` per le pagine e `sievec` per i filtri della posta; il programma degli aggiornamenti `/usr/local/sbin/daemoxcp-mail-update` |
 | **Menu, 1)** | il fuso orario, la sincronizzazione dell'orologio, i server DNS (`/etc/resolv.conf`, `/etc/dhclient.conf`) |
 | **Menu, 2) e 3)** | solo le impostazioni del pannello: il suo nome e il suo certificato, e quelli della webmail |
-| **Menu, 4)** | il server di posta. **Quello che c'era viene cancellato**: la configurazione di Postfix, Dovecot e Rspamd, le caselle in `/var/vmail/`; prima, su ZFS, viene fatta una copia di tutto il sistema, e l'opzione 6 torna a quella. I pacchetti postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban e bind-tools, con la loro configurazione e i loro utenti; `vmail`, il proprietario della posta, e `roundcube`, per la webmail, anche loro senza password e senza shell. Il sendmail di FreeBSD viene spento, e i messaggi del sistema passano da Postfix. Il server ha un suo risolutore DNS, `local_unbound`. Il firewall `pf`, solo se sul server non c'è un `/etc/pf.conf`: SSH resta aperto com'era, poi la posta, la 80, la 443, la webmail e il pannello; un `pf.conf` tuo non viene mai toccato |
+| **Menu, 4)** | il server di posta. **Quello che c'era viene cancellato**: la configurazione di Postfix, Dovecot e Rspamd, il certificato del server di posta, la posta in `/var/vmail/`, e le tabelle del pannello in MySQL (domini, caselle, alias, filtri, amministratori, impostazioni, registro delle azioni); prima, su ZFS, viene fatta una copia di tutto il sistema, e l'opzione 6 torna a quella. I pacchetti postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban e bind-tools, con la loro configurazione e i loro utenti; `vmail`, il proprietario della posta, e `roundcube`, per la webmail, anche loro senza password e senza shell. Il sendmail di FreeBSD viene spento, e i messaggi del sistema passano da Postfix. Il server ha un suo risolutore DNS, `local_unbound`. Il firewall `pf`, solo se sul server non c'è un `/etc/pf.conf`: SSH resta aperto com'era, poi la posta, la 80, la 443, la webmail e il pannello; in un `pf.conf` tuo il pannello aggiunge solo le sue righe, per i ban e gli indirizzi bloccati, dopo averne fatto una copia e solo se `pfctl` le accetta, e non accende `pf` |
 | ***Certificati SSL***, la prima richiesta a Let's Encrypt | il pacchetto acme.sh, con il suo utente `acme` |
 | ***Diagnostica***, «Avvio automatico» | il servizio `/usr/local/etc/rc.d/daemoxcp_mail` |
 | **Ogni casella** | la sua cartella in `/var/vmail/`; nessun utente del sistema |
@@ -449,8 +457,9 @@ In `/etc/rc.conf` aggiunge le righe che fanno partire questi servizi con il serv
 gli utenti di Rspamd e di PHP, e `syslogd_flags="-ss"`, così il registro di sistema non prende niente dalla rete. In
 `/etc/periodic.conf` spegne i controlli giornalieri che riguardano sendmail.
 
-**Non cambia mai** la configurazione di SSH (la porta, le chiavi, chi entra), gli altri utenti e le loro cartelle, un
-`pf.conf` che non è il suo, e i pacchetti e i servizi che non sono in questa tabella.
+**Non cambia mai** la configurazione di SSH (la porta, il modo di entrare), gli altri utenti e le loro cartelle, le regole
+già scritte in un `pf.conf` che non è il suo, e i pacchetti e i servizi che non sono in questa tabella. Le chiavi SSH di
+root cambiano solo quando ne aggiungi o ne togli una tu, in *Impostazioni*, *Chiavi SSH di root*.
 
 ### Togliere il pannello e tenere la posta
 
@@ -545,8 +554,8 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
    nome della posta (`mail.example.com`). Su Hetzner Cloud: il server, *Networking*, il pulsante di modifica
    accanto all'indirizzo. I grandi fornitori di posta rifiutano, o mettono nello spam, la posta da un indirizzo
    il cui DNS inverso non corrisponde.
-2. **Porte 25 e 465 in uscita.** Molti fornitori le chiudono sugli account nuovi. Hetzner Cloud le chiude tutte e
-   due e le apre su richiesta dopo il pagamento della prima fattura: apri una richiesta al supporto dicendo che il
+2. **Porte 25 e 465 in uscita.** Molti fornitori le tengono chiuse. Hetzner Cloud le chiude tutte e
+   due e le apre su richiesta dopo un mese da cliente, con la prima fattura pagata: nella richiesta scrivi che il
    server è un server di posta. La posta in arrivo funziona anche senza; quella in uscita resta in coda. Il
    pannello lo controlla per te: *Diagnostica*, *Controlla tutto*, «Posta in uscita (porta 25)».
 3. **Il firewall del fornitore**, se ne ha uno. Hetzner Cloud ce l'ha (*Firewalls*), altri fornitori no. Ferma le
@@ -603,9 +612,9 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
    e i record SRV li scrive dopo il pannello stesso (passo 7): non li scrivi tu.
 2. **Modalità di cifratura SSL/TLS: Full (strict)**, in tutti e due i domini. Cloudflare parla al server in HTTPS e ne
    controlla il certificato.
-3. **Due certificati d'origine**, uno in ogni dominio, perché un certificato d'origine copre i nomi di un dominio solo.
+3. **Due certificati d'origine**, uno per ciascuno dei due nomi, ognuno fatto nel suo dominio.
    *SSL/TLS*, *Origin Server*, *Create Certificate*: tipo di chiave RSA (2048), validità fino a 15 anni. Cloudflare
-   mostra certificato e chiave privata una volta sola: salvali subito, ognuno in due file.
+   mostra la chiave privata solo qui, mai più: salva subito certificato e chiave, ognuno nel suo file.
 
    | Nel dominio | Nome | Salvalo come |
    |---|---|---|
@@ -627,21 +636,21 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
    stesso riquadro, dice che cosa trovano tutti gli altri. A mano, o prima di installare il pannello:
 
    1. **L'elenco dei tuoi indirizzi.** Nell'account, *Configurations* › *Lists* › *Create new list* (ci porta anche
-      il link *Gestisci elenchi* accanto al valore di una regola; i nomi cambiano con la lingua della dashboard):
+      il link *Manage lists* accanto al valore di una regola; i nomi cambiano con la lingua della dashboard):
       tipo di contenuto **IP**, un nome come `panel_admins` (solo lettere minuscole, cifre e `_`), e i tuoi
       indirizzi: il tuo IPv4 e, se ce l'hai, la tua rete IPv6 come `/64`, perché l'indirizzo IPv6 di casa di solito
       cambia dentro il suo `/64`.
 
       Il piano Free dà un elenco solo per tutto l'account. Se Cloudflare dice che hai raggiunto il limite dei tuoi
       elenchi e quello che hai non è un elenco di indirizzi tuoi, l'elenco non serve: scrivi gli indirizzi dentro la
-      regola, separati da uno spazio (la regola del punto 2, con *Modifica espressione*):
+      regola, separati da uno spazio (la regola del punto 2, con *Edit expression*):
 
       ```
       (not ip.src in {198.51.100.7 2001:db8:1:2::/64})
       ```
 
-   2. **La regola.** Nella zona del pannello, *Regole di sicurezza* › *Crea regola* › *Regole personalizzate*:
-      campo **Indirizzo IP di origine**, operatore **non è nell'elenco**, valore `panel_admins`, azione **Blocca**.
+   2. **La regola.** Nella zona del pannello, *Security rules* › *Create rule* › *Custom rules*:
+      campo **IP Source Address**, operatore **is not in list**, valore `panel_admins`, azione **Block**.
       L'espressione che ne viene fuori:
 
       ```
@@ -649,7 +658,7 @@ che usa solo il pannello, per esempio `panel.example.com`: il passo 2 dice come 
       ```
 
       Questa blocca tutta la zona, ed è giusto per un dominio tenuto per i pannelli. In un dominio che serve anche
-      la webmail, i nomi della posta o dei siti, limitala al nome del pannello (*Modifica espressione*):
+      la webmail, i nomi della posta o dei siti, limitala al nome del pannello (*Edit expression*):
 
       ```
       (http.host in {"panel.example.com" "panel.example.com:2096"} and not ip.src in $panel_admins)
@@ -796,13 +805,14 @@ Apri il menu dalla cartella del pannello (dal tuo computer: `ssh -t root@203.0.1
 cd /home/panel && java -jar daemoxcp-mail.jar --lang it
 ```
 
-**Segui la riga in alto**: dice sempre il prossimo passo ancora da fare, nell'ordine qui sotto. E prima che
-l'installazione parta, il menu guarda che cosa la fermerebbe a metà (niente rete, disco pieno, un FreeBSD sbagliato, una
+**Segui la riga in alto**: dice sempre il prossimo passo ancora da fare, nell'ordine qui sotto, dal secondo in poi (il
+fuso orario lo guardi tu). E prima che l'installazione parta, il menu guarda che cosa la fermerebbe a metà (niente rete, disco pieno, un FreeBSD sbagliato, una
 cartella che l'utente del pannello non può aprire): in quel caso lo dice, con che cosa fare, e non tocca niente.
 
 Come ci si muove: frecce per muoverti, Invio per scegliere, Tab per passare al campo o al pulsante successivo, Esc per
-uscire senza cambiare niente. In una finestra con un campo solo, Invio conferma ciò che hai scritto. Quando qualcosa
-sta per cambiare è selezionato *Annulla*: Tab fino a *OK*, poi Invio.
+uscire senza cambiare niente. In una finestra con un campo solo, Invio conferma ciò che hai scritto, oppure ti porta
+su *Avanti*: allora premilo di nuovo. Quando qualcosa sta per cambiare è selezionato *Annulla*: Tab fino a *OK*, poi
+Invio.
 
 Segui le opzioni in quest'ordine:
 
@@ -850,8 +860,10 @@ cd /home/panel && java -jar daemoxcp-mail.jar --check --lang it
  [GUARDA  ] Il certificato del pannello: È quello che il pannello si è fatto
             da solo: il browser avvisa, e Cloudflare in modalità Full (strict)
             lo rifiuta (errore 526).
-            -> Su Cloudflare, SSL/TLS, Origin Server, Create Certificate
-               per mail1.example.net; poi menu del terminale, opzione 2.
+            -> Col proxy di Cloudflare: su Cloudflare, SSL/TLS, Origin Server,
+               Create Certificate per mail1.example.net. Senza: un certificato
+               per mail1.example.net di un'autorità che i browser conoscono.
+               Poi menu del terminale, opzione 2.
  [OK      ] Il nome del server di posta: mail.example.com porta a questo
             server.
  [SISTEMA ] DNS inverso: 203.0.113.10: L'indirizzo non ha un DNS inverso.
@@ -901,7 +913,9 @@ ferma.
    - un certificato Let's Encrypt per il nome della posta e i nomi di MTA-STS.
 
    Un record SPF, DKIM o DMARC che c'è già non viene mai sovrascritto. Sotto la scheda ogni passo ha una riga col suo
-   esito, e una riga FALLITO dice cosa le serve. Senza Cloudflare copia i record che mostra la stessa pagina, poi
+   esito, e una riga FALLITA dice cosa le serve. La prima volta DMARC è FALLITA, perché i suoi rapporti vogliono
+   l'indirizzo `dmarc@` del dominio: crealo nella stessa pagina con *Crea la casella* o *Crea l'inoltro*, poi premi di
+   nuovo **Configura tutto**. Senza Cloudflare copia i record che mostra la stessa pagina, poi
    *Certificati SSL* per il certificato del nome della posta.
 8. **Il firewall del fornitore.** *Firewall*, scheda **Il firewall del tuo provider**:
    - confronta le sue regole con quelle del passo 1;
@@ -991,10 +1005,10 @@ telefono) con queste impostazioni:
   - nella pagina *Aggiornamenti*, che ha anche *Controlla adesso*;
   - nel rapporto periodico.
 
-  Nella pagina *Aggiornamenti*, *Installa la versione X* (dopo la conferma con la tua passkey) avvia il programma di
-  aggiornamento, `daemoxcp-mail-update`, in background, staccato dal pannello. La pagina mostra ogni passo, aspetta
-  mentre il pannello si riavvia, poi ti chiede di rientrare e dice com'è finita. Prima di toccare qualsiasi cosa il
-  programma:
+  Nella pagina *Aggiornamenti*, *Installa la versione X* (dopo una nuova conferma: la tua passkey, o un codice) avvia
+  il programma di aggiornamento, `daemoxcp-mail-update`, in background, staccato dal pannello. La pagina mostra ogni
+  passo, aspetta mentre il pannello si riavvia, poi ti chiede di rientrare e dice com'è finita. Prima di toccare
+  qualsiasi cosa il programma:
   - scarica la release e controlla la sua firma Ed25519 con la chiave pubblica del progetto, scritta dentro di lui,
     e lo SHA-256 del jar con quello firmato;
   - rifiuta una versione che non sia più nuova di quella in uso;
@@ -1051,7 +1065,7 @@ README: come, in [`tests/README.md`](tests/README.md).
 | `java -jar daemoxcp-mail.jar --create-admin <nome> <email>` | il primo amministratore, quando non ce n'è nessuno |
 | `java -jar daemoxcp-mail.jar --ip-family both\|ipv4\|ipv6\|ipv6out` | IPv4, IPv6, tutte e due, o tutte e due con la posta in IPv6 solo in uscita, come in *Impostazioni*, da root: la strada per tornare indietro quando una scelta ti ha chiuso fuori dal pannello |
 | `java -jar daemoxcp-mail.jar --addresses show\|ipv6-off\|ipv4-dhcp` | gli indirizzi del server, da root: vederli, togliere l'IPv6 aggiunto dal pannello (tornano le righe di `rc.conf` di prima), o riprendere l'IPv4 col DHCP |
-| `java -jar daemoxcp-mail.jar --empty-folders junk\|trash\|both all\|<casella>...` | svuota *Junk*, *Trash* o tutte e due, in ogni casella o in quelle indicate, da root: mostra quanti messaggi cancella e chiede di scrivere quel numero |
+| `java -jar daemoxcp-mail.jar --empty-folders junk\|trash\|both all\|<casella>...` | svuota *Junk*, *Trash* o tutte e due, in ogni casella attiva o in quelle attive indicate, da root: mostra quanti messaggi cancella e chiede di scrivere quel numero |
 | `java -jar daemoxcp-mail.jar --panel-port everyone\|cloudflare` | la porta del pannello aperta a ogni indirizzo, o solo a quelli di Cloudflare quando il nome del pannello passa dal proxy di Cloudflare, da root: il pf si riscrive subito |
 | `service daemoxcp_mail start\|stop\|restart\|status` | il pannello come servizio |
 | `daemoxcp-mail-update check\|upgrade\|rollback\|status` | l'aggiornamento del pannello, da root: l'ultima release e la sua firma, la sua installazione (il pulsante *Installa* lancia lo stesso), il ritorno indietro, com'è finito l'ultimo |
@@ -1077,12 +1091,14 @@ Prossimo passo: opzione 2, il nome del pannello e il suo certificato.
 ```
 
 La riga in alto c'è finché l'installazione non è finita. L'opzione 6 riporta il boot environment preso prima dell'ultima
-installazione, e riavvia dopo aver chiesto. La 7 legge soltanto.
+installazione, e riavvia dopo aver chiesto: la posta arrivata dopo resta, il database MySQL (domini, caselle, alias) torna
+a quel momento. La 7 legge soltanto.
 
 ### In caso di emergenza, dal terminale del server
 
 Cosa fare quando il pannello non si raggiunge o non riesci a entrare. Tutto qui si fa da root via SSH. Se non risponde
-nemmeno SSH, forse il tuo indirizzo è bloccato, e un blocco chiude ogni porta: entra da un altro indirizzo (la
+nemmeno SSH, forse il tuo indirizzo è bloccato: il blocco per gli accessi sbagliati al pannello e quello per i blocchi
+ripetuti chiudono ogni porta. Entra da un altro indirizzo (la
 connessione di un telefono) o dalla console del fornitore, e toglilo con `fail2ban-client unban <il tuo indirizzo>`. I comandi che cominciano con
 `java` si lanciano dalla cartella del pannello, `/home/panel`, col pannello acceso o spento.
 
@@ -1096,9 +1112,9 @@ connessione di un telefono) o dalla console del fornitore, e toglilo con `fail2b
 | **Il pannello non risponde più dopo un passo di *Indirizzi del server*** | `cd /home/panel && java -jar daemoxcp-mail.jar --addresses show`, poi `--addresses ipv6-off` o `--addresses ipv4-dhcp`. Senza rete, la console web del fornitore raggiunge comunque il server |
 | **Il pannello non risponde proprio** | `service daemoxcp_mail status`, poi `service daemoxcp_mail restart`. Cosa ha fatto è nel suo registro: `tail -n 50 /var/db/daemoxcp-mail/panel.log` |
 | **Un aggiornamento del pannello è andato male** | `daemoxcp-mail-update status` dice com'è finito. Il pannello di prima: `daemoxcp-mail-update rollback`. Tutto com'era, MySQL compreso: `daemoxcp-mail-update rollback --full`, poi `shutdown -r now`. Vedi [tools/upgrade/README.it.md](tools/upgrade/README.it.md) |
-| **Una reinstallazione dal menu è andata male** | il menu nel terminale, opzione 6: il boot environment preso prima, poi un riavvio dopo aver chiesto |
+| **Una reinstallazione dal menu è andata male** | il menu nel terminale, opzione 6: il boot environment preso prima, poi un riavvio dopo aver chiesto. La posta arrivata dopo resta; il database MySQL (domini, caselle, alias) torna a quel momento |
 | **Junk o Trash hanno riempito le caselle** | `cd /home/panel && java -jar daemoxcp-mail.jar --empty-folders junk all` (o `trash`, `both`, o le caselle per nome): dice quanti messaggi cancella e chiede di scrivere quel numero |
-| **Il pf sembra bloccare qualcosa che non dovrebbe** | `pfctl -sr` mostra le regole in uso; il pannello tiene una copia di ogni `/etc/pf.conf` che ha sostituito accanto a lui, come `/etc/pf.conf.bak.<momento>`. `pfctl -d` spegne il pf per il momento e `pfctl -e` lo riaccende: riaccendilo tu, perché il pannello lascia com'è un pf che qualcuno ha spento |
+| **Il pf sembra bloccare qualcosa che non dovrebbe** | `pfctl -sr` mostra le regole in uso; il pannello tiene accanto a lui le ultime dieci copie dell'`/etc/pf.conf` che ha sostituito, come `/etc/pf.conf.bak.<momento>`. `pfctl -d` spegne il pf per il momento e `pfctl -e` lo riaccende: riaccendilo tu, perché il pannello lascia com'è un pf che qualcuno ha spento |
 | **Ti serve il menu del terminale** (cambiare nome, porta o certificato del pannello) | `service daemoxcp_mail stop`, poi `cd /home/panel && java -jar daemoxcp-mail.jar`; quando hai finito, `service daemoxcp_mail start` |
 
 ### Dove stanno le cose
@@ -1194,6 +1210,7 @@ terminale, passo per passo. Poi:
 | un programma di posta non entra | il nome utente è l'indirizzo completo; *Fail2ban*: l'indirizzo può essere bannato; la casella può essere disattivata |
 | la webmail o il pannello non si aprono, con Cloudflare | il nome è in **Proxy** su Cloudflare, SSL/TLS è **Full (strict)**, e il firewall del fornitore lascia arrivare gli indirizzi di Cloudflare sulla 2096 e sulla 8443 |
 | il pannello non si apre dopo che il suo nome è cambiato, o dopo aver spento il proxy di Cloudflare | da root, da `/home/panel`: `java -jar daemoxcp-mail.jar --panel-port everyone`, poi `--panel-port cloudflare` quando è a posto ([In caso di emergenza](#in-caso-di-emergenza-dal-terminale-del-server)) |
+| la webmail o il pannello risponde «403», o dice che il tuo indirizzo è bannato | un ban tiene fuori il tuo indirizzo: [In caso di emergenza](#in-caso-di-emergenza-dal-terminale-del-server) |
 | il pannello non risponde | `service daemoxcp_mail status`, poi `/var/db/daemoxcp-mail/panel.log` |
 | «Misdirected request» (421) | il pannello è stato chiamato per IP o con un altro nome: usa il suo nome |
 | il codice di 12 cifre è scaduto, o si è perso | uno nuovo, da `/home/panel`: `java -jar daemoxcp-mail.jar --access-code [nome]` (il nome quando gli amministratori sono più d'uno) |

@@ -495,6 +495,7 @@ public final class DkimRotation {
             info.pendingSelector = d.dkimPendingSelector;
             info.pendingDnsName = d.dkimPendingSelector + "._domainkey." + d.domain;
             info.pendingDnsValue = dkim.buildDkimDnsRecord(d.dkimPendingPublicKey);
+            info.pendingPublished = d.dkimPendingDnsRecordId != null && !d.dkimPendingDnsRecordId.isBlank();
         }
         if (d.dkimPreviousSelector != null) {
             info.previousSelector = d.dkimPreviousSelector;

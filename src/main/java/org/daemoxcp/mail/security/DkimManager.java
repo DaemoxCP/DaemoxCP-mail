@@ -603,6 +603,8 @@ public class DkimManager {
         public String pendingSelector;
         public String pendingDnsName;
         public String pendingDnsValue;
+        /** The panel itself put the pending key's record on Cloudflare: false in manual mode, and when publishing failed. */
+        public boolean pendingPublished;
 
         public String previousSelector;
         public String previousDnsName;

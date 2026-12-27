@@ -129,9 +129,9 @@ public final class Fail2banJailSettings {
     }
 
     /**
-     * Applies the same maxRetry/findTime/banTime to ALL currently
-     * active jails (so the user does not have to set them one by one).
-     * Returns a per-jail report.
+     * Applies the same maxRetry/findTime/banTime to the currently active jails (so the user does not
+     * have to set them one by one), except recidive: it counts the bans of the others over a day and bans for a
+     * week, and with their values it would stop doing it. Returns a per-jail report.
      */
     public Fail2banManager.BulkJailConfigResult updateAllJailsConfig(int maxRetry, int findTime, int banTime) {
         Fail2banManager.BulkJailConfigResult res = new Fail2banManager.BulkJailConfigResult();
@@ -139,6 +139,7 @@ public final class Fail2banJailSettings {
         if (!st.installed) { res.error = I18n.tr("server.f2bm.notInstalled"); return res; }
         if (!st.running)   { res.error = I18n.tr("server.f2bm.notRunning"); return res; }
         for (String jail : st.activeJails) {
+            if (jail.equals("recidive")) continue;
             Fail2banManager.BanAction a = updateJailConfig(jail, maxRetry, findTime, banTime);
             res.results.add(new Fail2banManager.JailConfigOutcome(jail, a.success, a.message));
             if (a.success) res.successCount++; else res.failCount++;
@@ -282,6 +283,7 @@ public final class Fail2banJailSettings {
 
                 String section = content.substring(sectionStart, sectionEnd);
                 String updated = setOrAddKey(section, "filter", newFilter);
+                boolean active = answers(jailName);
 
                 // Backup before writing
                 java.nio.file.Files.copy(path,
@@ -290,7 +292,16 @@ public final class Fail2banJailSettings {
                 String newContent = content.substring(0, sectionStart) + updated + content.substring(sectionEnd);
                 WholeFile.write(path, newContent);
 
-                reloadFail2banQuiet();
+                // A filter that is not there, or that fail2ban cannot read: the reload skips the jail, and may still say it
+                // went well. A jail that answered and does not any more has refused it: the file goes back.
+                org.daemoxcp.mail.util.Shell.Result reload = Fail2banClient.run(java.time.Duration.ofSeconds(15), "reload");
+                if (!reload.success() || (active && !answers(jailName))) {
+                    WholeFile.write(path, content);
+                    reloadFail2banQuiet();
+                    r.success = false;
+                    r.message = I18n.tr("server.f2bm.filterRefused", java.util.Map.of("f", newFilter, "o", reload.outputTrim()));
+                    return r;
+                }
                 r.success = true;
                 r.message = I18n.tr("server.f2bm.filterUpdated", java.util.Map.of("f", String.valueOf(newFilter), "file", String.valueOf(path.getFileName())));
                 return r;
@@ -302,6 +313,10 @@ public final class Fail2banJailSettings {
             r.message = I18n.tr("server.f2bm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banJailSettings", e)));
         }
         return r;
+    }
+
+    private static boolean answers(String jail) {
+        return Fail2banClient.run(java.time.Duration.ofSeconds(15), "status", jail).success();
     }
 
     /**
@@ -329,8 +344,7 @@ public final class Fail2banJailSettings {
 
     /**
      * Adds an IP/CIDR to a jail's whitelist.
-     * Applied at runtime (fail2ban-client) AND persistently (jail.local DEFAULT
-     * section, so it applies to all jails at the next restart).
+     * Applied at runtime (fail2ban-client) AND persistently (the jail's own section).
      */
     public Fail2banManager.BanAction addIgnoreIp(String jailName, String ip) {
         Fail2banManager.BanAction r = new Fail2banManager.BanAction();
@@ -350,10 +364,10 @@ public final class Fail2banJailSettings {
         try {
             // 1. Runtime
             manager.client("set", jailName, "addignoreip", ip);
-            // 2. Persistence: append to ignoreip in the [jailName] section of jail.local
-            persistIgnoreIpAdd(jailName, ip);
-            r.success = true;
-            r.message = I18n.tr("server.f2bm.ignoreAdded", java.util.Map.of("ip", String.valueOf(ip), "j", String.valueOf(jailName)));
+            // 2. Persistence: in the jail's own section
+            r.success = persistIgnored(jailName, ip, true);
+            var names = java.util.Map.of("ip", String.valueOf(ip), "j", String.valueOf(jailName));
+            r.message = r.success ? I18n.tr("server.f2bm.ignoreAdded", names) : I18n.tr("server.f2bm.ignoreAddedNotSaved", names);
         } catch (Exception e) {
             r.success = false;
             r.message = I18n.tr("server.f2bm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banJailSettings", e)));
@@ -381,9 +395,9 @@ public final class Fail2banJailSettings {
         }
         try {
             manager.client("set", jailName, "delignoreip", ip);
-            persistIgnoreIpRemove(jailName, ip);
-            r.success = true;
-            r.message = I18n.tr("server.f2bm.ignoreRemoved", java.util.Map.of("ip", String.valueOf(ip), "j", String.valueOf(jailName)));
+            r.success = persistIgnored(jailName, ip, false);
+            var names = java.util.Map.of("ip", String.valueOf(ip), "j", String.valueOf(jailName));
+            r.message = r.success ? I18n.tr("server.f2bm.ignoreRemoved", names) : I18n.tr("server.f2bm.ignoreRemovedNotSaved", names);
         } catch (Exception e) {
             r.success = false;
             r.message = I18n.tr("server.f2bm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("Fail2banJailSettings", e)));
@@ -398,75 +412,67 @@ public final class Fail2banJailSettings {
         return s.matches("^[0-9a-fA-F:.]+(/[0-9]{1,3})?$");
     }
 
-    /** Adds ip to ignoreip of the [jailName] section in jail.local (idempotent). */
-    private void persistIgnoreIpAdd(String jailName, String ip) {
+    /**
+     * The always allowed addresses of a jail written in its section, so that they are still there after a reload; false
+     * when they could not be. Until 1.0.9 an address was looked for as a piece of text, so 10.0.0.1 was not saved when
+     * 10.0.0.10 was there; a jail without a section of its own was skipped in silence; and a section that got its first
+     * ignoreip line lost the addresses of [DEFAULT], this server's own among them. The message said "persistent" all the
+     * same, and the address came back to be banned at the next reload (found on 27/12/2026).
+     */
+    private boolean persistIgnored(String jailName, String ip, boolean add) {
         try {
+            java.util.List<String> inForce = getIgnoreIps(jailName);
             java.nio.file.Path path = findJailConfigFile(jailName);
-            if (path == null) return;
-            String content = java.nio.file.Files.readString(path, java.nio.charset.StandardCharsets.UTF_8);
-            String marker = "[" + jailName + "]";
-            int sectionStart = content.indexOf(marker);
-            if (sectionStart < 0) return;
-            int next = content.indexOf("\n[", sectionStart + marker.length());
-            int sectionEnd = (next < 0) ? content.length() : next + 1;
-            String section = content.substring(sectionStart, sectionEnd);
-
-            // Find the existing ignoreip line
-            java.util.regex.Pattern p = java.util.regex.Pattern.compile(
-                "(?m)^(\\s*)ignoreip\\s*=\\s*(.*)$");
-            java.util.regex.Matcher m = p.matcher(section);
-            String updated;
-            if (m.find()) {
-                String existing = m.group(2).trim();
-                if (existing.contains(ip)) return; // already present
-                String indent = m.group(1);
-                String newVal = existing.isEmpty() ? ip : existing + " " + ip;
-                updated = m.replaceFirst(java.util.regex.Matcher.quoteReplacement(
-                    indent + "ignoreip = " + newVal));
-            } else {
-                // Add the key
-                updated = setOrAddKey(section, "ignoreip", ip);
-            }
-            // Backup
-            java.nio.file.Files.copy(path,
-                manager.backupCopy(path));
-            String newContent = content.substring(0, sectionStart) + updated + content.substring(sectionEnd);
-            WholeFile.write(path, newContent);
-        } catch (Exception ignored) {}
+            if (path == null) path = java.nio.file.Paths.get(JAIL_LOCAL_PATH);
+            boolean there = java.nio.file.Files.exists(path);
+            String content = there ? java.nio.file.Files.readString(path, java.nio.charset.StandardCharsets.UTF_8) : "";
+            String next = withIgnored(content, jailName, ip, add, inForce);
+            if (next.equals(content)) return true;
+            if (there) java.nio.file.Files.copy(path, manager.backupCopy(path));
+            WholeFile.write(path, next);
+            return true;
+        } catch (Exception e) {
+            LOGGER.warning("[Fail2banManager] ignoreip of " + jailName + " not saved: " + e.getMessage());
+            return false;
+        }
     }
 
-    /** Removes ip from ignoreip of the [jailName] section in jail.local. */
-    private void persistIgnoreIpRemove(String jailName, String ip) {
-        try {
-            java.nio.file.Path path = findJailConfigFile(jailName);
-            if (path == null) return;
-            String content = java.nio.file.Files.readString(path, java.nio.charset.StandardCharsets.UTF_8);
-            String marker = "[" + jailName + "]";
-            int sectionStart = content.indexOf(marker);
-            if (sectionStart < 0) return;
-            int next = content.indexOf("\n[", sectionStart + marker.length());
-            int sectionEnd = (next < 0) ? content.length() : next + 1;
-            String section = content.substring(sectionStart, sectionEnd);
+    /**
+     * The same file with ip among the always allowed addresses of the jail, or no more among them. The list starts from the
+     * section's own line; without one, from what fail2ban has in force, which is what [DEFAULT] gives it. Pure.
+     */
+    static String withIgnored(String content, String jailName, String ip, boolean add, java.util.List<String> inForce) {
+        String marker = "[" + jailName + "]";
+        int start = content.indexOf(marker);
+        String before = start < 0 ? content + (content.isEmpty() || content.endsWith("\n") ? "" : "\n") + (content.isEmpty() ? "" : "\n") : content.substring(0, start);
+        int next = start < 0 ? -1 : content.indexOf("\n[", start + marker.length());
+        String section = start < 0 ? marker + "\n" : content.substring(start, next < 0 ? content.length() : next + 1);
+        String after = next < 0 ? "" : content.substring(next + 1);
 
-            java.util.regex.Pattern p = java.util.regex.Pattern.compile(
-                "(?m)^(\\s*)ignoreip\\s*=\\s*(.*)$");
-            java.util.regex.Matcher m = p.matcher(section);
-            if (!m.find()) return;
-            String existing = m.group(2).trim();
-            String newVal = java.util.Arrays.stream(existing.split("\\s+"))
-                .filter(s -> !s.equals(ip))
-                .collect(java.util.stream.Collectors.joining(" "));
-            String indent = m.group(1);
-            String updated = m.replaceFirst(java.util.regex.Matcher.quoteReplacement(
-                newVal.isEmpty()
-                    ? "# ignoreip removed by the panel (was: " + existing + ")"
-                    : indent + "ignoreip = " + newVal));
-            // Backup
-            java.nio.file.Files.copy(path,
-                manager.backupCopy(path));
-            String newContent = content.substring(0, sectionStart) + updated + content.substring(sectionEnd);
-            WholeFile.write(path, newContent);
-        } catch (Exception ignored) {}
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^([ \\t]*)ignoreip[ \\t]*=[ \\t]*(.*)$").matcher(section);
+        boolean line = m.find();
+        java.util.LinkedHashSet<String> list = new java.util.LinkedHashSet<>(line
+                ? java.util.Arrays.asList(m.group(2).trim().split("[\\s,]+")) : inForce);
+        list.remove("");
+        boolean had = list.stream().anyMatch(a -> sameAddress(a, ip));
+        if (!add) list.removeIf(a -> sameAddress(a, ip));
+        else if (!had) list.add(ip);
+        if (line && had == add) return content;
+        String value = "ignoreip = " + String.join(" ", list);
+        int head = section.indexOf('\n') + 1;
+        if (line) section = section.substring(0, m.start()) + m.group(1) + value + section.substring(m.end());
+        else section = head == 0 ? section + "\n" + value + "\n" : section.substring(0, head) + value + "\n" + section.substring(head);
+        return before + section + after;
+    }
+
+    /** The same address or network, however it is written: fail2ban answers 127.0.0.0/8 for a file's 127.0.0.1/8. */
+    static boolean sameAddress(String a, String b) {
+        if (a.equalsIgnoreCase(b)) return true;
+        String x = Fail2banManager.normalizeAddress(a), y = Fail2banManager.normalizeAddress(b);
+        int i = x.indexOf('/'), j = y.indexOf('/');
+        if ((i < 0) != (j < 0) || (i >= 0 && !x.substring(i).equals(y.substring(j)))) return false;
+        java.net.InetAddress network = CloudflareRanges.address(i < 0 ? x : x.substring(0, i));
+        return network != null && CloudflareRanges.inCidr(network.getAddress(), i >= 0 ? y : y + "/" + network.getAddress().length * 8);
     }
 
     /** Finds the config file that contains the [jailName] section. */

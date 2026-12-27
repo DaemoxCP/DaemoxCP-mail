@@ -300,10 +300,9 @@ public class Autoconfig {
         } catch (javax.net.ssl.SSLException e) {
             return r.put("ok", false).put("tls", true)
                     .put("error", I18n.tr("server.autoconf.certInvalid", java.util.Map.of("name", String.valueOf(name))));
-        } catch (java.net.UnknownHostException e) {
-            return r.put("ok", false)
-                    .put("error", I18n.tr("server.autoconf.noCname", java.util.Map.of("name", String.valueOf(name))));
         } catch (Exception e) {
+            if (MtaStsDns.missing(name)) return r.put("ok", false)
+                    .put("error", I18n.tr("server.autoconf.noCname", java.util.Map.of("name", String.valueOf(name))));
             return r.put("ok", false)
                     .put("error", I18n.tr("server.autoconf.unreachable", java.util.Map.of("err", org.daemoxcp.mail.util.ErrorText.detail("Autoconfig", e))));
         }

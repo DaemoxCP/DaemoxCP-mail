@@ -135,12 +135,15 @@ async function topRow(page) {
         let outcome = '';
         // Refused at once (another job, or one that had stopped and is still to be closed): its reason, not half an hour's wait
         const refused = () => page.$eval('#all-run .alert-danger', e => e.innerText).catch(() => '');
-        for (let i = 0; i < 360 && !/steps? done|Stopped at/.test(outcome); i++) {
-            await sleep(5000);
+        for (let i = 0; i < 1800 && !/steps? done|Stopped at/.test(outcome); i++) {
+            await sleep(i ? 1000 : 5000);
             outcome = await page.evaluate(() => (document.getElementById('all-run') || {}).innerText || '').catch(() => '');
             if (i === 0 && await refused()) throw new Error('refused: ' + await refused());
         }
         console.log('    after ' + Math.round((Date.now() - t0) / 1000) + ' s: ' + outcome.replace(/\s+/g, ' '));
+        // With the Java the page is reloaded at once, before anything is asked of the VM: the panel stops some seconds
+        // after its words (27/12/2026: five more seconds, and the reload met a panel already stopped).
+        if (java) await page.reload();
         const log = vm('ls -t /var/db/daemoxcp-mail/jobs | grep update_everything | head -1');
         check('a new log on disk for the job', Number(vm('ls /var/db/daemoxcp-mail/jobs | grep -c update_everything')) === Number(jobsBefore) + 1);
         const last = vm('tail -1 /var/db/daemoxcp-mail/jobs/' + log);
@@ -152,8 +155,7 @@ async function topRow(page) {
         if (java) {
             // The Java script copies the JDK, stops the panel, updates it and starts it again (two or three minutes on the
             // VM, four on the real server). The owner reloaded the page meanwhile and saw "1 step to do: the Java" and a
-            // warning about a job "that did not finish" (finding 210): reloaded, the page must say what is happening.
-            await page.reload();
+            // warning about a job "that did not finish" (finding 210): reloaded (above), the page must say what is happening.
             await page.waitForSelector('#ucRunning:not([hidden])', { timeout: 60000 }).catch(() => {});
             // For a few seconds the job that handed over still holds the turn (it puts the webmail's files in order); the
             // page asks every three.

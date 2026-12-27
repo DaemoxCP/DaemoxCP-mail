@@ -38,7 +38,8 @@ import java.util.stream.Stream;
  *    "priority" to its own value (0 if absent) and "ip_version" to the general one: if pkg -vv
  *    shows other values, the panel's file writes them again unchanged.
  *  - pkg, src/update.c: "pkg update" is strict, if a repository does not update it exits with an
- *    error; libpkg/repo/binary/update.c puts the previous catalog back.
+ *    error; libpkg/repo/binary/update.c puts the previous catalog back, but only while the address stays the same:
+ *    with another one it has already thrown it away (CatalogAside keeps it).
  *
  * Changing branch here means: writing a panel file, the last one in the folder
  * /usr/local/etc/pkg/repos, which changes only the address of the official repositories; checking
@@ -73,6 +74,8 @@ public final class PkgBranch {
         /** "pkg version -U -vRL=": the packages that differ from the catalog, without downloading anything. */
         String pkgVersions();
         Instant now();
+        /** The catalogs of now, kept while the new ones are downloaded. */
+        CatalogAside catalogs();
     }
 
     public record Outcome(int code, String output) {}
@@ -363,12 +366,17 @@ public final class PkgBranch {
                         + I18n.tr("server.branch.restored"));
             }
             log.line("[3/3] " + I18n.tr("server.branch.downloading", java.util.Map.of("r", String.valueOf(target))));
+            CatalogAside catalogs = s.catalogs();
+            catalogs.put();
             Outcome u = s.pkgUpdate(log);
             if (u.code() != 0) {
+                boolean kept = catalogs.back();
                 restore(s, before);
                 String matches = effective(s);
-                return error(log, I18n.tr("server.branch.catalogFails", java.util.Map.of("r", String.valueOf(target), "c", String.valueOf(u.code()), "returns", String.valueOf(matches))));
+                return error(log, I18n.tr("server.branch.catalogFails", java.util.Map.of("r", String.valueOf(target), "c", String.valueOf(u.code()), "returns", String.valueOf(matches))) + " "
+                        + I18n.tr(kept ? "server.branch.catalogBack" : "server.branch.catalogGone"));
             }
+            catalogs.drop();
         } catch (IOException e) {
             try { restore(s, before); } catch (IOException ignored) { /* explained below */ }
             return error(log, I18n.tr("server.branch.cannotWrite", java.util.Map.of("dir", String.valueOf(FOLDER), "m", org.daemoxcp.mail.util.ErrorText.detail("PkgBranch", e))));
@@ -415,6 +423,11 @@ public final class PkgBranch {
         return new JSONObject().put("success", false).put("error", text);
     }
 
+    /** At the panel's start (CatalogAside is this package's). */
+    public static void dropCatalogsLeft() {
+        CatalogAside.dropLeft();
+    }
+
     // ===== The real system =====
 
     public static SystemAccess real() {
@@ -453,6 +466,7 @@ public final class PkgBranch {
                 Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             }
             public void delete(Path p) throws IOException { Files.deleteIfExists(p); }
+            public CatalogAside catalogs() { return CatalogAside.real(); }
             public Outcome pkgUpdate(LineSink log) { return run(log, CatalogRefresh.LIMIT_SECONDS, PKG, "update", "-f"); }
             public String pkgVersions() {
                 Outcome e = run(null, 120, PKG, "version", "-U", "-vRL=");

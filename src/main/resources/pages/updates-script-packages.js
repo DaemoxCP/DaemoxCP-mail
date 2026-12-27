@@ -8,7 +8,7 @@ function pkVulnBadge(v) {
     const m = { 'fixed-by-upgrade': ['bg-warning text-dark', 'pkgs.v.fixable'],
                 'upgrade-not-enough': ['bg-danger', 'pkgs.v.notEnough'],
                 'fix-outside-branch': ['bg-danger', 'pkgs.v.outOfBranch'],
-                'fix-not-stated': ['bg-danger', 'pkgs.v.noFix'],
+                'fix-not-stated': ['bg-danger', 'pkgs.v.unknown'],
                 'no-fix': ['bg-danger', 'pkgs.v.noFix'] }[v.verdict] || ['bg-secondary', 'pkgs.v.unknown'];
     return '<span class="badge ' + m[0] + '"><i class="fas fa-bug me-1" aria-hidden="true"></i>' + escHtml(t(m[1])) + '</span>';
 }

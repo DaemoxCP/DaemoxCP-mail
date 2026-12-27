@@ -21,7 +21,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 **English** · [Italiano](README.it.md)
 
-Written: 17 November 2026 · Last changed: 26 December 2026
+Written: 17 November 2026 · Last changed: 27 December 2026
 
 <img src="docs/screenshots/en/home.png" alt="The Home page of DaemoxCP Mail: the DNS records the mail server needs, with their current and expected values" width="900">
 
@@ -119,8 +119,9 @@ It is **careful**. The panel never changes anything it cannot check, and it says
   global limits (50 per hour, 500 per day). Each mailbox has the global limit, a limit of its own, or no limit at all,
   which the panel saves only after saying the risk; you can be told by email when such a mailbox sends more than a
   count you choose. Before each message a mailbox sends after signing in, Postfix asks the panel. Each recipient
-  counts as one message. Over a limit the sender gets a temporary refusal (`450 4.7.1`) that says why. Incoming mail
-  is not counted, and with the panel stopped mail passes.
+  counts as one message. Over the limit of the hour or of the day the sender gets a temporary refusal (`450 4.7.1`),
+  with too many recipients in a message a final one (`550 5.5.3`); both say why. Incoming mail is not counted, and
+  with the panel stopped mail passes.
 - Statistics: mail sent and received per day and per domain, spam and viruses Rspamd refused, bounces. The panel
   counts them from Postfix's log every minute (days in UTC, only its own mailboxes, kept 400 days); spam training
   and Rspamd's own figures too.
@@ -154,7 +155,8 @@ It is **careful**. The panel never changes anything it cannot check, and it says
   server that cannot send mail yet is never stuck.
 - Administrators with roles and an audit log of every action.
 - **fail2ban** jails for Postfix, Dovecot, Roundcube, Rspamd and the panel itself, with permanent bans and a
-  recidive jail.
+  recidive jail. A banned address is refused by the panel and the webmail themselves too, so a ban works behind
+  Cloudflare's proxy, where pf sees only Cloudflare's addresses.
 - **pf** firewall:
   - a default-deny policy;
   - blocking by country, over IPv4 and IPv6;
@@ -287,14 +289,14 @@ Measured on a running server (`ps -ax -o user,command`):
 
 | Service | Process | User | Why |
 |---|---|---|---|
-| **DaemoxCP Mail** | root part (`--web`) and the rc script's `daemon(8)`, which runs it and writes its log | `root` | It manages the machine: packages, services, firewall, configurations, boot environments. **It opens no port**: it only answers the web part on a local socket. |
+| **DaemoxCP Mail** | root part (`--web`) and the rc script's `daemon(8)`, which runs it and writes its log | `root` | It manages the machine: packages, services, firewall, configurations, boot environments. **It opens no port**, except 80 while it asks Let's Encrypt for a certificate without Cloudflare: it answers the web part, and Postfix for the sending limits, on local sockets. |
 | | web part (`--web-part`) and its `daemon(8)` supervisor | `daemoxcp_mail` | Everything that answers on the network (port 2096). It forwards what needs root to the root part on `/var/run/daemoxcp-mail/root.sock`. |
 | **Postfix** | `master` | `root` | Opens the mail ports and delivers system mail. |
 | | `smtpd`, `qmgr`, `pickup`, … | `postfix` | Everything that talks to the Internet. |
-| **Dovecot** | main process, `config`, `log`, `anvil` | `root` | Opens the IMAP/POP3 ports, starts each login and each mailbox with the right user; with Dovecot 2.4 `anvil` must reach every session's process to count and close connections. |
+| **Dovecot** | main process, `config`, `log`, `anvil`, `lmtp` | `root` | Opens the IMAP/POP3 ports, starts each login and each mailbox with the right user; with Dovecot 2.4 `anvil` must reach every session's process to count and close connections; `lmtp` starts as root and changes to the mailbox's user before it delivers. |
 | | `auth` | `dovecot` | Looks up passwords. |
 | | logins | `dovenull` | Unauthenticated network side. |
-| | IMAP, LMTP, mailboxes | `vmail` | The mail itself. |
+| | IMAP, POP3, mailboxes | `vmail` | The mail itself. |
 | **nginx** | master | `root` | Opens the web ports and reads the TLS keys. |
 | | workers | `www` | Serve the requests. |
 | **PHP-FPM** | master | `roundcube` | Runs no pages: reads the configuration and starts the pool. Root is needed only to start pools as different users, and the only pool is Roundcube's. A pool of your own with another user needs the master as root again: `sysrc -x php_fpm_user`, then `service php_fpm restart`. |
@@ -322,6 +324,7 @@ Measured on a running server (`ps -ax -o user,command`):
 | `/var/run/daemoxcp-mail/root.sock` | `0660` | `root:daemoxcp_mail` | the channel between the two parts |
 | `/var/run/daemoxcp-mail/web/` | `0750` | `daemoxcp_mail:daemoxcp_mail` | the web part's pidfiles, written by its supervisor |
 | `/var/db/daemoxcp-mail/` | `0755` | `root:wheel` | the panel's state, logs, public MTA-STS files |
+| `/var/db/daemoxcp-mail/banned/` | `0711` | `root:wheel` | one file for each banned address: the web part and nginx look whether it is there, only root lists them |
 | `/var/log/daemoxcp-mail-auth.log` | `0640` | `daemoxcp_mail:wheel` | sign-ins, read by fail2ban |
 | `/var/vmail/` | `0770` | `vmail:vmail` | the mailboxes (Maildir) |
 | `/usr/local/etc/postfix/mysql-*.cf` | `0640` | `root:postfix` | Postfix's MySQL lookups |
@@ -385,11 +388,12 @@ Each user can do exactly its job, and no more.
   <https://www.cloudflare.com/ips-v6>, compares them with the list in use, adds the new ranges and removes the ones
   that are gone. *Diagnostics* › *Who the panel recognizes as Cloudflare* shows the list, the last check and what it
   changed, and *Check now* does it at once. A list of whom to trust must not change on any answer, so a new list is
-  taken only if both downloads answered properly, every line is a valid range no wider than any of Cloudflare's, and
-  no family loses more than half of its ranges at once. Otherwise the list stays as it is, and the page and the
-  periodic report say why. When the only reason is that more than half of a family would go (Cloudflare may really do
-  it one day), the card shows what the new lists add and remove, and *Take the new lists* takes them after you
-  confirm who you are. The rule in your provider's firewall is yours and stays by hand (step 1 of the installation).
+  taken only if both downloads answered properly, every line is a valid range no wider than a `/10` (IPv4) or a `/16`
+  (IPv6), and no family loses more than half of its ranges at once. Otherwise the list stays as it is, and the page
+  and the periodic report say why. When the only reason is that more than half of a family would go (Cloudflare may
+  really do it one day), the card shows what the new lists add and remove, and *Take the new lists* takes them after
+  you confirm who you are. The rule in your provider's firewall is yours and stays by hand (step 1 of the
+  installation).
 - **The panel's port only from Cloudflare.** When the panel's name goes through Cloudflare's proxy (it resolves only
   to Cloudflare's addresses), pf lets 2096 in only from Cloudflare's addresses, a table the update above refreshes at
   once without reloading the rest of pf. Then whoever knows the server's address cannot reach the panel straight,
@@ -409,7 +413,12 @@ Each user can do exactly its job, and no more.
   ```bash
   cd /home/panel && java -jar daemoxcp-mail.jar --panel-port cloudflare
   ```
-- **fail2ban** reads the panel's own sign-in log, `/var/log/daemoxcp-mail-auth.log`, along with the mail logs.
+- **fail2ban** reads the panel's own sign-in log, `/var/log/daemoxcp-mail-auth.log`, along with the mail logs and the
+  webmail's.
+- **Behind Cloudflare's proxy** pf sees only Cloudflare's addresses, so it cannot stop a banned visitor. The panel and the
+  webmail do it: they take the visitor's own address from the header `CF-Connecting-IP`, believed only when the
+  connection comes from Cloudflare's published ranges, and answer 403 to a banned one. For the webmail the ranges are in
+  `/usr/local/etc/nginx/daemoxcp-mail-realip.conf`, which the panel writes.
 
 ### Reporting a vulnerability
 
@@ -430,7 +439,7 @@ server of its own: on one that already does something else, read this before ins
 | **The panel starts**, the first time | two users without a password or a shell, `daemoxcp_mail` for the pages and `sievec` for the mail filters; the update program `/usr/local/sbin/daemoxcp-mail-update` |
 | **Menu, 1)** | the time zone, the clock's synchronisation, the DNS resolvers (`/etc/resolv.conf`, `/etc/dhclient.conf`) |
 | **Menu, 2) and 3)** | only the panel's own settings: its name and its certificate, and the webmail's |
-| **Menu, 4)** | the mail server. **What was there is deleted**: the configuration of Postfix, Dovecot and Rspamd, the mailboxes in `/var/vmail/`; before, on ZFS, a copy of the whole system is made, and option 6 goes back to it. The packages postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban and bind-tools, with their configuration and their users; `vmail`, the owner of the mail, and `roundcube`, for the webmail, also without a password or a shell. FreeBSD's own sendmail is turned off, and the system's messages go through Postfix. The server gets a DNS resolver of its own, `local_unbound`. The firewall `pf`, only when the server has no `/etc/pf.conf`: SSH stays open as it was, then mail, 80, 443, the webmail and the panel; a `pf.conf` of yours is never touched |
+| **Menu, 4)** | the mail server. **What was there is deleted**: the configuration of Postfix, Dovecot and Rspamd, the mail server's certificate, the mail in `/var/vmail/`, and the panel's tables in MySQL (domains, mailboxes, aliases, filters, administrators, settings, the log of the actions); before, on ZFS, a copy of the whole system is made, and option 6 goes back to it. The packages postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban and bind-tools, with their configuration and their users; `vmail`, the owner of the mail, and `roundcube`, for the webmail, also without a password or a shell. FreeBSD's own sendmail is turned off, and the system's messages go through Postfix. The server gets a DNS resolver of its own, `local_unbound`. The firewall `pf`, only when the server has no `/etc/pf.conf`: SSH stays open as it was, then mail, 80, 443, the webmail and the panel; in a `pf.conf` of yours the panel only adds its own lines, for the bans and the blocked addresses, after making a copy and only if `pfctl` accepts them, and it does not turn `pf` on |
 | ***SSL certificates***, the first request to Let's Encrypt | the package acme.sh, with its user `acme` |
 | ***Diagnostics***, "Start at boot" | the service `/usr/local/etc/rc.d/daemoxcp_mail` |
 | **Each mailbox** | its folder in `/var/vmail/`; no user of the system |
@@ -439,8 +448,9 @@ In `/etc/rc.conf` it adds the lines that start these services with the server, t
 Rspamd and PHP, and `syslogd_flags="-ss"`, so that the system's log takes nothing from the network. In
 `/etc/periodic.conf`, the daily checks that belong to sendmail are turned off.
 
-**It never changes** SSH's configuration (its port, its keys, who gets in), the other users and their folders, a
-`pf.conf` that is not its own, and the packages and services that are not in this table.
+**It never changes** SSH's configuration (its port, how one signs in), the other users and their folders, the rules already
+in a `pf.conf` that is not its own, and the packages and services that are not in this table. Root's SSH keys change only
+when you add or remove one yourself, in *Settings*, *Root's SSH keys*.
 
 ### Removing the panel, keeping the mail
 
@@ -534,9 +544,9 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
    to the mail name (`mail.example.com`). On Hetzner Cloud: the server, *Networking*, the edit button next to
    the address. Big mail providers refuse or mark as spam mail from an address whose reverse DNS does not
    match.
-2. **Outgoing ports 25 and 465.** Many providers close them on new accounts. Hetzner Cloud closes both, and
-   opens them on request once the first invoice is paid: open a support request saying that the server is a
-   mail server. Incoming mail works without this; outgoing mail stays in the queue. The panel checks it for
+2. **Outgoing ports 25 and 465.** Many providers keep them closed. Hetzner Cloud closes both, and
+   opens them on request after a month as a customer, with the first invoice paid: say in the request that the
+   server is a mail server. Incoming mail works without this; outgoing mail stays in the queue. The panel checks it for
    you: *Diagnostics*, *Check everything*, "Outgoing mail (port 25)".
 3. **The provider's firewall**, if it has one. Hetzner Cloud does (*Firewalls*), other providers do not. It stops the
    requests before they reach the server. Create a firewall with these **inbound** rules and attach it to the server.
@@ -592,9 +602,9 @@ that only the panel uses, for example `panel.example.com`: step 2 says how the r
    and the SRV records are written later by the panel itself (step 7): you do not type them.
 2. **SSL/TLS encryption mode: Full (strict)**, in both domains. Cloudflare then talks to the server over HTTPS and
    checks its certificate.
-3. **Two origin certificates**, one in each domain, because an origin certificate covers the names of one domain only.
+3. **Two origin certificates**, one for each of the two names, each made in its own domain.
    *SSL/TLS*, *Origin Server*, *Create Certificate*: key type RSA (2048), validity up to 15 years. Cloudflare shows the
-   certificate and the private key once: save them at once, each as two files.
+   private key only here, never again: save certificate and key at once, each in its file.
 
    | In the domain | Host name | Save it as |
    |---|---|---|
@@ -781,13 +791,13 @@ characters is enough.
 cd /home/panel && java -jar daemoxcp-mail.jar
 ```
 
-**Follow the line at the top**: it always says the next step still to do, in the order below. And before the installation
-starts, the menu looks at what would stop it halfway (no network, a full disk, the wrong FreeBSD, a folder the panel's
+**Follow the line at the top**: it always says the next step still to do, in the order below, from the second on (the
+time zone is yours to look at). And before the installation starts, the menu looks at what would stop it halfway (no network, a full disk, the wrong FreeBSD, a folder the panel's
 own user cannot open): then it says so, with what to do, and touches nothing.
 
 How to move around: arrows to move, Enter to choose, Tab to go to the next field or button, Esc to go out without
-changing anything. In a window with one field, Enter confirms what you typed. When something is about to change,
-*Cancel* is the selected button: Tab to *OK*, then Enter.
+changing anything. In a window with one field, Enter confirms what you typed, or takes you to *Next*: then press it
+again. When something is about to change, *Cancel* is the selected button: Tab to *OK*, then Enter.
 
 Go through the options in this order:
 
@@ -834,8 +844,10 @@ cd /home/panel && java -jar daemoxcp-mail.jar --check
  [LOOK ] The panel's certificate: It is the one the panel made by itself: the
          browser warns, and Cloudflare in Full (strict) mode refuses it (error
          526).
-         -> On Cloudflare, SSL/TLS, Origin Server, Create Certificate for
-            mail1.example.net; then terminal menu, option 2.
+         -> With Cloudflare's proxy: on Cloudflare, SSL/TLS, Origin Server,
+            Create Certificate for mail1.example.net. Without it: a
+            certificate for mail1.example.net from an authority the browsers
+            know. Then terminal menu, option 2.
  [OK   ] The mail server's name: mail.example.com leads to this server.
  [FIX  ] Reverse DNS: 203.0.113.10: The address has no reverse DNS. Many mail
          servers refuse the mail of an address that does not give back the
@@ -876,12 +888,13 @@ stop it.
 6. **Let's Encrypt.** On the *SSL certificates* page, card "Let's Encrypt is not ready: acme.sh or its account is missing": write the email for the
    Let's Encrypt account and press **Install acme.sh**. It installs the FreeBSD package `security/acme.sh`,
    which runs as its own user `acme`, and creates the account.
-7. **Domains.** On *Domains*, **Add domain** for each mail domain. Then on *DNS* choose the domain (*Change
-   domain*, at the top) and press **Set up everything**: DKIM, SPF, DMARC, autoconfig, the SRV records and
-   MTA-STS, with a Let's Encrypt certificate for the mail name and the MTA-STS names. An SPF, DKIM or DMARC record that is
-   already there is never overwritten. Under the card every step gets a line with its outcome; a FAILED line says
-   what it needs. Without Cloudflare, copy the records the same page shows, then *SSL certificates* for the mail
-   name's certificate.
+7. **Domains.** On *Domains*, **Add domain** for each mail domain. Then on *DNS* choose the domain (*Change domain*,
+   at the top) and press **Set up everything**: DKIM, SPF, DMARC, autoconfig, the SRV records and MTA-STS, with a
+   Let's Encrypt certificate for the mail name and the MTA-STS names. An SPF, DKIM or DMARC record that is already
+   there is never overwritten. Under the card every step gets a line with its outcome; a FAILED line says what it
+   needs. The first time DMARC is FAILED, because its reports need the domain's `dmarc@` address: make it on the same
+   page with *Create the mailbox* or *Create the forwarding*, then press **Set up everything** again. Without
+   Cloudflare, copy the records the same page shows, then *SSL certificates* for the mail name's certificate.
 8. **The provider's firewall.** *Firewall*, card **Your provider's firewall**: check its rules against the ones
    of step 1. If they name Cloudflare's addresses, put the list in the panel and webmail rule, then press **I have put
    this list in my provider's firewall**.
@@ -968,9 +981,9 @@ settings:
   - on the *Updates* page, which also has *Check now*;
   - in the periodic report.
 
-  On the *Updates* page, *Install version X* (after the confirmation with your passkey) starts the update program,
-  `daemoxcp-mail-update`, in the background, detached from the panel. The page shows each step, waits while the
-  panel restarts, then asks you to sign in again and says how it ended. Before touching anything the program:
+  On the *Updates* page, *Install version X* (after a fresh confirmation: your passkey, or a code) starts the update
+  program, `daemoxcp-mail-update`, in the background, detached from the panel. The page shows each step, waits while
+  the panel restarts, then asks you to sign in again and says how it ended. Before touching anything the program:
   - downloads the release and checks its Ed25519 signature with the project's public key, written inside it, and
     the jar's SHA-256 against the signed one;
   - refuses a version that is not newer than the running one;
@@ -1026,7 +1039,7 @@ in [`tests/README.md`](tests/README.md).
 | `java -jar daemoxcp-mail.jar --create-admin <name> <email>` | the first administrator, when there is none |
 | `java -jar daemoxcp-mail.jar --ip-family both\|ipv4\|ipv6\|ipv6out` | IPv4, IPv6, both, or both with mail over IPv6 only going out, as in *Settings*, as root: the way back when a choice cut you off from the panel |
 | `java -jar daemoxcp-mail.jar --addresses show\|ipv6-off\|ipv4-dhcp` | the server's addresses, as root: show them, remove the IPv6 the panel added (the previous `rc.conf` lines come back), or take IPv4 again by DHCP |
-| `java -jar daemoxcp-mail.jar --empty-folders junk\|trash\|both all\|<mailbox>...` | empties *Junk*, *Trash* or both, in every mailbox or in the ones named, as root: it shows how many messages it deletes and asks you to type that number |
+| `java -jar daemoxcp-mail.jar --empty-folders junk\|trash\|both all\|<mailbox>...` | empties *Junk*, *Trash* or both, in every active mailbox or in the active ones named, as root: it shows how many messages it deletes and asks you to type that number |
 | `java -jar daemoxcp-mail.jar --panel-port everyone\|cloudflare` | the panel's port open to every address, or only to Cloudflare's when the panel's name goes through Cloudflare's proxy, as root: pf is written again at once |
 | `service daemoxcp_mail start\|stop\|restart\|status` | the panel as a service |
 | `daemoxcp-mail-update check\|upgrade\|rollback\|status` | the panel's update, as root: the newest release and its signature, its installation (the *Install* button runs the same), the way back, how the last one ended |
@@ -1052,12 +1065,14 @@ Next step: option 2, the panel's name and its certificate.
 ```
 
 The line at the top is there while the installation is not finished. Option 6 brings back the boot environment taken
-before the last installation, and reboots after asking. Option 7 only reads.
+before the last installation, and reboots after asking: the mail that arrived since stays, the MySQL database (domains,
+mailboxes, aliases) goes back to that moment. Option 7 only reads.
 
 ### In an emergency, from the server's terminal
 
 What to do when the panel cannot be reached or you cannot sign in. Everything here is done as root over SSH. If SSH does
-not answer either, your address may be banned, and a ban closes every port: come in from another address (a phone's
+not answer either, your address may be banned: the ban for wrong sign-ins to the panel and the one for repeated bans
+close every port. Come in from another address (a phone's
 connection) or from your provider's console, and lift it with `fail2ban-client unban <your address>`. The commands that start with
 `java` are run from the panel's folder, `/home/panel`, with the panel running or not.
 
@@ -1071,9 +1086,9 @@ connection) or from your provider's console, and lift it with `fail2ban-client u
 | **The panel stopped answering after a step of *Server addresses*** | `cd /home/panel && java -jar daemoxcp-mail.jar --addresses show`, then `--addresses ipv6-off` or `--addresses ipv4-dhcp`. Without network, your provider's web console still reaches the server |
 | **The panel does not answer at all** | `service daemoxcp_mail status`, then `service daemoxcp_mail restart`. What it did is in its log: `tail -n 50 /var/db/daemoxcp-mail/panel.log` |
 | **An upgrade of the panel went wrong** | `daemoxcp-mail-update status` says how it ended. The panel from before: `daemoxcp-mail-update rollback`. Everything from before, MySQL included: `daemoxcp-mail-update rollback --full`, then `shutdown -r now`. See [tools/upgrade/README.md](tools/upgrade/README.md) |
-| **A reinstallation from the menu went wrong** | the terminal menu, option 6: the boot environment taken before it, then a reboot after asking |
+| **A reinstallation from the menu went wrong** | the terminal menu, option 6: the boot environment taken before it, then a reboot after asking. The mail that arrived since stays; the MySQL database (domains, mailboxes, aliases) goes back to that moment |
 | **Junk or Trash filled the mailboxes** | `cd /home/panel && java -jar daemoxcp-mail.jar --empty-folders junk all` (or `trash`, `both`, or the mailboxes by name): it says how many messages it deletes and asks you to type that number |
-| **pf seems to block something it should not** | `pfctl -sr` shows the rules in use; the panel keeps a copy of every `/etc/pf.conf` it replaced next to it, as `/etc/pf.conf.bak.<time>`. `pfctl -d` turns pf off for the moment and `pfctl -e` on again: turn it on yourself, because the panel keeps a pf that someone turned off as it is |
+| **pf seems to block something it should not** | `pfctl -sr` shows the rules in use; the panel keeps the last ten copies of the `/etc/pf.conf` it replaced next to it, as `/etc/pf.conf.bak.<time>`. `pfctl -d` turns pf off for the moment and `pfctl -e` on again: turn it on yourself, because the panel keeps a pf that someone turned off as it is |
 | **You need the terminal menu** (change the panel's name, port or certificate) | `service daemoxcp_mail stop`, then `cd /home/panel && java -jar daemoxcp-mail.jar`; when you are done, `service daemoxcp_mail start` |
 
 ### Where things are
@@ -1169,6 +1184,7 @@ the installation from the terminal, step by step. Then:
 | a client cannot sign in | the user name is the full address; *Fail2ban*: the address may be banned; the mailbox may be disabled |
 | the webmail or the panel does not open, with Cloudflare | the name is **Proxied** in Cloudflare, SSL/TLS is **Full (strict)**, and the provider's firewall lets Cloudflare's addresses reach 2096 and 8443 |
 | the panel does not open after its name changed, or after Cloudflare's proxy was turned off | as root, from `/home/panel`: `java -jar daemoxcp-mail.jar --panel-port everyone`, then `--panel-port cloudflare` when it is set right ([In an emergency](#in-an-emergency-from-the-servers-terminal)) |
+| the webmail or the panel answers "403", or says that your address is banned | a ban keeps your address out: [In an emergency](#in-an-emergency-from-the-servers-terminal) |
 | the panel does not answer | `service daemoxcp_mail status`, then `/var/db/daemoxcp-mail/panel.log` |
 | "Misdirected request" (421) | the panel was reached by IP or by another name: use its own name |
 | the 12-digit code expired, or was lost | a new one, from `/home/panel`: `java -jar daemoxcp-mail.jar --access-code [name]` (the name when there are several administrators) |

@@ -443,8 +443,8 @@ public class GuidedSetupTest {
             lang = l;
             I18n.setCurrent(l);
             form("panel", gui -> new ModifyData(db).open(gui), "console.allowedChars", List.of("console.cfg.port", "console.cfg.host",
-                    "console.cfg.cert", "console.cfg.key", "console.cfg.chain", "console.cfg.prefix"), List.of(t("console.cfg.portHint"), t("console.cfg.hostHint"),
-                    t("console.cfg.pemHint"), t("console.cfg.prefixHint")));
+                    "console.cfg.cert", "console.cfg.key", "console.cfg.chain"), List.of(t("console.cfg.portHint"), t("console.cfg.hostHint"),
+                    t("console.cfg.pemHint")));
             form("webmail", gui -> new RoundcubeConfig(db).open(gui), "console.examples", List.of("console.rc.domain", "console.hint.port",
                     "console.rc.certPath", "console.rc.keyPath", "console.rc.chainPath"), List.of(t("console.rc.portExamples"),
                     t("console.rc.sslPathsHint"), t("console.rc.sslEmptyHint")));

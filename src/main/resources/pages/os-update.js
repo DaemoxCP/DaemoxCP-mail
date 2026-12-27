@@ -118,12 +118,16 @@
             }
             if (n === 2) {
                 const cmd = 'freebsd-update -r ' + target + '-RELEASE upgrade';
+                const cancel = '<p class="small mt-3 mb-0"><button type="button" class="btn btn-link btn-sm p-0" data-on-click="osRelCancel()"><i class="fas fa-xmark me-1" aria-hidden="true"></i>' + escHtml(t('osu.cancel')) + '</button></p>';
+                // Step 1 may have installed a new kernel. Until 27/12/2026 only its log asked for the restart, and the page went on to the command.
+                if (os.restartNeeded)
+                    return '<div class="alert alert-warning py-2 mb-2">' + escHtml(t('osu.s2.restart')) + '</div>' + osRestartButton() + cancel;
                 return '<pre class="upd-log mb-2" id="os-cmd">' + escHtml(cmd) + '</pre>'
                     + '<div class="d-flex flex-wrap gap-2">'
                     + '<button type="button" class="btn btn-outline-secondary" data-on-click="osRelCopy()"><i class="fas fa-copy me-1" aria-hidden="true"></i>' + escHtml(t('osu.s2.copy')) + '</button>'
                     + '<button type="button" class="btn btn-primary" data-on-click="osRelFetched()"><i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('osu.s2.done')) + '</button>'
                     + '<span class="small align-self-center" id="os-cmd-copied" role="status"></span>'
-                    + '</div><p class="small mt-3 mb-0"><button type="button" class="btn btn-link btn-sm p-0" data-on-click="osRelCancel()"><i class="fas fa-xmark me-1" aria-hidden="true"></i>' + escHtml(t('osu.cancel')) + '</button></p>';
+                    + '</div>' + cancel;
             }
             if (n === 3) {
                 if (os.restartNeeded)

@@ -124,6 +124,12 @@ public class ConfigBackupsTest {
         check("five removed, nine left for the new one to make ten (" + removed + ", " + left.size() + ")", removed == 5 && left.size() == 9);
         check("the nine left are the newest", left.get(0).getFileName().toString().equals("mail.local.bak.20261118-100500"));
         check("another file's copies in the folder are left", Files.exists(folder.resolve("jail.local.bak.20261118-090000")));
+        // Two changes in the same second: the name was taken, the copy refused and the second change not saved (27/12/2026)
+        Path one = ConfigBackups.free(folder, "mail.local.bak."); Files.writeString(one, "1");
+        Path two = ConfigBackups.free(folder, "mail.local.bak."); Files.writeString(two, "2");
+        Path three = ConfigBackups.free(folder, "mail.local.bak.");
+        check("three in the same second: three names, all copies, in their order", !one.equals(two) && !two.equals(three) && copyOf(two.getFileName().toString(), "mail.local")
+                && copyOf(three.getFileName().toString(), "mail.local") && ConfigBackups.moment(one) < ConfigBackups.moment(two) && ConfigBackups.moment(two) < ConfigBackups.moment(three));
         check("the one-off copies of BanActionRepair are left", Files.exists(folder.resolve("mail.local.before-pf-20261118-080000")));
     }
 
@@ -173,7 +179,7 @@ public class ConfigBackupsTest {
                 for (int i = 0; i < lines.size(); i++) {
                     String t = lines.get(i).trim();
                     if (t.startsWith("//") || t.startsWith("*")) continue;
-                    if (built.matcher(t).find() && !file.equals("Fail2banManager.java")) outside.add(file + ":" + (i + 1));
+                    if (built.matcher(t).find() || t.contains("ofPattern(\"yyyyMMdd-HHmmss\")") && lines.get(Math.max(0, i - 1)).concat(t).contains("LocalDateTime.now()")) outside.add(file + ":" + (i + 1));
                 }
             }
         }
@@ -182,7 +188,7 @@ public class ConfigBackupsTest {
         // package-private since CLASS-SPLIT.md stage 4b: Fail2banJailSetup and Fail2banJailSettings use it too
         int at = f2b.indexOf("Path backupCopy(Path original)");
         check("Fail2banManager.backupCopy prunes the folder before the new copy",
-                at > 0 && f2b.indexOf("ConfigBackups.prune(", at) > at && f2b.indexOf("ConfigBackups.prune(", at) < f2b.indexOf("return dir.resolve(", at));
+                at > 0 && f2b.indexOf("ConfigBackups.prune(", at) > at && f2b.indexOf("ConfigBackups.prune(", at) < f2b.indexOf("ConfigBackups.free(", at));
         // The boot sequence, in BootSequence since SSLMailServer's split (CLASS-SPLIT.md stage 4i)
         String boot = Files.readString(src.resolve("org/daemoxcp/mail/webserver/BootSequence.java"));
         check("the first start calls ConfigBackups.ensureAtBoot()", boot.contains("org.daemoxcp.mail.system.ConfigBackups.ensureAtBoot();"));

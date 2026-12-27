@@ -50,6 +50,7 @@ public final class Fail2banPermanentBans {
             // Sync runtime with pfctl (if pf is active)
             // Even if pfctl fails (e.g. table not created yet), the file is already written
             org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-t", Fail2banManager.PERMABAN_TABLE, "-T", "add", ip);
+            BannedVisitors.permanentBans(java.util.List.copyOf(current));   // the panel and the webmail refuse it too
 
             return true;
         }
@@ -69,6 +70,7 @@ public final class Fail2banPermanentBans {
             writePermabanFile(current);
 
             org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-t", Fail2banManager.PERMABAN_TABLE, "-T", "delete", ip);
+            BannedVisitors.permanentBans(java.util.List.copyOf(current));
 
             return true;
         }
@@ -104,7 +106,9 @@ public final class Fail2banPermanentBans {
     public boolean reloadPermanentBanFromFile() {
         try {
             ensurePermanentBanFile();
-            return permanentBanReload(Paths.get(Fail2banManager.PERMABAN_FILE), Fail2banManager.PERMABAN_TABLE);
+            boolean loaded = permanentBanReload(Paths.get(Fail2banManager.PERMABAN_FILE), Fail2banManager.PERMABAN_TABLE);
+            BannedVisitors.permanentBans(listPermanentBans());
+            return loaded;
         } catch (Exception e) {
             LOGGER.warning("The permanent ban could not be loaded into pf: " + e.getMessage());
             return false;

@@ -45,6 +45,23 @@ public final class AcmeRenewal {
         catch (Exception e) { return AcmeManager.RENEWAL_THRESHOLD_DAYS_DEFAULT; }
     }
 
+    /** The days before its expiry at which this certificate is renewed: {@link #thresholdFor(int, LocalDateTime, LocalDateTime)}. */
+    int thresholdFor(AcmeManager.CertificateInfo info) {
+        return thresholdFor(getRenewalThresholdDays(), info.issuedAt, info.expiresAt);
+    }
+
+    /**
+     * The days an administrator chose, never more than two thirds of the certificate's own life. The choice goes up to
+     * 89 days and is from when every certificate of Let's Encrypt lasted 90: from February 2027 they last 64 days, and
+     * 45 a year later, so a choice of 60 would find the new certificate about to expire too, renew it at every check and
+     * meet Let's Encrypt's limit of five a week for the same names. Pure.
+     */
+    static int thresholdFor(int chosen, LocalDateTime from, LocalDateTime to) {
+        if (from == null || to == null || !to.isAfter(from)) return chosen;
+        long life = Math.round(Duration.between(from, to).toSeconds() / 86400.0);
+        return (int) Math.min(chosen, Math.max(1, life * 2 / 3));
+    }
+
     public void setAutoRenewalEnabled(boolean enabled) {
         acme.settings.set(AcmeManager.SETTING_AUTO_RENEW_ENABLED, enabled ? "1" : "0");
     }
@@ -104,7 +121,13 @@ public final class AcmeRenewal {
             }
 
             long daysUntilExpiry = info.daysUntilExpiry;
-            int threshold = getRenewalThresholdDays();
+            int threshold = thresholdFor(info);
+            if (isOwn(setting("ssl_type", ""), info)) {
+                String msg = I18n.tr("server.acme.ownCert", Map.of("n", String.valueOf(daysUntilExpiry), "cn", String.valueOf(info.commonName)));
+                AcmeManager.LOGGER.info("[ACME] The certificate in use was pasted by an administrator and is not of Let's Encrypt: never replaced by itself ("
+                        + daysUntilExpiry + " days left)");
+                return checked(now, "INFO", msg, new AcmeManager.CertificateResult(true, msg, null));
+            }
             String host = renewalHost(info);
 
             if (host != null && daysUntilExpiry <= threshold) {
@@ -134,6 +157,15 @@ public final class AcmeRenewal {
             String msg = I18n.tr("server.acme.error", Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("AcmeRenewal", e)));
             return checked(now, "FAIL", msg, new AcmeManager.CertificateResult(false, msg, null));
         }
+    }
+
+    /**
+     * A certificate of the administrator's own: pasted on the page, and not one of Let's Encrypt. The automatic renewal
+     * leaves it where it is: until 27/12/2026, near its end, it ordered one of Let's Encrypt and put it in its place
+     * without a word, with another key (whoever trusts only their own CA, or published the key in DNS, was cut off). Pure.
+     */
+    static boolean isOwn(String type, AcmeManager.CertificateInfo info) {
+        return "manual".equals(type) && !info.letsEncrypt;
     }
 
     /** The check's time and outcome kept for the page, then the result given back. */

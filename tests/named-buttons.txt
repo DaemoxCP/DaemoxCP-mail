@@ -4,13 +4,10 @@ DNS only
 Lists
 Create new list
 Manage lists
-Gestisci elenchi
 Security rules
-Regole di sicurezza
 Create rule
-Crea regola
+Edit expression
 Custom rules
-Regole personalizzate
 Configurations
 SSL/TLS
 Origin Server

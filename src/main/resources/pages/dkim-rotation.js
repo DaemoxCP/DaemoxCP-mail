@@ -68,13 +68,13 @@
                 let html = '';
 
                 if (state === 'pending_dns' || state === 'propagated') {
-                    // With a Cloudflare account the panel publishes the record: asking to
-                    // add it by hand, in a yellow box on top of that, is an invented
-                    // task -- and two lines further down the same card wrote "the DNS
-                    // record was published correctly". The values stay on screen, but
-                    // as a reference, not as an instruction.
-                    html += '<div class="alert alert-' + (cloudflareConfigured ? 'info' : 'warning') + '">';
-                    html += cloudflareConfigured
+                    // When the panel published the record, asking to add it by hand is an invented task. The
+                    // values stay on screen, but as a reference, not as an instruction. An account on Cloudflare
+                    // is not enough to say so: with the manual way, or when Cloudflare refused, nobody published
+                    // it, and until 27/12/2026 the card said "already published" all the same.
+                    const published = !!data.pending_published;
+                    html += '<div class="alert alert-' + (published ? 'info' : 'warning') + '">';
+                    html += published
                         ? '<strong><i class="fas fa-cloud me-1" aria-hidden="true"></i>' + escHtml(t('dns.recPublishedByPanel')) + '</strong>'
                         : '<strong><i class="fas fa-edit me-1" aria-hidden="true"></i>' + escHtml(t('dns.recAddYourself')) + '</strong>';
                     html += '<div class="mt-2"><strong>' + escHtml(t('dns.recName')) + '</strong> <code>' + escHtml(data.pending_dns_name || '') + '</code></div>';
@@ -89,7 +89,8 @@
                     const autoHours = data.auto_activate_after_hours || 24;
                     html += '<div class="mt-2 small text-muted">' + escHtml(t('dns.newSelectorIs')) + ' <code>' + escHtml(data.pending_selector || '') + '</code>. '
                         + escHtml(t('dns.oldKeyIs')) + ' <code>' + escHtml(data.current_selector || '') + '</code> '
-                        + escHtml(cloudflareConfigured ? t('dns.oldSignsUntilAuto', { hours: autoHours }) : t('dns.oldSignsUntilYou')) + '</div>';
+                        + escHtml(!cloudflareConfigured ? t('dns.oldSignsUntilYou')
+                            : t(published || state === 'propagated' ? 'dns.oldSignsUntilAuto' : 'dns.oldSignsUntilRecord', { hours: autoHours })) + '</div>';
                     html += '</div>';
 
                     if (state === 'pending_dns') {
@@ -97,7 +98,7 @@
                         html += '<button class="btn btn-primary" data-on-click="rotateDkimCheck()"><i class="fas fa-search me-1" aria-hidden="true"></i>' + escHtml(t('dns.checkPropagation')) + '</button>';
                         html += '<button class="btn btn-outline-danger" data-on-click="rotateDkimCancel()"><i class="fas fa-times me-1" aria-hidden="true"></i>' + escHtml(t('dns.cancelRotation')) + '</button>';
                         html += '</div>';
-                        html += '<div class="small text-muted mt-2">' + escHtml(cloudflareConfigured
+                        html += '<div class="small text-muted mt-2">' + escHtml(published
                             ? t('dns.propagationCf')
                             : t('dns.propagationManual')) + '</div>';
                     } else {

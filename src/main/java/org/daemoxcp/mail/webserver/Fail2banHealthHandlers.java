@@ -81,9 +81,12 @@ final class Fail2banHealthHandlers {
                     }
                     case "setup_mail_jail" -> {
                         org.daemoxcp.mail.security.Fail2banAutoSetup.run();
-                        response.put("success", true);
-                        response.put("message", I18n.tr("server.f2b.setupDone"));
-                        server.audit.logAudit("FAIL2BAN_AUTOSETUP_TRIGGERED", clientIp, "manual trigger from health page");
+                        List<String> missing = org.daemoxcp.mail.security.Fail2banAutoSetup.missing();
+                        response.put("success", missing.isEmpty());
+                        response.put("message", missing.isEmpty() ? I18n.tr("server.f2b.setupDone")
+                                : I18n.tr("server.f2b.setupMissing", Map.of("list", String.join(", ", missing))));
+                        server.audit.logAudit("FAIL2BAN_AUTOSETUP_TRIGGERED", clientIp, "manual trigger from health page"
+                                + (missing.isEmpty() ? "" : ": not there: " + String.join(", ", missing)));
                     }
                     case "install_mail_jails" -> {
                         Fail2banManager.InstallResult res = server.fail2banManager.setup.installMailJails();
@@ -723,7 +726,7 @@ final class Fail2banHealthHandlers {
     }
 
     boolean isFail2banEnabledAtBoot() {
-        return run(5, "/usr/sbin/sysrc", "-n", "fail2ban_enable").output().trim().equalsIgnoreCase("YES");
+        return org.daemoxcp.mail.util.RcValue.on(run(5, "/usr/sbin/sysrc", "-n", "fail2ban_enable").output());
     }
 
     /**
@@ -750,7 +753,7 @@ final class Fail2banHealthHandlers {
     }
 
     boolean isPfEnabledAtBoot() {
-        return run(5, "/usr/sbin/sysrc", "-n", "pf_enable").output().trim().equalsIgnoreCase("YES");
+        return org.daemoxcp.mail.util.RcValue.on(run(5, "/usr/sbin/sysrc", "-n", "pf_enable").output());
     }
 
     /** pf on. The implementation lives in Fail2banAutoSetup, a single one for the whole panel. */
@@ -770,7 +773,7 @@ final class Fail2banHealthHandlers {
             case "dovecot", "postfix-auth" -> "/var/log/maillog";
             case "roundcube-auth" -> {
                 String detected = server.fail2banManager.setup.getRoundcubeUserloginsPath();
-                yield detected != null ? detected : "/usr/local/www/roundcube/logs/userlogins";
+                yield detected != null ? detected : "/usr/local/www/roundcube/logs/userlogins.log";
             }
             case "rspamd" -> "/var/log/rspamd/rspamd.log";
             default -> null;
@@ -779,13 +782,9 @@ final class Fail2banHealthHandlers {
             return I18n.tr("server.f2bfix.diag.noLogpath", Map.of("path", logpath));
         }
 
-        // Filter file
-        String filterName = switch (jailName) {
-            case "postfix-auth" -> "postfix-sasl";
-            default -> jailName;
-        };
-        java.nio.file.Path filterPath = java.nio.file.Paths.get("/usr/local/etc/fail2ban/filter.d/" + filterName + ".conf");
-        if (!java.nio.file.Files.exists(filterPath)) {
+        // Filter file: the one the jail has now, which the page lets change
+        String filterName = org.daemoxcp.mail.security.Fail2banJailSetup.filterOf(jailName);
+        if (!org.daemoxcp.mail.security.Fail2banJailSetup.filterThere(filterName)) {
             return I18n.tr("server.f2bfix.diag.noFilter", Map.of("filter", filterName));
         }
 

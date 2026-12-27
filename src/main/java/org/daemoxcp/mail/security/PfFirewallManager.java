@@ -190,6 +190,9 @@ public class PfFirewallManager {
                     saveState();
                 }
                 LOGGER.info("Auto-sync completed: " + done + " countries updated");
+                ListsLoaded l = loadNewLists();
+                if (l.needed() && l.problem() == null) LOGGER.info("Auto-sync: pf uses the new country lists");
+                else if (l.needed()) LOGGER.warning("Auto-sync: pf still uses the country lists of before: " + l.problem());
             }
         } catch (Throwable e) {
             // What leaves a periodic task stops all its later runs, without a word (ScheduledExecutorService): an Error too
@@ -513,6 +516,50 @@ public class PfFirewallManager {
         return out;
     }
 
+    /** needed false: pf uses no country list now. problem: what pfctl said if it did not take the new ones, or null. */
+    public record ListsLoaded(boolean needed, String problem) {}
+
+    /**
+     * The country lists just downloaded, given to pf: the anchor in place is loaded again as it is, and pf reads the
+     * files it names. Until 27/12/2026 a list downloaded by itself, or with "Sync now", stayed on the disk while the
+     * firewall went on with the addresses of before, until someone pressed Apply or the panel started again.
+     *
+     * <p>Only what is already applied: a mode, a country or an address chosen on the page and not applied yet waits for
+     * Apply (the saved state is not written into the anchor here).
+     */
+    public ListsLoaded loadNewLists() {
+        return getState().enabled ? loadNewLists(Paths.get(ANCHOR_FILE), "panel-fw", PfFirewallManager::ensurePfRequestMaxcount) : new ListsLoaded(false, null);
+    }
+
+    /** The same on an anchor of the caller's; room: makes pf take that many addresses at once. */
+    static ListsLoaded loadNewLists(Path anchorFile, String anchor, java.util.function.LongConsumer room) {
+        synchronized (APPLY) {
+            try {
+                if (!Files.exists(anchorFile)) return new ListsLoaded(false, null);
+                List<Path> lists = listsInUse(Files.readString(anchorFile, StandardCharsets.UTF_8));
+                if (lists.isEmpty()) return new ListsLoaded(false, null);
+                long addresses = 0;
+                for (Path list : lists) if (Files.exists(list)) addresses += countCidr(Files.readString(list));
+                room.accept(addresses);
+                Shell.Result load = Shell.run(Duration.ofSeconds(20), "/sbin/pfctl", "-a", anchor, "-f", anchorFile.toString());
+                return new ListsLoaded(true, load.success() ? null : load.output().trim());
+            } catch (IOException e) {
+                return new ListsLoaded(true, org.daemoxcp.mail.util.ErrorText.detail("PfFirewallManager", e));
+            }
+        }
+    }
+
+    /** The country lists an anchor written by {@link #anchorBody} reads: none without a country mode. Pure. */
+    static List<Path> listsInUse(String anchorText) {
+        List<Path> lists = new ArrayList<>();
+        for (String line : anchorText.split("\n")) {
+            if (!line.startsWith("table <panel_geo_")) continue;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("file \"([^\"]+)\"").matcher(line);
+            while (m.find()) lists.add(Path.of(m.group(1)));
+        }
+        return lists;
+    }
+
     public static class SyncResult {
         public String country;
         public boolean success;
@@ -664,7 +711,7 @@ public class PfFirewallManager {
      * FreeBSD default = 65535. A geo whitelist of EU+others easily needs 100k+.
      * Sets it at runtime + makes it persistent at boot via /etc/sysctl.conf.
      */
-    private void ensurePfRequestMaxcount(long needed) {
+    private static void ensurePfRequestMaxcount(long needed) {
         // Safety margin: we need 2x the expected number for future growth
         long target = Math.max(needed * 2L, 200_000L);
         // Round up to the next million so we do not have to touch it every time
@@ -719,6 +766,15 @@ public class PfFirewallManager {
      * In case of error, the anchor already loaded in pf stays active.
      */
     public ApplyResult applyConfiguration() {
+        synchronized (APPLY) {
+            return apply();
+        }
+    }
+
+    /** One at a time writes the anchor or loads it: the page, the start, the new country lists. */
+    private static final Object APPLY = new Object();
+
+    private ApplyResult apply() {
         ApplyResult r = new ApplyResult();
         try {
             Files.createDirectories(Paths.get("/etc/pf.anchors"));

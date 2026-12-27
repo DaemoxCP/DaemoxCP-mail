@@ -105,12 +105,19 @@ final class BootSequence {
 
             // nginx does not reveal its version and the webmail sends HSTS, nosniff and Referrer-Policy: on servers
             // installed earlier only the missing lines are added, with nginx -t, reload and a real request;
-            // otherwise it goes back as it was.
+            // otherwise it goes back as it was. And the visitor's own address behind Cloudflare (NginxRealIp), in the file
+            // nginx.conf includes.
             org.daemoxcp.mail.system.NginxMain.ensureAtBoot();
+            org.daemoxcp.mail.system.NginxRealIp.ensureAtBoot();
+            // The package catalogs a change of branch cut halfway had put aside
+            org.daemoxcp.mail.system.PkgBranch.dropCatalogsLeft();
 
             // nginx asks the panel for the mail programs' settings on the port the panel has now: it was always 2096.
             // Only those lines, with nginx -t and a reload; otherwise the files go back as they were.
             org.daemoxcp.mail.system.PanelProxy.ensureAtBoot();
+            // The site of port 443 answers 429 to whoever goes over its limits, which its jail counts: before, nginx's own
+            // 503, that no jail counted. Same way: those lines only, nginx -t, reload, or as it was.
+            org.daemoxcp.mail.system.WebProtection.ensureAtBoot();
 
             // VRFY off: it told anyone on port 25 which mailboxes exist (r6). postconf -e, postfix check, reload
             // and a real VRFY that must get 502; otherwise it goes back as it was (PostfixVrfy).
@@ -166,6 +173,9 @@ final class BootSequence {
             // "Move" and "Copy" create the folder that does not exist (finding 229). Only the panel's files;
             // on the second boot it writes nothing.
             org.daemoxcp.mail.system.SieveRulesRefresh.ensureAtBoot(server.sieveGenerator);
+            // The rules of mailboxes deleted before 27/12/2026, which stayed on disk for the next mailbox with the same
+            // address (SieveRulesLeftBehind).
+            org.daemoxcp.mail.system.SieveRulesLeftBehind.sweepNow();
             // The compiled form of the panel's rules that the auto-reply reset removed: without it, Dovecot
             // recompiles them at every delivery and writes an error in the maillog (VacationTracking recompiles
             // only the rules in that state).

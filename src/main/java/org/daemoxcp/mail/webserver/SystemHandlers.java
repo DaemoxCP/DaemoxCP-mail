@@ -583,97 +583,8 @@ final class SystemHandlers {
         }
         JSONObject response = new JSONObject();
         try {
-            JSONArray categories = new JSONArray();
-
-            // === Roundcube (auto-detect) ===
-            JSONArray rcEntries = new JSONArray();
-            String rcInstall = server.fail2banManager.setup.detectRoundcubeInstallPath();
-            if (rcInstall != null) {
-                rcEntries.put(pathEntry(I18n.tr("server.paths.install"), rcInstall, I18n.tr("server.paths.installDesc")));
-                rcEntries.put(pathEntry(I18n.tr("server.paths.configFile"), rcInstall + "/config/config.inc.php", I18n.tr("server.paths.configFileDesc")));
-                rcEntries.put(pathEntry(I18n.tr("server.paths.logsDir"), rcInstall + "/logs", I18n.tr("server.paths.logsDirDesc")));
-                rcEntries.put(pathEntry(I18n.tr("server.paths.loginLog"), rcInstall + "/logs/userlogins", I18n.tr("server.paths.loginLogDesc")));
-                rcEntries.put(pathEntry(I18n.tr("server.paths.errorsLog"), rcInstall + "/logs/errors", I18n.tr("server.paths.errorsLogDesc")));
-            } else {
-                rcEntries.put(new JSONObject().put("label", I18n.tr("server.paths.rcNotFound"))
-                    .put("path", I18n.tr("server.paths.rcNotFoundDesc"))
-                    .put("exists", false));
-            }
-            categories.put(new JSONObject().put("name", "Roundcube").put("entries", rcEntries));
-
-            // === Fail2ban ===
-            JSONArray f2bEntries = new JSONArray();
-            f2bEntries.put(pathEntry(I18n.tr("server.paths.f2bClient"), "/usr/local/bin/fail2ban-client", I18n.tr("server.paths.f2bClientDesc")));
-            f2bEntries.put(pathEntry(I18n.tr("server.paths.jailMain"), "/usr/local/etc/fail2ban/jail.local", I18n.tr("server.paths.jailMainDesc")));
-            f2bEntries.put(pathEntry(I18n.tr("server.paths.jailMail"), "/usr/local/etc/fail2ban/jail.d/mail.local", I18n.tr("server.paths.jailMailDesc")));
-            f2bEntries.put(pathEntry(I18n.tr("server.paths.filterDir"), "/usr/local/etc/fail2ban/filter.d", I18n.tr("server.paths.filterDirDesc")));
-            f2bEntries.put(pathEntry(I18n.tr("server.paths.filterPanel"), "/usr/local/etc/fail2ban/filter.d/daemoxcp-mail-auth.conf", I18n.tr("server.paths.filterPanelDesc")));
-            f2bEntries.put(pathEntry(I18n.tr("server.paths.filterRc"), "/usr/local/etc/fail2ban/filter.d/roundcube-auth.conf", I18n.tr("server.paths.filterRcDesc")));
-            f2bEntries.put(pathEntry(I18n.tr("server.paths.f2bLog"), "/var/log/fail2ban.log", I18n.tr("server.paths.f2bLogDesc")));
-            categories.put(new JSONObject().put("name", "Fail2ban").put("entries", f2bEntries));
-
-            // === DaemoxCP Mail ===
-            JSONArray panelEntries = new JSONArray();
-            panelEntries.put(pathEntry(I18n.tr("server.paths.panelAuthLog"), "/var/log/daemoxcp-mail-auth.log", I18n.tr("server.paths.panelAuthLogDesc")));
-            panelEntries.put(pathEntry(I18n.tr("server.paths.newsyslog"), "/usr/local/etc/newsyslog.conf.d/daemoxcp-mail-auth.conf", I18n.tr("server.paths.newsyslogDesc")));
-            // The separated panel (PanelSeparation): the web part's log and the root's socket.
-            panelEntries.put(pathEntry(I18n.tr("server.paths.panelWebLog"), "/var/db/daemoxcp-mail/panel-web.log", I18n.tr("server.paths.panelWebLogDesc")));
-            panelEntries.put(pathEntry(I18n.tr("server.paths.rootSocket"), org.daemoxcp.mail.system.PanelSeparation.socket().toString(), I18n.tr("server.paths.rootSocketDesc")));
-            categories.put(new JSONObject().put("name", I18n.tr("brand.name")).put("entries", panelEntries));
-
-            // === pf (firewall) ===
-            JSONArray pfEntries = new JSONArray();
-            pfEntries.put(pathEntry(I18n.tr("server.paths.pfConf"), "/etc/pf.conf", I18n.tr("server.paths.pfConfDesc")));
-            pfEntries.put(pathEntry(I18n.tr("server.paths.pfctl"), "/sbin/pfctl", I18n.tr("server.paths.pfctlDesc")));
-            pfEntries.put(pathEntry(I18n.tr("server.paths.rcConf"), "/etc/rc.conf", I18n.tr("server.paths.rcConfDesc")));
-            pfEntries.put(pathEntry(I18n.tr("server.paths.loaderConf"), "/boot/loader.conf", I18n.tr("server.paths.loaderConfDesc")));
-            categories.put(new JSONObject().put("name", "pf (firewall)").put("entries", pfEntries));
-
-            // === Mail services ===
-            JSONArray mailEntries = new JSONArray();
-            mailEntries.put(pathEntry(I18n.tr("server.paths.postfixConf"), "/usr/local/etc/postfix/main.cf", I18n.tr("server.paths.postfixConfDesc")));
-            mailEntries.put(pathEntry(I18n.tr("server.paths.postfixMaster"), "/usr/local/etc/postfix/master.cf", I18n.tr("server.paths.postfixMasterDesc")));
-            mailEntries.put(pathEntry(I18n.tr("server.paths.dovecotConf"), "/usr/local/etc/dovecot/dovecot.conf", I18n.tr("server.paths.dovecotConfDesc")));
-            mailEntries.put(pathEntry(I18n.tr("server.paths.maillog"), "/var/log/maillog", I18n.tr("server.paths.maillogDesc")));
-            mailEntries.put(pathEntry(I18n.tr("server.paths.rspamdLog"), "/var/log/rspamd/rspamd.log", I18n.tr("server.paths.rspamdLogDesc")));
-            mailEntries.put(pathEntry(I18n.tr("server.paths.rspamdConf"), "/usr/local/etc/rspamd/local.d", I18n.tr("server.paths.rspamdConfDesc")));
-            categories.put(new JSONObject().put("name", I18n.tr("server.paths.mailServices")).put("entries", mailEntries));
-
-            // === SSL ===
-            JSONArray sslEntries = new JSONArray();
-            sslEntries.put(pathEntry(I18n.tr("server.paths.certChain"), "/usr/local/etc/ssl/mail/fullchain.pem", I18n.tr("server.paths.certChainDesc")));
-            sslEntries.put(pathEntry(I18n.tr("server.paths.privKey"), "/usr/local/etc/ssl/mail/privkey.pem", I18n.tr("server.paths.privKeyDesc")));
-            // Where it really is: in /var/db/acme as acme, in /root/.acme.sh until the migration has moved it.
-            org.daemoxcp.mail.security.AcmeUser.Layout acmeAt = org.daemoxcp.mail.security.AcmeUser.layout();
-            sslEntries.put(pathEntry(I18n.tr("server.paths.acmeHome"), acmeAt == null ? org.daemoxcp.mail.security.AcmeUser.HOME : acmeAt.home(), I18n.tr("server.paths.acmeHomeDesc")));
-            sslEntries.put(pathEntry(I18n.tr("server.paths.acmeBin"), acmeAt == null ? org.daemoxcp.mail.security.AcmeUser.SCRIPT : acmeAt.script(), I18n.tr("server.paths.acmeBinDesc")));
-            sslEntries.put(pathEntry(I18n.tr("server.paths.acmeCerts"), acmeAt == null ? org.daemoxcp.mail.security.AcmeUser.CERT_HOME : acmeAt.certHome(), I18n.tr("server.paths.acmeCertsDesc")));
-            categories.put(new JSONObject().put("name", "SSL/TLS").put("entries", sslEntries));
-
-            // === Web server (nginx) ===
-            JSONArray webEntries = new JSONArray();
-            webEntries.put(pathEntry(I18n.tr("server.paths.nginxConf"), "/usr/local/etc/nginx/nginx.conf", I18n.tr("server.paths.nginxConfDesc")));
-            webEntries.put(pathEntry(I18n.tr("server.paths.sitesEnabled"), "/usr/local/etc/nginx/sites-enabled", I18n.tr("server.paths.sitesEnabledDesc")));
-            webEntries.put(pathEntry(I18n.tr("server.paths.rcVhost"), "/usr/local/etc/nginx/sites-enabled/roundcube.conf", I18n.tr("server.paths.rcVhostDesc")));
-            webEntries.put(pathEntry(I18n.tr("server.paths.nginxAccess"), "/var/log/nginx/access.log", I18n.tr("server.paths.nginxAccessDesc")));
-            webEntries.put(pathEntry(I18n.tr("server.paths.nginxError"), "/var/log/nginx/error.log", I18n.tr("server.paths.nginxErrorDesc")));
-            categories.put(new JSONObject().put("name", "Nginx / Web").put("entries", webEntries));
-
-            // === Database (panel) ===
-            // SQLite path of the panel: relative to the execution CWD, usually /home/panel/
-            JSONArray dbEntries = new JSONArray();
-            String sqliteDbPath = "./database/daemoxcp-mail.db";
-            try {
-                java.nio.file.Path abs = java.nio.file.Paths.get(sqliteDbPath).toAbsolutePath().normalize();
-                sqliteDbPath = abs.toString();
-            } catch (Exception ignored) {}
-            dbEntries.put(pathEntry(I18n.tr("server.paths.sqlite"), sqliteDbPath, I18n.tr("server.paths.sqliteDesc")));
-            dbEntries.put(pathEntry(I18n.tr("server.paths.mycnf"), "/usr/local/etc/mysql/my.cnf", I18n.tr("server.paths.mycnfDesc")));
-            dbEntries.put(pathEntry(I18n.tr("server.paths.mysqlData"), "/var/db/mysql", I18n.tr("server.paths.mysqlDataDesc")));
-            categories.put(new JSONObject().put("name", "Database").put("entries", dbEntries));
-
             response.put("success", true);
-            response.put("categories", categories);
+            response.put("categories", org.daemoxcp.mail.system.PanelPaths.categories(server.fail2banManager.setup));
             // Hostname: multiple attempts, never blocking
             String hostname = I18n.tr("server.notAvailable");
             try {
@@ -696,39 +607,5 @@ final class SystemHandlers {
             response.put("error", ErrorText.forPage("handleApiSystemPaths", e));
         }
         server.sendJsonResponse(exchange, response);
-    }
-
-    /** Builds a JSON entry with the metadata of the file/directory. */
-    private JSONObject pathEntry(String label, String path, String description) {
-        JSONObject e = new JSONObject();
-        e.put("label", label);
-        e.put("path", path);
-        e.put("description", description);
-        try {
-            java.nio.file.Path p = java.nio.file.Paths.get(path);
-            boolean exists = java.nio.file.Files.exists(p);
-            e.put("exists", exists);
-            if (exists) {
-                e.put("is_directory", java.nio.file.Files.isDirectory(p));
-                e.put("readable", java.nio.file.Files.isReadable(p));
-                try {
-                    java.nio.file.attribute.BasicFileAttributes attrs =
-                        java.nio.file.Files.readAttributes(p, java.nio.file.attribute.BasicFileAttributes.class);
-                    if (!attrs.isDirectory()) {
-                        e.put("size", attrs.size());
-                    }
-                    e.put("modified", attrs.lastModifiedTime().toString());
-                } catch (Exception ignored) {}
-                try {
-                    java.util.Set<java.nio.file.attribute.PosixFilePermission> perms =
-                        java.nio.file.Files.getPosixFilePermissions(p);
-                    e.put("perms", java.nio.file.attribute.PosixFilePermissions.toString(perms));
-                } catch (Exception ignored) {}
-            }
-        } catch (Exception ex) {
-            e.put("exists", false);
-            e.put("error", ErrorText.forPage("pathEntry", ex));
-        }
-        return e;
     }
 }

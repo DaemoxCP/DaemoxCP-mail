@@ -507,6 +507,8 @@ final class WebmailHandlers {
                 SSLMailServer.LOGGER.warning("Nginx roundcube config not written: " + problem);
                 return false;
             }
+            // The visitor's own address behind Cloudflare: the file this one includes, if it is not there yet
+            org.daemoxcp.mail.system.NginxRealIp.ensureAtBoot();
             return true;
         } catch (Exception e) {
             SSLMailServer.LOGGER.warning("Could not regenerate Nginx roundcube config: " + e.getMessage());
