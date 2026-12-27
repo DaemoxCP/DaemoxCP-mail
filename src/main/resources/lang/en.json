@@ -7503,7 +7503,7 @@
   "server.um.dv24move.tests": "Before and after, without changing anything: the configuration according to doveconf, the listening ports, the authentication socket Postfix uses for sending, doveadm user {mailbox}, an LMTP delivery to {mailbox} stopped before the message, an IMAP login on 993 into {mailbox} with the master user (as the webmail does), and the ManageSieve extensions.",
   "server.um.dv24move.testsNoImap": "The IMAP login is skipped: the master password or Dovecot's certificate is not readable.",
   "server.um.dv24move.testsNoMailbox": "There is no active mailbox: only the configuration, the ports, the authentication socket and ManageSieve are tested, not a real login.",
-  "server.um.dv24move.downtime": "Dovecot stops for about a minute: IMAP, POP3 and the webmail do not answer, and sending from 587 waits. Postfix stays on and keeps incoming mail in its queue; at the end it delivers it.",
+  "server.um.dv24move.downtime": "Dovecot stops for about a minute: IMAP, POP3 and the webmail do not answer, and sending from 587 waits or fails, because Postfix asks Dovecot for the passwords: what was not sent is to be sent again. Postfix stays on and keeps incoming mail in its queue; at the end it delivers it.",
   "server.um.dv24move.job": "move to Dovecot 2.4",
   "server.um.dv24move.title": "Move to Dovecot 2.4",
   "server.um.dv24move.s1": "Preliminary checks, and the mail tests on 2.3",

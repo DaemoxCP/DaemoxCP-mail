@@ -7503,7 +7503,7 @@
   "server.um.dv24move.tests": "Prima e dopo, senza cambiare niente: la configurazione secondo doveconf, le porte in ascolto, il socket di autenticazione che Postfix usa per l'invio, doveadm user {mailbox}, una consegna LMTP a {mailbox} fermata prima del messaggio, un accesso IMAP su 993 in {mailbox} con l'utente principale (come fa la webmail), e le estensioni di ManageSieve.",
   "server.um.dv24move.testsNoImap": "L'accesso IMAP si salta: la password dell'utente principale o il certificato di Dovecot non si leggono.",
   "server.um.dv24move.testsNoMailbox": "Non c'è una casella attiva: si provano solo la configurazione, le porte, il socket di autenticazione e ManageSieve, non un accesso vero.",
-  "server.um.dv24move.downtime": "Dovecot si ferma per circa un minuto: IMAP, POP3 e la webmail non rispondono, e l'invio dalla 587 aspetta. Postfix resta acceso e tiene in coda la posta in arrivo; alla fine la consegna.",
+  "server.um.dv24move.downtime": "Dovecot si ferma per circa un minuto: IMAP, POP3 e la webmail non rispondono, e l'invio dalla 587 aspetta o non riesce, perché Postfix chiede le password a Dovecot: ciò che non è partito va mandato di nuovo. Postfix resta acceso e tiene in coda la posta in arrivo; alla fine la consegna.",
   "server.um.dv24move.job": "passaggio a Dovecot 2.4",
   "server.um.dv24move.title": "Passaggio a Dovecot 2.4",
   "server.um.dv24move.s1": "Controlli preliminari, e le prove della posta sulla 2.3",
