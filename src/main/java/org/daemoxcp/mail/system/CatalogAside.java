@@ -58,7 +58,7 @@ final class CatalogAside {
             for (Path p : list(repos)) Files.move(p, aside.resolve(p.getFileName()), StandardCopyOption.ATOMIC_MOVE);
             return true;
         } catch (IOException e) {
-            LOGGER.log(Level.WARNING, "[PkgBranch] the catalogs of now not put aside", e);
+            LOGGER.log(Level.WARNING, "[CatalogAside] the catalogs of now not put aside", e);
             back();
             return false;
         }
@@ -76,7 +76,7 @@ final class CatalogAside {
             Files.delete(aside);
             return true;
         } catch (IOException e) {
-            LOGGER.log(Level.WARNING, "[PkgBranch] the catalogs from before not put back", e);
+            LOGGER.log(Level.WARNING, "[CatalogAside] the catalogs from before not put back", e);
             return false;
         }
     }
@@ -86,7 +86,7 @@ final class CatalogAside {
         try {
             remove(aside);
         } catch (IOException e) {
-            LOGGER.log(Level.WARNING, "[PkgBranch] the catalogs from before not removed", e);
+            LOGGER.log(Level.WARNING, "[CatalogAside] the catalogs from before not removed", e);
         }
     }
 
