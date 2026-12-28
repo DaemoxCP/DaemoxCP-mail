@@ -8111,7 +8111,7 @@
   "server.installCheck.boot": "Dopo un riavvio",
   "server.installCheck.boot.ok": "Il pannello parte insieme al server.",
   "server.installCheck.bootNone.text": "Il pannello non parte insieme al server.",
-  "server.installCheck.bootNone.fix": "Menù da terminale, opzione 4. Oppure nel pannello, Diagnostica, «Sistema operativo», «Avvio automatico»: «Installa e abilita».",
+  "server.installCheck.bootNone.fix": "Menu del terminale, opzione 4. Oppure nel pannello, Diagnostica, «Sistema operativo», «Avvio automatico»: «Installa e abilita».",
   "server.installCheck.bootOff.text": "Il servizio è scritto ma spento: dopo un riavvio il pannello resta chiuso.",
   "server.installCheck.bootOff.fix": "sysrc {service}_enable=YES",
   "server.installCheck.bootOthers.text": "Adesso sono accesi, ma non partono con il server: {names}. Dopo un riavvio restano spenti.",
