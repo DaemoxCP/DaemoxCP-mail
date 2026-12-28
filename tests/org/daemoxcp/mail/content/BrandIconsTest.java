@@ -37,6 +37,13 @@ public class BrandIconsTest {
         }
     }
 
+    /**
+     * The horns stop where the card begins: their mask hides the whole card, not its outline alone. Until 28/12/2026 it
+     * hid the outline only, and the horns' feet, inside the card, showed through the lines cut in it (a bit of them showed at the corners).
+     */
+    static final Pattern HORNS_BEHIND = Pattern.compile("<mask id=\"hmail\"[^>]*><rect width=\"64\" height=\"64\" fill=\"#fff\"/>"
+            + "<rect x=\"10\" y=\"22\" width=\"44\" height=\"31\" rx=\"4.5\" fill=\"#000\" stroke=\"#000\" stroke-width=\"2.6\"/></mask>");
+
     static final Pattern NOT_A_DRAWING = Pattern.compile("(?i)<script|\\son[a-z]+\\s*=|href\\s*=|<image|<foreignObject|<style|@import|url\\((?!#)|javascript:");
 
     public static void main(String[] args) throws Exception {
@@ -55,6 +62,7 @@ public class BrandIconsTest {
             String svg = new String(resource("/vendor/" + name), StandardCharsets.UTF_8);
             check(name + ": an SVG, nothing but shapes (no script, handler, link, image or style)",
                     svg.startsWith("<svg xmlns=\"http://www.w3.org/2000/svg\"") && !NOT_A_DRAWING.matcher(svg).find());
+            check(name + ": the horns wholly behind the card", HORNS_BEHIND.matcher(svg).find());
         }
 
         System.out.println("== 3. The pages ==");
@@ -82,6 +90,7 @@ public class BrandIconsTest {
         for (String logo : List.of("docs/images/daemoxcp-mail-logo-light.svg", "docs/images/daemoxcp-mail-logo-dark.svg")) {
             String svg = Files.readString(Path.of(logo));
             check(logo + ": there, a drawing and its name only", !NOT_A_DRAWING.matcher(svg).find() && svg.contains(">Daemox<"));
+            check(logo + ": the horns wholly behind the card", HORNS_BEHIND.matcher(svg).find());
         }
 
         System.out.println(failed == 0 ? "\nALL PASSED" : "\nFAILED: " + failed);
