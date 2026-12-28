@@ -38,10 +38,10 @@ public class ProjectLinksTest {
     }
 
     static final List<String> URLS = List.of("https://daemoxcp.github.io", "https://github.com/DaemoxCP/DaemoxCP-mail", "https://github.com/DaemoxCP",
-            "https://www.pietrogdamico.com", "https://buymeacoffee.com/pietrogdamico", "https://www.paypal.com/paypalme/pietrogdamico28",
+            "https://t.me/DaemoxCP", "https://t.me/DaemoxCPchat", "https://www.pietrogdamico.com", "https://buymeacoffee.com/pietrogdamico", "https://www.paypal.com/paypalme/pietrogdamico28",
             "https://www.patreon.com/cw/pietrogdamico", "https://www.freebsd.org",
             "https://github.com/DaemoxCP/DaemoxCP-mail/blob/main/TRADEMARKS.md");
-    static final List<String> KEYS = List.of("footer.links", "footer.site", "footer.repo", "footer.org", "footer.author", "footer.coffee", "footer.paypal", "footer.patreon", "footer.newTab",
+    static final List<String> KEYS = List.of("footer.links", "footer.site", "footer.repo", "footer.org", "footer.news", "footer.chat", "footer.author", "footer.coffee", "footer.paypal", "footer.patreon", "footer.newTab",
             "footer.freebsd", "footer.trademarks");
     /**
      * The sentences the owners ask for on the pages that name them (TRADEMARKS.md, read on their own pages 18/12/2026):
@@ -69,7 +69,7 @@ public class ProjectLinksTest {
             found.add(href.find() ? href.group(1) : "?");
             allSafe &= tag.contains("target=\"_blank\"") && tag.contains("rel=\"noopener noreferrer\"");
         }
-        check("the nine links, in this order: " + found, found.equals(URLS));
+        check("the eleven links, in this order: " + found, found.equals(URLS));
         check("each in a new tab, without telling where the click came from (noopener noreferrer)", allSafe);
         Matcher item = Pattern.compile("<a [^>]*>(.*?)</a>").matcher(footer);
         boolean told = true, iconsQuiet = true;
@@ -99,7 +99,8 @@ public class ProjectLinksTest {
         for (String readme : List.of("README.md", "README.it.md")) {
             String text = Files.readString(Path.of(readme));
             check(readme + ": the same three ways to donate as the footer",
-                    text.contains("](" + URLS.get(4) + ")") && text.contains("](" + URLS.get(5) + ")") && text.contains("](" + URLS.get(6) + ")"));
+                    text.contains("](" + URLS.get(6) + ")") && text.contains("](" + URLS.get(7) + ")") && text.contains("](" + URLS.get(8) + ")"));
+            check(readme + ": the Telegram channel and group, as in the footer", text.contains("](" + URLS.get(3) + ")") && text.contains("](" + URLS.get(4) + ")"));
         }
         // The line after the copyright sign names its holder first: until 18/12/2026 it read "(c) 2026 FreeBSD 15 ...", as
         // if the copyright were FreeBSD's (a trademark of The FreeBSD Foundation, which has nothing to do with the panel).
