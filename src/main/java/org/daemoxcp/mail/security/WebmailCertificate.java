@@ -6,7 +6,7 @@ import java.nio.file.Path;
 
 /**
  * The webmail's own certificate, in the folder the panel keeps for it: nginx reads the files from there. Written by the
- * Webmail page and by menu option 3, which until 23/12/2026 only remembered where the files of whoever installs were, and
+ * Webmail page and by the terminal menu, which until 23/12/2026 only remembered where the files of whoever installs were, and
  * they had to stay there.
  */
 public final class WebmailCertificate {

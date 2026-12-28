@@ -38,8 +38,8 @@ public class WelcomeTest {
         } catch (java.io.IOException e) {
             check("the window's source read (run from the project's folder): " + e, false);
         }
-        // The wrap is nothing if a window is built elsewhere: until 12/12/2026 the emergency code's window (the very text
-        // checked above), the time zone's refusal and the menu's confirmations were MessageDialogBuilders of their own.
+        // The wrap is nothing if a window is built elsewhere: until 12/12/2026 the emergency code's window, the time
+        // zone's refusal and the menu's confirmations were MessageDialogBuilders of their own.
         try (java.util.stream.Stream<java.nio.file.Path> all = java.nio.file.Files.walk(java.nio.file.Path.of("src/main/java"))) {
             java.util.List<String> elsewhere = all.filter(f -> f.toString().endsWith(".java") && !f.endsWith("gui/Welcome.java")).filter(f -> {
                 try {
@@ -50,9 +50,6 @@ public class WelcomeTest {
             }).map(f -> f.getFileName().toString()).sorted().toList();
             check("every message window of the console is Welcome's (no MessageDialogBuilder elsewhere" + (elsewhere.isEmpty() ? "" : ": " + elsewhere) + ")",
                     elsewhere.isEmpty());
-            String commands = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/org/daemoxcp/mail/ConsoleCommands.java"));
-            int at = commands.indexOf("static void emergencyAccess(");
-            check("  the emergency code's window among them", at > 0 && commands.indexOf("new org.daemoxcp.mail.gui.Welcome(title, text", at) > at);
         } catch (java.io.IOException e) {
             check("the console's sources read (run from the project's folder): " + e, false);
         }

@@ -13,7 +13,7 @@ import java.util.logging.Logger;
 
 /**
  * Going back to the server as it was before a full reinstallation, without losing the mail that arrived
- * afterwards. Used by the console menu (menu option 6) and by the Updates page (the warning about the
+ * afterwards. Used by the terminal menu (Maintenance) and by the Updates page (the warning about the
  * interrupted reinstallation), with the same code.
  *
  * <p>Why it exists (finding 169): the reinstallation's way back is a boot environment, and /var/vmail is

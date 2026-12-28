@@ -127,9 +127,6 @@ public class CleanInstallFindingsTest {
         }
 
         System.out.println("\n== 5. The menu");
-        String chooser = read("src/main/java/org/daemoxcp/mail/gui/Chooser.java");
-        check("the menu starts on the item used last", chooser.contains("private static int lastSelected")
-                && chooser.contains("actionListBox.setSelectedIndex(") && chooser.contains("lastSelected = actionListBox.getSelectedIndex();"));
         String input = method(main, "public static String showTextInputDialogWithDefault(");
         check("Enter in the field confirms", input.contains("KeyType.Enter") && input.contains("result[0] = getText();"));
         check("  and Cancel is still the first button",
@@ -148,17 +145,8 @@ public class CleanInstallFindingsTest {
                 && server.contains("NginxMain.write(config)"));
 
         System.out.println("\n== 6. The README");
-        org.json.JSONObject en = new org.json.JSONObject(read("src/main/resources/lang/en.json"));
-        String start = ">>> " + en.getString("console.menu.start").replace("{product}", "DaemoxCP Mail") + " <<<";
-        check("EN: the start item as the menu shows it (" + start + ")", readme.contains("**" + start + "**")
-                && !readme.contains(">>> Start DaemoxCP Mail web server <<<"));
-        // The Italian guide opens the menu in Italian (--lang it): its words are the Italian menu's.
-        String startIt = ">>> " + new org.json.JSONObject(read("src/main/resources/lang/it.json")).getString("console.menu.start").replace("{product}", "DaemoxCP Mail") + " <<<";
-        check("IT: the same (" + startIt + ")", readmeIt.contains("**" + startIt + "**") && readmeIt.contains("java -jar daemoxcp-mail.jar --lang it\n") && !readmeIt.contains(">>> Start DaemoxCP Mail web server <<<"));
         check("EN and IT: freebsd-update shows a pager, q to go on", readme.contains("in a pager: press `q` to go on")
                 && readmeIt.contains("in un visualizzatore: premi `q` per andare avanti"));
-        check("EN and IT: Enter confirms a window with one field", readme.contains("Enter confirms what you typed")
-                && readmeIt.contains("Invio conferma"));
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);

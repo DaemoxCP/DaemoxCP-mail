@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /**
  * What nginx passes to the panel: Thunderbird's configuration and, where the webmail's block serves it, the MTA-STS
- * policy. The panel is asked on its own port, the one chosen in menu option 2.
+ * policy. The panel is asked on its own port, the one chosen in the terminal menu.
  *
  * <p>Until 26/12/2026 the port in those lines was always 2096, and with the panel on another one mail programs did not
  * find their settings. The files of servers installed before, or written before the port was changed, are put right at

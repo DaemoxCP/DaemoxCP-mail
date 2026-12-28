@@ -1,11 +1,11 @@
 package org.daemoxcp.mail;
 
-import com.googlecode.lanterna.gui2.*;
+import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.system.MenuChoices;
 
 /**
- * What the server's terminal does without the web: the first administrator, the one-time access code (from the
- * command line and from the menu), the folders emptied in an emergency, the address family, the panel's port, the
- * server's addresses.
+ * What the server's terminal does without the web: the menu opened, the first administrator, the one-time access code,
+ * the folders emptied in an emergency, the address family, the panel's port, the server's addresses.
  *
  * <p>Split out of {@link Main} (CLASS-SPLIT.md, stage 4a).
  */
@@ -13,8 +13,28 @@ public final class ConsoleCommands {
 
     private ConsoleCommands() {}
 
-    public static String showTextInputDialog(MultiWindowTextGUI gui, String title, String description) {
-        return Main.showTextInputDialogWithDefault(gui, title, description, "");
+    /**
+     * The menu of the server's terminal. Opening it changes nothing on the server outside the panel's own folders: what
+     * the panel puts right at its start is done by its start. {@code args}: as they were typed, --lang included.
+     */
+    static void menu(String[] args) throws java.io.IOException {
+        if (Main.nonInteractive) {
+            System.err.println(I18n.tr("console.noTerminal", java.util.Map.of("service", org.daemoxcp.mail.system.PanelRcScript.NAME)));
+            System.exit(64);
+        }
+        boolean firstTime = org.daemoxcp.mail.i18n.ConsoleLanguage.fromFlag(args, I18n.LANGUAGES, v -> { }) == null
+                && MenuChoices.get(MenuChoices.LANGUAGE).isEmpty();
+        // The log lines go to menu.log: on the terminal, only the sentences written for who is in front of it (MenuLog).
+        org.daemoxcp.mail.util.MenuLog.start(org.daemoxcp.mail.system.ReinstallJob.menuLog());
+        try (com.googlecode.lanterna.screen.Screen screen = new com.googlecode.lanterna.terminal.DefaultTerminalFactory().createScreen()) {
+            screen.startScreen();
+            org.daemoxcp.mail.util.MenuLog.screen();
+            new TerminalMenu(new com.googlecode.lanterna.gui2.MultiWindowTextGUI(screen, new com.googlecode.lanterna.gui2.DefaultWindowManager(),
+                    new com.googlecode.lanterna.gui2.EmptySpace(com.googlecode.lanterna.TextColor.ANSI.BLUE))).run(firstTime);
+        } finally {
+            org.daemoxcp.mail.util.MenuLog.stop();
+        }
+        System.exit(0);
     }
 
     /**
@@ -25,46 +45,73 @@ public final class ConsoleCommands {
      * Expects mailDatabase already connected; returns the process exit code.
      */
     public static int createFirstAdmin(String username, String email, java.io.PrintStream out, java.io.PrintStream err) {
-        if (!org.daemoxcp.mail.webserver.SecurityUtils.isValidUsername(username)) {
-            err.println(org.daemoxcp.mail.i18n.I18n.tr("console.admin.badName"));
+        String why = org.daemoxcp.mail.security.LoginCodes.validEmail(email) || !org.daemoxcp.mail.webserver.SecurityUtils.isValidUsername(username)
+                ? makeFirstAdmin(username, email) : I18n.tr("console.admin.badEmail");
+        if (why != null) {
+            err.println(why);
             return 2;
         }
-        if (!org.daemoxcp.mail.security.LoginCodes.validEmail(email)) {
-            err.println(org.daemoxcp.mail.i18n.I18n.tr("console.admin.badEmail"));
-            return 2;
-        }
-        try {
-            Main.mailDatabase.schema.createSchema();
-            org.daemoxcp.mail.security.AuthStore.migrate();
-        } catch (Exception e) {
-            err.println(org.daemoxcp.mail.i18n.I18n.tr("console.admin.tablesFailed", java.util.Map.of("e", String.valueOf(e.getMessage()))));
-            return 2;
-        }
-        if (Main.mailDatabase.hasAdminUser()) {
-            err.println(org.daemoxcp.mail.i18n.I18n.tr("console.admin.exists"));
-            return 2;
-        }
-        org.daemoxcp.mail.security.AuthStore.Created created =
-                org.daemoxcp.mail.security.AuthStore.createAdmin(username, email, "superadmin");
-        if (created.result() != org.daemoxcp.mail.security.AuthStore.CreateResult.CREATED) {
-            err.println(switch (created.result()) {
-                case NAME_TAKEN -> org.daemoxcp.mail.i18n.I18n.tr("console.admin.nameTaken");
-                case EMAIL_TAKEN -> org.daemoxcp.mail.i18n.I18n.tr("console.admin.emailTaken");
-                default -> org.daemoxcp.mail.i18n.I18n.tr("console.admin.notCreated");
+        org.daemoxcp.mail.security.AuthStore.Admin admin = org.daemoxcp.mail.security.AuthStore.adminByUsername(username).orElseThrow();
+        String code = org.daemoxcp.mail.security.LoginCodes.issueConsoleCode(admin);
+        out.println(I18n.tr("console.admin.created", java.util.Map.of("name", username, "email", email)));
+        out.println(I18n.tr("console.code.line", java.util.Map.of("name", username, "code", org.daemoxcp.mail.security.LoginCodes.grouped(code))));
+        out.println(I18n.tr("console.code.useFirst", java.util.Map.of("link", I18n.tr("login.consoleLink"))));
+        return 0;
+    }
+
+    /**
+     * The panel's tables and in them the first administrator, superadmin: null when made, otherwise why not. The email may
+     * be missing only for one that was already in the panel, made again by a new installation.
+     */
+    static String makeFirstAdmin(String username, String email) {
+        if (!org.daemoxcp.mail.webserver.SecurityUtils.isValidUsername(username)) return I18n.tr("console.admin.badName");
+        if (!email.isEmpty() && !org.daemoxcp.mail.security.LoginCodes.validEmail(email)) return I18n.tr("console.admin.badEmail");
+        String tables = tables("console.admin.tablesFailed");
+        if (tables != null) return tables;
+        if (Main.mailDatabase.hasAdminUser()) return I18n.tr("console.admin.exists");
+        org.daemoxcp.mail.security.AuthStore.Created created = org.daemoxcp.mail.security.AuthStore.createAdmin(username, email, "superadmin");
+        if (created.result() != org.daemoxcp.mail.security.AuthStore.CreateResult.CREATED)
+            return I18n.tr(switch (created.result()) {
+                case NAME_TAKEN -> "console.admin.nameTaken";
+                case EMAIL_TAKEN -> "console.admin.emailTaken";
+                default -> "console.admin.notCreated";
             });
-            return 2;
-        }
         // The mail server name, written by the installation from the menu, in the settings too.
         String hostname = Main.dbManager != null ? Main.dbManager.getMailHostname() : null;
         if (hostname != null && hostname.trim().contains(".") && Main.mailDatabase.getSetting("mail_hostname", "").isEmpty())
             Main.mailDatabase.setSetting("mail_hostname", hostname.trim().toLowerCase(java.util.Locale.ROOT));
-        org.daemoxcp.mail.security.AuthStore.Admin admin =
-                org.daemoxcp.mail.security.AuthStore.adminById(created.id()).orElseThrow();
-        String code = org.daemoxcp.mail.security.LoginCodes.issueConsoleCode(admin);
-        out.println(org.daemoxcp.mail.i18n.I18n.tr("console.admin.created", java.util.Map.of("name", username, "email", email)));
-        out.println(org.daemoxcp.mail.i18n.I18n.tr("console.code.line", java.util.Map.of("name", username, "code", org.daemoxcp.mail.security.LoginCodes.grouped(code))));
-        out.println(org.daemoxcp.mail.i18n.I18n.tr("console.code.useFirst", java.util.Map.of("link", org.daemoxcp.mail.i18n.I18n.tr("login.consoleLink"))));
-        return 0;
+        return null;
+    }
+
+    /** The panel's tables ready (finding 248: on a server just installed those of the sign-in are not there yet); null, or why not. */
+    private static String tables(String failed) {
+        try {
+            Main.mailDatabase.schema.createSchema();
+            org.daemoxcp.mail.security.AuthStore.migrate();
+            return null;
+        } catch (Exception e) {
+            return I18n.tr(failed, java.util.Map.of("e", String.valueOf(e.getMessage())));
+        }
+    }
+
+    /**
+     * At the end of an installation: the first administrator given in the menu's step 2, when there was no MySQL yet to
+     * write them in. What to say about it, or "" when none was given. Expects mailDatabase already connected.
+     */
+    static String makeChosenAdministrator() {
+        String name = MenuChoices.get(MenuChoices.ADMIN), email = MenuChoices.get(MenuChoices.ADMIN_EMAIL);
+        if (name.isEmpty()) return "";
+        String why = makeFirstAdmin(name, email);
+        if (why != null) return why;
+        MenuChoices.set(MenuChoices.ADMIN, "");
+        MenuChoices.set(MenuChoices.ADMIN_EMAIL, "");
+        return I18n.tr("console.admin.created", java.util.Map.of("name", name, "email", email.isEmpty() ? "-" : email));
+    }
+
+    /** From the menu: MySQL reached and the panel's tables ready; null, or why not. */
+    static String database() {
+        String notConnected = Main.connectFromConfig();
+        return notConnected != null ? notConnected : tables("console.code.tablesFailed");
     }
 
     /**
@@ -85,73 +132,31 @@ public final class ConsoleCommands {
      * Expects mailDatabase already connected.
      */
     static ConsoleResult accessCode(String username) {
-        try {
-            // The schema first, like --create-admin (finding 248): on a freshly installed server the access
-            // tables are not there yet.
-            Main.mailDatabase.schema.createSchema();
-            org.daemoxcp.mail.security.AuthStore.migrate();
-        } catch (Exception e) {
-            return new ConsoleResult(false, org.daemoxcp.mail.i18n.I18n.tr("console.code.tablesFailed", java.util.Map.of("e", String.valueOf(e.getMessage()))));
-        }
+        String tables = tables("console.code.tablesFailed");
+        if (tables != null) return new ConsoleResult(false, tables);
         java.util.List<org.daemoxcp.mail.security.AuthStore.Admin> admins = org.daemoxcp.mail.security.AuthStore.admins().stream()
                 .filter(org.daemoxcp.mail.security.AuthStore.Admin::active).toList();
         java.util.Optional<org.daemoxcp.mail.security.AuthStore.Admin> admin = username != null
                 ? org.daemoxcp.mail.security.AuthStore.adminByUsername(username)
                 : admins.size() == 1 ? java.util.Optional.of(admins.get(0)) : java.util.Optional.empty();
         if (admin.isEmpty()) {
-            return new ConsoleResult(false, username != null ? org.daemoxcp.mail.i18n.I18n.tr("console.code.noSuchAdmin", java.util.Map.of("name", username))
-                    : admins.isEmpty() ? org.daemoxcp.mail.i18n.I18n.tr("console.code.noAdmin", java.util.Map.of("cmd", "--create-admin <name> <email>"))
-                    : org.daemoxcp.mail.i18n.I18n.tr("console.code.whichAdmin", java.util.Map.of("cmd", "--access-code <name>", "names", String.join(", ", admins.stream().map(org.daemoxcp.mail.security.AuthStore.Admin::username).toList()))));
+            return new ConsoleResult(false, username != null ? I18n.tr("console.code.noSuchAdmin", java.util.Map.of("name", username))
+                    : admins.isEmpty() ? I18n.tr("console.code.noAdmin", java.util.Map.of("cmd", "--create-admin <name> <email>"))
+                    : I18n.tr("console.code.whichAdmin", java.util.Map.of("cmd", "--access-code <name>", "names", String.join(", ", admins.stream().map(org.daemoxcp.mail.security.AuthStore.Admin::username).toList()))));
         }
-        String code = org.daemoxcp.mail.security.LoginCodes.issueConsoleCode(admin.get());
-        return new ConsoleResult(true, org.daemoxcp.mail.i18n.I18n.tr("console.code.line", java.util.Map.of("name", admin.get().username(), "code", org.daemoxcp.mail.security.LoginCodes.grouped(code))) + "\n"
-                + org.daemoxcp.mail.i18n.I18n.tr("console.code.use", java.util.Map.of("link", org.daemoxcp.mail.i18n.I18n.tr("login.consoleLink"))));
+        org.daemoxcp.mail.security.EmergencyCode.Given g = org.daemoxcp.mail.security.EmergencyCode.make(admin.get());
+        return new ConsoleResult(true, I18n.tr("console.code.line", java.util.Map.of("name", g.username(), "code", g.code())) + "\n"
+                + I18n.tr("console.code.use", java.util.Map.of("link", I18n.tr("login.consoleLink"))) + "\n" + noticeText(g));
     }
 
-    /**
-     * From the terminal menu: the emergency access code, for when passkeys and email are not
-     * enough. If there is no administrator yet, the first one is created here.
-     */
-    static void emergencyAccess(MultiWindowTextGUI gui) {
-        String title = org.daemoxcp.mail.i18n.I18n.tr("console.menu.code");
-        String notConnected = Main.connectFromConfig();
-        if (notConnected != null) {
-            message(gui, title, notConnected);
-            return;
-        }
-        try {
-            Main.mailDatabase.schema.createSchema();   // finding 248, like --create-admin
-            org.daemoxcp.mail.security.AuthStore.migrate();
-        } catch (Exception e) {
-            message(gui, title, org.daemoxcp.mail.i18n.I18n.tr("console.code.tablesFailed", java.util.Map.of("e", String.valueOf(e.getMessage()))));
-            return;
-        }
-        java.util.List<String> names = org.daemoxcp.mail.security.AuthStore.admins().stream()
-                .filter(org.daemoxcp.mail.security.AuthStore.Admin::active)
-                .map(org.daemoxcp.mail.security.AuthStore.Admin::username).toList();
-        if (names.isEmpty()) {
-            String name = showTextInputDialog(gui, org.daemoxcp.mail.i18n.I18n.tr("console.admin.firstTitle"),
-                    org.daemoxcp.mail.i18n.I18n.tr("console.admin.askName"));
-            if (name == null || name.isBlank()) return;
-            String email = showTextInputDialog(gui, org.daemoxcp.mail.i18n.I18n.tr("console.admin.firstTitle"), org.daemoxcp.mail.i18n.I18n.tr("console.admin.askEmail"));
-            if (email == null || email.isBlank()) return;
-            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-            java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
-            int rc = createFirstAdmin(name.trim(), email.trim(), new java.io.PrintStream(out, true, java.nio.charset.StandardCharsets.UTF_8),
-                    new java.io.PrintStream(err, true, java.nio.charset.StandardCharsets.UTF_8));
-            message(gui, org.daemoxcp.mail.i18n.I18n.tr("console.admin.firstTitle"), (rc == 0 ? out : err).toString(java.nio.charset.StandardCharsets.UTF_8).trim());
-            return;
-        }
-        String chosen = names.size() == 1 ? names.get(0)
-                : new com.googlecode.lanterna.gui2.dialogs.ListSelectDialogBuilder<String>()
-                        .setTitle(title).setDescription(org.daemoxcp.mail.i18n.I18n.tr("console.code.whichTitle"))
-                        .addListItems(names.toArray(new String[0])).build().showDialog(gui);
-        if (chosen == null) return;
-        message(gui, title, accessCode(chosen).text());
-    }
-
-    private static void message(MultiWindowTextGUI gui, String title, String text) {
-        new org.daemoxcp.mail.gui.Welcome(title, text).show(gui);
+    /** That the code leaves a trace, and whether its administrator was told by email. */
+    static String noticeText(org.daemoxcp.mail.security.EmergencyCode.Given g) {
+        return I18n.tr("console.access.logged") + " " + I18n.tr(switch (g.notice()) {
+            case SENT -> "console.access.told";
+            case NOT_SENT -> "console.access.notTold";
+            case NO_EMAIL -> "console.access.noEmail";
+            case FIRST -> "console.access.first";
+        }, java.util.Map.of("name", g.username()));
     }
 
     /** The check's lines fit in any terminal. */
@@ -187,50 +192,11 @@ public final class ConsoleCommands {
         return org.daemoxcp.mail.system.InstallCheck.console(System.out, CHECK_WIDTH);
     }
 
-    /** Whoever installs has read that the panel does not update a base system made of packages, and goes on. */
-    private static boolean packagedBaseAccepted;
-
-    /** Cancel is the button already selected: Enter does not go on. */
-    private static boolean goOnAllTheSame(MultiWindowTextGUI gui, String text) {
-        return new org.daemoxcp.mail.gui.Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.install.beforeTitle"), text, com.googlecode.lanterna.gui2.dialogs.MessageDialogButton.Cancel,
-                com.googlecode.lanterna.gui2.dialogs.MessageDialogButton.OK).show(gui) == com.googlecode.lanterna.gui2.dialogs.MessageDialogButton.OK;
-    }
-
     /**
-     * Before an installation from the menu touches anything: what would stop it halfway (no network, no space), said with
-     * what to do. False when it must not start.
-     */
-    static boolean mayInstall(MultiWindowTextGUI gui) {
-        com.googlecode.lanterna.gui2.BasicWindow w = new com.googlecode.lanterna.gui2.BasicWindow(org.daemoxcp.mail.i18n.I18n.tr("console.menu.installTitle"));
-        w.setComponent(new com.googlecode.lanterna.gui2.Label(org.daemoxcp.mail.i18n.I18n.tr("console.stop.looking")));
-        w.setHints(java.util.List.of(com.googlecode.lanterna.gui2.Window.Hint.CENTERED));
-        gui.addWindow(w);
-        java.util.List<String> stops;
-        String packagedBase;
-        try {
-            gui.updateScreen();
-            stops = org.daemoxcp.mail.system.InstallCheck.beforeInstalling();
-            packagedBase = stops.isEmpty() && !packagedBaseAccepted ? org.daemoxcp.mail.system.InstallCheck.packagedBaseWarning() : null;
-        } catch (java.io.IOException e) {
-            throw new java.io.UncheckedIOException(e);
-        } finally {
-            w.close();
-        }
-        if (stops.isEmpty()) {
-            if (packagedBase == null) return true;
-            // It works, but not FreeBSD's updates: now, with nothing on the server, it is easy to change. Asked once.
-            packagedBaseAccepted = goOnAllTheSame(gui, packagedBase + org.daemoxcp.mail.i18n.I18n.tr("console.stop.packagedBase"));
-            return packagedBaseAccepted;
-        }
-        message(gui, org.daemoxcp.mail.i18n.I18n.tr("console.stop.title"),
-                org.daemoxcp.mail.i18n.I18n.tr("console.stop.text") + "\n\n- " + String.join("\n\n- ", stops));
-        return false;
-    }
-
-    /**
-     * java -jar daemoxcp-mail.jar --access-code [name]: a one-time eight-digit code
+     * java -jar daemoxcp-mail.jar --access-code [name]: a one-time twelve-digit code
      * to get in without email or passkey (first access, lost email). Only whoever has a
-     * shell on the server can generate it; it is valid for 15 minutes, once. Returns the process exit code.
+     * shell on the server can generate it; it is valid for 15 minutes, once. It is written in the activity log, and
+     * that administrator is told by email. Returns the process exit code.
      */
     static int printAccessCode(String username) {
         String notConnected = Main.connectFromConfig();

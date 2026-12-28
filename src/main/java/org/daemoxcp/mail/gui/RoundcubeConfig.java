@@ -17,9 +17,9 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Menu option 3: the webmail's name, port and certificate, needed before installing the mail server.
+ * Menu option 2, the webmail: its name, port and certificate, needed before installing the mail server.
  *
- * <p>One question at a time, like option 2 ({@link GuidedSetup}, 23/12/2026): the certificate and the key are pasted, or
+ * <p>One question at a time, like the panel's ({@link GuidedSetup}, 23/12/2026): the certificate and the key are pasted, or
  * read from a file, and the panel keeps its own copy (WebmailCertificate). In the whole form they are the paths of two
  * files that must stay where they are, because nginx reads them from there.
  */
@@ -90,11 +90,11 @@ public class RoundcubeConfig implements GuidedSetup.Form {
     // ===================== One question at a time =====================
 
     /**
-     * Menu option 3: one question at a time, or the whole form. With the mail server already installed it is said first
+     * One question at a time, or the whole form. With the mail server already installed it is said first
      * that these are the next installation's: the webmail in use changes from its page in the panel.
      */
     public void open(MultiWindowTextGUI gui) {
-        String text = (database_manager.isServiceInstalled("roundcube") ? I18n.tr("console.rc.alreadyInstalled") + "\n\n" : "")
+        String text = (org.daemoxcp.mail.system.ReinstallJob.mailServerHere(database_manager.isServiceInstalled("postfix")) ? I18n.tr("console.rc.alreadyInstalled") + "\n\n" : "")
                 + I18n.tr("console.guide.choose");
         int how = GuidedSetup.choose(gui, I18n.tr("console.rc.title"), text,
                 I18n.tr("console.guide.stepByStep"), I18n.tr("console.guide.allTogether"), I18n.tr("console.cancel"));

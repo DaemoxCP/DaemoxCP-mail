@@ -316,7 +316,7 @@ final class WebmailHandlers {
                         return;
                     }
 
-                    // The same check as menu option 3 (PemTls): the certificate can be read, is valid now, covers the
+                    // The same check as the terminal menu (PemTls): the certificate can be read, is valid now, covers the
                     // webmail's name, and the key really is its own. Before, files and database were saved even with
                     // a wrong key, and only nginx noticed (live test on the VM, 2026-11-20): the database was left
                     // with certificates that do not work. Nothing is written until the check passes.

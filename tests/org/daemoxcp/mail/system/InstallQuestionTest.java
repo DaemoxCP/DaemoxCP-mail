@@ -9,7 +9,7 @@ import java.util.stream.Stream;
 import org.daemoxcp.mail.i18n.I18n;
 
 /**
- * What the terminal menu asks before option 4: on a server without a mail server, what it installs; with one, the
+ * What the terminal menu asks before an installation: on a server without a mail server, nothing; with one, the
  * domains whose mail would be deleted, by name, and whether the server of now can be had back. In both languages,
  * on a mail folder of its own.
  *
@@ -50,7 +50,7 @@ public class InstallQuestionTest {
                 Files.deleteIfExists(InstallQuestion.installed);
                 whole[0] = true;
                 String q = InstallQuestion.text();
-                check("a new server: what it installs, no word about deleting", q.equals(I18n.t(lang, "console.menu.installAsk")));
+                check("a new server: nothing to lose, nothing to ask", q.isEmpty());
 
                 Files.writeString(InstallQuestion.installed, "");
                 q = InstallQuestion.text();
@@ -85,29 +85,36 @@ public class InstallQuestionTest {
                 q = InstallQuestion.text();
                 String at = InstallQuestion.attention();
                 check("the first installation stopped halfway: started again, nothing is lost", q.equals(I18n.t(lang, "console.menu.installHalfway"))
-                        && at.contains("4)") && !at.contains("6)") && !at.contains("{"));
+                        && at.toLowerCase().contains(option(lang, 3)) && !at.toLowerCase().contains(option(lang, 7)) && !at.contains("{"));
                 for (String holds : new String[]{"mail-3", "mail-0", ""}) {
                     kept[0] = new PackageWayBack.Copy(copy, false, holds);
                     q = InstallQuestion.text();
                     at = InstallQuestion.attention();
                     check("one on a server with mail (\"" + holds + "\"): the copy that has it, and that this makes an empty one",
-                            q.equals(I18n.t(lang, "console.menu.installHalfway.kept")) && at.contains("6)") && at.contains(copy) && at.contains("4)") && !at.contains("{"));
+                            q.equals(I18n.t(lang, "console.menu.installHalfway.kept")) && at.toLowerCase().contains(option(lang, 7)) && at.contains(copy) && at.toLowerCase().contains(option(lang, 3)) && !at.contains("{"));
                 }
                 kept[0] = null;
                 q = InstallQuestion.text();
                 at = InstallQuestion.attention();
-                check("no copy at all: no option 6 promised", q.equals(I18n.t(lang, "console.menu.installAsk")) && !at.contains("6)") && at.contains("4)") && !at.contains("{"));
+                check("no copy at all: no option 7 promised", q.isEmpty() && !at.toLowerCase().contains(option(lang, 7)) && at.toLowerCase().contains(option(lang, 3)) && !at.contains("{"));
                 halfway[0] = false;
             }
             clean(base.resolve("vmail"));
             I18n.setCurrent("en");
-            check("no mail folder at all: a new server", InstallQuestion.text().equals(I18n.t("en", "console.menu.installAsk")));
+            check("no mail folder at all: a new server", InstallQuestion.text().isEmpty());
             System.out.println("  (this system's own answer: a whole way back " + InstallQuestion.wholeWayBack() + ")");
         } finally {
             clean(base);
         }
         System.out.println(passed + " passed, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    /** How the texts name one of the menu's entries: the word of the first text that names one, taken from the panel's own. */
+    static String option(String lang, int n) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\S+) 7").matcher(I18n.t(lang, "console.menu.installAgain.way"));
+        if (!m.find()) throw new IllegalStateException("the way back names no entry of the menu");
+        return m.group(1).replaceAll(".*'", "") + " " + n;
     }
 
     static void clean(Path p) throws Exception {

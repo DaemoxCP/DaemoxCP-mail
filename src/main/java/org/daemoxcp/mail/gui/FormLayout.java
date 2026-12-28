@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * The whole form of a menu option ("Everything on one page"), drawn to fit the terminal it is in, from 80 x 24 up. Until
+ * The whole form of the menu's second step ("Everything on one page"), drawn to fit the terminal it is in, from 80 x 24 up. Until
  * 26/12/2026 it wanted 110 x 36: in a terminal as they come the longer names of the fields were cut, in Italian more than
  * in English, and the explanations lost their last lines. Now the names are always whole: the boxes take the columns that
  * are left, and the boxes for a PEM the rows that are left. What a field wants is said below, for the field one is in. The

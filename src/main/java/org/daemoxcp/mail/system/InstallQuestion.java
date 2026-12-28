@@ -14,10 +14,9 @@ import java.util.function.BooleanSupplier;
 import org.daemoxcp.mail.i18n.I18n;
 
 /**
- * What the terminal menu asks before it installs the mail server (option 4). On a server just made: what it installs.
- * On one that has a mail server already, first what would be deleted, by name, and whether it can be had back: the same
- * long warning for everybody ("if it is already installed...") was read by nobody, and did not say that the way back
- * makes itself (DaemoxCP Web's option 4 asks in the same way, 23/12/2026).
+ * What the terminal menu asks before it installs the mail server where there is one already: first what would be deleted,
+ * by name, and whether it can be had back. The same long warning for everybody ("if it is already installed...") was read
+ * by nobody, and did not say that the way back makes itself (23/12/2026).
  */
 public final class InstallQuestion {
 
@@ -34,13 +33,14 @@ public final class InstallQuestion {
 
     private InstallQuestion() {}
 
+    /** "" on a server just made: there is nothing to lose. */
     public static String text() {
         // Stopped halfway: the server is empty now whatever it had, and "no mail is here" would hide that a copy has it.
         PackageWayBack.Copy copy = halfway.getAsBoolean() ? kept.get() : null;
         if (copy != null && copy.noMailServer()) return I18n.tr("console.menu.installHalfway");
         if (copy != null && !copy.halfway()) return I18n.tr("console.menu.installHalfway.kept");
         List<String> domains = domains();
-        if (domains.isEmpty() && !Files.exists(installed)) return I18n.tr("console.menu.installAsk");
+        if (domains.isEmpty() && !Files.exists(installed)) return "";
         String way = I18n.tr(wayBack.getAsBoolean() ? "console.menu.installAgain.way" : "console.menu.installAgain.noWay");
         if (domains.isEmpty()) return I18n.tr("console.menu.installAgain.empty", Map.of("way", way));
         StringBuilder names = new StringBuilder();

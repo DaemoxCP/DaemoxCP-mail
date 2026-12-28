@@ -26,10 +26,10 @@ import java.util.Map;
 /**
  * The panel's TLS certificate and key in PEM: reading and checking (finding 243).
  *
- * <p>The panel certificate is set only from menu option 2, and the panel used it as it was: a
+ * <p>The panel certificate is set only from the terminal menu, and the panel used it as it was: a
  * certificate that does not cover the panel's name, expired, or a key that is not its own were discovered only at the first
  * startup, with the server not starting or with the browser (and Cloudflare in Full (strict) mode) rejecting it. Now
- * menu option 2 checks them before saving, and certificate and key can also be given as the path of a file (for
+ * the menu checks them before saving, and certificate and key can also be given as the path of a file (for
  * example the Cloudflare Origin Certificate copied with scp), instead of pasting them into a three-line box.
  *
  * <p>Reading the key is what the TLS server already did (SSLMailServer), moved here so that the server and

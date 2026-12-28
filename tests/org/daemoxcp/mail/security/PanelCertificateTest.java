@@ -9,7 +9,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 /**
- * The panel's certificate checked before menu option 2 saves it (finding 243), and the provider firewall's list
+ * The panel's certificate checked before the terminal menu saves it (finding 243), and the provider firewall's list
  * (finding 245). Certificates and keys are made here with openssl (FreeBSD base):
  *  1. a certificate and its key for the panel's name: saved, with what it covers, the issuer and the expiry (one
  *     made a second ago is valid: ten minutes of clock skew are tolerated on its start);

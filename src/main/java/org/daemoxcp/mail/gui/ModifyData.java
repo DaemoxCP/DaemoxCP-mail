@@ -96,9 +96,21 @@ public class ModifyData implements GuidedSetup.Form {
         textBox.setText(value == null ? "" : value);
     }
 
+    /** What is saved now, as a fingerprint: a running panel is started again only when something changed. */
+    public static String fingerprint() {
+        try (ResultSet r = org.daemoxcp.mail.Main.dbManager.get_data_config()) {
+            if (!r.next()) return "";
+            StringBuilder b = new StringBuilder();
+            for (String c : List.of("panel_port", "panel_host", "panel_ssl_cert", "panel_ssl_chain")) b.append(r.getString(c)).append('\n');
+            return b.append(org.daemoxcp.mail.Main.dbManager.panelTlsKey()).toString();
+        } catch (SQLException e) {
+            return "";
+        }
+    }
+
     // ===================== One question at a time =====================
 
-    /** Menu option 2: one question at a time, or the whole form. */
+    /** The menu's step 2, the panel: one question at a time, or the whole form. */
     public void open(MultiWindowTextGUI gui) {
         int how = GuidedSetup.choose(gui, I18n.tr("console.cfg.title"), I18n.tr("console.guide.choose"),
                 I18n.tr("console.guide.stepByStep"), I18n.tr("console.guide.allTogether"), I18n.tr("console.cancel"));

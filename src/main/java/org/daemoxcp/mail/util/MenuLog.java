@@ -53,6 +53,14 @@ public final class MenuLog extends Handler {
         current = log;
     }
 
+    /**
+     * The menu is on the screen: from now on not even the warnings go to the terminal, where they would be drawn over its
+     * pages. What did not go well is in the pages, written for who reads them; the lines are in the file.
+     */
+    public static synchronized void screen() {
+        if (current != null) for (Handler h : current.before.keySet()) h.setLevel(Level.OFF);
+    }
+
     /** On the terminal again, as before {@link #start}. */
     public static synchronized void stop() {
         if (current == null) return;

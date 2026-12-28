@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Menu options 2 and 3 one question at a time: a name, its certificate, the key; for the panel and for the webmail, with
+ * Menu option 2 one question at a time: a name, its certificate, the key; for the panel and for the webmail, with
  * the same windows. Each answer is checked before the next question, with what to do about it: the name in the DNS and
  * through Cloudflare, the certificate for that name, the key that belongs to it. Asked for by the owner (23/12/2026): the
  * installation must be understood by whoever does it for the first time, and must say what went wrong while it can still
@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  * <p>The windows fit in a terminal of 80 x 24. What is saved goes through the form ({@link ModifyData},
  * {@link RoundcubeConfig}): the same checks, the same summary, the same way of saving.
  */
-final class GuidedSetup {
+public final class GuidedSetup {
 
     /** Where a step leads. */
     enum Go { NEXT, BACK, CANCEL }
@@ -98,6 +98,29 @@ final class GuidedSetup {
     static String onlyName(MultiWindowTextGUI gui, Named named) {
         Asked a = askName(gui, named, proposed(named.name()));
         return a.go() == Go.NEXT ? a.value() : null;
+    }
+
+    /** The first administrator of the panel: the name one signs in with, and the email that receives the access codes. */
+    public record Who(String username, String email) {}
+
+    /** The first administrator, asked until both answers are right; null when given up. */
+    public static Who administrator(MultiWindowTextGUI gui, Who now) {
+        String username = now.username(), email = now.email();
+        while (true) {
+            Asked a = ask(gui, "panel", "who.title", I18n.tr("console.guide.who.text"), false, true, username, email);
+            if (a.go() != Go.NEXT) return null;
+            username = a.values().get(0);
+            email = a.values().get(1);
+            String problem = whoProblem(username, email);
+            if (problem == null) return new Who(username, email);
+            say(gui, "panel", "who.title", problem);
+        }
+    }
+
+    /** What is wrong with the first administrator's name and email, or null: the rules of --create-admin. Pure. */
+    static String whoProblem(String username, String email) {
+        if (!org.daemoxcp.mail.webserver.SecurityUtils.isValidUsername(username)) return I18n.tr("console.admin.badName");
+        return org.daemoxcp.mail.security.LoginCodes.validEmail(email) ? null : I18n.tr("console.admin.badEmail");
     }
 
     void run() {
@@ -248,13 +271,21 @@ final class GuidedSetup {
     // ===================== The windows =====================
 
     /** The answer to a question: where to go, and what was typed. */
-    private record Asked(Go go, String value) {}
+    private record Asked(Go go, List<String> values) {
+        Asked(Go go, String value) { this(go, List.of(value)); }
+        String value() { return values.get(0); }
+    }
+
+    /** One field: of several lines for a PEM. */
+    private static Asked ask(MultiWindowTextGUI gui, String whose, String title, String text, boolean pem, String value) {
+        return ask(gui, whose, title, text, pem, false, value);
+    }
 
     /**
-     * A window with its text, one field (of several lines for a PEM), and Back, Next, Cancel. Enter in a field of one
-     * line goes to Next's button; Esc cancels.
+     * A window with its text, one field or the administrator's two with their names ({@code who}), and Back, Next, Cancel.
+     * Enter in a field of one line goes to Next's button; Esc cancels.
      */
-    private static Asked ask(MultiWindowTextGUI gui, String whose, String title, String text, boolean pem, String value) {
+    private static Asked ask(MultiWindowTextGUI gui, String whose, String title, String text, boolean pem, boolean who, String... values) {
         TerminalSize screen = gui.getScreen().getTerminalSize();
         int width = Welcome.width(screen.getColumns());
         Asked[] answer = {new Asked(Go.CANCEL, "")};
@@ -265,19 +296,23 @@ final class GuidedSetup {
         p.addComponent(new EmptySpace(new TerminalSize(1, 1)));
         // What is left of the screen under the text, for a PEM: at least three lines, at most eight.
         int lines = pem ? Math.max(3, Math.min(8, screen.getRows() - shown.split("\n", -1).length - 7)) : 1;
-        TextBox box = new TextBox(new TerminalSize(width - 2, lines), value == null ? "" : value,
-                pem ? TextBox.Style.MULTI_LINE : TextBox.Style.SINGLE_LINE);
-        if (!pem) box.setValidationPattern(Pattern.compile("[a-zA-Z0-9.:\\[\\]/-]*"));
-        p.addComponent(box);
+        TextBox[] boxes = new TextBox[values.length];
+        for (int i = 0; i < values.length; i++) {
+            boxes[i] = new TextBox(new TerminalSize(width - 2, lines), values[i] == null ? "" : values[i],
+                    pem ? TextBox.Style.MULTI_LINE : TextBox.Style.SINGLE_LINE);
+            if (who) p.addComponent(new Label(I18n.tr(i == 0 ? "console.guide.who.name" : "console.guide.who.email")));
+            else if (!pem) boxes[i].setValidationPattern(Pattern.compile("[a-zA-Z0-9.:\\[\\]/-]*"));
+            p.addComponent(boxes[i]);
+        }
         p.addComponent(new EmptySpace(new TerminalSize(1, 1)));
         Panel buttons = new Panel(new LinearLayout(Direction.HORIZONTAL));
         java.util.function.Consumer<Go> done = go -> {
-            answer[0] = new Asked(go, box.getText());
+            answer[0] = new Asked(go, Arrays.stream(boxes).map(TextBox::getText).toList());
             w.close();
         };
         buttons.addComponent(new Button(I18n.tr("console.guide.next"), () -> done.accept(Go.NEXT)));
-        if (!title.equals("name.title")) buttons.addComponent(new Button(I18n.tr("console.guide.back"), () -> done.accept(Go.BACK)));
-        if (pem) buttons.addComponent(new Button(I18n.tr("console.clear"), () -> { box.setText(""); box.takeFocus(); }));
+        if (!title.equals("name.title") && !who) buttons.addComponent(new Button(I18n.tr("console.guide.back"), () -> done.accept(Go.BACK)));
+        if (pem) buttons.addComponent(new Button(I18n.tr("console.clear"), () -> { boxes[0].setText(""); boxes[0].takeFocus(); }));
         buttons.addComponent(new Button(I18n.tr("console.cancel"), () -> done.accept(Go.CANCEL)));
         p.addComponent(buttons);
         w.setComponent(p);

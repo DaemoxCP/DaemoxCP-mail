@@ -1,6 +1,5 @@
 package org.daemoxcp.mail;
 
-import java.io.*;
 import java.sql.ResultSet;
 import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.webserver.SSLMailServer;
@@ -53,7 +52,7 @@ final class RootPartStart {
      * @return true if the server started, false on every configuration error and if the
      *         port was taken. The non-interactive caller makes it its own exit
      *         code: without a terminal nobody reads the red message on screen.
-     *         On the success path it does not return: either it keeps listening, or it waits for ENTER.
+     *         On the success path it does not return: it keeps listening.
      */
     static boolean startWebServer() {
         // One panel at a time (PanelInstanceLock): before any repair at startup and before taking the
@@ -63,16 +62,11 @@ final class RootPartStart {
             System.out.println();
             System.out.println(Main.ANSI_YELLOW + org.daemoxcp.mail.system.Product.NAME + " is ALREADY RUNNING (pid " + running
                     + "): nothing was started, and the running panel was not touched." + Main.ANSI_RESET);
-            System.out.println("If it was started from the menu, press Enter in that terminal; if it is the service: "
-                    + "service " + org.daemoxcp.mail.system.PanelRcScript.NAME + " stop");
-            Main.waitForEnter();
+            System.out.println("To stop it: service " + org.daemoxcp.mail.system.PanelRcScript.NAME + " stop");
             return false;
         }
         org.daemoxcp.mail.system.StartedMark.clear();
-        if (!certificateReady()) {
-            Main.waitForEnter();
-            return false;
-        }
+        if (!certificateReady()) return false;
         try (ResultSet result = Main.dbManager.get_data_config()) {
             if (result.next()) {
                 String certContent = result.getString("panel_ssl_cert");
@@ -82,7 +76,6 @@ final class RootPartStart {
 
                 if (!certContent.contains("-----BEGIN CERTIFICATE-----")) {
                     System.out.println(Main.ANSI_RED + "ERROR: Invalid SSL Certificate format!" + Main.ANSI_RESET);
-                    Main.waitForEnter();
                     return false;
                 }
 
@@ -90,7 +83,6 @@ final class RootPartStart {
                     !keyContent.contains("-----BEGIN RSA PRIVATE KEY-----") &&
                     !keyContent.contains("-----BEGIN EC PRIVATE KEY-----")) {
                     System.out.println(Main.ANSI_RED + "ERROR: Invalid SSL Private Key format!" + Main.ANSI_RESET);
-                    Main.waitForEnter();
                     return false;
                 }
 
@@ -196,7 +188,6 @@ final class RootPartStart {
                     System.out.println();
                     System.out.println(Main.ANSI_YELLOW + "Nothing was started: the running panel "
                             + "was not touched." + Main.ANSI_RESET);
-                    Main.waitForEnter();
                     return false;
                 }
                 server.start();
@@ -225,8 +216,6 @@ final class RootPartStart {
                 org.daemoxcp.mail.system.StartedMark.write();
                 System.out.println(Main.ANSI_GREEN + "Open your browser: https://" + host + ":" + port + Main.ANSI_RESET);
                 System.out.println();
-                System.out.println("Press ENTER to stop the server.");
-                System.out.flush();
 
                 // Handle Ctrl+C properly
                 final SSLMailServer finalServer = server;
@@ -239,48 +228,29 @@ final class RootPartStart {
                     finalServer.stop();
                 }));
 
-                if (Main.nonInteractive) {
-                    // Without a terminal stdin is not read, in either of the two forms it
-                    // takes: closed, readLine() returns null at once and the server would shut down
-                    // an instant after starting; an open pipe, it never returns. Here we
-                    // stay still until a signal arrives, and the shutdown hook takes care of that.
-                    System.out.println("Listening. To stop it: kill " + ProcessHandle.current().pid());
-                    System.out.flush();
-                    try { new java.util.concurrent.CountDownLatch(1).await(); }
-                    catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
-                    return true;
-                }
-
-                // Wait for ENTER to stop (blocks until input)
-                BufferedReader consoleReader = new BufferedReader(new InputStreamReader(System.in));
-                consoleReader.readLine();
-
-                System.out.println(Main.ANSI_YELLOW + "Stopping server..." + Main.ANSI_RESET);
-                server.stop();
-                System.out.println(Main.ANSI_GREEN + "Server stopped. Goodbye!" + Main.ANSI_RESET);
-                System.exit(0);
+                // Here it stays until a signal arrives, and the shutdown hook takes care of that. stdin is not
+                // read, in either of the two forms it takes without a terminal: closed, readLine() returns null
+                // at once and the server would shut down an instant after starting; an open pipe, it never returns.
+                System.out.println("Listening. To stop it: kill " + ProcessHandle.current().pid());
+                System.out.flush();
+                try { new java.util.concurrent.CountDownLatch(1).await(); }
+                catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
                 return true;
             }
         } catch (Exception e) {
             System.out.println(Main.ANSI_RED + "ERROR: " + e.getMessage() + Main.ANSI_RESET);
             e.printStackTrace();
-            Main.waitForEnter();
         }
         // No configuration row in the table, or an exception: the server did not start.
         return false;
     }
 
-    /**
-     * The separation does not happen: a warning in the log, except when it is a choice (turned off by hand) or it is
-     * not the service (the menu, which runs as root with a terminal in front).
-     */
+    /** The separation does not happen: a warning in the log, except when it is a choice (turned off by hand). */
     private static void separationNotApplied(String why) {
         java.util.logging.Logger log = java.util.logging.Logger.getLogger(Main.class.getName());
         String text = "[PanelSeparation] NOT_APPLIED: " + why + "; the panel serves everything as root, as before";
-        // Expected states, not faults: turned off by hand, installation not finished, the menu without root.
-        boolean expected = why.startsWith("switched off") || why.startsWith("the first installation")
-                || why.startsWith("the panel is not running as root");
-        if (expected || !Main.nonInteractive) log.info(text);
+        // Expected states, not faults: turned off by hand, installation not finished.
+        if (why.startsWith("switched off") || why.startsWith("the first installation") || why.startsWith("the panel is not running as root")) log.info(text);
         else log.warning(text);
     }
 

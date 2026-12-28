@@ -11,17 +11,16 @@ import java.util.Locale;
  *
  * <p>A server has three names, and they serve different purposes:
  * <ul>
- *   <li>the mail name (option 4, for example mail.example.com): MX, PTR, certificate of Postfix and Dovecot. Its
+ *   <li>the mail name (for example mail.example.com): MX, PTR, certificate of Postfix and Dovecot. Its
  *       A record must stay "DNS only" in Cloudflare: mail (25, 465, 587, 993) does not go through the proxy;</li>
- *   <li>the webmail name (option 3, for example webmail.example.com, port 8443) and the panel's name (option 2,
- *       for example panel.example.com, port 2096): they go through the Cloudflare proxy, which forwards HTTPS on
+ *   <li>the webmail name (for example webmail.example.com, port 8443) and the panel's name
+ *       (for example panel.example.com, port 2096): they go through the Cloudflare proxy, which forwards HTTPS on
  *       8443 and 2096.</li>
  * </ul>
  * Until today the installation started even with the example webmail name left at the factory value
  * (webmail.example.com, which passed the script's check) and with a name equal to the mail one, which in
  * Cloudflare cannot be both behind the proxy and outside it. Here are the problems that stop the installation from
- * the menu, and the warnings that let it start (the panel without a name of its own can be fixed later, with option
- * 2).
+ * the menu, and the warnings that let it start (the panel without a name of its own can be fixed later, from the menu).
  */
 public final class InstallNames {
 

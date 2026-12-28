@@ -14,7 +14,7 @@ import java.util.TreeSet;
  * The panel's configuration table on a server where it does not exist yet: the first start of the menu, step 6 of the
  * README. Found in the clean-install rehearsal of 18/11/2026 with the 0.9.0 jar: Main added the newer columns (ALTER
  * TABLE) BEFORE creating the table, the ALTERs failed in silence on the missing table, the table was then created
- * without roundcube_ssl_chain, and option 3 of the menu said "no such column: roundcube_ssl_chain" until a second
+ * without roundcube_ssl_chain, and the webmail's form in the menu said "no such column: roundcube_ssl_chain" until a second
  * start added it. Now Main calls dataBaseManager.prepareAtStartup(): the table first, then the columns.
  *
  *  A. prepareAtStartup() on a new server: the table is created, saving the webmail settings works, the CA chain is

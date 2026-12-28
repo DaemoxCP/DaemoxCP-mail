@@ -344,34 +344,6 @@ public final class InstallCheck {
                 I18n.tr(k + (good ? ".ok" : ".text"), v), good ? "" : I18n.tr(k + ".fix", v));
     }
 
-    // ===================== What to do next =====================
-
-    /**
-     * The next step of the installation, for the menu, or empty when there is none: the first of the README's steps that
-     * is not done. From what the panel knows by itself, without commands: the menu is drawn often. Pure.
-     */
-    static String next(boolean name, boolean webmail, boolean installed, boolean canSignIn, boolean service) {
-        String step = !name ? "name" : !webmail ? "webmail" : !installed ? "install" : service ? "" : canSignIn ? "boot" : "start";
-        return step.isEmpty() ? "" : I18n.tr("console.next." + step);
-    }
-
-    /** {@link #next} from the panel's own configuration; empty when it cannot be read. */
-    public static String nextStep() {
-        if (ReinstallJob.isRunning()) return I18n.tr("console.next.running");
-        try (ResultSet r = Main.dbManager.get_data_config()) {
-            if (!r.next()) return "";
-            boolean name = PemTls.dnsName(r.getString("panel_host"));
-            String w = text(r.getString("roundcube_domain")).toLowerCase(Locale.ROOT);
-            boolean webmail = PemTls.dnsName(w) && !w.equals(InstallNames.DEFAULT_WEBMAIL);
-            // The administrators are in MySQL: known here only after the menu has connected to it.
-            boolean canSignIn = Main.mailDatabase != null && Main.mysqlAvailable && !AuthStore.admins().isEmpty();
-            return next(name, webmail, r.getInt("postfix_installed") == 1, canSignIn, Files.exists(Path.of(PanelRcScript.PATH)));
-        } catch (Exception e) {
-            LOGGER.log(java.util.logging.Level.FINE, "The next step is not known", e);
-            return "";
-        }
-    }
-
     // ===================== Before an installation =====================
 
     /**
@@ -382,6 +354,18 @@ public final class InstallCheck {
         Facts f = new Facts();
         readServer(f);
         return stops(f);
+    }
+
+    /** After an installation from the menu: what of the mail server's services is not as it must be, a line each. */
+    public static List<String> afterInstalling() {
+        Facts f = new Facts();
+        f.installed = true;
+        readServices(f);
+        List<Item> items = new ArrayList<>();
+        services(f, items);
+        List<String> out = new ArrayList<>();
+        for (Item i : items) if (i.state() == OutsideCheck.State.WRONG || i.state() == OutsideCheck.State.LOOK) out.add(i.text() + " " + i.fix());
+        return out;
     }
 
     /** The items of the server that stop an installation: what was found, and what to do. Pure. */
@@ -491,7 +475,7 @@ public final class InstallCheck {
                 f.webmail = text(r.getString("roundcube_domain")).toLowerCase(Locale.ROOT);
                 f.webmailPem = text(r.getString("roundcube_ssl_cert"));
                 f.webmailKey = text(r.getString("roundcube_ssl_key"));
-                f.installed = r.getInt("postfix_installed") == 1;
+                f.installed = ReinstallJob.mailServerHere(r.getInt("postfix_installed") == 1);
                 f.port = number(r.getString("panel_port"), 2096);
                 f.webmailPort = number(r.getString("roundcube_port"), 8443);
             }
@@ -632,8 +616,11 @@ public final class InstallCheck {
         return (int) items.stream().filter(i -> i.state() == state).count();
     }
 
+    /** For the terminal menu's page. */
+    public static List<Item> all() { return judge(read()); }
+
     /** One sentence for all of it. Pure. */
-    static String summary(List<Item> items) {
+    public static String summary(List<Item> items) {
         int wrong = count(items, OutsideCheck.State.WRONG), look = count(items, OutsideCheck.State.LOOK);
         if (wrong == 0 && look == 0) return I18n.tr("server.installCheck.allGood");
         if (wrong == 0) return I18n.trn("server.installCheck.toLook", look, Map.of("n", String.valueOf(look)));

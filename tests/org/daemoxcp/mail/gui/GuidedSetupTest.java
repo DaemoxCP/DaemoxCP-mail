@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Menu options 2 and 3 one question at a time, and the mail's name before option 4 (GuidedSetup), driven key by key on a terminal that is not there, of 80 x 24: the
+ * The menu's names one question at a time, and the mail's name before the installation (GuidedSetup), driven key by key on a terminal that is not there, of 80 x 24: the
  * smallest a person can have. Every window is read as it is drawn: its text, its field and its buttons all inside the
  * screen, in both languages. The mistakes of a first installation, one after the other: an address for the name, a name
  * that is not in the DNS, the key pasted for the certificate, a certificate for another name, a key of another
@@ -93,7 +93,12 @@ public class GuidedSetupTest {
         String wanted = words(text).trim(), s = "";
         for (int i = 0; i < 200 && broken == null; i++) {
             s = screen();
-            if (words(s).contains(wanted)) { Thread.sleep(60); return screen(); }
+            if (words(s).contains(wanted)) {
+                // Drawn whole, and still there: the window of an instant is not the one waited for.
+                Thread.sleep(60);
+                s = screen();
+                if (words(s).contains(wanted)) return s;
+            }
             Thread.sleep(50);
         }
         return s;
@@ -166,7 +171,7 @@ public class GuidedSetupTest {
             db.update_panel_config(NAME, "2096", mine.certificate(), mine.key(), "", "p-");
             lang = l;
             I18n.setCurrent(l);
-            OUT.println("\n== " + l + ": option 3, the webmail ==");
+            OUT.println("\n== " + l + ": the webmail ==");
             db.updateRoundcubeConfig("webmail.example.com", "8443", "", "", "");
             List<OutsideCheck.Answer> dns = new java.util.concurrent.CopyOnWriteArrayList<>(List.of(OutsideCheck.Answer.NOT_FOUND, OutsideCheck.Answer.DNS_ONLY));
             GuidedSetup.lookUp = (n, p) -> dns.isEmpty() ? null : new OutsideCheck.Result(dns.remove(0), n, p, 0, "198.51.100.7, 2001:db8:1:2::7");
@@ -228,12 +233,12 @@ public class GuidedSetupTest {
         }
     }
 
-    /** What option 4 asks before it starts: the mail server's name. */
+    /** What the installation asks before it starts: the mail server's name. */
     static void mail() throws Exception {
         for (String l : new String[]{"en", "it"}) {
             lang = l;
             I18n.setCurrent(l);
-            OUT.println("\n== " + l + ": option 4, the mail server's name ==");
+            OUT.println("\n== " + l + ": the mail server's name ==");
             List<String> dns = new java.util.concurrent.CopyOnWriteArrayList<>();
             Map<String, String> v = Map.of("name", MAIL, "addresses", "198.51.100.7, 2001:db8:1:2::7");
             dns.add(I18n.tr("server.installCheck.mailProxied.text", v) + "\n\n" + I18n.tr("server.installCheck.mailProxied.fix", v));

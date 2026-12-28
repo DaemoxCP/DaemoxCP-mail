@@ -53,7 +53,7 @@ public final class JavaUpdate {
      * line is just as bare -- and that is how it should be: it restarts as it was.
      */
     public static String startCommand(boolean webOnly) {
-        // Each word as sh reads it back: run.sh and the restart line are scripts, and a folder or an option with a
+        // Each word as sh reads it back: the restart line is a script, and a folder or an option with a
         // space or a quote would have been two words, or a broken script.
         StringBuilder c = new StringBuilder(word(System.getProperty("java.home", "") + "/bin/java"));
         for (String a : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments()) {
@@ -76,43 +76,6 @@ public final class JavaUpdate {
             java.io.File now = new java.io.File(PanelServiceRename.current(f.getAbsolutePath()));
             return now.isFile() ? now.getAbsolutePath() : "";
         } catch (Exception e) { return ""; }
-    }
-
-    /**
-     * Writes run.sh next to the jar, if it is not already there.
-     *
-     * It is not a file to distribute: it is a convenience the panel creates for itself, and for
-     * that reason it mirrors the REAL startup instead of a line written by hand months ago. If it
-     * already exists it does not touch it: it might have been adapted, and overwriting it would
-     * erase the adaptation without saying anything.
-     */
-    public static String createRunSh() {
-        try {
-            String jar = jarPath();
-            if (jar.isEmpty()) return "";
-            Path f = Paths.get(jar).getParent().resolve("run.sh");
-            if (Files.exists(f)) return "";
-            Files.writeString(f, runShText(System.getProperty("user.dir", "."), startCommand(false)));
-            UpdateManager.ok("chmod 700 \"$1\"", 15, f.toString());
-            return I18n.tr("server.um.createRunSh.1", java.util.Map.of("f", String.valueOf(f)));
-        } catch (Exception e) { return ""; }
-    }
-
-    /**
-     * run.sh's text: into the folder, then the panel's own start command with the arguments given to run.sh.
-     *
-     * <p>The folder is not the jar's but the one the panel STARTED from: "./database" and "./install_scripts" are
-     * relative to it. In the normal case they coincide, but if they did not, a run.sh that enters the jar's folder
-     * would create a second empty database next to the first, without saying anything. Until 16/12/2026 the folder
-     * went between two single quotes as it was: one with a quote in its name broke the script.
-     */
-    static String runShText(String dir, String command) {
-        return "#!/bin/sh\n"
-                + "# Created by the panel: it mirrors how the panel was really started.\n"
-                + "# Without arguments: the on-screen menu (a terminal is needed).\n"
-                + "# With --web: only the web server, without menu and without terminal.\n"
-                + "cd " + word(dir) + " || exit 1\n"
-                + "exec " + command + " \"$@\"\n";
     }
 
     /**

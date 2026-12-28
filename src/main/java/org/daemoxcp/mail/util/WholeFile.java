@@ -32,6 +32,13 @@ public final class WholeFile {
         write(file, text.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** Its owner's only, from the first moment: a file that is not there yet too. */
+    public static void writePrivate(Path file, String text) throws IOException {
+        if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS))
+            Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        write(file, text);
+    }
+
     /** Each line with its end, as Files.write does. */
     public static void write(Path file, Iterable<String> lines) throws IOException {
         StringBuilder text = new StringBuilder();
