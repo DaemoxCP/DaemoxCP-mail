@@ -105,7 +105,7 @@ final class PanelTls {
      * Load private key from PEM string
      */
     private java.security.PrivateKey loadPrivateKeyFromString(String keyContent) throws Exception {
-        // The same read as the check of menu option 2 (PemTls, finding 243).
+        // The same read as the check of the terminal menu (PemTls, finding 243).
         return org.daemoxcp.mail.security.PemTls.privateKey(keyContent);
     }
 }

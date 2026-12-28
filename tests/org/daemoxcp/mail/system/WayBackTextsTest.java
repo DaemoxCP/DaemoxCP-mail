@@ -33,8 +33,8 @@ public class WayBackTextsTest {
     private static final Map<String, String> WITHOUT = Map.of(
             "server.um.x.wbHowBack", "the next line of the same log names the folders inside",
             "server.wayBack.cannotActivate", "it says that the command failed",
-            "server.recovery.reinstallHint", "it offers option 6 of the menu, which keeps the mail, before the command",
-            "server.reinstall.wayBackKept", "it offers option 6 of the menu, which keeps the mail, before the command");
+            "server.recovery.reinstallHint", "it offers option 7 of the menu, which keeps the mail, before the command",
+            "server.reinstall.wayBackKept", "it offers option 7 of the menu, which keeps the mail, before the command");
     /** Inside the boot environment on a standard installation. */
     private static final List<String> INSIDE = List.of("/var/vmail", "/var/db/mysql");
 
@@ -86,14 +86,12 @@ public class WayBackTextsTest {
         int how = back.indexOf("\"server.um.x.wbHowBack\""), inside = back.indexOf("\"server.um.x.wbDataInside\"");
         check("a package job's log says it right after, naming the folders found inside", how > 0 && inside > how && inside - how < 600);
         check("  every folder checked here is one of PackageWayBack.DATA", PackageWayBack.DATA.containsAll(INSIDE));
-        String menu = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/gui/Chooser.java"));
-        check("option 6 of the menu is the way back of a reinstallation", menu.contains("addItem(\"6) \" + I18n.tr(\"console.menu.back\")"));
         for (Path f : files) {
             JSONObject texts = new JSONObject(Files.readString(f));
             for (String key : List.of("server.recovery.reinstallHint", "server.reinstall.wayBackKept")) {
                 String text = texts.optString(key);
-                check("  " + f.getFileName() + " " + key + ": option 6 first, then the command",
-                        text.contains(" 6 ") && text.indexOf(" 6 ") < text.indexOf("bectl activate"));
+                check("  " + f.getFileName() + " " + key + ": option 7 first, then the command",
+                        text.contains(" 7 ") && text.indexOf(" 7 ") < text.indexOf("bectl activate"));
             }
         }
 

@@ -27,7 +27,7 @@ import java.util.Map;
  *    ends up in a URL (mysql://user:password@host/db). Here the URL is rebuilt and read back,
  *    because an at sign or a percent sign inside the password would break it silently;
  *  - the secrets no longer go through the arguments nor through standard output. The check does
- *    not look at the code: it starts a real script with executeScriptWithSecrets, captures
+ *    not look at the code: it starts a real script with executeScript, captures
  *    everything the panel prints, and requires the secret not to be there and to have reached the
  *    child;
  *  - the script and the caller are two parts of the same thing (r26): if one moves an argument and
@@ -47,7 +47,7 @@ public class MysqlRootPasswordTest {
         if (!ok) failed++;
     }
 
-    /** The order of the positionals ServerInstallation.installMailServer passes to the script, in order. */
+    /** The order of the positionals ServerInstallation passes to the script, in order. */
     static final List<String> ARGUMENTS_FROM_THE_PANEL = List.of(
             "MYSQL_HOST", "MYSQL_PORT", "MYSQL_USER", "MYSQL_DATABASE", "MAIL_HOSTNAME",
             "ROUNDCUBE_DOMAIN", "ROUNDCUBE_PORT", "ROUNDCUBE_SSL_CERT", "ROUNDCUBE_SSL_KEY",
@@ -57,10 +57,6 @@ public class MysqlRootPasswordTest {
         Path home = Files.createTempDirectory("mysql-root-password");
         PanelSecrets.dir = home.resolve("secrets");
         reset();
-        // Without this, executeScript waits for an ENTER when the test runs from a terminal.
-        var interactive = Main.class.getDeclaredField("nonInteractive");
-        interactive.setAccessible(true);
-        interactive.set(null, true);
 
         OUT.println("\n== The first root password ==");
         check("at the start it is not there", PanelSecrets.text(PanelSecrets.MYSQL_ROOT_PASSWORD).isEmpty());
@@ -149,8 +145,8 @@ public class MysqlRootPasswordTest {
                 + "printf '%s' \"${MYSQL_ROOT_PASSWORD}\" > \"$1/arrived\"\n"
                 + "echo \"the child got ${#MYSQL_ROOT_PASSWORD} characters\"\n", StandardCharsets.UTF_8);
         String secret = PanelSecrets.newPassword(28);
-        String printed = capture(() -> Main.executeScriptWithSecrets(script.toString(),
-                "test", Map.of("MYSQL_ROOT_PASSWORD", secret), home.toString()));
+        String printed = capture(() -> Main.executeScript(script.toString(),
+                "test", Map.of("MYSQL_ROOT_PASSWORD", secret), null, home.toString()));
         check("the secret reaches the child in the environment",
                 secret.equals(Files.readString(home.resolve("arrived"), StandardCharsets.UTF_8)));
         check("and it appears in nothing the panel prints", !printed.contains(secret));
@@ -158,11 +154,11 @@ public class MysqlRootPasswordTest {
         // And if one day somebody puts a secret back AMONG THE ARGUMENTS, it must not appear either:
         // here it is passed on purpose as an argument and the screen is looked at.
         String asArgument = PanelSecrets.newPassword(28);
-        String withSecretArgument = capture(() -> Main.executeScriptWithSecrets(script.toString(),
-                "test", Map.of("MYSQL_ROOT_PASSWORD", secret), home.toString(), asArgument));
+        String withSecretArgument = capture(() -> Main.executeScript(script.toString(),
+                "test", Map.of("MYSQL_ROOT_PASSWORD", secret), null, home.toString(), asArgument));
         check("a secret passed as an argument still does not end up on the screen",
                 !withSecretArgument.contains(asArgument));
-        String plain = capture(() -> Main.executeScript(script.toString(), "test", home.toString()));
+        String plain = capture(() -> Main.executeScript(script.toString(), "test", Map.of(), null, home.toString()));
         check("without secrets the arguments are printed as before", plain.contains(home.toString()));
 
         OUT.println("\n== The script and the panel agree on who number N is ==");

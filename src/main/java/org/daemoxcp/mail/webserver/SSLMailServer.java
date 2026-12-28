@@ -48,7 +48,8 @@ public class SSLMailServer {
     /**
      * How this server runs:
      * <ul>
-     *   <li>LEGACY: today's mode, a single root process that serves everything;</li>
+     *   <li>LEGACY: one process that serves everything, only where an administrator switched the separation off
+     *       (-Ddaemoxcp.mail.separation=off) and in the tests;</li>
      *   <li>ROOT_PART: the root part of the separated panel. No port: it only serves the APIs that the web part
      *       passes to it on the socket (serveForwarded), and does repairs and background jobs as today;</li>
      *   <li>WEB_PART: the web part, with the daemoxcp_mail user. The panel's port, the filters, the login, the
@@ -100,11 +101,9 @@ public class SSLMailServer {
     final SettingsHandlers settingsHandlers = new SettingsHandlers(this);
     final AdminHandlers adminHandlers = new AdminHandlers(this);
 
-    /** The HTTPS server; null in the root part, which has no ports (becomeLegacy creates it if needed). */
+    /** The HTTPS server; null in the root part, which has no ports. */
     private HttpsServer server;
     private SSLContext tlsContext;
-    /** The routes in the order they are declared: becomeLegacy registers them on the server it creates. */
-    private final java.util.List<Object[]> declared = new java.util.ArrayList<>();
     final int port;
     volatile Mode mode = Mode.LEGACY;
     static final Logger LOGGER = Logger.getLogger(SSLMailServer.class.getName());
@@ -141,8 +140,7 @@ public class SSLMailServer {
     /**
      * With the mode. In ROOT_PART no HTTPS server is created: the routes are there (routes, handlers) but
      * there is not even a socket. HttpsServer.create() without an address still opens an unbound TCP socket,
-     * which sockstat shows (measured on the VM on 2026-11-07). If the web part does not start,
-     * becomeLegacy() creates the server on the port and the panel serves everything from root as before.
+     * which sockstat shows (measured on the VM on 2026-11-07).
      */
     public SSLMailServer(int port, String certContent, String keyContent, Mode mode) throws Exception {
         this.port = port;
@@ -220,7 +218,7 @@ public class SSLMailServer {
         "mtasts_plan", "watch", "watch_changes", "openssl_expiry", "port465_status",
         "python_preflight", "python_leftovers", "java_preflight", "java_status", "roundcube_preflight",
         "roundcube_diag", "roundcube_nginx_preview", "package_preflight", "job_status", "interruption_status",
-        "journal_list", "journal_read", "package_turn", "provider_firewall", "smtp_out", "install_check");
+        "journal_list", "journal_read", "package_turn", "provider_firewall", "smtp_out", "install_check", "time_status");
 
     /** The declared routes, with their access: the tests check that they are all there. */
     final Map<String, Access> routes = new java.util.LinkedHashMap<>();
@@ -375,7 +373,6 @@ public class SSLMailServer {
         java.util.Objects.requireNonNull(access, "every route declares its access");
         if (routes.put(path, access) != null) throw new IllegalStateException("Route declared twice: " + path);
         handlers.put(path, handler);
-        declared.add(new Object[]{path, access, handler});
         if (server != null) createContext(path, access, handler);
     }
 
@@ -621,17 +618,6 @@ public class SSLMailServer {
 
     public Mode mode() { return mode; }
 
-    /**
-     * The web part did not start: this server takes the port and serves everything from root, as before.
-     * The routes already have the real handlers (forwarding exists only in WEB_PART).
-     */
-    public void becomeLegacy() throws IOException {
-        if (mode != Mode.ROOT_PART) return;
-        mode = Mode.LEGACY;
-        server = newHttpsServer();
-        for (Object[] d : declared) createContext((String) d[0], (Access) d[1], (HttpHandler) d[2]);
-    }
-
     public void stop() {
         LOGGER.info("Stopping " + org.daemoxcp.mail.system.Product.NAME + " server...");
 
@@ -680,6 +666,8 @@ public class SSLMailServer {
         Object[] cached = CURRENT_SESSION.get();
         if (cached != null && cached[0] == exchange) return (Optional<WebSessions.Current>) cached[1];
         Optional<WebSessions.Current> session = Optional.empty();
+        // The first administrator may have been made a moment ago, from the terminal.
+        Main.refreshSetupState();
         if (Main.mysqlAvailable && !Main.setupRequired && Main.sessions != null) {
             session = Main.sessions.check(cookieValue(exchange, WebSessions.COOKIE),
                     exchange.getRequestHeaders().getFirst("User-Agent"),

@@ -21,6 +21,22 @@ final class MailInstallWebmail {
 echo ""
 echo "${YELLOW}[PHASE 9/10] Configuring Roundcube...${NC}"
 
+# Its tables are whole when Roundcube's own list of versions, the last thing its script writes, is there. An attempt cut
+# while it made them left a part of them, and MySQL refused the script ever after ("Table 'session' already exists"),
+# which nobody said: made again from nothing, unless somebody's contacts are already in it.
+webmail_whole() {
+    [ -n "$(mysql --defaults-extra-file="$MYSQL_ROOT_CNF" -N -e "SELECT value FROM roundcubemail.system WHERE name='roundcube-version'" 2>/dev/null)" ]
+}
+if ! webmail_whole; then
+    WEBMAIL_USERS=$(mysql --defaults-extra-file="$MYSQL_ROOT_CNF" -N -e "SELECT COUNT(*) FROM roundcubemail.users" 2>/dev/null || true)
+    if [ "${WEBMAIL_USERS:-0}" != 0 ]; then
+        echo "${RED}  ERROR: the webmail's database, roundcubemail, is not whole, and it holds the settings of $WEBMAIL_USERS people.${NC}"
+        echo "  Put it back from a copy, or rename it, then try again."
+        exit 1
+    fi
+    mysql --defaults-extra-file="$MYSQL_ROOT_CNF" -e "DROP DATABASE IF EXISTS roundcubemail" || exit 1
+fi
+
 # Roundcube's database, and its MySQL user: roundcube, with privileges on roundcubemail and
 # nothing else. Before, the webmail got in as the panel's user, which also has the mail
 # database (mailboxes, password hashes, administrators): whoever took the webmail read the
@@ -36,17 +52,21 @@ then
     exit 1
 fi
 
-if [ -f /usr/local/www/roundcube/SQL/mysql.initial.sql ]; then
+if ! webmail_whole; then
     # root creates Roundcube's tables, from the credentials file: "-p$MYSQL_PASSWORD"
     # also put this password on the command line, where anyone reads it with "ps".
-    mysql --defaults-extra-file="$MYSQL_ROOT_CNF" roundcubemail \
-        < /usr/local/www/roundcube/SQL/mysql.initial.sql 2>/dev/null || true
+    if ! mysql --defaults-extra-file="$MYSQL_ROOT_CNF" roundcubemail < /usr/local/www/roundcube/SQL/mysql.initial.sql || ! webmail_whole; then
+        echo "${RED}  ERROR: the webmail's tables could not be made.${NC}"
+        exit 1
+    fi
 fi
 
 # 32 characters for AES-256-CBC (RoundcubeCipher.java, finding 239): DES-EDE3-CBC, Roundcube's default, is there
 # only for compatibility.
 ROUNDCUBE_DES_KEY=$(openssl rand -base64 48 | tr -d '/+=' | head -c 32)
 
+# It holds the database's password: root's alone from the moment it is made.
+( umask 077; : > /usr/local/www/roundcube/config/config.inc.php )
 cat > /usr/local/www/roundcube/config/config.inc.php << ROUNDCUBE_CONFIG
 <?php
 \\$config['db_dsnw'] = 'mysql://roundcube:$ROUNDCUBE_DB_PASSWORD@127.0.0.1/roundcubemail';
@@ -62,11 +82,11 @@ cat > /usr/local/www/roundcube/config/config.inc.php << ROUNDCUBE_CONFIG
 \\$config['smtp_conn_options'] = array(
     'ssl' => array('verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true)
 );
-\\$config['product_name'] = 'FreeBSD Webmail';
+\\$config['product_name'] = 'Webmail';
 \\$config['des_key'] = '$ROUNDCUBE_DES_KEY';
 \\$config['cipher_method'] = 'AES-256-CBC';
 \\$config['skin'] = 'elastic';
-\\$config['language'] = 'it_IT';
+\\$config['language'] = null;   // the browser's
 \\$config['enable_installer'] = false;
 \\$config['default_charset'] = 'UTF-8';
 \\$config['create_default_folders'] = true;
@@ -79,7 +99,7 @@ chmod 600 /usr/local/www/roundcube/config/config.inc.php
 
 # Generate SSO key. Only the panel reads it: the plugin has the secret in its configuration.
 if [ ! -f /var/db/daemoxcp-mail/roundcube_sso.key ]; then
-    openssl rand 32 > /var/db/daemoxcp-mail/roundcube_sso.key
+    ( umask 077; openssl rand 32 > /var/db/daemoxcp-mail/roundcube_sso.key )
 fi
 chmod 600 /var/db/daemoxcp-mail/roundcube_sso.key
 chown root:wheel /var/db/daemoxcp-mail/roundcube_sso.key

@@ -70,6 +70,16 @@ public final class PanelInfo {
                 return "";
             }
         }
+
+        /** "0.9.0, build 120 (commit 1a2b3c4d)", in English like the logs; empty if the jar does not know it. */
+        public String label() {
+            if (version.isEmpty()) return "";
+            StringBuilder s = new StringBuilder(version);
+            if (!number.isEmpty()) s.append(", build ").append(number);
+            if (!commit.isEmpty()) s.append(" (commit ").append(commit, 0, Math.min(8, commit.length()))
+                    .append(modified ? ", with uncommitted changes" : "").append(')');
+            return s.toString();
+        }
     }
 
     private static volatile Build build;

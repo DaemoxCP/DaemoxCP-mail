@@ -9,7 +9,7 @@ import java.nio.file.Path;
 
 /**
  * The guided installation's checks that need no system (findings 242, 244, 246):
- *  1. the time zone of menu option 1: an IANA name known to Java and present as a plain file in zoneinfo; never a
+ *  1. the time zone of the terminal menu: an IANA name known to Java and present as a plain file in zoneinfo; never a
  *     path, a link, ".." or a made-up name; the current one read from /var/db/zoneinfo, UTC when unknown;
  *  2. the three names before installing from the menu: the webmail name no longer the factory example, every name a
  *     full domain name, mail and web on different names (the mail name stays out of Cloudflare's proxy); a panel
@@ -59,8 +59,8 @@ public class GuidedInstallTest {
         InstallNames.Result r = InstallNames.check("mail.example.org", "webmail.example.org", "panel.example.net");
         check("three distinct full names: go, no warning", r.problems().isEmpty() && r.warnings().isEmpty());
         r = InstallNames.check("mail.example.org", InstallNames.DEFAULT_WEBMAIL, "panel.example.net");
-        check("the factory webmail name: stop, pointing to option 3", r.problems().size() == 1
-                && r.problems().get(0).contains("option 3"));
+        check("the factory webmail name: stop, pointing to option 2", r.problems().size() == 1
+                && r.problems().get(0).contains("option 2"));
         r = InstallNames.check("mail.example.org", "MAIL.example.org", "panel.example.net");
         check("webmail equal to the mail name (any case): stop", r.problems().size() == 1
                 && r.problems().get(0).contains("differ"));
@@ -92,7 +92,16 @@ public class GuidedInstallTest {
             };
             o = OutboundSmtp.check();
             check("the second answers even with a refusal: open, on the second", "open".equals(o.getString("state"))
-                    && o.getString("openOn").equals(OutboundSmtp.HOSTS.get(1)));
+                    && !o.getString("openOn").equals(OutboundSmtp.HOSTS.get(0)));
+            // A server that says nothing for ten seconds does not hold up the others.
+            OutboundSmtp.dialer = host -> {
+                if (!host.equals(OutboundSmtp.HOSTS.get(2))) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000_000L);
+                return "220 mx.example ESMTP";
+            };
+            long from = System.nanoTime();
+            o = OutboundSmtp.check();
+            check("two are silent, the third answers: open at once", o.getString("openOn").equals(OutboundSmtp.HOSTS.get(2))
+                    && System.nanoTime() - from < 5_000_000_000L);
         } finally {
             OutboundSmtp.dialer = before;
         }

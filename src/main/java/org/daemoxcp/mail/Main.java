@@ -1,17 +1,10 @@
 package org.daemoxcp.mail;
 
-import com.googlecode.lanterna.TextColor;
 import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.gui2.*;
-import com.googlecode.lanterna.screen.Screen;
-import com.googlecode.lanterna.terminal.DefaultTerminalFactory;
 
 import org.daemoxcp.mail.content.PanelContent;
 import org.daemoxcp.mail.database.MailDatabase;
-import org.daemoxcp.mail.gui.Chooser;
-import org.daemoxcp.mail.gui.ModifyData;
-import org.daemoxcp.mail.gui.RoundcubeConfig;
-import org.daemoxcp.mail.gui.Welcome;
 import org.daemoxcp.mail.scripts.*;
 import org.daemoxcp.mail.sqli.dataBaseManager;
 import org.daemoxcp.mail.webserver.SSLMailServer;
@@ -126,15 +119,8 @@ public class Main {
     }
 
     /**
-     * Execute a shell script with detailed output
-     */
-    public static boolean executeScript(String scriptPath, String scriptName, String... args) {
-        return executeScript(scriptPath, scriptName, java.util.Map.of(), true, args);
-    }
-
-    /**
-     * Like {@link #executeScript}, but the secrets reach the script through the <em>environment</em>,
-     * and the arguments are not printed.
+     * Runs a script of the panel, its lines written as they come; each one also goes through {@code onLine} (if it is not
+     * null). The secrets reach the script through the <em>environment</em>, and with them the arguments are not printed.
      *
      * <p>Two roads led the database password out, and both are closed here.
      *
@@ -149,25 +135,8 @@ public class Main {
      * ({@code procstat -e}). It is not a safe, but it is the difference between "every user
      * of the machine" and "root".
      */
-    public static boolean executeScriptWithSecrets(String scriptPath, String scriptName,
-                                                   java.util.Map<String, String> secrets, String... args) {
-        return executeScript(scriptPath, scriptName, secrets, true, args);
-    }
-
-    /**
-     * @param pause whether to wait for ENTER at the end (only with a terminal, see waitForEnter). False
-     *              when after the script there is still something to do that must not depend on a
-     *              key: the full installation re-locks the packages, and waits afterwards.
-     */
-    private static boolean executeScript(String scriptPath, String scriptName,
-                                         java.util.Map<String, String> secrets, boolean pause, String... args) {
-        return executeScript(scriptPath, scriptName, secrets, pause, (java.util.function.Consumer<String>) null, args);
-    }
-
-    /** Like above, and every line of the script also goes through {@code onLine} (if it is not null). */
-    static boolean executeScript(String scriptPath, String scriptName,
-                                         java.util.Map<String, String> secrets, boolean pause,
-                                         java.util.function.Consumer<String> onLine, String... args) {
+    public static boolean executeScript(String scriptPath, String scriptName, java.util.Map<String, String> secrets,
+                                        java.util.function.Consumer<String> onLine, String... args) {
         System.out.println();
         System.out.println(ANSI_CYAN + "═══════════════════════════════════════════════════════════════" + ANSI_RESET);
         System.out.println(ANSI_CYAN + "  Executing: " + scriptName + ANSI_RESET);
@@ -184,7 +153,6 @@ public class Main {
         File scriptFile = new File(scriptPath);
         if (!scriptFile.exists()) {
             System.out.println(ANSI_RED + "[ERROR] Script file not found: " + scriptPath + ANSI_RESET);
-            if (pause) waitForEnter();
             return false;
         }
 
@@ -212,10 +180,7 @@ public class Main {
             // receives neither data nor EOF, and stays stuck forever. Measured on the VM:
             // a script with "read x" hangs executeScript in all three conditions -- the
             // panel's stdin on an open pipe, on /dev/null, and on a real pty with ENTER
-            // ready. So it is not a fault of non-interactivity alone: that pipe is of no
-            // use to anyone, because not even an operator at the terminal can answer (what
-            // they type goes to the panel's stdin, read by waitForEnter(), not to the
-            // script). That is why it is not conditional on nonInteractive.
+            // ready.
             // With /dev/null the read returns EOF: the script no longer stops and its exit
             // code reaches the caller. Beware, whoever adds a script that reads: EOF is
             // not an error, so "read x" goes on with an EMPTY value. Whoever reads must
@@ -249,35 +214,11 @@ public class Main {
             System.out.println();
             System.out.flush();
 
-            if (pause) waitForEnter();
             return exitCode == 0;
 
         } catch (Exception e) {
             System.out.println(ANSI_RED + "[ERROR] Failed to execute script: " + e.getMessage() + ANSI_RESET);
-            if (pause) waitForEnter();
             return false;
-        }
-    }
-
-    /**
-     * Stops until someone presses ENTER. Without a terminal it does not stop and prints
-     * nothing: the message assumes a reader who is not there, and the wait never ends.
-     * With stdin closed System.in.read() reads EOF and the process rushes on; with stdin
-     * on an open pipe -- ssh without -t, cron, a runner -- it reads nothing and stays stuck
-     * forever. It was the second form that kept a successful installation stuck for seven
-     * hours and fifty minutes: process alive, exit code 0, no error anywhere.
-     */
-    static void waitForEnter() {
-        if (nonInteractive) return;
-        System.out.println(ANSI_YELLOW + org.daemoxcp.mail.i18n.I18n.tr("console.pressEnter") + ANSI_RESET);
-        try {
-            System.in.read();
-            // Clear any remaining input
-            while (System.in.available() > 0) {
-                System.in.read();
-            }
-        } catch (IOException e) {
-            // Ignore
         }
     }
 
@@ -354,7 +295,7 @@ public class Main {
         dbManager = new dataBaseManager();
         // First the table, then the columns: on a new server the reverse order left the configuration without
         // roundcube_ssl_chain until the second start (dataBaseManager.prepareAtStartup).
-        boolean needsTableCreation = dbManager.prepareAtStartup();
+        dbManager.prepareAtStartup();
         // The database and the MySQL users with the product name, before anyone goes into MySQL. After the table:
         // on a new server it reads the row of default values and has nothing to do.
         if (renameApplies) org.daemoxcp.mail.system.MysqlRename.ensureAtBoot(dbManager);
@@ -389,6 +330,7 @@ public class Main {
         if (!java.util.Arrays.asList(args).contains("--web")) chooseConsoleLanguage(args);
         // Then --lang and its value are gone: the commands read their arguments by position
         // (--access-code --lang en took "--lang" as the administrator's name).
+        final String[] typed = args;
         args = org.daemoxcp.mail.i18n.ConsoleLanguage.withoutFlag(args);
 
         // The console commands, for whoever has a shell on the server (from the panel's folder):
@@ -451,7 +393,7 @@ public class Main {
                 org.daemoxcp.mail.util.MenuLog.start(org.daemoxcp.mail.system.ReinstallJob.menuLog());
                 boolean ok = false;
                 try {
-                    ok = ServerInstallation.runInstallation(host);
+                    ok = ServerInstallation.job(host);
                 } finally {
                     if (exitFile != null) org.daemoxcp.mail.system.ReinstallJob.writeExit(exitFile, ok);
                 }
@@ -480,164 +422,12 @@ public class Main {
             return;
         }
 
-        // Convenience, not dependency: the panel needs run.sh neither to work nor
-        // to restart on its own (it rebuilds the restart line from the live process).
-        // If it is missing, though, it writes it, so there is a short way to start --web by hand.
-        try {
-            // The message shared with the panel, in the console language.
-            org.daemoxcp.mail.i18n.I18n.setCurrent(consoleLanguage);
-            String created;
-            try { created = org.daemoxcp.mail.system.JavaUpdate.createRunSh(); }
-            finally { org.daemoxcp.mail.i18n.I18n.clearCurrent(); }
-            if (!created.isEmpty()) System.out.println(created);
-        } catch (Exception e) {
-            // If it cannot write next to the jar it is not a problem: it was only for convenience.
-        }
-
-        // The log lines go to menu.log: on the terminal, only the sentences written for who is in front of it (MenuLog).
-        org.daemoxcp.mail.util.MenuLog.start(org.daemoxcp.mail.system.ReinstallJob.menuLog());
-
-        // NOW start screen (after SQLite native libs are loaded)
-        Screen screen = null;
-        try {
-            screen = new DefaultTerminalFactory().createScreen();
-            screen.startScreen();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-
-        MultiWindowTextGUI gui = new MultiWindowTextGUI(screen, new DefaultWindowManager(), new EmptySpace(TextColor.ANSI.BLUE));
-        Welcome simpleBox = new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.info"), org.daemoxcp.mail.i18n.I18n.tr("console.welcome", java.util.Map.of("product", org.daemoxcp.mail.i18n.I18n.tr("brand.name"))));
-        simpleBox.show(gui);
-
-        if (needsTableCreation) {
-            Welcome success = new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.info"), org.daemoxcp.mail.i18n.I18n.tr("console.dbReady"));
-            success.show(gui);
-        }
-
-        // Generate install scripts
-        ServerInstallation.generateInstallScripts(gui);
-
-        // If the last full reinstallation did not finish, it is said as soon as the menu opens, with the
-        // two roads: option 6 (the previous server) or option 4 (redo it).
-        String unfinished = ServerInstallation.reinstallAttention();
-        if (!unfinished.isEmpty()) new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.attention"), unfinished).show(gui);
-
-        // Main loop
-        if (dbManager.check_tables() > 0) {
-            while (true) {
-                Chooser chooser = new Chooser();
-                try {
-                    chooser.run(gui);
-                } catch (IOException e) {
-                    throw new RuntimeException(e);
-                }
-
-                switch (chooser.option) {
-                    case 0:
-                        // Exit
-                        screen.stopScreen();
-                        System.exit(0);
-                        break;
-
-                    case 1: {
-                        // Time zone, NTP and DNS. The time zone is chosen by whoever installs (finding 242):
-                        // before it was always Europe/Rome. Chosen from the list of them all (ZoneList), with
-                        // the one the system already has selected.
-                        String zone = org.daemoxcp.mail.gui.ZoneList.choose(gui, org.daemoxcp.mail.system.SystemTimeZone.current(),
-                                was -> showTextInputDialogWithDefault(gui, org.daemoxcp.mail.i18n.I18n.tr("console.tz.title"),
-                                        org.daemoxcp.mail.i18n.I18n.tr("console.tz.ask"), was));
-                        if (zone == null) break;
-                        try {
-                            screen.stopScreen();
-                        } catch (IOException e) {
-                            throw new RuntimeException(e);
-                        }
-                        executeScript("./install_scripts/setup_timezone_and_dns.sh", "Time zone, clock (NTP) and DNS resolver", zone);
-                        try {
-                            screen.startScreen();
-                        } catch (IOException e) {
-                            throw new RuntimeException(e);
-                        }
-                        break;
-                    }
-
-                    case 2:
-                        // Edit Panel Configuration
-                        ModifyData data = new ModifyData(dbManager);
-                        data.open(gui);
-                        break;
-
-                    case 3:
-                        // Edit Roundcube Configuration
-                        RoundcubeConfig rcConfig = new RoundcubeConfig(dbManager);
-                        rcConfig.open(gui);
-                        break;
-
-                    case 4:
-                        // Install/Reinstall Complete Mail Server
-                        ServerInstallation.installMailServer(screen, gui);
-                        break;
-
-                    case 5:
-                        // The emergency access code (or the first administrator)
-                        ConsoleCommands.emergencyAccess(gui);
-                        break;
-
-                    case 6:
-                        // Go back to the server as it was before the last reinstallation (ReinstallReturn)
-                        ServerInstallation.goBackFromMenu(screen, gui);
-                        break;
-
-                    case 7:
-                        // The installation looked at from beginning to end: what is wrong, and what to do about it
-                        try {
-                            screen.stopScreen();
-                            connectIfInstalled();
-                            org.daemoxcp.mail.system.InstallCheck.console(System.out, ConsoleCommands.CHECK_WIDTH);
-                            waitForEnter();
-                            screen.startScreen();
-                        } catch (IOException e) {
-                            throw new RuntimeException(e);
-                        }
-                        break;
-
-                    case 100:
-                        // Start the DaemoxCP Mail web server
-                        try {
-                            screen.stopScreen();
-                            // While the panel runs here its lines are what one wants to see.
-                            org.daemoxcp.mail.util.MenuLog.stop();
-                            RootPartStart.startWebServer();
-                        } catch (Exception ex) {
-                            ex.printStackTrace();
-                        } finally {
-                            org.daemoxcp.mail.util.MenuLog.start(org.daemoxcp.mail.system.ReinstallJob.menuLog());
-                        }
-                        break;
-
-                    default:
-                        continue;
-                }
-            }
-        }
-
-        try {
-            screen.stopScreen();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        ConsoleCommands.menu(typed);
     }
 
     /**
      * True when there is nobody who can press a key: start from rc.d, from cron, from a
-     * runner, or an `ssh host 'java ...'` without -t.
-     *
-     * It is class state and not a parameter because it used to be a parameter: it reached this
-     * function only and the other six waits stayed uncovered, executeScript() included, which is the one
-     * that kept a process stuck for seven hours and fifty minutes after an installation that ended well.
-     * Here it is read by waitForEnter() and RootPartStart.startWebServer(), which are all the points where the
-     * process stops to wait for a person.
+     * runner, or an `ssh host 'java ...'` without -t. The menu needs a terminal, and says so without one.
      *
      * The terminal decides it, not the command line: Console.isTerminal() is true only if
      * stdin AND stdout are a tty, so even a `| tail` turns it off. --web forces it anyway,
@@ -674,36 +464,42 @@ public class Main {
      * Null if it succeeds, otherwise the reason (to show to whoever asked for it).
      */
     static String connectFromConfig() {
+        MailDatabase db;
         try (ResultSet result = dbManager.get_data_config()) {
             if (!result.next())
                 return org.daemoxcp.mail.i18n.I18n.tr("console.notConfigured");
-            mailDatabase = configuredMailDatabase(result);
+            db = configuredMailDatabase(result);
         } catch (Exception e) {
             return org.daemoxcp.mail.i18n.I18n.tr("console.configUnreadable", java.util.Map.of("e", String.valueOf(e.getMessage())));
         }
-        if (!mailDatabase.connect()) return org.daemoxcp.mail.i18n.I18n.tr("console.mysqlDown");
-        mysqlAvailable = true;
+        // One that does not answer is nobody's database: whoever asks for a setting finds none, not half of one.
+        mysqlAvailable = db.connect();
+        if (!mysqlAvailable) return org.daemoxcp.mail.i18n.I18n.tr("console.mysqlDown");
+        mailDatabase = db;
         return null;
     }
 
     /** For the check of the installation, which also looks at the administrators: before the installation there are none. */
     static void connectIfInstalled() {
-        if (!mysqlAvailable && dbManager.isServiceInstalled("postfix")) connectFromConfig();
+        if (!org.daemoxcp.mail.system.ReinstallJob.mailServerHere(dbManager.isServiceInstalled("postfix"))) return;
+        // An installation beside the menu gives MySQL another password: the connection of before is of no use then.
+        if (mysqlAvailable) mailDatabase.getConnection();
+        if (!mysqlAvailable || !mailDatabase.isConnected()) connectFromConfig();
     }
 
     /** The console language: chooseConsoleLanguage picks it, once, at startup. */
     static String consoleLanguage = "en";
 
     /**
-     * True if the language comes from --lang or from the terminal: then a command for an administrator does not
-     * change it.
+     * True if the language comes from --lang, from the menu or from the terminal: then a command for an administrator
+     * does not change it.
      */
     static boolean consoleLanguageAsked = false;
 
     /**
-     * The console language (on-screen menu and command-line commands), in ConsoleLanguage's order: --lang xx,
-     * the terminal's language (LC_ALL, LC_MESSAGES, LANG), the panel's language (of the first active administrator who
-     * has chosen one), English (also on a server not yet installed, or with MySQL stopped). The language of an
+     * The console language (on-screen menu and command-line commands), in ConsoleLanguage's order: --lang xx, the
+     * one chosen in the menu, the terminal's language (LC_ALL, LC_MESSAGES, LANG), the panel's language (of the first
+     * active administrator who has chosen one), English (also on a server not yet installed, or with MySQL stopped). The language of an
      * administrator for their own commands is set by useAdminLanguage. It becomes the process language (I18n), so every
      * console text follows it without passing it around.
      */
@@ -711,7 +507,8 @@ public class Main {
         java.util.List<String> languages = org.daemoxcp.mail.i18n.I18n.LANGUAGES;
         String flag = org.daemoxcp.mail.i18n.ConsoleLanguage.fromFlag(args, languages,
                 v -> System.err.println("--lang " + v + ": the panel has " + String.join(", ", languages)));
-        String terminal = flag == null ? org.daemoxcp.mail.i18n.ConsoleLanguage.fromTerminal(System.getenv(), languages) : null;
+        String chosen = org.daemoxcp.mail.system.MenuChoices.get(org.daemoxcp.mail.system.MenuChoices.LANGUAGE);
+        String terminal = flag != null ? null : languages.contains(chosen) ? chosen : org.daemoxcp.mail.i18n.ConsoleLanguage.fromTerminal(System.getenv(), languages);
         consoleLanguageAsked = flag != null || terminal != null;
         String panel = consoleLanguageAsked ? null : savedPanelLanguage();
         useConsoleLanguage(org.daemoxcp.mail.i18n.ConsoleLanguage.choose(flag, terminal, null, panel));

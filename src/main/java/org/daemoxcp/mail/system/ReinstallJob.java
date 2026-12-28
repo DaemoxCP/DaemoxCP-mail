@@ -4,8 +4,6 @@ import org.daemoxcp.mail.i18n.I18n;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.PrintStream;
-import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -22,7 +20,7 @@ import java.util.logging.Logger;
 
 /**
  * The full reinstallation from the menu runs detached from the menu: a process of its own, in a session of
- * its own (daemon(8)), that writes to a log; the menu just follows it.
+ * its own (daemon(8)), that writes to a log; the menu looks at how far it is (SetupState).
  *
  * <p>Why it exists: measured on the FreeBSD 15.1 VM on 2026-11-06 (finding 163). The script ran as a child
  * of the menu's JVM, in the same process group.
@@ -37,7 +35,7 @@ import java.util.logging.Logger;
  * Now the menu launches {@code Main --reinstall <name> <outcome file>} with daemon(8): new session, no
  * terminal, the output in a file. If the menu dies (ssh dropped, Ctrl-C, kill) the job goes on, locks
  * the packages again, decides the password and the way back, and writes the outcome. When the menu is
- * reopened during a reinstallation, it follows the one in progress instead of starting another.
+ * reopened during a reinstallation, it shows the one in progress instead of starting another.
  *
  * <p>The log lives in /var/log/daemoxcp-mail, outside the boot environment: it stays even after going
  * back with the way back, which is exactly when it needs to be read.
@@ -82,54 +80,9 @@ public final class ReinstallJob {
                 && h.matches("[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*");
     }
 
-    /**
-     * From the menu option: launches the detached reinstallation (or finds the one in progress) and follows
-     * its log until the end. True if it succeeded. Without daemon(8) (not FreeBSD) it does it here, as
-     * before, and says so.
-     */
-    public static boolean runFromMenu(String host, PrintStream out) {
-        I18n.setCurrent("en");     // the console is in English
-        try {
-            Run running = running();
-            if (running != null) {
-                out.println(I18n.tr("server.reinstall.job.alreadyRunning",
-                        Map.of("pid", String.valueOf(pidOf(running)), "log", String.valueOf(running.log()))));
-                out.flush();
-                return follow(running, out);
-            }
-            if (!validHostname(host)) {
-                out.println(I18n.tr("server.reinstall.job.badHostname", Map.of("host", String.valueOf(host))));
-                return false;
-            }
-            if (!new File(daemon).canExecute()) {
-                out.println(I18n.tr("server.reinstall.job.inProcess", Map.of("daemon", daemon)));
-                out.flush();
-                I18n.clearCurrent();
-                // The script of the running jar, as Main --reinstall does (InstallScripts, finding 169).
-                new org.daemoxcp.mail.scripts.FullMailServerScript().write_file();
-                return org.daemoxcp.mail.ServerInstallation.runInstallation(host);
-            }
-            Run r;
-            try {
-                r = launch(host);
-            } catch (IOException | RuntimeException e) {
-                out.println(I18n.tr("server.reinstall.job.cannotStart", Map.of("err", String.valueOf(e.getMessage()))));
-                return false;
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return false;
-            }
-            out.println(I18n.tr("server.reinstall.job.started",
-                    Map.of("pid", String.valueOf(pidOf(r)), "log", String.valueOf(r.log()))));
-            out.flush();
-            return follow(r, out);
-        } finally {
-            I18n.clearCurrent();
-        }
-    }
-
-    /** Launches the job with daemon(8) and waits until it has written its pid. */
-    static Run launch(String host) throws IOException, InterruptedException {
+    /** Launches the job with daemon(8), its words in this language, and waits until it has written its pid. */
+    public static Run launch(String host, String language) throws IOException, InterruptedException {
+        if (!validHostname(host)) throw new IOException(I18n.tr("server.reinstall.job.badHostname", Map.of("host", String.valueOf(host))));
         Files.createDirectories(dir);
         setPermissions(dir, "rwx------");
         prune();
@@ -149,7 +102,7 @@ public final class ReinstallJob {
         for (String k : System.getProperties().stringPropertyNames())
             if (k.startsWith("daemoxcp.mail.")) cmd.add("-D" + k + "=" + System.getProperty(k));
         cmd.addAll(List.of("-cp", System.getProperty("java.class.path"), "org.daemoxcp.mail.Main",
-                "--reinstall", host, r.exit().toString()));
+                "--reinstall", host, r.exit().toString(), "--lang", language));
         ProcessBuilder pb = new ProcessBuilder(cmd).directory(new File(System.getProperty("user.dir")));
         org.daemoxcp.mail.util.Shell.applyPath(pb);
         pb.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
@@ -161,53 +114,6 @@ public final class ReinstallJob {
         if (pidOf(r) <= 0 && !Files.exists(r.exit())) throw new IOException("the reinstallation did not start: " + r.log());
         LOGGER.info("Complete reinstallation started detached, pid " + pidOf(r) + ", log " + r.log());
         return r;
-    }
-
-    /**
-     * Follows the log from the start until the outcome. True if the outcome is 0. If the job disappears
-     * without an outcome (killed), it says so and returns false.
-     */
-    static boolean follow(Run r, PrintStream out) {
-        long offset = 0;
-        try {
-            while (true) {
-                offset = copyNew(r.log(), offset, out);
-                if (Files.exists(r.exit())) {
-                    copyNew(r.log(), offset, out);
-                    return "0".equals(Files.readString(r.exit(), StandardCharsets.UTF_8).trim());
-                }
-                if (!alive(r)) {
-                    Thread.sleep(500);
-                    offset = copyNew(r.log(), offset, out);
-                    if (Files.exists(r.exit()))
-                        return "0".equals(Files.readString(r.exit(), StandardCharsets.UTF_8).trim());
-                    out.println(I18n.tr("server.reinstall.job.stopped", Map.of("log", String.valueOf(r.log()))));
-                    out.flush();
-                    return false;
-                }
-                Thread.sleep(500);
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return false;
-        } catch (IOException e) {
-            out.println(I18n.tr("server.reinstall.job.cannotFollow", Map.of("log", String.valueOf(r.log()), "err", String.valueOf(e.getMessage()))));
-            return false;
-        }
-    }
-
-    private static long copyNew(Path log, long offset, PrintStream out) throws IOException {
-        if (!Files.exists(log)) return offset;
-        try (RandomAccessFile f = new RandomAccessFile(log.toFile(), "r")) {
-            long len = f.length();
-            if (len <= offset) return offset;
-            f.seek(offset);
-            byte[] b = new byte[(int) Math.min(len - offset, 1 << 20)];
-            f.readFully(b);
-            out.write(b, 0, b.length);
-            out.flush();
-            return offset + b.length;
-        }
     }
 
     /** The pid written by daemon -p (which removes it when the job ends); 0 if there is none. */
@@ -248,6 +154,13 @@ public final class ReinstallJob {
             if (!Files.exists(r.exit()) && alive(r)) return r;
         }
         return null;
+    }
+
+    /** The log of the installation at work, or of the last one there was. */
+    public static Path log() {
+        Run now = running();
+        List<String> all = now == null ? newestFirst("log") : List.of();
+        return now != null ? now.log() : all.isEmpty() ? dir.resolve("reinstall.log") : dir.resolve(all.get(0) + ".log");
     }
 
     /** Is the mail server being installed right now, by this menu or by another? */
@@ -300,6 +213,15 @@ public final class ReinstallJob {
      */
     public static boolean serverHalfway() {
         return !lastFailed().isEmpty() && (InstallQuestion.domains().isEmpty() || !Files.exists(InstallQuestion.installed));
+    }
+
+    /**
+     * Is the panel's mail server installed here, whole? {@code flag}: what the panel has written in its own configuration.
+     * That one is outside the boot environments: after going back to the server of before an installation that stopped
+     * halfway it still says "no", and the files of the mail server say "yes".
+     */
+    public static boolean mailServerHere(boolean flag) {
+        return flag || !isRunning() && Files.exists(InstallQuestion.installed) && !serverHalfway();
     }
 
     /** At the end of the detached job (Main --reinstall): the outcome, written all or nothing. */

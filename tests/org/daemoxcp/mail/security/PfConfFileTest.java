@@ -160,6 +160,24 @@ public class PfConfFileTest {
         PfConfFile.Replaced real = PfConfFile.replace(with);
         check("the real pfctl accepts pf.conf with the anchor (" + real.refused() + ")", real.done());
 
+        System.out.println("\n== 3b. The lines of the bans, at a start");
+        Files.writeString(conf, plain);
+        Fail2banAutoSetup.banLinesInPfConf();
+        check("somebody's own rules: left as they are, and what they lack is known", Files.readString(conf).equals(plain)
+                && Fail2banAutoSetup.missingBanLines(plain).size() == 3);
+        String panels = PfPolicy.OLD_HEADERS.get(0) + "\nset skip on lo\npass\nanchor \"f2b/*\"\n";
+        Files.writeString(conf, panels);
+        Fail2banAutoSetup.banLinesInPfConf();
+        String got = Files.readString(conf);
+        check("the panel's own: the two that are missing at the end", got.startsWith(panels) && Fail2banAutoSetup.missingBanLines(got).isEmpty()
+                && got.lines().filter(l -> l.startsWith("anchor")).count() == 1 && got.endsWith("block in quick from <permaban>\n"));
+        Fail2banAutoSetup.banLinesInPfConf();
+        check("  a second start: nothing more", Files.readString(conf).equals(got));
+        String asked = Fail2banAutoSetup.withBanLines(plain, Fail2banAutoSetup.missingBanLines(plain));
+        check("the page's button on somebody's own: the three lines at the end, the rest as it was, and pfctl accepts it",
+                asked.startsWith(plain) && Fail2banAutoSetup.missingBanLines(asked).isEmpty() && PfConfFile.replace(asked).done());
+        check("a line in a comment does not count", Fail2banAutoSetup.missingBanLines("# anchor \"f2b/*\"\n#table <permaban> persist\n").size() == 3);
+
         System.out.println("\n== 4. The sources: nobody else writes pf.conf");
         sources();
     }

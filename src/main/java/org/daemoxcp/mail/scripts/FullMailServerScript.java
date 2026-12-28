@@ -26,6 +26,9 @@ public class FullMailServerScript {
     public boolean written = false;
     private static final String SCRIPT_PATH = "./install_scripts/install_mail_server.sh";
 
+    /** The packages it installs, by name, without Dovecot's, which it chooses while it runs. */
+    public static java.util.List<String> packages() { return MailInstallPackages.packages(); }
+
     /**
      * The script, phase by phase, each part in a class of its own (CLASS-SPLIT.md, stage 4q). Each part is an
      * expression of its own too: when the whole script was one, its fixed parts ended up in a single

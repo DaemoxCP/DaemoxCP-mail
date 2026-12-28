@@ -55,8 +55,7 @@ is always zero. A test that does not start at all, read that way, looks passed.
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeRenewalThresholdTest
     java [-De2e.vm=yes] -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InterruptionReportTest
     java [-De2e.vm=yes] -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.LockMarksTest
-    expect tests/menu-way-back.exp <ssh key> <clone host> <panel folder on the clone> <jar>
-    expect tests/menu-reinstall-warning.exp <ssh key> <clone host> <panel folder on the clone> <jar>
+    zsh tests/menu-maintenance.zsh <ssh key> <clone host> <panel folder on the clone> <jar> [restart]
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PackageTurnAcrossProcessesTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.util.ShellShortPathTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.webserver.AliasMessagesTest
@@ -118,6 +117,7 @@ is always zero. A test that does not start at all, read that way, looks passed.
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.scripts.LocalMtaTest
     sh tests/pkg-simulation-test.sh
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InstallPackagesTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.scripts.MysqlDataFolderTest   # as root on the VM: a MySQL of its own on folders of its own
 
 Every test is in English, comments and messages included. When a check needs an Italian text of the
 panel, it reads it from `src/main/resources/lang/it.json` by key (in Java with `I18n.t("it", key)`,
@@ -407,6 +407,13 @@ the way backs that were there before among the three kept.
 without it, they say which checks they skipped and why.
 
 ## The full installation
+
+`MysqlDataFolderTest` (as root on the VM) — MySQL's data folder whole or not there at all, and root never without its
+password (security review of 01/12/2026, F59; 28/12/2026: with the server restarted while MySQL prepared its folder,
+the installation could never be finished). The installation's own function is run on folders of the test: from nothing,
+killed after half a second, one and two and tried again, cut while its files were moved, on a folder that holds something
+else (refused, left as it was). A MySQL of the test on each, without network, refuses root without a password from its
+first moment and lets it in with it (caching_sha2_password, no anonymous user). The same test in both panels.
 
 `InstallPackagesTest` is the test of finding 52 (the installer put in a Dovecot without MySQL and
 declared itself successful). Since finding 215 the script picks Dovecot 2.4 or 2.3 itself
@@ -1838,16 +1845,16 @@ thing, with its title and the command to go back; any other job stays as it was.
 back as it found them: with no locked package `pkg lock -l` exits with 1, and the signs left never
 went away (finding 173).
 
-**menu-way-back.exp** — entry 6 of the on-screen menu, in a real terminal (`ssh -tt`), with expect:
-a copy of the panel, a real way back (`MakeReinstallWayBack`) and the notice of an interrupted
-reinstallation must be prepared on the clone; afterwards, the way back is the one of the next boot
-and the mail is stopped, and everything must be put back (finding 174). Lanterna redraws only the
-cells that change: it waits for a line that arrives whole, not just any line.
+**menu-maintenance.zsh** — the menu's Maintenance page in a real terminal (tmux, 80 x 24), on a server that has the
+mail server and the copy made before its last installation: installing again says first what is deleted (finding 177),
+No is the answer already chosen, and nothing starts; the way back to the copy (finding 174), asked first too, and
+"Later" instead of restarting. With `restart` the server restarts and must come up from the copy. Without it the copy
+is the system of the next boot and the mail is stopped: throw the clone away. Run for real on 28/12/2026.
 
 `ReinstallJobTest` wants the shadow class of `FullMailServerScript` (`tests/planted`) in front of
 the jar: the reinstallation always rewrites the script from its jar, and without the shadow it
 would run the real one (the test checks it and refuses). `MenuGoBack` is the driver of the menu's
-entry 6, like `MenuReinstall`. The three drivers (`MenuReinstall`, `MenuGoBack`, `MakeReinstallWayBack`)
+way back, like `MenuReinstall`. The three drivers (`MenuReinstall`, `MenuGoBack`, `MakeReinstallWayBack`)
 do nothing without `-De2e.vm=yes`: on 17/11/2026 a run of every class with a main on the VM went back to
 a reinstallation's way back (the next boot's system, mail stopped) because `MenuGoBack` had no guard.
 
@@ -2734,15 +2741,17 @@ the jar to test installed in the panel folder and the compiled tests in a folder
 read, with nothing in it writable by anyone else (root runs them too; the test refuses another folder):
 
     T=$(mktemp -d /var/tmp/sep-tests.XXXXXX); cp -R <compiled tests>/. "$T"; chown -R root:wheel "$T"; chmod -R go-w,a+rX "$T"
-    sh tests/separation-service-test.sh /home/panel "$T"
+    HOST=<the panel's name> sh tests/separation-service-test.sh /home/panel "$T"
 
 Who runs what and who listens (the web part as daemoxcp_mail on 2096, the root part on no port), every
 shared file's permissions, what daemoxcp_mail can and cannot read or write, a sign-in with a console code
 and the API through the web part, the routes the web part serves by itself (a test domain and mailbox
 added and removed, their mail folders made by the root part as vmail, the password read back from the
 vault by the web part), requests forged on the real socket, a second start with no DONE and no WARNING; then the planted faults, each put back: the user daemoxcp_mail someone else's, the jar
-unreadable by daemoxcp_mail, the web part killed every time it starts (the panel goes back to serving
-everything as root), the root part killed with -9 (the next start stops the web part left behind).
+unreadable by daemoxcp_mail, the web part killed every time it starts (three times the panel does not start, says why in
+its log and leaves nothing running), MySQL stopped (the panel starts, its page says so, and it starts again by itself when
+MySQL is back), no administrator (`/setup` says how to make one, and one made meanwhile signs in without a restart), the
+root part killed with -9 (the next start stops the web part left behind). In all of it root is never on port 2096.
 
 **CsrfFilterTest** — the CSRF token checked once for all the routes (the filter of
 SSLMailServer.context), on the real server. Twenty-five authenticated routes accepted POST without
@@ -3224,7 +3233,8 @@ the panel's resources) claims a permission or a licence from a trademark owner.
 ### An installation that forgives mistakes (23/12/2026)
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.GuidedSetupTest       # openssl, a database/ folder of its own
-    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.MenuTest
+    java [-Dmysql.port=... -Dmysql.user=... -Dmysql.password=... -Dmysql.database=...] -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.TerminalMenuTest   # openssl, a database/ folder of its own
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.MenuPartsTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.gui.ZoneListTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InstallCheckTest   # as root on FreeBSD the real reading too
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.OutsideCheckTest
@@ -3237,12 +3247,18 @@ the panel's resources) claims a permission or a licence from a trademark owner.
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PortsTest           # as root with nginx, nginx's own answer too
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.NginxReloadTest     # with nginx, on one of its own too
     NODE_PATH=$(npm root -g) node tests/panel-door-browser-test.js <folder of the pages> [<folder for screenshots>]
+    NODE_PATH=$(npm root -g) node tests/server-time-browser-test.js <folder of the pages> [<folder for screenshots>]
     zsh tests/menu-mistakes.zsh mail <ssh key> <host> <panel folder> <jar's name> <server's address>
 
-**GuidedSetupTest** — menu options 2 and 3 one question at a time, and option 4's question about the mail's name, on a terminal of 80 x 24 that is not there, key by
+**GuidedSetupTest** — the panel's name, the webmail's and the administrator one question at a time (menu option 2), and
+option 3's question about the mail's name, on a terminal of 80 x 24 that is not there, key by
 key, in both languages: every window whole on the screen, every mistake of a first installation refused with its own
-words, then what is saved read back from the database. **MenuTest** — the menu in that same terminal: the next step at the
-top, every entry, the way out. **ZoneListTest** — the time zone from the list of them all: none lost, the server's own
+words, then what is saved read back from the database. **TerminalMenuTest** — the menu in that same terminal, in both
+languages: the language asked the first time and changed at any time, the first page in every state a server can be in,
+every page with its text whole, an installation followed, failed and cut, the way out; with a MySQL given, the emergency
+code with its administrator, its line in the activity log and its email. **MenuPartsTest** — the choices kept, the time
+zone without the clock and the DNS, the panel started as a service and why when it does not start, FreeBSD's newest
+patches believed only with the key this server knows. **ZoneListTest** — the time zone from the list of them all: none lost, the server's own
 kept by two Enters, a letter that goes to a city, Esc back to the areas, a name written wrong and asked again.
 **InstallCheckTest** — "Check the installation" and `--check`: a good installation says
 everything is in order, and each mistake is found by itself with what to do; what stops an installation before it starts.
@@ -3266,6 +3282,11 @@ program opened from another folder, or by a user who is not root, says so with t
 step by step (this computer's address, the rule to copy, the look from outside with each answer) and "Check the
 installation", on a wide screen and on a phone 320 px wide.
 
+**server-time-browser-test.js** — "The server's time" on the Diagnostics page, in both languages, on a computer and on a
+phone: what the clock says, the area and the city of now already chosen, the cities that follow the area, the change
+asked with the zone's own name and nothing else, what it says afterwards, a refusal in the server's words, the keyboard
+alone.
+
 **menu-mistakes.zsh** — the real menu in a real terminal on a server just installed (tmux, 80 x 24), with every mistake
 made on purpose: an address with https://, a name not in the DNS, a name without the proxy that is put right while the
 window waits, the key in the certificate's place and the other way round, a file that is not there, a certificate for
@@ -3278,10 +3299,10 @@ server is the one to go back to: attempts that fail never take the place of the 
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.ReinstallHalfwayTest
 
-**InstallQuestionTest** — what the terminal menu asks before option 4, in both languages, on a mail folder of its own: on
+**InstallQuestionTest** — what the terminal menu asks before it installs the mail server, in both languages, on a mail folder of its own: on
 a new server what it installs; on one with a mail server the domains whose mail would be deleted, four by name and the
 others counted (not a hidden folder, a link, a file or a domain without mailboxes), and whether the copy made first
-holds everything: if it cannot, it says that what is deleted is lost. MenuTest shows each of these questions whole, with
+holds everything: if it cannot, it says that what is deleted is lost. TerminalMenuTest shows each of these questions whole, with
 its buttons, on a terminal of 80 x 24.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InstallQuestionTest

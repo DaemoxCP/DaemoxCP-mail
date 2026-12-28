@@ -119,6 +119,7 @@ public final class InstallLocks {
         // "reinstall-": it is recognised by the notice of an interrupted job (PackageRecovery), which for the
         // reinstallation also says that mail may be down and where the way back is.
         // "install-" is already used by the installation of a package from the web page.
+        closeDeadList(description, pkg);
         String id = REINSTALL_TURN_PREFIX + System.nanoTime();
         // take, not takeForLocks: with the list of an interrupted job on disk the packages
         // might already be unlocked, and a new list could not even be written.
@@ -174,6 +175,24 @@ public final class InstallLocks {
             catch (RuntimeException x) { LOGGER.log(Level.WARNING, "Locking the packages again failed", x); }
             finally { PackageQueue.releaseNotBegun(id); }
             return new Start(null, I18n.tr("server.reinstall.noList", java.util.Map.of("err", String.valueOf(e))) + back, "");
+        }
+    }
+
+    /**
+     * The list left by a job that died: its packages are locked again before this installation unlocks them with a list of
+     * its own. The panel in service does it within half a minute; where it is off nobody would, and the installation would
+     * be refused for ever (found on 28/12/2026 in DaemoxCP Web, with the power cut during the installation).
+     */
+    private static void closeDeadList(String description, Pkg pkg) {
+        if (!PackageQueue.statePresent() || PackageQueue.listAtWork()) return;
+        String id = "relock-" + System.nanoTime();
+        if (PackageQueue.takeForLocks(id, description) != null) return;
+        try {
+            LOGGER.info("[InstallLocks] the list of a job that died: " + relock(PackageRecovery.statePackages(), pkg));
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.WARNING, "The list of a job that died could not be closed", e);
+        } finally {
+            PackageQueue.release(id);
         }
     }
 

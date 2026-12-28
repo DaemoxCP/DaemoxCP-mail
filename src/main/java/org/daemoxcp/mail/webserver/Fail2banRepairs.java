@@ -209,7 +209,7 @@ final class Fail2banRepairs {
      *  3. Setup daemoxcp-mail-auth jail
      *  4. Install mail jails (Postfix/Dovecot/Roundcube/Rspamd)
      *  5. Create a minimal /etc/pf.conf if missing
-     *  6. Add anchor "f2b/*" to pf.conf if missing
+     *  6. Add the lines of the bans to pf.conf, those that are missing
      *  7. Enable pf at boot
      *  8. Start pf service
      *  9. Start Fail2ban service
@@ -364,14 +364,10 @@ final class Fail2banRepairs {
             steps.put(health.server.services.buildSkipStep("create_pf_conf", I18n.tr("server.f2bfix.confExists")));
         }
 
-        // Step 6: add anchor f2b if missing
+        // Step 6: the lines of the bans
         if (pfConfExists) {
-            boolean anchorPresent = false;
-            try {
-                String c = java.nio.file.Files.readString(java.nio.file.Paths.get("/etc/pf.conf"));
-                anchorPresent = org.daemoxcp.mail.security.Fail2banAutoSetup.hasF2bAnchor(c);
-            } catch (Exception ignored) {}
-            if (!anchorPresent) {
+            boolean linesPresent = org.daemoxcp.mail.security.Fail2banAutoSetup.missingBanLines().isEmpty();
+            if (!linesPresent) {
                 JSONObject res = addPfAnchorF2b();
                 steps.put(health.server.services.buildStep("add_pf_anchor", I18n.tr("server.f2bfix.addAnchor"), res));
                 if (!res.optBoolean("success")) anyFailed = true;
@@ -414,9 +410,9 @@ final class Fail2banRepairs {
     }
 
     /**
-     * Adds the f2b anchor to /etc/pf.conf if missing. Safe operation:
+     * Adds to /etc/pf.conf the lines of the bans it does not have ({@code Fail2banAutoSetup.missingBanLines}). Safe operation:
      *  - does not remove existing rules
-     *  - adds a single line "anchor \"f2b/*\""
+     *  - adds them at the end: their rules have "quick", so they apply there too
      *  - only a text pfctl accepts replaces pf.conf, in one step, with a copy of the one before (PfConfFile)
      *  - if pf is running it loads it, and if pf refuses it the pf.conf of before goes back
      */
@@ -430,17 +426,14 @@ final class Fail2banRepairs {
                 return r;
             }
             String content = java.nio.file.Files.readString(pfConfPath);
-            if (org.daemoxcp.mail.security.Fail2banAutoSetup.hasF2bAnchor(content)) {
+            java.util.List<String> missing = org.daemoxcp.mail.security.Fail2banAutoSetup.missingBanLines(content);
+            if (missing.isEmpty()) {
                 r.put("success", true);
                 r.put("message", I18n.tr("server.f2bfix.anchorAlready"));
                 return r;
             }
-            // The anchor should go BEFORE the pass/block rules. The recommended position
-            // is right after the tables, before the filter rules. Safe approach:
-            // we append it at the end with a comment -- pf evaluates the anchors in order,
-            // and for fail2ban (which blocks) at the end is fine anyway.
-            String append = "\n# Fail2ban anchor (added by the panel)\nanchor \"f2b/*\"\n";
-            org.daemoxcp.mail.security.PfConfFile.Replaced replaced = org.daemoxcp.mail.security.PfConfFile.replace(content + append);
+            org.daemoxcp.mail.security.PfConfFile.Replaced replaced = org.daemoxcp.mail.security.PfConfFile.replace(
+                    org.daemoxcp.mail.security.Fail2banAutoSetup.withBanLines(content, missing));
             if (!replaced.done()) {
                 r.put("success", false);
                 r.put("message", I18n.tr("server.f2bfix.anchorBadSyntax", Map.of("output", replaced.refused())));

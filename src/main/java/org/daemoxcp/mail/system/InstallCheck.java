@@ -74,6 +74,8 @@ public final class InstallCheck {
         /** The base system installed as packages (pkgbase): freebsd-update, and the panel with it, does not update it. */
         boolean packagedBase;
         Boolean zfs = true, proc = true, procAtBoot = true, clock = true, dns = true;
+        /** The ports it needs that somebody else's program holds: "443 (httpd)". */
+        List<String> portsTaken = List.of();
         /** In MB; below zero when not known. */
         long freeMb = -1, memoryMb = -1;
         /** The panel's folder, when only root can enter it. */
@@ -90,6 +92,9 @@ public final class InstallCheck {
         OutsideCheck.Result outside;
         boolean pf;
         boolean onlyFromCloudflare, everyoneByChoice;
+        /** pf's rules are somebody's own, which the panel leaves alone; the lines of the bans they do not have. */
+        boolean pfYours;
+        List<String> banLines = List.of();
         /** The mail name, where the DNS says it is, and the server's own public addresses. */
         String mail = "";
         Boolean mailThroughCloudflare;
@@ -151,6 +156,7 @@ public final class InstallCheck {
         else if (f.procAtBoot != null && !f.procAtBoot) out.add(look("procAtBoot", Map.of()));
         if (f.clock != null && !f.clock) out.add(look("clock", Map.of()));
         if (f.dns != null && !f.dns) out.add(wrong("dns", Map.of()));
+        if (!f.portsTaken.isEmpty()) out.add(wrong("portsTaken", Map.of("list", String.join(", ", f.portsTaken))));
         if (f.freeMb >= 0) {
             Map<String, String> v = Map.of("free", gigabytes(f.freeMb), "needed", gigabytes(SPACE_NEEDED));
             out.add(f.freeMb < SPACE_NEEDED ? wrong("space", v) : f.freeMb < SPACE_LOW ? look("space", v) : ok("space", v));
@@ -193,11 +199,13 @@ public final class InstallCheck {
             out.add(new Item("outside", f.outside.state(), I18n.tr("server.installCheck.outside"), f.outside.text(), f.outside.fix()));
         // Before the mail server is installed pf is off, and it is right so.
         if (!f.pf) { if (f.installed) out.add(look("pfOff", v)); }
+        else if (f.pfYours) out.add(look("pfYours", v));
         else if (f.onlyFromCloudflare) out.add(ok("pf", v));
         else if (f.everyoneByChoice) out.add(look("pfEveryone", v));
         // Without the proxy the rule does not apply: "outside" (or the name) has said it already.
         // With the panel off nothing answers there, and "port" has said how to start it: the start closes the port.
         else if (f.panelListens && Boolean.TRUE.equals(f.throughCloudflare)) out.add(look("pfNotYet", v));
+        if (f.pf && f.installed && !f.banLines.isEmpty()) out.add(look("pfBans", Map.of("lines", "\n  " + String.join("\n  ", f.banLines))));
         // With the panel running and its list never confirmed: what the provider's firewall lets in is not known.
         if (f.installed && f.provider.equals("never")) out.add(look("providerNever", v));
         else if (f.installed && f.provider.equals("changed")) out.add(look("providerChanged", v));
@@ -325,7 +333,7 @@ public final class InstallCheck {
     private static final Map<String, String> TITLES = Map.ofEntries(Map.entry("nameOfMail", "name"), Map.entry("nameOfWebmail", "name"),
             Map.entry("certificateNone", "certificate"), Map.entry("certificateOwn", "certificate"), Map.entry("certificateProxy", "certificate"),
             Map.entry("portOff", "port"), Map.entry("portTaken", "port"), Map.entry("procAtBoot", "proc"),
-            Map.entry("pfOff", "pf"), Map.entry("pfEveryone", "pf"), Map.entry("pfNotYet", "pf"),
+            Map.entry("pfOff", "pf"), Map.entry("pfYours", "pf"), Map.entry("pfBans", "pf"), Map.entry("pfEveryone", "pf"), Map.entry("pfNotYet", "pf"),
             Map.entry("providerNever", "provider"), Map.entry("providerChanged", "provider"),
             Map.entry("mailNone", "mail"), Map.entry("mailNotFound", "mail"), Map.entry("mailProxied", "mail"),
             Map.entry("mailNotCompared", "mail"), Map.entry("mailElsewhere", "mail"),
@@ -344,44 +352,36 @@ public final class InstallCheck {
                 I18n.tr(k + (good ? ".ok" : ".text"), v), good ? "" : I18n.tr(k + ".fix", v));
     }
 
-    // ===================== What to do next =====================
-
-    /**
-     * The next step of the installation, for the menu, or empty when there is none: the first of the README's steps that
-     * is not done. From what the panel knows by itself, without commands: the menu is drawn often. Pure.
-     */
-    static String next(boolean name, boolean webmail, boolean installed, boolean canSignIn, boolean service) {
-        String step = !name ? "name" : !webmail ? "webmail" : !installed ? "install" : service ? "" : canSignIn ? "boot" : "start";
-        return step.isEmpty() ? "" : I18n.tr("console.next." + step);
-    }
-
-    /** {@link #next} from the panel's own configuration; empty when it cannot be read. */
-    public static String nextStep() {
-        if (ReinstallJob.isRunning()) return I18n.tr("console.next.running");
-        try (ResultSet r = Main.dbManager.get_data_config()) {
-            if (!r.next()) return "";
-            boolean name = PemTls.dnsName(r.getString("panel_host"));
-            String w = text(r.getString("roundcube_domain")).toLowerCase(Locale.ROOT);
-            boolean webmail = PemTls.dnsName(w) && !w.equals(InstallNames.DEFAULT_WEBMAIL);
-            // The administrators are in MySQL: known here only after the menu has connected to it.
-            boolean canSignIn = Main.mailDatabase != null && Main.mysqlAvailable && !AuthStore.admins().isEmpty();
-            return next(name, webmail, r.getInt("postfix_installed") == 1, canSignIn, Files.exists(Path.of(PanelRcScript.PATH)));
-        } catch (Exception e) {
-            LOGGER.log(java.util.logging.Level.FINE, "The next step is not known", e);
-            return "";
-        }
-    }
-
     // ===================== Before an installation =====================
 
     /**
      * What stops an installation from the menu before it touches anything, one line each; empty when it can start. Until
-     * 23/12/2026 without network or space it stopped halfway, with pkg's own words.
+     * 23/12/2026 without network or space it stopped halfway, with pkg's own words. {@code say}: what takes long, before it.
      */
-    public static List<String> beforeInstalling() {
+    public static List<String> beforeInstalling(java.util.function.Consumer<String> say) {
         Facts f = new Facts();
         readServer(f);
-        return stops(f);
+        List<String> stops = stops(f);
+        // Only on a server that is somebody else's until now: on the panel's its packages are protected, and stay.
+        if (stops.isEmpty() && !InstallQuestion.ours()) {
+            say.accept("Downloading the packages, to see whether one that is on this server already would be removed for them...");
+            List<String> gone = InTheWay.removed(org.daemoxcp.mail.scripts.FullMailServerScript.packages(),
+                    p -> p.startsWith("postfix") || p.startsWith("dovecot"));
+            if (!gone.isEmpty()) stops.add(I18n.tr("console.setup.removes", Map.of("list", String.join(" ", gone))) + " " + I18n.tr("console.setup.removes.fix", Map.of("list", String.join(" ", gone))));
+        }
+        return stops;
+    }
+
+    /** After an installation from the menu: what of the mail server's services is not as it must be, a line each. */
+    public static List<String> afterInstalling() {
+        Facts f = new Facts();
+        f.installed = true;
+        readServices(f);
+        List<Item> items = new ArrayList<>();
+        services(f, items);
+        List<String> out = new ArrayList<>();
+        for (Item i : items) if (i.state() == OutsideCheck.State.WRONG || i.state() == OutsideCheck.State.LOOK) out.add(i.text() + " " + i.fix());
+        return out;
     }
 
     /** The items of the server that stop an installation: what was found, and what to do. Pure. */
@@ -446,6 +446,7 @@ public final class InstallCheck {
         }
         f.clock = run(15, "/usr/sbin/service", "ntpd", "onestatus").success();
         f.dns = resolves("pkg.freebsd.org") || resolves("www.freebsd.org");
+        f.portsTaken = InTheWay.ports(portsNeeded());
         try {
             f.freeMb = Files.getFileStore(Path.of("/")).getUsableSpace() >> 20;
         } catch (Exception e) {
@@ -456,6 +457,19 @@ public final class InstallCheck {
         } catch (NumberFormatException e) {
             f.memoryMb = -1;
         }
+    }
+
+    /** The mail server's ports, with FreeBSD's sendmail that the installation turns off. */
+    private static List<InTheWay.Need> portsNeeded() {
+        java.util.Set<Integer> web = new java.util.TreeSet<>(List.of(443));
+        try {
+            web.add(Integer.parseInt(Main.dbManager.getRoundcubePort().trim()));
+        } catch (RuntimeException e) {
+            web.add(8443);
+        }
+        return List.of(new InTheWay.Need(java.util.Set.of(25, 465, 587), java.util.Set.of("master", "sendmail")),
+                new InTheWay.Need(java.util.Set.of(143, 993), java.util.Set.of("dovecot")),
+                new InTheWay.Need(java.util.Set.of(3306), java.util.Set.of("mysqld")), new InTheWay.Need(web, java.util.Set.of("nginx")));
     }
 
     /** What to say before an installation starts on a base system made of packages; null on the others. */
@@ -491,7 +505,7 @@ public final class InstallCheck {
                 f.webmail = text(r.getString("roundcube_domain")).toLowerCase(Locale.ROOT);
                 f.webmailPem = text(r.getString("roundcube_ssl_cert"));
                 f.webmailKey = text(r.getString("roundcube_ssl_key"));
-                f.installed = r.getInt("postfix_installed") == 1;
+                f.installed = ReinstallJob.mailServerHere(r.getInt("postfix_installed") == 1);
                 f.port = number(r.getString("panel_port"), 2096);
                 f.webmailPort = number(r.getString("roundcube_port"), 8443);
             }
@@ -521,6 +535,8 @@ public final class InstallCheck {
         // The panel: its web part's user, or root when the menu runs it as one process (then a TLS server answers).
         f.panelListens = who != null && (who.equals(PanelSeparation.USER) || who.equals("root")) && PanelSeparation.answers(f.port);
         f.pf = Fail2banAutoSetup.pfEnabled();
+        f.pfYours = PfPolicy.whose() == PfPolicy.Whose.OTHERS;
+        f.banLines = Fail2banAutoSetup.missingBanLines();
         JSONObject port = PfPolicy.panelPortStatus();
         f.onlyFromCloudflare = port.optBoolean("cloudflareOnly");
         f.everyoneByChoice = PfPolicy.EVERYONE.equals(port.optString("from"));
@@ -632,8 +648,11 @@ public final class InstallCheck {
         return (int) items.stream().filter(i -> i.state() == state).count();
     }
 
+    /** For the terminal menu's page. */
+    public static List<Item> all() { return judge(read()); }
+
     /** One sentence for all of it. Pure. */
-    static String summary(List<Item> items) {
+    public static String summary(List<Item> items) {
         int wrong = count(items, OutsideCheck.State.WRONG), look = count(items, OutsideCheck.State.LOOK);
         if (wrong == 0 && look == 0) return I18n.tr("server.installCheck.allGood");
         if (wrong == 0) return I18n.trn("server.installCheck.toLook", look, Map.of("n", String.valueOf(look)));

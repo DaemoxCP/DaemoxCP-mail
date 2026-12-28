@@ -36,6 +36,31 @@
                 </div>
             </section>
 
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h2 class="card-heading"><i class="fas fa-clock me-2" aria-hidden="true"></i>{{t:serverTime.title}}</h2>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted">{{t:serverTime.does}}</p>
+                    <p id="time-now" class="fw-semibold" role="status" aria-live="polite">{{t:common.loading}}</p>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-sm-5 col-md-4">
+                            <label class="form-label" for="time-area">{{t:serverTime.area}}</label>
+                            <select class="form-select" id="time-area" disabled></select>
+                        </div>
+                        <div class="col-sm-7 col-md-5">
+                            <label class="form-label" for="time-city">{{t:serverTime.city}}</label>
+                            <select class="form-select" id="time-city" aria-describedby="time-not" disabled></select>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="button" class="btn btn-primary" id="time-change" data-on-click="serverTimeChange()" disabled><i class="fas fa-check me-1" aria-hidden="true"></i>{{t:serverTime.change}}</button>
+                        </div>
+                    </div>
+                    <p id="time-not" class="small text-muted mt-3 mb-0">{{t:serverTime.doesNot}}</p>
+                    <div id="time-result" role="status" aria-live="polite"></div>
+                </div>
+            </div>
+
             <div id="diag-os" tabindex="-1" class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="card-heading"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:up.os}}

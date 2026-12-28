@@ -208,11 +208,34 @@ public class InstallLocksTest {
         PackageQueue.release("maint");
 
         System.out.println("\n== There is the list of an interrupted job ==");
-        Files.writeString(list, "kafka\n");
-        p = new FakePkg().with("mysql84-server");
+        // With the panel off nobody else would close it, and the installation would be refused for ever.
+        Files.writeString(list, "nginx\nremoved-meanwhile\n");
+        p = new FakePkg().with("mysql84-server", "nginx");
+        p.locked.put("nginx", false);
         s = InstallLocks.prepare("test", p);
-        check("it does NOT start", s.refusal() != null && s.held() == null);
-        check("and it asked pkg nothing", p.calls.isEmpty());
+        check("its packages are locked again first, then all are unlocked with a list of its own",
+                p.calls.indexOf("lock nginx") >= 0 && p.calls.indexOf("lock nginx") < p.calls.indexOf("unlock nginx")
+                && s.refusal() == null && Files.readString(list).equals("mysql84-server\nnginx\n"));
+        InstallLocks.finish(s.held(), p, false);
+        check("at the end all of them locked and no list", p.lockedCount() == 2 && !Files.exists(list) && PackageQueue.holder() == null);
+
+        Files.writeString(list, "nginx\n");
+        p = new FakePkg().with("mysql84-server", "nginx");
+        p.locked.put("nginx", false);
+        p.lockFails = Set.of("nginx");
+        s = InstallLocks.prepare("test", p);
+        check("one that does not lock: it does NOT start, the list stays, nothing is unlocked",
+                s.refusal() != null && s.held() == null && Files.exists(list) && p.unlockCalls() == 0 && PackageQueue.holder() == null);
+        Files.delete(list);
+
+        Process live = new ProcessBuilder("sleep", "30").start();
+        Thread.sleep(1100);
+        Files.writeString(list, "nginx\n");
+        Files.writeString(PackageQueue.jobRecordPath(), new org.json.JSONObject().put("pid", live.pid()).put("startedEpoch", System.currentTimeMillis() / 1000).toString());
+        p = new FakePkg().with("mysql84-server", "nginx");
+        s = InstallLocks.prepare("test", p);
+        check("the list of a job still at work in another process: it does NOT start, and pkg is asked nothing", s.refusal() != null && s.held() == null && p.calls.isEmpty());
+        live.destroy();
         Files.delete(list);
 
         Files.deleteIfExists(PackageQueue.turnLock);

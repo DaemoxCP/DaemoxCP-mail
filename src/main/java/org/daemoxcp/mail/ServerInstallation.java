@@ -1,20 +1,26 @@
 package org.daemoxcp.mail;
 
-import com.googlecode.lanterna.gui2.*;
-import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
-import com.googlecode.lanterna.screen.Screen;
 import java.io.*;
 import java.sql.ResultSet;
-import org.daemoxcp.mail.gui.Welcome;
-import org.daemoxcp.mail.scripts.*;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.scripts.MailInstallDatabase;
+import org.daemoxcp.mail.scripts.PackageInstall;
 import org.daemoxcp.mail.security.PanelCertificate;
 import org.daemoxcp.mail.security.WebmailCertificate;
+import org.daemoxcp.mail.system.InstallCheck;
 import org.daemoxcp.mail.system.InstallLocks;
+import org.daemoxcp.mail.system.ReinstallJob;
+import org.daemoxcp.mail.system.SetupState;
+import org.daemoxcp.mail.util.LastLine;
 
 /**
- * The mail server's installation from the menu and from a full reinstallation (ReinstallJob): the scripts written
- * again, the panel's name asked, the installation on its turn with the packages unlocked, what the menu says when
- * the last one did not finish, and the way back to the server as it was before it.
+ * The mail server's installation: started by the terminal menu as a process of its own (ReinstallJob), which writes how
+ * far it is (SetupState); on its turn, with the packages unlocked and the way back made; the first administrator made and
+ * the services looked at in the end.
  *
  * <p>Split out of {@link Main} (CLASS-SPLIT.md, stage 4a).
  */
@@ -22,165 +28,139 @@ public final class ServerInstallation {
 
     private ServerInstallation() {}
 
-    static void generateInstallScripts(MultiWindowTextGUI gui) {
-        // The scripts are rewritten at every start (InstallScripts.refreshAtStartup, before the menu): here
-        // they are rewritten again and something is said only if they are NOT written. Before, written only "if
-        // missing", the window appeared the first time; written always, two windows would appear
-        // to close at every opening of the menu (finding 172).
-        SetTimeOnSystemScript timezoneScript = new SetTimeOnSystemScript();
-        timezoneScript.write_file();
-        if (!timezoneScript.written)
-            new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.attention"), org.daemoxcp.mail.i18n.I18n.tr("console.cannotWriteScript", java.util.Map.of("script", "install_scripts/setup_timezone_and_dns.sh"))).show(gui);
+    // ===================== The parts, for the menu =====================
 
-        FullMailServerScript mailServerScript = new FullMailServerScript();
-        mailServerScript.write_file();
-        if (!mailServerScript.written)
-            new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.attention"), org.daemoxcp.mail.i18n.I18n.tr("console.cannotWriteScript", java.util.Map.of("script", "install_scripts/install_mail_server.sh"))).show(gui);
+    static final String BASE = "base", PACKAGES = "packages", DATABASE = "database", POSTFIX = "postfix", DOVECOT = "dovecot", FILTERS = "filters",
+            WEBMAIL = "webmail", SERVICES = "services", PANEL = "panel", CHECK = "check";
+    static final List<String> PARTS = List.of(BASE, PACKAGES, DATABASE, POSTFIX, DOVECOT, FILTERS, WEBMAIL, SERVICES, PANEL, CHECK);
+    /** The part each phase of the script belongs to, from the first. */
+    private static final List<String> PHASES = List.of(PACKAGES, PACKAGES, DATABASE, DATABASE, DATABASE, POSTFIX, DOVECOT, FILTERS, WEBMAIL, SERVICES);
+
+    /** The part of a line of the script that says a phase begins, or null. Pure. */
+    static String partOf(String line) {
+        // The download is part of the base: until phase 1 nothing on the server is changed.
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\[PHASE ([0-9]{1,2})/10]").matcher(line);
+        if (!m.find()) return null;
+        int n = Integer.parseInt(m.group(1));
+        return n < 1 || n > PHASES.size() ? null : PHASES.get(n - 1);
     }
 
     /**
-     * The text for the menu if an installation of the mail server stopped halfway: interrupted, or failed after it began
-     * changing the system (InstallQuestion.attention). "" if there is nothing to say.
+     * The installation started as a process of its own; null when it is at work, otherwise why it did not start. Public for
+     * the test driver (tests/org/daemoxcp/mail/system/MenuReinstall.java).
      */
-    static String reinstallAttention() {
-        org.daemoxcp.mail.i18n.I18n.setCurrent(Main.consoleLanguage);
+    public static String start(String host) {
         try {
-            return org.daemoxcp.mail.system.InstallQuestion.attention();
-        } finally {
-            org.daemoxcp.mail.i18n.I18n.clearCurrent();
-        }
-    }
-
-    /**
-     * Menu option 6: goes back to the server as it was before the last reinstallation, with the mail that
-     * arrived afterwards merged in (ReinstallReturn). Then asks whether to restart now: the moment is chosen by
-     * whoever is at the terminal.
-     */
-    static void goBackFromMenu(Screen screen, MultiWindowTextGUI gui) {
-        String name = org.daemoxcp.mail.system.ReinstallReturn.latest();
-        if (name.isEmpty()) {
-            org.daemoxcp.mail.i18n.I18n.setCurrent(Main.consoleLanguage);
-            try { new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.menu.backTitle"), org.daemoxcp.mail.i18n.I18n.tr("server.wayBack.none")).show(gui); }
-            finally { org.daemoxcp.mail.i18n.I18n.clearCurrent(); }
-            return;
-        }
-        try { screen.stopScreen(); } catch (IOException e) { throw new RuntimeException(e); }
-        org.daemoxcp.mail.i18n.I18n.setCurrent(Main.consoleLanguage);
-        try {
-            System.out.println(Main.ANSI_CYAN + "[WAY BACK] " + name + Main.ANSI_RESET);
-            JSONObjectHolder.last = org.daemoxcp.mail.system.ReinstallReturn.goBack(name,
-                    line -> System.out.println(Main.ANSI_CYAN + "[WAY BACK] " + line + Main.ANSI_RESET));
-            org.json.JSONObject r = JSONObjectHolder.last;
-            if (!r.optBoolean("success")) {
-                System.out.println(Main.ANSI_RED + "[STOPPED] " + r.optString("error") + Main.ANSI_RESET);
-            } else {
-                System.out.println(Main.ANSI_GREEN + r.optString("note") + Main.ANSI_RESET);
-                if (!Main.nonInteractive) {
-                    System.out.print(org.daemoxcp.mail.i18n.I18n.tr("server.wayBack.askReboot") + " ");
-                    System.out.flush();
-                    String answer = new BufferedReader(new InputStreamReader(System.in)).readLine();
-                    if (answer != null && answer.trim().equalsIgnoreCase("yes")) {
-                        System.out.println(org.daemoxcp.mail.i18n.I18n.tr("server.wayBack.rebooting"));
-                        System.out.flush();
-                        org.daemoxcp.mail.util.Shell.runShell(java.time.Duration.ofSeconds(30), "shutdown -r now");
-                    } else {
-                        System.out.println(org.daemoxcp.mail.i18n.I18n.tr("server.wayBack.rebootLater"));
-                    }
-                }
+            if (SetupState.running() || ReinstallJob.isRunning()) return null;
+            SetupState.begin(PARTS);
+            ReinstallJob.launch(host, I18n.current());
+            // At work once it holds the lock. A part it has already ended counts too.
+            for (int i = 0; i < 900; i++) {
+                if (SetupState.takenUp()) return null;
+                Thread.sleep(100);
             }
+            return I18n.tr("console.setup.notStarted", Map.of("log", ReinstallJob.log()));
         } catch (IOException e) {
-            System.out.println(Main.ANSI_RED + e.getMessage() + Main.ANSI_RESET);
-        } finally {
-            org.daemoxcp.mail.i18n.I18n.clearCurrent();
+            return String.valueOf(e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return String.valueOf(e);
         }
-        System.out.flush();
-        Main.waitForEnter();
-        try { screen.startScreen(); } catch (IOException e) { throw new RuntimeException(e); }
     }
 
-    /** The outcome of the last return requested from the menu (the tests read it). */
-    static final class JSONObjectHolder { static volatile org.json.JSONObject last; }
-
-    /** The panel name saved with option 2, "" if there is none. */
-    private static String savedPanelHost() {
-        try (ResultSet r = Main.dbManager.get_data_config()) {
-            if (r.next()) {
-                String h = r.getString("panel_host");
-                return h == null ? "" : h.trim();
+    /** Only the last look, after something was put right by hand: the installation itself is done. Null: it was made. */
+    static String checkAgain() {
+        try {
+            if (!SetupState.take()) return null;
+            try {
+                check();
+            } finally {
+                SetupState.letGo();
             }
-        } catch (Exception ignored) {
-            // no configuration: no name
+            return null;
+        } catch (IOException e) {
+            return String.valueOf(e.getMessage());
         }
-        return "";
     }
 
+    // ===================== The job =====================
+
     /**
-     * Install/Reinstall the complete mail server
+     * Why the installation stopped, in the console's language: for the menu's page. Written by the job alone, which is a
+     * process of its own.
      */
-    static void installMailServer(Screen screen, MultiWindowTextGUI gui) {
-        // One at work already (its terminal was closed, or it is another one's) is followed: nothing to ask.
-        if (org.daemoxcp.mail.system.ReinstallJob.isRunning()) {
-            onTheTerminal(screen, "");
-            return;
-        }
+    private static String reason = "";
 
-        // What would stop it halfway is looked at before anything is asked (23/12/2026).
-        if (!ConsoleCommands.mayInstall(gui)) return;
+    /** Why the script stops before it touches the server, read from what it writes: each case has words and a remedy of its own. */
+    static final class Stop {
+        /** The text's key, its remedy's ends with ".fix"; empty: the script's own words say it. */
+        String why = "";
+        /** pkg's last complaint, or MySQL's first; and the command that puts that MySQL's databases aside. */
+        String last = "", aside = "";
 
-        // The mail server's name, asked and looked up in the DNS like the panel's and the webmail's.
-        String mailHostname = org.daemoxcp.mail.gui.MailName.ask(gui, Main.dbManager.getMailHostname(), savedPanelHost(),
-                Main.dbManager.getRoundcubeDomain());
-        if (mailHostname == null) {
-            new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.install.cancelledTitle"), org.daemoxcp.mail.i18n.I18n.tr("console.install.cancelled")).show(gui);
-            return;
+        void read(String line) {
+            if (line.contains(PackageInstall.DOWNLOAD)) why = "console.setup.download";
+            else if (line.contains(PackageInstall.DOWNLOADED)) { why = ""; last = ""; }
+            else if (line.contains(MailInstallDatabase.OTHERS)) why = "console.setup.mysqlOthers";
+            else if (line.contains(MailInstallDatabase.BROKEN)) why = "console.setup.mysqlBroken";
+            else if (line.contains(MailInstallDatabase.ASIDE)) aside = line.substring(line.indexOf(MailInstallDatabase.ASIDE) + MailInstallDatabase.ASIDE.length()).strip();
+            else if (why.equals("console.setup.download") && line.startsWith("pkg: ") || why.equals("console.setup.mysqlBroken") && last.isEmpty()) last = LastLine.in(line, 300);
         }
-
-        // The three names before starting (finding 244): the webmail no longer the example one, mail and web on
-        // different names (mail stays outside Cloudflare's proxy). The warnings let you choose.
-        org.daemoxcp.mail.system.InstallNames.Result names = org.daemoxcp.mail.system.InstallNames.check(
-                mailHostname, Main.dbManager.getRoundcubeDomain(), savedPanelHost());
-        if (!names.problems().isEmpty()) {
-            new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.install.beforeTitle"),
-                    org.daemoxcp.mail.i18n.I18n.tr("console.install.notStarting") + "\n\n- " + String.join("\n- ", names.problems())).show(gui);
-            return;
-        }
-        if (!names.warnings().isEmpty()) {
-            MessageDialogButton go = new Welcome(org.daemoxcp.mail.i18n.I18n.tr("console.install.beforeTitle"),
-                    "- " + String.join("\n- ", names.warnings()) + "\n\n" + org.daemoxcp.mail.i18n.I18n.tr("console.install.anyway"),
-                    MessageDialogButton.Cancel, MessageDialogButton.OK).show(gui);
-            if (go != MessageDialogButton.OK) return;
-        }
-        onTheTerminal(screen, mailHostname);
     }
 
-    /** The menu put aside, the installation started (or the one at work found) and followed to its end, then the menu again. */
-    private static void onTheTerminal(Screen screen, String mailHostname) {
-        try {
-            screen.stopScreen();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+    /** What to do about it, where it is not "put right what is said above". */
+    private static String remedy = "";
+
+    private static String again() { return I18n.tr("console.setup.fix.again", Map.of("log", ReinstallJob.log())); }
+
+    /** Main --reinstall: what stops it looked at first, the installation, the services looked at. True when it is installed. */
+    static boolean job(String host) throws IOException {
+        if (!SetupState.take()) {
+            System.err.println(I18n.tr("console.setup.already"));
+            return false;
         }
+        // Started without the menu, there is nothing written for it yet: its page is the same.
+        SetupState.Run r = SetupState.read();
+        if (r == null || r.parts().stream().anyMatch(x -> x.state() != SetupState.State.WAITING)) SetupState.begin(PARTS);
+        SetupState.at(BASE);
+        // What would stop it halfway, before anything is touched (23/12/2026).
+        List<String> stops = InstallCheck.beforeInstalling(System.out::println);
+        if (!stops.isEmpty()) {
+            stops.forEach(System.out::println);
+            SetupState.over(String.join("\n", stops), again());
+            return false;
+        }
+        if (!runInstallation(host)) {
+            // No network any more, or no space: said better by a look at the server than by the script's last words.
+            stops = InstallCheck.beforeInstalling(System.out::println);
+            SetupState.over(!stops.isEmpty() ? String.join("\n", stops) : reason.isEmpty() ? I18n.tr("server.reinstall.notStarted") : reason,
+                    stops.isEmpty() && !remedy.isEmpty() ? remedy : again());
+            return false;
+        }
+        check();
+        return true;
+    }
 
-        // Detached from the menu (ReinstallJob): the menu launches it and follows it. If this terminal
-        // closes, the reinstallation goes on by itself to the end.
-        org.daemoxcp.mail.system.ReinstallJob.runFromMenu(mailHostname, System.out);
+    private static void check() throws IOException {
+        SetupState.at(CHECK);
+        List<String> wrong = InstallCheck.afterInstalling();
+        wrong.forEach(System.out::println);
+        if (wrong.isEmpty()) SetupState.over(null, null);
+        else SetupState.over(String.join("\n", wrong), again());
+    }
 
-        // A single wait, at the end: after re-locking the packages, not before. With the wait
-        // inside executeScript, whoever closed the terminal in front of "Press ENTER" killed the
-        // process with the packages still unlocked (only the next start re-locked them).
-        Main.waitForEnter();
-
+    /** The menu's page follows the job; without a page nothing changes for the installation. */
+    private static void at(String part) {
         try {
-            screen.startScreen();
+            SetupState.at(part);
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            System.out.println("How far the installation is could not be written: " + e.getMessage());
         }
     }
 
     /**
-     * The full installation, without the name window: it is what the menu option does
-     * after the name has been written. Public for the test driver
-     * (tests/org/daemoxcp/mail/system/MenuReinstall.java), which in this way tests exactly this code.
+     * The full installation. Public for the test driver (tests/org/daemoxcp/mail/system/MenuReinstall.java), which in
+     * this way tests exactly this code.
      *
      * On the package turn, with the locked packages unlocked first and re-locked
      * at the end (InstallLocks). The turn and the unlock come BEFORE any change:
@@ -216,6 +196,7 @@ public final class ServerInstallation {
         }
         finally { org.daemoxcp.mail.i18n.I18n.clearCurrent(); }
         if (start.refusal() != null) {
+            reason = start.refusal();
             System.out.println(Main.ANSI_RED + "[STOPPED] " + start.refusal() + Main.ANSI_RESET);
             org.daemoxcp.mail.i18n.I18n.setCurrent(Main.consoleLanguage);
             try { System.out.println(Main.ANSI_RED + org.daemoxcp.mail.i18n.I18n.tr("server.reinstall.notStarted") + Main.ANSI_RESET); }
@@ -264,10 +245,6 @@ public final class ServerInstallation {
         // Save hostname
         Main.dbManager.setMailHostname(mailHostname);
 
-        // Reset all service flags in SQLite (fresh install/reinstall)
-        System.out.println(Main.ANSI_YELLOW + "[RESET] Resetting service flags for fresh installation..." + Main.ANSI_RESET);
-        Main.dbManager.resetAllServices();
-
         // Read MySQL config (the password from the panel secrets file)
         String mysqlHost = "127.0.0.1";
         String mysqlPort = "3306";
@@ -304,8 +281,8 @@ public final class ServerInstallation {
             if (!prepared.note().isEmpty()) System.out.println(Main.ANSI_YELLOW + "[MYSQL] " + prepared.note() + Main.ANSI_RESET);
             System.out.println(Main.ANSI_GREEN + "[AUTO] " + org.daemoxcp.mail.i18n.I18n.tr("server.dbPassword.aside") + Main.ANSI_RESET);
         } catch (RuntimeException e) {
-            System.out.println(Main.ANSI_RED + "[STOPPED] " + org.daemoxcp.mail.i18n.I18n.tr("server.dbPassword.cannotAside",
-                    java.util.Map.of("err", String.valueOf(e.getMessage()))) + Main.ANSI_RESET);
+            reason = org.daemoxcp.mail.i18n.I18n.tr("server.dbPassword.cannotAside", java.util.Map.of("err", String.valueOf(e.getMessage())));
+            System.out.println(Main.ANSI_RED + "[STOPPED] " + reason + Main.ANSI_RESET);
             System.out.flush();
             return false;
         } finally {
@@ -357,21 +334,41 @@ public final class ServerInstallation {
 
         // Execute the unified mail server installation script. The passwords travel
         // in the environment and not among the arguments: anyone can read an argument with "ps".
-        // Without waiting for a key at the end: installMailServer does it, after re-locking.
         // DAEMOXCP_MAIL_PACKAGE_TURN tells the script that the package turn is held by this
         // process, its parent: without it, the script would take the turn itself with lockf, would
         // find it taken by us and would stop. The script does not take our word for it: it checks
         // that the lock is taken and that this pid is inside (FullMailServerScript).
+        Deque<String> last = new ArrayDeque<>();
+        Stop stop = new Stop();
         boolean success = Main.executeScript("./install_scripts/install_mail_server.sh",
                 "Complete Mail Server Installation",
                 java.util.Map.of("MYSQL_PASSWORD", mysqlPassword,
                                  "MYSQL_ROOT_PASSWORD", mysqlRootPassword,
                                  "ROUNDCUBE_DB_PASSWORD", roundcubeDbPassword,
                                  "DAEMOXCP_MAIL_PACKAGE_TURN", String.valueOf(ProcessHandle.current().pid())),
-                false,
-                line -> { if (line.contains("[PHASE 1/10]")) systemTouched.set(true); },
+                line -> {
+                    if (line.contains("[PHASE 1/10]")) {
+                        systemTouched.set(true);
+                        // From here the services are not installed any more: before it the panel still has those of before.
+                        Main.dbManager.resetAllServices();
+                    }
+                    stop.read(line);
+                    String part = partOf(line);
+                    if (part != null) at(part);
+                    String words = LastLine.in(line, 400);
+                    if (words.isEmpty()) return;
+                    last.addLast(words);
+                    if (last.size() > 3) last.removeFirst();
+                },
                 mysqlHost, mysqlPort, mysqlUser, mysqlDatabase, mailHostname.trim(),
                 roundcubeDomain, roundcubePort, roundcubeSslCert, roundcubeSslKey, roundcubeSslChain);
+
+        if (success) at(PANEL);
+        else if (!stop.why.isEmpty() && !systemTouched.get()) {
+            Map<String, String> v = Map.of("last", stop.last, "aside", stop.aside, "log", String.valueOf(ReinstallJob.log()));
+            reason = I18n.tr(stop.why, v).trim();
+            remedy = I18n.tr(stop.why + ".fix", v);
+        } else reason = org.daemoxcp.mail.i18n.I18n.tr("console.setup.script", java.util.Map.of("last", String.join("\n", last)));
 
         // Which password MySQL knows now: MySQL says it, not the exit code. A script
         // that failed after phase 3 has already given MySQL (and Postfix and Dovecot) the new password;
@@ -405,8 +402,9 @@ public final class ServerInstallation {
         // First the panel's tables, complete (finding 248): the installation creates only the mail ones, and the
         // others (access, passkeys, columns added later like mailboxes.receive_enabled) arrived only at the first
         // start of the web server or with --create-admin. Without them, MailDbUsers below did not find
-        // receive_enabled and left Postfix and Dovecot on the panel's user until startup, and menu option 5
-        // stopped.
+        // receive_enabled and left Postfix and Dovecot on the panel's user until startup, and the first
+        // administrator could not be made.
+        String administrator = "";
         if (success) {
             String notConnected = Main.connectFromConfig();
             if (notConnected != null) {
@@ -415,6 +413,7 @@ public final class ServerInstallation {
                 try {
                     Main.mailDatabase.schema.createSchema();
                     Main.mailDatabase.schema.ensureColumnUpgrades();
+                    administrator = ConsoleCommands.makeChosenAdministrator();
                 } catch (Exception e) {
                     System.out.println(Main.ANSI_YELLOW + "[PANEL] the panel's tables are completed at the first start: " + e.getMessage() + Main.ANSI_RESET);
                 }
@@ -429,12 +428,13 @@ public final class ServerInstallation {
             Main.dbManager.setServiceInstalled("rspamd", true);
             Main.dbManager.setServiceInstalled("clamav", true);
 
-            // The panel's accounts go away with the tables (the script recreates them empty): whoever
-            // reinstalled must know that the web panel lets nobody in until they create the
-            // first administrator from the console.
+            // The panel's accounts go away with the tables (the script recreates them empty). The menu asks for the first
+            // administrator before the installation, which makes them; without one, whoever installed must know that the
+            // web panel lets nobody in until there is one.
             org.daemoxcp.mail.i18n.I18n.setCurrent(Main.consoleLanguage);
             try {
-                System.out.println(Main.ANSI_YELLOW + "[PANEL] " + org.daemoxcp.mail.i18n.I18n.tr("server.reinstall.accountsDeleted") + Main.ANSI_RESET);
+                System.out.println(administrator.isEmpty() ? Main.ANSI_YELLOW + "[PANEL] " + org.daemoxcp.mail.i18n.I18n.tr("server.reinstall.accountsDeleted") + Main.ANSI_RESET
+                        : Main.ANSI_GREEN + "[PANEL] " + administrator + Main.ANSI_RESET);
             } finally {
                 org.daemoxcp.mail.i18n.I18n.clearCurrent();
             }
@@ -492,8 +492,11 @@ public final class ServerInstallation {
             // too (33060): until today only the panel's first start closed them, and whoever installed without starting
             // it, or started it hours later, stayed open. The same two closures as the first start, with the same code:
             // afterwards, the start finds nothing to do. They read the panel and webmail ports from the configuration
-            // just written above. MySQL first, because it restarts it; then pf.
+            // just written above. MySQL first, because it restarts it; then pf. Between them, as at a start, fail2ban's jails:
+            // until 28/12/2026 a server installed and not yet started had fail2ban running with none, and nobody stopped who
+            // tried passwords on the mail.
             org.daemoxcp.mail.system.MysqlListen.ensureAtBoot();
+            org.daemoxcp.mail.security.Fail2banAutoSetup.run();
             org.daemoxcp.mail.security.PfPolicy.ensureAtBoot();
 
             System.out.println(Main.ANSI_GREEN + "Mail server installed successfully!" + Main.ANSI_RESET);

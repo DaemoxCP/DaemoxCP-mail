@@ -7,6 +7,12 @@ public final class TestHooks {
 
     private TestHooks() {}
 
+    /** The panel's secrets in this folder, and none of the ones already read. */
+    public static void secretsIn(Path folder) {
+        PanelSecrets.dir = folder;
+        PanelSecrets.reset();
+    }
+
     /** The webmail's certificate in this folder; the folder. */
     public static Path webmailCertificateIn(Path folder) {
         WebmailCertificate.dir = folder;

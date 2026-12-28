@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The console's forms (options 2 and 3) check a value as it was typed. A value with a space at its start or its end is
+ * The console's forms (the panel's and the webmail's) check a value as it was typed. A value with a space at its start or its end is
  * refused with its field's name, never trimmed. Certificate, key and chain: a path follows the same rule; a pasted PEM
  * keeps the line ends around it, which are the PEM's own text. The same rule in DaemoxCP Web.
  *

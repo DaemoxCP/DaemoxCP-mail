@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 /**
- * The panel's certificate checked before menu option 2 saves it, and read the way the TLS server reads it (PemTls).
+ * The panel's certificate checked before the terminal menu saves it, and read the way the TLS server reads it (PemTls).
  * Certificates and keys are made here with openssl (FreeBSD base):
  *  1. a certificate signed by a small CA and its key, for the panel's name: saved, with what it covers, the issuer,
  *     the expiry and the CA chain (one made a second ago is valid: ten minutes of clock skew are tolerated);

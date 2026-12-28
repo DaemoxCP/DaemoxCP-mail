@@ -5,6 +5,8 @@ import com.googlecode.lanterna.gui2.*;
 import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.system.SystemTimeZone;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -64,6 +66,23 @@ public final class ZoneList {
     static String distance(String zone, Instant when) {
         ZoneOffset o = ZoneId.of(zone).getRules().getOffset(when);
         return "UTC" + (o.getTotalSeconds() == 0 ? "+00:00" : o.getId());
+    }
+
+    /** Every zone that can be chosen, area by area, as the Server page lists them: the names, and how far each is now. */
+    public static JSONArray groups(List<String> zones) {
+        Map<String, List<String>> all = byArea(zones);
+        List<String> areas = new ArrayList<>(AREAS);
+        areas.add(UTC);
+        areas.add(OTHER);
+        Instant now = Instant.now();
+        JSONArray groups = new JSONArray();
+        for (String a : areas) {
+            if (!all.containsKey(a)) continue;
+            JSONArray cities = new JSONArray();
+            for (String z : all.get(a)) cities.put(new JSONObject().put("zone", z).put("city", city(z)).put("distance", distance(z, now)));
+            groups.put(new JSONObject().put("area", areaText(a)).put("zones", cities));
+        }
+        return groups;
     }
 
     static String areaText(String area) {

@@ -74,4 +74,24 @@ public final class CodeMail {
                 content, PanelMail.footerLine(footer));
         return new PanelMail.Message(subject, t.toString(), html, l);
     }
+
+    /**
+     * To an administrator for whom an access code was made on the server (security.EmergencyCode): when, and what to do if
+     * it was not them. The code is not in it.
+     */
+    public static PanelMail.Message madeOnTheServer(String lang, String server, String username, long minutes, ZonedDateTime when) {
+        String l = I18n.normalize(lang), k = "mail.code.console.";
+        String name = server == null || server.isEmpty() ? I18n.t(l, "mail.report.unnamedServer") : server;
+        Map<String, Object> v = Map.of("server", name, "name", username, "minutes", minutes, "when", PanelMail.longDateTime(l, when));
+        String subject = I18n.t(l, k + "subject", v), title = I18n.t(l, k + "title"), intro = I18n.t(l, k + "intro", v),
+                validity = I18n.t(l, k + "validity", v), notYou = I18n.t(l, k + "notYou"), footer = I18n.t(l, "mail.code.footer", Map.of("server", name));
+        String text = I18n.t(l, "mail.common.product") + " - " + name + "\n\n" + title + "\n\n"
+                + PanelMail.wrap(intro, 72, "") + '\n' + PanelMail.wrap(validity, 72, "") + '\n'
+                + I18n.t(l, k + "notYouTitle") + '\n' + PanelMail.wrap(notYou, 72, "") + '\n'
+                + "-- \n" + PanelMail.wrap(footer, 72, "");
+        String content = PanelMail.h1(title) + PanelMail.p(intro) + PanelMail.p(validity)
+                + PanelMail.banner(PanelMail.Tone.NOW, I18n.t(l, k + "notYouTitle"), notYou);
+        String html = PanelMail.page(l, subject, intro, server, content, PanelMail.footerLine(footer));
+        return new PanelMail.Message(subject, text, html, l);
+    }
 }

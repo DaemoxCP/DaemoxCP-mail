@@ -6,9 +6,9 @@ import org.daemoxcp.mail.sqli.dataBaseManager;
 
 /**
  * The driver of the full reinstallation from the menu, on a server where the panel has already
- * started (so the stack packages are protected): it does what the menu item does after the name
- * window, that is ReinstallJob.runFromMenu, the same function: the detached reinstallation
- * (Main --reinstall under daemon(8)) and its log followed until the outcome. The on-screen menu
+ * started (so the stack packages are protected): it does what the menu does after its questions, with
+ * the same function, ServerInstallation.start: the detached reinstallation (Main --reinstall under
+ * daemon(8)), and its parts said one by one until the outcome. The on-screen menu
  * wants a terminal and a person typing; this does not.
  *
  * It prepares nothing: it uses the configuration in the panel's folder (SQLite, the secrets in
@@ -36,7 +36,7 @@ public class MenuReinstall {
         Main.dbManager.ensureSslChainColumn();
         Main.dbManager.ensureRoundcubeColumns();
         Main.dbManager.ensurePostfixColumn();
-        // The menu writes the scripts again at every start (ServerInstallation.generateInstallScripts).
+        // Every start of the panel writes the scripts again (InstallScripts.refreshAtStartup).
         new FullMailServerScript().write_file();
 
         String saved = Main.dbManager.getMailHostname();
@@ -46,9 +46,25 @@ public class MenuReinstall {
             System.exit(2);
         }
         System.out.println("=== reinstallation from the menu, hostname " + host + ", pid " + ProcessHandle.current().pid() + " ===");
-        // Like the menu item: detached (ReinstallJob), and followed until the outcome.
-        boolean ok = ReinstallJob.runFromMenu(host.trim(), System.out);
-        System.out.println("=== outcome: " + (ok ? "succeeded" : "FAILED") + " ===");
+        // Like the menu: detached (ReinstallJob), and followed until the outcome.
+        String not = org.daemoxcp.mail.ServerInstallation.start(host.trim());
+        boolean ok = not == null && follow();
+        System.out.println("=== outcome: " + (ok ? "succeeded" : "FAILED" + (not == null ? "" : ": " + not)) + " ===");
         System.exit(ok ? 0 : 1);
+    }
+
+    /** Until the installation at work ends: each part when it begins, and what the last one said. True when all is done. */
+    static boolean follow() throws Exception {
+        String last = "";
+        while (SetupState.running()) {
+            SetupState.Run r = SetupState.read();
+            String at = r == null ? "" : r.parts().stream().filter(p -> p.state() == SetupState.State.RUNNING).map(SetupState.Part::id).findFirst().orElse("");
+            if (!at.isEmpty() && !at.equals(last)) System.out.println("PART " + (last = at));
+            Thread.sleep(200);
+        }
+        SetupState.Run r = SetupState.read();
+        SetupState.Part bad = r == null ? null : r.failed();
+        if (bad != null) System.out.println("FAILED AT " + bad.id() + ": " + bad.why() + "\n" + bad.fix());
+        return r != null && r.done();
     }
 }

@@ -188,6 +188,13 @@ final class UpdateHandlers {
                 case "smtp_out" -> response = org.daemoxcp.mail.system.OutboundSmtp.check();
                 // The installation from its beginning to its end; it also asks for the panel through Cloudflare.
                 case "install_check" -> response = org.daemoxcp.mail.system.InstallCheck.report();
+                // The server's clock, its time zone and the ones there are; and the zone alone changed, from the list.
+                case "time_status" -> response = org.daemoxcp.mail.system.TimeSetup.status();
+                case "time_zone" -> {
+                    String before = org.daemoxcp.mail.system.SystemTimeZone.current(), zone = req.optString("zone", "");
+                    response = org.daemoxcp.mail.system.TimeSetup.change(zone);
+                    if (response.optBoolean("success")) server.audit.logAudit("SERVER_TIME_ZONE", ip, before + " -> " + zone);
+                }
                 case "provider_firewall_ack" -> {
                     if (!"UPDATED".equals(req.optString("confirm", ""))) {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));

@@ -14,9 +14,9 @@ import java.util.Map;
  * The driver of the full installation, to try it on a clean machine without going through the
  * on-screen menu (which wants a terminal and a person typing).
  *
- * It takes the same steps as ServerInstallation.installMailServer, with the same calls: configuration in SQLite,
+ * It takes the same steps as ServerInstallation, with the same calls: configuration in SQLite,
  * the two passwords from the panel's generator, the script written by FullMailServerScript, and the
- * start with Main.executeScriptWithSecrets, that is the very function the panel uses. The list of
+ * start with Main.executeScript, that is the very function the panel uses. The list of
  * arguments is the only piece copied, and it is the one MysqlRootPasswordTest compares with the
  * script.
  *
@@ -66,10 +66,10 @@ public class InstallFromScratch {
         new FullMailServerScript().write_file();
 
         System.out.println("=== installation, hostname " + mailHostname + " ===");
-        boolean ok = Main.executeScriptWithSecrets("./install_scripts/install_mail_server.sh",
+        boolean ok = Main.executeScript("./install_scripts/install_mail_server.sh",
                 "Complete Mail Server Installation",
                 Map.of("MYSQL_PASSWORD", mysqlPassword, "MYSQL_ROOT_PASSWORD", mysqlRootPassword,
-                       "ROUNDCUBE_DB_PASSWORD", roundcubeDbPassword),
+                       "ROUNDCUBE_DB_PASSWORD", roundcubeDbPassword), null,
                 mysqlHost, mysqlPort, mysqlUser, mysqlDatabase, mailHostname,
                 roundcubeDomain, roundcubePort, "", "", "");
         System.out.println("=== outcome: " + (ok ? "succeeded" : "FAILED") + " ===");

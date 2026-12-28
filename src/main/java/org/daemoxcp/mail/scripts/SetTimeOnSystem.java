@@ -3,9 +3,9 @@ package org.daemoxcp.mail.scripts;
 import java.nio.file.*;
 
 /**
- * System Time and DNS Configuration Script for DaemoxCP Mail
- * Sets the time zone chosen in the menu (first argument, finding 242; before: always Europe/Rome), configures NTP,
- * and the DNS resolver (1.1.1.1 until the installation turns on the local recursive resolver).
+ * The script of the menu's step 1: the time zone chosen there (finding 242; before: always Europe/Rome), and what else is
+ * asked for of the clock and the DNS. The same as in DaemoxCP Web. Until 28/12/2026 the three went together, and
+ * /etc/resolv.conf was written again without asking.
  */
 public class SetTimeOnSystem {
 
@@ -15,7 +15,8 @@ public class SetTimeOnSystem {
         this.data = """
             #!/bin/sh
             # System Time and DNS Configuration for DaemoxCP Mail
-            # Sets timezone, configures NTP, and sets Cloudflare DNS
+            # setup_timezone_and_dns.sh ZONE clock|no-clock cloudflare-dns|no-dns
+            # The time zone always; the clock kept by ntpd and Cloudflare's DNS only when they are asked for.
 
             echo "=== System Time and DNS Configuration ==="
             echo ""
@@ -47,7 +48,7 @@ public class SetTimeOnSystem {
             date
 
             echo ""
-            echo "[1/5] Setting timezone to $TZ_NAME..."
+            echo "Setting timezone to $TZ_NAME..."
             # With FreeBSD's own tool, never cp: /etc/localtime is a link into /usr/share/zoneinfo (FreeBSD's installer
             # makes it so), and cp writes THROUGH the link, overwriting the old zone's file with the new one's data
             # (from UTC to Europe/Rome, /usr/share/zoneinfo/UTC became Rome's time; measured on 20/11/2026). tzsetup
@@ -61,25 +62,26 @@ public class SetTimeOnSystem {
             date
 
             echo ""
-            echo "[2/5] Configuring NTP service..."
-            sysrc ntpd_enable="YES"
-            sysrc ntpd_sync_on_start="YES"
+            if [ "${2:-}" = "clock" ]; then
+                echo "The clock kept right by ntpd, from now and at every start..."
+                sysrc ntpd_enable="YES" || exit 1
+                sysrc ntpd_sync_on_start="YES" || exit 1
+                service ntpd restart || { echo "Error: ntpd did not start"; exit 1; }
+                NTP_SUMMARY="ntpd, from now and at every start"
+            else
+                NTP_SUMMARY="left as it is"
+            fi
 
             echo ""
-            echo "[3/5] Starting NTP service..."
-            service ntpd stop 2>/dev/null || true
-            service ntpd start
+            if [ "${3:-}" != "cloudflare-dns" ]; then
+                DNS_SUMMARY="left as it is"
+            else
 
-            echo ""
-            echo "[4/5] Synchronizing time with NTP server..."
-            ntpdate -u 2.freebsd.pool.ntp.org 2>/dev/null || echo "Warning: Could not sync with NTP (will sync on next boot)"
-
-            echo ""
-            echo "Final time after synchronization:"
-            date
-
-            echo ""
-            echo "[5/5] Configuring DNS settings (Cloudflare)..."
+            echo "The DNS: Cloudflare's..."
+            # The files as they were, once: to go back, copy them over.
+            for f in /etc/resolv.conf /etc/dhclient.conf; do
+                if [ -f "$f" ] && [ ! -e "$f.before-daemoxcp" ]; then cp -p "$f" "$f.before-daemoxcp"; fi
+            done
 
             # With the local recursive resolver on (LocalResolverScript, the installation
             # turns it on) DNS stays as it is: putting 1.1.1.1 back would make Spamhaus refuse
@@ -121,11 +123,13 @@ public class SetTimeOnSystem {
 
             fi
 
+            fi
+
             echo ""
             echo "=== Configuration Complete ==="
             echo ""
             echo "Timezone:  $TZ_NAME"
-            echo "NTP:       Enabled (syncs on boot)"
+            echo "Clock:     $NTP_SUMMARY"
             echo "DNS:       $DNS_SUMMARY"
             echo ""
             """;

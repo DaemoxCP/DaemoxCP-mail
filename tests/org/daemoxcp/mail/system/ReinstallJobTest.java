@@ -20,8 +20,7 @@ import java.util.List;
  *      daemon(8), so it has a group of its own as in front of a real terminal);
  *  J3. a menu killed halfway and a second menu opened while it works: the second follows the one
  *      running, it does not start another;
- *  J5. without daemon(8) (not FreeBSD): the menu runs it inside itself, as before, with the script
- *      rewritten from its jar (finding 172);
+ *  J5. without daemon(8) (not FreeBSD): it does not start, and the menu says why;
  *  J4. the reinstallation itself killed with kill -9: the menu says so and does not count it as
  *      succeeded, and a "service" running with the guardian (UpdateManager.startInterruptionWatch,
  *      finding 166) locks the packages again by itself and writes the notice with the way back. The
@@ -129,30 +128,25 @@ public class ReinstallJobTest {
             String out = new String(second.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             int code = second.waitFor();
             echo(out);
-            check("the second menu follows the one running", out.contains("already running") && out.contains("pid " + job));
-            check("and it does not start another", count(out, "runs by itself") == 0 && jobLogs() == 3);
-            check("it follows it to the end and counts it as succeeded", code == 0 && out.contains("step 12") && out.contains("MENU RESULT true"));
+            check("the second menu follows the one running", out.contains("AT WORK ALREADY " + job));
+            check("and it does not start another", jobLogs() == 3);
+            check("it follows it to the end and counts it as succeeded", code == 0 && out.contains("PART packages") && out.contains("PART panel") && out.contains("MENU RESULT true"));
             // The panel's accounts are deleted with the tables: it says so, with the menu's option to get back in.
-            check("and it says that the panel has no account, and how to create the first administrator",
-                    out.contains("The web panel has no account now") && out.contains("option 5 creates the first administrator"));
+            Path log = Path.of(latestExit(120).toString().replace(".exit", ".log"));
+            check("and its log says that the panel has no account, and how to give the first administrator",
+                    Files.readString(log).contains(org.daemoxcp.mail.i18n.I18n.t("en", "server.reinstall.accountsDeleted")));
             afterJob("J3", job, lockedBefore);
 
-            System.out.println("\n== J5. Without daemon(8): the reinstallation inside the menu, as before ==");
-            Files.writeString(panel.resolve("install_scripts/install_mail_server.sh"),
-                    "#!/bin/sh\n# a script from an older version\necho \"stale script ran\"\nexit 42\n");
+            System.out.println("\n== J5. Without daemon(8): it does not start ==");
             List<String> noDaemon = new ArrayList<>(menuCommand());
             noDaemon.add("no-daemon");
-            Process inside = new ProcessBuilder(noDaemon).directory(panel.toFile()).redirectErrorStream(true)
+            Process alone = new ProcessBuilder(noDaemon).directory(panel.toFile()).redirectErrorStream(true)
                     .redirectInput(ProcessBuilder.Redirect.from(new java.io.File("/dev/null"))).start();
-            String insideOut = new String(inside.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            int insideCode = inside.waitFor();
-            echo(insideOut);
-            check("the menu says it runs it inside itself", insideOut.contains("is not here: the installation runs inside this menu"));
-            check("and it runs it to the end, succeeded", insideCode == 0 && insideOut.contains("step 12") && insideOut.contains("MENU RESULT true"));
-            check("with its jar's script, not the old one", !insideOut.contains("stale script ran") && Files.exists(panel.resolve("script-done")));
-            check("locked again, no list, the turn free", locked() == lockedBefore && !PackageQueue.statePresent() && takeAndRelease());
-            Files.deleteIfExists(panel.resolve("script-done"));
-
+            String aloneOut = new String(alone.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            int aloneCode = alone.waitFor();
+            echo(aloneOut);
+            check("the menu says why", aloneCode != 0 && aloneOut.contains("MENU RESULT false") && aloneOut.contains("/nonexistent/daemon"));
+            check("nothing ran, the turn free", !Files.exists(panel.resolve("script-done")) && locked() == lockedBefore && !PackageQueue.statePresent() && takeAndRelease());
 
             System.out.println("\n== J4. The reinstallation itself killed with kill -9 ==");
             menu = startMenu("j4");
@@ -164,7 +158,8 @@ public class ReinstallJobTest {
             out = new String(menu.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             code = menu.waitFor();
             echo(out);
-            check("the menu says it stopped without finishing", out.contains("stopped without finishing"));
+            check("the menu says that it was cut, at its part, and what to do", out.contains("FAILED AT packages: " + org.daemoxcp.mail.i18n.I18n.t("en", "console.setup.cut"))
+                    && out.contains(org.daemoxcp.mail.i18n.I18n.t("en", "console.setup.cut.fix")));
             check("and it does not count it as succeeded", code != 0 && out.contains("MENU RESULT false"));
             boolean relocked = false;
             for (int i = 0; i < 60 && !relocked; i++) {
@@ -230,12 +225,6 @@ public class ReinstallJobTest {
         return sh("ps -o sid= -p " + pid).trim();     // on FreeBSD "sess" is not there: ps exits with an error and nothing
     }
 
-    static int count(String s, String w) {
-        int n = 0, i = 0;
-        while ((i = s.indexOf(w, i)) >= 0) { n++; i += w.length(); }
-        return n;
-    }
-
     static long jobLogs() throws Exception {
         if (!Files.isDirectory(logs)) return 0;
         try (var f = Files.list(logs)) { return f.filter(p -> p.getFileName().toString().matches("reinstall-[0-9-]+\\.log")).count(); }
@@ -289,7 +278,7 @@ public class ReinstallJobTest {
 
     static List<String> menuCommand() {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        return List.of(java, "-Ddaemoxcp.mail.secrets.dir=" + base.resolve("secrets"), "-Ddaemoxcp.mail.reinstall.dir=" + logs,
+        return List.of(java, "-Ddaemoxcp.mail.secrets.dir=" + base.resolve("secrets"), "-Ddaemoxcp.mail.reinstall.dir=" + logs, "-Ddaemoxcp.mail.menu.dir=" + base.resolve("menu"),
                 "-cp", absolute(System.getProperty("java.class.path")),
                 ReinstallJobTest.class.getName(), "child", "menu", HOST);
     }
@@ -346,18 +335,12 @@ public class ReinstallJobTest {
                 System.exit(0);
             }
             case "menu" -> {
-                if (a.length > 3 && a[3].equals("no-daemon")) {
-                    ReinstallJob.daemon = "/nonexistent/daemon";
-                    // Without daemon the reinstallation runs in this process, which like the real menu
-                    // has the panel's configuration open (Main.main opens it before the menu).
-                    Main.dbManager = new dataBaseManager();
-                    Main.dbManager.ensureMailHostnameColumn();
-                    Main.dbManager.ensureSslChainColumn();
-                    Main.dbManager.ensureRoundcubeColumns();
-                    Main.dbManager.ensurePostfixColumn();
-                }
-                boolean ok = ReinstallJob.runFromMenu(a[2], System.out);
-                System.out.println("MENU RESULT " + ok);
+                if (a.length > 3 && a[3].equals("no-daemon")) ReinstallJob.daemon = "/nonexistent/daemon";
+                if (SetupState.running()) System.out.println("AT WORK ALREADY " + ReinstallJob.pidOf(ReinstallJob.running()));
+                String not = org.daemoxcp.mail.ServerInstallation.start(a[2]);
+                // The planted script installs nothing: the final look at the services finds that, after the installation's own end.
+                boolean ok = not == null && (MenuReinstall.follow() || SetupState.read().failed().id().equals("check"));
+                System.out.println("MENU RESULT " + ok + (not == null ? "" : " " + not));
                 System.exit(ok ? 0 : 1);
             }
             default -> throw new IllegalArgumentException(a[1]);

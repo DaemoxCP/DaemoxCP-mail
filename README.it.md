@@ -493,15 +493,21 @@ In privato, mai in una issue pubblica: come, in [SECURITY.it.md](SECURITY.it.md)
 Il pannello usa i pacchetti di FreeBSD e ne scrive la configurazione. Qui c'è tutto quello che tocca, e quando. Vuole un
 server tutto suo: su uno che fa già qualcos'altro, leggi qui prima di installare.
 
+Su un server così l'installazione prima guarda, e finché non ha guardato non cambia niente. Si ferma quando un altro
+programma occupa una porta che le serve (25, 143, 443, 465, 587, 993, 3306 o quella della webmail), quando FreeBSD dovrebbe
+togliere pacchetti che ci sono già (un altro PHP, o MariaDB), o quando c'è un MySQL in cui non può entrare. Dice per nome le
+configurazioni scritte da altri e i domini che hanno posta, e chiede prima di cancellarli.
+
 | Quando | Che cosa cambia |
 |---|---|
-| **Si apre il menu del terminale**, la prima volta | solo cartelle sue: `/var/db/daemoxcp-mail/`, `/usr/local/etc/daemoxcp-mail/` (le password e le chiavi) e `/var/log/daemoxcp-mail/`, oltre ai suoi file accanto al jar |
+| **Si apre il menu del terminale** | niente del server: solo cartelle del pannello, `/var/db/daemoxcp-mail/`, `/usr/local/etc/daemoxcp-mail/` (le password e le chiavi) e `/var/log/daemoxcp-mail/`, oltre ai suoi file accanto al jar |
 | **Parte il pannello**, la prima volta | due utenti senza password e senza shell, `daemoxcp_mail` per le pagine e `sievec` per i filtri della posta; il programma degli aggiornamenti `/usr/local/sbin/daemoxcp-mail-update` |
-| **Menu, 1)** | il fuso orario, la sincronizzazione dell'orologio, i server DNS (`/etc/resolv.conf`, `/etc/dhclient.conf`) |
-| **Menu, 2) e 3)** | solo le impostazioni del pannello: il suo nome e il suo certificato, e quelli della webmail |
-| **Menu, 4)** | il server di posta. **Quello che c'era viene cancellato**: la configurazione di Postfix, Dovecot e Rspamd, il certificato del server di posta, la posta in `/var/vmail/`, e le tabelle del pannello in MySQL (domini, caselle, alias, filtri, amministratori, impostazioni, registro delle azioni); prima, su ZFS, viene fatta una copia di tutto il sistema, e l'opzione 6 torna a quella. I pacchetti postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban e bind-tools, con la loro configurazione e i loro utenti; `vmail`, il proprietario della posta, e `roundcube`, per la webmail, anche loro senza password e senza shell. Il sendmail di FreeBSD viene spento, e i messaggi del sistema passano da Postfix. Il server ha un suo risolutore DNS, `local_unbound`. Il firewall `pf`, solo se sul server non c'è un `/etc/pf.conf`: SSH resta aperto com'era, poi la posta, la 80, la 443, la webmail e il pannello; in un `pf.conf` tuo il pannello aggiunge solo le sue righe, per i ban e gli indirizzi bloccati, dopo averne fatto una copia e solo se `pfctl` le accetta, e non accende `pf` |
+| **Menu, 1** | il fuso orario, e `ntpd` in `/etc/rc.conf`. I server DNS (`/etc/resolv.conf`, `/etc/dhclient.conf`) solo se ci metti il segno |
+| **Menu, 2** | solo le impostazioni del pannello: il suo nome e il suo certificato, quelli della webmail, e chi è il primo amministratore |
+| **Menu, 3** | il server di posta. **Quello che c'era viene cancellato**, dopo averlo chiesto: la configurazione di Postfix, Dovecot e Rspamd, il certificato del server di posta, la posta in `/var/vmail/`, e le tabelle del pannello in MySQL (domini, caselle, alias, filtri, amministratori, impostazioni, registro delle azioni); la configurazione di nginx, PHP e Roundcube viene riscritta; prima, su ZFS, viene fatta una copia di tutto il sistema, e la manutenzione del menu torna a quella. I pacchetti postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban e bind-tools, con la loro configurazione e i loro utenti; `vmail`, il proprietario della posta, e `roundcube`, per la webmail, anche loro senza password e senza shell. Il sendmail di FreeBSD viene spento, e i messaggi del sistema passano da Postfix. Il server ha un suo risolutore DNS, `local_unbound`. Il firewall `pf`, solo se sul server non c'è un `/etc/pf.conf`: SSH resta aperto com'era, poi la posta, la 80, la 443, la webmail e il pannello; in un `pf.conf` tuo il pannello aggiunge solo le sue righe, per i ban e gli indirizzi bloccati, dopo averne fatto una copia e solo se `pfctl` le accetta, e non accende `pf` |
+| **Menu, 4** | il servizio `/usr/local/etc/rc.d/daemoxcp_mail`, e `daemoxcp_mail_enable="YES"` in `/etc/rc.conf` |
 | ***Certificati SSL***, la prima richiesta a Let's Encrypt | il pacchetto acme.sh, con il suo utente `acme` |
-| ***Diagnostica***, «Avvio automatico» | il servizio `/usr/local/etc/rc.d/daemoxcp_mail` |
+| ***Diagnostica***, «Avvio automatico» | lo stesso servizio, per un pannello installato prima che lo facesse il menu |
 | **Ogni casella** | la sua cartella in `/var/vmail/`; nessun utente del sistema |
 
 In `/etc/rc.conf` aggiunge le righe che fanno partire questi servizi con il server, quelle che tengono spento sendmail,
@@ -509,7 +515,7 @@ gli utenti di Rspamd e di PHP, e `syslogd_flags="-ss"`, così il registro di sis
 `/etc/periodic.conf` spegne i controlli giornalieri che riguardano sendmail.
 
 **Non cambia mai** la configurazione di SSH (la porta, il modo di entrare), gli altri utenti e le loro cartelle, le regole
-già scritte in un `pf.conf` che non è il suo, e i pacchetti e i servizi che non sono in questa tabella. Le chiavi SSH di
+di un `pf.conf` che non è il suo (la pagina *Fail2ban* aggiunge in fondo le righe che servono ai ban, solo se glielo chiedi), e i pacchetti e i servizi che non sono in questa tabella. Le chiavi SSH di
 root cambiano solo quando ne aggiungi o ne togli una tu, in *Impostazioni*, *Chiavi SSH di root*.
 
 ### Togliere il pannello e tenere la posta
@@ -571,8 +577,8 @@ minuti. L'apertura della porta 25 in uscita (passo 1) dipende dal fornitore e pu
   | `webmail.example.com` | la webmail (Roundcube), sulla porta **8443** | **Proxy** (nuvola arancione) |
   | `mail1.example.net` | questo pannello, sulla porta **2096**, in un dominio tenuto solo per i pannelli | **Proxy** (nuvola arancione) |
 
-  Webmail e pannello hanno due nomi perché ognuno ha il suo certificato, la sua configurazione nel menu (opzioni
-  3 e 2) e la sua porta. Il nome della posta deve essere diverso da tutti e due: la posta (25, 465, 587, 993) non passa dal proxy di Cloudflare,
+  Webmail e pannello hanno due nomi perché ognuno ha il suo certificato e la sua porta.
+  Il nome della posta deve essere diverso da tutti e due: la posta (25, 465, 587, 993) non passa dal proxy di Cloudflare,
   i due nomi web sì. Cloudflare fa da proxy HTTPS sulle porte 443, 2053, 2083, 2087, **2096** e **8443**: per
   questo pannello e webmail usano quelle due. Il menu ti lascia scriverne altre (*Tutto in una pagina*): dietro Cloudflare
   il pannello può avere 2053, 2083, 2087 o 8443 se non c'è già la webmail, e la webmail quelle o la 443. La stessa porta va
@@ -853,64 +859,60 @@ Apri il menu dalla cartella del pannello (dal tuo computer: `ssh -t root@203.0.1
 80 × 24 caratteri.
 
 ```bash
-cd /home/panel && java -jar daemoxcp-mail.jar --lang it
+cd /home/panel && java -jar daemoxcp-mail.jar
 ```
 
-**Segui la riga in alto**: dice sempre il prossimo passo ancora da fare, nell'ordine qui sotto, dal secondo in poi (il
-fuso orario lo guardi tu). E prima che l'installazione parta, il menu guarda che cosa la fermerebbe a metà (niente rete, disco pieno, un FreeBSD sbagliato, una
-cartella che l'utente del pannello non può aprire): in quel caso lo dice, con che cosa fare, e non tocca niente.
+La prima volta chiede in che lingua deve parlare: quella del tuo terminale è già selezionata. Si ricorda la risposta, e
+con **L** la cambi quando vuoi. È solo la lingua del terminale: nel browser ogni amministratore sceglie la sua.
 
-Come ci si muove: frecce per muoverti, Invio per scegliere, Tab per passare al campo o al pulsante successivo, Esc per
-uscire senza cambiare niente. In una finestra con un campo solo, Invio conferma ciò che hai scritto, oppure ti porta
-su *Avanti*: allora premilo di nuovo. Quando qualcosa sta per cambiare è selezionato *Annulla*: Tab fino a *OK*, poi
-Invio.
+<img src="docs/screenshots/it/terminal-menu.png" width="640" alt="Il menu nel terminale: i quattro passi dell'installazione in ordine, ognuno con il suo stato, poi quello che serve più avanti: il codice di emergenza, il controllo, la manutenzione, la lingua">
 
-Segui le opzioni in quest'ordine:
+**Il prossimo passo è già selezionato: premi Invio**, un passo dopo l'altro, finché il pannello è acceso.
 
-1. **1) Fuso orario, orologio (NTP) e risolutore DNS.** Scegli il fuso orario del server dalla lista di tutti: la
-   zona, poi la città. Quello attuale del server è già selezionato: due Invio lo tengono. Con l'ultima voce si può anche
-   scriverne il nome. Accende anche NTP e imposta i DNS di Cloudflare (1.1.1.1 e 1.0.0.1); poi l'opzione 4 dà al server il suo
-   risolutore locale.
-2. **2) Modifica la configurazione del pannello** — *Una domanda alla volta*: il nome del pannello
-   (`mail1.example.net`), il suo certificato, la chiave. Ogni risposta è controllata prima della domanda dopo. Il nome viene cercato nel DNS: se non c'è, o non è su *Proxy*,
-   ti dice quale record creare, con l'indirizzo di questo server, e riprova quando sei pronto. Per il certificato e la
-   chiave incolla ciò che mostra Cloudflare, oppure scrivi i percorsi `/root/certs/panel-origin.pem` e
-   `/root/certs/panel-origin.key`: un certificato per un altro nome, o una chiave che non è la sua, è rifiutato subito.
-   *Tutto in una pagina* ha anche la porta (`2096`).
-3. **3) Modifica la configurazione di Roundcube** — le stesse tre domande per la webmail: `webmail.example.com`,
-   il suo certificato, la chiave (`/root/certs/webmail-origin.pem` e `/root/certs/webmail-origin.key`). Alla fine mostra l'indirizzo a cui si aprirà la
-   webmail, sulla porta `8443`.
-4. **4) Installa/Reinstalla il server di posta.** Chiede il nome della posta, `mail.example.com` in questa guida, e
-   cerca nel DNS anche quello: deve portare a questo server, *Solo DNS*. Poi installa e configura MySQL, Postfix,
-   Dovecot, Rspamd, ClamAV, Redis, nginx, PHP e Roundcube, fail2ban e il firewall. Ci vogliono pochi minuti e va
-   avanti anche se il terminale si chiude; il suo registro è in `/var/log/daemoxcp-mail/`. Prima di cominciare tiene
-   il server com'era in un boot environment. **Cancella ogni configurazione di posta, casella e account del pannello
-   già presente**: su un server nuovo non c'è niente da perdere. Alla fine dice «Mail server installed successfully!»:
-   premi Invio.
-5. **5) Codice di accesso di emergenza.** Non c'è ancora un amministratore: chiede un nome e un'email (senza conferma
-   prima), crea il primo amministratore e mostra un **codice di 12 cifre**, valido 15 minuti, una volta sola.
-   Scrivitelo. Se scade o lo perdi, uno nuovo te lo dà `java -jar daemoxcp-mail.jar --access-code` (da
-   `/home/panel`, in un secondo terminale).
-6. **>>> Avvia il server web di DaemoxCP Mail <<<** (la 6, che torna a prima dell'ultima
-   reinstallazione, adesso non serve). Il pannello parte e scrive nel terminale quello che fa; per adesso
-   lascialo aperto.
+| | Che cosa fa | Che cosa non tocca, e perché |
+|---|---|---|
+| **1** Fuso orario, orologio e DNS | Imposta il fuso orario, scelto da un elenco: l'area, poi la città (poi anche dal browser, nella pagina *Diagnostica*). Tiene giusto l'orologio con `ntpd`, che fa parte di FreeBSD, perché con l'ora sbagliata i certificati e i codici di accesso vengono rifiutati | Il DNS. Cambia solo se metti il segno ai risolutori di Cloudflare: in quel caso una copia di `/etc/resolv.conf` e di `/etc/dhclient.conf` resta accanto a ognuno, col nome `.before-daemoxcp`. Il passo 3 dà poi al server un risolutore tutto suo, perché gli elenchi contro lo spam non rispondono a quelli condivisi |
+| **2** Nomi di pannello e webmail, certificati, amministratore | Chiede una cosa alla volta e controlla ogni risposta prima della successiva: il nome del pannello (`mail1.example.net`) col suo certificato, quello della webmail (`webmail.example.com`) col suo, il tuo nome utente e la tua email. *Tutto in una pagina* ha anche le porte | Il DNS e Cloudflare: ti dice quale record creare, e riprova quando sei pronto |
+| **3** Installa il server di posta | Chiede il nome della posta (`mail.example.com`), che deve portare a questo server, *Solo DNS*. Poi installa e configura MySQL, Postfix, Dovecot, Rspamd, ClamAV, Redis, nginx, PHP, Roundcube, fail2ban e il firewall, uno dopo l'altro. Prima scarica tutti i pacchetti, e su ZFS fa una copia del server com'era: fino a lì non ferma e non cancella niente | SSH, e un `pf.conf` tuo. **Un server di posta che c'è già viene cancellato**, con la sua posta: se l'hai fatto tu, il menu dice quali file e chiede; se è quello del pannello, l'installazione sta nella *Manutenzione*, e chiede anche lei. Un MySQL di cui il pannello non conosce la password di root ferma l'installazione prima che tocchi qualcosa |
+| **4** Accendi il pannello | Prima dice che cosa cambia sul server il suo avvio, e perché. Poi lo avvia come servizio di FreeBSD, adesso e ogni volta che il server parte, e lo chiede col suo nome, come farebbe un browser. Poi mostra l'indirizzo e un codice per il primo accesso | La posta e la webmail: funzionano anche col pannello spento |
+| **5** Codice di accesso di emergenza | Un codice di 12 cifre che fa entrare l'amministratore che scegli, una volta sola, entro 15 minuti. Resta scritto nel registro delle attività del pannello, e un'email avvisa quell'amministratore | Le sue passkey e la sua email restano come sono |
+| **6** Controlla l'installazione | Guarda tutto dall'inizio, e dice che cosa fare per ciò che non va | Non cambia niente |
+| **7** Manutenzione | Reinstalla il server di posta da zero; oppure torna al server di prima dell'ultima installazione, e tiene la posta arrivata dopo | Tutte e due dicono che cosa si perde e che cosa resta, e chiedono |
 
-**Se qualcosa non funziona, adesso o più avanti: 7), Controlla l'installazione.** Ripassa tutto dall'inizio, non cambia
+Come ci si muove: frecce e Invio, oppure il numero di una voce; la barra spaziatrice mette e toglie un segno; Tab porta ai
+pulsanti; Esc torna indietro senza cambiare niente. Prima di cambiare o reinstallare qualcosa il menu chiede, e la
+risposta già selezionata è *No*.
+
+**Passo 2, i certificati e le chiavi.** Incolla quello che mostra Cloudflare, oppure scrivi i percorsi:
+`/root/certs/panel-origin.pem` e `/root/certs/panel-origin.key` per il pannello, `/root/certs/webmail-origin.pem` e
+`/root/certs/webmail-origin.key` per la webmail. Un certificato per un altro nome, o una chiave che non è la sua, è
+rifiutato subito. Ogni nome viene cercato nel DNS: se non c'è, o non è su *Proxy*, il menu ti dice quale record creare,
+con l'indirizzo di questo server.
+
+**Passo 3, mentre installa.** Prima di toccare qualcosa guarda che cosa lo fermerebbe a metà: niente rete, disco pieno,
+un FreeBSD sbagliato, una cartella che l'utente del pannello non può aprire. Poi scarica tutti i pacchetti: se uno non si
+riesce a scaricare si ferma lì, col server com'era. La pagina mostra che cosa è fatto e che cosa
+sta facendo. L'installazione non dipende dalla tua connessione: se cade, rientra e apri il menu, e la ritrovi lì. Se una
+parte non riesce, la pagina dice che cosa è successo e che cosa fare, e *Riprova* fa ripartire l'installazione
+dall'inizio, senza riscaricare i pacchetti che ci sono già. Ogni installazione scrive un registro suo in
+`/var/log/daemoxcp-mail/`: la pagina ne mostra il nome.
+
+**Se qualcosa non funziona, adesso o più avanti: 6, Controlla l'installazione.** Ripassa tutto dall'inizio, non cambia
 niente, e per ogni cosa che non è come dovrebbe dice perché e che cosa fare. Chiede il pannello col suo nome, passando da
 Cloudflare, come farebbe un estraneo: così ti dice anche se altri vedono la tua pagina di accesso. Guarda anche la posta:
 se il suo nome porta qui, il DNS inverso, se la porta 25 in uscita è aperta. Lo stesso senza il menu, col pannello acceso
 o spento, e nel pannello in *Diagnostica*:
 
 ```bash
-cd /home/panel && java -jar daemoxcp-mail.jar --check --lang it
+cd /home/panel && java -jar daemoxcp-mail.jar --check
 ```
 
 ```
  [OK      ] Sistema: FreeBSD 15.1-RELEASE-p8 (aarch64).
  [OK      ] Il nome del pannello: mail1.example.net
- [GUARDA  ] Il certificato del pannello: È quello che il pannello si è fatto
-            da solo: il browser avvisa, e Cloudflare in modalità Full (strict)
-            lo rifiuta (errore 526).
+ [GUARDA  ] Il certificato del pannello: È autofirmato, nessuna autorità lo
+            garantisce: il browser avvisa, e Cloudflare in modalità Full
+            (strict) lo rifiuta (errore 526).
             -> Col proxy di Cloudflare: su Cloudflare, SSL/TLS, Origin Server,
                Create Certificate per mail1.example.net. Senza: un certificato
                per mail1.example.net di un'autorità che i browser conoscono.
@@ -925,40 +927,27 @@ cd /home/panel && java -jar daemoxcp-mail.jar --check --lang it
                Networking).
 ```
 
-Un'installazione fermata a metà (la rete mancata, il server riavviato) si rifà partire dall'opzione 4. Svuota le
-caselle: su un server che riceve già la posta usa prima *Controlla l'installazione*. Un terminale che si chiude non la
-ferma.
+Un'installazione fermata a metà (per un riavvio del server, per esempio) si ritrova nel menu: il numero 3 dice dove si è
+fermata, e la fa ripartire.
 
 ### Passo 7 — Il primo accesso, e la configurazione dal pannello
 
 1. Apri `https://mail1.example.net:2096`. Nella pagina di accesso scegli **Codice dalla console del server** e
-   scrivi il codice di 12 cifre. Il pannello ti porta in *Account*.
+   scrivi il codice di 12 cifre che ti ha mostrato il passo 4 del menu. Vale 15 minuti: il numero 5 ne fa un altro. Il
+   pannello ti porta in *Account*.
 2. **Passkey.** In *Account* registra una passkey (impronta, volto, PIN del dispositivo o una chiave hardware),
    meglio due su due dispositivi diversi. Da qui in poi entri con una passkey, o con un codice di 6 cifre via email.
    Il codice via email vuole che il server possa spedire posta (porta 25 in uscita, passo 1); fino ad allora, una
    passkey o un codice dalla console.
-3. **Avvio automatico.** *Diagnostica*, scheda *Sistema operativo*, **Avvio automatico**, poi **Installa e
-   abilita**. Scrive `/usr/local/etc/rc.d/daemoxcp_mail` e lo accende, senza avviare una seconda copia del
-   pannello.
-4. Torna al terminale e premi **Invio**: il pannello avviato dal menu si ferma. Avvialo come servizio, come girerà
-   da qui in poi:
-
-   ```bash
-   service daemoxcp_mail start
-   ```
-
-   ```bash
-   service daemoxcp_mail status
-   ```
-
-   Rientra nel pannello: il riavvio ha chiuso la tua sessione. Da adesso parte da solo a ogni accensione. Provalo:
-   `shutdown -r now`, e dopo un minuto o due il pannello risponde di nuovo.
-5. **Cloudflare** (saltalo se tieni il DNS altrove). Nella pagina *Cloudflare* aggiungi l'account col token del passo 2 (prima **Verifica token**),
+3. Prova un riavvio, adesso che il server non lo usa ancora nessuno: `shutdown -r now`, e dopo un minuto o due il
+   pannello risponde di nuovo da solo. Il passo 4 del menu lo ha reso un servizio di FreeBSD, `daemoxcp_mail`: dalla
+   shell, `service daemoxcp_mail status`, `start`, `stop`, `restart`.
+4. **Cloudflare** (saltalo se tieni il DNS altrove). Nella pagina *Cloudflare* aggiungi l'account col token del passo 2 (prima **Verifica token**),
    poi sceglilo per il certificato del server di posta.
-6. **Let's Encrypt.** Nella pagina *Certificati SSL*, scheda «Let's Encrypt non è pronto: manca acme.sh o il suo account»: scrivi l'email per
+5. **Let's Encrypt.** Nella pagina *Certificati SSL*, scheda «Let's Encrypt non è pronto: manca acme.sh o il suo account»: scrivi l'email per
    l'account di Let's Encrypt e premi **Installa acme.sh**. Installa il pacchetto di FreeBSD `security/acme.sh`,
    che gira col suo utente `acme`, e crea l'account.
-7. **Domini.** In *Domini*, **Aggiungi dominio** per ogni dominio di posta. Poi in *DNS* scegli il dominio
+6. **Domini.** In *Domini*, **Aggiungi dominio** per ogni dominio di posta. Poi in *DNS* scegli il dominio
    (*Cambia dominio*, in alto) e premi **Configura tutto**:
    - DKIM, SPF, DMARC, autoconfig, i record SRV e MTA-STS;
    - un certificato Let's Encrypt per il nome della posta e i nomi di MTA-STS.
@@ -968,13 +957,13 @@ ferma.
    l'indirizzo `dmarc@` del dominio: crealo nella stessa pagina con *Crea la casella* o *Crea l'inoltro*, poi premi di
    nuovo **Configura tutto**. Senza Cloudflare copia i record che mostra la stessa pagina, poi
    *Certificati SSL* per il certificato del nome della posta.
-8. **Il firewall del fornitore.** *Firewall*, scheda **Il firewall del tuo provider**:
+7. **Il firewall del fornitore.** *Firewall*, scheda **Il firewall del tuo provider**:
    - confronta le sue regole con quelle del passo 1;
    - se nominano gli indirizzi di Cloudflare, metti l'elenco nella regola di pannello e webmail;
    - premi **Ho messo questa lista nel firewall del mio provider**.
-9. **Controlla tutto.** *Diagnostica*, **Controlla tutto**: ciò che va guardato viene prima, ognuno col suo passo
+8. **Controlla tutto.** *Diagnostica*, **Controlla tutto**: ciò che va guardato viene prima, ognuno col suo passo
    successivo.
-10. **Le caselle e un messaggio di prova.** Crea le caselle (*Caselle*, **Aggiungi casella**). Poi apri la webmail,
+9. **Le caselle e un messaggio di prova.** Crea le caselle (*Caselle*, **Aggiungi casella**). Poi apri la webmail,
     `https://webmail.example.com:8443`, entra con l'indirizzo completo di una casella e la sua password, manda un
     messaggio a un tuo indirizzo altrove (Gmail, iCloud…) e rispondi da lì. Di solito arrivano tutti e due entro un
     minuto; un messaggio che Rspamd trova dubbio può essere invitato a ripassare qualche minuto dopo
@@ -1109,7 +1098,7 @@ README: come, in [`tests/README.md`](tests/README.md).
 
 | Comando (da `/home/panel`) | Cosa fa |
 |---|---|
-| `java -jar daemoxcp-mail.jar` | il menu nel terminale; il server web parte dalla sua voce «>>> Avvia» |
+| `java -jar daemoxcp-mail.jar` | il menu nel terminale |
 | `java -jar daemoxcp-mail.jar --check` | tutta l'installazione guardata, con che cosa fare per ciò che non va (da root; non cambia niente) |
 | `java -jar daemoxcp-mail.jar --web` | solo il server web, senza menu (quello che esegue il servizio) |
 | `java -jar daemoxcp-mail.jar --access-code [nome]` | un codice di accesso monouso di 12 cifre per un amministratore |
@@ -1127,23 +1116,11 @@ Il jar si chiama `daemoxcp-mail.jar`, senza la versione: la versione è dentro, 
 
 ### Il menu nel terminale
 
-```
-Prossimo passo: opzione 2, il nome del pannello e il suo certificato.
+Che cosa fa ogni numero è nel [Passo 6](#passo-6--il-menu-nel-terminale). Si apre col pannello acceso o spento, e aprirlo
+non cambia niente sul server.
 
-  1) Fuso orario, orologio (NTP) e risolutore DNS
-  2) Modifica la configurazione del pannello
-  3) Modifica la configurazione di Roundcube
-  4) Installa/Reinstalla il server di posta
-  5) Codice di accesso di emergenza
-  6) Torna al server di prima dell'ultima reinstallazione
-  >>> Avvia il server web di DaemoxCP Mail <<<
-  7) Controlla l'installazione
-  < Esci >
-```
-
-La riga in alto c'è finché l'installazione non è finita. L'opzione 6 riporta il boot environment preso prima dell'ultima
-installazione, e riavvia dopo aver chiesto: la posta arrivata dopo resta, il database MySQL (domini, caselle, alias) torna
-a quel momento. La 7 legge soltanto.
+La *Manutenzione* torna al boot environment preso prima dell'ultima installazione, e riavvia il server dopo aver chiesto:
+la posta arrivata dopo resta, il database MySQL (domini, caselle, alias, amministratori) torna a quel momento.
 
 ### In caso di emergenza, dal terminale del server
 
@@ -1164,10 +1141,10 @@ amministratore, togliendo la sua riga da `/var/db/daemoxcp-mail/permaban.list`. 
 | **Il pannello non risponde più dopo un passo di *Indirizzi del server*** | `cd /home/panel && java -jar daemoxcp-mail.jar --addresses show`, poi `--addresses ipv6-off` o `--addresses ipv4-dhcp`. Senza rete, la console web del fornitore raggiunge comunque il server |
 | **Il pannello non risponde proprio** | `service daemoxcp_mail status`, poi `service daemoxcp_mail restart`. Cosa ha fatto è nel suo registro: `tail -n 50 /var/db/daemoxcp-mail/panel.log` |
 | **Un aggiornamento del pannello è andato male** | `daemoxcp-mail-update status` dice com'è finito. Il pannello di prima: `daemoxcp-mail-update rollback`. Tutto com'era, MySQL compreso: `daemoxcp-mail-update rollback --full`, poi `shutdown -r now`. Vedi [tools/upgrade/README.it.md](tools/upgrade/README.it.md) |
-| **Una reinstallazione dal menu è andata male** | il menu nel terminale, opzione 6: il boot environment preso prima, poi un riavvio dopo aver chiesto. La posta arrivata dopo resta; il database MySQL (domini, caselle, alias) torna a quel momento |
+| **Una reinstallazione dal menu è andata male** | il menu nel terminale, *Manutenzione*: il boot environment preso prima, poi un riavvio dopo aver chiesto. La posta arrivata dopo resta; il database MySQL (domini, caselle, alias) torna a quel momento |
 | **Junk o Trash hanno riempito le caselle** | `cd /home/panel && java -jar daemoxcp-mail.jar --empty-folders junk all` (o `trash`, `both`, o le caselle per nome): dice quanti messaggi cancella e chiede di scrivere quel numero |
 | **Il pf sembra bloccare qualcosa che non dovrebbe** | `pfctl -sr` mostra le regole in uso; il pannello tiene accanto a lui le ultime dieci copie dell'`/etc/pf.conf` che ha sostituito, come `/etc/pf.conf.bak.<momento>`. `pfctl -d` spegne il pf per il momento e `pfctl -e` lo riaccende: riaccendilo tu, perché il pannello lascia com'è un pf che qualcuno ha spento |
-| **Ti serve il menu del terminale** (cambiare nome, porta o certificato del pannello) | `service daemoxcp_mail stop`, poi `cd /home/panel && java -jar daemoxcp-mail.jar`; quando hai finito, `service daemoxcp_mail start` |
+| **Ti serve il menu del terminale** (cambiare nome, porta o certificato del pannello) | `cd /home/panel && java -jar daemoxcp-mail.jar`, col pannello acceso o spento. Se cambi qualcosa che lui legge solo all'avvio, il menu ti propone di riavviarlo |
 
 ### Dove stanno le cose
 
@@ -1228,13 +1205,13 @@ La console (il menu a schermo e i comandi come `--access-code` o `--ip-family`) 
 al terminale. Prende, in quest'ordine:
 
 1. `--lang it` (o `en`), per un comando: `java -jar daemoxcp-mail.jar --lang it --access-code`;
-2. la lingua del terminale: la prima impostata fra `LC_ALL`, `LC_MESSAGES` e `LANG`, se è una lingua del pannello
-   (`it_IT.UTF-8`, `en_US.UTF-8`). Ogni amministratore può metterla una volta nel profilo della sua shell. Il `C.UTF-8`
-   predefinito di FreeBSD non è una lingua;
-3. per un comando che riguarda un amministratore (`--access-code nome`), la lingua che quell'amministratore ha scelto
+2. la lingua scelta nel menu del terminale: la chiede la prima volta che si apre, e con **L** si cambia;
+3. la lingua del terminale: la prima impostata fra `LC_ALL`, `LC_MESSAGES` e `LANG`, se è una lingua del pannello
+   (`it_IT.UTF-8`, `en_US.UTF-8`). Il `C.UTF-8` predefinito di FreeBSD non è una lingua;
+4. per un comando che riguarda un amministratore (`--access-code nome`), la lingua che quell'amministratore ha scelto
    nel pannello;
-4. la lingua del pannello: quella scelta dal primo amministratore attivo;
-5. l'inglese.
+5. la lingua del pannello: quella scelta dal primo amministratore attivo;
+6. l'inglese.
 
 I pulsanti delle finestre del menu vengono da Lanterna, che ha le sue traduzioni; quelle italiane stanno in
 `src/main/resources/multilang/lanterna-ui_it.properties`, e una lingua nuova può volere il suo file anche lì. I

@@ -11,7 +11,7 @@ import java.util.function.Consumer;
 /**
  * The installation check (InstallCheck): a good installation says "everything is in order"; each mistake that can be
  * made is found by itself, with what to do about it, in both languages; what stops an installation before it starts; the
- * next step of the menu, in the README's order; the terminal's text within its width. The facts are made here, so every
+ * terminal's text within its width. The facts are made here, so every
  * mistake is tried without making it; the real reading is tried at the end, where there is a FreeBSD to read.
  *
  * Runs anywhere (as root on FreeBSD the real reading too):
@@ -98,6 +98,7 @@ public class InstallCheckTest {
         mistake("procAtBoot LOOK", f -> f.procAtBoot = false);
         mistake("clock LOOK", f -> f.clock = false);
         mistake("dns WRONG", f -> f.dns = false);
+        mistake("portsTaken WRONG", f -> f.portsTaken = List.of("443 (httpd)"));
         mistake("space WRONG", f -> f.freeMb = 900);
         mistake("space LOOK", f -> f.freeMb = 5_000);
         mistake("memory LOOK", f -> f.memoryMb = 1_990);
@@ -115,6 +116,8 @@ public class InstallCheckTest {
         mistake("pfOff LOOK", f -> f.pf = f.onlyFromCloudflare = false);
         mistake("pfEveryone LOOK", f -> { f.onlyFromCloudflare = false; f.everyoneByChoice = true; });
         mistake("pfNotYet LOOK", f -> f.onlyFromCloudflare = false);
+        mistake("pfYours LOOK", f -> { f.pfYours = true; f.onlyFromCloudflare = false; });
+        mistake("pfBans LOOK", f -> f.banLines = List.of("table", "anchor"));
         mistake("providerNever LOOK", f -> f.provider = "never");
         mistake("providerChanged LOOK", f -> f.provider = "changed");
         mistake("mailNone LOOK", f -> f.mail = "");
@@ -201,7 +204,7 @@ public class InstallCheckTest {
             InstallCheck.Item installed = with(f -> f.webmailCertificateErrors = List.of("Expired.")).stream().filter(i -> i.id().equals("webmailCertificate")).findFirst().orElseThrow();
             InstallCheck.Item notYet = with(f -> { f.webmailCertificateErrors = List.of("Expired."); f.installed = false; }).stream()
                     .filter(i -> i.id().equals("webmailCertificate")).findFirst().orElseThrow();
-            check("the webmail's certificate: in the panel once installed, in the menu before", !installed.fix().equals(notYet.fix()) && notYet.fix().contains(lang.equals("en") ? "option 3" : "opzione 3"));
+            check("the webmail's certificate: in the panel once installed, in the menu before", !installed.fix().equals(notYet.fix()) && notYet.fix().contains(lang.equals("en") ? "option 2" : "opzione 2"));
 
             System.out.println("\n== " + lang + ": the terminal's text ==");
             String text = InstallCheck.print(with(f -> { f.host = f.mail; f.services = without("mysql-server"); f.freeMb = 900;
@@ -245,20 +248,6 @@ public class InstallCheckTest {
             check(s + ": not", Boolean.FALSE.equals(InstallCheck.supported(s)));
         for (String s : new String[]{"", null, "Darwin", "15"}) check("\"" + s + "\": not known", InstallCheck.supported(s) == null);
 
-        System.out.println("\n== The next step, in the README's order ==");
-        String[] steps = {"name", "webmail", "install", "start", "boot"};
-        for (int done = 0; done <= steps.length; done++) {
-            String next = InstallCheck.next(done > 0, done > 1, done > 2, done > 3, done > 4);
-            String expected = done == steps.length ? "" : I18n.tr("console.next." + steps[done]);
-            check(done + " done: " + (expected.isEmpty() ? "nothing more to say" : expected), next.equals(expected) && (done == steps.length || next.startsWith("Next step")));
-        }
-        check("a service already written: nothing more, whether MySQL answered the menu or not", InstallCheck.next(true, true, true, false, true).isEmpty());
-        String menu = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/org/daemoxcp/mail/gui/Chooser.java"));
-        boolean named = true;
-        for (String o : List.of("1) :time", "2) :panel", "3) :roundcube", "4) :install", "5) :code", "6) :back", "7) :check"))
-            named &= menu.contains("addItem(\"" + o.split(":")[0] + "\" + I18n.tr(\"console.menu." + o.split(":")[1] + "\")");
-        check("the menu's options are the ones the texts name", named);
-
         System.out.println("\n== The mail's name before the installation ==");
         check("a name that is not in the DNS: said, with what to do", String.valueOf(InstallCheck.mailNameProblem("mail.not-there.invalid")).contains("mail.not-there.invalid"));
 
@@ -268,7 +257,7 @@ public class InstallCheckTest {
         if (System.getProperty("os.name").equals("FreeBSD") && "root".equals(System.getProperty("user.name"))) {
             System.out.println("\n== The real reading, on this server ==");
             InstallCheck.Facts real = new InstallCheck.Facts();
-            List<String> now = InstallCheck.beforeInstalling();
+            List<String> now = InstallCheck.beforeInstalling(s -> { });
             // The suite runs in root's own folder: that is said, and is the only thing in the way.
             boolean inRoot = java.nio.file.Path.of(System.getProperty("java.class.path").split(":")[0]).toAbsolutePath().startsWith("/root");
             check("a server that runs the tests may install: nothing stops it" + (inRoot ? ", but the folder the jar is in " : " ") + now,

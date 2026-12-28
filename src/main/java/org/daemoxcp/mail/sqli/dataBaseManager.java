@@ -373,7 +373,7 @@ public class dataBaseManager {
      * The configuration ready at startup: on a new server first the table (with the row of default values), then the
      * previous names and the columns added after the first version. The order matters: up to 0.9.0 Main created the
      * columns BEFORE creating the table, and on a new server the ALTERs failed silently on the table that did not
-     * exist; the table was then born without roundcube_ssl_chain and menu option 3 did not save ("no such column"),
+     * exist; the table was then born without roundcube_ssl_chain and the menu did not save the webmail's name ("no such column"),
      * until a second startup added the column. On a server already installed the table is there and only the rest
      * remains, in the usual order: the previous names, then the missing columns.
      *

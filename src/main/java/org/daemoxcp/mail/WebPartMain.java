@@ -26,7 +26,7 @@ final class WebPartMain {
      * (SSLMailServer in WEB_PART mode). SQLite read-only: only root writes the configuration.
      *
      * @return false if it did not start: daemon(8) restarts it, and if it does not answer within
-     *         PanelSeparation.ANSWER_SECONDS the root part stops it and serves everything itself, as before
+     *         PanelSeparation.ANSWER_SECONDS the root part stops it, tries again and then does not start (RootPartStart)
      */
     static boolean startWebPart() {
         Main.nonInteractive = true;

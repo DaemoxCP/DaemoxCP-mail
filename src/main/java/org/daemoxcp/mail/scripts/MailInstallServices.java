@@ -58,33 +58,23 @@ echo "Verifying services..."
 
 SERVICES_OK=true
 
-if service postfix status >/dev/null 2>&1; then
-    echo "  ${GREEN}[OK]${NC} Postfix is running"
-else
-    echo "  ${RED}[FAIL]${NC} Postfix is NOT running"
-    SERVICES_OK=false
-fi
-
-if service dovecot status >/dev/null 2>&1; then
-    echo "  ${GREEN}[OK]${NC} Dovecot is running"
-else
-    echo "  ${RED}[FAIL]${NC} Dovecot is NOT running"
-    SERVICES_OK=false
-fi
-
-if service rspamd status >/dev/null 2>&1; then
-    echo "  ${GREEN}[OK]${NC} Rspamd is running"
-else
-    echo "  ${RED}[FAIL]${NC} Rspamd is NOT running"
-    SERVICES_OK=false
-fi
-
-if service nginx status >/dev/null 2>&1; then
-    echo "  ${GREEN}[OK]${NC} Nginx is running"
-else
-    echo "  ${RED}[FAIL]${NC} Nginx is NOT running"
-    SERVICES_OK=false
-fi
+look() { # the service, its name for people
+    if service "$1" status >/dev/null 2>&1; then
+        echo "  ${GREEN}[OK]${NC} $2 is running"
+    else
+        echo "  ${RED}[FAIL]${NC} $2 is NOT running"
+        SERVICES_OK=false
+    fi
+}
+look mysql-server MySQL
+look redis Redis
+look clamav_clamd ClamAV
+look rspamd Rspamd
+look dovecot Dovecot
+look postfix Postfix
+look php_fpm PHP-FPM
+look nginx Nginx
+look fail2ban Fail2ban
 
 # It is not a service, but without it system mail goes out through dma (LocalMtaScript.java).
 if grep -Eq '^sendmail[[:space:]]+/usr/local/sbin/sendmail([[:space:]]|$)' /usr/local/etc/mail/mailer.conf 2>/dev/null; then
@@ -109,9 +99,11 @@ else
 fi
 
 echo ""
-echo "${GREEN}=============================================================================${NC}"
-echo "${GREEN}           Mail Server Installation Complete! (Postfix)${NC}"
-echo "${GREEN}=============================================================================${NC}"
+if [ "$SERVICES_OK" = true ]; then
+    echo "${GREEN}Mail server installed, and all of it is running.${NC}"
+else
+    echo "${YELLOW}Mail server installed, but not all of it is running: see [FAIL] above.${NC}"
+fi
 echo ""
 echo "Services:"
 echo "  Postfix (SMTP)      - ports 25, 587, 465"

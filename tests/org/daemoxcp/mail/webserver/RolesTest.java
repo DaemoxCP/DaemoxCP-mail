@@ -198,6 +198,8 @@ public class RolesTest {
         Access updates = routes.get("/api/updates");
         check("/api/updates: the check of the installation only reads", "system.view".equals(updates.permissionFor("POST", "install_check"))
                 && !updates.needsConfirmation("POST", "install_check") && !updates.changes("POST", "install_check"));
+        check("/api/updates: the server's time only reads, its zone is system.manage", "system.view".equals(updates.permissionFor("POST", "time_status"))
+                && "system.manage".equals(updates.permissionFor("POST", "time_zone")) && updates.changes("POST", "time_zone"));
         Access door = routes.get("/api/panel-door");
         check("/api/panel-door: the settings' permission, and the check from outside only reads", "settings.manage".equals(door.permissionFor("GET", null))
                 && "settings.manage".equals(door.permissionFor("POST", "check")) && !door.needsConfirmation("POST", "check") && !door.changes("POST", "check")

@@ -7,18 +7,14 @@ import java.time.Duration;
 import org.daemoxcp.mail.util.Shell;
 
 /**
- * The scripts that start the panel again (JavaUpdate): run.sh, written next to the jar, and the line that restarts the
- * panel under daemon(8) after a Java update. Until 16/12/2026 the folder went between two single quotes as it was,
+ * The line that restarts the panel under daemon(8) after a Java update (JavaUpdate). Until 16/12/2026 the folder went between two single quotes as it was,
  * and the start command's words as they were: a folder or an option with a quote or a space broke the script.
  *
  *  1. A word as sh reads it back (JavaUpdate.word): plain ones as they are, the others quoted; a space, a quote, a
  *     dollar, a backquote, a semicolon come back whole, and nothing runs.
- *  2. run.sh's text, run by sh, from a folder whose name has a space and a quote: it enters that folder and passes
- *     its arguments on as they were.
- *  3. The restart line: daemon(8)'s options in front, then one sh script that enters the folder and runs the command.
+ *  2. The restart line: daemon(8)'s options in front, then one sh script that enters the folder and runs the command.
  *     Run by sh without daemon(8): it enters the folder, and the command runs there.
- *  4. The start command of this very process: sh -n reads the run.sh made with it.
- *  5. The start command of a Java started with an option that has a space, a quote and a backquote: sh reads it back
+ *  3. The start command of a Java started with an option that has a space, a quote and a backquote: sh reads it back
  *     word by word, the option whole, and nothing runs.
  *
  * On the VM (sh is FreeBSD's):
@@ -41,7 +37,7 @@ public class JavaStartLineTest {
     }
 
     public static void main(String[] a) throws Exception {
-        // Part 5's child: its own start command, and nothing else.
+        // Part 3's child: its own start command, and nothing else.
         if (a.length == 1 && a[0].equals("--start-command")) {
             System.out.print(JavaUpdate.startCommand(false));
             return;
@@ -60,21 +56,11 @@ public class JavaStartLineTest {
             }
             check("  and nothing ran", !Files.exists(marker));
 
-            System.out.println("\n== 2. run.sh ==");
-            Path run = base.resolve("run.sh");
-            Files.writeString(run, JavaUpdate.runShText(dir.toString(), "printf '%s|'"));
-            check("sh -n reads it", Shell.run(Duration.ofSeconds(30), "/bin/sh", "-n", run.toString()).success());
-            Shell.Result r = Shell.run(Duration.ofSeconds(30), "/bin/sh", run.toString(), "one two", "it's");
-            check("its arguments passed on as they were: " + r.outputTrim(), r.success() && r.output().equals("one two|it's|"));
-            Files.writeString(run, JavaUpdate.runShText(dir.toString(), "pwd"));
-            r = Shell.run(Duration.ofSeconds(30), "/bin/sh", run.toString());
-            check("it enters the folder: " + r.outputTrim(), r.success() && r.outputTrim().equals(dir.toRealPath().toString()));
-
-            System.out.println("\n== 3. The restart line ==");
+            System.out.println("\n== 2. The restart line ==");
             String line = JavaUpdate.daemonLine("/var/log/daemoxcp mail.log", "daemoxcp_mail", dir.toString(), "pwd");
             String front = "/usr/sbin/daemon -f -o '/var/log/daemoxcp mail.log' -t daemoxcp_mail -- ";
             check("daemon(8)'s options first, the log's name whole", line.startsWith(front));
-            r = sh(line.substring(front.length()));
+            Shell.Result r = sh(line.substring(front.length()));
             check("without daemon(8), the rest enters the folder: " + r.outputTrim(),
                     r.success() && r.outputTrim().equals(dir.toRealPath().toString()));
             r = sh(JavaUpdate.daemonLine("/l", "n", dir.toString(), "touch " + JavaUpdate.word(marker.toString()))
@@ -82,13 +68,7 @@ public class JavaStartLineTest {
             check("  and runs the command there", r.success() && Files.exists(marker));
             Files.deleteIfExists(marker);
 
-            System.out.println("\n== 4. This process's start command ==");
-            // Not printed: the bench starts the tests with its own test values as options.
-            String command = JavaUpdate.startCommand(false);
-            Files.writeString(run, JavaUpdate.runShText(dir.toString(), command));
-            check("sh -n reads the run.sh made with it", Shell.run(Duration.ofSeconds(30), "/bin/sh", "-n", run.toString()).success());
-
-            System.out.println("\n== 5. A Java started with an option that has a space, a quote and a backquote ==");
+            System.out.println("\n== 3. A Java started with an option that has a space, a quote and a backquote ==");
             String option = "-Dprobe.word=it's a $HOME `touch " + marker + "`";
             Shell.Result child = Shell.run(Duration.ofSeconds(60), System.getProperty("java.home") + "/bin/java", option,
                     "-cp", System.getProperty("java.class.path"), JavaStartLineTest.class.getName(), "--start-command");

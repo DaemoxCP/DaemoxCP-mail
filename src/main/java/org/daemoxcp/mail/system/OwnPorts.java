@@ -11,7 +11,7 @@ import java.util.stream.Collectors;
 
 /**
  * The ports this server's own programs answer on: the panel and the webmail cannot have one of them. Asked when a port
- * is chosen, in menu options 2 and 3: until 26/12/2026 any number from 1 to 65535 was taken, and a panel put on MySQL's
+ * is chosen, in the terminal menu: until 26/12/2026 any number from 1 to 65535 was taken, and a panel put on MySQL's
  * port, or on the webmail's, did not start.
  */
 public final class OwnPorts {

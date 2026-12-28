@@ -186,6 +186,16 @@ public class MailDatabase {
                 : CatalogGuard.open(databaseUrl(), username, currentPassword());
     }
 
+    /** Does MySQL answer now, with this user and this database? On a connection of its own, and without a word if not. */
+    public boolean answers() {
+        try (Connection c = open()) {
+            return c.isValid(5);
+        } catch (SQLException e) {
+            LOGGER.log(java.util.logging.Level.FINE, "MySQL does not answer", e);
+            return false;
+        }
+    }
+
     /**
      * A connection all for whoever asks for it, who closes it. It is needed for transactions: the
      * shared connection is also used by the background jobs (report, DKIM, MTA-STS), and with

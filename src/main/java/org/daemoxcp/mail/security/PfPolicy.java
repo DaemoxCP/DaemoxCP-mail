@@ -258,6 +258,32 @@ public final class PfPolicy {
         return closedRefusal(currentPorts(), org.daemoxcp.mail.system.IpFamily.pfKeyword(), true);
     }
 
+    /** Whose the server's pf.conf is: nobody's (there is none), the panel's, or somebody else's, which the panel leaves alone. */
+    public enum Whose { NOBODYS, PANELS, OTHERS }
+
+    public static Whose whose() {
+        Path conf = Path.of(PF_CONF);
+        try {
+            if (!Files.isRegularFile(conf)) return Fail2banAutoSetup.pfEnabled() ? Whose.OTHERS : Whose.NOBODYS;
+            return panels(Files.readString(conf, StandardCharsets.UTF_8)) ? Whose.PANELS : Whose.OTHERS;
+        } catch (java.io.IOException e) {
+            return Whose.OTHERS;
+        }
+    }
+
+    /** This pf.conf is the panel's: only rules it writes. */
+    static boolean panels(String pfConf) {
+        return transform(pfConf, new Ports(new TreeSet<>(), new TreeSet<>())) != null;
+    }
+
+    /** The ports the panel's pf.conf lets in now, for a sentence of the terminal menu: "22, 25, 80". */
+    public static String portsLetIn() {
+        Ports p = currentPorts();
+        SortedSet<Integer> all = new TreeSet<>(p.ssh());
+        all.addAll(p.services());
+        return String.join(", ", all.stream().map(String::valueOf).toList());
+    }
+
     /**
      * The new pf.conf, or null if this is not a pf.conf of the panel: the first line is a different one, or
      * there is a rule the panel does not write. The other comments do not count (they are rewritten).

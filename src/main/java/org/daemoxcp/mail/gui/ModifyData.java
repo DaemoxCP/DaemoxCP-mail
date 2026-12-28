@@ -30,6 +30,7 @@ public class ModifyData implements GuidedSetup.Form {
     private FormLayout.Box panelHost;
     private FormLayout.Box panelSslCert;
     private FormLayout.Box panelSslCertKey;
+    private final GivenKey givenKey = new GivenKey();
     private FormLayout.Box panelSslChain;
 
     private Button submitButton;
@@ -76,7 +77,7 @@ public class ModifyData implements GuidedSetup.Form {
                 webmailPort = OwnPorts.number(result.getString("roundcube_port"));
                 setTextSafe(panelHost, result.getString("panel_host"));
                 setTextSafe(panelSslCert, result.getString("panel_ssl_cert"));
-                setTextSafe(panelSslCertKey, database_manager.panelTlsKey());
+                panelSslCertKey.setText(givenKey.shown(database_manager.panelTlsKey()));
                 // panel_ssl_chain might not exist in older databases
                 try {
                     setTextSafe(panelSslChain, result.getString("panel_ssl_chain"));
@@ -96,9 +97,21 @@ public class ModifyData implements GuidedSetup.Form {
         textBox.setText(value == null ? "" : value);
     }
 
+    /** What is saved now, as a fingerprint: a running panel is started again only when something changed. */
+    public static String fingerprint() {
+        try (ResultSet r = org.daemoxcp.mail.Main.dbManager.get_data_config()) {
+            if (!r.next()) return "";
+            StringBuilder b = new StringBuilder();
+            for (String c : List.of("panel_port", "panel_host", "panel_ssl_cert", "panel_ssl_chain")) b.append(r.getString(c)).append('\n');
+            return b.append(org.daemoxcp.mail.Main.dbManager.panelTlsKey()).toString();
+        } catch (SQLException e) {
+            return "";
+        }
+    }
+
     // ===================== One question at a time =====================
 
-    /** Menu option 2: one question at a time, or the whole form. */
+    /** The menu's step 2, the panel: one question at a time, or the whole form. */
     public void open(MultiWindowTextGUI gui) {
         int how = GuidedSetup.choose(gui, I18n.tr("console.cfg.title"), I18n.tr("console.guide.choose"),
                 I18n.tr("console.guide.stepByStep"), I18n.tr("console.guide.allTogether"), I18n.tr("console.cancel"));
@@ -109,7 +122,7 @@ public class ModifyData implements GuidedSetup.Form {
     @Override public String whose() { return "panel"; }
     @Override public String name() { return panelHost.getText(); }
     @Override public String certificate() { return panelSslCert.getText(); }
-    @Override public String key() { return panelSslCertKey.getText(); }
+    @Override public String key() { return givenKey.meant(panelSslCertKey.getText()); }
 
     @Override public int port() {
         return PORT_PATTERN.matcher(panelPort.getText()).matches() ? Integer.parseInt(panelPort.getText()) : 2096;
@@ -140,7 +153,7 @@ public class ModifyData implements GuidedSetup.Form {
         if (!certificate.strip().equals(typed().cert().strip())) panelSslChain.setText("");
         panelHost.setText(name);
         panelSslCert.setText(certificate);
-        panelSslCertKey.setText(key);
+        panelSslCertKey.setText(givenKey.shown(key));
         return submit();
     }
 
@@ -167,7 +180,7 @@ public class ModifyData implements GuidedSetup.Form {
 
     private Typed typed() {
         return new Typed(panelPort.getText(), panelHost.getText(), panelSslCert.getText(),
-                panelSslCertKey.getText(), panelSslChain.getText());
+                key(), panelSslChain.getText());
     }
 
     /**

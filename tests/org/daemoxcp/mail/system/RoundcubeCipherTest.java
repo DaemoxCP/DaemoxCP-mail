@@ -116,6 +116,28 @@ public class RoundcubeCipherTest {
         check("no SSO for a real login: DONE, saying so (" + r.detail() + ")", r.outcome() == RoundcubeCipher.Outcome.DONE
                 && r.detail().contains("without a real login"));
 
+        System.out.println("\n== 5. The webmail's name and first language (RoundcubeWelcome)");
+        try {
+            String own = "<?php\n$config['product_name'] = 'FreeBSD Webmail';\n$config['language'] = 'it_IT';\n$config['skin'] = 'elastic';\n";
+            Machine w = new Machine();
+            w.files.put(CONFIG, own);
+            RoundcubeWelcome.run(w, CONFIG);
+            check("the two lines the installation wrote: the name without a trademark, the browser's language, the rest as it was", w.files.get(CONFIG)
+                    .equals("<?php\n$config['product_name'] = 'Webmail';\n$config['language'] = null;   // the browser's\n$config['skin'] = 'elastic';\n"));
+            check("  a second time nothing", RoundcubeWelcome.run(w, CONFIG).isEmpty() && w.writes == 1);
+            Machine chosen = new Machine();
+            chosen.files.put(CONFIG, own.replace("FreeBSD Webmail", "Our mail").replace("it_IT", "de_DE"));
+            check("the administrator's own name and language stay", RoundcubeWelcome.run(chosen, CONFIG).isEmpty() && chosen.writes == 0);
+            Machine broken = new Machine() {
+                @Override public boolean webmailAnswers() { return writes != 1; }
+            };
+            broken.files.put(CONFIG, own);
+            check("the webmail not answering after: as before", RoundcubeWelcome.run(broken, CONFIG).startsWith("ROLLED_BACK") && broken.files.get(CONFIG).equals(own));
+            check("the installation writes the lines of now", RoundcubeWelcome.LINES.values().stream().allMatch(l -> installer.contains(l.replace("$config", "\\$config"))));
+        } catch (java.io.IOException e) {
+            check(e.toString(), false);
+        }
+
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }
