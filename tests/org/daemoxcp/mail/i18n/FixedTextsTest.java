@@ -68,7 +68,9 @@ public class FixedTextsTest {
             "task_timeout", "compatibility_level:", "mail", "TTL:", "Hetzner:", "OVH:", "DigitalOcean:", "Vultr:", "Contabo:",
             // seen since the pages' files are read whole (CLASS-SPLIT.md stage 3): names, and code that looks like text
             "FreeBSD", "Kernel", "freebsd-update", "Fail2ban", "smtpd_delay_reject", "Log:", "OpenSSL", "LTS",
-            "0 && deltaMs", "limit ? '");
+            "0 && deltaMs", "limit ? '",
+            // the bans from the terminal (28/12/2026)
+            "fail2ban-client get postfix-auth banip --with-time", "fail2ban-client unban 198.51.100.7");
 
     static List<String> textNodes(String file, String src) {
         List<String> out = new ArrayList<>();
@@ -353,7 +355,7 @@ public class FixedTextsTest {
         check("a fixed sentence given to a result's message is found; a translated one, a caller's name, a comparison and"
                 + " \"OK: \" are not",
                 fixedFields("x", "action.message = \"IP \" + ip + \" banned in jail \" + jail;\n"
-                        + "action.message = I18n.tr(\"server.f2bm.banned\", Map.of(\"ip\", ip));\n"
+                        + "action.message = I18n.tr(\"server.f2bm.reloaded\", Map.of(\"ip\", ip));\n"
                         + "r.error = ErrorText.detail(\"Fail2banManager\", e);\n"
                         + "check.message = m.contains(\"Cannot run program\") ? a : b;\n"
                         + "c.message = \"OK: \" + h + \" → \" + ip;\n").size() == 1);

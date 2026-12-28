@@ -228,7 +228,7 @@ public class EnglishCommentsTest {
                 + MysqlListen.harden(null));
         written.put("other scripts", DovecotMasterUser.shell("/x/key", "/x/users") + UnusedMaildir.SCRIPT + OsPatch.installConfig(""));
         written.put("fail2ban", org.daemoxcp.mail.security.Fail2banAutoSetup.filterContent()
-                + org.daemoxcp.mail.security.Fail2banManager.PERMABAN_HEADER);
+                + org.daemoxcp.mail.security.AddressBans.HEAD);
         // The note of the locked packages, rewritten at every start: in Italian until 1.0.2.
         written.put("the locked packages' note", PackageLocks.lockNoteText(List.of("nginx", "postfix"), "2026-12-13T12:00:00Z"));
         for (Map.Entry<String, String> e : written.entrySet()) {

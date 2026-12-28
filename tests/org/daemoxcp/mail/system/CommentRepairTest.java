@@ -1,7 +1,6 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.scripts.FullMailServerScript;
-import org.daemoxcp.mail.security.Fail2banManager;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -69,6 +68,10 @@ public class CommentRepairTest {
         }
         """;
 
+    /** The comment of the list of the bans by hand until 28/12/2026: the panel puts today's in its place (AddressBans). */
+    static final String RETIRED_BANS_HEAD = "# Permaban list \u2014 managed by DaemoxCP Mail\n# The IPs in here are loaded into the pf table <permaban>\n"
+            + "# and blocked with the rule: block in quick from <permaban>\n\n";
+
     static int failed = 0;
 
     static void check(String what, boolean ok) {
@@ -101,7 +104,7 @@ public class CommentRepairTest {
         check("damagedComments: " + pairs.size() + " lines, all damaged comment -> different comment",
                 pairs.size() == LegacyNames.pairs(CommentRepair.SECTION).size() && pairs.size() > 20
                         && pairs.entrySet().stream().allMatch(e -> !e.getKey().equals(e.getValue())));
-        String today = full + RETIRED_ROUNDCUBE_CONF + Fail2banManager.PERMABAN_HEADER;
+        String today = full + RETIRED_ROUNDCUBE_CONF + RETIRED_BANS_HEAD;
         List<String> missing = new ArrayList<>(), stillThere = new ArrayList<>();
         pairs.forEach((bad, good) -> {
             if (!today.lines().map(String::strip).toList().contains(EnglishComments.english(good))) missing.add(good);
@@ -118,7 +121,7 @@ public class CommentRepairTest {
         files.put("php-errors.conf", heredoc(full, "PHPLOGEOF"));
         files.put("nginx.conf", heredoc(full, "NGINX_CONF"));
         files.put("roundcube.conf", RETIRED_ROUNDCUBE_CONF);
-        files.put("permaban.list", Fail2banManager.PERMABAN_HEADER + "203.0.113.7\n");
+        files.put("permaban.list", RETIRED_BANS_HEAD + "203.0.113.7\n");
         files.put("install_mail_server.sh", full);
 
         System.out.println("\n== A server installed before ==");

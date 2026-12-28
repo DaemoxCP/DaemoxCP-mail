@@ -90,12 +90,14 @@ const API = {
             jails: [{ name: 'postfix-sasl', enabled: true, currently_banned: 2, currently_failed: 1, total_banned: 9,
                       declared_port: true, ports: 'smtp,submission', ban_uses_port: false, log: '/var/log/maillog' }],
             recent_bans: [{ action: 'ban', ip: '192.0.2.7', jail: 'postfix-sasl', timestamp: now - 600000 }] },
-        banned: { success: true, banned: [{ ip: '192.0.2.7', jail: 'postfix-sasl' }] },
+        banned: { success: true, installed: true, running: true, pf: true, rule: true, table: 'permaban', file: '/var/db/daemoxcp-mail/permaban.list',
+            notRead: [], strange: ['203.0.113.300'], now: new Date(now).toISOString(), bans: [
+                { address: '192.0.2.7', jail: 'postfix-sasl', note: '', since: new Date(now - 600000).toISOString(), until: new Date(now + 3000000).toISOString() },
+                { address: '203.0.113.5', jail: '', note: 'a scanner', since: new Date(now - 600000).toISOString(), until: null }] },
         live_state_all: { success: true, installed: true, running: true,
             jails: [{ name: 'postfix-sasl', currently_banned: 2, total_banned: 9, currently_failed: 1, total_failed: 30,
                       maxretry: '5', findtime: '600', bantime: '3600', logpath: '/var/log/maillog', filter: 'postfix-sasl',
                       ignoreip: '127.0.0.1/8', banned_ips_raw: '192.0.2.7 198.51.100.9', status_raw: 'Status for the jail: postfix-sasl' }] },
-        permaban_list: { success: true, count: 1, permabans: [{ ip: '203.0.113.5', at_runtime: true }, { ip: '203.0.113.6', at_runtime: false }] },
     })[q.get('action')] || { success: true },
     'POST /api/fail2ban': (q, body) => ({
         get_jail_config: { success: true, max_retry: 5, find_time: 600, ban_time: 3600, filter: 'postfix-sasl', ignoreip: ['127.0.0.1/8'] },
@@ -249,8 +251,8 @@ const VISITS = [
     } },
     { path: '/security', prepare: async page => {
         await page.waitForSelector('#jailsContainer .jail-card');
-        await page.waitForSelector('#bannedBody .ip-badge');
-        await page.waitForSelector('#permabanBody .ip-badge');
+        await page.waitForSelector('#bansBody .ip-badge');
+        await page.waitForSelector('#bansWarnings .alert');
         await page.waitForSelector('#fhcContainer .list-group-item');
         await page.waitForSelector('#ubContainer .alert-success');
         await page.waitForSelector('#cavContainer .btn-warning');

@@ -81,8 +81,11 @@ public class NginxMainTest {
         check("the visitor's address behind Cloudflare and the ban's name in http, before the blocks",
                 c.indexOf("include /usr/local/etc/nginx/daemoxcp-mail-realip*.conf;") > c.indexOf("http {")
                 && c.indexOf("map $remote_addr $visitor_ban {") < def);
-        check("a banned address refused in the webmail's block, before any location, and only there", refused > 0
-                && refused < block.indexOf("location ") && c.indexOf("return 403;") == c.lastIndexOf("return 403;"));
+        check("a banned address, or network, refused in the webmail's block, before any location, and only there", refused > 0
+                && block.indexOf("if ($banned_network) { return 403; }") > refused && block.lastIndexOf("return 403;") < block.indexOf("location ")
+                && c.indexOf("return 403;") > web && c.split("return 403;", -1).length == 3);
+        check("  the networks in http: nobody until the panel writes its file", c.indexOf("geo $banned_network { default 0; }") > c.indexOf("http {")
+                && c.indexOf("include /var/db/daemoxcp-mail/banned/networks*.conf;") > c.indexOf("geo $banned_network") && c.indexOf("networks*.conf") < def);
         check("what a client says of its address does not reach PHP", block.indexOf("fastcgi_param HTTP_X_FORWARDED_FOR \"\";") > block.indexOf("include fastcgi_params;")
                 && block.indexOf("fastcgi_param HTTP_X_REAL_IP \"\";") < block.indexOf("fastcgi_pass "));
         check("the PHP pool and the root as given", c.contains("fastcgi_pass unix:/var/run/php-fpm-roundcube.sock;")
@@ -99,7 +102,7 @@ public class NginxMainTest {
                 && fixed.indexOf("return 444;") < fixed.indexOf("server_name webmail.example.com;"));
         check("  once: a second pass finds nothing", fixed != null && NginxMain.harden(fixed, "webmail.example.com") == null);
         check("  the rest of the file is the same", fixed != null && fixed.replace(NginxMain.VISITORS.stripTrailing(), "")
-                .replace(NginxMain.BANNED.stripTrailing(), "").replaceAll("(?s)    # Default server.*?return 444;\\n    }\\n\\n", "")
+                .replace(NginxMain.BANNED.stripTrailing(), "").replace(NginxMain.BANNED_NETWORK.stripTrailing(), "").replace(NginxMain.NETWORKS.stripTrailing(), "").replaceAll("(?s)    # Default server.*?return 444;\\n    }\\n\\n", "")
                 .replaceAll("(?m)^\\s*(# .*|server_tokens off;|add_header .*)\\n", "")
                 .replaceAll("\\n{2,}", "\n").equals(OLD_INSTALLER.replaceAll("\\n{2,}", "\n")));
         String dual = OLD_INSTALLER.replace("listen 8443 ssl;", "listen 8443 ssl;\n        listen [::]:8443 ssl;");
@@ -112,7 +115,7 @@ public class NginxMainTest {
                 prodFixed != null && prodFixed.indexOf("default_server") == prodFixed.lastIndexOf("default_server")
                 && prodFixed.contains("server_tokens off;") && prodFixed.contains("nosniff"));
         // The file the panel wrote until 27/12/2026: the same without the three parts
-        String until = c.replace("\n" + NginxMain.VISITORS, "").replace("\n" + NginxMain.BANNED + "\n", "");
+        String until = c.replace("\n" + NginxMain.VISITORS, "").replace("\n" + NginxMain.NETWORKS, "").replace("\n" + NginxMain.BANNED + NginxMain.BANNED_NETWORK + "\n", "");
         for (String line : NginxMain.NOT_PASSED_ON) until = until.replace("            " + line + "\n", "");
         check("the file the panel wrote before: none of the three parts", !until.contains("banned") && !until.contains("realip") && !until.contains("X_REAL_IP")
                 && until.contains("fastcgi_pass "));
@@ -120,6 +123,11 @@ public class NginxMainTest {
         check("  after the repair it is the file of now, blank lines and the order of the two parts apart", now != null
                 && lines(now).equals(lines(c)) && now.contains("            fastcgi_param HTTP_X_REAL_IP \"\";\n            fastcgi_pass "));
         check("  once", now != null && NginxMain.harden(now, "webmail.example.com") == null);
+        // The file of 27/12/2026 (1.0.9): the addresses' lines, not yet the networks'
+        String before = c.replace("\n" + NginxMain.NETWORKS, "").replace(NginxMain.BANNED_NETWORK, "");
+        String after = NginxMain.harden(before, "webmail.example.com");
+        check("the file of the version before: only the networks' lines are added", !before.contains("banned_network") && after != null && lines(after).equals(lines(c))
+                && after.contains(NginxMain.BANNED + NginxMain.BANNED_NETWORK) && NginxMain.harden(after, "webmail.example.com") == null);
         check("the panel's own file needs nothing", NginxMain.harden(c, "webmail.example.com") == null);
         String own = OLD_INSTALLER.replace("server_name webmail.example.com;", "server_name webmail.example.com;\n        add_header X-Frame-Options DENY;");
         String ownFixed = NginxMain.harden(own, "webmail.example.com");

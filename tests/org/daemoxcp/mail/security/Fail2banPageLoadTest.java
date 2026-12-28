@@ -199,6 +199,8 @@ public class Fail2banPageLoadTest {
                 "  'status b-jail') printf 'Status for the jail: b-jail\\n|- Filter\\n|  |- Currently failed:\\t0\\n"
                         + "|  |- Total failed:\\t0\\n|  `- File list:\\t/var/log/b\\n`- Actions\\n"
                         + "   |- Currently banned:\\t0\\n   |- Total banned:\\t0\\n   `- Banned IP list:\\t\\n' ;;",
+                "  'get a-jail banip --with-time') printf '192.0.2.7 \\t2026-12-28 12:00:00 + 3600 = 2099-12-28 13:00:00\\n' ;;",
+                "  'get b-jail banip --with-time') printf '\\n' ;;",
                 "  'get '*' actions') printf 'The jail has the following actions:\\npf\\n' ;;",
                 "  'get '*' action pf actionban') printf '/sbin/pfctl -a f2b/x -t x -T add <ip>\\n' ;;",
                 "  'get '*' logpath') printf 'Current monitored log file(s):\\n`- /var/log/a\\n' ;;",
@@ -225,12 +227,12 @@ public class Fail2banPageLoadTest {
                 Files.readAllLines(log).equals(List.of("status")));
 
         Files.writeString(log, "");
-        List<Fail2banManager.BannedIp> banned = m.bans.getAllBannedIps();
+        List<Fail2banBans.Banned> banned = m.bans.banned().bans().stream().filter(b -> !b.jail().isEmpty()).toList();
         List<String> asked = Files.readAllLines(log);
         check("the banned list: 192.0.2.7 in a-jail (" + banned.size() + ")", banned.size() == 1
-                && "192.0.2.7".equals(banned.get(0).ip()) && "a-jail".equals(banned.get(0).jail()));
-        check("  from the list and one status per jail, nothing about actions or logs " + new TreeSet<>(asked),
-                new TreeSet<>(asked).equals(new TreeSet<>(List.of("status", "status a-jail", "status b-jail")))
+                && "192.0.2.7".equals(banned.get(0).address()) && "a-jail".equals(banned.get(0).jail()));
+        check("  from the list and one question per jail, nothing about actions or logs " + new TreeSet<>(asked),
+                new TreeSet<>(asked).equals(new TreeSet<>(List.of("status", "get a-jail banip --with-time", "get b-jail banip --with-time")))
                 && asked.size() == 3);
 
         Files.writeString(log, "");
@@ -265,9 +267,9 @@ public class Fail2banPageLoadTest {
         check("the live state of every jail reads the light list of jails", liveAll.contains("getJailList()")
                 && !liveAll.contains("getStatus()"));
         String bans = source("security/Fail2banBans.java");
-        String all = bans.substring(bans.indexOf("getAllBannedIps() {"), bans.indexOf("getRecentBans(int limit)"));
-        check("the banned list reads the light list and the light status of each jail", all.contains("getJailList()")
-                && all.contains("getJailStatus(name, false)") && !all.contains("getStatus()"));
+        String all = bans.substring(bans.indexOf("public All banned() {"), bans.indexOf("getRecentBans(int limit)"));
+        check("the banned list reads the light list and one answer of each jail", all.contains("getJailList()")
+                && all.contains("\"banip\", \"--with-time\"") && !all.contains("getStatus()"));
         check("  every jail together", all.contains("Fail2banManager.perJail("));
         String manager = source("security/Fail2banManager.java");
         String status = manager.substring(manager.indexOf("public Fail2banStatus getStatus() {"));

@@ -311,103 +311,6 @@
             });
         }
 
-        // ===== Permaban =====
-        async function permabanAdd(ip) {
-            if (!await panelConfirmDanger(t('shu.confirmPermaban', { ip: ip }))) return;
-            fetch('/api/fail2ban', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'permaban_add', ip: ip })
-            }).then(r => r.json()).then(data => {
-                if (data.success) {
-                    permabanList();
-                    loadStatus();
-                } else {
-                    panelSay('danger', t('common.error', { message: data.message || t('common.unknownError') }));
-                }
-            }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
-        }
-
-        async function permabanAddManual() {
-            const input = document.getElementById('permabanIpInput');
-            const ip = input.value.trim();
-            if (!ip) { panelSay('warning', t('sec.needIp')); return; }
-            if (!await panelConfirmDanger(t('shu.confirmPermabanPf', { ip: ip }))) return;
-            fetch('/api/fail2ban', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'permaban_add', ip: ip })
-            }).then(r => r.json()).then(data => {
-                if (data.success) {
-                    input.value = '';
-                    permabanList();
-                } else {
-                    panelSay('danger', t('common.error', { message: data.message || t('common.unknownError') }));
-                }
-            }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
-        }
-
-        async function permabanRemove(ip) {
-            if (!await panelConfirmDanger(t('shu.confirmUnban', { ip: ip }))) return;
-            fetch('/api/fail2ban', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'permaban_remove', ip: ip })
-            }).then(r => r.json()).then(data => {
-                if (data.success) permabanList();
-                else panelSay('danger', t('common.error', { message: data.message || t('common.unknownError') }));
-            }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
-        }
-
-        function permabanReload() {
-            fetch('/api/fail2ban', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'permaban_reload' })
-            }).then(r => r.json()).then(data => {
-                panelSayAnswer(data);
-                permabanList();
-            }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
-        }
-
-        function permabanList() {
-            fetch('/api/fail2ban?action=permaban_list')
-                .then(r => r.json())
-                .then(data => {
-                    const tbody = document.getElementById('permabanBody');
-                    const counter = document.getElementById('permabanCount');
-                    if (!data.success) {
-                        tbody.innerHTML = '<tr><td colspan="3" class="text-muted">' + escHtml(t('common.error', { message: data.error || t('common.unknownError') })) + '</td></tr>';
-                        return;
-                    }
-                    counter.textContent = data.count || 0;
-                    const list = data.permabans || [];
-                    if (list.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="3" class="text-muted">' + escHtml(t('shu.noPermaban')) + '</td></tr>';
-                        return;
-                    }
-                    tbody.innerHTML = list.map(item => `
-                        <tr>
-                            <td><span class="ip-badge">${escHtml(item.ip)}</span></td>
-                            <td>${item.at_runtime ? '<span class="badge bg-success">' + escHtml(t('shu.inPf')) + '</span>' : '<span class="badge bg-warning text-dark">' + escHtml(t('shu.notInPf')) + '</span>'}</td>
-                            <td>
-                                <button class="btn btn-sm btn-outline-success" data-ip="${escHtml(item.ip)}" data-on-click="permabanRemove(this.dataset.ip)" title="${escHtml(t('shu.unban'))}" aria-label="${escHtml(t('shu.unban'))}">
-                                    <i class="fas fa-unlock" aria-hidden="true"></i>
-                                </button>
-                                <button class="btn btn-link btn-sm p-0 ms-1" data-ip="${escHtml(item.ip)}" data-on-click="showIpInfo(this.dataset.ip)" title="${escHtml(t('sec.ipInfo'))}" aria-label="${escHtml(t('sec.ipInfo'))}">
-                                    <i class="fas fa-info-circle" aria-hidden="true"></i>
-                                </button>
-                            </td>
-                        </tr>
-                    `).join('');
-                })
-                .catch(e => {
-                    document.getElementById('permabanBody').innerHTML =
-                        '<tr><td colspan="3" class="text-danger">' + escHtml(t('common.networkError', { message: e.message })) + '</td></tr>';
-                });
-        }
-
-
         // Load on page load
         loadStatus();
         // First populates the selector with all the active jails, then loads the config
@@ -418,7 +321,6 @@
         paliasLoad();
         loadClamavHealth();
         loadUnboundHealth();
-        permabanList();
         // Auto-refresh every minute
         panelRepeat(loadStatus, 60000);
-        panelRepeat(permabanList, 60000);
+

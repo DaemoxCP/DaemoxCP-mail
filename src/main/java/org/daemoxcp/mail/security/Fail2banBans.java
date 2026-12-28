@@ -1,15 +1,16 @@
 package org.daemoxcp.mail.security;
 
+import java.io.IOException;
 import java.nio.file.*;
 import java.time.*;
 import java.time.format.*;
 import java.util.*;
 import java.util.regex.*;
-import org.daemoxcp.mail.i18n.I18n;
 
 /**
- * The bans of the jails: the addresses each jail holds now, the latest bans and unbans read from fail2ban's log,
- * and an address banned or unbanned by hand, in one jail or in all of them.
+ * Who is banned: the addresses each jail holds now and the ones banned by hand ({@link AddressBans}), since when and
+ * until when; the latest bans and unbans read from fail2ban's log; an address banned by hand for as long as one
+ * chooses, and let in again.
  *
  * <p>Split out of {@link Fail2banManager} (CLASS-SPLIT.md, stage 4m). Made with it, which it holds in manager; it
  * holds this in bans.
@@ -27,28 +28,52 @@ public final class Fail2banBans {
 
     private static final String FAIL2BAN_LOG = "/var/log/fail2ban.log";
 
-    /**
-     * Get all banned IPs across all jails: the list of jails, then each jail's status, without the ban commands and
-     * the latest bans of the full status (four fail2ban-client per jail and the log, for a list that needs one).
-     */
-    public List<Fail2banManager.BannedIp> getAllBannedIps() {
-        List<Fail2banManager.BannedIp> banned = new ArrayList<>();
+    /** One banned address: by which jail ("" for a ban by hand), since when, until when (null: for ever), the note. */
+    public record Banned(String address, String jail, Instant since, Instant until, String note) {}
 
-        try {
-            List<String> jails = manager.getJailList().activeJails;
-            for (Fail2banManager.JailStatus jail : Fail2banManager.perJail(jails, name -> manager.getJailStatus(name, false))) {
-                if (jail.bannedIps != null) {
-                    for (String ip : jail.bannedIps) {
-                        banned.add(new Fail2banManager.BannedIp(ip, jail.name, true, null, null));
-                    }
-                }
-            }
+    /** Everybody banned now, and the jails that did not give their list: what is not read is never "nobody". */
+    public record All(List<Banned> bans, List<String> notRead) {}
 
-        } catch (Exception e) {
-            LOGGER.warning("The banned addresses could not be read: " + e.getMessage());
+    private static final Pattern WITH_TIME = Pattern.compile(
+            "(\\S+)\\s+(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d) \\+ (-?\\d{1,18}) = .*");
+    private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    /** A jail's list ({@code get <jail> banip --with-time}, in the server's own time); null when a line is not understood. */
+    static List<Banned> list(String jail, String said, ZoneId zone) {
+        List<Banned> out = new ArrayList<>();
+        for (String line : said.split("\n")) {
+            if (line.isBlank()) continue;
+            Matcher m = WITH_TIME.matcher(line.strip());
+            if (!m.matches()) return null;
+            Instant since = LocalDateTime.parse(m.group(2), LOCAL).atZone(zone).toInstant();
+            long lasts = Long.parseLong(m.group(3));
+            out.add(new Banned(m.group(1), jail, since, lasts < 0 ? null : since.plusSeconds(lasts), ""));
         }
+        return out;
+    }
 
-        return banned;
+    /** Everybody banned now: by hand, and by each jail, with the times. */
+    public All banned() {
+        List<Banned> out = new ArrayList<>();
+        for (BanList.Ban b : AddressBans.list()) out.add(new Banned(b.address(), "", b.since(), b.until(), b.note()));
+        List<String> notRead = new ArrayList<>();
+        Fail2banManager.Fail2banStatus status = manager.getJailList();
+        if (status.running && status.error != null) notRead.add("fail2ban");
+        record Read(String jail, List<Banned> bans) {}
+        for (Read r : Fail2banManager.perJail(status.activeJails, jail -> new Read(jail, ofJail(jail)))) {
+            if (r.bans() == null) notRead.add(r.jail());
+            else out.addAll(r.bans());
+        }
+        return new All(out, notRead);
+    }
+
+    private List<Banned> ofJail(String jail) {
+        try {
+            return list(jail, manager.client("get", jail, "banip", "--with-time"), ZoneId.systemDefault());
+        } catch (Exception e) {
+            LOGGER.warning("The banned addresses of " + jail + " could not be read: " + e.getMessage());
+            return null;
+        }
     }
 
     /**
@@ -125,131 +150,50 @@ public final class Fail2banBans {
         return events;
     }
 
-    /**
-     * Manually ban an IP
-     */
-    public Fail2banManager.BanAction banIp(String ip, String jail) {
-        Fail2banManager.BanAction action = new Fail2banManager.BanAction();
-        action.action = "ban";
-        action.ip = ip;
-        action.jail = jail;
+    // ---------- by hand ----------
 
-        try {
-            // Validate IP format
-            if (!manager.isValidIp(ip)) {
-                action.success = false;
-                action.message = I18n.tr("server.badIp");
-                return action;
-            }
-
-            // SECURITY: validate jail name (concatenated into a shell command)
-            if (!manager.isValidJailName(jail)) {
-                action.success = false;
-                action.message = I18n.tr("server.f2bm.badJail");
-                return action;
-            }
-
-            // Check jail exists
-            Fail2banManager.JailStatus jailStatus = manager.getJailStatus(jail);
-            if (!jailStatus.exists) {
-                action.success = false;
-                action.message = I18n.tr("server.f2bm.jailMissing", java.util.Map.of("j", jail));
-                return action;
-            }
-
-            // Execute ban
-            String output = manager.client("set", jail, "banip", ip);
-
-            action.success = !output.toLowerCase().contains("error") &&
-                            !output.toLowerCase().contains("already");
-            action.output = output;
-
-            if (action.success) {
-                action.message = I18n.tr("server.f2bm.banned", java.util.Map.of("ip", ip, "j", jail));
-            } else if (output.toLowerCase().contains("already")) {
-                action.success = true;
-                action.message = I18n.tr("server.f2bm.alreadyBanned", java.util.Map.of("ip", ip, "j", jail));
-            } else {
-                action.message = I18n.tr("server.f2bm.banFailed", java.util.Map.of("o", String.valueOf(output)));
-            }
-
-        } catch (Exception e) {
-            action.success = false;
-            action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banBans", e)));
-        }
-
-        return action;
+    /** The addresses no jail bans, whatever they do: nobody bans them by hand either. */
+    private List<String> never() {
+        List<String> out = new ArrayList<>();
+        for (List<String> of : Fail2banManager.perJail(manager.getJailList().activeJails, manager.settings::getIgnoreIps)) out.addAll(of);
+        return out;
     }
 
     /**
-     * Unban an IP from a specific jail
+     * An address, or a network, banned for so many seconds (0: for ever), with a note or an empty one. The bans it had
+     * from the jails give way: the time chosen is the one that counts, and a ban by hand closes everything. {@code you}:
+     * who asks; {@code server}: this machine's own addresses. The address as the list keeps it.
      */
-    public Fail2banManager.BanAction unbanIp(String ip, String jail) {
-        Fail2banManager.BanAction action = new Fail2banManager.BanAction();
-        action.action = "unban";
-        action.ip = ip;
-        action.jail = jail;
-
-        try {
-            // SECURITY: validate before shell concatenation
-            if (!manager.isValidIp(ip)) {
-                action.success = false;
-                action.message = I18n.tr("server.badIp");
-                return action;
-            }
-            if (!manager.isValidJailName(jail)) {
-                action.success = false;
-                action.message = I18n.tr("server.f2bm.badJail");
-                return action;
-            }
-            String output = manager.client("set", jail, "unbanip", ip);
-
-            action.success = !output.toLowerCase().contains("error") &&
-                            !output.toLowerCase().contains("not banned");
-            action.output = output;
-
-            if (action.success) {
-                action.message = I18n.tr("server.f2bm.unbanned", java.util.Map.of("ip", ip, "j", jail));
-            } else {
-                action.message = I18n.tr("server.f2bm.unbanFailed", java.util.Map.of("o", String.valueOf(output)));
-            }
-
-        } catch (Exception e) {
-            action.success = false;
-            action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banBans", e)));
-        }
-
-        return action;
+    public String ban(String address, long seconds, String note, String you, Collection<String> server) throws IOException {
+        BanList.Read r = BanList.read(address);
+        if (!r.ok()) throw refused("address." + r.refused(), Map.of("hint", r.hint()));
+        if (seconds != 0 && (seconds < BanList.SHORTEST || seconds > BanList.LONGEST)) throw refused("lasts", Map.of());
+        if (!BanList.validNote(note)) throw refused("note", Map.of());
+        List<String> proxies = new ArrayList<>(CloudflareRanges.v4());
+        proxies.addAll(CloudflareRanges.v6());
+        String why = BanList.mustNot(r.address(), you, List.copyOf(server), proxies, never());
+        if (why != null) throw refused("not." + why, Map.of("address", r.address()));
+        String full = AddressBans.add(r.address(), seconds, note);
+        if (full != null) throw refused("full", Map.of("most", BanList.MAX));
+        for (Banned b : banned().bans())
+            if (!b.jail().isEmpty() && BanList.meet(r.address(), b.address()))
+                Fail2banClient.run(manager.commandLimit, "set", b.jail(), "unbanip", b.address());
+        return r.address();
     }
 
     /**
-     * Unban an IP from all jails
+     * Every ban of an address that is banned now ended, by hand and of every jail. The bans of the networks it is in,
+     * left: they still keep it out, and the page says so.
      */
-    public Fail2banManager.BanAction unbanIpFromAll(String ip) {
-        Fail2banManager.BanAction action = new Fail2banManager.BanAction();
-        action.action = "unban_all";
-        action.ip = ip;
+    public List<String> unban(String address) throws IOException {
+        if (banned().bans().stream().noneMatch(b -> b.address().equals(address))) throw refused("notBanned", Map.of());
+        AddressBans.remove(address);
+        if (manager.isInstalled() && manager.isRunning()) Fail2banClient.run(manager.commandLimit, "unban", address);
+        return banned().bans().stream().map(Banned::address).filter(b -> BanList.meet(b, address)).distinct().toList();
+    }
 
-        try {
-            // SECURITY: validate before shell concatenation
-            if (!manager.isValidIp(ip)) {
-                action.success = false;
-                action.message = I18n.tr("server.badIp");
-                return action;
-            }
-            String output = manager.client("unban", ip);
-
-            action.success = !output.toLowerCase().contains("error");
-            action.output = output;
-            action.message = action.success ? I18n.tr("server.f2bm.unbannedAll", java.util.Map.of("ip", ip))
-                    : I18n.tr("server.f2bm.unbanFailed", java.util.Map.of("o", output));
-
-        } catch (Exception e) {
-            action.success = false;
-            action.message = I18n.tr("server.errorWith", java.util.Map.of("error", org.daemoxcp.mail.util.ErrorText.detail("Fail2banBans", e)));
-        }
-
-        return action;
+    private static org.daemoxcp.mail.util.ShownException.Argument refused(String key, Map<String, ?> values) {
+        return org.daemoxcp.mail.util.ShownException.Argument.of("server.guard." + key, values);
     }
 
     private LocalDateTime parseDateTime(String dateStr) {

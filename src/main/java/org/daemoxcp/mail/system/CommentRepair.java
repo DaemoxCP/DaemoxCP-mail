@@ -1,6 +1,6 @@
 package org.daemoxcp.mail.system;
 
-import org.daemoxcp.mail.security.Fail2banManager;
+import org.daemoxcp.mail.security.AddressBans;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -57,7 +57,7 @@ public final class CommentRepair {
                 Path.of("/usr/local/etc/newsyslog.conf.d/php-errors.conf"),
                 Path.of("/usr/local/etc/nginx/nginx.conf"),
                 Path.of("/usr/local/etc/nginx/sites-enabled/roundcube.conf"),
-                Path.of(Fail2banManager.PERMABAN_FILE),
+                Path.of(AddressBans.FILE),
                 Path.of("install_scripts", "install_mail_server.sh"));
     }
 

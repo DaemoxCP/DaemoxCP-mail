@@ -67,11 +67,29 @@ public final class NginxMain {
                 }
             """;
 
+    /** The networks banned by hand (BannedVisitors.NETWORKS): the file is there only while there are any. */
+    static final String NETWORKS = """
+                # Who comes from a network banned by hand from the Fail2ban page: the panel writes the file.
+                geo $banned_network { default 0; }
+                include /var/db/daemoxcp-mail/banned/networks*.conf;
+            """;
+
     /** An address a ban keeps out of the webmail, in its block: behind Cloudflare's proxy pf never sees it. */
     static final String BANNED = """
-                    # An address fail2ban or the permanent ban keeps out: behind Cloudflare's proxy pf never sees it.
+                    # An address fail2ban or a ban by hand keeps out: behind Cloudflare's proxy pf never sees it.
                     if (-f /var/db/daemoxcp-mail/banned/webmail/$visitor_ban) { return 403; }
+            """, BANNED_NETWORK = """
+                    if ($banned_network) { return 403; }
             """;
+
+    /** Whether the webmail refuses a banned network: only then a change of the list needs nginx to read it again. */
+    public static boolean refusesNetworks() {
+        try {
+            return Files.isRegularFile(conf) && Files.readString(conf, StandardCharsets.UTF_8).contains("if ($banned_network)");
+        } catch (java.io.IOException e) {
+            return false;
+        }
+    }
 
     /** What a client says about its own address does not reach Roundcube, which writes it in the log fail2ban reads. */
     public static final java.util.List<String> NOT_PASSED_ON = java.util.List.of(
@@ -148,8 +166,8 @@ __NOT_PASSED_ON__
         location ~ /\\. { deny all; }
     }
 }
-""".replace("__TOKENS__\n", "\n" + TOKENS).replace("__VISITORS__\n", "\n" + VISITORS)
-                .replace("__HEADERS__\n", "\n" + HEADERS).replace("__BANNED__\n", "\n" + BANNED + "\n")
+""".replace("__TOKENS__\n", "\n" + TOKENS).replace("__VISITORS__\n", "\n" + VISITORS + "\n" + NETWORKS)
+                .replace("__HEADERS__\n", "\n" + HEADERS).replace("__BANNED__\n", "\n" + BANNED + BANNED_NETWORK + "\n")
                 .replace("__NOT_PASSED_ON__\n", "            " + String.join("\n            ", NOT_PASSED_ON) + "\n")
                 .formatted(port, cert, key, port, domain, rcRoot, cert, key, fastcgiPass);
     }
@@ -205,10 +223,10 @@ __NOT_PASSED_ON__
      * The lines missing from a panel file already on the server: server_tokens off in the http block; the
      * default_server block that answers 444 to other names, if no listen of the webmail port already is one (with the
      * same listen lines and the same certificate as the webmail block); the headers in the webmail block, if it does
-     * not have them already; the visitor's address behind Cloudflare and a ban on it (27/12/2026), and in the location
-     * that asks PHP the two lines that keep back what a client says about its address. Null if there is nothing to add,
-     * or if the file does not have the shape the panel writes
-     * (an http block and a server with the webmail name). Pure function.
+     * not have them already; the visitor's address behind Cloudflare and a ban on it (27/12/2026), a ban on a network
+     * (28/12/2026), and in the location that asks PHP the two lines that keep back what a client says about its
+     * address. Null if there is nothing to add, or if the file does not have the shape the panel writes (an http block
+     * and a server with the webmail name). Pure function.
      */
     static String harden(String current, String webmailDomain) {
         if (current == null || webmailDomain == null || webmailDomain.isBlank()) return null;
@@ -229,12 +247,13 @@ __NOT_PASSED_ON__
         if (close < 0) return null;
         java.util.List<String> listens = new java.util.ArrayList<>();
         String cert = null, key = null;
-        boolean headers = false, banned = false, notPassedOn = false;
+        boolean headers = false, banned = false, bannedNetwork = false, notPassedOn = false;
         int passes = -1;
         for (int i = open; i <= close; i++) {
             String t = lines[i].trim();
             if (t.startsWith("#")) continue;
             if (t.contains("/banned/webmail/")) banned = true;
+            if (t.contains("$banned_network")) bannedNetwork = true;
             if (t.startsWith("fastcgi_param HTTP_X_FORWARDED_FOR ")) notPassedOn = true;
             if (passes < 0 && t.startsWith("fastcgi_pass ")) passes = i;
             if (t.startsWith("listen ")) listens.add(t);
@@ -243,14 +262,14 @@ __NOT_PASSED_ON__
             if (t.startsWith("add_header")) headers = true;
         }
         boolean tokens = current.matches("(?s).*(^|\\n)\\s*server_tokens\\s.*");
-        boolean visitors = current.contains("$visitor_ban {");
+        boolean visitors = current.contains("$visitor_ban {"), networks = current.contains("geo $banned_network ");
         boolean defaultServer = false;
         for (String l : lines) {
             String t = l.trim();
             if (t.startsWith("listen ") && t.contains("default_server")) defaultServer = true;
         }
         boolean addDefault = !defaultServer && !listens.isEmpty() && cert != null && key != null;
-        if (tokens && headers && !addDefault && visitors && banned && (notPassedOn || passes < 0)) return null;
+        if (tokens && headers && !addDefault && visitors && networks && banned && bannedNetwork && (notPassedOn || passes < 0)) return null;
 
         StringBuilder out = new StringBuilder();
         for (int i = 0; i < lines.length; i++) {
@@ -271,7 +290,8 @@ __NOT_PASSED_ON__
             if (t.equals("http {") || t.equals("http{")) {
                 if (!tokens) out.append("\n").append(TOKENS.stripTrailing()).append("\n");
                 if (!visitors) out.append("\n").append(VISITORS.stripTrailing()).append("\n");
-                tokens = visitors = true;
+                if (!networks) out.append("\n").append(NETWORKS.stripTrailing()).append("\n");
+                tokens = visitors = networks = true;
             }
             if (!headers && i == name) {
                 out.append("\n").append(HEADERS.stripTrailing()).append("\n");
@@ -279,7 +299,13 @@ __NOT_PASSED_ON__
             }
             if (!banned && i == name) {
                 out.append("\n").append(BANNED.stripTrailing()).append("\n");
-                banned = true;
+                if (!bannedNetwork) out.append(BANNED_NETWORK.stripTrailing()).append("\n");
+                banned = bannedNetwork = true;
+            }
+            // Written by the version before 28/12/2026: the line of the networks goes after the one of the addresses.
+            if (!bannedNetwork && banned && i > open && i < close && t.contains("/banned/webmail/")) {
+                out.append(BANNED_NETWORK.stripTrailing()).append("\n");
+                bannedNetwork = true;
             }
         }
         return out.toString();

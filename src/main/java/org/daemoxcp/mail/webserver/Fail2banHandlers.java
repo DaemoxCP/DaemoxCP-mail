@@ -5,6 +5,7 @@ import java.io.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.security.AddressBans;
 import org.daemoxcp.mail.security.Fail2banManager;
 import org.daemoxcp.mail.util.ErrorText;
 import org.json.JSONArray;
@@ -196,35 +197,9 @@ final class Fail2banHandlers {
                     response.put("jails", arr);
 
                 } else if ("banned".equals(action)) {
-                    // Get all banned IPs
-                    java.util.List<Fail2banManager.BannedIp> banned = server.fail2banManager.bans.getAllBannedIps();
-                    response.put("success", true);
-                    response.put("count", banned.size());
+                    // Who is banned, by whom and until when, and what stands in the way of a ban
+                    response = AddressBans.page(server.fail2banManager);
 
-                    JSONArray bannedArray = new JSONArray();
-                    for (Fail2banManager.BannedIp ban : banned) {
-                        JSONObject banJson = new JSONObject();
-                        banJson.put("ip", ban.ip());
-                        banJson.put("jail", ban.jail());
-                        banJson.put("active", ban.active());
-                        bannedArray.put(banJson);
-                    }
-                    response.put("banned", bannedArray);
-
-                } else if ("permaban_list".equals(action)) {
-                    // Get permaban list (read-only, GET-friendly)
-                    java.util.List<String> fileList = server.fail2banManager.permanent.listPermanentBans();
-                    java.util.Set<String> runtimeSet = server.fail2banManager.permanent.listPermanentBanRuntime();
-                    JSONArray arr = new JSONArray();
-                    for (String ip : fileList) {
-                        arr.put(new JSONObject()
-                            .put("ip", ip)
-                            .put("at_runtime", runtimeSet.contains(ip)));
-                    }
-                    response.put("success", true);
-                    response.put("permabans", arr);
-                    response.put("count", fileList.size());
-                    response.put("runtime_count", runtimeSet.size());
                 } else if ("ip_info".equals(action)) {
                     // Get IP whois info
                     String ip = QueryParameters.extractParamFromQuery(query, "ip");
@@ -310,49 +285,23 @@ final class Fail2banHandlers {
                                 .put("unverified_bans", c.unverifiedBans())
                                 .put("without_rule", c.totalWithoutRule());
                     }
-                    case "ban" -> {
-                        String ip = json.getString("ip");
-                        String jail = json.getString("jail");
-                        // SECURITY: validate before passing them to the shell
-                        if (!org.daemoxcp.mail.security.InputValidator.isValidIp(ip)) {
-                            response.put("success", false);
-                            response.put("message", I18n.tr("server.badIp"));
-                            break;
-                        }
-                        if (!org.daemoxcp.mail.security.InputValidator.isValidJailName(jail)) {
-                            response.put("success", false);
-                            response.put("message", I18n.tr("server.f2b.badJail"));
-                            break;
-                        }
-                        Fail2banManager.BanAction result = server.fail2banManager.bans.banIp(ip, jail);
-                        response.put("success", result.success);
-                        response.put("message", result.message);
-                        server.audit.logAudit(result.success ? "FAIL2BAN_IP_BANNED" : "FAIL2BAN_BAN_FAILED",
-                            server.getClientIp(exchange), "target_ip=" + ip + " jail=" + jail);
+                    // An address for how many seconds (0: for ever), and why. "address": as the list keeps it.
+                    case "ban_add" -> {
+                        long seconds = json.optLong("seconds", -1);
+                        String note = json.optString("note", ""), you = server.getClientIp(exchange);
+                        String kept = server.fail2banManager.bans.ban(json.optString("address", ""), seconds, note, you, HostCheck.localAddresses());
+                        server.audit.logAudit("ADDRESS_BANNED", you, "address=" + kept
+                                + (seconds == 0 ? " for ever" : " for " + seconds + " s") + (note.isEmpty() ? "" : " (" + note + ")"));
+                        response.put("success", true).put("address", kept);
                     }
-                    case "unban" -> {
-                        String ip = json.getString("ip");
-                        String jail = json.optString("jail", null);
-                        if (!org.daemoxcp.mail.security.InputValidator.isValidIp(ip)) {
-                            response.put("success", false);
-                            response.put("message", I18n.tr("server.badIp"));
-                            break;
-                        }
-                        if (jail != null && !jail.isEmpty() && !org.daemoxcp.mail.security.InputValidator.isValidJailName(jail)) {
-                            response.put("success", false);
-                            response.put("message", I18n.tr("server.f2b.badJail"));
-                            break;
-                        }
-                        Fail2banManager.BanAction result;
-                        if (jail != null && !jail.isEmpty()) {
-                            result = server.fail2banManager.bans.unbanIp(ip, jail);
-                        } else {
-                            result = server.fail2banManager.bans.unbanIpFromAll(ip);
-                        }
-                        response.put("success", result.success);
-                        response.put("message", result.message);
-                        server.audit.logAudit(result.success ? "FAIL2BAN_IP_UNBANNED" : "FAIL2BAN_UNBAN_FAILED",
-                            server.getClientIp(exchange), "target_ip=" + ip + " jail=" + (jail != null ? jail : "ALL"));
+                    // Every ban of this address ended, by hand and of every jail. "still": what keeps it out all the same.
+                    case "ban_remove" -> {
+                        String address = json.optString("address", "");
+                        java.util.List<String> still = server.fail2banManager.bans.unban(address);
+                        server.audit.logAudit("ADDRESS_UNBANNED", server.getClientIp(exchange), "address=" + address);
+                        response.put("success", true);
+                        if (!still.isEmpty())
+                            response.put("still", I18n.tr("server.guard.still", Map.of("address", address, "networks", String.join(", ", still))));
                     }
                     case "reload" -> {
                         Fail2banManager.BanAction result = server.fail2banManager.reload();
@@ -440,69 +389,6 @@ final class Fail2banHandlers {
                             server.getClientIp(exchange),
                             "maxRetry=" + maxRetry + " findTime=" + findTime + " banTime=" + banTime
                             + " ok=" + bulk.successCount + " fail=" + bulk.failCount);
-                    }
-                    case "permaban_add" -> {
-                        String ip = json.optString("ip", "");
-                        if (!org.daemoxcp.mail.security.InputValidator.isValidIp(ip)) {
-                            response.put("success", false);
-                            response.put("message", I18n.tr("server.badIp"));
-                            break;
-                        }
-                        try {
-                            boolean added = server.fail2banManager.permanent.addPermanentBan(ip);
-                            response.put("success", true);
-                            response.put("added", added);
-                            response.put("message", I18n.tr(added ? "server.f2b.permabanAdded" : "server.f2b.permabanPresent"));
-                            server.audit.logAudit(added ? "PERMABAN_ADDED" : "PERMABAN_ALREADY_PRESENT",
-                                server.getClientIp(exchange), "target_ip=" + ip);
-                            // Also unban from all the Fail2ban jails (the user might already be temporarily banned)
-                            try { server.fail2banManager.bans.unbanIpFromAll(ip); } catch (Exception ignored) {}
-                        } catch (Exception e) {
-                            response.put("success", false);
-                            response.put("message", ErrorText.forPage("handleApiFail2ban", e));
-                        }
-                    }
-                    case "permaban_remove" -> {
-                        String ip = json.optString("ip", "");
-                        if (!org.daemoxcp.mail.security.InputValidator.isValidIp(ip)) {
-                            response.put("success", false);
-                            response.put("message", I18n.tr("server.badIp"));
-                            break;
-                        }
-                        try {
-                            boolean removed = server.fail2banManager.permanent.removePermanentBan(ip);
-                            response.put("success", true);
-                            response.put("removed", removed);
-                            response.put("message", I18n.tr(removed ? "server.f2b.permabanRemoved" : "server.f2b.permabanAbsent"));
-                            server.audit.logAudit(removed ? "PERMABAN_REMOVED" : "PERMABAN_NOT_FOUND",
-                                server.getClientIp(exchange), "target_ip=" + ip);
-                        } catch (Exception e) {
-                            response.put("success", false);
-                            response.put("message", ErrorText.forPage("handleApiFail2ban", e));
-                        }
-                    }
-                    case "permaban_list" -> {
-                        java.util.List<String> fileList = server.fail2banManager.permanent.listPermanentBans();
-                        java.util.Set<String> runtimeSet = server.fail2banManager.permanent.listPermanentBanRuntime();
-                        JSONArray arr = new JSONArray();
-                        for (String ip : fileList) {
-                            arr.put(new JSONObject()
-                                .put("ip", ip)
-                                .put("at_runtime", runtimeSet.contains(ip)));
-                        }
-                        response.put("success", true);
-                        response.put("permabans", arr);
-                        response.put("count", fileList.size());
-                        response.put("runtime_count", runtimeSet.size());
-                    }
-                    case "permaban_reload" -> {
-                        boolean ok = server.fail2banManager.permanent.reloadPermanentBanFromFile();
-                        response.put("success", ok);
-                        response.put("message", ok
-                            ? I18n.tr("server.f2b.permabanReloaded")
-                            : I18n.tr("server.f2b.permabanReloadFailed"));
-                        server.audit.logAudit(ok ? "PERMABAN_RELOADED" : "PERMABAN_RELOAD_FAILED",
-                            server.getClientIp(exchange), "");
                     }
                     case "get_jail_config" -> {
                         String jailName = json.getString("jail");

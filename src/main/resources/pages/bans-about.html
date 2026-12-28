@@ -1,0 +1,36 @@
+            <!-- What the bans do, what they do not do, why, and the same from the server's terminal -->
+            <div class="card mt-4 bans-about">
+                <div class="card-header"><h2 class="card-heading"><i class="fas fa-circle-question me-2" aria-hidden="true"></i>{{t:securityPage.about.title}}</h2></div>
+                <div class="card-body">
+                    <div class="row g-4">
+                        <div class="col-12 col-lg-6">
+                            <h3 class="h6">{{t:securityPage.about.does}}</h3>
+                            <ul>
+                                <li>{{t:securityPage.about.does1.html}}</li>
+                                <li>{{t:securityPage.about.does2.html}}</li>
+                                <li>{{t:securityPage.about.does3.html}}</li>
+                            </ul>
+                        </div>
+                        <div class="col-12 col-lg-6">
+                            <h3 class="h6">{{t:securityPage.about.not}}</h3>
+                            <ul>
+                                <li>{{t:securityPage.about.not1.html}}</li>
+                                <li>{{t:securityPage.about.not2.html}}</li>
+                                <li>{{t:securityPage.about.not3.html}}</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <h3 class="h6">{{t:securityPage.about.why}}</h3>
+                    <p>{{t:securityPage.about.why1}}</p>
+                    <h3 class="h6">{{t:securityPage.about.terminal}}</h3>
+                    <p class="small text-muted mb-1">{{t:securityPage.about.terminalHelp}}</p>
+                    <dl class="ban-commands mb-0">
+                        <dt>{{t:securityPage.about.who}}</dt><dd><code>fail2ban-client get postfix-auth banip --with-time</code></dd>
+                        <dt>{{t:securityPage.about.unban}}</dt><dd><code>fail2ban-client unban 198.51.100.7</code></dd>
+                        <dt>{{t:securityPage.about.hand}}</dt><dd><code>cat {{bans-file}}</code></dd>
+                        <dt>{{t:securityPage.about.pf}}</dt><dd><code>pfctl -t {{bans-table}} -T show</code></dd>
+                        <dt>{{t:securityPage.about.without}}</dt><dd><code>service fail2ban stop &amp;&amp; sysrc fail2ban_enable=NO</code></dd>
+                    </dl>
+                </div>
+            </div>
+

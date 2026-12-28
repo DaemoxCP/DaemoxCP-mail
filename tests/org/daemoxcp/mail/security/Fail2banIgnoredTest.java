@@ -77,7 +77,8 @@ public class Fail2banIgnoredTest {
                 bans = Files.readString(src.resolve("Fail2banBans.java"));
         check("the values given to every jail leave recidive's", settings.contains("if (jail.equals(\"recidive\")) continue;"));
         check("start and stop look at the service", manager.contains("action.success = isRunning();") && manager.contains("action.success = !isRunning();"));
-        check("a refused unban is not \"unbanned\"", bans.contains("action.success ? I18n.tr(\"server.f2bm.unbannedAll\""));
+        check("the end of a ban that is not there is refused, and what still keeps an address out is looked for after it", bans.contains("throw refused(\"notBanned\"")
+                && bans.indexOf("return banned().bans()") > bans.indexOf("\"unban\", address"));
         for (String l : List.of("en", "it")) {
             I18n.setCurrent(l);
             check(l + ": the kind of an address in the reader's language", AutoDns.kindWord(new JSONObject().put("type", "alias")).equals(I18n.tr("server.adns.kind.alias"))

@@ -45,7 +45,7 @@ public final class EnglishComments {
     /** The files with panel comments in addition to those of the name pass (PanelMarker.serviceFiles). */
     static final List<String> MORE_FILES = List.of(
             "/usr/local/etc/mysql/my.cnf", "/etc/sysctl.conf", "/etc/pf.conf",
-            org.daemoxcp.mail.security.Fail2banManager.PERMABAN_FILE);
+            org.daemoxcp.mail.security.AddressBans.FILE);
 
     /**
      * And the folders: those of the Postfix and Dovecot files, and the webmail site of the component-by-component

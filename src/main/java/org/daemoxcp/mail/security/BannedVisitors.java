@@ -19,20 +19,23 @@ import org.daemoxcp.mail.util.Shell;
 /**
  * A banned address refused by the panel and by the webmail themselves, beside pf (27/12/2026).
  *
- * <p>fail2ban blocks in pf, and so does the permanent ban. When the panel's or the webmail's name goes through
+ * <p>fail2ban blocks in pf, and so does a ban by hand. When the panel's or the webmail's name goes through
  * Cloudflare's proxy the connection reaches pf from one of Cloudflare's addresses: the visitor's own, the one that is
  * banned, is never the one pf sees, and the visitor still got the pages. The web panel refuses them itself since
  * 26/11/2026; here the same, for the panel and for the webmail.
  *
  * <p>A small program ({@link #script}), run by fail2ban's pf action at each ban, unban and flush (action.d/pf.local,
- * {@link Fail2banOpenConnections}) and by the panel for its permanent bans, keeps one file for each address, in
+ * {@link Fail2banOpenConnections}) and by the panel for its bans by hand, keeps one file for each address, in
  * {@code banned/panel} and {@code banned/webmail}. Who refuses only asks whether the file is there: the panel at every
  * request ({@link #refused}), nginx with {@code if (-f ...)} in the webmail's block (NginxMain), so a ban holds at once,
  * without a reload. An IPv6 address counts for its whole /64, whoever has one having them all: beside the address's
  * file there is one with the /64's name.
  *
- * <p>Which ban counts where: the panel's sign-in, the repeated bans and the permanent ones close every port, so both;
+ * <p>Which ban counts where: the panel's sign-in, the repeated bans and the ones by hand close every port, so both;
  * the webmail's own closes the webmail only, as in pf.
+ *
+ * <p>A network banned by hand (28/12/2026) has no name a file could have, but for an IPv6 /64: the others are lines of
+ * {@link #NETWORKS}, which nginx reads as it starts or reloads (NginxMain) and the panel when it changes.
  */
 public final class BannedVisitors {
 
@@ -43,7 +46,9 @@ public final class BannedVisitors {
     static Path script = Path.of("/usr/local/libexec/daemoxcp-mail/banned-visitors");
     private static final int MAX = 64 << 10;
 
-    /** The panel's permanent bans, as the program calls them: no jail has this name. */
+    /** The networks banned by hand, as nginx reads them: {@code $banned_network} is 1 for who comes from one. */
+    static final String NETWORKS = "networks.conf";
+    /** The bans by hand, as the program calls them since they were all for ever: no jail has this name. */
     static final String PERMANENT = "permanent";
 
     /** The jails whose bans count here, and the name each one's pf action has (the one the program gets). */
@@ -71,7 +76,7 @@ public final class BannedVisitors {
             # Usage: banned-visitors ban|unban <ban> <address>
             #        banned-visitors flush <ban>
             #        banned-visitors set <ban>          (its addresses on standard input, one per line)
-            #   <ban>: the name of the jail's pf action (pf[name=...]), or "permanent" for the panel's permanent bans.
+            #   <ban>: the name of the jail's pf action (pf[name=...]), or "permanent" for the panel's bans by hand.
             # Behind Cloudflare's proxy pf sees Cloudflare's addresses, never the visitor's: the panel and nginx, for the
             # webmail, refuse an address that has a file here. In the file, the bans that keep it out. For IPv6 a second
             # file has the name of the address's /64: whoever has one address of it has them all.
@@ -186,7 +191,7 @@ public final class BannedVisitors {
      * jail that does not answer keeps its files as they were: an empty list would let in every address it bans. With
      * fail2ban off, or without the jail, nobody is banned, as in pf: files a machine that lost its power left go away.
      */
-    public static void sync(Fail2banPermanentBans permanent) {
+    public static void sync() {
         try {
             boolean answers = Files.isExecutable(Path.of(Fail2banClient.PATH))
                     && Fail2banClient.run(Duration.ofSeconds(30), "ping").success();
@@ -196,19 +201,84 @@ public final class BannedVisitors {
                 else if (r.output().contains("does not exist")) set(jail.getValue(), List.of());
             } else if (!Shell.run(Duration.ofSeconds(30), "service", "fail2ban", "status").success())
                 for (String ban : JAILS.values()) set(ban, List.of());
-            permanentBans(permanent.listPermanentBans());
         } catch (Exception e) {
             LOGGER.warning("[BannedVisitors] The banned addresses were not brought up to date: " + e.getMessage());
         }
     }
 
-    /** The panel's permanent bans, after each change of the list and at the start. */
-    static void permanentBans(List<String> addresses) {
+    /** The bans by hand ({@link AddressBans}), after each change of the list and at the start; null, or what went wrong. */
+    static String byHand(List<String> addresses) {
         try {
-            if (Files.isRegularFile(script, LinkOption.NOFOLLOW_LINKS)) set(PERMANENT, addresses);
-        } catch (Exception e) {
-            LOGGER.warning("[BannedVisitors] The permanent bans were not handed to the panel and the webmail: " + e.getMessage());
+            networks(addresses.stream().filter(a -> single(a) == null).toList());
+            return !Files.isRegularFile(script, LinkOption.NOFOLLOW_LINKS) ? "no " + script
+                    : set(PERMANENT, singles(addresses)) ? null : script + " set " + PERMANENT + " did not work";
+        } catch (IOException e) {
+            return e.getMessage();
         }
+    }
+
+    /** An address with a file of its own; an IPv6 /64 is the one it begins with. Null for any other network. Pure. */
+    private static String single(String address) {
+        int slash = address.indexOf('/');
+        return slash < 0 ? address : address.endsWith("/64") ? address.substring(0, slash) : null;
+    }
+
+    static List<String> singles(List<String> addresses) {
+        return addresses.stream().map(BannedVisitors::single).filter(java.util.Objects::nonNull).toList();
+    }
+
+    /** The file of the networks, as nginx reads it. Pure. */
+    static String networksText(List<String> networks) {
+        StringBuilder s = new StringBuilder("# " + org.daemoxcp.mail.system.PanelMarker.WRITTEN + ": the networks banned by hand from the Fail2ban"
+                + " page, refused by the panel and by nginx,\n# for the webmail. Rewritten at every change: the list is " + AddressBans.FILE + ".\n"
+                + "geo $banned_network {\n    default 0;\n");
+        for (String n : networks) s.append("    ").append(n).append(" 1;\n");
+        return s.append("}\n").toString();
+    }
+
+    /** nginx takes a new file; a variable only for the tests. */
+    static java.util.function.Supplier<Shell.Result> reload =
+            () -> org.daemoxcp.mail.system.NginxMain.refusesNetworks() && org.daemoxcp.mail.system.ServiceState.running("nginx") ? org.daemoxcp.mail.system.NginxReload.run(Duration.ofSeconds(30), "reload") : null;
+
+    private static final int MAX_NETWORKS = 4 << 20;
+
+    private static void networks(List<String> networks) throws IOException {
+        Path file = folder.resolve(NETWORKS);
+        String now = AcmeKeys.read(file, MAX_NETWORKS), next = networksText(networks);
+        if (networks.isEmpty() ? !Files.exists(file, LinkOption.NOFOLLOW_LINKS) : next.equals(now)) return;
+        if (networks.isEmpty()) Files.delete(file);
+        else {
+            Files.createDirectories(folder);
+            MailCertificate.atomic(file, next, "rw-r--r--");
+        }
+        Shell.Result r = reload.get();
+        if (r != null && !r.success()) throw new IOException("nginx did not take " + file + ": " + r.outputTrim());
+    }
+
+    /** The networks of the file, and when it was written: read again only when that changes. */
+    private record Networks(Object written, List<BanList.Network> list) {}
+    private static volatile Networks networks = new Networks(null, List.of());
+
+    /** True when a network banned by hand has this address: asked at every request, one look at the file. */
+    private static boolean inNetwork(String address) {
+        Path file = folder.resolve(NETWORKS);
+        Networks known = networks;
+        try {
+            var is = Files.readAttributes(file, java.nio.file.attribute.BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            Object written = List.of(is.lastModifiedTime(), is.size(), String.valueOf(is.fileKey()));
+            if (!written.equals(known.written())) {
+                String text = AcmeKeys.read(file, MAX_NETWORKS);
+                if (text != null) networks = known = new Networks(written, text.lines().map(String::strip).filter(l -> l.endsWith(" 1;"))
+                        .map(l -> BanList.covered(l.substring(0, l.length() - 3))).filter(java.util.Objects::nonNull).toList());
+            }
+        } catch (java.nio.file.NoSuchFileException e) {
+            return false;
+        } catch (IOException e) {
+            // Not read: the networks known before go on.
+        }
+        if (known.list().isEmpty()) return false;
+        InetAddress a = CloudflareRanges.address(address.trim());
+        return known.list().stream().anyMatch(n -> n.covers(a));
     }
 
     /** The literal addresses of fail2ban-client's answer, apart by spaces or lines. Pure. */
@@ -216,9 +286,10 @@ public final class BannedVisitors {
         return java.util.Arrays.stream(answer.split("\\s+")).filter(InputValidator::isValidIp).distinct().toList();
     }
 
-    private static void set(String ban, List<String> addresses) throws IOException {
+    private static boolean set(String ban, List<String> addresses) throws IOException {
         Shell.Result r = Shell.runWithInput(Duration.ofSeconds(120), String.join("\n", addresses) + "\n", script.toString(), "set", ban);
         if (!r.success()) LOGGER.warning("[BannedVisitors] " + script + " set " + ban + " did not work: " + r.outputTrim());
+        return r.success();
     }
 
     /**
@@ -227,7 +298,7 @@ public final class BannedVisitors {
      */
     public static boolean refused(String address) {
         String name = name(address);
-        return name != null && Files.exists(folder.resolve("panel").resolve(name), LinkOption.NOFOLLOW_LINKS);
+        return name != null && (Files.exists(folder.resolve("panel").resolve(name), LinkOption.NOFOLLOW_LINKS) || inNetwork(address));
     }
 
     /** The name of the file of an address: IPv4 itself, IPv6 its /64. Null when it is not a literal address. Pure. */
