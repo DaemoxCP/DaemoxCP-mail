@@ -362,6 +362,7 @@ public class TerminalMenuTest {
         key(KeyType.Enter);
         page(menu1);
         Files.createDirectories(Path.of("menu-files/vmail/example.net/anna"));
+        Files.writeString(Path.of("menu-files/mysql-virtual-domains.cf"), "");
         key('7');
         page(t(lang, "console.care.text"));
         key('1');
@@ -373,6 +374,7 @@ public class TerminalMenuTest {
         key(KeyType.Enter);
         check("  Enter alone is a no", page(menu1) && org.daemoxcp.mail.system.SetupState.read() == null);
         Files.delete(Path.of("menu-files/vmail/example.net/anna"));
+        Files.delete(Path.of("menu-files/mysql-virtual-domains.cf"));
         close(lang);
     }
 

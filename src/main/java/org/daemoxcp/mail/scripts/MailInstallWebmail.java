@@ -21,6 +21,22 @@ final class MailInstallWebmail {
 echo ""
 echo "${YELLOW}[PHASE 9/10] Configuring Roundcube...${NC}"
 
+# Its tables are whole when Roundcube's own list of versions, the last thing its script writes, is there. An attempt cut
+# while it made them left a part of them, and MySQL refused the script ever after ("Table 'session' already exists"),
+# which nobody said: made again from nothing, unless somebody's contacts are already in it.
+webmail_whole() {
+    [ -n "$(mysql --defaults-extra-file="$MYSQL_ROOT_CNF" -N -e "SELECT value FROM roundcubemail.system WHERE name='roundcube-version'" 2>/dev/null)" ]
+}
+if ! webmail_whole; then
+    WEBMAIL_USERS=$(mysql --defaults-extra-file="$MYSQL_ROOT_CNF" -N -e "SELECT COUNT(*) FROM roundcubemail.users" 2>/dev/null || true)
+    if [ "${WEBMAIL_USERS:-0}" != 0 ]; then
+        echo "${RED}  ERROR: the webmail's database, roundcubemail, is not whole, and it holds the settings of $WEBMAIL_USERS people.${NC}"
+        echo "  Put it back from a copy, or rename it, then try again."
+        exit 1
+    fi
+    mysql --defaults-extra-file="$MYSQL_ROOT_CNF" -e "DROP DATABASE IF EXISTS roundcubemail" || exit 1
+fi
+
 # Roundcube's database, and its MySQL user: roundcube, with privileges on roundcubemail and
 # nothing else. Before, the webmail got in as the panel's user, which also has the mail
 # database (mailboxes, password hashes, administrators): whoever took the webmail read the
@@ -36,11 +52,13 @@ then
     exit 1
 fi
 
-if [ -f /usr/local/www/roundcube/SQL/mysql.initial.sql ]; then
+if ! webmail_whole; then
     # root creates Roundcube's tables, from the credentials file: "-p$MYSQL_PASSWORD"
     # also put this password on the command line, where anyone reads it with "ps".
-    mysql --defaults-extra-file="$MYSQL_ROOT_CNF" roundcubemail \
-        < /usr/local/www/roundcube/SQL/mysql.initial.sql 2>/dev/null || true
+    if ! mysql --defaults-extra-file="$MYSQL_ROOT_CNF" roundcubemail < /usr/local/www/roundcube/SQL/mysql.initial.sql || ! webmail_whole; then
+        echo "${RED}  ERROR: the webmail's tables could not be made.${NC}"
+        exit 1
+    fi
 fi
 
 # 32 characters for AES-256-CBC (RoundcubeCipher.java, finding 239): DES-EDE3-CBC, Roundcube's default, is there

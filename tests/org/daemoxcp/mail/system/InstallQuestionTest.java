@@ -70,6 +70,10 @@ public class InstallQuestionTest {
                 Files.writeString(base.resolve("vmail/box"), "");
                 q = InstallQuestion.text();
                 check("  nginx's configuration changed by hand and files in the mail folder: named too", q.contains(etc.resolve("nginx/nginx.conf") + "\n") && q.contains(base.resolve("vmail") + "/\n"));
+                for (String d : new String[]{"shop.example.net", "b.example", "c.example", "d.example", "e.example"}) mailbox(d, "anna");
+                q = InstallQuestion.text();
+                check("  with its mail in folders like the panel's: still somebody's, its domains named", InstallQuestion.othersHere() && q.contains("main.cf\n")
+                        && q.contains(base.resolve("vmail") + "/ (b.example, c.example, d.example, e.example, \u2026)\n"));
                 halfway[0] = true;
                 check("  left by an installation of the panel's that stopped halfway: not said to be somebody's", !InstallQuestion.othersHere() && !InstallQuestion.text().contains("main.cf"));
                 halfway[0] = false;

@@ -265,11 +265,15 @@ public final class PfPolicy {
         Path conf = Path.of(PF_CONF);
         try {
             if (!Files.isRegularFile(conf)) return Fail2banAutoSetup.pfEnabled() ? Whose.OTHERS : Whose.NOBODYS;
-            Ports any = new Ports(new TreeSet<>(), new TreeSet<>());
-            return transform(Files.readString(conf, StandardCharsets.UTF_8), any) == null ? Whose.OTHERS : Whose.PANELS;
+            return panels(Files.readString(conf, StandardCharsets.UTF_8)) ? Whose.PANELS : Whose.OTHERS;
         } catch (java.io.IOException e) {
             return Whose.OTHERS;
         }
+    }
+
+    /** This pf.conf is the panel's: only rules it writes. */
+    static boolean panels(String pfConf) {
+        return transform(pfConf, new Ports(new TreeSet<>(), new TreeSet<>())) != null;
     }
 
     /** The ports the panel's pf.conf lets in now, for a sentence of the terminal menu: "22, 25, 80". */

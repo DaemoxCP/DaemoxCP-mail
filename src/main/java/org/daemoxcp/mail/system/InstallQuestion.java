@@ -42,8 +42,7 @@ public final class InstallQuestion {
         if (copy != null && copy.noMailServer()) return I18n.tr("console.menu.installHalfway");
         if (copy != null && !copy.halfway()) return I18n.tr("console.menu.installHalfway.kept");
         List<String> domains = domains();
-        boolean ours = !domains.isEmpty() || Files.exists(installed) || halfway.getAsBoolean();
-        List<String> others = ours ? List.of() : others();
+        List<String> others = ours() ? List.of() : others();
         if (others.isEmpty() && domains.isEmpty() && !Files.exists(installed)) return "";
         String way = I18n.tr(wayBack.getAsBoolean() ? "console.menu.installAgain.way" : "console.menu.installAgain.noWay");
         if (!others.isEmpty()) return I18n.tr("console.menu.installOthers", Map.of("names", "  " + String.join("\n  ", others) + "\n", "way", way));
@@ -69,7 +68,12 @@ public final class InstallQuestion {
 
     /** Is the mail server that is here somebody else's, not one the panel made? */
     public static boolean othersHere() {
-        return domains().isEmpty() && !Files.exists(installed) && !halfway.getAsBoolean() && !others().isEmpty();
+        return !ours() && !others().isEmpty();
+    }
+
+    /** Written by the panel's installation, whole or not. Mail kept in the same folders is not enough: somebody else's may be. */
+    private static boolean ours() {
+        return Files.exists(installed) || halfway.getAsBoolean();
     }
 
     /**
@@ -81,7 +85,9 @@ public final class InstallQuestion {
         List<String> r = new ArrayList<>();
         for (String file : List.of("postfix/main.cf", "nginx/nginx.conf", "php.ini")) if (byHand(etc.resolve(file))) r.add(etc.resolve(file).toString());
         for (String folder : List.of("dovecot", "rspamd/local.d", "ssl/mail")) if (holdsMore(etc.resolve(folder))) r.add(etc.resolve(folder) + "/");
-        if (holdsMore(vmail)) r.add(vmail + "/");
+        List<String> domains = domains();
+        String whose = domains.isEmpty() ? "" : " (" + String.join(", ", domains.subList(0, Math.min(NAMES, domains.size()))) + (domains.size() > NAMES ? ", \u2026" : "") + ")";
+        if (holdsMore(vmail)) r.add(vmail + "/" + whose);
         return r;
     }
 

@@ -90,6 +90,9 @@ public final class InstallCheck {
         OutsideCheck.Result outside;
         boolean pf;
         boolean onlyFromCloudflare, everyoneByChoice;
+        /** pf's rules are somebody's own, which the panel leaves alone; the lines of the bans they do not have. */
+        boolean pfYours;
+        List<String> banLines = List.of();
         /** The mail name, where the DNS says it is, and the server's own public addresses. */
         String mail = "";
         Boolean mailThroughCloudflare;
@@ -193,11 +196,13 @@ public final class InstallCheck {
             out.add(new Item("outside", f.outside.state(), I18n.tr("server.installCheck.outside"), f.outside.text(), f.outside.fix()));
         // Before the mail server is installed pf is off, and it is right so.
         if (!f.pf) { if (f.installed) out.add(look("pfOff", v)); }
+        else if (f.pfYours) out.add(look("pfYours", v));
         else if (f.onlyFromCloudflare) out.add(ok("pf", v));
         else if (f.everyoneByChoice) out.add(look("pfEveryone", v));
         // Without the proxy the rule does not apply: "outside" (or the name) has said it already.
         // With the panel off nothing answers there, and "port" has said how to start it: the start closes the port.
         else if (f.panelListens && Boolean.TRUE.equals(f.throughCloudflare)) out.add(look("pfNotYet", v));
+        if (f.pf && f.installed && !f.banLines.isEmpty()) out.add(look("pfBans", Map.of("lines", "\n  " + String.join("\n  ", f.banLines))));
         // With the panel running and its list never confirmed: what the provider's firewall lets in is not known.
         if (f.installed && f.provider.equals("never")) out.add(look("providerNever", v));
         else if (f.installed && f.provider.equals("changed")) out.add(look("providerChanged", v));
@@ -325,7 +330,7 @@ public final class InstallCheck {
     private static final Map<String, String> TITLES = Map.ofEntries(Map.entry("nameOfMail", "name"), Map.entry("nameOfWebmail", "name"),
             Map.entry("certificateNone", "certificate"), Map.entry("certificateOwn", "certificate"), Map.entry("certificateProxy", "certificate"),
             Map.entry("portOff", "port"), Map.entry("portTaken", "port"), Map.entry("procAtBoot", "proc"),
-            Map.entry("pfOff", "pf"), Map.entry("pfEveryone", "pf"), Map.entry("pfNotYet", "pf"),
+            Map.entry("pfOff", "pf"), Map.entry("pfYours", "pf"), Map.entry("pfBans", "pf"), Map.entry("pfEveryone", "pf"), Map.entry("pfNotYet", "pf"),
             Map.entry("providerNever", "provider"), Map.entry("providerChanged", "provider"),
             Map.entry("mailNone", "mail"), Map.entry("mailNotFound", "mail"), Map.entry("mailProxied", "mail"),
             Map.entry("mailNotCompared", "mail"), Map.entry("mailElsewhere", "mail"),
@@ -505,6 +510,8 @@ public final class InstallCheck {
         // The panel: its web part's user, or root when the menu runs it as one process (then a TLS server answers).
         f.panelListens = who != null && (who.equals(PanelSeparation.USER) || who.equals("root")) && PanelSeparation.answers(f.port);
         f.pf = Fail2banAutoSetup.pfEnabled();
+        f.pfYours = PfPolicy.whose() == PfPolicy.Whose.OTHERS;
+        f.banLines = Fail2banAutoSetup.missingBanLines();
         JSONObject port = PfPolicy.panelPortStatus();
         f.onlyFromCloudflare = port.optBoolean("cloudflareOnly");
         f.everyoneByChoice = PfPolicy.EVERYONE.equals(port.optString("from"));

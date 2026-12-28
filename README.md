@@ -498,8 +498,8 @@ In `/etc/rc.conf` it adds the lines that start these services with the server, t
 Rspamd and PHP, and `syslogd_flags="-ss"`, so that the system's log takes nothing from the network. In
 `/etc/periodic.conf`, the daily checks that belong to sendmail are turned off.
 
-**It never changes** SSH's configuration (its port, how one signs in), the other users and their folders, the rules already
-in a `pf.conf` that is not its own, and the packages and services that are not in this table. Root's SSH keys change only
+**It never changes** SSH's configuration (its port, how one signs in), the other users and their folders, the rules
+of a `pf.conf` that is not its own (the *Fail2ban* page adds to its end the lines the bans need, only if you ask it to), and the packages and services that are not in this table. Root's SSH keys change only
 when you add or remove one yourself, in *Settings*, *Root's SSH keys*.
 
 ### Removing the panel, keeping the mail

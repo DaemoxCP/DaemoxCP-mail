@@ -124,7 +124,7 @@ public final class Fail2banAutoSetup {
     /**
      * What the bans by hand ({@link AddressBans}) need:
      *  1. their file, made if missing and put in order
-     *  2. in /etc/pf.conf (if it exists) their table and rule, and fail2ban's anchor
+     *  2. in the panel's own /etc/pf.conf their table and rule, and fail2ban's anchor
      */
     private static void ensurePermanentBanSetup() {
         try {
@@ -133,51 +133,37 @@ public final class Fail2banAutoSetup {
             AddressBans.prepare();
 
             // 2. The anchor and the table in pf.conf
-            Path pfConf = PfConfFile.path();
-            if (Files.exists(pfConf)) {
-                String content = Files.readString(pfConf, java.nio.charset.StandardCharsets.UTF_8);
-                boolean hasTable = content.contains("table <permaban>");
-                boolean hasBlock = content.matches("(?s).*block\\s+in\\s+quick\\s+from\\s+<permaban>.*");
-                boolean hasF2bAnchor = hasF2bAnchor(content);
-                if (!hasTable || !hasBlock || !hasF2bAnchor) {
-                    StringBuilder additions = new StringBuilder();
-                    additions.append("\n# === Permaban (managed by DaemoxCP Mail) ===\n");
-                    if (!hasTable) {
-                        additions.append("table <permaban> persist file \"")
-                            .append(AddressBans.FILE).append("\"\n");
-                    }
-                    if (!hasBlock) {
-                        additions.append("block in quick from <permaban>\n");
-                    }
-                    if (!hasF2bAnchor) {
-                        // The fail2ban anchor. The jail [daemoxcp-mail-auth] has
-                        // "action = pf[...]", and fail2ban's pf action puts its rules
-                        // inside the anchor "f2b/<name>". An anchor that pf.conf does not
-                        // name is NEVER looked at: fail2ban records the block, writes it
-                        // in its log, says it has done it, and the packet gets through
-                        // anyway. The panel knew how to add it, but only from the Firewall
-                        // page, with a button pressed: not at boot. The anchor's rules
-                        // have "quick", so they apply even when placed at the end.
-                        additions.append("anchor \"f2b/*\"\n");
-                    }
-                    // Append (rules with 'quick' work even if placed at the end)
-                    String newContent = content + (content.endsWith("\n") ? "" : "\n") + additions.toString();
+            banLinesInPfConf();
+        } catch (Exception e) {
+            LOGGER.warning("[Fail2banAutoSetup] The bans by hand could not be prepared: " + e.getMessage());
+        }
+    }
 
-                    // Only a text pfctl accepts replaces pf.conf, in one step, and the copy of the one before is made
-                    // only then: made before, a refused text left one copy too many at every boot (PfConfFile).
-                    PfConfFile.Replaced replaced = PfConfFile.replace(newContent);
-                    if (!replaced.done()) {
-                        LOGGER.warning("[Fail2banAutoSetup] pf.conf permaban check failed, NOT applied: " + replaced.refused());
-                    } else {
-                        String refused = PfConfFile.loadOrPutBack(content);
-                        if (refused == null) LOGGER.info("[Fail2banAutoSetup] Permaban anchor added to /etc/pf.conf");
-                        else LOGGER.warning("[Fail2banAutoSetup] pf refused pf.conf with the permaban anchor, the previous one is back: " + refused);
-                    }
+    /** The lines of the bans in the panel's own pf.conf; in somebody else's they are only said. */
+    static void banLinesInPfConf() throws IOException {
+        Path pfConf = PfConfFile.path();
+        if (Files.exists(pfConf)) {
+            String content = Files.readString(pfConf, java.nio.charset.StandardCharsets.UTF_8);
+            java.util.List<String> missing = missingBanLines(content);
+            if (!missing.isEmpty() && !PfPolicy.panels(content)) {
+                // Somebody's own rules, which the panel promises to leave as they are: only the Fail2ban page adds
+                // the lines, when it is asked to. Until 28/12/2026 every start added them by itself.
+                LOGGER.info("[Fail2banAutoSetup] /etc/pf.conf has rules of its own: left as it is. For pf to apply the bans, it needs: "
+                        + String.join("  |  ", missing) + "  (the Fail2ban page adds them)");
+            } else if (!missing.isEmpty()) {
+                String newContent = withBanLines(content, missing);
+
+                // Only a text pfctl accepts replaces pf.conf, in one step, and the copy of the one before is made
+                // only then: made before, a refused text left one copy too many at every boot (PfConfFile).
+                PfConfFile.Replaced replaced = PfConfFile.replace(newContent);
+                if (!replaced.done()) {
+                    LOGGER.warning("[Fail2banAutoSetup] pfctl refuses pf.conf with the lines of the bans, left as it is: " + replaced.refused());
+                } else {
+                    String refused = PfConfFile.loadOrPutBack(content);
+                    if (refused == null) LOGGER.info("[Fail2banAutoSetup] The lines of the bans added to /etc/pf.conf");
+                    else LOGGER.warning("[Fail2banAutoSetup] pf refused pf.conf with the lines of the bans, the previous one is back: " + refused);
                 }
             }
-
-        } catch (Exception e) {
-            LOGGER.warning("[Fail2banAutoSetup] ensurePermabanSetup failed: " + e.getMessage());
         }
     }
 
@@ -323,7 +309,7 @@ public final class Fail2banAutoSetup {
             // What does not work and how to fix it, in one warning: the log of the service and, at a start from the
             // menu, the terminal (until 16/12/2026 also two yellow lines on standard output, with escape codes in the log)
             LOGGER.warning("[Fail2banAutoSetup] Fail2ban can record bans but NOTHING WILL BE BLOCKED: " + why
-                    + ". Fix it from the Firewall page ('fix all'), or run the mail server installation, which sets pf up.");
+                    + ". The Fail2ban page says what is missing and puts it in place.");
         } catch (Throwable t) {
             LOGGER.warning("[Fail2banAutoSetup] pf check failed: " + t.getMessage());
         }
@@ -368,6 +354,35 @@ public final class Fail2banAutoSetup {
             if (t.startsWith("anchor \"f2b/*\"") || t.startsWith("anchor f2b/*")) return true;
         }
         return false;
+    }
+
+    /**
+     * The lines that make pf apply the bans and that this pf.conf does not have: the table of the bans by hand, the rule that
+     * refuses what is in it, and fail2ban's anchor. An anchor pf.conf does not name is never looked at: fail2ban records the
+     * ban, says it has done it, and the packet gets through.
+     */
+    public static java.util.List<String> missingBanLines(String pfConf) {
+        java.util.List<String> rules = pfConf.lines().map(l -> l.strip().replaceAll("\\s+", " ")).filter(l -> !l.startsWith("#")).toList();
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (rules.stream().noneMatch(l -> l.startsWith("table <permaban>"))) out.add("table <permaban> persist file \"" + AddressBans.FILE + "\"");
+        if (rules.stream().noneMatch(l -> l.startsWith("block in quick from <permaban>"))) out.add("block in quick from <permaban>");
+        if (!hasF2bAnchor(pfConf)) out.add("anchor \"f2b/*\"");
+        return out;
+    }
+
+    /** Those of the pf.conf that is there now; all of them when there is none, or it cannot be read. */
+    public static java.util.List<String> missingBanLines() {
+        try {
+            return missingBanLines(Files.readString(PfConfFile.path(), StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            return missingBanLines("");
+        }
+    }
+
+    /** The pf.conf with those lines at its end, where they apply too: they have "quick". */
+    public static String withBanLines(String pfConf, java.util.List<String> lines) {
+        return pfConf + (pfConf.endsWith("\n") ? "" : "\n") + "\n# The bans, by hand and of fail2ban (" + org.daemoxcp.mail.system.Product.NAME + ")\n"
+                + String.join("\n", lines) + "\n";
     }
 
     /** Creates the log file with perms 640 root:wheel if it does not exist. */

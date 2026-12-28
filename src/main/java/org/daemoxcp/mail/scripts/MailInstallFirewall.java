@@ -48,11 +48,11 @@ else
         echo "  that block nothing. Check 'kldload pf' by hand.${NC}"
     elif [ -f /etc/pf.conf ]; then
         # It is already there: someone else wrote those rules and they are not rewritten, and pf is NOT
-        # turned on, because it is not known what they would block. The panel at its start
-        # adds the anchor with a syntax test and a safety copy.
+        # turned on, because it is not known what they would block. The lines the bans need are added
+        # by the Fail2ban page, when somebody asks it to.
         echo "${YELLOW}  /etc/pf.conf already exists: left untouched, and pf NOT enabled.${NC}"
-        echo "  The panel adds 'anchor \\"f2b/*\\"' to it at startup; enable pf yourself when"
-        echo "  you have checked those rules: sysrc pf_enable=YES && service pf start"
+        echo "  Enable pf yourself when you have checked those rules: sysrc pf_enable=YES && service pf start"
+        echo "  The panel's Fail2ban page says which lines the bans need, and adds them if you ask it to."
     else
         # The minimal file: it blocks NO service, so turning pf on locks nobody
         # out. The only block comes from the anchor, that is from the addresses fail2ban

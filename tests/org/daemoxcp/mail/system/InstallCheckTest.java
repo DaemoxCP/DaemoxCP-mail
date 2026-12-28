@@ -115,6 +115,8 @@ public class InstallCheckTest {
         mistake("pfOff LOOK", f -> f.pf = f.onlyFromCloudflare = false);
         mistake("pfEveryone LOOK", f -> { f.onlyFromCloudflare = false; f.everyoneByChoice = true; });
         mistake("pfNotYet LOOK", f -> f.onlyFromCloudflare = false);
+        mistake("pfYours LOOK", f -> { f.pfYours = true; f.onlyFromCloudflare = false; });
+        mistake("pfBans LOOK", f -> f.banLines = List.of("table", "anchor"));
         mistake("providerNever LOOK", f -> f.provider = "never");
         mistake("providerChanged LOOK", f -> f.provider = "changed");
         mistake("mailNone LOOK", f -> f.mail = "");

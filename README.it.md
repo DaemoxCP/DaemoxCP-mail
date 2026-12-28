@@ -510,7 +510,7 @@ gli utenti di Rspamd e di PHP, e `syslogd_flags="-ss"`, così il registro di sis
 `/etc/periodic.conf` spegne i controlli giornalieri che riguardano sendmail.
 
 **Non cambia mai** la configurazione di SSH (la porta, il modo di entrare), gli altri utenti e le loro cartelle, le regole
-già scritte in un `pf.conf` che non è il suo, e i pacchetti e i servizi che non sono in questa tabella. Le chiavi SSH di
+di un `pf.conf` che non è il suo (la pagina *Fail2ban* aggiunge in fondo le righe che servono ai ban, solo se glielo chiedi), e i pacchetti e i servizi che non sono in questa tabella. Le chiavi SSH di
 root cambiano solo quando ne aggiungi o ne togli una tu, in *Impostazioni*, *Chiavi SSH di root*.
 
 ### Togliere il pannello e tenere la posta

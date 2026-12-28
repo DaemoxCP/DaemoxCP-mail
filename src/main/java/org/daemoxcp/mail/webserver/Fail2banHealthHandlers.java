@@ -526,13 +526,10 @@ final class Fail2banHealthHandlers {
         boolean pfEnabledAtBoot = isPfEnabledAtBoot();
         boolean pfRunning = isPfRunning();
         boolean pfConfExists = java.nio.file.Files.exists(java.nio.file.Paths.get("/etc/pf.conf"));
-        boolean pfAnchorPresent = false;
-        try {
-            if (pfConfExists) {
-                String pfConf = java.nio.file.Files.readString(java.nio.file.Paths.get("/etc/pf.conf"));
-                pfAnchorPresent = org.daemoxcp.mail.security.Fail2banAutoSetup.hasF2bAnchor(pfConf);
-            }
-        } catch (Exception ignored) {}
+        java.util.List<String> banLines = org.daemoxcp.mail.security.Fail2banAutoSetup.missingBanLines();
+        boolean pfLinesPresent = banLines.isEmpty();
+        boolean pfAnchorPresent = banLines.stream().noneMatch(l -> l.startsWith("anchor"));
+        Map<String, String> missingLines = Map.of("lines", String.join("  |  ", banLines));
 
         // Check of the pf kernel module (must come BEFORE all the rest of pf)
         boolean pfModuleLoaded = isPfModuleLoaded();
@@ -661,14 +658,14 @@ final class Fail2banHealthHandlers {
 
         checks.put(server.makeCheck("pf-anchor-f2b",
             I18n.tr("server.pf.checkAnchor"),
-            pfAnchorPresent,
-            pfAnchorPresent ? I18n.tr("server.pf.anchorPresent")
-                            : (pfConfExists ? I18n.tr("server.pf.anchorMissing")
-                                            : I18n.tr("server.pf.confNotExists")),
-            pfAnchorPresent ? null
+            pfLinesPresent,
+            pfLinesPresent ? I18n.tr("server.pf.anchorPresent")
+                           : (pfConfExists ? I18n.tr("server.pf.anchorMissing", missingLines)
+                                           : I18n.tr("server.pf.confNotExists")),
+            pfLinesPresent ? null
                 : I18n.tr("server.pf.impactAnchor"),
-            (pfAnchorPresent || !pfConfExists) ? null : "add_pf_anchor",
-            I18n.tr("server.pf.fixAnchor")));
+            (pfLinesPresent || !pfConfExists) ? null : "add_pf_anchor",
+            I18n.tr("server.pf.fixAnchor", missingLines)));
 
         // The overall verdict is read from the checks, not from a list of booleans written
         // by hand. That list was a second version of the same truth, and the two
