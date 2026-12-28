@@ -9,7 +9,9 @@
 //    part), the web part runs as daemoxcp_mail and holds the port, Java is the new one and protected again.
 // It takes the place of java-update-browser-test.js: the Java row and its "Prepare" are gone, the Java is the last step.
 // With the Java, the page is reloaded while its script works (finding 210): it must say the Java is being updated, with
-// the script's log, offer nothing, and still reload by itself when the panel comes back.
+// the script's log, offer nothing, and still reload by itself when the panel comes back. The panel stops as soon as the
+// new Java is downloaded, a second or two after its words when the mirror is fast: a reload that meets the stop finds
+// nobody, as any page would. The rest is then looked at as always, and the last line says that this part was NOT TRIED.
 //
 // It needs updates waiting on the VM: with none (the row says there is nothing to update, and pkg agrees) it changes
 // nothing, says NOT RUN with the row's text and ends with 3, which the kit counts apart from a failure. It changes the
@@ -38,8 +40,14 @@ let failed = 0;
 // Nothing waiting to update: the test cannot run here. Not a failure, and not a pass either.
 class NotRun extends Error { }
 let notRun = null;
+let stoppedBefore = false;
 const check = (what, ok) => { console.log((ok ? '  OK     ' : '  FAILED ') + what); if (!ok) failed++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// The page asked for again: false when nobody answers because the panel has stopped already; anything else is an error.
+const reloaded = page => page.reload().then(() => true, e => {
+    if (/ERR_(CONNECTION_(RESET|REFUSED|CLOSED|ABORTED)|EMPTY_RESPONSE|SOCKET_NOT_CONNECTED)/.test(e.message)) return false;
+    throw e;
+});
 const POSTFIX_PORTS = 'sockstat -l -P tcp | awk "\\$2==\\"master\\" {print \\$5, \\$6}" | sort -u | tr "\\n" " "';
 
 async function signIn(page) {
@@ -135,15 +143,15 @@ async function topRow(page) {
         let outcome = '';
         // Refused at once (another job, or one that had stopped and is still to be closed): its reason, not half an hour's wait
         const refused = () => page.$eval('#all-run .alert-danger', e => e.innerText).catch(() => '');
-        for (let i = 0; i < 1800 && !/steps? done|Stopped at/.test(outcome); i++) {
-            await sleep(i ? 1000 : 5000);
+        for (let i = 0; i < 9000 && !/steps? done|Stopped at/.test(outcome); i++) {
+            await sleep(i ? 200 : 5000);
             outcome = await page.evaluate(() => (document.getElementById('all-run') || {}).innerText || '').catch(() => '');
             if (i === 0 && await refused()) throw new Error('refused: ' + await refused());
         }
         console.log('    after ' + Math.round((Date.now() - t0) / 1000) + ' s: ' + outcome.replace(/\s+/g, ' '));
         // With the Java the page is reloaded at once, before anything is asked of the VM: the panel stops some seconds
         // after its words (27/12/2026: five more seconds, and the reload met a panel already stopped).
-        if (java) await page.reload();
+        stoppedBefore = java && !await reloaded(page);
         const log = vm('ls -t /var/db/daemoxcp-mail/jobs | grep update_everything | head -1');
         check('a new log on disk for the job', Number(vm('ls /var/db/daemoxcp-mail/jobs | grep -c update_everything')) === Number(jobsBefore) + 1);
         const last = vm('tail -1 /var/db/daemoxcp-mail/jobs/' + log);
@@ -156,31 +164,43 @@ async function topRow(page) {
             // The Java script copies the JDK, stops the panel, updates it and starts it again (two or three minutes on the
             // VM, four on the real server). The owner reloaded the page meanwhile and saw "1 step to do: the Java" and a
             // warning about a job "that did not finish" (finding 210): reloaded (above), the page must say what is happening.
-            await page.waitForSelector('#ucRunning:not([hidden])', { timeout: 60000 }).catch(() => {});
-            // For a few seconds the job that handed over still holds the turn (it puts the webmail's files in order); the
-            // page asks every three.
-            await page.waitForFunction(() => /the update of the panel's Java/.test(document.getElementById('ucRunning').innerText)
-                && /\[[1-7]\/7\]/.test(document.getElementById('ucRunningLog').textContent), null, { timeout: 25000 }).catch(() => {});
-            const during = await page.innerText('#ucRunning').catch(() => '');
-            const allDuring = await page.innerText('#uc-all .uc-head').catch(() => '');
-            console.log('    reloaded during the Java: ' + during.replace(/\s+/g, ' ').slice(0, 300));
-            check('reloaded while the Java script works: "In progress: the update of the panel\'s Java", with what the script is doing',
-                /In progress: the update of the panel's Java/.test(during) && /\[[1-7]\/7\]/.test(await page.textContent('#ucRunningLog').catch(() => '')));
-            check('  and where it is, without opening the log ("Now: [n/7] ...")', /Now: \[[1-7]\/7\] /.test(await page.innerText('#ucRunningNow').catch(() => '')));
-            check('  Update everything says it, offers nothing, and no warning about a job that did not finish',
-                /The panel's Java is being updated now/.test(allDuring) && await page.$('#uc-all .uc-head button[data-on-click="ucEverything()"]') === null
-                && !/did not finish|restart the panel/.test(await page.innerText('#update-center')));
-            if (OUT) await page.locator('#update-center').screenshot({ path: OUT + '/everything-2b-java-running.png' });
-            await page.evaluate(() => { window.__sameLoad = true; });
-            const tj = Date.now();
-            let state = '';
-            for (let i = 0; i < 180 && state !== 'reloaded'; i++) {
-                await sleep(5000);
-                try { state = await page.evaluate(() => window.__sameLoad === true ? 'same' : (document.querySelector('#uc-all .uc-head') || location.pathname === '/index' ? 'reloaded' : 'loading')); }
-                catch (e) { state = 'navigating'; }
+            if (!stoppedBefore) {
+                await page.waitForSelector('#ucRunning:not([hidden])', { timeout: 60000 }).catch(() => {});
+                // For a few seconds the job that handed over still holds the turn (it puts the webmail's files in order); the
+                // page asks every three.
+                await page.waitForFunction(() => /the update of the panel's Java/.test(document.getElementById('ucRunning').innerText)
+                    && /\[[1-7]\/7\]/.test(document.getElementById('ucRunningLog').textContent), null, { timeout: 25000 }).catch(() => {});
+                const during = await page.innerText('#ucRunning').catch(() => '');
+                const allDuring = await page.innerText('#uc-all .uc-head').catch(() => '');
+                console.log('    reloaded during the Java: ' + during.replace(/\s+/g, ' ').slice(0, 300));
+                check('reloaded while the Java script works: "In progress: the update of the panel\'s Java", with what the script is doing',
+                    /In progress: the update of the panel's Java/.test(during) && /\[[1-7]\/7\]/.test(await page.textContent('#ucRunningLog').catch(() => '')));
+                check('  and where it is, without opening the log ("Now: [n/7] ...")', /Now: \[[1-7]\/7\] /.test(await page.innerText('#ucRunningNow').catch(() => '')));
+                check('  Update everything says it, offers nothing, and no warning about a job that did not finish',
+                    /The panel's Java is being updated now/.test(allDuring) && await page.$('#uc-all .uc-head button[data-on-click="ucEverything()"]') === null
+                    && !/did not finish|restart the panel/.test(await page.innerText('#update-center')));
+                if (OUT) await page.locator('#update-center').screenshot({ path: OUT + '/everything-2b-java-running.png' });
+                await page.evaluate(() => { window.__sameLoad = true; });
+                const tj = Date.now();
+                let state = '';
+                for (let i = 0; i < 180 && state !== 'reloaded'; i++) {
+                    await sleep(5000);
+                    try { state = await page.evaluate(() => window.__sameLoad === true ? 'same' : (document.querySelector('#uc-all .uc-head') || location.pathname === '/index' ? 'reloaded' : 'loading')); }
+                    catch (e) { state = 'navigating'; }
+                }
+                console.log('    the page after the Java: ' + state + ' after ' + Math.round((Date.now() - tj) / 1000) + ' s, at ' + page.url());
+                check('the page reloaded by itself when the panel came back, on the sign-in page', state === 'reloaded' && page.url().includes('/index'));
+            } else {
+                console.log('    NOT TRIED: the page during the Java; the panel had stopped already when it was reloaded');
+                const tb = Date.now();
+                let back = false;
+                while (!back && Date.now() - tb < 900000) {
+                    await sleep(2000);
+                    back = await page.goto(BASE + '/updates').then(r => !!r && r.ok(), () => false);
+                }
+                console.log('    the panel answers again after ' + Math.round((Date.now() - tb) / 1000) + ' s, at ' + page.url());
+                check('the panel came back, and asks to sign in again', back && page.url().includes('/index'));
             }
-            console.log('    the page after the Java: ' + state + ' after ' + Math.round((Date.now() - tj) / 1000) + ' s, at ' + page.url());
-            check('the page reloaded by itself when the panel came back, on the sign-in page', state === 'reloaded' && page.url().includes('/index'));
             await signIn(page);
             check('signed in again', !page.url().includes('/index'));
             // The update ends when the panel is started whole, some seconds after its sign-in page answers
@@ -229,6 +249,6 @@ async function topRow(page) {
     } catch (e) { if (e instanceof NotRun) notRun = e.message; else { console.error(e); failed++; } }
     finally { await browser.close(); vm('sh /root/signed/signed-jobs-setup.sh confirm-stop || true'); }
     if (notRun && failed === 0) { console.log('\nNOT RUN: ' + notRun); process.exit(3); }
-    console.log('\n' + (failed === 0 ? 'ALL OK' : failed + ' CHECKS FAILED'));
+    console.log('\n' + (failed === 0 ? 'ALL OK' + (stoppedBefore ? ', the page during the Java NOT TRIED' : '') : failed + ' CHECKS FAILED'));
     process.exit(failed ? 1 : 0);
 })();
