@@ -325,6 +325,8 @@ final class BootSequence {
             // AES-256-CBC for the IMAP password in the Roundcube session, not DES-EDE3-CBC (RoundcubeCipher,
             // finding 239).
             org.daemoxcp.mail.system.RoundcubeCipher.ensureAtBoot(server.ssoManager);
+            // Its name without a trademark, and each person's own language.
+            org.daemoxcp.mail.system.RoundcubeWelcome.ensureAtBoot();
 
             // The password of the panel's MySQL user changed once: on servers installed earlier it sat for years
             // in the webmail's config.inc.php (finding 232). After RoundcubeDbUser and MailDbUsers: nobody else

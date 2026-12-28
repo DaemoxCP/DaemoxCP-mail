@@ -49,7 +49,8 @@ pkg install -F -y\s""" + names + " || not_downloaded\n" + """
 echo "${GREEN}  Packages downloaded${NC}"
 echo ""
 
-""";
+"""
+            + MailInstallDatabase.alreadyHere();
     }
 
     private static String phases() {

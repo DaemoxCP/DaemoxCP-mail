@@ -65,8 +65,9 @@ make_mysql_data() {
 # mysql_words: why MySQL does not start: the first two errors of its last start, the ones the others come from. A folder with no database but MySQL's own, left
 # halfway by an installation of before 28/12/2026, can be put aside: how is said, and it is left to whoever reads.
 mysql_words() {
-    cat "$MYSQL_DATA"/*.err /var/log/mysql/error.log 2>/dev/null \\
-        | awk '/starting as process/ { n = 0 } /\\[ERROR\\]/ && n < 2 { said[++n] = $0 } END { for (i = 1; i <= n; i++) print said[i] }' \\
+    mysql_log=$(ls -t "$MYSQL_DATA"/*.err /var/log/mysql/error.log 2>/dev/null | head -1)
+    [ -z "$mysql_log" ] || awk '/starting as process/ { n = 0 } /\\[ERROR\\]/ && n < 2 { said[++n] = $0 }
+        END { for (i = 1; i <= n; i++) print said[i] }' "$mysql_log" \\
         | sed 's/^[^[]*\\[ERROR\\] *//'
     mysql_others=$(find "$MYSQL_DATA" -mindepth 1 -maxdepth 1 -type d ! -name mysql ! -name performance_schema ! -name sys ! -name '#*' ! -name '.*' 2>/dev/null)
     [ -n "$mysql_others" ] || echo "There is no database of yours in $MYSQL_DATA: with \\"mv $MYSQL_DATA $MYSQL_DATA.old\\" the next attempt makes a new one."

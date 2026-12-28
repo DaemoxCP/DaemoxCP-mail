@@ -404,6 +404,8 @@ public final class DovecotConfig {
             }
             DOVECOT_AUTH_SQL
 
+            # It holds the database's password: root's alone from the moment it is made.
+            ( umask 077; : > "$DOVECOT_ETC/dovecot-sql.conf" )
             cat > "$DOVECOT_ETC/dovecot-sql.conf" <<DOVECOT_SQL
             driver = mysql
             connect = host=127.0.0.1 dbname=${DB_NAME} user=${DB_USER} password=${DB_PASS}
@@ -867,6 +869,8 @@ public final class DovecotConfig {
             int slash = f.path().lastIndexOf('/');
             if (slash > 0 && !f.path().startsWith("conf.d/"))
                 sb.append("\nmkdir -p \"$DOVECOT_ETC/").append(f.path(), 0, slash).append("\"");
+            // The one with the database's password: root's alone from the moment it is made.
+            if (f.content().contains("${DB_PASS}")) sb.append("\n( umask 077; : > \"$DOVECOT_ETC/").append(f.path()).append("\" )");
             sb.append("\ncat > \"$DOVECOT_ETC/").append(f.path()).append("\" <<")
               .append(f.expand() ? delim : "'" + delim + "'").append("\n");
             sb.append(f.content());

@@ -47,6 +47,8 @@ fi
 # only for compatibility.
 ROUNDCUBE_DES_KEY=$(openssl rand -base64 48 | tr -d '/+=' | head -c 32)
 
+# It holds the database's password: root's alone from the moment it is made.
+( umask 077; : > /usr/local/www/roundcube/config/config.inc.php )
 cat > /usr/local/www/roundcube/config/config.inc.php << ROUNDCUBE_CONFIG
 <?php
 \\$config['db_dsnw'] = 'mysql://roundcube:$ROUNDCUBE_DB_PASSWORD@127.0.0.1/roundcubemail';
@@ -62,11 +64,11 @@ cat > /usr/local/www/roundcube/config/config.inc.php << ROUNDCUBE_CONFIG
 \\$config['smtp_conn_options'] = array(
     'ssl' => array('verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true)
 );
-\\$config['product_name'] = 'FreeBSD Webmail';
+\\$config['product_name'] = 'Webmail';
 \\$config['des_key'] = '$ROUNDCUBE_DES_KEY';
 \\$config['cipher_method'] = 'AES-256-CBC';
 \\$config['skin'] = 'elastic';
-\\$config['language'] = 'it_IT';
+\\$config['language'] = null;   // the browser's
 \\$config['enable_installer'] = false;
 \\$config['default_charset'] = 'UTF-8';
 \\$config['create_default_folders'] = true;
@@ -79,7 +81,7 @@ chmod 600 /usr/local/www/roundcube/config/config.inc.php
 
 # Generate SSO key. Only the panel reads it: the plugin has the secret in its configuration.
 if [ ! -f /var/db/daemoxcp-mail/roundcube_sso.key ]; then
-    openssl rand 32 > /var/db/daemoxcp-mail/roundcube_sso.key
+    ( umask 077; openssl rand 32 > /var/db/daemoxcp-mail/roundcube_sso.key )
 fi
 chmod 600 /var/db/daemoxcp-mail/roundcube_sso.key
 chown root:wheel /var/db/daemoxcp-mail/roundcube_sso.key

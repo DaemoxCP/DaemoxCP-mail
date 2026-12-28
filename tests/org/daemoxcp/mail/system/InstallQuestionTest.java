@@ -35,6 +35,7 @@ public class InstallQuestionTest {
         try {
             InstallQuestion.vmail = base.resolve("vmail");
             InstallQuestion.installed = base.resolve("mysql-virtual-domains.cf");
+            InstallQuestion.etc = base.resolve("etc");
             boolean[] whole = {true};
             InstallQuestion.wayBack = () -> whole[0];
             boolean[] halfway = {false};
@@ -51,6 +52,29 @@ public class InstallQuestionTest {
                 whole[0] = true;
                 String q = InstallQuestion.text();
                 check("a new server: nothing to lose, nothing to ask", q.isEmpty());
+
+                Path etc = InstallQuestion.etc;
+                for (String f : new String[]{"dovecot/dovecot.conf.sample", "rspamd/local.d/module.conf.example", "nginx/nginx.conf", "nginx/nginx.conf-dist", "php.ini-production"}) {
+                    Files.createDirectories(etc.resolve(f).getParent());
+                    Files.writeString(etc.resolve(f), "the package's\n");
+                }
+                check("only what the packages put there: nothing to ask", InstallQuestion.text().isEmpty() && !InstallQuestion.othersHere());
+                Files.createDirectories(etc.resolve("postfix"));
+                Files.writeString(etc.resolve("postfix/main.cf"), "myhostname = mail.example.net\n");
+                Files.writeString(etc.resolve("dovecot/local.conf"), "by hand\n");
+                q = InstallQuestion.text();
+                check("a mail server made by hand: what is deleted, by name, and the way back", q.contains("  " + etc.resolve("postfix/main.cf") + "\n  " + etc.resolve("dovecot") + "/\n")
+                        && !q.contains("nginx") && !q.contains("rspamd") && q.contains(way) && !q.contains("{") && InstallQuestion.othersHere());
+                Files.writeString(etc.resolve("nginx/nginx.conf"), "changed\n");
+                Files.createDirectories(base.resolve("vmail"));
+                Files.writeString(base.resolve("vmail/box"), "");
+                q = InstallQuestion.text();
+                check("  nginx's configuration changed by hand and files in the mail folder: named too", q.contains(etc.resolve("nginx/nginx.conf") + "\n") && q.contains(base.resolve("vmail") + "/\n"));
+                halfway[0] = true;
+                check("  left by an installation of the panel's that stopped halfway: not said to be somebody's", !InstallQuestion.othersHere() && !InstallQuestion.text().contains("main.cf"));
+                halfway[0] = false;
+                clean(etc);
+                clean(base.resolve("vmail"));
 
                 Files.writeString(InstallQuestion.installed, "");
                 q = InstallQuestion.text();

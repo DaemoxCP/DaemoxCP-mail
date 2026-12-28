@@ -307,6 +307,19 @@ public class TerminalMenuTest {
         key(KeyType.Escape);
         check("the second step is done", page("2) " + t(lang, "console.menu.names") + " \u2713 " + t(lang, "console.state.done")));
 
+        for (boolean others : new boolean[]{true, false}) {
+            TerminalMenu.here = () -> "what is here";
+            TerminalMenu.others = () -> others;
+            key('3');
+            page(t(lang, "console.guide.mail.name.title"));
+            clear();
+            type(MAIL);
+            key(KeyType.Enter, KeyType.Enter);
+            check("a mail server here already (" + (others ? "somebody else's" : "the panel's") + "): asked, with its button", page("what is here", t(lang, others ? "console.install" : "console.reinstall")));
+            key(KeyType.Escape);
+            check("  Esc: nothing began", page(menu1) && org.daemoxcp.mail.system.SetupState.read() == null);
+        }
+        TerminalMenu.here = () -> "";
         for (PfPolicy.Whose whose : List.of(PfPolicy.Whose.NOBODYS, PfPolicy.Whose.OTHERS)) {
             TerminalMenu.firewall = () -> whose;
             key('3');
@@ -321,6 +334,8 @@ public class TerminalMenuTest {
             key(KeyType.Escape);
             check("  Esc: nothing began", page(menu1) && org.daemoxcp.mail.system.SetupState.read() == null);
         }
+        TerminalMenu.here = org.daemoxcp.mail.system.InstallQuestion::text;
+        TerminalMenu.others = org.daemoxcp.mail.system.InstallQuestion::othersHere;
 
         configured(PANEL, WEBMAIL, true);
         key('3');

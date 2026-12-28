@@ -203,6 +203,13 @@ scache    unix  -       -       n       -       1       scache
 postlog   unix-dgram n  -       n       -       1       postlogd
 POSTFIX_MASTER
 
+# The maps hold the database's password: from the moment they are made only root and Postfix read them.
+for map in mysql-virtual-domains.cf mysql-virtual-mailboxes.cf mysql-virtual-aliases.cf \\
+    """ + PostfixMaps.MAILBOX_ADDRESSES_FILE + " " + PostfixMaps.SENDER_LOGIN_FILE + "\n" + """
+do
+    install -o root -g postfix -m 640 /dev/null "/usr/local/etc/postfix/$map" || exit 1
+done
+
 # MySQL virtual domains
 cat > /usr/local/etc/postfix/mysql-virtual-domains.cf << MYSQL_DOMAINS
 user = $MYSQL_USER

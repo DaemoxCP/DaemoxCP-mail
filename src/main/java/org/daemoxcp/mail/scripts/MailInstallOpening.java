@@ -177,33 +177,31 @@ echo ""
 # the services and deleted their configurations, phase 2 stopped on "mysql84-server-8.4.11_4
 # is locked and may not be modified", the script exited 1 and mail stayed off.
 # Any locked package can stop pkg install, even a dependency: it stops if
-# there is even one, and BEFORE phase 1. The panel's menu entry unlocks them by itself
+# there is even one, and BEFORE phase 1. The panel's menu unlocks them by itself
 # (with the saved list) and locks them again at the end; whoever starts the script by hand unlocks them.
 # It is read with pkg query and not with "pkg lock -l -q", which with no locked package exits with 1 as
 # for an error (measured the same day). If pkg does not answer it stops anyway: phase 2
 # would fail just the same, but with the services off.
-if true; then
-    if ! LOCKED_PACKAGES=$(pkg query -e '%k = 1' '%n-%v' 2>/dev/null); then
-        echo "${RED}Error: pkg cannot say which packages are locked:${NC}"
-        pkg query -e '%k = 1' '%n-%v'
-        echo "Nothing was stopped and nothing was changed."
-        exit 1
-    fi
-    if [ -n "$LOCKED_PACKAGES" ]; then
-        echo "${RED}=============================================================================${NC}"
-        echo "${RED}  STOPPED: some packages are locked (pkg lock). pkg would refuse to change${NC}"
-        echo "${RED}  them halfway through, with the mail services already stopped.${NC}"
-        echo "${RED}=============================================================================${NC}"
-        echo "Locked now:"
-        echo "$LOCKED_PACKAGES" | sed 's/^/  /'
-        echo ""
-        echo "Nothing was stopped and nothing was changed."
-        echo "DaemoxCP Mail locks the mail stack packages when it starts. Its menu entry"
-        echo "'Install/Reinstall Complete Mail Server' unlocks them before this script and"
-        echo "locks them again after it. Running this script by hand: unlock them first"
-        echo "(pkg unlock -a -y); the panel locks the mail stack again at its next start."
-        exit 1
-    fi
+if ! LOCKED_PACKAGES=$(pkg query -e '%k = 1' '%n-%v' 2>/dev/null); then
+    echo "${RED}Error: pkg cannot say which packages are locked:${NC}"
+    pkg query -e '%k = 1' '%n-%v'
+    echo "Nothing was stopped and nothing was changed."
+    exit 1
+fi
+if [ -n "$LOCKED_PACKAGES" ]; then
+    echo "${RED}=============================================================================${NC}"
+    echo "${RED}  STOPPED: some packages are locked (pkg lock). pkg would refuse to change${NC}"
+    echo "${RED}  them halfway through, with the mail services already stopped.${NC}"
+    echo "${RED}=============================================================================${NC}"
+    echo "Locked now:"
+    echo "$LOCKED_PACKAGES" | sed 's/^/  /'
+    echo ""
+    echo "Nothing was stopped and nothing was changed."
+    echo "DaemoxCP Mail locks the mail stack packages when it starts. Its terminal menu"
+    echo "(Install the mail server, or Maintenance) unlocks them before this script and"
+    echo "locks them again after it. Running this script by hand: unlock them first"
+    echo "(pkg unlock -a -y); the panel locks the mail stack again at its next start."
+    exit 1
 fi
 
 """;

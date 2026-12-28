@@ -12,6 +12,48 @@ final class MailInstallDatabase {
     private MailInstallDatabase() {
     }
 
+    /**
+     * Before anything is deleted: a MySQL that is here already must start and let the panel in. Until 28/12/2026 the
+     * installation found out in phase 3, with the configurations and the mail deleted already.
+     */
+    static String alreadyHere() {
+        return MysqlDataFolder.SHELL + """
+
+MYSQL_DATA=$(sysrc -n mysql_dbdir 2>/dev/null || true)
+[ -n "$MYSQL_DATA" ] || MYSQL_DATA=/var/db/mysql
+
+mysql_answers() {
+    mysql_attempt=0
+    while [ $mysql_attempt -lt 30 ]; do
+        mysqladmin --no-defaults ping >/dev/null 2>&1 && return 0
+        mysql_attempt=$((mysql_attempt + 1))
+        # Ended by itself: waiting longer changes nothing.
+        if [ $mysql_attempt -ge 5 ] && ! service mysql-server onestatus >/dev/null 2>&1; then return 1; fi
+        sleep 1
+    done
+    return 1
+}
+
+if [ -d "$MYSQL_DATA/mysql" ] && [ -x /usr/local/libexec/mysqld ] && [ -x /usr/local/bin/mysqladmin ]; then
+    service mysql-server onestatus >/dev/null 2>&1 || service mysql-server onestart >/dev/null 2>&1 || true
+    if ! mysql_answers; then
+        echo "${RED}  ERROR: the MySQL that is here already does not start. Nothing was stopped and nothing was deleted. Its own words:${NC}"
+        mysql_words
+        exit 1
+    fi
+    if ! mysql --no-defaults -u root -e "SELECT 1" >/dev/null 2>&1 \\
+        && ! MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --no-defaults -u root -e "SELECT 1" >/dev/null 2>&1; then
+        echo "${RED}  ERROR: MySQL is here already, and its root has a password the panel does not know.${NC}"
+        echo "  Nothing was stopped and nothing was deleted. The panel wants a MySQL of its own: with"
+        echo "  service mysql-server stop && mv $MYSQL_DATA $MYSQL_DATA.old"
+        echo "  the databases that are here are put aside, whole, and the next attempt makes a new one."
+        exit 1
+    fi
+fi
+
+""";
+    }
+
     /** This part of the script, as the installation runs it. */
     static String text() {
         return """
@@ -21,12 +63,6 @@ final class MailInstallDatabase {
 echo ""
 echo "${YELLOW}[PHASE 3/10] Configuring MySQL...${NC}"
 
-"""
-            + MysqlDataFolder.SHELL + """
-
-MYSQL_DATA=$(sysrc -n mysql_dbdir 2>/dev/null || true)
-[ -n "$MYSQL_DATA" ] || MYSQL_DATA=/var/db/mysql
-make_mysql_data || exit 1
 # Only from this machine from its first start, and without the X protocol: MySQL's own defaults are every address.
 if [ ! -e /usr/local/etc/mysql/my.cnf ] && [ ! -e /usr/local/etc/my.cnf ]; then
     install -d -m 755 /usr/local/etc/mysql
@@ -35,6 +71,7 @@ if [ ! -e /usr/local/etc/mysql/my.cnf ] && [ ! -e /usr/local/etc/my.cnf ]; then
 EOMYCNF
     chmod 644 /usr/local/etc/mysql/my.cnf
 fi
+make_mysql_data || exit 1
 # With the server only now: before, a restart in the middle would have FreeBSD's own script make a MySQL whose root has
 # no password.
 sysrc mysql_enable="YES"
@@ -43,19 +80,7 @@ service mysql-server start 2>/dev/null || service mysql-server restart 2>/dev/nu
 # The server must really answer, launching the start command is not enough.
 # Without this check phases 3, 9 and 10 failed one by one and the installation
 # declared itself successful anyway, leaving a system without a database.
-mysql_ready=no
-attempt=0
-while [ $attempt -lt 30 ]; do
-    if mysqladmin ping >/dev/null 2>&1; then
-        mysql_ready=yes
-        break
-    fi
-    attempt=$((attempt + 1))
-    # Ended by itself: waiting longer changes nothing.
-    if [ $attempt -ge 5 ] && ! service mysql-server status >/dev/null 2>&1; then break; fi
-    sleep 1
-done
-if [ "$mysql_ready" != yes ]; then
+if ! mysql_answers; then
     echo "${RED}  ERROR: the MySQL server is not answering, and Postfix, Dovecot and the webmail need it. Its own words:${NC}"
     mysql_words
     exit 1

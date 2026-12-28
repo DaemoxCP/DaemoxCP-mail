@@ -26,6 +26,8 @@ public final class InstallQuestion {
     static Path vmail = Path.of("/var/vmail");
     /** Written by the installation: there is a mail server of the panel here, whole or stopped halfway. */
     static Path installed = Path.of("/usr/local/etc/postfix/mysql-virtual-domains.cf");
+    /** Where the installation deletes or writes again configurations somebody may have made by hand. */
+    static Path etc = Path.of("/usr/local/etc");
     static BooleanSupplier wayBack = InstallQuestion::wholeWayBack;
     static BooleanSupplier halfway = ReinstallJob::serverHalfway;
     /** The copy of the server as it was before the installation that stopped, null if there is none. */
@@ -40,8 +42,11 @@ public final class InstallQuestion {
         if (copy != null && copy.noMailServer()) return I18n.tr("console.menu.installHalfway");
         if (copy != null && !copy.halfway()) return I18n.tr("console.menu.installHalfway.kept");
         List<String> domains = domains();
-        if (domains.isEmpty() && !Files.exists(installed)) return "";
+        boolean ours = !domains.isEmpty() || Files.exists(installed) || halfway.getAsBoolean();
+        List<String> others = ours ? List.of() : others();
+        if (others.isEmpty() && domains.isEmpty() && !Files.exists(installed)) return "";
         String way = I18n.tr(wayBack.getAsBoolean() ? "console.menu.installAgain.way" : "console.menu.installAgain.noWay");
+        if (!others.isEmpty()) return I18n.tr("console.menu.installOthers", Map.of("names", "  " + String.join("\n  ", others) + "\n", "way", way));
         if (domains.isEmpty()) return I18n.tr("console.menu.installAgain.empty", Map.of("way", way));
         StringBuilder names = new StringBuilder();
         for (String d : domains.subList(0, Math.min(NAMES, domains.size()))) names.append("  ").append(d).append('\n');
@@ -60,6 +65,46 @@ public final class InstallQuestion {
         Map<String, String> with = Map.of("log", ReinstallJob.lastFailed(), "wayBack", copy == null ? "" : copy.name());
         if (copy != null && copy.noMailServer()) return I18n.tr("server.wayBack.menuFirst", with);
         return I18n.tr(copy == null || copy.halfway() ? "server.wayBack.menuNoCopy" : "server.wayBack.menuAttention", with);
+    }
+
+    /** Is the mail server that is here somebody else's, not one the panel made? */
+    public static boolean othersHere() {
+        return domains().isEmpty() && !Files.exists(installed) && !halfway.getAsBoolean() && !others().isEmpty();
+    }
+
+    /**
+     * What the installation deletes or writes again on a server whose mail server the panel did not make: the files and
+     * folders that hold more than the packages put there. Empty on a clean server. Until 28/12/2026 only the README said
+     * that they are deleted.
+     */
+    static List<String> others() {
+        List<String> r = new ArrayList<>();
+        for (String file : List.of("postfix/main.cf", "nginx/nginx.conf", "php.ini")) if (byHand(etc.resolve(file))) r.add(etc.resolve(file).toString());
+        for (String folder : List.of("dovecot", "rspamd/local.d", "ssl/mail")) if (holdsMore(etc.resolve(folder))) r.add(etc.resolve(folder) + "/");
+        if (holdsMore(vmail)) r.add(vmail + "/");
+        return r;
+    }
+
+    /** A file that is there, and is not the package's own, whose copy is beside it or in Postfix's folder of defaults. */
+    private static boolean byHand(Path file) {
+        if (!Files.isRegularFile(file)) return false;
+        for (Path packages : List.of(file.resolveSibling(file.getFileName() + "-dist"), file.resolveSibling(file.getFileName() + ".sample"), file.resolveSibling(file.getFileName() + ".default"))) {
+            try {
+                if (Files.isRegularFile(packages) && Files.mismatch(file, packages) < 0) return false;
+            } catch (IOException e) {
+                // not readable: somebody's, then
+            }
+        }
+        return true;
+    }
+
+    /** Any file in it but the packages' samples, or a link. */
+    private static boolean holdsMore(Path folder) {
+        try (java.util.stream.Stream<Path> all = Files.walk(folder)) {
+            return all.anyMatch(p -> !p.equals(folder) && !Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS) && !p.toString().endsWith(".sample") && !p.toString().endsWith(".example"));
+        } catch (IOException | java.io.UncheckedIOException e) {
+            return Files.isDirectory(folder);
+        }
     }
 
     /** The domains whose mail is here: the folders with at least one mailbox's folder in them. Links are never followed. */

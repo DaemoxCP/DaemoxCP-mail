@@ -320,10 +320,14 @@ final class TerminalMenu {
     }
 
     /** On a new server what is about to be installed; on one that has a mail server what is deleted, and Enter alone does not go on. */
+    /** What is asked where there is a mail server already, and whether somebody else made it; the tests have their own. */
+    static java.util.function.Supplier<String> here = InstallQuestion::text;
+    static java.util.function.BooleanSupplier others = InstallQuestion::othersHere;
+
     private boolean accepted(String title, Now now, String host, List<String> warnings) {
-        String question = InstallQuestion.text();
+        String question = here.get();
         if (!question.isEmpty())
-            return MenuPages.ask(gui, title, question + (now.admin().isEmpty() || now.admin().equals(UNKNOWN) ? "" : "\n\n" + tr("console.setup.adminAgain", Map.of("name", now.admin()))), tr("console.reinstall"));
+            return MenuPages.ask(gui, title, question + (now.admin().isEmpty() || now.admin().equals(UNKNOWN) ? "" : "\n\n" + tr("console.setup.adminAgain", Map.of("name", now.admin()))), tr(others.getAsBoolean() ? "console.install" : "console.reinstall"));
         Page p = new Page(title).on(gui).text(tr("console.setup.intro", Map.of("name", host))).gap();
         for (String part : List.of("mail", "filters", "webmail", "mysql", "guard")) p.line("  [x] " + tr("console.setup.what." + part), Look.PLAIN, "", Look.PLAIN);
         p.gap().text(tr("console.setup.time")).gap().text(tr(firewall.get() == PfPolicy.Whose.NOBODYS ? "console.setup.pf" : "console.setup.pfYours", Map.of("ports", PfPolicy.portsLetIn())));

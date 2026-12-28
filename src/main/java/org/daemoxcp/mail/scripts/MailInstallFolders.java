@@ -46,7 +46,7 @@ echo "${YELLOW}[PHASE 5/10] Generating self-signed SSL certificate...${NC}"
 openssl req -x509 -nodes -days 365 -newkey rsa:2048 \\
     -keyout /usr/local/etc/ssl/mail/privkey.pem \\
     -out /usr/local/etc/ssl/mail/fullchain.pem \\
-    -subj "/C=IT/ST=Italy/L=Rome/O=Mail Server/CN=$MAIL_HOSTNAME"
+    -subj "/CN=$MAIL_HOSTNAME" -addext "subjectAltName=DNS:$MAIL_HOSTNAME"
 
 chmod 600 /usr/local/etc/ssl/mail/privkey.pem
 chmod 644 /usr/local/etc/ssl/mail/fullchain.pem
