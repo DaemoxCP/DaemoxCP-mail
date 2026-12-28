@@ -19,6 +19,8 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 <a href="https://www.paypal.com/paypalme/pietrogdamico28"><img alt="Donate with PayPal" src="https://img.shields.io/badge/PayPal-donate-00457C" /></a>
 <a href="https://www.patreon.com/cw/pietrogdamico"><img alt="Donate with Patreon" src="https://img.shields.io/badge/Patreon-donate-000000" /></a>
 
+[News on Telegram](https://t.me/DaemoxCP) · [Chat on Telegram](https://t.me/DaemoxCPchat)
+
 **English** · [Italiano](README.it.md)
 
 Written: 17 November 2026 · Last changed: 28 December 2026
@@ -1206,6 +1208,10 @@ I accept donations, through these links:
 - [Patreon](https://www.patreon.com/cw/pietrogdamico)
 
 **Bugs and requests** go in this repository's [Issues](../../issues).
+
+**Questions, ideas and help**: the [Telegram group](https://t.me/DaemoxCPchat). The project's news: the
+[Telegram channel](https://t.me/DaemoxCP). Never post passwords, access codes, private keys or your server's
+address there.
 
 ---
 
