@@ -28,6 +28,8 @@ import java.util.regex.Pattern;
  */
 final class PfWritten {
 
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(PfWritten.class.getName());
+
     /** The fingerprints, one for each line, the newest last. */
     static Path file() {
         Path conf = PfConfFile.path();
@@ -84,7 +86,7 @@ final class PfWritten {
         if (!kept.isEmpty() && kept.getLast().equals(print)) return;
         kept.remove(print);
         kept.add(print);
-        org.daemoxcp.mail.util.WholeFile.write(file(), String.join("\n", kept.subList(Math.max(0, kept.size() - KEPT), kept.size())) + "\n");
+        write(file(), String.join("\n", kept.subList(Math.max(0, kept.size() - KEPT), kept.size())) + "\n");
     }
 
     /**
@@ -103,12 +105,60 @@ final class PfWritten {
         return true;
     }
 
-    /** The panel's pf.conf with the administrator's own rules read in at the end, when there are any. */
-    static String withLocal(String pfConf) {
-        return localUsable() ? pfConf + "\n# Your own rules: this line reads them in, and the panel never writes that file.\n" + include() + "\n" : pfConf;
+    /** What pf accepted last of the administrator's own rules: read in instead of theirs while theirs has a mistake. */
+    static final String ACCEPTED = "/var/db/" + Product.SLUG + "/pf.conf.local.accepted";
+
+    static Path accepted() {
+        Path written = file();
+        return written.startsWith("/var/db/" + Product.SLUG) ? Path.of(ACCEPTED) : written.resolveSibling("pf.conf.local.accepted");
     }
 
-    static String include() { return "include \"" + local + "\""; }
+    /**
+     * pf.conf with the administrator's own rules read in at the end.
+     *
+     * @param news    their rules are not the ones pf accepted last: to be loaded even when pf.conf stays the same
+     * @param refused why pf does not accept them, or ""
+     */
+    record Whole(String pfConf, boolean news, String refused) {}
+
+    /**
+     * The panel's pf.conf with the administrator's own rules, when there are any. pf takes a pf.conf whole or not at all, and
+     * FreeBSD starts pf without a rule when it does not (/etc/rc.d/pf, pf_fallback_rules_enable="NO"): one wrong word in
+     * their file, and after the next restart of the server everything would get in. So pf is asked first, and a file it
+     * refuses is not read in: the last one it accepted is, until theirs is right again.
+     */
+    static Whole withLocal(String pfConf) throws IOException {
+        Path good = accepted();
+        if (!localUsable()) return new Whole(pfConf, Files.deleteIfExists(good), "");
+        byte[] now = Files.readAllBytes(local);
+        String refused = PfConfFile.refused(reading(pfConf, local));
+        if (refused.isEmpty()) {
+            boolean news = !Files.isRegularFile(good) || !java.util.Arrays.equals(Files.readAllBytes(good), now);
+            if (news) write(good, new String(now, StandardCharsets.UTF_8));
+            return new Whole(reading(pfConf, local), news, "");
+        }
+        boolean before = Files.isRegularFile(good) && PfConfFile.refused(reading(pfConf, good)).isEmpty();
+        LOGGER.info("[PfPolicy] " + local + " is not read in, pf refuses it: " + refused + (before ? ". The rules it had before stay" : ""));
+        return new Whole(before ? reading(pfConf, good) : pfConf, false, refused);
+    }
+
+    /** Why pf refuses the administrator's own rules, or "": for the installation's check, which changes nothing. */
+    static String localRefused(String pfConf) {
+        return localUsable() ? PfConfFile.refused(reading(pfConf, local)) : "";
+    }
+
+    private static String reading(String pfConf, Path rules) {
+        return pfConf + "\n# Your own rules: this line reads them in, and the panel never writes " + local + ".\n" + include(rules) + "\n";
+    }
+
+    static String include(Path rules) { return "include \"" + rules + "\""; }
+
+    /** pf.conf as it is, without the line that reads the administrator's own rules in. Pure. */
+    static String withoutLocal(String pfConf) {
+        StringBuilder out = new StringBuilder();
+        for (String l : pfConf.split("\n")) if (!l.strip().equals(include(local)) && !l.strip().equals(include(accepted()))) out.append(l).append('\n');
+        return out.toString();
+    }
 
     /** Root's, and nobody else can write it: whoever writes it decides what the firewall lets in. */
     static boolean localUsable() {
@@ -119,6 +169,11 @@ final class PfWritten {
         } catch (IOException e) {
             return false;
         }
+    }
+
+    /** Root's alone, and never half written. */
+    private static void write(Path kept, String text) throws IOException {
+        org.daemoxcp.mail.util.WholeFile.writePrivate(kept, text);
     }
 
     /** Whose it must be; the tests, which are not always root, put their own. */

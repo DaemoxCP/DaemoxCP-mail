@@ -76,6 +76,8 @@ public final class InstallCheck {
         Boolean zfs = true, proc = true, procAtBoot = true, clock = true, dns = true;
         /** The ports it needs that somebody else's program holds: "443 (httpd)". */
         List<String> portsTaken = List.of();
+        /** Who has the numbers of the mail's user (MailUser): "user postgres (5000)". */
+        List<String> mailUser = List.of();
         /** In MB; below zero when not known. */
         long freeMb = -1, memoryMb = -1;
         /** The panel's folder, when only root can enter it. */
@@ -96,6 +98,10 @@ public final class InstallCheck {
         boolean pfYours;
         /** The server's firewall is ipfw, FreeBSD's other one: pf is not turned on beside it. */
         boolean ipfw;
+        /** Why pf refuses /etc/pf.conf as it is now, or "": it would start without a rule with the server. */
+        String pfRefused = "";
+        /** Why pf refuses the administrator's own rules, which are then left out, or "". */
+        String ownRulesRefused = "";
         List<String> banLines = List.of();
         /** The mail name, where the DNS says it is, and the server's own public addresses. */
         String mail = "";
@@ -159,6 +165,7 @@ public final class InstallCheck {
         if (f.clock != null && !f.clock) out.add(look("clock", Map.of()));
         if (f.dns != null && !f.dns) out.add(wrong("dns", Map.of()));
         if (!f.portsTaken.isEmpty()) out.add(wrong("portsTaken", Map.of("list", String.join(", ", f.portsTaken))));
+        if (!f.mailUser.isEmpty()) out.add(wrong("mailUser", Map.of("list", String.join(", ", f.mailUser))));
         if (f.freeMb >= 0) {
             Map<String, String> v = Map.of("free", gigabytes(f.freeMb), "needed", gigabytes(SPACE_NEEDED));
             out.add(f.freeMb < SPACE_NEEDED ? wrong("space", v) : f.freeMb < SPACE_LOW ? look("space", v) : ok("space", v));
@@ -200,6 +207,8 @@ public final class InstallCheck {
         if (f.outside != null)
             out.add(new Item("outside", f.outside.state(), I18n.tr("server.installCheck.outside"), f.outside.text(), f.outside.fix()));
         // Before the mail server is installed pf is off, and it is right so.
+        if (!f.pfRefused.isEmpty()) out.add(wrong("pfRefused", Map.of("why", f.pfRefused)));
+        if (!f.ownRulesRefused.isEmpty()) out.add(look("pfOwnRules", Map.of("why", f.ownRulesRefused, "service", Product.ID)));
         if (!f.pf) { if (f.installed) out.add(look(f.ipfw ? "ipfw" : "pfOff", v)); }
         else if (f.pfYours) out.add(look("pfYours", v));
         else if (f.onlyFromCloudflare) out.add(ok("pf", v));
@@ -335,7 +344,7 @@ public final class InstallCheck {
     private static final Map<String, String> TITLES = Map.ofEntries(Map.entry("nameOfMail", "name"), Map.entry("nameOfWebmail", "name"),
             Map.entry("certificateNone", "certificate"), Map.entry("certificateOwn", "certificate"), Map.entry("certificateProxy", "certificate"),
             Map.entry("portOff", "port"), Map.entry("portTaken", "port"), Map.entry("procAtBoot", "proc"),
-            Map.entry("pfOff", "pf"), Map.entry("ipfw", "pf"), Map.entry("pfYours", "pf"), Map.entry("pfBans", "pf"), Map.entry("pfEveryone", "pf"), Map.entry("pfNotYet", "pf"),
+            Map.entry("pfOff", "pf"), Map.entry("ipfw", "pf"), Map.entry("pfRefused", "pf"), Map.entry("pfOwnRules", "pf"), Map.entry("pfYours", "pf"), Map.entry("pfBans", "pf"), Map.entry("pfEveryone", "pf"), Map.entry("pfNotYet", "pf"),
             Map.entry("providerNever", "provider"), Map.entry("providerChanged", "provider"),
             Map.entry("mailNone", "mail"), Map.entry("mailNotFound", "mail"), Map.entry("mailProxied", "mail"),
             Map.entry("mailNotCompared", "mail"), Map.entry("mailElsewhere", "mail"),
@@ -449,6 +458,7 @@ public final class InstallCheck {
         f.clock = run(15, "/usr/sbin/service", "ntpd", "onestatus").success();
         f.dns = resolves("pkg.freebsd.org") || resolves("www.freebsd.org");
         f.portsTaken = InTheWay.ports(portsNeeded());
+        f.mailUser = MailUser.inTheWay();
         try {
             f.freeMb = Files.getFileStore(Path.of("/")).getUsableSpace() >> 20;
         } catch (Exception e) {
@@ -539,6 +549,8 @@ public final class InstallCheck {
         f.pf = Fail2banAutoSetup.pfEnabled();
         f.pfYours = PfPolicy.whose() == PfPolicy.Whose.OTHERS;
         f.ipfw = InTheWay.ipfw();
+        f.pfRefused = PfPolicy.refusedNow();
+        f.ownRulesRefused = f.pfYours ? "" : PfPolicy.ownRulesRefused();
         f.banLines = Fail2banAutoSetup.missingBanLines();
         JSONObject port = PfPolicy.panelPortStatus();
         f.onlyFromCloudflare = port.optBoolean("cloudflareOnly");

@@ -310,8 +310,8 @@ public final class PanelMarker {
         Path tmp = p.resolveSibling("." + p.getFileName() + ".daemoxcp-mail.tmp");
         Files.deleteIfExists(tmp);
         // An immutable file (chflags schg) cannot be replaced: the flag is removed, the file is written, and the
-        // flag goes back on the new file. The panel itself puts it on /var/unbound/forward.conf, so that
-        // local-unbound-setup does not rewrite it: on the production server, on 2026-11-17, the comment there
+        // flag goes back on the new file. The panel itself put it on /var/unbound/forward.conf until 1.0.9
+        // (ForwardConfUnlocked takes it off): on the production server, on 2026-11-17, the comment there
         // had not changed ("Operation not permitted").
         List<String> flags = immutableFlags(p);
         for (String f : flags) chflags("no" + f, p);

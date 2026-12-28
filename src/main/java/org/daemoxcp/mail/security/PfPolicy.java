@@ -116,7 +116,7 @@ public final class PfPolicy {
             "pass in inet proto icmp ", "pass in inet6 proto icmp6", "pass in inet proto udp from port 67 to port 68",
             "pass in proto tcp to port {", "pass in inet proto tcp to port {", "pass in inet6 proto tcp to port {",
             "block return in inet proto tcp to port {", "block return in inet6 proto tcp to port {", SMTP_OUT6_RULE,
-            "include \"" + PfWritten.local + "\"", "table " + TABLE + " persist file ", "pass in" + FROM_CLOUDFLARE, "pass in inet" + FROM_CLOUDFLARE,
+            "include \"" + PfWritten.local + "\"", "include \"" + PfWritten.ACCEPTED + "\"", "table " + TABLE + " persist file ", "pass in" + FROM_CLOUDFLARE, "pass in inet" + FROM_CLOUDFLARE,
             "pass in inet6" + FROM_CLOUDFLARE);
 
     /**
@@ -348,11 +348,11 @@ public final class PfPolicy {
     }
 
     /** The panel's pf.conf with the current ports (the button that creates a missing pf.conf). */
-    public static String renderNow() {
+    public static String renderNow() throws java.io.IOException {
         int cloudflareOnly = cloudflareOnlyPort();
         if (cloudflareOnly > 0) CloudflareRanges.writeTableAtBoot();
         return PfWritten.withLocal(render(currentPorts(), null, org.daemoxcp.mail.system.IpFamily.pfKeyword(),
-                org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6(), cloudflareOnly));
+                org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6(), cloudflareOnly)).pfConf();
     }
 
     /** The TCP ports sshd listens on now, from the output of sockstat -46l -P tcp. */
@@ -442,14 +442,16 @@ public final class PfPolicy {
             }
             String next = transform(current, ports, org.daemoxcp.mail.system.IpFamily.pfKeyword(), org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6(),
                     cloudflareOnly);
-            if (next != null) next = PfWritten.withLocal(next);
+            PfWritten.Whole own = next == null ? null : PfWritten.withLocal(next);
+            if (own != null) next = own.pfConf();
             // The same rules the panel would write now are the panel's, whoever wrote them.
             if (next == null || !panels(current) && !PfWritten.rules(next).equals(PfWritten.rules(current))) {
                 LOGGER.info("[PfPolicy] /etc/pf.conf has rules the panel does not write: left as it is, every port it lets in stays open");
                 return;
             }
             PfWritten.add(current);
-            if (next.equals(current)) {
+            // The same file, and pf without it: its own rules changed, or a start of the server at which pf refused it.
+            if (next.equals(current) && !own.news() && PfConfFile.inForce()) {
                 dropUnusedTable(current);
                 return;
             }
@@ -614,6 +616,30 @@ public final class PfPolicy {
         } catch (Exception e) {
             return org.daemoxcp.mail.i18n.I18n.tr("cfi.panelPort.notSaved", java.util.Map.of("file", String.valueOf(FROM_FILE),
                     "e", org.daemoxcp.mail.util.ErrorText.detail("PfPolicy", e)));
+        }
+    }
+
+    /** The rules the panel would write now, whoever's the pf.conf in place is (--pf-rules). Nothing changes. */
+    public static String rulesNow() {
+        return render(currentPorts(), null, org.daemoxcp.mail.system.IpFamily.pfKeyword(), org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6(), cloudflareOnlyPort());
+    }
+
+    /** Why pf refuses pf.conf as it is now, or "" (no pf.conf, or ipfw's server, too): for the installation's check. */
+    public static String refusedNow() {
+        try {
+            Path conf = PfConfFile.path();
+            return Files.isRegularFile(conf) && !org.daemoxcp.mail.system.InTheWay.ipfw() ? PfConfFile.refused(Files.readString(conf, StandardCharsets.UTF_8)) : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** Why pf refuses the administrator's own rules (PfWritten), which are then left out, or "". */
+    public static String ownRulesRefused() {
+        try {
+            return Files.isRegularFile(PfConfFile.path()) ? PfWritten.localRefused(PfWritten.withoutLocal(Files.readString(PfConfFile.path(), StandardCharsets.UTF_8))) : "";
+        } catch (Exception e) {
+            return "";
         }
     }
 }

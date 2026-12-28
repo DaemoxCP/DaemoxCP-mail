@@ -342,8 +342,18 @@ public class ServiceFolderLinksTest {
                     System.out.println("    " + String.valueOf(result).replaceAll("\\s+", " ").replaceAll("(.{300}).*", "$1..."));
                     check("the root file behind the link untouched, not immutable (" + state(v).replace('\n', ' ') + ")",
                             state(v).equals(before));
-                    check("forward.conf is the panel's file now, root:unbound 644, immutable (" + state(fc).replace('\n', ' ') + ")",
-                            state(fc).startsWith("root:unbound rw-r--r-- [schg] # DaemoxCP Mail"));
+                    check("forward.conf is the panel's file now, root:unbound 644, and root can change it (" + state(fc).replace('\n', ' ') + ")",
+                            state(fc).startsWith("root:unbound rw-r--r-- [") && !state(fc).contains("schg") && state(fc).contains("] # DaemoxCP Mail"));
+                    sh("chflags schg " + fc);
+                    ForwardConfUnlocked.ensureAtBoot();
+                    check("  locked by a version until 1.0.9: unlocked at the start", !state(fc).contains("schg") && state(fc).contains("# DaemoxCP Mail"));
+                    sh("chflags noschg " + fc + "; echo 'server:' > " + fc + "; chflags schg " + fc);
+                    ForwardConfUnlocked.ensureAtBoot();
+                    check("  another file somebody locked: left as it is", state(fc).contains("schg"));
+                    sh("chflags noschg " + fc + "; rm -f " + fc + "; ln -s '" + v + "' " + fc + "; chflags -h schg " + fc);
+                    ForwardConfUnlocked.ensureAtBoot();
+                    check("  a link in its place: neither it nor what it leads to is touched", state(v).equals(before)
+                            && sh("ls -ldo " + fc).output().contains("schg"));
                     String copies = sh("ls /var/unbound | grep -c '^forward.conf.bak' || true").outputTrim();
                     check("no copy of the root file next to it (" + copies + ")", copies.equals("0"));
                     String now = Shell.run(Duration.ofSeconds(10), "sysrc", "-n", "local_unbound_forwarders").outputTrim();

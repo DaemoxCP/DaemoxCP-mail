@@ -365,6 +365,8 @@ public class Main {
             if ("--panel-port".equals(args[i])) {
                 System.exit(ConsoleCommands.setPanelPort(i + 1 < args.length ? args[i + 1] : null));
             }
+            // The firewall rules the panel would write now, for who keeps a pf.conf of their own: see ConsoleCommands.pfRules.
+            if ("--pf-rules".equals(args[i])) System.exit(ConsoleCommands.pfRules());
             // The installation looked at from beginning to end: see ConsoleCommands.check.
             if (org.daemoxcp.mail.system.InstallCheck.FLAG.equals(args[i])) System.exit(ConsoleCommands.check());
             if ("--addresses".equals(args[i])) {

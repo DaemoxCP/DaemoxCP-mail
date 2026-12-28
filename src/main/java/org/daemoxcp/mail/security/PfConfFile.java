@@ -87,6 +87,29 @@ public final class PfConfFile {
         return load.timedOut() ? "pfctl -f did not answer in " + LIMIT.toSeconds() + " s" : load.outputTrim();
     }
 
+    /**
+     * pfctl talks to the kernel through /dev/pf: without the module not even the syntax test starts. Loading it applies no
+     * rule (pf loaded and off does not look at the traffic).
+     */
+    static void module() {
+        if (!Shell.run(Duration.ofSeconds(10), "kldstat", "-q", "-m", "pf").success())
+            Shell.run(Duration.ofSeconds(20), "kldload", "pf");
+    }
+
+    /** Why pf refuses these rules, on one line, or "" when it accepts them. Nothing is loaded. */
+    static String refused(String text) {
+        module();
+        Shell.Result r = Shell.runWithInput(LIMIT, text, pfctl, "-nf", "-");
+        if (r.success()) return "";
+        String said = r.timedOut() ? "pfctl -nf did not answer in " + LIMIT.toSeconds() + " s" : r.outputTrim().replaceAll("\\s*\\R\\s*", "; ");
+        return said.isEmpty() ? "pfctl -nf exited with " + r.exitCode() : said.length() > 300 ? said.substring(0, 300) : said;
+    }
+
+    /** pf has the panel's rules: its first one closes everything that is not let in. */
+    static boolean inForce() {
+        return Shell.run(Duration.ofSeconds(15), pfctl, "-sr").output().contains("block drop in all");
+    }
+
     /** pf is enabled: "Status: Enabled" in pfctl -s info, whose exit code is 0 either way. */
     static boolean enabled() {
         return Shell.run(Duration.ofSeconds(15), pfctl, "-s", "info").output().contains("Status: Enabled");

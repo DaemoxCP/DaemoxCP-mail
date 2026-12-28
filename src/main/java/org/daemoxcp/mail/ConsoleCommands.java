@@ -347,6 +347,26 @@ public final class ConsoleCommands {
     }
 
     /**
+     * The pf rules the panel would write now, on the output: for who keeps a pf.conf of their own and wants to take some,
+     * or only to read them. Nothing changes. As root: the panel's settings are root's. The choices kept in the database
+     * (POP3, the webmail, the family) count only when MySQL answers.
+     *   java -jar daemoxcp-mail.jar --pf-rules
+     */
+    static int pfRules() {
+        if (!"root".equals(System.getProperty("user.name"))) {
+            System.err.println(org.daemoxcp.mail.i18n.I18n.tr("console.panelPort.root"));
+            return 77;
+        }
+        java.util.logging.Logger rootLogger = java.util.logging.Logger.getLogger("");
+        rootLogger.setLevel(java.util.logging.Level.WARNING);
+        for (java.util.logging.Handler h : rootLogger.getHandlers()) h.setLevel(java.util.logging.Level.WARNING);
+        String notConnected = Main.connectFromConfig();
+        if (notConnected != null) System.err.println(notConnected);
+        System.out.print(org.daemoxcp.mail.security.PfPolicy.rulesNow());
+        return 0;
+    }
+
+    /**
      * The panel's port only from Cloudflare, off or on again from the server's terminal (26/11/2026, as in DaemoxCP
      * Web): to get into the panel when Cloudflare is in the way (a name that changed, a proxy that is down), set things
      * right from the panel, then turn it on again. As root, from the panel's folder, with the service running or not:

@@ -15,10 +15,11 @@ import java.util.TreeSet;
  *  2. a file whose fingerprint was kept: the panel's while its rules are those; not with one rule more, one less, one port
  *     more, also when the rule is one the panel could have written; again the panel's when the change is undone;
  *  3. only the last few fingerprints are kept, and the newest is always there;
- *  4. the file of the administrator's own rules: read in only when it is root's and nobody else can write it; the file that
- *     reads it in is still the panel's; without it the line goes; with the real pfctl, as root on FreeBSD, the rules are the last.
+ *  4. the file of the administrator's own rules: read in as the last ones, by the real pfctl;
+ *  5. with a mistake in it, the last ones pf accepted are read in instead, and where the mistake is is said;
+ *  6. only when it is root's and nobody else can write it; without it the line goes.
  *
- * It uses a temporary folder only. Usage: java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.PfWrittenTest
+ * As root on FreeBSD (it asks pfctl, and loads nothing), in a temporary folder only. Usage: java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.PfWrittenTest
  */
 public class PfWrittenTest {
 
@@ -31,6 +32,12 @@ public class PfWrittenTest {
 
     static PfPolicy.Ports ports(List<Integer> ssh, List<Integer> services) {
         return new PfPolicy.Ports(new TreeSet<>(ssh), new TreeSet<>(services));
+    }
+
+    static boolean newRules(String text, String mine) throws Exception {
+        Files.writeString(PfWritten.local, text);
+        PfWritten.Whole w = PfWritten.withLocal(mine);
+        return w.news() && w.refused().isEmpty() && w.pfConf().endsWith(PfWritten.include(PfWritten.local) + "\n") && Files.readString(PfWritten.accepted()).equals(text);
     }
 
     public static void main(String[] args) throws Exception {
@@ -75,32 +82,53 @@ public class PfWrittenTest {
 
             System.out.println("4. the administrator's own rules");
             PfWritten.local = dir.resolve("pf.conf.local");
-            check("no such file: nothing is added", PfWritten.withLocal(mine).equals(mine));
-            Files.writeString(PfWritten.local, "pass in proto udp to port 51820 keep state\n");
+            check("no such file: nothing is added", PfWritten.withLocal(mine).equals(new PfWritten.Whole(mine, false, "")));
+            String right = "# m\u00eda\npass in proto udp to port 51820 keep state\n";
+            Files.writeString(PfWritten.local, right);
             Files.setPosixFilePermissions(PfWritten.local, PosixFilePermissions.fromString("rw-r--r--"));
-            String with = PfWritten.withLocal(mine);
-            check("there: read in, on the last line", with.startsWith(mine) && with.endsWith("\n" + PfWritten.include() + "\n"));
+            PfWritten.Whole with = PfWritten.withLocal(mine);
+            check("there: read in, on the last line, and new" + with.refused(), with.pfConf().startsWith(mine) && with.pfConf().endsWith("\n" + PfWritten.include(PfWritten.local) + "\n") && with.news() && with.refused().isEmpty());
+            check("  kept as pf accepted it, root's alone", Files.readString(PfWritten.accepted()).equals(right) && PosixFilePermissions.toString(Files.getPosixFilePermissions(PfWritten.accepted())).equals("rw-------"));
+            check("  the second time it is not new", PfWritten.withLocal(mine).equals(new PfWritten.Whole(with.pfConf(), false, "")));
+            check("  the line taken out again: the panel's rules alone", PfWritten.rules(PfWritten.withoutLocal(with.pfConf())).equals(PfWritten.rules(mine)));
+            Path conf = Files.writeString(dir.resolve("with.conf"), with.pfConf());
+            org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run("/sbin/pfctl", "-nvf", conf.toString());
+            check("  pf reads it in, last" + (r.success() ? "" : " (" + r.outputTrim() + ")"), r.success() && r.outputTrim().lines().reduce((a, b) -> b).orElse("").contains("51820"));
+
+            System.out.println("5. a mistake in it: pf takes a pf.conf whole or not at all, and at the server's start it would have no rules");
+            Files.writeString(PfWritten.local, right + "pass in proto udp to prot 51821\n");
+            PfWritten.Whole wrong = PfWritten.withLocal(mine);
+            check("the ones pf accepted before are read in instead", wrong.pfConf().startsWith(mine) && wrong.pfConf().endsWith("\n" + PfWritten.include(PfWritten.accepted()) + "\n"));
+            check("  where the mistake is, said (" + wrong.refused() + ")", wrong.refused().contains(PfWritten.local + ":3") && !wrong.refused().contains("\n"));
+            check("  the same for the installation's check", PfWritten.localRefused(mine).equals(wrong.refused()));
+            check("  the last good ones stay as they were", Files.readString(PfWritten.accepted()).equals(right));
+            check("  pf accepts the whole", PfConfFile.refused(wrong.pfConf()).isEmpty());
+            check("  the file is still the panel's to read", PfWritten.rules(PfWritten.withoutLocal(wrong.pfConf())).equals(PfWritten.rules(mine)));
+            check("put right, with one more rule: theirs again, and to be loaded", newRules(right + "pass in proto udp to port 51821\n", mine));
+            Files.delete(PfWritten.accepted());
+            Files.writeString(PfWritten.local, "pass in proto udp to prot 51820\n");
+            check("a mistake from the first day: the panel's rules alone", PfWritten.withLocal(mine).pfConf().equals(mine));
+
+            System.out.println("6. whose it must be");
+            Files.writeString(PfWritten.local, right);
+            PfWritten.withLocal(mine);
             for (String mode : List.of("rw-rw-r--", "rw-r--rw-")) {
                 Files.setPosixFilePermissions(PfWritten.local, PosixFilePermissions.fromString(mode));
-                check("others can write it (" + mode + "): not read in", PfWritten.withLocal(mine).equals(mine));
+                check("others can write it (" + mode + "): not read in", PfWritten.withLocal(mine).pfConf().equals(mine));
             }
+            check("  and what was kept of it is gone", !Files.exists(PfWritten.accepted()));
             Files.setPosixFilePermissions(PfWritten.local, PosixFilePermissions.fromString("rw-r--r--"));
             PfWritten.owner = "nobody-" + PfWritten.owner;
-            check("somebody else's: not read in", PfWritten.withLocal(mine).equals(mine));
+            check("somebody else's: not read in", PfWritten.withLocal(mine).pfConf().equals(mine));
             PfWritten.owner = Files.getOwner(dir).getName();
             Path elsewhere = Files.move(PfWritten.local, dir.resolve("elsewhere"));
             Files.createSymbolicLink(PfWritten.local, elsewhere);
-            check("a link: not read in", PfWritten.withLocal(mine).equals(mine));
+            check("a link: not read in", PfWritten.withLocal(mine).pfConf().equals(mine));
             Files.delete(PfWritten.local);
             Files.move(elsewhere, PfWritten.local);
-            if (Files.isExecutable(Path.of("/sbin/pfctl")) && "root".equals(System.getProperty("user.name"))) {
-                Path rules = Files.writeString(dir.resolve("with.conf"), "set skip on lo\nblock in all\npass out all keep state\n" + PfWritten.include() + "\n");
-                org.daemoxcp.mail.util.Shell.Result r = org.daemoxcp.mail.util.Shell.run("/sbin/pfctl", "-nvf", rules.toString());
-                check("the real pfctl reads it in, last" + (r.success() ? "" : " (" + r.outputTrim() + ")"), r.success() && r.outputTrim().lines().reduce((a, b) -> b).orElse("").contains("51820"));
-                Files.writeString(PfWritten.local, "pass in proto udp to prot 51820\n");
-                r = org.daemoxcp.mail.util.Shell.run("/sbin/pfctl", "-nf", rules.toString());
-                check("a mistake in it: pfctl refuses the whole, so the pf.conf in force stays", !r.success());
-            } else System.out.println("  (the real pfctl: only as root on FreeBSD)");
+            PfWritten.withLocal(mine);
+            Files.delete(PfWritten.local);
+            check("taken away: gone, what was kept of it too, and pf to be told", PfWritten.withLocal(mine).equals(new PfWritten.Whole(mine, true, "")) && !Files.exists(PfWritten.accepted()));
         } finally {
             PfConfFile.conf = realConf;
             PfWritten.local = realLocal;

@@ -79,7 +79,7 @@ public class SetTimeOnSystem {
 
             echo "The DNS: Cloudflare's..."
             # The files as they were, once: to go back, copy them over.
-            for f in /etc/resolv.conf /etc/dhclient.conf; do
+            for f in /etc/resolv.conf /etc/resolvconf.conf; do
                 if [ -f "$f" ] && [ ! -e "$f.before-daemoxcp" ]; then cp -p "$f" "$f.before-daemoxcp"; fi
             done
 
@@ -96,29 +96,25 @@ public class SetTimeOnSystem {
             DNS_SUMMARY="$DNS1, $DNS2 (Cloudflare)"
             if sysrc -n local_unbound_enable 2>/dev/null | grep -qiE '^(yes|true|on|1)$' && grep -q "^nameserver 127.0.0.1" /etc/resolv.conf; then
                 DNS_SUMMARY="127.0.0.1 (local_unbound, left as it is)"
-                echo "Local recursive resolver in use: resolv.conf and dhclient.conf left as they are."
+                echo "Local recursive resolver in use: the DNS is left as it is."
             else
 
-            # Update resolv.conf
-            if grep -q "nameserver $DNS1" /etc/resolv.conf && grep -q "nameserver $DNS2" /etc/resolv.conf; then
-                echo "resolv.conf already contains Cloudflare DNS servers."
-            else
-                echo "Updating /etc/resolv.conf..."
-                printf 'nameserver %s\\nnameserver %s\\n' "$DNS1" "$DNS2" > /etc/resolv.conf
-                echo "resolv.conf updated with Cloudflare DNS servers."
-            fi
-
-            # Update dhclient.conf to persist DNS settings
-            if grep -q "supersede domain-name-servers 1.1.1.1, 1.0.0.1;" /etc/dhclient.conf 2>/dev/null; then
-                echo "dhclient.conf already contains correct DNS configuration."
-            else
-                if grep -q "supersede domain-name-servers" /etc/dhclient.conf 2>/dev/null; then
-                    sed -i '' 's/supersede domain-name-servers.*$/supersede domain-name-servers 1.1.1.1, 1.0.0.1;/' /etc/dhclient.conf
-                    echo "Updated existing DNS configuration in dhclient.conf"
-                else
-                    echo 'supersede domain-name-servers 1.1.1.1, 1.0.0.1;' >> /etc/dhclient.conf
-                    echo "Added DNS configuration to dhclient.conf"
+            # FreeBSD makes resolv.conf with resolvconf(8), from what DHCP and the router say: written by hand, it lasts
+            # until the next lease. The servers to ask first go into resolvconf's own file; the network's stay after them.
+            if head -1 /etc/resolv.conf 2>/dev/null | grep -q resolvconf && command -v resolvconf > /dev/null; then
+                NEW=$(mktemp /etc/resolvconf.conf.XXXXXX) || exit 1
+                { grep -v '^name_servers=' /etc/resolvconf.conf 2>/dev/null; printf 'name_servers="%s %s"\\n' "$DNS1" "$DNS2"; } > "$NEW"
+                chmod 644 "$NEW"
+                mv -f "$NEW" /etc/resolvconf.conf
+                resolvconf -u
+                if [ "$(sed -n 's/^nameserver //p' /etc/resolv.conf | head -1)" != "$DNS1" ]; then
+                    echo "Error: resolvconf did not put $DNS1 first in /etc/resolv.conf"
+                    exit 1
                 fi
+                echo "Written in /etc/resolvconf.conf, resolv.conf made again."
+            else
+                printf 'nameserver %s\\nnameserver %s\\n' "$DNS1" "$DNS2" > /etc/resolv.conf
+                echo "Written in /etc/resolv.conf, which nothing else writes on this server."
             fi
 
             fi

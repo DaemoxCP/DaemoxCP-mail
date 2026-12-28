@@ -483,8 +483,14 @@ public class DnsRecordsGenerator {
      * took it for an address, and "Configure everything" could publish "v=spf1 ip4:YOUR_SERVER_IP mx -all". And
      * from the network interfaces it also accepted a 100.64.x.x (provider NAT), or discarded a 172.32.x.x by
      * mistake. Now: an address that is not public does not count, from either path.
+     *
+     * The server's own address first, the one it goes out with: until 28/12/2026 three services on the Internet were asked
+     * each time, on servers that had it on their network card too. They are asked only when it is not there (a provider
+     * that translates the addresses).
      */
     public String detectServerIp() {
+        String own = goesOutWith("1.1.1.1");
+        if (isPublicIpv4(own)) return own;
         // Try multiple services for reliability
         String[] services = {
             "https://api.ipify.org",
@@ -533,6 +539,16 @@ public class DnsRecordsGenerator {
         return "";
     }
 
+    /** The address this server would use to reach that one, as the kernel's routes say: nothing is sent. "" without a route. */
+    static String goesOutWith(String there) {
+        try (java.net.DatagramSocket s = new java.net.DatagramSocket()) {
+            s.connect(new java.net.InetSocketAddress(InetAddress.ofLiteral(there), 53));
+            return s.getLocalAddress().getHostAddress().replaceAll("%.*$", "");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     /**
      * True only for a public IPv4, written in decimal form with four parts. Excluded: 0/8, 10/8, 100.64/10 (provider
      * NAT), 127/8, 169.254/16, 172.16/12, 192.0.0/24, 192.0.2/24, 192.168/16, 198.18/15, 198.51.100/24,
@@ -556,11 +572,13 @@ public class DnsRecordsGenerator {
     }
 
     /**
-     * The server's public IPv6, or "" if it is not known. First it asks a service reachable only over IPv6
-     * (so it answers only if the server really goes out over IPv6), then it looks at the network interfaces. Only
-     * global addresses (2000::/3), never documentation, local or link-local ones.
+     * The server's public IPv6, or "" if it is not known: the one it goes out with, otherwise what a service reachable
+     * only over IPv6 says, otherwise the network interfaces. Only global addresses (2000::/3), never documentation, local
+     * or link-local ones.
      */
     public String detectServerIpv6() {
+        String own = goesOutWith("2606:4700:4700::1111");
+        if (isPublicIpv6(own)) return own;
         try {
             HttpURLConnection conn = (HttpURLConnection) new URL("https://api6.ipify.org").openConnection();
             conn.setConnectTimeout(5000);

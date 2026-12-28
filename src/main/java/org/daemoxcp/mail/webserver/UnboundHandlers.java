@@ -746,7 +746,7 @@ final class UnboundHandlers {
                     } catch (java.io.IOException e) {
                         log.append("⚠ ").append(I18n.tr("server.unbound.log.noCopy", Map.of("path", fcPath.toString(), "error", String.valueOf(e.getMessage())))).append("\n");
                     }
-                    // install(1) takes the immutable flag off the file it replaces (step 6 puts it back).
+                    // install(1) takes off the immutable flag that the versions until 1.0.9 put on this file.
                     putUnboundFile(fcPath, "# DaemoxCP Mail: direct recursive mode, forward-zones DISABLED\n", null);
                     log.append("✓ ").append(I18n.tr("server.unbound.log.forwardConfEmptied")).append("\n");
                 }
@@ -754,21 +754,7 @@ final class UnboundHandlers {
                 log.append("⚠ ").append(I18n.tr("server.unbound.log.forwardConfFailed", Map.of("error", String.valueOf(e.getMessage())))).append("\n");
             }
 
-            // 6) Make forward.conf IMMUTABLE -- local-unbound-setup can no longer overwrite it
-            try {
-                // -h: on a link put there in its place, the flag goes on the link, not on the file it points to.
-                org.daemoxcp.mail.util.Shell.Result pCh = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5),
-                        "/bin/chflags", "-h", "schg", "/var/unbound/forward.conf");
-                if (pCh.success()) {
-                    log.append("✓ ").append(I18n.tr("server.unbound.log.chflagsDone")).append("\n");
-                } else {
-                    log.append("⚠ ").append(I18n.tr("server.unbound.log.chflagsFailed")).append("\n");
-                }
-            } catch (Exception e) {
-                log.append("⚠ ").append(I18n.tr("server.unbound.log.chflagsError", Map.of("error", String.valueOf(e.getMessage())))).append("\n");
-            }
-
-            // 7) RESTART (not reload) -- reload does not reread forward.conf if the include has changed
+            // 6) RESTART (not reload) -- reload does not reread forward.conf if the include has changed
             // The log said "restarted" also when the restart failed: now it says the exit
             org.daemoxcp.mail.util.Shell.Result restart = run(20, "/usr/sbin/service", "local_unbound", "restart");
             String reloadOut = restart.output();

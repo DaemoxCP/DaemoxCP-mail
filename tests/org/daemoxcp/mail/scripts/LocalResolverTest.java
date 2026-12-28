@@ -163,9 +163,9 @@ public class LocalResolverTest {
         check("it has its DNS part", a >= 0 && b > a);
         if (a >= 0 && b > a) {
             Sandbox t = new Sandbox(home.resolve("timezone"));
-            Path dhclient = t.dir.resolve("dhclient.conf");
+            Path named = t.dir.resolve("named-servers.conf");
             String block = "set -- Europe/Rome no-clock ${ASKED:-cloudflare-dns}\n" + timezone.substring(a, b) + "echo \"DNS: $DNS_SUMMARY\"\n";
-            block = block.replace("/etc/resolv.conf", t.resolv.toString()).replace("/etc/dhclient.conf", dhclient.toString());
+            block = block.replace("/etc/resolv.conf", t.resolv.toString()).replace("/etc/resolvconf.conf", named.toString());
             check("after the replacement it no longer names /etc", !block.contains("/etc/"));
             Path blockFile = home.resolve("timezone-dns.sh");
             Files.writeString(blockFile, block, StandardCharsets.UTF_8);
@@ -176,21 +176,20 @@ public class LocalResolverTest {
             Run tz1 = t.run(blockFile);
             check("with the local resolver on it does not touch resolv.conf",
                     local.equals(Files.readString(t.resolv)) && tz1.out.contains("left as"));
-            check("and it does not touch dhclient.conf", !Files.exists(dhclient));
+            check("and it does not touch resolvconf.conf", !Files.exists(named));
 
             t.reset(original, null, "ok");
             Path notAsked = home.resolve("timezone-no-dns.sh");
             Files.writeString(notAsked, block.replace("${ASKED:-cloudflare-dns}", "no-dns"), StandardCharsets.UTF_8);
             Run tz0 = t.run(notAsked);
-            check("not asked for: neither file is touched", original.equals(Files.readString(t.resolv)) && !Files.exists(dhclient)
+            check("not asked for: neither file is touched", original.equals(Files.readString(t.resolv)) && !Files.exists(named)
                     && tz0.out.contains("left as it is"));
 
             t.reset(original, null, "ok");
             Run tz2 = t.run(blockFile);
             check("asked for, without a local resolver: 1.1.1.1",
                     Files.readString(t.resolv).contains("nameserver 1.1.1.1") && tz2.out.contains("1.1.1.1"));
-            check("and dhclient.conf keeps it at the next renewal", Files.exists(dhclient)
-                    && Files.readString(dhclient).contains("supersede domain-name-servers 1.1.1.1, 1.0.0.1;"));
+            check("  resolv.conf is not resolvconf's here: its file is not made", !Files.exists(named));
         }
 
         OUT.println("\n" + (failed == 0 ? "ALL GREEN" : failed + " CHECKS FAILED"));

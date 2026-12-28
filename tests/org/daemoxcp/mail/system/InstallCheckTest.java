@@ -99,6 +99,7 @@ public class InstallCheckTest {
         mistake("clock LOOK", f -> f.clock = false);
         mistake("dns WRONG", f -> f.dns = false);
         mistake("portsTaken WRONG", f -> f.portsTaken = List.of("443 (httpd)"));
+        mistake("mailUser WRONG", f -> f.mailUser = List.of("user postgres (5000)"));
         mistake("space WRONG", f -> f.freeMb = 900);
         mistake("space LOOK", f -> f.freeMb = 5_000);
         mistake("memory LOOK", f -> f.memoryMb = 1_990);
@@ -115,6 +116,8 @@ public class InstallCheckTest {
             if (a.state != OutsideCheck.State.OK) mistake("outside " + a.state + "|" + a, f -> f.outside = outside(a));
         mistake("pfOff LOOK", f -> f.pf = f.onlyFromCloudflare = false);
         mistake("ipfw LOOK", f -> { f.pf = f.onlyFromCloudflare = false; f.ipfw = true; });
+        mistake("pfRefused WRONG", f -> f.pfRefused = "/etc/pf.conf:12: syntax error");
+        mistake("pfOwnRules LOOK", f -> f.ownRulesRefused = "/etc/pf.conf.local:3: syntax error");
         mistake("pfEveryone LOOK", f -> { f.onlyFromCloudflare = false; f.everyoneByChoice = true; });
         mistake("pfNotYet LOOK", f -> f.onlyFromCloudflare = false);
         mistake("pfYours LOOK", f -> { f.pfYours = true; f.onlyFromCloudflare = false; });
