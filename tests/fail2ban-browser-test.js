@@ -12,8 +12,9 @@
 //      (set_jail_filter) changes nothing.
 //   4. An address never banned (add_jail_ignoreip, remove_jail_ignoreip), from a documentation range: fail2ban-client
 //      lists it, then no longer.
-//   5. A ban and an unban of a documentation address: fail2ban-client, pf's table and the comparison with pf have it,
-//      then not; banned again and unbanned from every jail.
+//   5. A jail's ban of a documentation address: the page has it with its end, pf's table and the comparison with pf too;
+//      given another time by hand it is in the table that closes every port, and ends by itself after its minute. A ban
+//      for ever, an IPv6 address (its whole /64), the addresses that must not be banned; a ban ended.
 //   6. The checks: the filter tried on each jail's log (verify_filter), the address lookup (ip_info) and a wrong
 //      address refused, the Fail2ban health report (the watched logs, the bans applied in pf).
 //   7. The mail jails installed again (install_mail_jails): fail2ban running, the same jails.
@@ -23,8 +24,7 @@
 //      module already there) does what it says and nothing more; a reload with fail2ban stopped refused, naming the
 //      command. Not start_pf, which runs "service pf start" and flushes pf's states, nor install_fail2ban, which would
 //      ask pkg for a newer fail2ban.
-//   9. The answers in Italian, from a second browser that speaks it: a ban, an unban, an unban from every jail, a
-//      ban in a jail that does not exist, a jail's settings saved, a reload, the health page's reload, each the text of
+//   9. The answers in Italian, from a second browser that speaks it: two refusals of the bans by hand, a jail's settings saved, a reload, the health page's reload, each the text of
 //      it.json (they were fixed English sentences until 14/12/2026, the health page's reload until 15/12/2026).
 //   At the end the jails' settings, their never-banned lists and their files, pf.conf, loader.conf and the rc.conf
 //   values of fail2ban and pf are the same as at the start, and neither the machine this test runs from nor the test's
@@ -46,8 +46,7 @@ const F2B = '/usr/local/bin/fail2ban-client';
 const FILES = '/usr/local/etc/fail2ban/jail.local /usr/local/etc/fail2ban/jail.d/*';
 // Documentation addresses (RFC 5737): nobody's, never routed. The two banned are ones fail2ban's own log does not
 // hold: the recidive jail reads that log and bans an address banned three times in a day. Three runs of this test
-// did that (14/12/2026); so did two runs whose random pick among fifty addresses was the same (14/12/2026, later),
-// since each run bans BANNED_IT twice.
+// did that (14/12/2026); so did two runs whose random pick among fifty addresses was the same (14/12/2026, later).
 const NEVER_BANNED = '192.0.2.77';
 let BANNED = '', BANNED_IT = '';
 // The panel's texts, by key, with their {placeholders} filled: what an answer must say in each language.
@@ -96,6 +95,7 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
     // What the repairs could change: pf.conf, loader.conf, fail2ban's and pf's start at boot.
     const SYSTEM = 'sha256 -q /etc/pf.conf /boot/loader.conf; sysrc -n fail2ban_enable pf_enable';
     const systemBefore = remote(SYSTEM);
+    const LIST = 'cat /var/db/daemoxcp-mail/permaban.list', listBefore = remote(LIST);
     [BANNED, BANNED_IT] = unseenAddresses();
     let page, putBack = '';
     // Part 8 turns fail2ban and pf off at boot and stops fail2ban: whatever happened, the start at boot is put back as
@@ -189,24 +189,46 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         r = await post('/api/fail2ban', { action: 'remove_jail_ignoreip', jail: jail, ip: NEVER_BANNED });
         check(NEVER_BANNED + ' removed (' + r.message + ')', r.success === true && !listed(f2b('get ' + jail + ' ignoreip')).includes(NEVER_BANNED));
 
-        console.log('\n== 5. A ban and an unban ==');
-        r = await post('/api/fail2ban', { action: 'ban', jail: jail, ip: BANNED });
-        check(BANNED + ' banned (' + r.message + ')', r.success === true && bannedIn(jail).includes(BANNED));
+        console.log('\n== 5. Bans, fail2ban\'s and by hand ==');
+        const bans = async () => (await get('?action=banned'));
+        const byHand = async a => ((await bans()).bans || []).find(b => b.address === a && b.jail === '');
+        const inTable = () => remote('pfctl -t permaban -T show 2>/dev/null || true').split(/\s+/).filter(Boolean);
+        f2b('set ' + jail + ' banip ' + BANNED);
+        let list = await bans();
+        const its = (list.bans || []).find(b => b.address === BANNED && b.jail === jail);
+        const lasts = its ? (new Date(its.until) - new Date(its.since)) / 1000 : 0;
+        check(BANNED + ' banned by ' + jail + ': the page has it, for the jail\'s ' + cfg.ban_time + ' s (' + lasts + ')', !!its && (list.notRead || []).length === 0 && lasts === Number(cfg.ban_time)
+            && Math.abs(new Date(list.now) - new Date(its.since)) < 60000);
         let cmp = await post('/api/fail2ban', { action: 'pf_comparison' });
         const row = (cmp.jails || []).find(j => j.jail === jail) || {};
         const table = row.anchor && row.table ? remote('pfctl -a ' + row.anchor + ' -t ' + row.table + ' -T show 2>/dev/null || true') : '';
         check('pf\'s table has it (' + row.anchor + ', ' + row.table + '), and the comparison says so',
             cmp.success === true && table.split(/\s+/).includes(BANNED) && (row.in_firewall || []).includes(BANNED)
             && (row.believed_banned || []).includes(BANNED));
-        r = await post('/api/fail2ban', { action: 'unban', jail: jail, ip: BANNED });
-        cmp = await post('/api/fail2ban', { action: 'pf_comparison' });
-        const after = (cmp.jails || []).find(j => j.jail === jail) || {};
-        check(BANNED + ' unbanned (' + r.message + '): neither fail2ban nor pf has it',
-            r.success === true && !bannedIn(jail).includes(BANNED) && !(after.in_firewall || []).includes(BANNED));
-        r = await post('/api/fail2ban', { action: 'ban', jail: jail, ip: BANNED });
-        const unbanAll = await post('/api/fail2ban', { action: 'unban', ip: BANNED });
-        check('banned again and unbanned from every jail (' + unbanAll.message + '): no jail has it',
-            r.success === true && unbanAll.success === true && jails.every(j => !bannedIn(j).includes(BANNED)));
+        r = await post('/api/fail2ban', { action: 'ban_add', address: BANNED, seconds: 60, note: 'live test' });
+        let mine = await byHand(BANNED);
+        check('given another time by hand: one minute, and the jail\'s ban gives way', r.success === true && r.address === BANNED && !!mine && mine.note === 'live test'
+            && new Date(mine.until) - new Date(mine.since) === 60000 && !bannedIn(jail).includes(BANNED));
+        check('  in pf\'s table that closes every port', inTable().includes(BANNED));
+        r = await post('/api/fail2ban', { action: 'ban_add', address: BANNED_IT, seconds: 0, note: '' });
+        check(BANNED_IT + ' for ever', r.success === true && ((await byHand(BANNED_IT)) || {}).until === null && inTable().includes(BANNED_IT));
+        r = await post('/api/fail2ban', { action: 'ban_add', address: '2001:db8:77:1::9', seconds: 3600, note: '' });
+        check('an IPv6 address: its whole /64 (' + r.address + ')', r.address === '2001:db8:77:1::/64' && inTable().includes('2001:db8:77:1::/64'));
+        const seen = await get('?action=ip_info&ip=' + BANNED);
+        for (const [what, address] of [['this server\'s own address', '127.0.0.1'], ['one of Cloudflare\'s', '104.16.0.1'], ['a network too wide', '10.0.0.0/8'], ['a name', 'example.net']]) {
+            r = await post('/api/fail2ban', { action: 'ban_add', address: address, seconds: 60, note: '' });
+            check(what + ': refused (' + r.error + ')', r.success !== true && !!r.error && !inTable().includes(address));
+        }
+        check('the address lookup of a banned one answers', seen.ip === BANNED);
+        r = await post('/api/fail2ban', { action: 'ban_remove', address: BANNED_IT });
+        check(BANNED_IT + ' ended: gone from the page and from pf', r.success === true && !r.still && !await byHand(BANNED_IT) && !inTable().includes(BANNED_IT));
+        r = await post('/api/fail2ban', { action: 'ban_remove', address: BANNED_IT });
+        check('  ended twice: refused (' + r.error + ')', r.success === false && r.error === tr('en', 'server.guard.notBanned'));
+        await post('/api/fail2ban', { action: 'ban_remove', address: '2001:db8:77:1::/64' });
+        // The minute ends by itself: the panel looks every 20 seconds.
+        let gone = false;
+        for (let i = 0; i < 50 && !gone; i++) { await new Promise(res => setTimeout(res, 2000)); gone = !inTable().includes(BANNED); }
+        check('the minute ends by itself: out of pf, of the page and of the file', gone && !await byHand(BANNED) && !remote('cat /var/db/daemoxcp-mail/permaban.list').includes(BANNED));
 
         console.log('\n== 6. The checks ==');
         for (const j of jails) {
@@ -350,22 +372,17 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         // panel just started, as every live test starts, it takes up to 30 s on the VM's four processors.
         await page.waitForLoadState('networkidle', { timeout: 90000 });
         const said = (what, answer, want) => check(what + ': "' + answer.message + '"', answer.message === want && !want.startsWith('?'));
-        r = await post('/api/fail2ban', { action: 'ban', jail: jail, ip: BANNED_IT });
-        said('a ban', r, tr('it', 'server.f2bm.banned', { ip: BANNED_IT, j: jail }));
-        r = await post('/api/fail2ban', { action: 'unban', jail: jail, ip: BANNED_IT });
-        said('an unban', r, tr('it', 'server.f2bm.unbanned', { ip: BANNED_IT, j: jail }));
-        await post('/api/fail2ban', { action: 'ban', jail: jail, ip: BANNED_IT });
-        r = await post('/api/fail2ban', { action: 'unban', ip: BANNED_IT });
-        said('an unban from every jail', r, tr('it', 'server.f2bm.unbannedAll', { ip: BANNED_IT }));
-        r = await post('/api/fail2ban', { action: 'ban', jail: 'nosuchjail', ip: BANNED_IT });
-        said('a ban in a jail that does not exist', r, tr('it', 'server.f2bm.jailMissing', { j: 'nosuchjail' }));
+        r = await post('/api/fail2ban', { action: 'ban_remove', address: BANNED_IT });
+        check('the end of a ban that is not there: "' + r.error + '"', r.error === tr('it', 'server.guard.notBanned'));
+        r = await post('/api/fail2ban', { action: 'ban_add', address: 'example.net', seconds: 60, note: '' });
+        check('a name in place of an address: "' + r.error + '"', r.error === tr('it', 'server.guard.address.address'));
         r = await post('/api/fail2ban', { action: 'update_jail_config', jail: jail, max_retry: cfg.max_retry, find_time: cfg.find_time, ban_time: cfg.ban_time });
         said('a jail\'s settings saved', r, tr('it', 'server.f2bm.configSaved', { j: jail }));
         r = await post('/api/fail2ban', { action: 'reload' });
         said('a reload', r, tr('it', 'server.f2bm.reloaded'));
         r = await post('/api/fail2ban_health', { action: 'reload_fail2ban' });
         said('the health page\'s reload', r, tr('it', 'server.f2bm.reloaded'));
-        check('the Italian and English texts differ', tr('it', 'server.f2bm.banned', { ip: 'a', j: 'b' }) !== tr('en', 'server.f2bm.banned', { ip: 'a', j: 'b' }));
+        check('the Italian and English texts differ', tr('it', 'server.f2bm.reloaded') !== tr('en', 'server.f2bm.reloaded'));
         for (let i = 0; i < 30 && !same(back = (f2b('status').split('\n').find(l => /Jail list:/.test(l)) || '').replace(/.*Jail list:/, '').split(',').map(x => x.trim()).filter(Boolean), jails); i++)
             await new Promise(res => setTimeout(res, 1000));
         check('after the reload the same jails', same(back, jails));
@@ -379,6 +396,7 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
             .every(k => cfgAfter[k] === configBefore[jail][k]));
         check('every jail\'s never-banned list the same as at the start', jails.every(j => same(listed(f2b('get ' + j + ' ignoreip')), ignoreBefore[j])));
         check('this machine (' + me + ') banned in no jail', jails.every(j => !bannedIn(j).includes(me)));
+        check('the list of the bans by hand the same as at the start', remote(LIST) === listBefore);
         check('the test\'s addresses banned in no jail', jails.every(j => [BANNED, BANNED_IT, NEVER_BANNED].every(a => !bannedIn(j).includes(a))));
         const filesAfter = remote('sha256 -r ' + FILES);
         check('jail.local and jail.d the same as at the start', filesAfter === filesBefore);

@@ -628,9 +628,14 @@ error, a mode or a group refused said nothing.
 `fail2ban-notices-browser-test.js` (Playwright, simulated server): the Security page's notices for Fail2ban's reload,
 restart and start, each failed and done: a failure one red notice (role="alert") with the server's message and the
 command's output, a success one green notice (role="status"). On the page before it fails (6 checks): every answer was a
-green notice, with "❌" in front of a failure, a mark panelSay does not read. Since 25/12/2026 also an address banned and
-freed, fail2ban stopped, the mail jails installed and the permanent bans read again, each refused, done and without an
-answer (`panelSayAnswer`, panel-reboot.js).
+green notice, with "❌" in front of a failure, a mark panelSay does not read. Since 25/12/2026 also
+fail2ban stopped and the mail jails installed, each refused, done and without an answer (`panelSayAnswer`,
+panel-reboot.js).
+
+`bans-browser-test.js` (Playwright, simulated server, both languages): the banned addresses of the Security page: who, by
+whom, until when; a ban by hand for minutes, hours, days or for ever; its time changed; its end; every mistake said
+before anything is asked, every refusal with the server's words, a list not read never "nobody"; 320 to 1366 px. The
+same on a real server, with fail2ban and pf, is part 5 of `fail2ban-browser-test.js`.
 
 `blacklist-browser-test.js` (Playwright, simulated server): the DNS page's blacklist check says "All clean" only when
 every list answered; one that did not is on the page, with why. What the lists answer is `BlacklistRetryTest`, on the VM.
@@ -2992,15 +2997,19 @@ red with its file and line. Anywhere (it only reads files).
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.UnusedImportsTest
 
-**PermanentBanLockTest** — the permanent ban's file has one lock (Fail2banPermanentBans.PERMANENT_BAN_LOCK) and every
-operation on it takes it: add, remove, list, the repair of its lines and the reload into pf. Until 16/12/2026 add,
-remove and list were synchronized on the manager, and the reload and the repair took no lock: a repair that rewrote
-the file while the page added an address wrote back the list without it. Each check holds the lock, starts the
-operation in a thread of its own and sees that it waits, then ends once released. Nothing touches the server's list
-(add and remove get a value that is no address, list only reads; the repair and the reload use a list and a pf table
-of their own). Root on the FreeBSD VM.
+**AddressBansTest** — the bans by hand of the Fail2ban page (AddressBans, Fail2banBans.ban and unban), each for as long as it
+was asked: the file, pf's table, the panel and the webmail together; the end by the clock; the file of before
+28/12/2026, whose bans go on for ever, and one changed by hand: only the line that changes is written again; pf or the
+web part that does not follow is put back at the next look; sixty bans at once while the look runs; fail2ban's list with
+its times; who must not be banned. As root on FreeBSD also a real pf table: one line pfctl cannot read and it refuses the
+list and with it all of pf.conf. Files, a clock and a table of its own.
 
-    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.PermanentBanLockTest   (VM, as root)
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AddressBansTest   (VM, as root)
+
+**BanListTest** — the list itself, text in and text out: the addresses and networks it takes, in the one form it keeps, what
+it says of the others, the notes, the ends, the lines of a hand. Anywhere.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.BanListTest
 
 **TerminalPrintsTest** — the panel speaks through its logger, never by printing: `System.out`, `System.err` and
 `printStackTrace()` only in the classes that talk to the person at the terminal (Main, ConsoleCommands,
@@ -3098,7 +3107,7 @@ Cloudflare's proxy pf sees only Cloudflare's addresses. The program fail2ban's a
 a ban, a second one on the same address and the unban of each, two addresses of one /64, a flush, a list set whole, which ban
 counts where, texts that are not addresses, 24 at once; who may read the folder. The name of an address's file: the program
 and the panel say the same. On the server: a ban asked of fail2ban is in the folder and in pf at once and gone with the
-unban, for each jail that counts, and so a permanent ban.
+unban, for each jail that counts, and so a ban by hand, of an address and of a network.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.BannedVisitorsTest   (VM, as root)
 
@@ -3161,11 +3170,9 @@ the VM, fail2ban running, the panel started with this jar.
 **AddressCheckTest** — the panel's one check of an address written as numbers (`InputValidator.isValidIp`, `isIpv4`,
 `isIpv6`). Until 16/12/2026 an IPv6 was any string of hex digits and colons: `:::::`, `abc:def`, `cafe` passed, and a
 word without a colon, made an address with `InetAddress.getByName`, became a DNS query; Fail2banManager's own check let
-`999.999.999.999` into the permanent ban list. Measured on the VM: one line pfctl cannot read and it refuses the list
-and with it all of pf.conf. Five parts: addresses of both families accepted (each one an address for the JDK too);
+`999.999.999.999` into the list of the bans by hand. Four parts: addresses of both families accepted (each one an address for the JDK too);
 strings that are none refused; the places that had a check of their own answer the same (the FreeBSD patches' CIDRs
-too); the list's bad lines made comments (pfctl -n refused it before, takes it after; the page's reload into a table of
-its own); after the panel's start, the server's own list and pf.conf. Parts 4 and 5 as root on the FreeBSD VM.
+too); after the panel's start, the server's own list of the bans by hand and pf.conf, as root on the FreeBSD VM.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AddressCheckTest   (VM, as root)
 

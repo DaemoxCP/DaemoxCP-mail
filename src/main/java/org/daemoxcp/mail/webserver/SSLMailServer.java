@@ -325,7 +325,7 @@ public class SSLMailServer {
         context("/security", Access.page(SECURITY_VIEW), pages::handleProtectedPage);
         context("/firewall", Access.page(SECURITY_VIEW), pages::handleProtectedPage);
         context("/api/fail2ban", Access.api(SECURITY_VIEW, SECURITY_MANAGE, Access.actions(SECURITY_VIEW, "verify_filter", "pf_comparison"))
-                .reading("banned", "get_jail_config", "ip_info", "jail", "live_state", "live_state_all", "permaban_list", "status"), fail2banHandlers::handleApiFail2ban);
+                .reading("banned", "get_jail_config", "ip_info", "jail", "live_state", "live_state_all", "status"), fail2banHandlers::handleApiFail2ban);
         context("/api/fail2ban_health", Access.api(SECURITY_VIEW, SECURITY_MANAGE), fail2banHealthHandlers::handleApiFail2banHealth);
         context("/api/clamav_health", Access.api(SECURITY_VIEW, SECURITY_MANAGE, Access.actions(SECURITY_VIEW, "test_eicar")), clamavHandlers::handleApiClamavHealth);
         context("/api/unbound_health", Access.api(SECURITY_VIEW, SECURITY_MANAGE, Access.actions(SECURITY_VIEW, "test_query")), unboundHandlers::handleApiUnboundHealth);

@@ -1,0 +1,52 @@
+            <!-- Who is banned, by fail2ban or by hand, and a ban by hand -->
+            <div id="bansWarnings" role="status" aria-live="polite"></div>
+            <div class="card mb-4" id="bansCard">
+                <div class="card-header"><h2 class="card-heading"><i class="fas fa-ban me-2" aria-hidden="true"></i>{{t:securityPage.bans.title}} <span class="badge bg-secondary ms-1" id="bansCount">-</span></h2></div>
+                <div class="card-body">
+                    <form id="banForm" data-on-submit="banAdd(); return false;" novalidate>
+                        <div class="row g-3 align-items-start">
+                            <div class="col-12 col-lg-4">
+                                <label class="form-label" for="banAddress">{{t:securityPage.address}}</label>
+                                <input type="text" class="form-control" id="banAddress" required {{ban-address-input}} autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="198.51.100.7" aria-describedby="banAddressHelp banError">
+                                <div class="form-text" id="banAddressHelp">{{t:securityPage.addressHelp}}</div>
+                            </div>
+                            <div class="col-12 col-sm-7 col-lg-4">
+                                <fieldset>
+                                    <legend class="form-label ban-legend">{{t:securityPage.howLong}}</legend>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control" id="banNumber" min="1" max="525600" value="1" inputmode="numeric" aria-label="{{t:securityPage.howMany}}" aria-describedby="banError">
+                                        <select class="form-select" id="banUnit" aria-label="{{t:securityPage.unit}}" data-on-change="banUnitChanged()">
+                                            <option value="60">{{t:securityPage.unit.minutes}}</option>
+                                            <option value="3600">{{t:securityPage.unit.hours}}</option>
+                                            <option value="86400" selected>{{t:securityPage.unit.days}}</option>
+                                            <option value="0">{{t:securityPage.unit.forEver}}</option>
+                                        </select>
+                                    </div>
+                                </fieldset>
+                            </div>
+                            <div class="col-12 col-lg-4">
+                                <label class="form-label" for="banNote">{{t:securityPage.note}} <span class="text-muted">{{t:securityPage.optional}}</span></label>
+                                <input type="text" class="form-control" id="banNote" {{ban-note-input}} autocomplete="off" aria-describedby="banNoteHelp banError">
+                                <div class="form-text" id="banNoteHelp">{{t:securityPage.noteHelp}}</div>
+                            </div>
+                        </div>
+                        <div id="banError" class="alert alert-danger py-2 mt-3 mb-0" role="alert" hidden></div>
+                        <button type="submit" class="btn btn-danger mt-3" id="banGo"><i class="fas fa-ban me-1" aria-hidden="true"></i>{{t:securityPage.ban}}</button>
+                    </form>
+                    <hr>
+                    <div id="bansNotRead" class="alert alert-warning py-2" role="status" hidden></div>
+                    <div class="table-responsive">
+                        <table class="table table-cards table-hover align-middle mb-0" id="bansTable">
+                            <caption class="visually-hidden">{{t:securityPage.bans.title}}</caption>
+                            <thead class="table-light"><tr>
+                                <th scope="col">{{t:securityPage.address}}</th>
+                                <th scope="col">{{t:securityPage.by}}</th>
+                                <th scope="col">{{t:securityPage.until}}</th>
+                                <th scope="col">{{t:home.colActions}}</th>
+                            </tr></thead>
+                            <tbody id="bansBody"><tr><td colspan="4" class="text-muted">{{t:common.loading}}</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+

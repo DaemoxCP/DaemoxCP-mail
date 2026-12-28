@@ -7,9 +7,9 @@
 //   1. The reload ("Go ahead?" answered): failed, one red notice with the message and the output; done, one green.
 //   2. The restart: the same.
 //   3. The start: the same.
-//   4. An address banned and freed, fail2ban stopped, the mail jails installed, the permanent bans read again: the same.
-//      Until 25/12/2026 the first three were a blue notice whatever happened, the other two a red one, "Done" included.
-//   5. The panel that does not answer: one red notice (four of them said nothing).
+//   4. fail2ban stopped, the mail jails installed: the same. Until 25/12/2026 the first was a blue notice whatever
+//      happened, the other a red one, "Done" included. (A ban and its end: bans-browser-test.js.)
+//   5. The panel that does not answer: one red notice (both said nothing).
 //   6. The levels of a jail's filter: for Postfix three and "Custom", none that leaves the wrong passwords out (until
 //      27/12/2026 "Medium" and "DDoS" did); with such a filter in use a warning says it, with any other none.
 //
@@ -115,24 +115,13 @@ async function serve(route) {
             one('done: one green notice', await answer(action, { success: true, message: 'Done ' + i }, fn),
                 'success', 'Done ' + i);
         }
-        const others = [['ban', 'banIp', 'An address banned'], ['unban', 'unbanIp', 'An address freed', ['198.51.100.7', 'sshd']],
-            ['stop', 'serviceAction', 'fail2ban stopped', ['stop']], ['install_mail_jails', 'installMailJails', 'The mail jails'],
-            ['permaban_reload', 'permabanReload', 'The permanent bans read again']];
-        // What the ban asks for: the page empties both when it reads the state again
-        const fill = () => page.evaluate(() => {
-            document.getElementById('banIp').value = '198.51.100.7';
-            const jail = document.getElementById('banJail');
-            if (!jail.value) { jail.add(new Option('sshd', 'sshd')); jail.value = 'sshd'; }
-        });
+        const others = [['stop', 'serviceAction', 'fail2ban stopped', ['stop']], ['install_mail_jails', 'installMailJails', 'The mail jails']];
         for (const [action, fn, title, args] of others) {
             console.log('\n== ' + (++i) + '. ' + title + ' ==');
-            await fill();
             one('refused: one red notice with the message and the reason', await answer(action, { success: false,
                 message: 'Refused ' + i, error: 'the reason ' + i }, fn, args), 'danger', 'Refused ' + i, 'the reason ' + i);
-            await fill();
             one('done: one green notice', await answer(action, { success: true, message: 'Done ' + i }, fn, args),
                 'success', 'Done ' + i);
-            await fill();
             one('no answer: one red notice', await answer(action, null, fn, args), 'danger', '');
         }
         console.log('\n== ' + (++i) + '. The levels of a jail\'s filter ==');

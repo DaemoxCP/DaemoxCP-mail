@@ -376,16 +376,44 @@ function panelAskYes() {
     bootstrap.Modal.getOrCreateInstance(document.getElementById('panelAskModal')).hide();
 }
 
+// What had the focus may go away with its line: a ban ended, a file deleted, a list drawn again. The browser then leaves
+// the focus on nothing, and whoever listens to the page starts again from its top. It goes to the title of the card, or of
+// the window, the thing was in (28/12/2026). What a script chooses itself wins: this runs after it.
+var panelFocused = { el: null, above: [] };
+function panelAbove(el) {
+    var above = [];
+    for (var n = el && el.parentElement; n && n !== document.body; n = n.parentElement) above.push(n);
+    return above;
+}
+function panelFocusNear(above) {
+    for (var i = 0; i < above.length; i++) {
+        var title = above[i].isConnected && Array.prototype.find.call(above[i].querySelectorAll('h1, h2, h3, h4, h5'), function (h) { return h.offsetParent !== null; });
+        if (!title) continue;
+        if (!title.hasAttribute('tabindex')) title.tabIndex = -1;
+        title.focus({ preventScroll: true });
+        return;
+    }
+}
+document.addEventListener('focusin', function (e) { panelFocused = { el: e.target, above: panelAbove(e.target) }; });
+new MutationObserver(function () {
+    if (!panelFocused.el || panelFocused.el.isConnected) return;
+    var above = panelFocused.above;
+    panelFocused = { el: null, above: [] };
+    if (!document.activeElement || document.activeElement === document.body) panelFocusNear(above);
+}).observe(document.documentElement, { childList: true, subtree: true });
+
 // Focus goes back to where it was when a window closes (r9). Bootstrap gives it back by itself only to windows
 // opened with data-bs-toggle, and when a window opens on top of another it removes the latter's Tab trap without
 // ever giving it back. The panel's windows opened by code on top of another ("Go ahead?", the recent
 // confirmation: revealing a password, the keys) thus left focus on the body: the window below no longer heard
 // Esc, and whoever uses the keyboard or a screen reader was left outside, behind (test from a clean server,
 // 2026-11-18). On opening, it remembers who had focus; on closing, the window still open below takes back the
-// trap, and focus returns to whoever had it or, if that is gone, to the window itself.
+// trap, and focus returns to whoever had it or, if that is gone, to the window itself; with no window left, to the title
+// of the card it was in.
 document.addEventListener('show.bs.modal', function (e) {
     var a = document.activeElement;
     e.target.panelFocusBefore = a && a !== document.body ? a : null;
+    e.target.panelFocusAbove = panelAbove(e.target.panelFocusBefore);
 });
 // Opened on top of another, the new window did not even take focus: Bootstrap 5.3.0's trap moves it onto
 // the new window BEFORE switching off the trap of the window below, which takes it back immediately. The
@@ -412,6 +440,7 @@ document.addEventListener('hidden.bs.modal', function (e) {
     var usable = back && document.contains(back) && back.offsetParent !== null && !back.disabled && (!top || top.contains(back));
     if (usable) back.focus();
     if (top && !top.contains(document.activeElement)) top.focus();
+    if (!top && back && !document.contains(back)) panelFocusNear(e.target.panelFocusAbove);
 });
 
 // The windows are in a <template> (Layout.rebootFrame) and are put at the end of the page: inside the

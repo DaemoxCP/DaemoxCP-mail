@@ -20,7 +20,7 @@ import java.util.List;
  *  3. the panel's question: refused only while a ban is there;
  *  4. the program's file: written once, a changed one written again, one of someone else's left;
  *  5. this server, with the panel started with this jar: a ban of fail2ban's own, asked of the server, is in the folder at
- *     once and gone with the unban, for each jail that counts; the permanent bans of the list are there.
+ *     once and gone with the unban, for each jail that counts; a ban by hand of the server's list too, of an address and of a network.
  *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.BannedVisitorsTest     (root, on the VM)
  */
 public class BannedVisitorsTest {
@@ -224,14 +224,23 @@ public class BannedVisitorsTest {
             }
             check("  the unban: gone at once, from pf too", gone && !inPf);
         }
-        Fail2banPermanentBans permanent = new Fail2banManager().permanent;
-        String ip = "192.0.2.214";
-        if (permanent.listPermanentBans().contains(ip)) { check("192.0.2.214 is not in the permanent list before", false); return; }
-        permanent.addPermanentBan(ip);
+        // The panel's own process has the list too, and looks at it every 20 seconds: what is written here is the same
+        // file, so both agree.
+        String ip = "192.0.2.214", network = "192.0.0.0/16";
+        AddressBans.refresh(false);
+        if (AddressBans.list().stream().anyMatch(b -> BanList.meet(network, b.address()))) { check(network + " is not in the server's list before", false); return; }
+        AddressBans.add(ip, 60, "");
         boolean out = BannedVisitors.refused(ip) && Files.exists(BannedVisitors.folder.resolve("webmail").resolve(ip));
-        permanent.removePermanentBan(ip);
-        check("a permanent ban: refused by the panel and the webmail, and let in when it is lifted", out && !BannedVisitors.refused(ip)
+        AddressBans.remove(ip);
+        check("a ban by hand: refused by the panel and the webmail, and let in when it is ended", out && !BannedVisitors.refused(ip)
                 && !Files.exists(BannedVisitors.folder.resolve("webmail").resolve(ip)));
+        Path networks = BannedVisitors.folder.resolve(BannedVisitors.NETWORKS);
+        AddressBans.add(network, 60, "");
+        out = BannedVisitors.refused(ip) && Files.readString(networks).equals(BannedVisitors.networksText(List.of(network)));
+        boolean nginx = Shell.run(LIMIT, "nginx", "-t").success();
+        AddressBans.remove(network);
+        check("a network by hand: an address of it refused, nginx takes the file, and let in when it is ended", out && nginx
+                && !BannedVisitors.refused(ip) && !Files.exists(networks));
     }
 
     /** The action runs in fail2ban's own thread: a moment after its client has the answer. */

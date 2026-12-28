@@ -104,8 +104,9 @@ public class Fail2banChangesE2ETest {
             System.out.println("\n== 4. What did not happen is not said ==");
             Fail2banManager.BanAction stop = m.stop();
             check("stopped: " + stop.message, stop.success && !Shell.run(LIMIT, "service", "fail2ban", "status").success());
-            Fail2banManager.BanAction unban = m.bans.unbanIpFromAll("203.0.113.77");
-            check("an unban with fail2ban stopped: not done (" + unban.message + ")", !unban.success && !unban.message.contains("unbanned from every jail"));
+            String unban = "";
+            try { m.bans.unban("203.0.113.77"); } catch (IllegalArgumentException e) { unban = e.getMessage(); }
+            check("the end of a ban with fail2ban stopped: not done (" + unban + ")", unban.equals(org.daemoxcp.mail.i18n.I18n.tr("server.guard.notBanned")));
             Fail2banManager.BanAction start = m.start();
             check("started: " + start.message, start.success && Shell.run(LIMIT, "service", "fail2ban", "status").success());
         } finally {

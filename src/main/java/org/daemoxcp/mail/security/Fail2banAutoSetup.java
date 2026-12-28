@@ -79,7 +79,7 @@ public final class Fail2banAutoSetup {
             //     closed, to its jail's ports (Fail2banOpenConnections, whose action runs both programs)
             BannedVisitors.ensureQuietly();
             boolean banChanged = Fail2banOpenConnections.ensureQuietly();
-            // 5. Permaban setup (file + pf anchor)
+            // 5. The bans by hand: their file, their table and rule in pf.conf
             ensurePermanentBanSetup();
             // 6. Reload Fail2ban if we changed something. A reload is enough for a new backend: fail2ban stops
             //    each jail whose backend changed and starts it again with the new one (measured on 16/12/2026).
@@ -93,7 +93,9 @@ public final class Fail2banAutoSetup {
             // 7. The jails of the mail services, if missing
             ensureMailJailsIfMissing();
             // 7b. The addresses banned before now, for the panel and the webmail
-            BannedVisitors.sync(new Fail2banManager().permanent);
+            BannedVisitors.sync();
+            // 7c. The bans by hand, in pf too, and from now on each one ends at its time
+            AddressBans.start();
             // 8. If a block would stop nothing, say so: an unprotected panel must not
             //    look fine.
             warnIfBansWouldNotBite();
@@ -120,30 +122,15 @@ public final class Fail2banAutoSetup {
     }
 
     /**
-     * Setup of the permaban feature:
-     *  1. Creates /var/db/daemoxcp-mail/permaban.list if missing
-     *  2. Adds to /etc/pf.conf (if it exists): table <permaban> persist + block rule
-     *  3. Reloads pf and fills the runtime table from the file
+     * What the bans by hand ({@link AddressBans}) need:
+     *  1. their file, made if missing and put in order
+     *  2. in /etc/pf.conf (if it exists) their table and rule, and fail2ban's anchor
      */
     private static void ensurePermanentBanSetup() {
         try {
-            // 1. File
-            Path dir = Paths.get(Fail2banManager.PERMABAN_DIR);
-            if (!Files.isDirectory(dir)) Files.createDirectories(dir);
-            Path file = Paths.get(Fail2banManager.PERMABAN_FILE);
-            if (!Files.exists(file)) {
-                String header = "# Permaban list — managed by DaemoxCP Mail\n"
-                    + "# Add or remove addresses from the panel's page, do not edit by hand.\n\n";
-                Files.writeString(file, header);
-                try {
-                    Files.setPosixFilePermissions(file,
-                        java.nio.file.attribute.PosixFilePermissions.fromString("rw-r-----"));
-                } catch (Exception ignored) {}
-                LOGGER.info("[Fail2banAutoSetup] Created " + Fail2banManager.PERMABAN_FILE);
-            }
-            // pf.conf loads this file itself: one line that is not an address and pf refuses all of pf.conf. Such
-            // lines become comments before anything below loads the rules or the table.
-            Fail2banPermanentBans.permanentBanFileRepair(file);
+            // 1. The file: pf.conf loads it, and with one line pf cannot read it refuses all of pf.conf. Put in order
+            // before anything below loads the rules.
+            AddressBans.prepare();
 
             // 2. The anchor and the table in pf.conf
             Path pfConf = PfConfFile.path();
@@ -157,7 +144,7 @@ public final class Fail2banAutoSetup {
                     additions.append("\n# === Permaban (managed by DaemoxCP Mail) ===\n");
                     if (!hasTable) {
                         additions.append("table <permaban> persist file \"")
-                            .append(Fail2banManager.PERMABAN_FILE).append("\"\n");
+                            .append(AddressBans.FILE).append("\"\n");
                     }
                     if (!hasBlock) {
                         additions.append("block in quick from <permaban>\n");
@@ -188,10 +175,6 @@ public final class Fail2banAutoSetup {
                     }
                 }
             }
-
-            // 3. Reload the runtime table from the file (if pf is active)
-            org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(10), "/sbin/pfctl", "-t", Fail2banManager.PERMABAN_TABLE,
-                    "-T", "replace", "-f", Fail2banManager.PERMABAN_FILE);
 
         } catch (Exception e) {
             LOGGER.warning("[Fail2banAutoSetup] ensurePermabanSetup failed: " + e.getMessage());

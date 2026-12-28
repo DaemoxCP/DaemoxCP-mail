@@ -8,6 +8,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 
+import org.daemoxcp.mail.security.AddressBans;
+import org.daemoxcp.mail.security.BanList;
+
 /**
  * The panel's pages, and how each is put together. Their HTML, CSS and JavaScript are files of
  * src/main/resources/pages/ (CLASS-SPLIT.md, stage 3): here stay which parts a page has, in which order, and the
@@ -579,14 +582,24 @@ public class PanelContent {
         String extraStyles = resource("pages/security.css");
         return fill("pages/security.html",
                 "head", getHead("nav.security", "security", extraStyles),
+                "bans-card", resource("pages/bans-card.html")
+                        .replace("{{ban-address-input}}", field(BanList.ADDRESS_PATTERN, BanList.LONGEST_ADDRESS))
+                        .replace("{{ban-note-input}}", field(BanList.NOTE_PATTERN, BanList.LONGEST_NOTE)),
                 "clamav-health-card", getClamavHealthCard(),
                 "jail-configuration-card", getJailConfigurationCard(),
                 "pf-comparison-card", resource("pages/pf-comparison-card.html"),
+                "bans-about", resource("pages/bans-about.html").replace("{{bans-file}}", AddressBans.FILE).replace("{{bans-table}}", AddressBans.TABLE),
                 "footer-section", getFooterSection(),
+                "security-bans", resource("pages/security-bans.js"),
                 "jail-configuration-js", getJailConfigurationJs(),
                 "security-jail", resource("pages/security-jail.js"),
                 "pf-comparison", resource("pages/pf-comparison.js"),
                 "security-health", resource("pages/security-health.js"));
+    }
+
+    /** What a field takes, as its attributes: the server checks the same (r4). */
+    private static String field(String pattern, int longest) {
+        return "pattern=\"" + pattern + "\" maxlength=\"" + longest + "\"";
     }
 
     // ============== STATISTICS.HTML ==============

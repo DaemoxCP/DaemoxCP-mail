@@ -5,4 +5,11 @@
 .ban-event.unban { border-color: var(--kind-success); background: var(--wash-success); }
 .ip-badge { font-family: var(--bs-font-monospace); background: var(--table-stripe); color: var(--text-primary); padding: 2px 6px; border-radius: 3px; }
 [data-theme="dark"] .ip-badge { background: var(--table-stripe); color: var(--text-primary); border: 1px solid var(--border-color); }
+/* A fieldset's legend that reads as the label of the fields beside it, and the commands under the page. */
+.ban-legend { float: none; font-size: 1rem; margin-bottom: .5rem; padding: 0; width: auto; }
+.bans-about ul { padding-left: 1.25rem; }
+.bans-about li { margin-bottom: .35rem; }
+.ban-commands dt { font-weight: 400; margin-top: .5rem; }
+.ban-commands dd { margin: 0; }
+.ban-commands code { overflow-wrap: anywhere; }
 /* Form helper text -- readable in both light and dark */

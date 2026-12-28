@@ -62,6 +62,8 @@ public class PageShapeTest {
             new Rule("a light blue button", Pattern.compile("\\bbtn-(?:outline-)?info\\b")),
             new Rule("a black table head", Pattern.compile("\\btable-dark\\b")),
             new Rule("a table head without its look", Pattern.compile("<thead>")),
+            // One with an id is written by the page's script, one with data-icon-above has it over it.
+            new Rule("a title without an icon", Pattern.compile("<h([2-6])\\b(?![^>]*(?:\\bdata-icon-above|\\bid=))[^>]*>(?:(?!<i |</h\\1>)[\\s\\S])*</h\\1>")),
             new Rule("a restart that is not yellow", Pattern.compile("<button\\b(?![^>]*\\bbtn-(?:warning|outline-warning)\\b)[^>]*>(?:(?!</button>)[\\s\\S])*?\\bfa-redo\\b")),
             new Rule("a \"Refresh\" that is not grey", Pattern.compile("<button\\b(?![^>]*\\bbtn-outline-secondary\\b)[^>]*>(?:(?!</button>)[\\s\\S])*?\\{\\{t:common\\.refresh\\}\\}(?:(?!<button)[\\s\\S])*?</button>")));
 
@@ -163,7 +165,7 @@ public class PageShapeTest {
 
         System.out.println("\n== 4. The rules see what breaks them ==");
         List<String> bad = List.of("<div class=\"card-header bg-primary text-white\">", "<div class=\"modal-header bg-info text-white\">", "<div class=\"card mb-4 border-info\">",
-                "<button class=\"btn btn-info\">x</button>", "<thead class=\"table-dark\">", "<table><thead><tr>",
+                "<button class=\"btn btn-info\">x</button>", "<thead class=\"table-dark\">", "<table><thead><tr>", "<h3 class=\"h6\">Why</h3>",
                 "<button class=\"btn btn-primary\"><i class=\"fas fa-redo\"></i>x</button>",
                 "<button class=\"btn btn-outline-primary\"><i class=\"fas fa-sync\"></i>{{t:common.refresh}}</button>");
         for (int k = 0; k < bad.size(); k++) {

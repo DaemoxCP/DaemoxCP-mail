@@ -28,8 +28,8 @@ import java.util.regex.*;
  *
  * <p>It keeps the status, start and stop, the commands, the checks of a value and what more than one part uses. The
  * rest is in its parts (CLASS-SPLIT.md, stages 4b and 4m), each made with it and reached through its field:
- * {@link Fail2banBans} (the bans of the jails, the latest ones, a ban or unban by hand), {@link Fail2banPermanentBans}
- * (the permanent ban's list, which pf.conf loads), {@link Fail2banJailSetup} (the mail jails written on the server),
+ * {@link Fail2banBans} (the bans of the jails, the latest ones, a ban or unban by hand,
+ * whose list is {@link AddressBans}), {@link Fail2banJailSetup} (the mail jails written on the server),
  * {@link Fail2banJailSettings} (a jail's settings and the addresses never banned), {@link Fail2banIpLookup} (what the
  * panel knows about one address), {@link Fail2banLogChecks} (the filters and the watched logs), {@link Fail2banPfCheck}
  * (the bans compared with pf) and {@link Fail2banLiveState} (a jail's state as fail2ban reports it).
@@ -55,7 +55,6 @@ public class Fail2banManager {
 
     // The groups split out of this class (CLASS-SPLIT.md, stage 4m), each made with it
     public final Fail2banBans bans = new Fail2banBans(this);
-    public final Fail2banPermanentBans permanent = new Fail2banPermanentBans(this);
 
     // The groups split out of this class (CLASS-SPLIT.md, stage 4b), each made with it
     public final Fail2banJailSetup setup = new Fail2banJailSetup(this);
@@ -385,7 +384,7 @@ public class Fail2banManager {
 
     /**
      * An address for fail2ban and pf: the panel's one check (InputValidator.isValidIp). Until 16/12/2026 a check of
-     * its own, looser still: 999.999.999.999 and ":::::" passed, and reached the permanent ban's file.
+     * its own, looser still: 999.999.999.999 and ":::::" passed, and reached the list of the bans by hand.
      */
     boolean isValidIp(String ip) {
         return InputValidator.isValidIp(ip);
@@ -763,14 +762,6 @@ public class Fail2banManager {
     }
 
     /**
-     * IP currently banned in a specific jail.
-     * Immutable record. bannedAt/expiresAt are optional (they can be null
-     * if fail2ban does not expose them -- the current 'status' does not include them).
-     */
-    public record BannedIp(String ip, String jail, boolean active,
-                           LocalDateTime bannedAt, LocalDateTime expiresAt) {}
-
-    /**
      * Historical ban/unban event extracted from the fail2ban log.
      */
     public record BanEvent(LocalDateTime timestamp, String action, String jail, String ip) {}
@@ -803,25 +794,6 @@ public class Fail2banManager {
         public String configPath;
         public String error;
     }
-
-    // ============== PERMABAN (permanent ban via pf, independent from Fail2ban) ==============
-    //
-    // Architecture:
-    //   - File: /var/db/daemoxcp-mail/permaban.list (IP list, one per line)
-    //   - pf table: <permaban> persist file ".../permaban.list"
-    //   - pf rule:  block in quick from <permaban>
-    //
-    // Advantages over fail2ban bantime=-1:
-    //   - Survives restarts of the panel, fail2ban, server
-    //   - Works even if fail2ban is down
-    //   - Granular per single IP
-    public static final String PERMABAN_DIR  = "/var/db/daemoxcp-mail";
-    public static final String PERMABAN_FILE = PERMABAN_DIR + "/permaban.list";
-    public static final String PERMABAN_TABLE = "permaban";
-    /** The comment lines at the top of the list, and the blank line that separates them from the IPs. */
-    public static final String PERMABAN_HEADER = "# Permaban list — managed by DaemoxCP Mail\n"
-            + "# The IPs in here are loaded into the pf table <permaban>\n"
-            + "# and blocked with the rule: block in quick from <permaban>\n\n";
 
     public static class IpInfo {
         public String ip;
