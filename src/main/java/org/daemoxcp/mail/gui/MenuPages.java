@@ -142,7 +142,8 @@ public final class MenuPages {
                 case RUNNING -> {
                     long n = Math.max(0, Instant.now().getEpochSecond() - x.since()) / 60 + 1;
                     int usual = setup.minutes(x.id());
-                    p.line("  \u25b8 " + name, Page.Look.STRONG, usual == 0 ? "" : I18n.tr("console.setup.minute", Map.of("n", n, "usual", usual)), Page.Look.STRONG);
+                    p.line("  \u25b8 " + name, Page.Look.STRONG, usual > 0 ? I18n.tr("console.setup.minute", Map.of("n", n, "usual", usual))
+                            : n > 1 ? I18n.tr("console.setup.minuteOnly", Map.of("n", n)) : "", Page.Look.STRONG);
                 }
             }
         }

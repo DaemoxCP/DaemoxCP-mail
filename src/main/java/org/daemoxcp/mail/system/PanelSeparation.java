@@ -44,8 +44,9 @@ import java.util.logging.Logger;
  *       (measured on the VM on 2026-11-07: pid 0600 root, log 0600 root:wheel), so the web part cannot
  *       change them; {@code -r} restarts it if it dies;</li>
  *   <li>if a condition is missing, or the web part does not answer within {@link #ANSWER_SECONDS}, what
- *       was started is stopped and the panel serves everything as root as before, with a warning. Nothing
- *       is undone: root reads the files of daemoxcp_mail anyway.</li>
+ *       was started is stopped and it is tried again; then the panel does not start, and says why (RootPartStart). Until
+ *       28/12/2026 it served its pages as root instead, and did so also while MySQL did not answer and before the first
+ *       administrator.</li>
  * </ul>
  *
  * <p>To turn the separation off by hand: {@code sysrc daemoxcp_mail_opts="-Ddaemoxcp.mail.separation=off"} and
@@ -89,7 +90,7 @@ public final class PanelSeparation {
     static final Set<String> SQLITE_FOR_WEB = Set.of("daemoxcp-mail.db");
 
     private static volatile boolean active;
-    /** This process is (or was, before going back to the single-process mode) the root part: prepare() succeeded. */
+    /** This process is the root part: prepare() succeeded. */
     private static volatile boolean rootPart;
     private static volatile String notSeparated = "not started yet";
     private static volatile RootChannel channel;
@@ -126,9 +127,9 @@ public final class PanelSeparation {
     public static boolean active() { return active; }
 
     /**
-     * True from when this process got ready to be the root part, even if it then went back to the single-process
-     * mode: from that moment there is (or was) a daemoxcp_mail process writing to the database, and the root part
-     * no longer takes from the database what decides where it writes (SSLMailServer.getAuditLogPath).
+     * True from when this process got ready to be the root part: from that moment there is a daemoxcp_mail process writing
+     * to the database, and the root part no longer takes from the database what decides where it writes
+     * (SSLMailServer.getAuditLogPath).
      */
     public static boolean rootPart() { return rootPart; }
 
@@ -140,24 +141,25 @@ public final class PanelSeparation {
         return "off".equalsIgnoreCase(System.getProperty("daemoxcp.mail.separation", ""));
     }
 
+    /** One process serves the pages too: by an administrator's choice, or because it is not root's (a test on a workstation). */
+    public static boolean oneProcess() { return switchedOff() || !"root".equals(System.getProperty("user.name")); }
+
     // ===================== The conditions =====================
 
     /**
      * Prepares the separation: user, files, free port, no web part left from an earlier start. Null if the
-     * web part can be started; otherwise the reason, and the panel stays in the single-process mode.
+     * web part can be started; otherwise the reason.
      */
-    public static String prepare(int port, boolean setupRequired, boolean mysqlAvailable) {
-        String why = prepareOrReason(port, setupRequired, mysqlAvailable);
+    public static String prepare(int port) {
+        String why = prepareOrReason(port);
         if (why != null) notSeparated = why;
         else rootPart = true;
         return why;
     }
 
-    private static String prepareOrReason(int port, boolean setupRequired, boolean mysqlAvailable) {
+    private static String prepareOrReason(int port) {
         if (!"root".equals(System.getProperty("user.name"))) return "the panel is not running as root";
         if (switchedOff()) return "switched off with -Ddaemoxcp.mail.separation=off";
-        if (setupRequired) return "the first installation is not finished (/setup runs as root)";
-        if (!mysqlAvailable) return "MySQL does not answer";
         if (!Files.isExecutable(Path.of("/usr/sbin/daemon"))) return "/usr/sbin/daemon is missing";
         if (!Files.isExecutable(Path.of("/usr/sbin/chroot"))) return "/usr/sbin/chroot is missing";
         try {
@@ -399,7 +401,7 @@ public final class PanelSeparation {
         try {
             why = startOrReason(port, dispatcher);
         } catch (RuntimeException e) {
-            // An error of its own is a reason like the others: the panel goes on in one process, it does not stop.
+            // An error of its own is a reason like the others.
             LOGGER.log(java.util.logging.Level.WARNING, "[PanelSeparation] the web part not started", e);
             why = "the web part could not be started: " + e;
         }

@@ -121,14 +121,17 @@ final class RootPartStart {
                 Main.mailDatabase.setPort(Integer.parseInt(mysqlPort));
                 Main.mailDatabase.setDatabase(mysqlDatabase);
 
+                // At the server's boot MySQL may need a moment more than the panel.
+                org.daemoxcp.mail.system.DatabaseBack.await(Main.mailDatabase);
                 if (Main.mailDatabase.connect()) {
                     Main.mysqlAvailable = true;
-                    // The tables of passwordless access, before the server answers.
+                    // The tables of passwordless access, before the server answers. All the panel's ones when there is no
+                    // administrator yet: the web part's own MySQL user (WebDbAccess) needs them there.
                     try {
-                        if (Main.mailDatabase.hasAdminUser()) {
-                            org.daemoxcp.mail.security.AuthStore.migrate();
-                            warnIfNoLogin();
-                        }
+                        boolean someone = Main.mailDatabase.hasAdminUser();
+                        if (!someone) Main.mailDatabase.schema.createSchema();
+                        org.daemoxcp.mail.security.AuthStore.migrate();
+                        if (someone) warnIfNoLogin();
                     } catch (Exception e) {
                         System.out.println(Main.ANSI_RED + "Login tables not ready: " + e.getMessage() + Main.ANSI_RESET);
                     }
@@ -138,58 +141,12 @@ final class RootPartStart {
                                 + "  java -jar daemoxcp-mail.jar --create-admin <name> <email>" + Main.ANSI_RESET);
                     System.out.println(Main.ANSI_GREEN + "Connected to MySQL database" + Main.ANSI_RESET);
                 } else {
-                    System.out.println(Main.ANSI_YELLOW + "[WARNING] Could not connect to MySQL database" + Main.ANSI_RESET);
-                    System.out.println(Main.ANSI_YELLOW + "Some features will be unavailable" + Main.ANSI_RESET);
+                    System.out.println(Main.ANSI_YELLOW + "[WARNING] MySQL does not answer: the panel's pages say so, and it starts again by itself as soon as MySQL is back"
+                            + Main.ANSI_RESET);
                 }
 
-                // A port already taken almost always means one thing only: the panel is
-                // already running. Since it can restart on its own after the JVM update,
-                // it happens that someone launches it believing it is down -- and a Java stack
-                // trace is not an answer to "what happened?". Here it says who holds the port.
-                // The separated panel: the web part with the daemoxcp_mail user on the port, this root part
-                // with no ports. If a condition is missing it stays as today, and says so (PanelSeparation).
-                SSLMailServer.Mode mode = SSLMailServer.Mode.LEGACY;
-                String notSeparated = org.daemoxcp.mail.system.PanelSeparation.prepare(port, Main.setupRequired, Main.mysqlAvailable);
-                if (notSeparated == null) mode = SSLMailServer.Mode.ROOT_PART;
-                else separationNotApplied(notSeparated);
-                SSLMailServer server;
-                try {
-                    server = new SSLMailServer(port, certContent, keyContent, mode);
-                    if (mode == SSLMailServer.Mode.ROOT_PART) {
-                        // Before starting the web part: its MySQL user, which can only call its procedures
-                        // (0.8.2). If it is not ready the web part logs in as before, and says so.
-                        String webDb = org.daemoxcp.mail.database.WebDbAccess.ensure(Main.mailDatabase);
-                        if (webDb != null)
-                            System.out.println(Main.ANSI_YELLOW + "[WebDbAccess] the web part keeps the panel's MySQL user: " + webDb + Main.ANSI_RESET);
-                        final SSLMailServer root = server;
-                        root.closePreviousSessions();
-                        String failed = org.daemoxcp.mail.system.PanelSeparation.startWebPart(port, root.partsRelay::serveForwarded);
-                        if (failed != null) {
-                            separationNotApplied(failed);
-                            server.becomeLegacy();
-                        }
-                    }
-                } catch (java.net.BindException be) {
-                    System.out.println();
-                    System.out.println(Main.ANSI_YELLOW + "Port " + port + " is already in use: "
-                            + "the panel is most likely ALREADY RUNNING." + Main.ANSI_RESET);
-                    String who = "";
-                    try {
-                        who = org.daemoxcp.mail.util.Shell.runShellWith(java.time.Duration.ofSeconds(20),
-                                "sockstat -46l -p \"$1\" 2>/dev/null | grep -v '^USER'", String.valueOf(port)).outputTrim();
-                    } catch (Exception ignored) { }
-                    if (!who.isEmpty()) {
-                        System.out.println("Who is using it:");
-                        System.out.println(who);
-                        System.out.println();
-                        System.out.println("To stop it:  kill <PID>    (the PID is the third column)");
-                    }
-                    System.out.println("Or open it in the browser: https://" + host + ":" + port);
-                    System.out.println();
-                    System.out.println(Main.ANSI_YELLOW + "Nothing was started: the running panel "
-                            + "was not touched." + Main.ANSI_RESET);
-                    return false;
-                }
+                SSLMailServer server = serve(port, certContent, keyContent);
+                if (server == null) return false;
                 server.start();
                 // The watchdog of package jobs that died halfway while the service is running
                 // (UpdateManager.startInterruptionWatch): before, only the startup took care of it.
@@ -214,6 +171,7 @@ final class RootPartStart {
                 else
                     System.out.println(Main.ANSI_GREEN + org.daemoxcp.mail.system.Product.NAME + " server started on port " + port + Main.ANSI_RESET);
                 org.daemoxcp.mail.system.StartedMark.write();
+                if (!Main.mysqlAvailable) org.daemoxcp.mail.system.DatabaseBack.watch(Main.mailDatabase);
                 System.out.println(Main.ANSI_GREEN + "Open your browser: https://" + host + ":" + port + Main.ANSI_RESET);
                 System.out.println();
 
@@ -245,13 +203,57 @@ final class RootPartStart {
         return false;
     }
 
-    /** The separation does not happen: a warning in the log, except when it is a choice (turned off by hand). */
-    private static void separationNotApplied(String why) {
+    /** How many times the start tries to run the web part as its own user before it stops, ten seconds apart... */
+    static final int SEPARATION_ATTEMPTS = 6;
+    /** ...and none after this long: a web part that does not answer is waited for a minute and a half each time. */
+    static final java.time.Duration SEPARATION_PATIENCE = java.time.Duration.ofMinutes(2);
+
+    /**
+     * The panel ready to answer: the web part on its port as the user daemoxcp_mail, this part, root's, on none
+     * (PanelSeparation). When that cannot be done it is tried again for a while (a port still held by the process of
+     * before, a slow machine), and then the panel does not start: null, with the reason in the log. Never the pages as root,
+     * as until 28/12/2026 when MySQL did not answer, there was no administrator yet or the web part did not start: a fault
+     * before the sign-in would be root on the whole server. The terminal menu works as always. One process only where an
+     * administrator asked for it (-Ddaemoxcp.mail.separation=off), or where it is not root's.
+     */
+    private static SSLMailServer serve(int port, String certificate, String key) throws Exception {
         java.util.logging.Logger log = java.util.logging.Logger.getLogger(Main.class.getName());
-        String text = "[PanelSeparation] NOT_APPLIED: " + why + "; the panel serves everything as root, as before";
-        // Expected states, not faults: turned off by hand, installation not finished.
-        if (why.startsWith("switched off") || why.startsWith("the first installation") || why.startsWith("the panel is not running as root")) log.info(text);
-        else log.warning(text);
+        long end = System.nanoTime() + SEPARATION_PATIENCE.toNanos();
+        SSLMailServer root = null;
+        String why = null;
+        for (int attempt = 1; attempt <= SEPARATION_ATTEMPTS && (attempt == 1 || System.nanoTime() < end); attempt++) {
+            if (attempt > 1) Thread.sleep(10_000);
+            why = org.daemoxcp.mail.system.PanelSeparation.prepare(port);
+            if (org.daemoxcp.mail.system.PanelSeparation.oneProcess()) {
+                log.info("[PanelSeparation] NOT_APPLIED: " + why + "; one process serves the pages too");
+                return new SSLMailServer(port, certificate, key, SSLMailServer.Mode.LEGACY);
+            }
+            if (why == null) {
+                if (root == null) {
+                    root = new SSLMailServer(port, certificate, key, SSLMailServer.Mode.ROOT_PART);
+                    // Before starting the web part: its MySQL user, which can only call its procedures (0.8.2). If it is not
+                    // ready the web part logs in as before, and says so. Without MySQL there is nothing to look at.
+                    String webDb = Main.mysqlAvailable ? org.daemoxcp.mail.database.WebDbAccess.ensure(Main.mailDatabase) : null;
+                    if (webDb != null)
+                        System.out.println(Main.ANSI_YELLOW + "[WebDbAccess] the web part keeps the panel's MySQL user: " + webDb + Main.ANSI_RESET);
+                    root.closePreviousSessions();
+                }
+                why = org.daemoxcp.mail.system.PanelSeparation.startWebPart(port, root.partsRelay::serveForwarded);
+                if (why == null) return root;
+            }
+            log.warning("[PanelSeparation] attempt " + attempt + ": " + why);
+        }
+        log.severe("[PanelSeparation] NOT STARTED: the panel does not serve port " + port + " as root: " + why + ". Put it right and run: service "
+                + org.daemoxcp.mail.system.PanelRcScript.NAME + " restart. The terminal menu works as always.");
+        System.out.println(Main.ANSI_RED + org.daemoxcp.mail.system.Product.NAME + " NOT STARTED: " + why + Main.ANSI_RESET);
+        // A port already taken almost always means one thing only: another program, or another panel, has it. Who.
+        String who = org.daemoxcp.mail.util.Shell.runShellWith(java.time.Duration.ofSeconds(20),
+                "sockstat -46l -p \"$1\" 2>/dev/null | grep -v '^USER'", String.valueOf(port)).outputTrim();
+        if (!who.isEmpty()) {
+            System.out.println("Who is using port " + port + ":");
+            System.out.println(who);
+        }
+        return null;
     }
 
     /** At startup: if no administrator can get in, how to do it. */

@@ -92,7 +92,16 @@ public class GuidedInstallTest {
             };
             o = OutboundSmtp.check();
             check("the second answers even with a refusal: open, on the second", "open".equals(o.getString("state"))
-                    && o.getString("openOn").equals(OutboundSmtp.HOSTS.get(1)));
+                    && !o.getString("openOn").equals(OutboundSmtp.HOSTS.get(0)));
+            // A server that says nothing for ten seconds does not hold up the others.
+            OutboundSmtp.dialer = host -> {
+                if (!host.equals(OutboundSmtp.HOSTS.get(2))) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000_000L);
+                return "220 mx.example ESMTP";
+            };
+            long from = System.nanoTime();
+            o = OutboundSmtp.check();
+            check("two are silent, the third answers: open at once", o.getString("openOn").equals(OutboundSmtp.HOSTS.get(2))
+                    && System.nanoTime() - from < 5_000_000_000L);
         } finally {
             OutboundSmtp.dialer = before;
         }

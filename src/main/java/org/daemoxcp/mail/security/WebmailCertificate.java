@@ -25,13 +25,27 @@ public final class WebmailCertificate {
     /** What the webmail starts with: the panel's certificate, one made here, or neither. */
     public enum First { PANELS, MADE, NONE }
 
-    /** No certificate was given: no paths, or those of one made here before (self-signed, in this folder). */
+    /** No certificate was given: no paths, or those of one made here before (in this folder, see {@link #madeHere}). */
     public static boolean none(String certificate, String key) {
         if (certificate == null || certificate.isBlank() || key == null || key.isBlank()) return true;
         try {
-            return certificate.strip().equals(fullchain().toString()) && PemTls.issuer(Files.readString(fullchain())) == PemTls.Issuer.ITSELF;
+            return certificate.strip().equals(fullchain().toString()) && madeHere(Files.readString(fullchain()));
         } catch (IOException e) {
             return true;
+        }
+    }
+
+    /**
+     * Made by {@link PanelCertificate}: self-signed, and for the machine itself too (localhost), which nobody asks for. Until
+     * 28/12/2026 every self-signed one was taken for that, and the installation replaced the one it had been given.
+     */
+    static boolean madeHere(String pem) {
+        if (PemTls.issuer(pem) != PemTls.Issuer.ITSELF) return false;
+        try {
+            java.util.Collection<java.util.List<?>> names = PemTls.certificates(pem).get(0).getSubjectAlternativeNames();
+            return names != null && names.stream().anyMatch(n -> "localhost".equals(n.get(1)));
+        } catch (Exception e) {
+            return false;
         }
     }
 

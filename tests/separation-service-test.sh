@@ -12,9 +12,11 @@
 # (sockstat), the permissions of every file the two parts share, what daemoxcp_mail can and cannot read or
 # write, a sign-in with a one-time console code and the API through the web part, and requests forged on
 # the root socket. Then it plants faults, each put back right after:
-#   - the user daemoxcp_mail with another comment: the panel stays as before (root on the port);
-#   - the jar unreadable by daemoxcp_mail: the same;
-#   - the web part killed every time it starts: after the wait the panel serves everything as root;
+#   - the user daemoxcp_mail with another comment: the panel does not start, and says why; root is never on the port;
+#   - the jar in a folder daemoxcp_mail cannot enter: the same;
+#   - the web part killed every time it starts: the same, after a while;
+#   - MySQL stopped: the panel starts, its page says so, and it starts again by itself when MySQL is back;
+#   - no administrator: the panel starts, /setup says how to make one, and one made meanwhile is seen at once;
 #   - the root part killed with -9: the next start stops the web part left behind.
 # And a second start with nothing to do must be quiet: no DONE, no WARNING.
 #
@@ -52,14 +54,17 @@ as_web() { /usr/sbin/chroot -u daemoxcp_mail -g daemoxcp_mail -G daemoxcp_mail /
 mark() { stat -f %z "$LOG"; }
 since() { tail -c +$(($1 + 1)) "$LOG"; }
 
-# Waits for the end of a start: "separated", "legacy" or "timeout".
+# Waits for the end of a start: "separated", "legacy", "not started" or "timeout". Meanwhile it looks at who has the port:
+# ROOT_SEEN is written if root ever does.
 wait_start() {
     i=0
-    while [ $i -lt 240 ]; do
+    while [ $i -lt 300 ]; do
+        sockstat -46l -p $PORT | awk 'NR > 1 { print $1 }' | grep -qx root && touch "$T/root-seen"
         s=$(since "$1")
         case "$s" in *"Panel web part started as daemoxcp_mail"*)
             case "$s" in *"DaemoxCP Mail root part ready"*) echo separated; return ;; esac ;; esac
         case "$s" in *"DaemoxCP Mail server started on port"*) echo legacy; return ;; esac
+        case "$s" in *"DaemoxCP Mail NOT STARTED: "*) echo "not started"; return ;; esac
         sleep 1
         i=$((i + 1))
     done
@@ -77,7 +82,7 @@ restart() {
 # Signs in with a one-time console code; leaves the cookies in $JAR_COOKIES and the CSRF token in $CSRF.
 login() {
     JAR_COOKIES=$(mktemp /var/tmp/sep-cookies.XXXXXX)
-    code=$(cd "$PANEL" && "$JAVA" -jar "$JAR" --lang en --access-code 2>/dev/null | sed -n 's/.*One-time access code for [^:]*: \([0-9]\{4\} [0-9]\{4\}\).*/\1/p' | head -1)
+    code=$(cd "$PANEL" && "$JAVA" -jar "$JAR" --lang en --access-code 2>/dev/null | sed -n 's/.*One-time access code for [^:]*: \([0-9]\{4\} [0-9]\{4\} [0-9]\{4\}\).*/\1/p' | head -1)
     pre=$(curl -sk -A "$UA" -c "$JAR_COOKIES" -b "$JAR_COOKIES" "$BASE/index" | sed -n 's/.*id="csrf_token" value="\([^"]*\)".*/\1/p' | head -1)
     LOGIN=$(curl -sk -A "$UA" -c "$JAR_COOKIES" -b "$JAR_COOKIES" -H 'Content-Type: application/json' \
         -d "{\"action\":\"console_verify\",\"code\":\"$code\",\"csrf_token\":\"$pre\"}" "$BASE/api/login")
@@ -341,38 +346,71 @@ check "no DONE, no WARNING ($DONE)" "$(is "$DONE" "")"
 
 echo
 echo "== 6. Planted: the user daemoxcp_mail is someone else's =="
+# A start that cannot separate: refused, said, and root never on the port.
+refused() {
+    check "the panel does not start ($STATE)" "$(is "$STATE" "not started")"
+    check "  and says why" "$(has "$SEGMENT" "$1")"
+    check "  root was never on port $PORT" "$([ -e "$T/root-seen" ]; is $? 1)"
+    sleep 2
+    check "  nothing left running" "$(is "$(sockstat -46l -p $PORT | awk 'NR > 1'; pgrep -f 'daemon: daemoxcp-mail-web'; service daemoxcp_mail status 2>&1 | grep 'is running')" "")"
+}
 service daemoxcp_mail stop >/dev/null 2>&1
+rm -f "$T/root-seen"
 GECOS_BEFORE=$(pw usershow daemoxcp_mail | cut -d: -f8)
 pw usermod daemoxcp_mail -c "Someone else"
 m=$(mark); service daemoxcp_mail start >/dev/null 2>&1; STATE=$(wait_start "$m"); SEGMENT=$(since "$m")
-check "the panel serves everything as root ($STATE)" "$(is "$STATE" legacy)"
-check "  and says why" "$(has "$SEGMENT" "is not the panel's: comment")"
-check "  root listens on $PORT" "$(is "$(sockstat -46l -p $PORT | awk 'NR > 1 { print $1 }' | sort -u)" root)"
-c=$(curl -sk -o /dev/null -w '%{http_code}' "$BASE/index"); check "  the panel answers ($c)" "$(is "$c" 200)"
-service daemoxcp_mail stop >/dev/null 2>&1
 pw usermod daemoxcp_mail -c "$GECOS_BEFORE"
+refused "is not the panel's: comment"
 
 echo
-echo "== 7. Planted: the jar unreadable by daemoxcp_mail =="
-chmod 600 "$JAR"
+echo "== 7. Planted: a folder daemoxcp_mail cannot enter =="
+MODE_BEFORE=$(stat -f %Lp "$PANEL")
+chmod 700 "$PANEL"
 m=$(mark); service daemoxcp_mail start >/dev/null 2>&1; STATE=$(wait_start "$m"); SEGMENT=$(since "$m")
-check "the panel serves everything as root ($STATE)" "$(is "$STATE" legacy)"
-check "  and says why" "$(has "$SEGMENT" "cannot read $PANEL/")"
-service daemoxcp_mail stop >/dev/null 2>&1
-chmod 644 "$JAR"
+chmod "$MODE_BEFORE" "$PANEL"
+refused "cannot read $PANEL/"
 
 echo
 echo "== 8. Planted: the web part killed every time it starts =="
 m=$(mark)
 service daemoxcp_mail start >/dev/null 2>&1
-( end=$(($(date +%s) + 150)); while [ "$(date +%s)" -lt "$end" ]; do pkill -u daemoxcp_mail -f -- '--web-part'; sleep 0.5; done ) &
+( end=$(($(date +%s) + 300)); while [ "$(date +%s)" -lt "$end" ]; do pkill -u daemoxcp_mail -f -- '--web-part'; sleep 0.5; done ) &
 KILLER=$!
 STATE=$(wait_start "$m"); SEGMENT=$(since "$m")
 kill $KILLER 2>/dev/null
-check "after the wait the panel serves everything as root ($STATE)" "$(is "$STATE" legacy)"
-check "  and says why" "$(has "$SEGMENT" "did not answer")"
-check "  no supervisor left" "$(is "$(pgrep -f 'daemon: daemoxcp-mail-web')" "")"
-c=$(curl -sk -o /dev/null -w '%{http_code}' "$BASE/index"); check "  the panel answers ($c)" "$(is "$c" 200)"
+refused "did not answer"
+
+echo
+echo "== 8b. Planted: MySQL stopped =="
+page() { curl -sk -o "$BODY" -w '%{http_code}' "$BASE$1"; }
+listener() { sockstat -46l -p $PORT | awk 'NR > 1 { print $1 }' | sort -u; }
+service mysql-server stop >/dev/null 2>&1
+m=$(mark); service daemoxcp_mail start >/dev/null 2>&1; STATE=$(wait_start "$m")
+check "the panel starts, separated ($STATE)" "$(is "$STATE" separated)"
+c=$(page /index); check "  its page says that MySQL does not answer ($c)" "$([ "$c" = 503 ] && grep -q MySQL "$BODY"; echo $?)"
+check "  from daemoxcp_mail ($(listener))" "$(is "$(listener)" daemoxcp_mail)"
+PID=$(cat /var/run/daemoxcp_mail.pid)
+m=$(mark); service mysql-server start >/dev/null 2>&1
+STATE=$(wait_start "$m")
+check "MySQL back: the panel starts again by itself ($STATE)" "$(is "$STATE" separated)"
+check "  another process ($PID, then $(cat /var/run/daemoxcp_mail.pid))" "$([ "$PID" != "$(cat /var/run/daemoxcp_mail.pid)" ]; echo $?)"
+c=$(page /index); check "  and the page is the sign-in's ($c)" "$([ "$c" = 200 ] && grep -q csrf_token "$BODY"; echo $?)"
+
+echo
+echo "== 8c. Planted: no administrator =="
+root_sql "CREATE TABLE sep_kept AS SELECT id FROM panel_admin WHERE active = TRUE; UPDATE panel_admin SET active = FALSE"
+restart
+check "the panel starts, separated ($STATE)" "$(is "$STATE" separated)"
+check "  the web part with its own MySQL user" "$(is "$(printf '%s' "$SEGMENT" | grep -c 'the web part keeps the panel')" 0)"
+c=$(page /setup); check "  /setup says how to make the first one ($c)" "$([ "$c" = 200 ] && grep -q -- --create-admin "$BODY"; echo $?)"
+check "  from daemoxcp_mail ($(listener))" "$(is "$(listener)" daemoxcp_mail)"
+root_sql "UPDATE panel_admin SET active = TRUE WHERE id IN (SELECT id FROM sep_kept); DROP TABLE sep_kept"
+c=$(page /setup); check "an administrator again: the sign-in, without a restart ($c)" "$([ "$c" = 302 ] || [ "$c" = 303 ]; echo $?)"
+login
+check "  and one signs in at once ($LOGIN)" "$(has "$LOGIN" '"success":true')"
+c=$(get /api/admins); check "  the root part answers them too ($c)" "$(is "$c" 200)"
+rm -f "$JAR_COOKIES"
+check "root was never on port $PORT, in all of this" "$([ -e "$T/root-seen" ]; is $? 1)"
 
 echo
 echo "== 9. Planted: the root part killed with -9 =="

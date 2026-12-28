@@ -257,7 +257,8 @@ final class TerminalMenu {
     /** What a page of the installation shows. */
     private static final MenuPages.Setup SETUP = new MenuPages.Setup() {
         @Override public String name(String part) { return tr("console.part." + part); }
-        @Override public int minutes(String part) { return ServerInstallation.MINUTES.getOrDefault(part, 0); }
+        /** No part has a usual time to say: the packages depend on the connection, the rest takes seconds. */
+        @Override public int minutes(String part) { return 0; }
         @Override public String lastLine(int width) { return LastLine.of(ReinstallJob.log(), width); }
         @Override public String log() { return ReinstallJob.log().toString(); }
         /** It starts again from the beginning, unless only the last look is left. */

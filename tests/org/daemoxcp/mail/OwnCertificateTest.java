@@ -62,6 +62,16 @@ public class OwnCertificateTest {
         if (p.waitFor() != 0) throw new IllegalStateException(said);
     }
 
+    /** Self-signed for that name alone, as somebody makes it with openssl. */
+    static PanelCertificate.Pair selfSigned(String name) throws Exception {
+        Path d = Files.createTempDirectory(Path.of("").toAbsolutePath(), "own");
+        Process p = new ProcessBuilder("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj", "/CN=" + name,
+                "-addext", "subjectAltName=DNS:" + name, "-keyout", "k.pem", "-out", "c.pem").directory(d.toFile()).redirectErrorStream(true).start();
+        String said = new String(p.getInputStream().readAllBytes());
+        if (p.waitFor() != 0) throw new IllegalStateException(said);
+        return new PanelCertificate.Pair(Files.readString(d.resolve("c.pem")), Files.readString(d.resolve("k.pem")));
+    }
+
     /** A certificate signed by an authority, for these names, and its key. */
     static PanelCertificate.Pair signed(String names) throws Exception {
         Path d = Files.createTempDirectory(Path.of("").toAbsolutePath(), "signed");
@@ -138,6 +148,9 @@ public class OwnCertificateTest {
                     && Files.readString(Path.of(full)).startsWith(both.certificate().strip()) && Files.readString(Path.of(key)).strip().equals(both.key().strip()));
             check("  with its chain after it", Files.readString(Path.of(full)).strip().endsWith(real.certificate().strip()));
             check("  which is one it was given", !WebmailCertificate.none(full, key));
+            PanelCertificate.Pair given = selfSigned(WEBMAIL);
+            WebmailCertificate.save(given.certificate(), given.key(), "");
+            check("a self-signed one that was given is one it was given: it is not made again", !WebmailCertificate.none(full, key));
             check("the panel's with another's key: one of its own", WebmailCertificate.first(WEBMAIL, both.certificate(), own.key(), "") == WebmailCertificate.First.MADE);
         }
 

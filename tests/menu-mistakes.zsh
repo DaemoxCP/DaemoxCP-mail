@@ -1,13 +1,13 @@
 #!/bin/zsh
-# The terminal menu's guided steps driven by keys in a real terminal (tmux, 80 x 24, the smallest promised), making on
+# The terminal menu's steps driven by keys in a real terminal (tmux, 80 x 24, the smallest promised), making on
 # purpose the mistakes a person makes: an address with https://, a name not in the DNS, a name without Cloudflare's
 # proxy that is then put right while the window waits, the key pasted where the certificate goes, a file that is not
 # there, a certificate for another name, one that has ended, another certificate's key, the certificate in the key's
 # place; for the mail also the panel's name given to the webmail and to the mail. Every one must be refused with its
 # own words before anything is saved, and what is right must go on. Then "Check the installation", which only reads.
 #
-# On a test server only, as root, with the panel's folder and its jar already there and the panel not running: it
-# writes the panel's configuration, and /etc/hosts for the names (put back at the end).
+# On a test server only, as root, with the panel's folder and its jar already there and nothing installed yet: it writes
+# the panel's configuration, and /etc/hosts for the names (put back at the end). The menu's words are read from en.json.
 # Usage: zsh tests/menu-mistakes.zsh web|mail <ssh key> <host> <panel folder> <jar's name> <server's address>
 set -u
 WHAT=${1:?web or mail}; KEY=${2:?key}; HOST=${3:?host}; DIR=${4:?folder}; JAR=${5:?jar}; OWN=${6:?address}
@@ -15,7 +15,17 @@ S=guided
 PANEL=panel.rehearsal.test; WEBMAIL=webmail.rehearsal.test; MAIL=mail.rehearsal.test
 # One of Cloudflare's published addresses: only looked at, never asked for anything here
 CF=104.16.0.1
-[[ ${WHAT} == web ]] && { CHECK="9) Check the installation"; CHECK_AT=8; } || { CHECK="7) Check the installation"; CHECK_AT=7; }
+[[ ${WHAT} == web ]] && CHECK=7 || CHECK=6
+# In the C locale sed takes a set of box characters for single bytes
+export LC_ALL=en_US.UTF-8
+TEXTS=${0:a:h}/../src/main/resources/lang/en.json
+say() { python3 -c '
+import json, sys
+t = json.load(open(sys.argv[1]))[sys.argv[2]]
+for a in sys.argv[3:]:
+    k, v = a.split("=", 1)
+    t = t.replace("{" + k + "}", v)
+print(" ".join(t.split()))' ${TEXTS} "$@"; }
 v() { ssh -n -i ${KEY} -o IdentitiesOnly=yes -o BatchMode=yes root@${HOST} "$1"; }
 bad=0
 ok() { echo "  OK     $1"; }
@@ -49,11 +59,10 @@ test -s ended.pem && test -s webmail.pem && ! tmux has-session -t ${S} 2>/dev/nu
 
 echo "== The menu in a terminal of 80 x 24"
 v "tmux new-session -d -s ${S} -x 80 -y 24 'cd ${DIR} && LANG=en_US.UTF-8 java -jar ${JAR} --lang en; sleep 100000'"
-sees "Welcome to DaemoxCP" "the welcome" 90
-keys Enter; sleep 1
-flat | grep -qiE "database is ready|Database initialized" && keys Enter
-sees "Next step: option 2" "the line at the top says where to begin"
-flat | grep -qF "${CHECK}" && flat | grep -qF "Exit" && ok "every entry fits, to the last" || no "an entry does not fit"
+for i in {1..90}; do flat | grep -qF "$(say console.language.choose)" && { ok "the first time it asks for the language"; keys Enter; }
+  flat | grep -qF "$(say console.menu.steps)" && break; sleep 0.7; done
+sees "$(say console.menu.steps)" "the first page"
+flat | grep -qF "${CHECK}) $(say console.menu.check)" && flat | grep -qF "$(say console.exit)" && ok "every entry fits, to the last" || no "an entry does not fit"
 BEFORE=$(v "cd ${DIR} && find database -type f -exec sha256 -q {} + | sha256 -q")
 
 # $1 the name, $2 its certificate's files, $3 the number of questions, $4 how the DNS must be
@@ -94,15 +103,16 @@ name_certificate_key() {
   nothing_saved
   next
 }
-# The guided way of an option: $1 how many Down from the first entry
+# The guided way, whose windows open now
 guided() {
-  keys Home; v "for i in \$(jot $1); do tmux send-keys -t ${S} Down; sleep 0.1; done"; keys Enter
-  sees "How do you want to do it?" "option $(( $1 + 1 )): how"
-  sees "One question at a time (recommended)" "  one question at a time, the first choice"; keys Enter
+  sees "$(say console.guide.choose)" "how"
+  sees "$(say console.guide.stepByStep)" "  one question at a time, the first choice"; keys Enter
 }
 
 echo "== Option 2: the panel"
-guided 1
+keys 2
+[[ ${WHAT} == mail ]] && { sees "$(say console.names.webmail)" "the three things to give"; keys 1; }
+guided
 if [[ ${WHAT} == web ]]; then
   name_certificate_key ${PANEL} panel 4
   sees "4 of 4" "the right key: the last question"
@@ -116,44 +126,50 @@ fi
 sees "Certificate for: ${PANEL}" "the summary, before saving"
 sees "The private key belongs to the certificate." "  with the key checked"
 keys Enter; sleep 1; nothing_saved
-flat | grep -qF "Next step: option 2" && no "\"Cancel\" at the summary left the guide" || ok "Cancel is the one selected: the answers are still there"
+flat | grep -qF "$(say console.menu.steps)" && no "\"Cancel\" at the summary left the guide" || ok "Cancel is the one selected: the answers are still there"
 [[ ${WHAT} == web ]] && keys Tab
 next; sees "Certificate for: ${PANEL}" "the summary again"
 keys Tab Enter; sees "Saved" "saved"; keys Enter
 
-if [[ ${WHAT} == web ]]; then
-  sees "Next step: option 3, nginx and PHP" "the line at the top goes on to the next step"
-else
-  sees "Next step: option 3, the webmail's name" "the line at the top goes on to the next step"
-  echo "== Option 3: the webmail"
+if [[ ${WHAT} == mail ]]; then
+  sees "$(say console.names.webmail)" "the three things again"
+  echo "== The webmail"
   BEFORE=$(v "cd ${DIR} && find database -type f -exec sha256 -q {} + | sha256 -q")
-  guided 2
+  keys 2; guided
   sees "1 of 3" "the first question"
   wipe; typed "${PANEL}"; keys Enter Enter; sees "is the panel's name" "the panel's name given to the webmail"; keys Enter
   name_certificate_key ${WEBMAIL} webmail 3
   sees "Certificate for: ${WEBMAIL}" "the summary, before saving"
   keys Tab Enter; sees "Saved" "saved, with the webmail's address"
   flat | grep -qF "https://${WEBMAIL}:8443" && ok "  ${WEBMAIL}, port 8443" || no "  the webmail's address"
-  keys Enter; sees "Next step: option 4" "the line at the top goes on to the installation"
-  echo "== Option 4: the mail server's name, without installing"
-  keys Home Down Down Down Enter; sees "No mail is on this server yet" "what it installs, first, and that there is no mail to lose" 60
-  keys Tab Enter; sees "The mail server's name" "the question"
+  keys Enter; sees "$(say console.names.webmail)" "the three things again"
+  echo "== The administrator"
+  keys 3; sees "$(say console.guide.who.title)" "the question"
+  wipe; typed "two words"; keys Enter; wipe; typed "admin@rehearsal.test"; keys Enter Enter; sleep 1
+  sees "$(say console.admin.badName)" "a name that is not one: refused"; keys Enter
+  wipe; typed "owner"; keys Enter; wipe; typed "admin@"; keys Enter Enter; sleep 1
+  sees "$(say console.admin.badEmail)" "an email that is not one: refused"; keys Enter
+  keys Escape; sees "$(say console.names.webmail)" "given up: the three things, no administrator kept"
+  keys Escape
+  sees "$(say console.menu.steps)" "the first page"
+  echo "== Option 3: the mail server's name, without installing"
+  keys 3; sees "$(say console.setup.needs | cut -c1-50)" "what is still missing: said first" 60
+  keys Right Enter; sees "$(say console.guide.mail.name.title)" "on without: the mail server's name" 60
   wipe; typed "${PANEL}"; keys Enter Enter; sees "is the panel's name" "the panel's name given to the mail"; keys Enter
   v "echo '${CF} ${MAIL}' >> /etc/hosts"
   wipe; typed "${MAIL}"; keys Enter Enter; sees "DNS only" "the mail's name behind Cloudflare's proxy: said, with what to click" 60
-  keys Tab Enter; sees "The mail server's name" "  Back: the question again"
-  keys Escape; sees "Nothing was installed and nothing changed" "given up: said"
-  keys Enter; sees "Next step: option 4" "  and the menu again"
+  keys Tab Enter; sees "$(say console.guide.mail.name.title)" "  Back: the question again"
+  keys Escape
 fi
+sees "$(say console.menu.steps)" "the first page"
+[[ -z "$(v 'pkg info -q | grep -E "^(nginx|postfix|mysql)"; ls -d /usr/local/etc/nginx /usr/jails 2>/dev/null')" ]] && ok "nothing was installed" || no "something was installed"
 
 echo "== Check the installation"
 v "touch ${T}/mark; sleep 1"; P1=$(v "pfctl -sr 2>/dev/null | sha256 -q")
-v "tmux clear-history -t ${S}"; keys Home; v "for i in \$(jot ${CHECK_AT}); do tmux send-keys -t ${S} Down; sleep 0.1; done"; keys Enter
-sees "Press ENTER" "it reads everything and waits" 180
-v "tmux capture-pane -p -S - -t ${S}" > ${TMPDIR:-/tmp}/menu-mistakes-check.txt
-sed 's/^/    /' ${TMPDIR:-/tmp}/menu-mistakes-check.txt | grep -v '^ *$' | sed "s/${OWN}/<this server>/g"
-grep -qE '^ \[(LOOK|FIX ) *\]' ${TMPDIR:-/tmp}/menu-mistakes-check.txt && grep -q -- '-> ' ${TMPDIR:-/tmp}/menu-mistakes-check.txt && ok "what is not finished is there, with what to do" || no "nothing to finish on a panel not installed yet"
-keys Enter; sees "Next step" "back to the menu"
+keys ${CHECK}
+sees "$(say console.check.hint | cut -c1-30)" "it reads everything, on a page of its own" 180
+flat | grep -qF -- "->" && ok "what is not finished is there, with what to do" || no "nothing to finish on a panel not installed yet"
+keys End; sleep 0.5; screen | sed 's/^/    /'; keys Escape; sees "$(say console.menu.steps)" "back to the menu"
 R=$(v "cd ${DIR} && java -jar ${JAR} --check --lang en > ${T}/check.txt 2>${T}/check.err; echo \$?; awk '{ if (length(\$0) > 80) n++ } END { print n + 0 }' ${T}/check.txt; grep -c . ${T}/check.txt")
 WANT=$(v "grep -q '^ *\\[FIX ' ${T}/check.txt && echo 1 || echo 0")
 [[ "$(print -r -- "${R}" | head -1)" == "${WANT}" ]] && ok "the same from the command: exit ${WANT}, $([[ ${WANT} == 1 ]] && echo something is to fix || echo nothing to fix)" || no "the command's exit: ${R}, not ${WANT}"

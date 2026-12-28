@@ -371,7 +371,7 @@ public class TerminalMenuTest {
         r = MenuFiles.now(r, "packages", State.RUNNING, "", "");
         open(lang, false);
         check("the menu opens on it: what is done, what is at work since when, what is left, that it goes on by itself, its log",
-                page("\u2713 " + t(lang, "console.part.base"), "\u25b8 " + t(lang, "console.part.packages") + " " + t(lang, "console.setup.minute", Map.of("n", 1, "usual", ServerInstallation.MINUTES.get("packages"))),
+                page("\u2713 " + t(lang, "console.part.base"), "\u25b8 " + t(lang, "console.part.packages"),
                         t(lang, "console.part.database"), t(lang, "console.part.postfix"), t(lang, "console.part.dovecot"), t(lang, "console.part.filters"), t(lang, "console.part.webmail"),
                         t(lang, "console.part.services"), t(lang, "console.part.panel"), t(lang, "console.part.check"), t(lang, "console.setup.goesOn"),
                         t(lang, "console.setup.log", Map.of("log", org.daemoxcp.mail.system.ReinstallJob.log()))));

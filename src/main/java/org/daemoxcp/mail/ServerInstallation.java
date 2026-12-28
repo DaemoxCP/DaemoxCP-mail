@@ -33,8 +33,6 @@ public final class ServerInstallation {
     static final List<String> PARTS = List.of(BASE, PACKAGES, DATABASE, POSTFIX, DOVECOT, FILTERS, WEBMAIL, SERVICES, PANEL, CHECK);
     /** The part each phase of the script belongs to, from the first. */
     private static final List<String> PHASES = List.of(PACKAGES, PACKAGES, DATABASE, DATABASE, DATABASE, POSTFIX, DOVECOT, FILTERS, WEBMAIL, SERVICES);
-    /** How many minutes a part usually takes, for who waits; the ones that take seconds are not here. */
-    static final Map<String, Integer> MINUTES = Map.of(PACKAGES, 5);
 
     /** The part of a line of the script that says a phase begins, or null. Pure. */
     static String partOf(String line) {
@@ -464,8 +462,11 @@ public final class ServerInstallation {
             // too (33060): until today only the panel's first start closed them, and whoever installed without starting
             // it, or started it hours later, stayed open. The same two closures as the first start, with the same code:
             // afterwards, the start finds nothing to do. They read the panel and webmail ports from the configuration
-            // just written above. MySQL first, because it restarts it; then pf.
+            // just written above. MySQL first, because it restarts it; then pf. Between them, as at a start, fail2ban's jails:
+            // until 28/12/2026 a server installed and not yet started had fail2ban running with none, and nobody stopped who
+            // tried passwords on the mail.
             org.daemoxcp.mail.system.MysqlListen.ensureAtBoot();
+            org.daemoxcp.mail.security.Fail2banAutoSetup.run();
             org.daemoxcp.mail.security.PfPolicy.ensureAtBoot();
 
             System.out.println(Main.ANSI_GREEN + "Mail server installed successfully!" + Main.ANSI_RESET);
