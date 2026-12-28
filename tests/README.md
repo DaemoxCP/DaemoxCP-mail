@@ -3289,3 +3289,9 @@ and when it last changed: the dates are the kept ones, in the guide's own langua
 fails. After changing a guide: `sh tools/guide-dates.sh`. Runs anywhere.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.content.GuideDatesTest
+
+**NginxLogsTest** — nginx's logs rotated every night: the panel's newsyslog file, left to the owner's when they have one;
+then a rotation for real with an nginx of the test's own, and the visit after it is in the new log. And the folders of
+pkg's repositories as pkg makes them, also where the panel had left them closed. As root on the VM, with nginx.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.NginxLogsTest

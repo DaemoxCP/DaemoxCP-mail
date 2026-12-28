@@ -21,7 +21,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 [English](README.md) · **Italiano**
 
-Scritta: 17 novembre 2026 · Ultima modifica: 27 dicembre 2026
+Scritta: 17 novembre 2026 · Ultima modifica: 28 dicembre 2026
 
 <img src="docs/screenshots/it/home.png" alt="La pagina Home di DaemoxCP Mail: i record DNS che servono al server di posta, col valore attuale e quello atteso" width="900">
 
@@ -1126,6 +1126,7 @@ connessione di un telefono) o dalla console del fornitore, e toglilo con `fail2b
 | `/var/db/daemoxcp-mail/` | lo stato del pannello: i suoi registri `panel.log` e `panel-web.log` (oltre 10 MB copiati in `.1` e svuotati), i lavori, i rapporti, i pacchetti bloccati, i file pubblici di MTA-STS |
 | `/var/log/daemoxcp-mail/` | i registri delle installazioni, e quello del menu nel terminale, `menu.log` |
 | `/var/log/daemoxcp-mail-auth.log` | gli accessi, per fail2ban |
+| `/var/log/nginx/` | i registri di nginx: la webmail, gli indirizzi pubblici. Il pannello li fa ruotare ogni notte, 14 tenuti, a meno che non lo faccia già un tuo file di newsyslog |
 | `/usr/local/etc/rc.d/daemoxcp_mail` | il servizio |
 | `/usr/local/etc/postfix/`, `/usr/local/etc/dovecot/`, `/usr/local/etc/rspamd/` | i servizi della posta, come se li aspetta FreeBSD |
 | `/usr/local/www/roundcube/` | la webmail |

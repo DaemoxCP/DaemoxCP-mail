@@ -426,6 +426,27 @@ public final class PkgBranch {
     /** At the panel's start (CatalogAside is this package's). */
     public static void dropCatalogsLeft() {
         CatalogAside.dropLeft();
+        try {
+            if (openFolders(FOLDER) > 0) java.util.logging.Logger.getLogger(PkgBranch.class.getName())
+                    .info("[PkgBranch] DONE: " + FOLDER + " as pkg makes it (rwxr-xr-x): every user's pkg reads which repositories the server uses");
+        } catch (IOException e) {
+            java.util.logging.Logger.getLogger(PkgBranch.class.getName()).warning("[PkgBranch] " + FOLDER + " not checked: " + e.getMessage());
+        }
+    }
+
+    /**
+     * The repositories' folder and the one it is in, opened when they are root's alone (rwx------): the panel, whose umask
+     * is 077, made them so until 28/12/2026. Other rights are the owner's choice. How many changed.
+     */
+    public static int openFolders(Path repos) throws IOException {
+        int n = 0;
+        for (Path d : java.util.List.of(repos.getParent(), repos)) {
+            if (!Files.isDirectory(d, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                    || !PosixFilePermissions.toString(Files.getPosixFilePermissions(d)).equals("rwx------")) continue;
+            Files.setPosixFilePermissions(d, PosixFilePermissions.fromString("rwxr-xr-x"));
+            n++;
+        }
+        return n;
     }
 
     // ===== The real system =====
@@ -457,7 +478,15 @@ public final class PkgBranch {
                 return l;
             }
             public void write(Path p, String content) throws IOException {
-                Files.createDirectories(p.getParent());
+                // The folders pkg keeps (usr/local/etc/pkg/repos), made as pkg would: 0755, set after making them (the
+                // panel's umask is 077).
+                java.util.List<Path> made = new java.util.ArrayList<>();
+                for (Path d = p.getParent(); d != null && !Files.exists(d, java.nio.file.LinkOption.NOFOLLOW_LINKS); d = d.getParent()) made.add(0, d);
+                for (Path d : made) {
+                    Files.createDirectory(d);
+                    try { Files.setPosixFilePermissions(d, PosixFilePermissions.fromString("rwxr-xr-x")); }
+                    catch (UnsupportedOperationException ignored) { /* not POSIX: only in tests */ }
+                }
                 // The temporary file starts with a dot: if it were left there, pkg would not read it.
                 Path tmp = p.getParent().resolve("." + p.getFileName() + ".tmp");
                 Files.writeString(tmp, content, StandardCharsets.UTF_8);
