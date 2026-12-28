@@ -12,9 +12,9 @@ import java.util.regex.Pattern;
 /**
  * The project's and its author's links at the foot of the panel's pages (16/12/2026): the panel's repository, the
  * DaemoxCP organisation, the author's website and "Buy me a coffee". Since 18/12/2026 on the sign-in page too, as the
- * owner asked: the same links as the pages after the sign-in.
+ * owner asked: the same links as the pages after the sign-in. Since 28/12/2026 the project's website first.
  *
- *  1. The shared links (footer-links.html) are exactly those four, https, each in a new tab without a Referer
+ *  1. The shared links (footer-links.html) are exactly those of URLS, https, each in a new tab without a Referer
  *     (rel="noopener noreferrer": the panel's address stays private), the new tab said to a screen reader, the icon
  *     decorative, inside a navigation landmark with its name.
  *  2. Their texts are in every language file, and English and Italian say them; the line after the copyright sign
@@ -36,10 +36,10 @@ public class ProjectLinksTest {
         if (!ok) failed++;
     }
 
-    static final List<String> URLS = List.of("https://github.com/DaemoxCP/DaemoxCP-mail", "https://github.com/DaemoxCP",
+    static final List<String> URLS = List.of("https://daemoxcp.github.io", "https://github.com/DaemoxCP/DaemoxCP-mail", "https://github.com/DaemoxCP",
             "https://www.pietrogdamico.com", "https://buymeacoffee.com/pietrogdamico", "https://www.freebsd.org",
             "https://github.com/DaemoxCP/DaemoxCP-mail/blob/main/TRADEMARKS.md");
-    static final List<String> KEYS = List.of("footer.links", "footer.repo", "footer.org", "footer.author", "footer.coffee", "footer.newTab",
+    static final List<String> KEYS = List.of("footer.links", "footer.site", "footer.repo", "footer.org", "footer.author", "footer.coffee", "footer.newTab",
             "footer.freebsd", "footer.trademarks");
     /**
      * The sentences the owners ask for on the pages that name them (TRADEMARKS.md, read on their own pages 18/12/2026):
@@ -67,7 +67,7 @@ public class ProjectLinksTest {
             found.add(href.find() ? href.group(1) : "?");
             allSafe &= tag.contains("target=\"_blank\"") && tag.contains("rel=\"noopener noreferrer\"");
         }
-        check("the six links, in this order: " + found, found.equals(URLS));
+        check("the seven links, in this order: " + found, found.equals(URLS));
         check("each in a new tab, without telling where the click came from (noopener noreferrer)", allSafe);
         Matcher item = Pattern.compile("<a [^>]*>(.*?)</a>").matcher(footer);
         boolean told = true, iconsQuiet = true;
@@ -78,7 +78,7 @@ public class ProjectLinksTest {
             Matcher icon = Pattern.compile("<i [^>]*>").matcher(item.group(1));
             while (icon.find()) iconsQuiet &= icon.group().contains("aria-hidden=\"true\"");
         }
-        check("a screen reader hears that each opens a new tab (" + items + " links)", items == 6 && told);
+        check("a screen reader hears that each opens a new tab (" + items + " links)", items == URLS.size() && told);
         check("the icons are decorative (aria-hidden)", iconsQuiet);
         check("inside a navigation landmark with its name", footer.contains("<nav class=\"footer-links\" aria-label=\"{{t:footer.links}}\">"));
 
