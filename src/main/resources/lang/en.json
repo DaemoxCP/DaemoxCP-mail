@@ -3396,6 +3396,7 @@
   "server.pffw.error": "Error: {err}",
   "server.pffw.httpFrom": "HTTP {c} from ipdeny.com",
   "server.pffw.loadFailed": "pfctl load failed: {out}",
+  "server.pffw.othersConf": "/etc/pf.conf has rules of your own, so the panel does not change it. For this to work it needs, where you want it among your rules: {lines}. Write it, load the file with \"pfctl -f /etc/pf.conf\", then apply again.",
   "server.pffw.syntaxFailed": "Syntax check failed: {out}",
   "server.plan.auditJson": "unreadable pkg audit JSON: {err}",
   "server.plan.auditUnreadable": "pkg audit -Rjson did not produce a readable list (code {c})",

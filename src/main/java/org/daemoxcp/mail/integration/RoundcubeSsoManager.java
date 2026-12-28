@@ -349,8 +349,9 @@ class daemoxcp_mail_sso extends rcube_plugin
     /**
      * After a login with the mailbox's own password (not the panel's master-user login), the
      * panel stores the encrypted copy of that password if it is missing or out of date, so the
-     * password can always be shown in the panel. The panel checks it against the bcrypt hash
-     * first. If the panel does not answer, the login goes on as usual.
+     * password can always be shown in the panel. It is asked first, with the mailbox's name alone,
+     * whether it needs it: the password leaves the webmail only then. The panel checks it against
+     * the bcrypt hash first. If the panel does not answer, the login goes on as usual.
      */
     function login_after($args)
     {
@@ -367,10 +368,14 @@ class daemoxcp_mail_sso extends rcube_plugin
         }
         try {
             $client = $rcmail->get_http_client(array('verify' => false, 'timeout' => 5, 'http_errors' => false));
-            $client->request('POST', $url, array(
-                'form_params' => array('user' => $user, 'pass' => $pass),
-                'headers' => array('@KEY_HEADER@' => $key),
-            ));
+            $headers = array('@KEY_HEADER@' => $key);
+            $answer = $client->request('POST', $url, array('form_params' => array('user' => $user), 'headers' => $headers));
+            if ($answer->getStatusCode() === 200 && trim((string) $answer->getBody()) === 'needed') {
+                $client->request('POST', $url, array(
+                    'form_params' => array('user' => $user, 'pass' => $pass),
+                    'headers' => $headers,
+                ));
+            }
         } catch (Exception $e) {
             rcube::write_log('errors', 'daemoxcp_mail_sso: DaemoxCP Mail did not answer the password copy request');
         }

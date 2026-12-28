@@ -194,8 +194,10 @@ public class MailboxPasswordTest {
 
         System.out.println("\n== Filling a missing copy ==");
         setColumn("password_encrypted", bob, null);
+        check("no copy yet: the webmail is told that the password is needed", !db.mailboxStore.vaultCopyCurrent(bob));
         check("wrong password: no copy", !db.mailboxStore.fillMissingVaultCopy(bob, "Wrong-Password-2026-xx") && column("password_encrypted", bob) == null);
         check("right password: the copy is written", db.mailboxStore.fillMissingVaultCopy(bob, "Plain-Text-Bob-2026") && "Plain-Text-Bob-2026".equals(copyOf(bob)));
+        check("the copy is of the password in use: the webmail keeps it to itself, asked twice", db.mailboxStore.vaultCopyCurrent(bob) && db.mailboxStore.vaultCopyCurrent(bob));
         check("already the same copy: nothing written", !db.mailboxStore.fillMissingVaultCopy(bob, "Plain-Text-Bob-2026"));
 
         // The real server

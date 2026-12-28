@@ -3396,6 +3396,7 @@
   "server.pffw.error": "Errore: {err}",
   "server.pffw.httpFrom": "HTTP {c} da ipdeny.com",
   "server.pffw.loadFailed": "Caricamento con pfctl fallito: {out}",
+  "server.pffw.othersConf": "/etc/pf.conf ha regole tue, quindi il pannello non lo cambia. Per funzionare gli serve, nel punto che scegli fra le tue regole: {lines}. Scrivilo, carica il file con «pfctl -f /etc/pf.conf», poi applica di nuovo.",
   "server.pffw.syntaxFailed": "Controllo della sintassi fallito: {out}",
   "server.plan.auditJson": "JSON di pkg audit illeggibile: {err}",
   "server.plan.auditUnreadable": "pkg audit -Rjson non ha prodotto un elenco leggibile (codice {c})",

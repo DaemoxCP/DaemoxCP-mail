@@ -780,6 +780,14 @@ public class PfFirewallManager {
     private ApplyResult apply() {
         ApplyResult r = new ApplyResult();
         try {
+            // A pf.conf of somebody's own is not changed, not even when asked from the page: where the anchor goes among
+            // their rules decides what it does, and only they know (28/12/2026; until then the lines were put in anyway).
+            String theirs = missingInOthers();
+            if (theirs != null) {
+                r.success = false;
+                r.message = I18n.tr("server.pffw.othersConf", java.util.Map.of("lines", theirs));
+                return r;
+            }
             Files.createDirectories(Paths.get("/etc/pf.anchors"));
 
             // 0. PRE-CHECK: if geo mode is active, make sure net.pf.request_maxcount
@@ -854,12 +862,32 @@ public class PfFirewallManager {
      * pf.conf of before goes back. Until 15/12/2026 it was written in place without asking pfctl and kept when the
      * load failed: pf would refuse it again at the next boot, with every port open.
      */
+    /** The lines this needs in a pf.conf that is not the panel's; null if it is the panel's, or has them all. */
+    private String missingInOthers() throws IOException {
+        Path pfConf = PfConfFile.path();
+        if (state.mode == Mode.DISABLED || !Files.exists(pfConf)) return null;
+        String content = Files.readString(pfConf, StandardCharsets.UTF_8);
+        return PfPolicy.panels(content) ? null : missingLines(content, tableLimit());
+    }
+
+    /** The same, from the text; null if nothing is missing. Pure. */
+    static String missingLines(String content, long limit) {
+        List<String> rules = PfWritten.rules(content), out = new ArrayList<>();
+        if (rules.stream().noneMatch(l -> l.startsWith("set limit table-entries "))) out.add("set limit table-entries " + limit);
+        if (rules.stream().noneMatch(l -> l.matches("anchor \"?panel-fw\"?( .*)?"))) out.add("anchor \"panel-fw\"");
+        return out.isEmpty() ? null : String.join("  |  ", out);
+    }
+
+    private long tableLimit() {
+        return Math.max((countTotalGeoCidrs() + state.whitelistCidrs.size() + state.blacklistCidrs.size()) * 2L, 2_000_000L);
+    }
+
     private void ensureAnchorInPfConf() throws IOException {
         Path pfConf = PfConfFile.path();
         if (!Files.exists(pfConf)) return;
         String content = Files.readString(pfConf);
-        long totalCidrs = countTotalGeoCidrs() + state.whitelistCidrs.size() + state.blacklistCidrs.size();
-        long targetLimit = Math.max(totalCidrs * 2L, 2_000_000L);
+        if (!PfPolicy.panels(content)) return;
+        long targetLimit = tableLimit();
         String newContent = withAnchor(content, targetLimit);
         if (newContent == null) return;
         PfConfFile.Replaced replaced = PfConfFile.replace(newContent);
