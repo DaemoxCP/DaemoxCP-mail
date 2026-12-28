@@ -28,7 +28,8 @@ public final class LastLine {
 
     /**
      * Pure. The marks and frames of the scripts' output are left out, and what a progress line wrote over itself. A heading
-     * (--- nginx ---) begins a part: nothing of the part before it is what is being done now.
+     * (--- nginx ---) begins a part: nothing of the part before it is what is being done now. A line that is only a file's
+     * path is one of a list (freebsd-update writes hundreds of them): it does not say what is being done.
      */
     public static String in(String text, int width) {
         String found = "";
@@ -37,7 +38,7 @@ public final class LastLine {
             String s = (written.length == 0 ? "" : written[written.length - 1]).replaceAll("\\p{Cntrl}\\[[0-9;]*[A-Za-z]", "").replaceAll("\\p{Cntrl}", " ")
                     .replaceAll("^[\\s|=-]*(\\[[A-Z]+\\]\\s*)?", "").strip();
             if (line.matches("--- .* ---\\s*")) found = "";
-            else if (!line.matches("=== .* ===\\s*") && s.chars().filter(Character::isLetter).count() > 2) found = s;
+            else if (!line.matches("=== .* ===\\s*") && s.chars().filter(Character::isLetter).count() > 2 && !s.matches("/\\S+")) found = s;
         }
         return found.length() > width ? found.substring(0, width - 4) + " ..." : found;
     }

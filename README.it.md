@@ -493,6 +493,11 @@ In privato, mai in una issue pubblica: come, in [SECURITY.it.md](SECURITY.it.md)
 Il pannello usa i pacchetti di FreeBSD e ne scrive la configurazione. Qui c'è tutto quello che tocca, e quando. Vuole un
 server tutto suo: su uno che fa già qualcos'altro, leggi qui prima di installare.
 
+Su un server così l'installazione prima guarda, e finché non ha guardato non cambia niente. Si ferma quando un altro
+programma occupa una porta che le serve (25, 143, 443, 465, 587, 993, 3306 o quella della webmail), quando FreeBSD dovrebbe
+togliere pacchetti che ci sono già (un altro PHP, o MariaDB), o quando c'è un MySQL in cui non può entrare. Dice per nome le
+configurazioni scritte da altri e i domini che hanno posta, e chiede prima di cancellarli.
+
 | Quando | Che cosa cambia |
 |---|---|
 | **Si apre il menu del terminale** | niente del server: solo cartelle del pannello, `/var/db/daemoxcp-mail/`, `/usr/local/etc/daemoxcp-mail/` (le password e le chiavi) e `/var/log/daemoxcp-mail/`, oltre ai suoi file accanto al jar |

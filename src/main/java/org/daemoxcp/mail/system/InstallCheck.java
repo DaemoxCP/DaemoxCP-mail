@@ -74,6 +74,8 @@ public final class InstallCheck {
         /** The base system installed as packages (pkgbase): freebsd-update, and the panel with it, does not update it. */
         boolean packagedBase;
         Boolean zfs = true, proc = true, procAtBoot = true, clock = true, dns = true;
+        /** The ports it needs that somebody else's program holds: "443 (httpd)". */
+        List<String> portsTaken = List.of();
         /** In MB; below zero when not known. */
         long freeMb = -1, memoryMb = -1;
         /** The panel's folder, when only root can enter it. */
@@ -154,6 +156,7 @@ public final class InstallCheck {
         else if (f.procAtBoot != null && !f.procAtBoot) out.add(look("procAtBoot", Map.of()));
         if (f.clock != null && !f.clock) out.add(look("clock", Map.of()));
         if (f.dns != null && !f.dns) out.add(wrong("dns", Map.of()));
+        if (!f.portsTaken.isEmpty()) out.add(wrong("portsTaken", Map.of("list", String.join(", ", f.portsTaken))));
         if (f.freeMb >= 0) {
             Map<String, String> v = Map.of("free", gigabytes(f.freeMb), "needed", gigabytes(SPACE_NEEDED));
             out.add(f.freeMb < SPACE_NEEDED ? wrong("space", v) : f.freeMb < SPACE_LOW ? look("space", v) : ok("space", v));
@@ -353,12 +356,20 @@ public final class InstallCheck {
 
     /**
      * What stops an installation from the menu before it touches anything, one line each; empty when it can start. Until
-     * 23/12/2026 without network or space it stopped halfway, with pkg's own words.
+     * 23/12/2026 without network or space it stopped halfway, with pkg's own words. {@code say}: what takes long, before it.
      */
-    public static List<String> beforeInstalling() {
+    public static List<String> beforeInstalling(java.util.function.Consumer<String> say) {
         Facts f = new Facts();
         readServer(f);
-        return stops(f);
+        List<String> stops = stops(f);
+        // Only on a server that is somebody else's until now: on the panel's its packages are protected, and stay.
+        if (stops.isEmpty() && !InstallQuestion.ours()) {
+            say.accept("Downloading the packages, to see whether one that is on this server already would be removed for them...");
+            List<String> gone = InTheWay.removed(org.daemoxcp.mail.scripts.FullMailServerScript.packages(),
+                    p -> p.startsWith("postfix") || p.startsWith("dovecot"));
+            if (!gone.isEmpty()) stops.add(I18n.tr("console.setup.removes", Map.of("list", String.join(" ", gone))) + " " + I18n.tr("console.setup.removes.fix", Map.of("list", String.join(" ", gone))));
+        }
+        return stops;
     }
 
     /** After an installation from the menu: what of the mail server's services is not as it must be, a line each. */
@@ -435,6 +446,7 @@ public final class InstallCheck {
         }
         f.clock = run(15, "/usr/sbin/service", "ntpd", "onestatus").success();
         f.dns = resolves("pkg.freebsd.org") || resolves("www.freebsd.org");
+        f.portsTaken = InTheWay.ports(portsNeeded());
         try {
             f.freeMb = Files.getFileStore(Path.of("/")).getUsableSpace() >> 20;
         } catch (Exception e) {
@@ -445,6 +457,19 @@ public final class InstallCheck {
         } catch (NumberFormatException e) {
             f.memoryMb = -1;
         }
+    }
+
+    /** The mail server's ports, with FreeBSD's sendmail that the installation turns off. */
+    private static List<InTheWay.Need> portsNeeded() {
+        java.util.Set<Integer> web = new java.util.TreeSet<>(List.of(443));
+        try {
+            web.add(Integer.parseInt(Main.dbManager.getRoundcubePort().trim()));
+        } catch (RuntimeException e) {
+            web.add(8443);
+        }
+        return List.of(new InTheWay.Need(java.util.Set.of(25, 465, 587), java.util.Set.of("master", "sendmail")),
+                new InTheWay.Need(java.util.Set.of(143, 993), java.util.Set.of("dovecot")),
+                new InTheWay.Need(java.util.Set.of(3306), java.util.Set.of("mysqld")), new InTheWay.Need(web, java.util.Set.of("nginx")));
     }
 
     /** What to say before an installation starts on a base system made of packages; null on the others. */

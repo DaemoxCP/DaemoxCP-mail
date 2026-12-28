@@ -7,10 +7,15 @@ package org.daemoxcp.mail.scripts;
  * <p>Split out of {@link FullMailServerScript} (CLASS-SPLIT.md, stage 4q): the text is the same, only
  * in a class of its own.
  */
-final class MailInstallDatabase {
+public final class MailInstallDatabase {
 
     private MailInstallDatabase() {
     }
+
+    /** What the menu tells in the words of whoever reads it: the MySQL that is here does not start, or does not let the panel in. */
+    public static final String BROKEN = "the MySQL that is here already does not start", OTHERS = "its root has a password the panel does not know";
+    /** Before the command that puts that MySQL's databases aside. */
+    public static final String ASIDE = "To put its databases aside, whole: ";
 
     /**
      * Before anything is deleted: a MySQL that is here already must start and let the panel in. Until 28/12/2026 the
@@ -37,16 +42,20 @@ mysql_answers() {
 if [ -d "$MYSQL_DATA/mysql" ] && [ -x /usr/local/libexec/mysqld ] && [ -x /usr/local/bin/mysqladmin ]; then
     service mysql-server onestatus >/dev/null 2>&1 || service mysql-server onestart >/dev/null 2>&1 || true
     if ! mysql_answers; then
-        echo "${RED}  ERROR: the MySQL that is here already does not start. Nothing was stopped and nothing was deleted. Its own words:${NC}"
+        echo "${RED}  ERROR:\s""" + BROKEN + """
+. Nothing was stopped and nothing was deleted. Its own words:${NC}"
         mysql_words
+        echo " \s""" + ASIDE + """
+mv $MYSQL_DATA $MYSQL_DATA.old"
         exit 1
     fi
     if ! mysql --no-defaults -u root -e "SELECT 1" >/dev/null 2>&1 \\
         && ! MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --no-defaults -u root -e "SELECT 1" >/dev/null 2>&1; then
-        echo "${RED}  ERROR: MySQL is here already, and its root has a password the panel does not know.${NC}"
-        echo "  Nothing was stopped and nothing was deleted. The panel wants a MySQL of its own: with"
-        echo "  service mysql-server stop && mv $MYSQL_DATA $MYSQL_DATA.old"
-        echo "  the databases that are here are put aside, whole, and the next attempt makes a new one."
+        echo "${RED}  ERROR: MySQL is here already, and\s""" + OTHERS + """
+.${NC}"
+        echo "  Nothing was stopped and nothing was deleted. The panel wants a MySQL of its own, and the next attempt makes it."
+        echo " \s""" + ASIDE + """
+service mysql-server onestop && mv $MYSQL_DATA $MYSQL_DATA.old"
         exit 1
     fi
 fi

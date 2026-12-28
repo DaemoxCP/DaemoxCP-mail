@@ -378,6 +378,34 @@ public class TerminalMenuTest {
         close(lang);
     }
 
+    /** Why the script stopped before it touched anything, read from the lines it really writes. */
+    static void stops() {
+        System.out.println("\n== why the installation stopped ==");
+        String script = new org.daemoxcp.mail.scripts.FullMailServerScript().getScriptContent();
+        java.util.function.Function<String, String> said = words -> script.lines().filter(l -> l.contains(words) && l.strip().startsWith("echo ")).findFirst().orElse("")
+                .strip().replaceAll("^echo \"|\"$|\\$\\{[A-Z]+}", "").replace("$MYSQL_DATA", "/var/db/mysql");
+        java.util.function.Function<List<String>, ServerInstallation.Stop> read = lines -> {
+            ServerInstallation.Stop s = new ServerInstallation.Stop();
+            lines.forEach(s::read);
+            return s;
+        };
+        String begins = said.apply(org.daemoxcp.mail.scripts.PackageInstall.DOWNLOAD), over = said.apply(org.daemoxcp.mail.scripts.PackageInstall.DOWNLOADED);
+        ServerInstallation.Stop s = read.apply(List.of(begins, "pkg: https://pkg.example.net/meta.txz: Connection refused", "  Nothing was stopped"));
+        check("the download: pkg's last words", !begins.isEmpty() && s.why.equals("console.setup.download") && s.last.contains("Connection refused"));
+        s = read.apply(List.of(begins, "pkg: a warning", over));
+        check("  once it is over, what stops is something else", !over.isEmpty() && s.why.isEmpty());
+        List<String> aside = script.lines().map(String::strip).filter(l -> l.startsWith("echo ") && l.contains(org.daemoxcp.mail.scripts.MailInstallDatabase.ASIDE))
+                .map(l -> l.replaceAll("^echo \"|\"$", "").replace("$MYSQL_DATA", "/var/db/mysql")).toList();
+        s = read.apply(List.of(begins, over, said.apply(org.daemoxcp.mail.scripts.MailInstallDatabase.OTHERS), "  Nothing was stopped", aside.get(1)));
+        check("a MySQL of somebody else's: said as that, with the command: " + s.aside,
+                s.why.equals("console.setup.mysqlOthers") && s.aside.equals("service mysql-server onestop && mv /var/db/mysql /var/db/mysql.old"));
+        s = read.apply(List.of(begins, over, said.apply(org.daemoxcp.mail.scripts.MailInstallDatabase.BROKEN), "[InnoDB] The data files are of a newer version", "[Server] Aborting", aside.get(0)));
+        check("a MySQL that does not start: its first words, and the command: " + s.aside,
+                s.why.equals("console.setup.mysqlBroken") && s.last.contains("newer version") && s.aside.equals("mv /var/db/mysql /var/db/mysql.old"));
+        for (String lang : List.of("en", "it")) for (String k : List.of("download", "mysqlOthers", "mysqlBroken"))
+            check(lang + ": " + k + " has its words and its remedy", !t(lang, "console.setup." + k).startsWith("console.") && !t(lang, "console.setup." + k + ".fix").startsWith("console."));
+    }
+
     static void installation(String lang) throws Exception {
         System.out.println("\n== " + lang + ": an installation ==");
         org.daemoxcp.mail.system.MenuChoices.set(org.daemoxcp.mail.system.MenuChoices.ADMIN, "owner");
@@ -579,6 +607,7 @@ public class TerminalMenuTest {
             MenuFiles.in(Path.of("menu-files-work-" + lang));
             installation(lang);
         }
+        stops();
         if (System.getProperty("mysql.port") == null) System.out.println("\nNo MySQL given (-Dmysql.port=...): the administrators and the emergency code are not tried.");
         else {
             MenuFiles.in(Path.of("menu-files-people"));

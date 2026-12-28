@@ -25,8 +25,7 @@ final class MailInstallPackages {
      * mail. The names are read from phase 2 itself, so there is one list only.
      */
     private static String download(String phases) {
-        String names = phases.lines().filter(l -> l.startsWith("install_packages ")).map(l -> l.substring("install_packages ".length()).trim())
-                .collect(java.util.stream.Collectors.joining(" "));
+        String names = names(phases);
         return """
 # =============================================================================
 # THE PACKAGES, ALL DOWNLOADED BEFORE ANYTHING IS STOPPED OR DELETED
@@ -46,11 +45,22 @@ pkg update || not_downloaded
             + DovecotConfig.packagesShell() + """
 
 pkg install -F -y\s""" + names + " || not_downloaded\n" + """
-echo "${GREEN}  Packages downloaded${NC}"
+echo "${GREEN} \s""" + PackageInstall.DOWNLOADED + """
+${NC}"
 echo ""
 
 """
             + MailInstallDatabase.alreadyHere();
+    }
+
+    private static String names(String phases) {
+        return phases.lines().filter(l -> l.startsWith("install_packages ")).map(l -> l.substring("install_packages ".length()).trim())
+                .collect(java.util.stream.Collectors.joining(" "));
+    }
+
+    /** The packages by name, without Dovecot's, which the script chooses while it runs. */
+    static java.util.List<String> packages() {
+        return java.util.Arrays.stream(names(phases()).split("\\s+")).filter(n -> !n.startsWith("$")).toList();
     }
 
     private static String phases() {

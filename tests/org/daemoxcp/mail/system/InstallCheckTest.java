@@ -98,6 +98,7 @@ public class InstallCheckTest {
         mistake("procAtBoot LOOK", f -> f.procAtBoot = false);
         mistake("clock LOOK", f -> f.clock = false);
         mistake("dns WRONG", f -> f.dns = false);
+        mistake("portsTaken WRONG", f -> f.portsTaken = List.of("443 (httpd)"));
         mistake("space WRONG", f -> f.freeMb = 900);
         mistake("space LOOK", f -> f.freeMb = 5_000);
         mistake("memory LOOK", f -> f.memoryMb = 1_990);
@@ -256,7 +257,7 @@ public class InstallCheckTest {
         if (System.getProperty("os.name").equals("FreeBSD") && "root".equals(System.getProperty("user.name"))) {
             System.out.println("\n== The real reading, on this server ==");
             InstallCheck.Facts real = new InstallCheck.Facts();
-            List<String> now = InstallCheck.beforeInstalling();
+            List<String> now = InstallCheck.beforeInstalling(s -> { });
             // The suite runs in root's own folder: that is said, and is the only thing in the way.
             boolean inRoot = java.nio.file.Path.of(System.getProperty("java.class.path").split(":")[0]).toAbsolutePath().startsWith("/root");
             check("a server that runs the tests may install: nothing stops it" + (inRoot ? ", but the folder the jar is in " : " ") + now,

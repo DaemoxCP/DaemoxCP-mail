@@ -72,7 +72,7 @@ public final class InstallQuestion {
     }
 
     /** Written by the panel's installation, whole or not. Mail kept in the same folders is not enough: somebody else's may be. */
-    private static boolean ours() {
+    static boolean ours() {
         return Files.exists(installed) || halfway.getAsBoolean();
     }
 

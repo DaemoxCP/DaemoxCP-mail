@@ -482,6 +482,11 @@ Privately, never in a public issue: how, in [SECURITY.md](SECURITY.md).
 The panel uses FreeBSD's own packages and writes their configuration. This is everything it touches, and when. It wants a
 server of its own: on one that already does something else, read this before installing.
 
+On such a server the installation looks first, and until it has looked it changes nothing. It stops when another program
+holds a port it needs (25, 143, 443, 465, 587, 993, 3306 or the webmail's), when FreeBSD would have to remove packages that
+are there (another PHP, or MariaDB), or when there is a MySQL it cannot get into. It names the configuration somebody
+else wrote and the domains with mail, and asks before it deletes them.
+
 | When | What changes |
 |---|---|
 | **The terminal menu is opened** | nothing of the server: only the panel's own folders, `/var/db/daemoxcp-mail/`, `/usr/local/etc/daemoxcp-mail/` (the passwords and the keys) and `/var/log/daemoxcp-mail/`, besides its files next to the jar |

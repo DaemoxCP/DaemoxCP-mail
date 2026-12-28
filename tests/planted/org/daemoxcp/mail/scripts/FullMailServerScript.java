@@ -17,6 +17,10 @@ public class FullMailServerScript {
             + "i=1; while [ $i -le 12 ]; do echo \"planted: step $i\"; sleep 1; i=$((i+1)); done\n"
             + "touch ./script-done\nexit 0\n";
 
+    public static java.util.List<String> packages() {
+        return java.util.List.of();
+    }
+
     public void write_file() {
         this.written = InstallScripts.write(SCRIPT_PATH, data);
     }

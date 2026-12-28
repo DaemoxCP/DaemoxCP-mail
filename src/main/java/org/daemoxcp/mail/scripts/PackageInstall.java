@@ -22,6 +22,8 @@ public final class PackageInstall {
 
     /** What the script says when the download begins: from here to phase 1 a stop has changed nothing (ServerInstallation). */
     public static final String DOWNLOAD = "[DOWNLOAD]";
+    /** Said when the download is over: what stops the installation from there on is something else. */
+    public static final String DOWNLOADED = "Packages downloaded";
 
     private PackageInstall() {}
 

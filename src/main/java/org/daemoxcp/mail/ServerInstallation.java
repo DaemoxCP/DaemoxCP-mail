@@ -7,6 +7,8 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.scripts.MailInstallDatabase;
+import org.daemoxcp.mail.scripts.PackageInstall;
 import org.daemoxcp.mail.security.PanelCertificate;
 import org.daemoxcp.mail.security.WebmailCertificate;
 import org.daemoxcp.mail.system.InstallCheck;
@@ -88,6 +90,24 @@ public final class ServerInstallation {
      * process of its own.
      */
     private static String reason = "";
+
+    /** Why the script stops before it touches the server, read from what it writes: each case has words and a remedy of its own. */
+    static final class Stop {
+        /** The text's key, its remedy's ends with ".fix"; empty: the script's own words say it. */
+        String why = "";
+        /** pkg's last complaint, or MySQL's first; and the command that puts that MySQL's databases aside. */
+        String last = "", aside = "";
+
+        void read(String line) {
+            if (line.contains(PackageInstall.DOWNLOAD)) why = "console.setup.download";
+            else if (line.contains(PackageInstall.DOWNLOADED)) { why = ""; last = ""; }
+            else if (line.contains(MailInstallDatabase.OTHERS)) why = "console.setup.mysqlOthers";
+            else if (line.contains(MailInstallDatabase.BROKEN)) why = "console.setup.mysqlBroken";
+            else if (line.contains(MailInstallDatabase.ASIDE)) aside = line.substring(line.indexOf(MailInstallDatabase.ASIDE) + MailInstallDatabase.ASIDE.length()).strip();
+            else if (why.equals("console.setup.download") && line.startsWith("pkg: ") || why.equals("console.setup.mysqlBroken") && last.isEmpty()) last = LastLine.in(line, 300);
+        }
+    }
+
     /** What to do about it, where it is not "put right what is said above". */
     private static String remedy = "";
 
@@ -104,7 +124,7 @@ public final class ServerInstallation {
         if (r == null || r.parts().stream().anyMatch(x -> x.state() != SetupState.State.WAITING)) SetupState.begin(PARTS);
         SetupState.at(BASE);
         // What would stop it halfway, before anything is touched (23/12/2026).
-        List<String> stops = InstallCheck.beforeInstalling();
+        List<String> stops = InstallCheck.beforeInstalling(System.out::println);
         if (!stops.isEmpty()) {
             stops.forEach(System.out::println);
             SetupState.over(String.join("\n", stops), again());
@@ -112,7 +132,7 @@ public final class ServerInstallation {
         }
         if (!runInstallation(host)) {
             // No network any more, or no space: said better by a look at the server than by the script's last words.
-            stops = InstallCheck.beforeInstalling();
+            stops = InstallCheck.beforeInstalling(System.out::println);
             SetupState.over(!stops.isEmpty() ? String.join("\n", stops) : reason.isEmpty() ? I18n.tr("server.reinstall.notStarted") : reason,
                     stops.isEmpty() && !remedy.isEmpty() ? remedy : again());
             return false;
@@ -319,7 +339,7 @@ public final class ServerInstallation {
         // find it taken by us and would stop. The script does not take our word for it: it checks
         // that the lock is taken and that this pid is inside (FullMailServerScript).
         Deque<String> last = new ArrayDeque<>();
-        String[] pkgSaid = {null};   // null until the download begins, then pkg's last complaint
+        Stop stop = new Stop();
         boolean success = Main.executeScript("./install_scripts/install_mail_server.sh",
                 "Complete Mail Server Installation",
                 java.util.Map.of("MYSQL_PASSWORD", mysqlPassword,
@@ -332,8 +352,7 @@ public final class ServerInstallation {
                         // From here the services are not installed any more: before it the panel still has those of before.
                         Main.dbManager.resetAllServices();
                     }
-                    if (line.contains(org.daemoxcp.mail.scripts.PackageInstall.DOWNLOAD)) pkgSaid[0] = "";
-                    else if (pkgSaid[0] != null && line.startsWith("pkg: ")) pkgSaid[0] = LastLine.in(line, 300);
+                    stop.read(line);
                     String part = partOf(line);
                     if (part != null) at(part);
                     String words = LastLine.in(line, 400);
@@ -345,9 +364,10 @@ public final class ServerInstallation {
                 roundcubeDomain, roundcubePort, roundcubeSslCert, roundcubeSslKey, roundcubeSslChain);
 
         if (success) at(PANEL);
-        else if (pkgSaid[0] != null && !systemTouched.get()) {
-            reason = org.daemoxcp.mail.i18n.I18n.tr("console.setup.download", java.util.Map.of("last", pkgSaid[0])).trim();
-            remedy = org.daemoxcp.mail.i18n.I18n.tr("console.setup.download.fix", java.util.Map.of("log", ReinstallJob.log()));
+        else if (!stop.why.isEmpty() && !systemTouched.get()) {
+            Map<String, String> v = Map.of("last", stop.last, "aside", stop.aside, "log", String.valueOf(ReinstallJob.log()));
+            reason = I18n.tr(stop.why, v).trim();
+            remedy = I18n.tr(stop.why + ".fix", v);
         } else reason = org.daemoxcp.mail.i18n.I18n.tr("console.setup.script", java.util.Map.of("last", String.join("\n", last)));
 
         // Which password MySQL knows now: MySQL says it, not the exit code. A script
