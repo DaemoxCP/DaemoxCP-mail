@@ -156,9 +156,9 @@ It is **careful**. The panel never changes anything it cannot check, and it says
   code by email, or a code from the server console (`--access-code`), so an administrator without a passkey on a
   server that cannot send mail yet is never stuck.
 - Administrators with roles and an audit log of every action.
-- **fail2ban** jails for Postfix, Dovecot, Roundcube, Rspamd and the panel itself, with permanent bans and a
-  recidive jail. A banned address is refused by the panel and the webmail themselves too, so a ban works behind
-  Cloudflare's proxy, where pf sees only Cloudflare's addresses.
+- **fail2ban** jails for Postfix, Dovecot, Roundcube, Rspamd and the panel itself, and one for who comes
+  back; **bans by hand for as long as you choose**. A banned address is refused by the panel and the webmail themselves
+  too, so a ban works behind Cloudflare's proxy ([what it does, what it does not](#who-is-kept-out-fail2ban-and-the-bans-by-hand)).
 - **pf** firewall:
   - a default-deny policy;
   - blocking by country, over IPv4 and IPv6;
@@ -421,6 +421,53 @@ Each user can do exactly its job, and no more.
   webmail do it: they take the visitor's own address from the header `CF-Connecting-IP`, believed only when the
   connection comes from Cloudflare's published ranges, and answer 403 to a banned one. For the webmail the ranges are in
   `/usr/local/etc/nginx/daemoxcp-mail-realip.conf`, which the panel writes.
+
+### Who is kept out: fail2ban and the bans by hand
+
+The *Fail2ban* page says who is banned, by whom and until when, and lets you choose.
+
+What it does:
+
+- **Bans by itself**, through fail2ban, who gets a password or a sign-in wrong too many times. Each jail has its own log
+  and its own ports: Postfix's and Dovecot's close the mail ports, Roundcube's the webmail, the ones of the panel's
+  sign-in and of the repeated bans every TCP port, SSH's too. How many tries, within how long and banned for how long
+  are yours to change, jail by jail, and so are the addresses a jail never bans.
+- **Bans an address you choose, for as long as you choose**: from a minute to 365 days, or for ever; an IPv4 or IPv6
+  address, or a network. It counts at once, closes everything, SSH included, ends the connections the address has open,
+  and ends by itself, within half a minute of its time. The time can be changed, and a ban ended, whenever you want. A
+  ban by hand works with fail2ban stopped too.
+- Has the panel and the webmail refuse a banned address **by themselves too**: behind Cloudflare's proxy `pf` sees only
+  Cloudflare's addresses. Of an IPv6 address they refuse the whole `/64` network, which is what a single line has.
+- Refuses to ban what would lock you or everyone out: the address you are on, this server's own, Cloudflare's, the
+  addresses the jails never ban, the ones that are no visitor's (`127.0.0.0/8`, the local link, multicast), and
+  networks wider than `/16` (IPv4) or `/32` (IPv6).
+- Writes every ban by hand, and its end, in the audit log, with who made it.
+
+What it does not do:
+
+- It does not stop the mail someone sends you **through another server**: that mail comes from the other server's
+  address. For the mail that arrives there are Rspamd and the filters.
+- It does not keep anyone out of the **public addresses on 443** (autoconfig, MTA-STS) when they are behind Cloudflare's
+  proxy: they hold only what a mail program or server needs to know.
+- It does not stop who changes address at every try. What protects a mailbox is its password, and the panel that there
+  are no passwords to guess: passkeys, and codes with a limit of tries of their own.
+- With the panel stopped, a ban by hand does not end until the panel starts again.
+
+How it is made: the bans by hand are lines of `/var/db/daemoxcp-mail/permaban.list`, which `/etc/pf.conf` loads into its
+table `<permaban>`; the bans "for ever" of the versions until 1.0.9 are in the same file and go on. The file is yours to
+edit too: the page writes again only the line it changes, and a line that is not a ban the panel can make bans nobody:
+it becomes a comment.
+
+The same from the server's terminal, as root (`198.51.100.7` is an example):
+
+```bash
+fail2ban-client status                                    # the jails
+fail2ban-client get postfix-auth banip --with-time        # who one of them has banned, until when
+fail2ban-client unban 198.51.100.7                        # ends fail2ban's bans of an address
+cat /var/db/daemoxcp-mail/permaban.list                   # the bans by hand
+sed -i '' '/^198\.51\.100\.7\( \|$\)/d' /var/db/daemoxcp-mail/permaban.list   # ends one, within half a minute
+pfctl -t permaban -T show                                 # what pf blocks of them now
+```
 
 ### Reporting a vulnerability
 
@@ -1075,7 +1122,8 @@ mailboxes, aliases) goes back to that moment. Option 7 only reads.
 What to do when the panel cannot be reached or you cannot sign in. Everything here is done as root over SSH. If SSH does
 not answer either, your address may be banned: the ban for wrong sign-ins to the panel and the one for repeated bans
 close every port. Come in from another address (a phone's
-connection) or from your provider's console, and lift it with `fail2ban-client unban <your address>`. The commands that start with
+connection) or from your provider's console, and lift it with `fail2ban-client unban <your address>`; one an administrator made by
+hand, by taking its line out of `/var/db/daemoxcp-mail/permaban.list`. The commands that start with
 `java` are run from the panel's folder, `/home/panel`, with the panel running or not.
 
 | What happened | What to do |

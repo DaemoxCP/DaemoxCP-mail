@@ -157,9 +157,10 @@ servizio è il pacchetto di FreeBSD, gira sotto `rc.d`, con la configurazione do
   passkey, un codice via email o un codice dalla console del server (`--access-code`), così un amministratore senza
   passkey su un server che non riesce ancora a spedire posta non resta mai bloccato.
 - Amministratori con ruoli, e un registro delle azioni.
-- Jail di **fail2ban** per Postfix, Dovecot, Roundcube, Rspamd e il pannello stesso, con ban permanenti e la jail
-  recidive. Un indirizzo bannato lo rifiutano anche il pannello e la webmail, da soli: così un ban vale anche dietro il
-  proxy di Cloudflare, dove pf vede solo gli indirizzi di Cloudflare.
+- Jail di **fail2ban** per Postfix, Dovecot, Roundcube, Rspamd e il pannello stesso, e una per chi ritorna;
+  **blocchi a mano per il tempo che scegli**. Un indirizzo bloccato lo rifiutano anche il pannello e la webmail, da
+  soli: così un blocco vale anche dietro il proxy di Cloudflare
+  ([che cosa fa, che cosa non fa](#chi-resta-fuori-fail2ban-e-i-blocchi-a-mano)).
 - Firewall **pf**:
   - tutto chiuso tranne quello che serve;
   - blocco per paese, in IPv4 e in IPv6;
@@ -430,6 +431,54 @@ Ognuno può fare esattamente il suo lavoro, e niente di più.
   `CF-Connecting-IP`, creduta solo quando la connessione arriva dagli intervalli pubblicati da Cloudflare, e a uno bannato
   rispondono 403. Per la webmail gli intervalli sono in `/usr/local/etc/nginx/daemoxcp-mail-realip.conf`, che scrive il
   pannello.
+
+### Chi resta fuori: fail2ban e i blocchi a mano
+
+La pagina *Fail2ban* dice chi è bloccato, da chi e fino a quando, e ti fa scegliere.
+
+Che cosa fa:
+
+- **Blocca da sola**, con fail2ban, chi sbaglia troppe volte una password o un accesso. Ogni jail ha il suo registro e le
+  sue porte: quelle di Postfix e Dovecot chiudono le porte della posta, quella di Roundcube la webmail, quelle
+  dell'accesso al pannello e dei blocchi ripetuti ogni porta TCP, SSH compreso. Quanti tentativi, entro quanto tempo e
+  fuori per quanto li cambi tu, jail per jail, e così gli indirizzi che una jail non blocca mai.
+- **Blocca un indirizzo che scegli tu, per il tempo che scegli tu**: da un minuto a 365 giorni, o per sempre; un indirizzo
+  IPv4 o IPv6, o una rete. Vale subito, chiude tutto, SSH compreso, chiude i collegamenti che l'indirizzo ha aperti, e
+  finisce da solo, entro mezzo minuto dalla sua ora. Il tempo si può cambiare, e il blocco togliere, quando vuoi. Un
+  blocco a mano funziona anche con fail2ban fermo.
+- Fa rifiutare un indirizzo bloccato **anche al pannello e alla webmail, per conto loro**: dietro il proxy di Cloudflare
+  `pf` vede solo gli indirizzi di Cloudflare. Di un indirizzo IPv6 rifiutano tutta la rete `/64`, che è quella che ha
+  una sola linea.
+- Rifiuta di bloccare quello che chiuderebbe fuori te o tutti: l'indirizzo da cui sei collegato, quelli del server,
+  quelli di Cloudflare, quelli che le jail non bloccano mai, quelli che non sono di nessun visitatore (`127.0.0.0/8`, il
+  collegamento locale, il multicast), e le reti più grandi di `/16` (IPv4) o `/32` (IPv6).
+- Scrive ogni blocco a mano, e la sua fine, nel registro delle azioni, con chi l'ha fatto.
+
+Che cosa non fa:
+
+- Non ferma la posta che qualcuno ti manda **da un altro server**: quella posta arriva dall'indirizzo dell'altro server.
+  Per la posta che arriva ci sono Rspamd e i filtri.
+- Non tiene fuori nessuno dagli **indirizzi pubblici sulla 443** (autoconfig, MTA-STS) quando stanno dietro il proxy di
+  Cloudflare: contengono solo quello che un programma o un server di posta deve sapere.
+- Non ferma chi cambia indirizzo a ogni tentativo. A proteggere una casella è la sua password, e il pannello il fatto
+  che non ci sono password da indovinare: ci sono le passkey, e codici con il loro limite di tentativi.
+- Col pannello fermo, un blocco a mano non finisce finché il pannello non riparte.
+
+Come è fatto: i blocchi a mano sono righe di `/var/db/daemoxcp-mail/permaban.list`, che `/etc/pf.conf` carica nella sua
+tabella `<permaban>`; i ban "per sempre" delle versioni fino alla 1.0.9 sono nello stesso file, e restano. Il file lo
+puoi modificare anche tu: la pagina riscrive solo la riga che cambia, e una riga che non è un blocco che il pannello può
+fare non blocca nessuno: diventa un commento.
+
+Le stesse cose dal terminale del server, da root (`198.51.100.7` è un esempio):
+
+```bash
+fail2ban-client status                                    # le jail
+fail2ban-client get postfix-auth banip --with-time        # chi ha bloccato una di loro, fino a quando
+fail2ban-client unban 198.51.100.7                        # toglie i blocchi di fail2ban a un indirizzo
+cat /var/db/daemoxcp-mail/permaban.list                   # i blocchi a mano
+sed -i '' '/^198\.51\.100\.7\( \|$\)/d' /var/db/daemoxcp-mail/permaban.list   # ne toglie uno, entro mezzo minuto
+pfctl -t permaban -T show                                 # quali di loro blocca adesso pf
+```
 
 ### Segnalare una vulnerabilità
 
@@ -1101,7 +1150,8 @@ a quel momento. La 7 legge soltanto.
 Cosa fare quando il pannello non si raggiunge o non riesci a entrare. Tutto qui si fa da root via SSH. Se non risponde
 nemmeno SSH, forse il tuo indirizzo è bloccato: il blocco per gli accessi sbagliati al pannello e quello per i blocchi
 ripetuti chiudono ogni porta. Entra da un altro indirizzo (la
-connessione di un telefono) o dalla console del fornitore, e toglilo con `fail2ban-client unban <il tuo indirizzo>`. I comandi che cominciano con
+connessione di un telefono) o dalla console del fornitore, e toglilo con `fail2ban-client unban <il tuo indirizzo>`; uno messo a mano da un
+amministratore, togliendo la sua riga da `/var/db/daemoxcp-mail/permaban.list`. I comandi che cominciano con
 `java` si lanciano dalla cartella del pannello, `/home/panel`, col pannello acceso o spento.
 
 | Cosa è successo | Cosa fare |
