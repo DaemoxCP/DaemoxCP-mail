@@ -23,7 +23,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 **English** · [Italiano](README.it.md)
 
-Written: 17 November 2026 · Last changed: 28 December 2026
+Written: 17 November 2026 · Last changed: 29 December 2026
 
 <img src="docs/screenshots/en/home.png" alt="The Home page of DaemoxCP Mail: the DNS records the mail server needs, with their current and expected values" width="900">
 
@@ -48,6 +48,7 @@ Written: 17 November 2026 · Last changed: 28 December 2026
 - [Installation](#installation)
 - [Daily use](#daily-use)
 - [Mail programs](#mail-programs)
+- [Backups](#backups)
 - [Keeping it up to date](#keeping-it-up-to-date)
 - [Reference](#reference)
 - [Troubleshooting](#troubleshooting)
@@ -555,7 +556,7 @@ reads the code and fails when it names a place of the system that is not in this
 | `/var/log/` | `daemoxcp-mail/` (the installations), `daemoxcp-mail-auth.log` (the sign-ins, right and wrong), `php_errors.log` (the webmail's PHP). `/var/log/nginx/` becomes root's, `/var/log/rspamd/` Rspamd's. ClamAV, Redis, fail2ban and PHP-FPM write their own there |
 | `/root/.ssh/` | only if you add or remove a key of root's yourself, in *Settings* |
 | The packages | those of the mail are locked (`pkg lock`), so that a `pkg upgrade` typed by hand cannot break it: the *Updates* page unlocks them, updates them one at a time and locks them again. `/var/db/daemoxcp-mail/locked-packages.txt` lists them, and says how to unlock them |
-| Boot environments | one before the installation, and before each update of the server or of the panel: `bectl list` shows them |
+| Boot environments | one before the installation, and before each update of the server or of the panel: `bectl list` shows them. The mail and MySQL are inside them: [how to go back](#the-terminal-menu) without losing mail |
 
 **It never changes** SSH's configuration (its port, how one signs in), the other users and their folders, the rules
 of a `pf.conf` that is not its own (the *Fail2ban* page adds to its end the lines the bans need, only if you ask it to), and the packages and services that are not in this table. Root's SSH keys change only
@@ -581,6 +582,7 @@ unless with it the server would be less safe or the panel could not do its job.*
 | Roundcube | the panel's two plugins, and its block at the end of `config.inc.php`: the change of password and the plugins; its password for MySQL |
 | fail2ban | the files with "DaemoxCP Mail" in their first line, in `filter.d/`, `action.d/` and `jail.d/`; the webmail's port in its jail |
 | MySQL | what the users of Postfix and Dovecot may read; the panel's own user may no longer touch Roundcube's database |
+| The packages | only after an update cut halfway, by a power cut for example: the panel finishes what was left halfway. The packages of the mail are locked again, the missing or damaged ones installed again, the services that were running started again. If the panel's Java does not start any more, its service first puts back the copy of the Java from before |
 | The system | `mail/mailer.conf`: the server's own messages go through Postfix; the files `daemoxcp-mail-…` in `newsyslog.conf.d/`; the program `/usr/local/sbin/daemoxcp-mail-update` |
 | Owners and permissions | nobody but `vmail` opens the mail in `/var/vmail`; `/var/mail` has the sticky bit and `/var/mail/sieve` is root's; Roundcube's configuration and folders are its own; the public file of MTA-STS can be read by nginx |
 
@@ -660,32 +662,58 @@ block lists and its authors' service whether a message is known spam (it sends f
 ### Removing the panel, keeping the mail
 
 The mail does not go through the panel: Postfix, Dovecot, Rspamd and the webmail go on without it, also after a restart.
-What stops is what the panel did: the limits on what each mailbox sends, the spam filter learning from what people move
-into *Junk*, the change of password from the webmail, the automatic configuration of mail programs, the MTA-STS policy, the
-reports. And **nobody renews the Let's Encrypt certificates**: before they expire, renew them another way.
+**What stops** is what the panel did for them:
+
+- **nobody renews the Let's Encrypt certificates**: before they expire, renew them another way;
+- nobody updates the packages one at a time, with a way back: from now on `pkg upgrade` updates the mail's too, and after it you
+  look whether everything has started;
+- the limits on what each mailbox sends, the spam filter learning from what people move into *Junk*, the filters' page, the
+  automatic emptying of *Junk*, the change of password from the webmail and *Open webmail*;
+- the automatic configuration of mail programs, the MTA-STS policy, the reports by email;
+- the rules of the *Firewall* page (countries, allowed and blocked addresses), from the next restart of the server.
 
 As root:
 
 ```bash
 service daemoxcp_mail stop
 sysrc -x daemoxcp_mail_enable
-rm /usr/local/etc/rc.d/daemoxcp_mail /usr/local/sbin/daemoxcp-mail-update
-rm -f /usr/local/etc/newsyslog.conf.d/daemoxcp-mail-auth.conf   # its user goes away below, and newsyslog would stop at it
+rm -f /usr/local/etc/rc.d/daemoxcp_mail /usr/local/sbin/daemoxcp-mail-update
 postconf -e "smtpd_data_restrictions = $(postconf -h smtpd_data_restrictions | sed 's/check_policy_service { unix:private.daemoxcp-sending-limits[^}]*}[, ]*//')"
 rm -f /usr/local/etc/dovecot/conf.d/16-learn-from-users.conf   # nobody would empty the folder it fills
+rm -f /var/db/daemoxcp-mail/dovecot_master.key                 # with it the panel opened a mailbox
+: > /usr/local/etc/dovecot/master-users
 service postfix reload && service dovecot reload
 rm -rf /var/spool/daemoxcp-learn
-pw userdel daemoxcp_mail
-chown -R root:wheel /usr/local/etc/daemoxcp-mail && chmod -R go-rwx /usr/local/etc/daemoxcp-mail
+sed -i '' -e '/^\/\/ BEGIN daemoxcp-mail/,/^\/\/ END daemoxcp-mail/d' -e "s/'daemoxcp_mail_sso', *//" /usr/local/www/roundcube/config/config.inc.php
+rm -rf /usr/local/www/roundcube/plugins/daemoxcp_mail_sso /usr/local/www/roundcube/plugins/daemoxcp_mail_cleanup
+sed -i '' '/^\[daemoxcp-mail-auth\]/,/^$/d' /usr/local/etc/fail2ban/jail.local
+fail2ban-client reload
+rm -f /usr/local/etc/fail2ban/filter.d/daemoxcp-mail-auth.conf /usr/local/etc/newsyslog.conf.d/daemoxcp-mail-auth.conf /var/log/daemoxcp-mail-auth.log*
 cd /home/panel && rm -rf daemoxcp-mail.jar database install_scripts admin run.sh
+ls -d /home/panel-upgrade-* 2>/dev/null | xargs rm -r
+pw userdel daemoxcp_mail
+pw userdel sievec
+rm -f /var/mail/daemoxcp_mail /var/mail/sievec
+chown -R root:wheel /usr/local/etc/daemoxcp-mail && chmod -R go-rwx /usr/local/etc/daemoxcp-mail
+grep -v '^#' /var/db/daemoxcp-mail/locked-packages.txt | xargs pkg unlock -y
 ```
 
 - `/usr/local/etc/daemoxcp-mail/` stays, for root alone: MySQL's passwords are in it (`root-secrets.properties`).
-- `/var/db/daemoxcp-mail/` and `/usr/local/libexec/daemoxcp-mail/` stay: `pf`, fail2ban, PHP and the webmail read their
-  lists and their keys there. MySQL's database stays too: the domains, the mailboxes and the aliases are in it.
+- `/var/db/daemoxcp-mail/` and `/usr/local/libexec/daemoxcp-mail/` stay: `pf`, fail2ban, nginx, PHP and the webmail read their
+  lists there. MySQL's databases stay too: the domains, the mailboxes and the aliases are in them.
+- `/etc/pf.conf` stays, and goes on protecting the server: it is yours from now on. The panel's port (`2096`) can come out of its
+  last lines; then `service pf reload`.
+- The bans by hand stay, the ones with an end too: nothing ends them any more. Take the line out of
+  `/var/db/daemoxcp-mail/permaban.list`, then `pfctl -t permaban -T replace -f /var/db/daemoxcp-mail/permaban.list`.
+- Cloudflare's addresses are no longer refreshed. They change rarely, but if the webmail is behind Cloudflare compare
+  `/usr/local/etc/nginx/daemoxcp-mail-realip.conf` with <https://www.cloudflare.com/ips/> now and then.
 - If you had turned on MTA-STS, delete the `_mta-sts` record of each domain from the DNS: the policy it announces no longer
   answers.
-- `/etc/pf.conf` stays, and goes on protecting the server: it is yours from now on.
+- The folders `/home/panel-upgrade-…` hold the panel's data as it was before each update, secrets included: that is why they go.
+  The boot environments (`before-panel-upgrade-…`, `reinstall-before-…`) stay: `bectl list` shows them, `bectl destroy` takes one
+  away.
+- The users `vmail` (the mail is its), `roundcube` and, with Let's Encrypt, `acme` stay, as do the services, their packages and the
+  logs of the installations, in `/var/log/daemoxcp-mail/`.
 
 To take everything away, the mail included, save what you need and start again from a new server: it is quicker and surer
 than undoing one thing at a time.
@@ -1174,6 +1202,69 @@ settings:
 
 ---
 
+## Backups
+
+The panel does not back the server up. What it keeps before an installation or an update is on the same disk, and is lost with it.
+
+**Your provider's**: many have backups or snapshots of the whole machine, turned on in their console. They are the simplest way
+back: the whole server returns as it was.
+
+**A copy of your own**, for the day the provider is the problem: the mail, the databases, the keys and the configuration in one
+file, on another computer. It wants ZFS, which FreeBSD's installer proposes. On the server, once, as root:
+
+```bash
+cat > /root/mail-copy.sh << 'END'
+#!/bin/sh
+# What it takes to put this mail server on another one, on the standard output
+mount -p | awk '$2 ~ "^/(var/vmail|var/db|usr/local)" { print "on a file system of its own, it would not be in the copy: " $2; bad = 1 } END { exit bad }' >&2 || exit 1
+s="$(zfs list -H -o name /)@mail-copy"
+zfs destroy "$s" 2>/dev/null
+zfs snapshot "$s" || exit 1
+cd /.zfs/snapshot/mail-copy || exit 1
+E=usr/local/etc
+tar -czf - --exclude '*.sock' $(ls -d var/vmail var/db/mysql var/db/daemoxcp-mail var/db/rspamd var/db/redis var/db/acme \
+  $E/daemoxcp-mail $E/postfix $E/dovecot $E/rspamd $E/redis.conf $E/clamd.conf $E/mysql $E/nginx $E/php.ini $E/php-fpm.conf \
+  $E/php-fpm.d $E/fail2ban $E/ssl $E/mail $E/newsyslog.conf.d usr/local/www/roundcube/config \
+  etc/pf.conf etc/pf.conf.local etc/pf.anchors etc/mail/aliases 2>/dev/null) \
+  -C / $(cd / && ls -d home/panel/database var/mail/sieve 2>/dev/null)
+r=$?
+cd / && zfs destroy "$s"
+exit $r
+END
+```
+
+Then, from the other computer, each time (a job of yours can do it every night):
+
+```bash
+ssh root@mail.example.com sh /root/mail-copy.sh > mail-copy.tar.gz && tar -tzf mail-copy.tar.gz > /dev/null && echo "the copy is whole"
+```
+
+The mail does not stop: the copy is taken from a ZFS snapshot, the server as it was in one instant, and the snapshot goes at the
+end. **Whoever has this file has all the mail and all the keys**: keep it on an encrypted disk. A copy never put back is only a
+hope: try it once, on a machine you then throw away.
+
+**To put it back**, on a new server:
+
+1. Install FreeBSD and the panel as in [Installation](#installation): the same version of the panel, and the menu's steps 1, 2,
+   3 and 4 with the same names.
+2. Bring the copy there: `scp mail-copy.tar.gz root@<the new address>:/root/`
+3. As root, in place of what the installation has just made:
+
+```bash
+cd /
+for s in daemoxcp_mail fail2ban nginx php_fpm postfix dovecot rspamd redis clamav_clamd mysql-server; do service $s onestop; done
+rm -rf /var/db/mysql
+tar -xzpf /root/mail-copy.tar.gz -C / && shutdown -r now
+```
+
+4. The server restarts with its mail, its mailboxes and its passwords. If the address has changed, correct the DNS (the panel's
+   *DNS* page says what is missing) and the reverse name (PTR) at the provider.
+5. Send yourself a message and read it; then delete `/root/mail-copy.tar.gz`.
+
+What Rspamd has learned in the last minutes before the copy may be missing: Redis writes it to disk now and then.
+
+---
+
 ## Keeping it up to date
 
 - **FreeBSD and the mail software**: the *Updates* page. It says what is new and does every step in order, with
@@ -1275,6 +1366,11 @@ changes nothing on the server.
 *Maintenance* goes back to the boot environment taken before the last installation, and restarts the server after asking:
 the mail that arrived since stays, the MySQL database (domains, mailboxes, aliases, administrators) goes back to that
 moment.
+
+**Go back with this, or with `daemoxcp-mail-update rollback --full`, not with `bectl activate` typed by hand.** A boot
+environment holds the whole `/`, and there FreeBSD's installer leaves the mail (`/var/vmail`) and MySQL (`/var/db/mysql`) too:
+the two commands copy today's mail into it first, `bectl` alone does not. If you have already done it, nothing is lost: the mail
+is in the environment you left, and `bectl mount <its name> /mnt` shows it.
 
 ### In an emergency, from the server's terminal
 
