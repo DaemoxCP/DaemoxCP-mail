@@ -12,7 +12,8 @@ import java.util.regex.Pattern;
 /**
  * The project's and its author's links at the foot of the panel's pages (16/12/2026): the panel's repository, the
  * DaemoxCP organisation, the author's website and "Buy me a coffee". Since 18/12/2026 on the sign-in page too, as the
- * owner asked: the same links as the pages after the sign-in. Since 28/12/2026 the project's website first.
+ * owner asked: the same links as the pages after the sign-in. Since 28/12/2026 the project's website first,
+ * and PayPal and Patreon beside the coffee: the same three ways to donate as the READMEs'.
  *
  *  1. The shared links (footer-links.html) are exactly those of URLS, https, each in a new tab without a Referer
  *     (rel="noopener noreferrer": the panel's address stays private), the new tab said to a screen reader, the icon
@@ -37,9 +38,10 @@ public class ProjectLinksTest {
     }
 
     static final List<String> URLS = List.of("https://daemoxcp.github.io", "https://github.com/DaemoxCP/DaemoxCP-mail", "https://github.com/DaemoxCP",
-            "https://www.pietrogdamico.com", "https://buymeacoffee.com/pietrogdamico", "https://www.freebsd.org",
+            "https://www.pietrogdamico.com", "https://buymeacoffee.com/pietrogdamico", "https://www.paypal.com/paypalme/pietrogdamico28",
+            "https://www.patreon.com/cw/pietrogdamico", "https://www.freebsd.org",
             "https://github.com/DaemoxCP/DaemoxCP-mail/blob/main/TRADEMARKS.md");
-    static final List<String> KEYS = List.of("footer.links", "footer.site", "footer.repo", "footer.org", "footer.author", "footer.coffee", "footer.newTab",
+    static final List<String> KEYS = List.of("footer.links", "footer.site", "footer.repo", "footer.org", "footer.author", "footer.coffee", "footer.paypal", "footer.patreon", "footer.newTab",
             "footer.freebsd", "footer.trademarks");
     /**
      * The sentences the owners ask for on the pages that name them (TRADEMARKS.md, read on their own pages 18/12/2026):
@@ -67,7 +69,7 @@ public class ProjectLinksTest {
             found.add(href.find() ? href.group(1) : "?");
             allSafe &= tag.contains("target=\"_blank\"") && tag.contains("rel=\"noopener noreferrer\"");
         }
-        check("the seven links, in this order: " + found, found.equals(URLS));
+        check("the nine links, in this order: " + found, found.equals(URLS));
         check("each in a new tab, without telling where the click came from (noopener noreferrer)", allSafe);
         Matcher item = Pattern.compile("<a [^>]*>(.*?)</a>").matcher(footer);
         boolean told = true, iconsQuiet = true;
@@ -94,6 +96,11 @@ public class ProjectLinksTest {
         boolean differ = true;
         for (String k : KEYS) differ &= !en.optString(k).equals(it.optString(k));
         check("English and Italian each say them in their own words", differ);
+        for (String readme : List.of("README.md", "README.it.md")) {
+            String text = Files.readString(Path.of(readme));
+            check(readme + ": the same three ways to donate as the footer",
+                    text.contains("](" + URLS.get(4) + ")") && text.contains("](" + URLS.get(5) + ")") && text.contains("](" + URLS.get(6) + ")"));
+        }
         // The line after the copyright sign names its holder first: until 18/12/2026 it read "(c) 2026 FreeBSD 15 ...", as
         // if the copyright were FreeBSD's (a trademark of The FreeBSD Foundation, which has nothing to do with the panel).
         boolean holder = true;
