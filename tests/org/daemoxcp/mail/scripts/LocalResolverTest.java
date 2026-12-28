@@ -26,8 +26,8 @@ import java.util.Map;
  *    local_unbound is made recursive again, Spamhaus refusing is a warning, and a resolver that
  *    does not answer puts the DNS back EXACTLY as it was — because a mail server without DNS
  *    delivers nothing;
- *  - the "timezone" script, which wrote 1.1.1.1 into resolv.conf: with the local resolver on it
- *    touches nothing, without it it does what it did before.
+ *  - the "timezone" script, which writes 1.1.1.1 into resolv.conf only when it is asked to, and with the local
+ *    resolver on not even then.
  * The real resolver, on a real machine, is measured by the installation from scratch (findings).
  *
  * It runs on the VM, like the other script tests:
@@ -157,14 +157,14 @@ public class LocalResolverTest {
 
         OUT.println("\n== The \"timezone\" script ==");
         String timezone = new SetTimeOnSystem().getScriptContent();
-        String start = "echo \"[5/5] Configuring DNS settings (Cloudflare)...\"";
+        String start = "if [ \"${3:-}\" != \"cloudflare-dns\" ]; then";
         String end = "echo \"=== Configuration Complete ===\"";
         int a = timezone.indexOf(start), b = timezone.indexOf(end);
         check("it has its DNS part", a >= 0 && b > a);
         if (a >= 0 && b > a) {
             Sandbox t = new Sandbox(home.resolve("timezone"));
             Path dhclient = t.dir.resolve("dhclient.conf");
-            String block = timezone.substring(a, b) + "echo \"DNS: $DNS_SUMMARY\"\n";
+            String block = "set -- Europe/Rome no-clock ${ASKED:-cloudflare-dns}\n" + timezone.substring(a, b) + "echo \"DNS: $DNS_SUMMARY\"\n";
             block = block.replace("/etc/resolv.conf", t.resolv.toString()).replace("/etc/dhclient.conf", dhclient.toString());
             check("after the replacement it no longer names /etc", !block.contains("/etc/"));
             Path blockFile = home.resolve("timezone-dns.sh");
@@ -179,10 +179,17 @@ public class LocalResolverTest {
             check("and it does not touch dhclient.conf", !Files.exists(dhclient));
 
             t.reset(original, null, "ok");
+            Path notAsked = home.resolve("timezone-no-dns.sh");
+            Files.writeString(notAsked, block.replace("${ASKED:-cloudflare-dns}", "no-dns"), StandardCharsets.UTF_8);
+            Run tz0 = t.run(notAsked);
+            check("not asked for: neither file is touched", original.equals(Files.readString(t.resolv)) && !Files.exists(dhclient)
+                    && tz0.out.contains("left as it is"));
+
+            t.reset(original, null, "ok");
             Run tz2 = t.run(blockFile);
-            check("without a local resolver it does what it did before (1.1.1.1)",
+            check("asked for, without a local resolver: 1.1.1.1",
                     Files.readString(t.resolv).contains("nameserver 1.1.1.1") && tz2.out.contains("1.1.1.1"));
-            check("and it writes dhclient.conf as before", Files.exists(dhclient)
+            check("and dhclient.conf keeps it at the next renewal", Files.exists(dhclient)
                     && Files.readString(dhclient).contains("supersede domain-name-servers 1.1.1.1, 1.0.0.1;"));
         }
 

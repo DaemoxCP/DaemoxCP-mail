@@ -94,11 +94,29 @@ public final class Page {
         return this;
     }
 
+    /**
+     * Wrapped between words; one longer than the line, a web address, goes on in the next one, where it can after a "/":
+     * past the frame its end would not be seen. Pure.
+     */
+    static String wrap(String text, int width) {
+        StringBuilder out = new StringBuilder();
+        for (String w : text.split("(?<=[ \n])|(?=[ \n])")) {
+            while (w.length() > width) {
+                int slash = w.lastIndexOf('/', width - 1);
+                int cut = slash > width / 2 ? slash + 1 : width;
+                out.append(w, 0, cut).append('\n');
+                w = w.substring(cut);
+            }
+            out.append(w);
+        }
+        return Welcome.wrap(out.toString(), width);
+    }
+
     /** A text, wrapped; its own line breaks and the blanks at the start of a line are kept. */
     public Page text(String text) { return text(text, Look.PLAIN); }
 
     public Page text(String text, Look look) {
-        for (String line : Welcome.wrap(text, width).split("\n", -1)) rows.add(new Row(line, look, "", Look.PLAIN, NOTHING, '\0', null));
+        for (String line : wrap(text, width).split("\n", -1)) rows.add(new Row(line, look, "", Look.PLAIN, NOTHING, '\0', null));
         return this;
     }
 
@@ -106,7 +124,7 @@ public final class Page {
 
     /** A text of at most four lines: a reason that never ends does not push the entries out; the whole of it is in the log. */
     public Page few(String text, Look look) {
-        String[] lines = Welcome.wrap(text, width).split("\n");
+        String[] lines = wrap(text, width).split("\n");
         for (int i = 0; i < Math.min(4, lines.length); i++)
             text(i == 3 && lines.length > 4 ? lines[i].substring(0, Math.max(0, Math.min(lines[i].length(), width - 4))) + " ..." : lines[i], look);
         return this;
@@ -161,7 +179,7 @@ public final class Page {
     public int live(MultiWindowTextGUI gui, Supplier<Page> again) {
         int[] answer = {NOTHING};
         TerminalSize screen = gui.getScreen().getTerminalSize();
-        String below = hint.isEmpty() ? "" : Welcome.wrap(hint, width);
+        String below = hint.isEmpty() ? "" : wrap(hint, width);
         int belowRows = below.isEmpty() ? 0 : 1 + below.split("\n", -1).length;
         BasicWindow window = new BasicWindow(title);
         Lines lines = new Lines(rows, new TerminalSize(width, Math.max(1, Math.min(TALL, screen.getRows()) - 2 - 2 - belowRows)), selected,

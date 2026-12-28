@@ -73,7 +73,8 @@ final class TerminalMenu {
         // An installation at work is what one came back for; one that stopped halfway is said first of all.
         Now first = look();
         if (first.working()) open(INSTALL, first);
-        else if (!InstallQuestion.attention().isEmpty()) MenuPages.say(gui, tr("console.attention"), InstallQuestion.attention());
+        else if (!InstallQuestion.attention().isEmpty()) new Page(tr("console.attention")).on(gui).gap().text(InstallQuestion.attention()).gap()
+                .buttons(tr("console.toMenu")).show(gui);
         int last = 0;
         while (true) {
             Now now = look();

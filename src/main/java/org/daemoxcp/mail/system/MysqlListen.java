@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
  * package's my.cnf.sample): 3306 on 127.0.0.1, but 33060 of the X protocol on all addresses,
  * because the package's file does not mention it and its default is "*". The panel, Postfix,
  * Dovecot and Roundcube use only the classic protocol. On the VM there was no my.cnf at all:
- * 3306 too was on all addresses.
+ * 3306 too was on all addresses (since 28/12/2026 the installation writes one before MySQL's first start).
  *
  * The MySQL 8.4 manual (x-plugin-disabling, x-plugin-options-system-variables): the X plugin
  * is turned off at startup with mysqlx=0 (or OFF), and mysqlx_bind_address is read only at
@@ -49,6 +49,9 @@ public final class MysqlListen {
 
     static final String COMMENT = "# Added by the panel: MySQL only from this machine, and no X protocol (port 33060).";
 
+    /** The my.cnf of a MySQL that has none. The installation writes it before MySQL's first start. */
+    public static final String ONLY_HERE = "[mysqld]\n" + COMMENT + "\nbind-address = 127.0.0.1\nmysqlx = OFF\n";
+
     private MysqlListen() {}
 
     /** The name of an option as MySQL understands it: lowercase, with '-' instead of '_'. */
@@ -62,7 +65,7 @@ public final class MysqlListen {
      * @param text the current my.cnf, or null if it is not there
      */
     static String harden(String text) {
-        if (text == null) return "[mysqld]\n" + COMMENT + "\nbind-address = 127.0.0.1\nmysqlx = OFF\n";
+        if (text == null) return ONLY_HERE;
         List<String> lines = new ArrayList<>(List.of(text.split("\n", -1)));
         int header = -1, last = -1;
         boolean bind = false, mysqlx = false;

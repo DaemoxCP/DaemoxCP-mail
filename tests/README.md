@@ -117,6 +117,7 @@ is always zero. A test that does not start at all, read that way, looks passed.
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.scripts.LocalMtaTest
     sh tests/pkg-simulation-test.sh
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.InstallPackagesTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.scripts.MysqlDataFolderTest   # as root on the VM: a MySQL of its own on folders of its own
 
 Every test is in English, comments and messages included. When a check needs an Italian text of the
 panel, it reads it from `src/main/resources/lang/it.json` by key (in Java with `I18n.t("it", key)`,
@@ -406,6 +407,13 @@ the way backs that were there before among the three kept.
 without it, they say which checks they skipped and why.
 
 ## The full installation
+
+`MysqlDataFolderTest` (as root on the VM) — MySQL's data folder whole or not there at all, and root never without its
+password (security review of 01/12/2026, F59; 28/12/2026: with the server restarted while MySQL prepared its folder,
+the installation could never be finished). The installation's own function is run on folders of the test: from nothing,
+killed after half a second, one and two and tried again, cut while its files were moved, on a folder that holds something
+else (refused, left as it was). A MySQL of the test on each, without network, refuses root without a password from its
+first moment and lets it in with it (caching_sha2_password, no anonymous user). The same test in both panels.
 
 `InstallPackagesTest` is the test of finding 52 (the installer put in a Dovecot without MySQL and
 declared itself successful). Since finding 215 the script picks Dovecot 2.4 or 2.3 itself

@@ -75,6 +75,7 @@ public class InstallPackagesTest {
         List<List<String>> lines = installLines(with23);
 
         scriptText(with23, lines);
+        downloadFirst(script, lines);
         functionBehaviour(with23, "dovecot-mysql", "Dovecot 2.3");
         functionBehaviour(with24, "dovecot24-mysql", "Dovecot 2.4");
         if ("yes".equals(System.getProperty("e2e.vm"))) {
@@ -157,7 +158,7 @@ public class InstallPackagesTest {
         String outside = fn.isEmpty() ? script : script.replace(fn, "");
         for (String l : outside.split("\n")) {
             String t = l.trim();
-            if (t.startsWith("#")) continue;
+            if (t.startsWith("#") || t.startsWith(DOWNLOAD_LINE)) continue;
             if (t.matches(".*\\bpkg\\s+install\\b.*")) bare.add(t);
         }
         check("no \"pkg install\" outside install_packages" + (bare.isEmpty() ? "" : ": " + bare), bare.isEmpty());
@@ -171,6 +172,57 @@ public class InstallPackagesTest {
                 + (swallowed.isEmpty() ? "" : ": " + swallowed), swallowed.isEmpty());
     }
 
+    // ------------------------------------------------------------------ A2
+
+    static final String DOWNLOAD_LINE = "pkg install -F -y ";
+
+    /** Every package on this server before the first thing is stopped or deleted; a download that fails changes nothing. */
+    static void downloadFirst(String script, List<List<String>> lines) throws Exception {
+        System.out.println("\n== A2. Everything is downloaded before anything is touched ==");
+        int begins = script.indexOf("[DOWNLOAD]"), phase1 = script.indexOf("[PHASE 1/10]");
+        check("the download comes before phase 1", begins > 0 && begins < phase1);
+        List<String> touching = new ArrayList<>();
+        for (String l : script.substring(0, Math.max(phase1, 0)).split("\n")) {
+            String t = l.trim();
+            if (!t.startsWith("#") && !t.startsWith("echo ") && t.matches(".*\\b(rm|mv|pkill|kill|sysrc|service|pw|chown|pkg (delete|remove|unlock|lock|autoremove))\\b.*")) touching.add(t);
+        }
+        check("nothing before phase 1 stops, moves or deletes: " + touching, touching.isEmpty());
+        String asked = script.lines().filter(l -> l.startsWith(DOWNLOAD_LINE)).findFirst().orElse("");
+        Set<String> all = new LinkedHashSet<>();
+        for (List<String> l : lines) all.addAll(l);
+        String with23 = asked.replace("$DOVECOT_PACKAGES", "dovecot-mysql dovecot-pigeonhole-mysql");
+        check("it asks for exactly the packages the installation installs",
+                new LinkedHashSet<>(List.of(with23.substring(Math.min(DOWNLOAD_LINE.length(), with23.length())).replace(" || not_downloaded", "").split(" "))).equals(all));
+
+        Path dir = Files.createTempDirectory("install-download-test");
+        try {
+            Files.createDirectories(dir.resolve("bin"));
+            Path fakePkg = dir.resolve("bin/pkg");
+            Files.writeString(fakePkg, """
+                    #!/bin/sh
+                    echo "$*" >> "$FAKE_DIR/asked"
+                    [ "$1" = "$FAKE_FAILS" ] && { echo "pkg: https://pkg.example.net/meta.txz: Connection refused"; exit 3; }
+                    [ "$1" = info ] && exit 1
+                    exit 0
+                    """, StandardCharsets.UTF_8);
+            fakePkg.toFile().setExecutable(true);
+            int from = script.lastIndexOf("\necho ", begins), to = script.lastIndexOf("\necho ", phase1);
+            Files.writeString(dir.resolve("bench.sh"), "RED=''\nNC=''\nGREEN=''\nYELLOW=''\n" + script.substring(from, to) + "\necho PHASE-1\n", StandardCharsets.UTF_8);
+            for (String fails : new String[]{"update", "install", ""}) {
+                Files.deleteIfExists(dir.resolve("asked"));
+                Shell.Result r = Shell.runShell(Duration.ofSeconds(30), "cd '" + dir + "' && PATH='" + dir + "/bin':/bin:/usr/bin FAKE_DIR='" + dir
+                        + "' FAKE_FAILS='" + fails + "' sh bench.sh 2>&1");
+                if (fails.isEmpty()) {
+                    check("all downloaded: phase 1 begins", r.exitCode() == 0 && r.output().contains("PHASE-1"));
+                    check("  the catalogue first, then the packages", Files.readString(dir.resolve("asked")).matches("(?s)update\\n.*install -F -y mysql84-server .*"));
+                } else check("pkg " + fails + " fails: it stops there and says that nothing was touched",
+                        r.exitCode() == 1 && !r.output().contains("PHASE-1") && r.output().contains("Nothing was stopped and nothing was deleted."));
+            }
+        } finally {
+            Shell.runShell(Duration.ofSeconds(30), "rm -rf '" + dir + "'");
+        }
+    }
+
     // ------------------------------------------------------------------ B
 
     /** The script's real lines against a fake pkg that removes a package and exits with 0. */
@@ -179,7 +231,7 @@ public class InstallPackagesTest {
         Path dir = Files.createTempDirectory("install-packages-test");
         try {
             Files.createDirectories(dir.resolve("bin"));
-            // The fake pkg. "install -y A B C": it records as installed all but those in FAKE_DROP,
+            // The fake pkg. "install -y -U A B C": it records as installed all but those in FAKE_DROP,
             // writes the solver's line if it removes one, and exits with FAKE_RC (0 if not given): it
             // is exactly what the real pkg did. "info -e X": 0 only if X was recorded.
             Path fakePkg = dir.resolve("bin/pkg");
@@ -187,7 +239,7 @@ public class InstallPackagesTest {
                     #!/bin/sh
                     case "$1" in
                       install)
-                        shift; [ "$1" = "-y" ] && shift
+                        shift; [ "$1" = "-y" ] && shift; [ "$1" = "-U" ] && shift
                         echo "$*" >> "$FAKE_DIR/asked"
                         for p in "$@"; do
                           case " $FAKE_DROP " in
@@ -398,7 +450,7 @@ public class InstallPackagesTest {
             List<String> names = new ArrayList<>();
             for (String w : rest.split("\\s+")) {
                 if (w.startsWith("2>") || w.equals("||") || w.equals("true") || w.equals("&&")) break;
-                if (w.matches("[A-Za-z0-9._/+-]{1,80}")) names.add(w);
+                if (w.matches("[A-Za-z0-9][A-Za-z0-9._/+-]{0,79}")) names.add(w);
             }
             if (!names.isEmpty()) out.add(names);
         }

@@ -36,6 +36,7 @@ public final class ServerInstallation {
 
     /** The part of a line of the script that says a phase begins, or null. Pure. */
     static String partOf(String line) {
+        // The download is part of the base: until phase 1 nothing on the server is changed.
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\[PHASE ([0-9]{1,2})/10]").matcher(line);
         if (!m.find()) return null;
         int n = Integer.parseInt(m.group(1));
@@ -87,6 +88,8 @@ public final class ServerInstallation {
      * process of its own.
      */
     private static String reason = "";
+    /** What to do about it, where it is not "put right what is said above". */
+    private static String remedy = "";
 
     private static String again() { return I18n.tr("console.setup.fix.again", Map.of("log", ReinstallJob.log())); }
 
@@ -110,7 +113,8 @@ public final class ServerInstallation {
         if (!runInstallation(host)) {
             // No network any more, or no space: said better by a look at the server than by the script's last words.
             stops = InstallCheck.beforeInstalling();
-            SetupState.over(!stops.isEmpty() ? String.join("\n", stops) : reason.isEmpty() ? I18n.tr("server.reinstall.notStarted") : reason, again());
+            SetupState.over(!stops.isEmpty() ? String.join("\n", stops) : reason.isEmpty() ? I18n.tr("server.reinstall.notStarted") : reason,
+                    stops.isEmpty() && !remedy.isEmpty() ? remedy : again());
             return false;
         }
         check();
@@ -221,10 +225,6 @@ public final class ServerInstallation {
         // Save hostname
         Main.dbManager.setMailHostname(mailHostname);
 
-        // Reset all service flags in SQLite (fresh install/reinstall)
-        System.out.println(Main.ANSI_YELLOW + "[RESET] Resetting service flags for fresh installation..." + Main.ANSI_RESET);
-        Main.dbManager.resetAllServices();
-
         // Read MySQL config (the password from the panel secrets file)
         String mysqlHost = "127.0.0.1";
         String mysqlPort = "3306";
@@ -319,6 +319,7 @@ public final class ServerInstallation {
         // find it taken by us and would stop. The script does not take our word for it: it checks
         // that the lock is taken and that this pid is inside (FullMailServerScript).
         Deque<String> last = new ArrayDeque<>();
+        String[] pkgSaid = {null};   // null until the download begins, then pkg's last complaint
         boolean success = Main.executeScript("./install_scripts/install_mail_server.sh",
                 "Complete Mail Server Installation",
                 java.util.Map.of("MYSQL_PASSWORD", mysqlPassword,
@@ -326,7 +327,13 @@ public final class ServerInstallation {
                                  "ROUNDCUBE_DB_PASSWORD", roundcubeDbPassword,
                                  "DAEMOXCP_MAIL_PACKAGE_TURN", String.valueOf(ProcessHandle.current().pid())),
                 line -> {
-                    if (line.contains("[PHASE 1/10]")) systemTouched.set(true);
+                    if (line.contains("[PHASE 1/10]")) {
+                        systemTouched.set(true);
+                        // From here the services are not installed any more: before it the panel still has those of before.
+                        Main.dbManager.resetAllServices();
+                    }
+                    if (line.contains(org.daemoxcp.mail.scripts.PackageInstall.DOWNLOAD)) pkgSaid[0] = "";
+                    else if (pkgSaid[0] != null && line.startsWith("pkg: ")) pkgSaid[0] = LastLine.in(line, 300);
                     String part = partOf(line);
                     if (part != null) at(part);
                     String words = LastLine.in(line, 400);
@@ -338,7 +345,10 @@ public final class ServerInstallation {
                 roundcubeDomain, roundcubePort, roundcubeSslCert, roundcubeSslKey, roundcubeSslChain);
 
         if (success) at(PANEL);
-        else reason = org.daemoxcp.mail.i18n.I18n.tr("console.setup.script", java.util.Map.of("last", String.join("\n", last)));
+        else if (pkgSaid[0] != null && !systemTouched.get()) {
+            reason = org.daemoxcp.mail.i18n.I18n.tr("console.setup.download", java.util.Map.of("last", pkgSaid[0])).trim();
+            remedy = org.daemoxcp.mail.i18n.I18n.tr("console.setup.download.fix", java.util.Map.of("log", ReinstallJob.log()));
+        } else reason = org.daemoxcp.mail.i18n.I18n.tr("console.setup.script", java.util.Map.of("last", String.join("\n", last)));
 
         // Which password MySQL knows now: MySQL says it, not the exit code. A script
         // that failed after phase 3 has already given MySQL (and Postfix and Dovecot) the new password;

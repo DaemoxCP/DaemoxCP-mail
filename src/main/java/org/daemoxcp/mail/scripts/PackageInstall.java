@@ -20,6 +20,9 @@ package org.daemoxcp.mail.scripts;
  */
 public final class PackageInstall {
 
+    /** What the script says when the download begins: from here to phase 1 a stop has changed nothing (ServerInstallation). */
+    public static final String DOWNLOAD = "[DOWNLOAD]";
+
     private PackageInstall() {}
 
     /** The text of the function, ready to be put into a script. */
@@ -38,8 +41,11 @@ public final class PackageInstall {
 #
 # If even one is missing, or pkg exited non-zero, it stops here: going on would
 # mean configuring services that are not there and declaring success at the end.
+#
+# -U: the catalogue is the one the packages were just downloaded with, and with the network gone meanwhile pkg finds
+# them all here.
 install_packages() {
-    pkg install -y "$@"
+    pkg install -y -U "$@"
     pkg_status=$?
     pkg_missing=""
     for pkg_wanted in "$@"; do

@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.scripts;
 
 /**
- * Phases 1 and 2 of the mail server's installation script: the services and the files of an installation of
- * before stopped and removed, then the packages, each through install_packages, and the vmail user that owns
- * the mail folders.
+ * The packages of the mail server's installation script: all of them downloaded while nothing is touched yet, then
+ * phases 1 and 2: the services and the files of an installation of before stopped and removed, the packages, each
+ * through install_packages, and the vmail user that owns the mail folders.
  *
  * <p>Split out of {@link FullMailServerScript} (CLASS-SPLIT.md, stage 4q): the text is the same, only
  * in a class of its own.
@@ -15,6 +15,44 @@ final class MailInstallPackages {
 
     /** This part of the script, as the installation runs it. */
     static String text() {
+        String phases = phases();
+        return download(phases) + phases;
+    }
+
+    /**
+     * Every package of phase 2 downloaded before phase 1. Until 28/12/2026 phase 1 came first: with the packages'
+     * servers out of reach the installation had already stopped the services and deleted their configurations and the
+     * mail. The names are read from phase 2 itself, so there is one list only.
+     */
+    private static String download(String phases) {
+        String names = phases.lines().filter(l -> l.startsWith("install_packages ")).map(l -> l.substring("install_packages ".length()).trim())
+                .collect(java.util.stream.Collectors.joining(" "));
+        return """
+# =============================================================================
+# THE PACKAGES, ALL DOWNLOADED BEFORE ANYTHING IS STOPPED OR DELETED
+# =============================================================================
+echo "${YELLOW}[DOWNLOAD] Downloading every package first: until this is done nothing is stopped or deleted...${NC}"
+
+not_downloaded() {
+    echo ""
+    echo "${RED}  ERROR: the packages could not be downloaded.${NC}"
+    echo "  Nothing was stopped and nothing was deleted."
+    exit 1
+}
+
+pkg update || not_downloaded
+
+"""
+            + DovecotConfig.packagesShell() + """
+
+pkg install -F -y\s""" + names + " || not_downloaded\n" + """
+echo "${GREEN}  Packages downloaded${NC}"
+echo ""
+
+""";
+    }
+
+    private static String phases() {
         return """
 # =============================================================================
 # PHASE 1: CLEANUP
@@ -29,18 +67,19 @@ for svc in postfix dovecot rspamd clamav_clamd clamav_freshclam redis nginx php_
     fi
 done
 
-pkill -9 master 2>/dev/null || true
-pkill -9 postfix 2>/dev/null || true
-pkill -9 dovecot 2>/dev/null || true
-pkill -9 nginx 2>/dev/null || true
-pkill -9 php-fpm 2>/dev/null || true
+# What did not stop by itself: only the processes of exactly that name, and never those of a jail (-j none).
+for left in master postfix dovecot nginx php-fpm; do
+    pkill -9 -x -j none "$left" 2>/dev/null || true
+done
 sleep 2
+# On the disk before anything is deleted: if the power goes, the log says that the installation had begun.
+sync
 
-# Remove old configs
-rm -rf /usr/local/etc/postfix/*.cf 2>/dev/null || true
-rm -rf /usr/local/etc/postfix/mysql-*.cf 2>/dev/null || true
-rm -rf /usr/local/etc/dovecot/* 2>/dev/null || true
-rm -rf /usr/local/etc/rspamd/local.d/* 2>/dev/null || true
+# Remove old configs. The packages' own samples stay: pkg does not put back a file of a package that is there already.
+rm -f /usr/local/etc/postfix/*.cf 2>/dev/null || true
+for folder in /usr/local/etc/dovecot /usr/local/etc/rspamd/local.d; do
+    find "$folder" -mindepth 1 ! -type d ! -name '*.sample' ! -name '*.example' -delete 2>/dev/null || true
+done
 rm -rf /usr/local/etc/ssl/mail/* 2>/dev/null || true
 
 # Remove mailbox data
@@ -73,9 +112,8 @@ install_packages postfix-mysql
 # 24/10/2026, pkg solved the conflict by silently removing dovecot-mysql, and the installed
 # server answered "auth: Fatal: Support not compiled in for passdb driver 'sql'" to
 # every IMAP login and closed 587 ("no SASL authentication mechanisms").
-# Where the catalog offers 2.4 (latest branch) that one is installed (DovecotConfig.packagesShell, finding 215).
-"""
-            + DovecotConfig.packagesShell() + """
+# Where the catalog offers 2.4 (latest branch) that one is installed (DovecotConfig.packagesShell, finding 215):
+# chosen before the download, above.
 install_packages $DOVECOT_PACKAGES
 
 # Anti-spam and antivirus

@@ -406,6 +406,18 @@ public class TerminalMenuTest {
         check("  and the buttons work from there: to the menu", page(t(lang, "console.menu.steps")));
         close(lang);
 
+        // A word longer than a line: an address in what pkg said.
+        String address = "https://pkg.example.net/FreeBSD:15:aarch64/quarterly/" + "a".repeat(100) + "z:";
+        MenuFiles.now(r, "database", State.FAILED, "pkg: " + address + " Connection refused", "Then.");
+        open(lang, false);
+        page(t(lang, "console.menu.steps"));
+        key('3');
+        page(t(lang, "console.setup.what"));
+        check("an address longer than a line is all there", screen().replaceAll("[^A-Za-z0-9:/.-]", "").contains(address + "Connectionrefused"));
+        key(KeyType.Escape);
+        page(t(lang, "console.menu.steps"));
+        close(lang);
+
         // Cut: neither over nor at work.
         r = SetupState.begin(ServerInstallation.PARTS);
         r = MenuFiles.now(r, "base", State.RUNNING, "", "");
