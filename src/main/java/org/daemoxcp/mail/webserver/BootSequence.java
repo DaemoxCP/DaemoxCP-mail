@@ -109,6 +109,8 @@ final class BootSequence {
             // nginx.conf includes.
             org.daemoxcp.mail.system.NginxMain.ensureAtBoot();
             org.daemoxcp.mail.system.NginxRealIp.ensureAtBoot();
+            // nginx's logs rotated every night, as nothing else does on FreeBSD
+            org.daemoxcp.mail.security.NginxLogs.ensureQuietly();
             // The package catalogs a change of branch cut halfway had put aside
             org.daemoxcp.mail.system.PkgBranch.dropCatalogsLeft();
 
