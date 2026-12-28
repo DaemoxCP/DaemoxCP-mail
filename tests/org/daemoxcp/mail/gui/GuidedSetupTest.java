@@ -404,8 +404,10 @@ public class GuidedSetupTest {
             key(KeyType.Tab, KeyType.Enter);
             check("  another certificate's key: said", shows(t("console.tls.keyOther")));
             key(KeyType.Enter);
-            until(t("console.clear"));
-            key(KeyType.Tab, KeyType.Tab, KeyType.Tab, KeyType.Enter);
+            until(t("console.guide.key.given"));
+            check("  a key already given is not written on the screen", !screen().contains("PRIVATE KEY-----\n") && !screen().contains(other.key().split("\n")[1].substring(0, 20)));
+            // In one language the box is emptied first; in the other the right key goes beside the sentence and takes its place.
+            if (l.equals("it")) key(KeyType.Tab, KeyType.Tab, KeyType.Tab, KeyType.Enter);
             Thread.sleep(200);
             type(right.key());
             key(KeyType.Tab, KeyType.Enter);
@@ -431,6 +433,16 @@ public class GuidedSetupTest {
             until(t("console.guide.cert.title"));
             key(KeyType.Tab, KeyType.Tab, KeyType.Enter);
             check("Back: the name's question again", shows(t("console.guide.name.title")));
+            key(KeyType.Enter, KeyType.Enter);
+            until(t("console.guide.cert.title"));
+            key(KeyType.Tab, KeyType.Enter);
+            check("the key saved is said to be there, and is not on the screen", until(t("console.guide.key.given")).contains(t("console.guide.key.given"))
+                    && !screen().contains(right.key().split("\n")[1].substring(0, 20)));
+            key(KeyType.Tab, KeyType.Enter);
+            check("  left as it is, it is the key's: on to the next",
+                    until(t("console.confirmTitle")).contains(t("console.confirmTitle")));
+            key(KeyType.Escape);
+            until(t("console.guide.key.given"));
             key(KeyType.Escape);
             menu.join(10_000);
             check("Esc: out, nothing changed", !menu.isAlive() && saved("panel_host").equals(NAME));

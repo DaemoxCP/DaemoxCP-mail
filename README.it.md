@@ -866,7 +866,7 @@ con **L** la cambi quando vuoi. È solo la lingua del terminale: nel browser ogn
 
 | | Che cosa fa | Che cosa non tocca, e perché |
 |---|---|---|
-| **1** Fuso orario, orologio e DNS | Imposta il fuso orario, scelto da un elenco: l'area, poi la città. Tiene giusto l'orologio con `ntpd`, che fa parte di FreeBSD, perché con l'ora sbagliata i certificati e i codici di accesso vengono rifiutati | Il DNS. Cambia solo se metti il segno ai risolutori di Cloudflare: in quel caso una copia di `/etc/resolv.conf` e di `/etc/dhclient.conf` resta accanto a ognuno, col nome `.before-daemoxcp`. Il passo 3 dà poi al server un risolutore tutto suo, perché gli elenchi contro lo spam non rispondono a quelli condivisi |
+| **1** Fuso orario, orologio e DNS | Imposta il fuso orario, scelto da un elenco: l'area, poi la città (poi anche dal browser, nella pagina *Diagnostica*). Tiene giusto l'orologio con `ntpd`, che fa parte di FreeBSD, perché con l'ora sbagliata i certificati e i codici di accesso vengono rifiutati | Il DNS. Cambia solo se metti il segno ai risolutori di Cloudflare: in quel caso una copia di `/etc/resolv.conf` e di `/etc/dhclient.conf` resta accanto a ognuno, col nome `.before-daemoxcp`. Il passo 3 dà poi al server un risolutore tutto suo, perché gli elenchi contro lo spam non rispondono a quelli condivisi |
 | **2** Nomi di pannello e webmail, certificati, amministratore | Chiede una cosa alla volta e controlla ogni risposta prima della successiva: il nome del pannello (`mail1.example.net`) col suo certificato, quello della webmail (`webmail.example.com`) col suo, il tuo nome utente e la tua email. *Tutto in una pagina* ha anche le porte | Il DNS e Cloudflare: ti dice quale record creare, e riprova quando sei pronto |
 | **3** Installa il server di posta | Chiede il nome della posta (`mail.example.com`), che deve portare a questo server, *Solo DNS*. Poi installa e configura MySQL, Postfix, Dovecot, Rspamd, ClamAV, Redis, nginx, PHP, Roundcube, fail2ban e il firewall, uno dopo l'altro. Su ZFS prima fa una copia del server com'era | SSH, e un `pf.conf` tuo. **La posta che c'è già viene cancellata**: su un server così l'installazione sta nella *Manutenzione*, e prima chiede |
 | **4** Accendi il pannello | Prima dice che cosa cambia sul server il suo avvio, e perché. Poi lo avvia come servizio di FreeBSD, adesso e ogni volta che il server parte, e lo chiede col suo nome, come farebbe un browser. Poi mostra l'indirizzo e un codice per il primo accesso | La posta e la webmail: funzionano anche col pannello spento |
@@ -904,9 +904,9 @@ cd /home/panel && java -jar daemoxcp-mail.jar --check
 ```
  [OK      ] Sistema: FreeBSD 15.1-RELEASE-p8 (aarch64).
  [OK      ] Il nome del pannello: mail1.example.net
- [GUARDA  ] Il certificato del pannello: È quello che il pannello si è fatto
-            da solo: il browser avvisa, e Cloudflare in modalità Full (strict)
-            lo rifiuta (errore 526).
+ [GUARDA  ] Il certificato del pannello: È autofirmato, nessuna autorità lo
+            garantisce: il browser avvisa, e Cloudflare in modalità Full
+            (strict) lo rifiuta (errore 526).
             -> Col proxy di Cloudflare: su Cloudflare, SSL/TLS, Origin Server,
                Create Certificate per mail1.example.net. Senza: un certificato
                per mail1.example.net di un'autorità che i browser conoscono.

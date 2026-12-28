@@ -218,7 +218,7 @@ public class SSLMailServer {
         "mtasts_plan", "watch", "watch_changes", "openssl_expiry", "port465_status",
         "python_preflight", "python_leftovers", "java_preflight", "java_status", "roundcube_preflight",
         "roundcube_diag", "roundcube_nginx_preview", "package_preflight", "job_status", "interruption_status",
-        "journal_list", "journal_read", "package_turn", "provider_firewall", "smtp_out", "install_check");
+        "journal_list", "journal_read", "package_turn", "provider_firewall", "smtp_out", "install_check", "time_status");
 
     /** The declared routes, with their access: the tests check that they are all there. */
     final Map<String, Access> routes = new java.util.LinkedHashMap<>();

@@ -73,7 +73,7 @@ name_certificate_key() {
   wipe; typed "https://${name}"; keys Enter Enter; sees "without https://" "an address is not a name"; keys Enter
   wipe; typed "nowhere.rehearsal.test"; keys Enter Enter; sees "nowhere.rehearsal.test is not in the DNS" "a name not in the DNS: said" 60
   flat | grep -qF "add a record for nowhere.rehearsal.test" && ok "  with the record to add" || no "  without the record to add"
-  flat | grep -qF "${OWN}" && ok "  and this server's address" || no "  without this server's address (${OWN})"
+  flat | grep -qF "${OWN}" && ok "  and this server's address" || no "  without this server's address"
   keys Tab Enter; sees "1 of ${n}" "  Back: the question again"
   v "echo '${OWN} ${name}' >> /etc/hosts"
   if [[ "${files}" == webmail ]]; then
@@ -168,8 +168,9 @@ echo "== Check the installation"
 v "touch ${T}/mark; sleep 1"; P1=$(v "pfctl -sr 2>/dev/null | sha256 -q")
 keys ${CHECK}
 sees "$(say console.check.hint | cut -c1-30)" "it reads everything, on a page of its own" 180
-flat | grep -qF -- "->" && ok "what is not finished is there, with what to do" || no "nothing to finish on a panel not installed yet"
-keys End; sleep 0.5; screen | sed 's/^/    /'; keys Escape; sees "$(say console.menu.steps)" "back to the menu"
+keys End; sleep 0.5
+flat | grep -qF -- "Terminal menu, option 4." && ok "what is not finished is there, with what to do" || no "nothing to finish on a panel not installed yet"
+screen | sed 's/^/    /'; keys Escape; sees "$(say console.menu.steps)" "back to the menu"
 R=$(v "cd ${DIR} && java -jar ${JAR} --check --lang en > ${T}/check.txt 2>${T}/check.err; echo \$?; awk '{ if (length(\$0) > 80) n++ } END { print n + 0 }' ${T}/check.txt; grep -c . ${T}/check.txt")
 WANT=$(v "grep -q '^ *\\[FIX ' ${T}/check.txt && echo 1 || echo 0")
 [[ "$(print -r -- "${R}" | head -1)" == "${WANT}" ]] && ok "the same from the command: exit ${WANT}, $([[ ${WANT} == 1 ]] && echo something is to fix || echo nothing to fix)" || no "the command's exit: ${R}, not ${WANT}"

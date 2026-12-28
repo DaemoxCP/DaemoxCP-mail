@@ -3239,6 +3239,7 @@ the panel's resources) claims a permission or a licence from a trademark owner.
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.PortsTest           # as root with nginx, nginx's own answer too
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.NginxReloadTest     # with nginx, on one of its own too
     NODE_PATH=$(npm root -g) node tests/panel-door-browser-test.js <folder of the pages> [<folder for screenshots>]
+    NODE_PATH=$(npm root -g) node tests/server-time-browser-test.js <folder of the pages> [<folder for screenshots>]
     zsh tests/menu-mistakes.zsh mail <ssh key> <host> <panel folder> <jar's name> <server's address>
 
 **GuidedSetupTest** — the panel's name, the webmail's and the administrator one question at a time (menu option 2), and
@@ -3272,6 +3273,11 @@ program opened from another folder, or by a user who is not root, says so with t
 **panel-door-browser-test.js** — in Chromium, with the server simulated: "Who can open this panel" on the Settings page
 step by step (this computer's address, the rule to copy, the look from outside with each answer) and "Check the
 installation", on a wide screen and on a phone 320 px wide.
+
+**server-time-browser-test.js** — "The server's time" on the Diagnostics page, in both languages, on a computer and on a
+phone: what the clock says, the area and the city of now already chosen, the cities that follow the area, the change
+asked with the zone's own name and nothing else, what it says afterwards, a refusal in the server's words, the keyboard
+alone.
 
 **menu-mistakes.zsh** — the real menu in a real terminal on a server just installed (tmux, 80 x 24), with every mistake
 made on purpose: an address with https://, a name not in the DNS, a name without the proxy that is put right while the

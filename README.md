@@ -851,7 +851,7 @@ own.
 
 | | What it does | What it leaves alone, and why |
 |---|---|---|
-| **1** Time zone, clock and DNS | Sets the time zone, chosen from a list: the area, then the city. Keeps the clock right with `ntpd`, a part of FreeBSD, because with a wrong clock certificates and access codes are refused | The DNS. It changes only if you mark Cloudflare's resolvers: then a copy of `/etc/resolv.conf` and of `/etc/dhclient.conf` stays beside each, named `.before-daemoxcp`. Step 3 then gives the server a resolver of its own, because the lists against spam refuse to answer the shared ones |
+| **1** Time zone, clock and DNS | Sets the time zone, chosen from a list: the area, then the city (later also in the browser, on the *Diagnostics* page). Keeps the clock right with `ntpd`, a part of FreeBSD, because with a wrong clock certificates and access codes are refused | The DNS. It changes only if you mark Cloudflare's resolvers: then a copy of `/etc/resolv.conf` and of `/etc/dhclient.conf` stays beside each, named `.before-daemoxcp`. Step 3 then gives the server a resolver of its own, because the lists against spam refuse to answer the shared ones |
 | **2** Names of panel and webmail, certificates, administrator | Asks one thing at a time and checks each answer before the next: the panel's name (`mail1.example.net`) with its certificate, the webmail's (`webmail.example.com`) with its own, your user name and your email. *Everything on one page* has the ports too | The DNS and Cloudflare: it says which record to make, and tries again when you are ready |
 | **3** Install the mail server | Asks the mail name (`mail.example.com`), which must lead to this server, *DNS only*. Then it installs and configures MySQL, Postfix, Dovecot, Rspamd, ClamAV, Redis, nginx, PHP, Roundcube, fail2ban and the firewall, one after the other. On ZFS a copy of the server as it was is made first | SSH, and a `pf.conf` of yours. **The mail that is already there is deleted**: on such a server the installation is in *Maintenance*, and asks first |
 | **4** Turn on the panel | First it says what its start changes on the server, and why. Then it starts it as a FreeBSD service, now and every time the server starts, and asks for it by its name, as a browser would. Then it shows the address and a code for the first sign-in | The mail and the webmail: they work with the panel off too |
@@ -888,9 +888,9 @@ cd /home/panel && java -jar daemoxcp-mail.jar --check
 ```
  [OK   ] System: FreeBSD 15.1-RELEASE-p8 (aarch64).
  [OK   ] The panel's name: mail1.example.net
- [LOOK ] The panel's certificate: It is the one the panel made by itself: the
-         browser warns, and Cloudflare in Full (strict) mode refuses it (error
-         526).
+ [LOOK ] The panel's certificate: It is self-signed, no authority vouches for
+         it: the browser warns, and Cloudflare in Full (strict) mode refuses it
+         (error 526).
          -> With Cloudflare's proxy: on Cloudflare, SSL/TLS, Origin Server,
             Create Certificate for mail1.example.net. Without it: a
             certificate for mail1.example.net from an authority the browsers

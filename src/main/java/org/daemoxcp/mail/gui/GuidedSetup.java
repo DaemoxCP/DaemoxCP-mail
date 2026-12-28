@@ -235,10 +235,11 @@ public final class GuidedSetup {
     }
 
     private Go askKey() {
+        GivenKey given = new GivenKey();
         while (true) {
-            Asked a = ask(gui, form.whose(), "key.title", I18n.tr("console.guide.key.text"), true, key);
+            Asked a = ask(gui, form.whose(), "key.title", I18n.tr("console.guide.key.text"), true, given.shown(key));
             if (a.go() != Go.NEXT) return a.go();
-            key = a.value().strip();
+            key = given.meant(a.value()).strip();
             String problem = keyProblem(form.whose(), name, certificate, key, java.time.Instant.now());
             if (problem == null) return Go.NEXT;
             say(gui, form.whose(), "key.title", problem);
