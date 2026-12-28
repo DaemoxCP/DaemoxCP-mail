@@ -195,6 +195,14 @@ final class UpdateHandlers {
                     response = org.daemoxcp.mail.system.TimeSetup.change(zone);
                     if (response.optBoolean("success")) server.audit.logAudit("SERVER_TIME_ZONE", ip, before + " -> " + zone);
                 }
+                // Whom the server asks for names; the change begins here and goes on by itself.
+                case "dns_status" -> response = org.daemoxcp.mail.system.DnsSetup.status();
+                case "dns_check" -> response = org.daemoxcp.mail.system.DnsSetup.startCheck();
+                case "dns_change" -> {
+                    String before = String.valueOf(org.daemoxcp.mail.system.DnsSetup.now());
+                    response = org.daemoxcp.mail.system.DnsSetup.start(req.optString("kind", ""), req.optString("servers", ""),
+                            (done, now) -> server.audit.logAudit(done ? "SERVER_DNS" : "SERVER_DNS_NOT_CHANGED", ip, before + " -> " + now));
+                }
                 case "provider_firewall_ack" -> {
                     if (!"UPDATED".equals(req.optString("confirm", ""))) {
                         response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));

@@ -159,7 +159,7 @@ public final class Page {
         return this;
     }
 
-    /** The entry the page opens on. */
+    /** The entry the page opens on; {@link #BUTTON}: its first button. */
     public Page open(int id) {
         selected = id;
         return this;
@@ -217,7 +217,7 @@ public final class Page {
                 if (key.getKeyType() == KeyType.Character && lines.open(key.getCharacter())) handled.set(true);
             }
         });
-        if (!lines.isFocusable() && first != null) window.setFocusedInteractable(first);
+        if ((!lines.isFocusable() || selected == BUTTON) && first != null) window.setFocusedInteractable(first);
 
         AtomicBoolean over = new AtomicBoolean();
         if (again != null) {

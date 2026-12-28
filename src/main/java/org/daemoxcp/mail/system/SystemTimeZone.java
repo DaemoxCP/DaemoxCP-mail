@@ -26,12 +26,36 @@ public final class SystemTimeZone {
 
     static final Path ZONEINFO = Path.of("/usr/share/zoneinfo");
     static final Path CURRENT = Path.of("/var/db/zoneinfo");
+    static final Path LOCALTIME = Path.of("/etc/localtime");
     static final Pattern NAME = Pattern.compile("^[A-Za-z0-9_+-]{1,32}(/[A-Za-z0-9_+-]{1,32}){0,3}$");
 
-    /** The time zone the system has now, or UTC if it is not known. */
+    /**
+     * The time zone the system has now: the one /etc/localtime leads to, which is what every program reads. A copy in its
+     * place says no name: then the name FreeBSD's tzsetup wrote down, if its zone is that very file, or the first zone that is.
+     * Without the file the time is UTC's. Until 29/12/2026 only the name written down was read, and it may be an old one.
+     */
     public static String current() {
-        return current(CURRENT);
+        return current(LOCALTIME, CURRENT, ZONEINFO);
     }
+
+    static String current(Path localtime, Path written, Path zoneinfo) {
+        try {
+            if (!Files.exists(localtime)) return "UTC";
+            Path real = localtime.toRealPath(), all = zoneinfo.toRealPath();
+            if (real.startsWith(all)) {
+                String name = all.relativize(real).toString();
+                if (NAME.matcher(name).matches()) return name;
+            }
+            String was = current(written);
+            if (same(localtime, zoneinfo.resolve(was))) return was;
+            for (String z : all(zoneinfo)) if (same(localtime, zoneinfo.resolve(z))) return z;
+            return was;
+        } catch (IOException e) {
+            return current(written);
+        }
+    }
+
+    private static boolean same(Path a, Path b) throws IOException { return Files.isRegularFile(b) && Files.mismatch(a, b) < 0; }
 
     static String current(Path file) {
         try {

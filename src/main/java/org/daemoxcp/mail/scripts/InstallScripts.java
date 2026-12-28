@@ -19,7 +19,7 @@ import java.util.logging.Logger;
  *
  * <p>Why it exists: measured by reading the code on 2026-11-06 (finding 169). Six classes out of seven
  * wrote their script only "if missing": after a panel update the one from the first version
- * stayed, forever, and the menu ran setup_timezone_and_dns.sh as it was on the first day.
+ * stayed, forever, and the menu ran them as they were on the first day.
  * The detached reinstall (Main --reinstall) used install_mail_server.sh if it was already there. And five
  * scripts from previous versions (Roundcube, Rspamd, ClamAV, Dovecot, Let's Encrypt) stayed in the
  * folder without anyone writing them anymore: whoever launched them by hand launched old stuff.
@@ -46,7 +46,7 @@ public final class InstallScripts {
 
     /** Those that previous versions wrote and that the panel no longer writes or runs. */
     static final List<String> RETIRED = List.of("install_roundcube.sh", "install_rspamd.sh",
-            "install_clamav.sh", "install_dovecot.sh", "generate_letsencrypt.sh");
+            "install_clamav.sh", "install_dovecot.sh", "generate_letsencrypt.sh", "setup_timezone_and_dns.sh");
 
     /** The variable the panel puts in the environment of every script it launches itself. */
     public static final String FROM_PANEL = "DAEMOXCP_MAIL_FROM_PANEL";
@@ -110,7 +110,7 @@ public final class InstallScripts {
                 fi
                 # ------------------------------------------------------------------------------------------
                 """.formatted(jarSha256());
-        // A script with an indented #! line (setup_timezone_and_dns.sh had one, always: it is launched
+        // A script with an indented #! line (one had it, always: it was launched
         // with sh, so nobody had noticed) gets it back at the start of the file.
         if (content.stripLeading().startsWith("#!")) content = content.stripLeading();
         if (content.startsWith("#!")) {
@@ -151,7 +151,6 @@ public final class InstallScripts {
      */
     public static void refreshAtStartup() {
         new FullMailServerScript().write_file();
-        new SetTimeOnSystemScript().write_file();
         retire();
     }
 

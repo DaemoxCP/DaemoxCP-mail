@@ -61,6 +61,32 @@
                 </div>
             </div>
 
+            <div class="card mb-4" id="server-dns">
+                <div class="card-header">
+                    <h2 class="card-heading"><i class="fas fa-globe me-2" aria-hidden="true"></i>{{t:dns.title}}</h2>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted">{{t:serverDns.intro}}</p>
+                    <p id="dns-now" class="fw-semibold" role="status" aria-live="polite">{{t:common.loading}}</p>
+                    <p id="dns-not" class="mb-0" hidden></p>
+                    <div id="dns-form" hidden>
+                        <fieldset class="mb-3">
+                            <legend class="fs-6">{{t:serverDns.legend}}</legend>
+                            <div id="dns-options"></div>
+                        </fieldset>
+                        <div id="dns-own" class="mb-3" hidden>
+                            <label class="form-label" for="dns-servers">{{t:serverDns.addresses}}</label>
+                            <textarea class="form-control font-monospace" id="dns-servers" rows="3" maxlength="160" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></textarea>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <button type="button" class="btn btn-primary" id="dns-change" data-on-click="serverDnsChange()"><i class="fas fa-check me-1" aria-hidden="true"></i>{{t:serverDns.change}}</button>
+                        <button type="button" class="btn btn-outline-secondary" id="dns-check" data-on-click="serverDnsCheck()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:serverDns.check}}</button>
+                    </div>
+                    <div id="dns-result" role="status" aria-live="polite"></div>
+                </div>
+            </div>
+
             <div id="diag-os" tabindex="-1" class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="card-heading"><i class="fas fa-server me-2" aria-hidden="true"></i>{{t:up.os}}

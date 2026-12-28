@@ -131,6 +131,8 @@ final class BootSequence {
             // AUTH only on the submission ports (587, 465), not on 25: only if master.cf turns it on for both,
             // with the real test with STARTTLS; otherwise it goes back as it was (PostfixSubmissionAuth).
             org.daemoxcp.mail.system.PostfixSubmissionAuth.ensureAtBoot();
+            // A change of DNS cut halfway is undone; then the spam filter and its lists follow the server's DNS.
+            org.daemoxcp.mail.system.Followers.start();
             // DANE for outgoing mail, with the local resolver that validates DNSSEC (PostfixDane).
             org.daemoxcp.mail.system.PostfixDane.ensureAtBoot();
 
@@ -309,6 +311,7 @@ final class BootSequence {
             // A new version of the panel among the GitHub releases, once a day (ReleaseCheck): the dashboard, the
             // Updates page and the periodic report say so. The check downloads nothing: the Install button does.
             org.daemoxcp.mail.system.ReleaseCheck.start();
+            org.daemoxcp.mail.system.TimeSetup.follow();
             // The program that installs a new release (PanelUpdate): this jar's own, in /usr/local/sbin, for the
             // Updates page's button and for the terminal. Rewritten with a rename: an upgrade running reads its copy.
             org.daemoxcp.mail.system.PanelUpdate.ensureAtBoot();

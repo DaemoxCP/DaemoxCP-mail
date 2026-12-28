@@ -7,14 +7,14 @@ package org.daemoxcp.mail.scripts;
  *
  * The reason, measured on the FreeBSD 15.1 VM on 2026-10-29 with rspamc and a message that
  * contains Spamhaus's test domain (dbltest.com):
- *  - with the DNS that the panel's "timezone" script sets (1.1.1.1), rspamd gets
+ *  - with a public DNS service (1.1.1.1), rspamd gets
  *    DBL_BLOCKED_OPENRESOLVER and URIBL_BLOCKED: Spamhaus does not answer queries that come
  *    from a public resolver (for dbltest.com it gives 127.255.255.254), so the lists are
  *    useless;
  *  - with the VM's DNS, DBL_FAIL "query timed out", and 5 seconds for every message;
  *  - with recursive local_unbound, dbltest.com gives 127.0.1.2, which is the right answer.
- * The panel already knows it is needed: the "Unbound" page (SSLMailServer.runUnboundFixAll) does the
- * same thing by hand, and checks precisely that there is no forwarding. The installer did not do it.
+ * Only where nobody chose the DNS (DnsSetup, 29/12/2026): a choice stays, public services included, because the lists are
+ * then asked of their own servers (Followers).
  *
  * local_unbound_forwarders="none" is the FreeBSD way: local-unbound-setup goes into recursive
  * mode, comments out the other servers in resolv.conf and writes a static resolvconf.conf
@@ -30,6 +30,11 @@ public final class LocalResolverScript {
 
     public static final String SHELL = """
         # --- Local recursive DNS resolver for rspamd (LocalResolverScript.java) ---
+        # A DNS somebody chose, from the menu's first step or from the panel (DnsSetup), stays: it was tried when it was
+        # chosen, and the lists of spam are asked of their own servers whichever it is.
+        if [ -s /var/db/daemoxcp-mail/dns-chosen ]; then
+            echo "  DNS: as it was chosen, $(cat /var/db/daemoxcp-mail/dns-chosen)"
+        else
         # Before touching DNS a copy is kept: if the local resolver does not answer, everything
         # goes back exactly as it was, because a mail server without DNS delivers nothing.
         RESOLV_SAVED=$(mktemp /tmp/daemoxcp-mail-resolv.XXXXXX)
@@ -101,5 +106,6 @@ public final class LocalResolverScript {
             fi
         fi
         rm -f "$RESOLV_SAVED" "$RESOLVCONF_SAVED"
+        fi
         """;
 }

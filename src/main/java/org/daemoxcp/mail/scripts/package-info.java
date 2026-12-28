@@ -5,11 +5,9 @@
  *   <li>FullMailServerScript: the whole installation (MySQL, Redis, Postfix, Dovecot, Rspamd, ClamAV, Roundcube),
  *       written as ./install_scripts/install_mail_server.sh; its text is in one class per phase, MailInstallOpening
  *       to MailInstallServices.</li>
- *   <li>SetTimeOnSystem and SetTimeOnSystemScript: time zone, NTP and the first DNS resolver, written as
- *       ./install_scripts/setup_timezone_and_dns.sh.</li>
- *   <li>InstallScripts: writes both at every start of the jar, and sets aside as name.sh.retired the scripts of
+ *   <li>InstallScripts: writes it at every start of the jar, and sets aside as name.sh.retired the scripts of
  *       older versions that nobody writes any more (the per-component installers of Roundcube, Rspamd, ClamAV and
- *       Dovecot, and the Let's Encrypt one).</li>
+ *       Dovecot, the Let's Encrypt one, the one of the time zone and the DNS).</li>
  *   <li>The pieces, each in one place: PackageInstall (install_packages), DovecotConfig, LocalMtaScript,
  *       LocalResolverScript, PostfixLevelScript, PostfixMaps, RoundcubeDbAccountScript.</li>
  *   <li>ConfigRegeneratorScript: the mail folders and the reloads after a change in the database.</li>

@@ -8,7 +8,7 @@ import org.daemoxcp.mail.gui.ModifyData;
 import org.daemoxcp.mail.gui.Page;
 import org.daemoxcp.mail.gui.Page.Look;
 import org.daemoxcp.mail.gui.RoundcubeConfig;
-import org.daemoxcp.mail.gui.ZoneList;
+import org.daemoxcp.mail.gui.TimePages;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.AuthStore;
 import org.daemoxcp.mail.security.EmergencyCode;
@@ -26,7 +26,6 @@ import org.daemoxcp.mail.system.ReinstallJob;
 import org.daemoxcp.mail.system.ReinstallReturn;
 import org.daemoxcp.mail.system.ServiceStart;
 import org.daemoxcp.mail.system.SetupState;
-import org.daemoxcp.mail.system.SystemTimeZone;
 import org.daemoxcp.mail.system.TimeSetup;
 import org.daemoxcp.mail.util.LastLine;
 import org.json.JSONObject;
@@ -180,19 +179,7 @@ final class TerminalMenu {
     // ===================== 1. Time zone, clock and DNS =====================
 
     private void time() {
-        String title = tr("console.menu.time");
-        String zone = ZoneList.choose(gui, SystemTimeZone.current(),
-                was -> Main.showTextInputDialogWithDefault(gui, tr("console.tz.title"), tr("console.tz.ask"), was));
-        if (zone == null) return;
-        String dns = TimeSetup.dnsNow();
-        Page p = new Page(title).on(gui).gap().text(tr("console.time.zone", Map.of("zone", zone))).gap()
-                .tick(1, tr("console.time.clock"), true).gap().text(tr("console.time.clock.why")).gap()
-                .tick(2, tr("console.time.dns"), false).gap().text(tr("console.time.dns.why", Map.of("now", dns.isEmpty() ? "-" : dns))).gap()
-                .buttons(tr("console.time.set"), tr("console.back")).hint(tr("console.tick.hint"));
-        if (p.show(gui) != Page.BUTTON) return;
-        String why = MenuPages.wait(gui, title, tr("console.time.setting"), say -> TimeSetup.set(zone, p.ticked(1), p.ticked(2)));
-        if (why == null) MenuChoices.set(MenuChoices.TIME, "done");
-        MenuPages.say(gui, title, why != null ? why : tr("console.time.done", Map.of("zone", zone, "now", TimeSetup.clockNow())));
+        if (TimePages.open(gui, tr("console.menu.time"), !MenuChoices.get(MenuChoices.TIME).equals("done"))) MenuChoices.set(MenuChoices.TIME, "done");
     }
 
     // ===================== 2. The names, their certificates, the administrator =====================
