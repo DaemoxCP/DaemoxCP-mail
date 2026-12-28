@@ -1534,9 +1534,13 @@ async function updStatus() {
                + '<strong>' + escHtml(r.restartNote) + '</strong></div>';
         }
         h += '</div>';
+    } else if (r.vulnRead === false) {
+        h += '<div class="alert alert-warning py-2 small"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>' + escHtml(t('up.vulnNotRead')) + '</div>';
     } else {
         h += '<div class="alert alert-success py-2 small"><i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('up.noVulns')) + '</div>';
     }
+    if (r.vulnListWhy && r.vulnRead !== false)
+        h += '<div class="alert alert-secondary py-2 small">' + escHtml(t('up.vulnOldList', { why: r.vulnListWhy })) + '</div>';
 
     const locked = r.lockedUpdates || [];
     if (locked.length) {

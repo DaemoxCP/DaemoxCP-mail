@@ -26,6 +26,20 @@ Scrivi:
 
 Una correzione arriva come release nuova. Come installarla: [Tenerlo aggiornato](README.it.md#tenerlo-aggiornato).
 
+## Di chi è una release
+
+Ogni release è firmata. Questa è la chiave pubblica del progetto (Ed25519), la stessa per i due pannelli, nel README e dentro
+ogni copia del pannello:
+
+```
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAqyVRBNQWvAPJCBsgKh47187HhHlOu/x0nLzqeFv0WDA=
+-----END PUBLIC KEY-----
+```
+
+Come controllare una release con l'`openssl` di FreeBSD, prima di eseguire qualunque cosa: [Passo 5](README.it.md#passo-5--il-pannello-e-i-certificati-sul-server).
+Il pannello fa lo stesso controllo prima di ogni aggiornamento, e non installa niente che questa chiave non abbia firmato.
+
 ## Cosa riguarda
 
 - il pannello, tutte e due le sue parti;

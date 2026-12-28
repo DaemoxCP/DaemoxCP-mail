@@ -56,9 +56,9 @@ final class UpdatesReport {
             if (catalog.isEmpty() || catalog.equals(installed)) continue;
             withUpdate++;
             if (isProtected) heldBack++;
-            if (toUpdate.length() < 25)
-                toUpdate.put(name + " " + installed + " -> " + catalog
-                        + (isProtected ? " " + I18n.tr("server.um.x.heldSuffix") : ""));
+            // Every one: until 28/12/2026 the list stopped at 25 and did not say so.
+            toUpdate.put(name + " " + installed + " -> " + catalog
+                    + (isProtected ? " " + I18n.tr("server.um.x.heldSuffix") : ""));
         }
         return new JSONObject().put("totals", totals).put("protectedNames", protectedNames)
                 .put("withUpdate", withUpdate).put("heldBack", heldBack)
@@ -160,7 +160,7 @@ final class UpdatesReport {
                     .put("what", heldBack == 1
                             ? I18n.tr("server.um.x.heldByLock.one")
                             : I18n.tr("server.um.x.heldByLock.other", java.util.Map.of("n", String.valueOf(heldBack))))
-                    .put("where", I18n.tr("server.um.reportData.8")));
+                    .put("where", I18n.tr("server.um.x.updatesServer")));
 
         // --- vulnerabilities, separating those that can be remedied ---
         //
@@ -171,21 +171,23 @@ final class UpdatesReport {
         //
         // "-F" downloads the vulnerability database from the network, so only the real send
         // does it: the preview promises a read and must remain a read.
-        long beforeAudit = System.currentTimeMillis() / 1000L;
-        String audit = updateDatabase ? UpdateManager.sh("pkg audit -F 2>&1", 180) : UpdateManager.sh("pkg audit 2>&1", 180);
-        r.put("audit", audit);
-        r.put("vulnDbDays", UpdateManager.daysSince("/var/db/pkg/vuln.xml"));
-        // "Downloaded just now" only if the file really changed now: before, it was said whenever a download was
-        // asked for, and a failed one read as a fresh database (and "None reported", and "All good").
-        // pkg 2.9 does not rewrite the file when the server has nothing newer: it says "vulnxml file up-to-date"
-        // (measured on the VM, 26/11/2026). That is a check just made too.
-        boolean downloaded = updateDatabase && (modifiedSince("/var/db/pkg/vuln.xml", beforeAudit - 5)
-                || audit.contains("vulnxml file up-to-date"));
-        r.put("vulnDbUpdatedNow", downloaded);
-        if (updateDatabase && !downloaded)
+        // A site that does not answer is asked again before saying so: the automatic send has nobody waiting.
+        VulnerabilityList.Download list = updateDatabase
+                ? VulnerabilityList.download(waitSeconds > CatalogRefresh.PAGE_WAIT_SECONDS ? 3 : 1, java.time.Duration.ofSeconds(60)) : null;
+        VulnerabilityList.Audit looked = VulnerabilityList.audit(list);
+        String audit = looked.text();
+        r.put("audit", audit).put("vulnRead", looked.read());
+        r.put("vulnDbHours", UpdateManager.hoursSince("/var/db/pkg/vuln.xml"));
+        r.put("vulnDbAsked", updateDatabase).put("vulnDbUpdatedNow", list != null && list.done());
+        if (!looked.read())
+            toDo.put(new JSONObject().put("urgency", 2)
+                    .put("title", I18n.tr("mail.report.title.vulnUnchecked"))
+                    .put("what", I18n.tr("server.um.x.vulnUnchecked", java.util.Map.of("why", audit.isEmpty() ? "pkg audit" : org.daemoxcp.mail.util.LastLine.in(audit, 300))))
+                    .put("where", I18n.tr("server.um.reportData.8")));
+        else if (list != null && !list.done())
             toDo.put(new JSONObject().put("urgency", 2)
                     .put("title", I18n.tr("mail.report.title.vulnDbNotDownloaded"))
-                    .put("what", I18n.tr("server.um.x.vulnDbNotDownloaded"))
+                    .put("what", I18n.tr("server.um.x.vulnDbNotDownloaded", java.util.Map.of("why", list.why())))
                     .put("where", I18n.tr("server.um.reportData.8")));
         // With "-U" the queries to the repository read the catalog that is there: its age
         // is part of the result, otherwise "the repository has version X" sounds like
@@ -409,13 +411,4 @@ final class UpdatesReport {
         }
     }
 
-    /** True if the file was modified at or after {@code epochSeconds}. */
-    private static boolean modifiedSince(String path, long epochSeconds) {
-        try {
-            String m = UpdateManager.sh("stat -f %m \"$1\" 2>/dev/null", 15, path).trim();
-            return !m.isEmpty() && Long.parseLong(m) >= epochSeconds;
-        } catch (Exception e) {
-            return false;
-        }
-    }
 }

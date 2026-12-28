@@ -65,7 +65,8 @@ break the mail, firewall, bans, diagnostics.
 
 It is **native**: no containers, no Linux compatibility layer, no hidden copies of software. Every service is
 the FreeBSD package, running under FreeBSD's `rc.d`, with its configuration where FreeBSD expects it
-(`/usr/local/etc`). An administrator who knows FreeBSD finds nothing unusual on the machine.
+(`/usr/local/etc`). What an administrator who knows FreeBSD finds different from a server made by hand is written down, with the
+reason: [what it changes](#what-it-changes-on-your-server-and-how-to-remove-it).
 
 It is **careful**. The panel never changes anything it cannot check, and it says why when it refuses:
 
@@ -207,6 +208,22 @@ It is **careful**. The panel never changes anything it cannot check, and it says
   of the report, never "All good".
 - Interface in **English and Italian** (another language is one more file: see [Languages](#languages)), light and
   dark theme, usable from a phone.
+
+**What it does not do**
+- **It is not a groupware**: no calendars, no shared address books, no ActiveSync. The webmail has each person's own contacts.
+- **It does not rewrite the sender of a forwarded message** (SRS), nor add ARC. A message forwarded to another provider leaves
+  with its first sender's address: SPF fails there, and only its DKIM signature, if it has one and it is whole, tells that it is
+  genuine. Some of the forwarded mail may land in *Spam* or be refused. A mailbox with a copy is surer than a forward.
+- **It does not create `postmaster@` and `abuse@`** for your domains, which the rules of the mail (RFC 5321, RFC 2142) want
+  answered: make them with the *Aliases* page, towards a mailbox somebody reads.
+- **It does not speak TLS older than 1.2**, on any port. A server that has only 1.0 delivers without encryption, on port 25,
+  as the mail has always allowed; a mail program that has only 1.0 does not get in.
+- **If Rspamd is down, the mail goes on**: it comes in unchecked and goes out unsigned until it is back. The *Diagnostics* page
+  and the report say that it is down.
+- **It manages one server**: no clusters, no resellers, no customers' accounts.
+- **It is not in FreeBSD's ports tree yet**: it comes from this repository's releases, signed. `pkg` does not know it, and there is
+  no man page.
+- **It does not back the server up**: [Backups](#backups) says what to save and how to put it back.
 
 ---
 
@@ -369,7 +386,11 @@ Each user can do exactly its job, and no more.
   - a fresh AES-256-GCM key;
   - that key wrapped with RSA-OAEP 3072 in the root part's public key.
 
-  Whoever took over the web part could not read them.
+  Whoever took over the web part could not read the copies kept; they would see the passwords typed on the panel's pages from
+  then on. When somebody signs in to the webmail, it first asks the panel, with the mailbox's name alone, whether its copy is
+  still the password in use. Only when it is missing or old does the webmail hand it the password, inside the server.
+- **An administrator can open a mailbox** from the panel, without its password (*Open the webmail*), if their role allows it.
+  It is written in the audit log, `MAILBOX_OPENED_BY_ADMINISTRATOR`, with who and when; so is a password shown.
 - **The panel's answers** carry a strict Content-Security-Policy (no inline scripts, every asset served by the
   panel itself, no CDN), HSTS, `nosniff`, `frame-ancestors 'none'`.
 - The panel answers **only to its own name**: reached by IP address or another name, it answers
@@ -493,19 +514,148 @@ else wrote and the domains with mail, and asks before it deletes them.
 | **The panel starts**, the first time | two users without a password or a shell, `daemoxcp_mail` for the pages and `sievec` for the mail filters; the update program `/usr/local/sbin/daemoxcp-mail-update` |
 | **Menu, 1** | the time zone, and `ntpd` in `/etc/rc.conf`. The DNS resolvers (`/etc/resolvconf.conf`, or `/etc/resolv.conf` where you write it by hand) only if you mark them |
 | **Menu, 2** | only the panel's own settings: its name and its certificate, the webmail's, and who the first administrator is |
-| **Menu, 3** | the mail server. **What was there is deleted**, after asking: the configuration of Postfix, Dovecot and Rspamd, the mail server's certificate, the mail in `/var/vmail/`, and the panel's tables in MySQL (domains, mailboxes, aliases, filters, administrators, settings, the log of the actions); nginx's, PHP's and Roundcube's configuration is written again; before, on ZFS, a copy of the whole system is made, and the menu's maintenance goes back to it. The packages postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban and bind-tools, with their configuration and their users; `vmail`, the owner of the mail, and `roundcube`, for the webmail, also without a password or a shell. FreeBSD's own sendmail is turned off, and the system's messages go through Postfix. The server gets a DNS resolver of its own, `local_unbound`. The firewall `pf`, only when the server has no `/etc/pf.conf`: SSH stays open as it was, then mail, 80, 443, the webmail and the panel; in a `pf.conf` of yours the panel only adds its own lines, for the bans and the blocked addresses, after making a copy and only if `pfctl` accepts them, and it does not turn `pf` on |
+| **Menu, 3** | the mail server. **What was there is deleted**, after asking: the configuration of Postfix, Dovecot and Rspamd, the mail server's certificate, the mail in `/var/vmail/`, and the panel's tables in MySQL (domains, mailboxes, aliases, filters, administrators, settings, the log of the actions); nginx's, PHP's and Roundcube's configuration is written again; before, on ZFS, a copy of the whole system is made, and the menu's maintenance goes back to it. The packages postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban and bind-tools, with their configuration and their users; `vmail` (number 5000: when another user has it, the installation stops before touching anything), the owner of the mail, and `roundcube`, for the webmail, also without a password or a shell. FreeBSD's own sendmail is turned off, and the system's messages go through Postfix. The server gets a DNS resolver of its own, `local_unbound`. The firewall `pf`, only when the server has no `/etc/pf.conf`: SSH stays open as it was, then mail, 80, 443, the webmail and the panel; before `pf` is turned on, the installation's check says which programs already listening would be closed out. A `pf.conf` of yours is left as it is, `pf` is not turned on, and the check names the lines the panel would need in it |
 | **Menu, 4** | the service `/usr/local/etc/rc.d/daemoxcp_mail`, and `daemoxcp_mail_enable="YES"` in `/etc/rc.conf` |
 | ***SSL certificates***, the first request to Let's Encrypt | the package acme.sh, with its user `acme` |
 | ***Diagnostics***, "Start at boot" | the same service, for a panel installed before the menu did it |
 | **Each mailbox** | its folder in `/var/vmail/`; no user of the system |
 
-In `/etc/rc.conf` it adds the lines that start these services with the server, those that keep sendmail off, the users of
-Rspamd and PHP, and `syslogd_flags="-ss"`, so that the system's log takes nothing from the network. In
-`/etc/periodic.conf`, the daily checks that belong to sendmail are turned off.
+**The same, place by place.** A program that installs a server should say where it puts its hands. A test of the project
+reads the code and fails when it names a place of the system that is not in this table.
+
+| Where | What the panel writes there |
+|---|---|
+| `/etc/rc.conf` | one line for each service it starts: `postfix_enable`, `dovecot_enable`, `rspamd_enable`, `redis_enable`, `clamav_clamd_enable`, `clamav_freshclam_enable`, `mysql_enable`, `nginx_enable`, `php_fpm_enable`, `fail2ban_enable`, `pf_enable`, `local_unbound_enable`, `daemoxcp_mail_enable`; the users of Rspamd and PHP; sendmail's four lines at `NO`; `syslogd_flags="-ss"`, so that the system's log takes nothing from the network; for the clock `ntpd_enable` and `ntpd_sync_on_start`; the server's addresses, only if you change them in *Settings* |
+| `/etc/pf.conf`, `/etc/pf.anchors/panel-fw.conf` | the whole file, when there is none; then it keeps up to date the one it wrote. Change a rule in it and the file is yours: the panel no longer touches it, and says so. The last ten it replaced stay beside it, `pf.conf.bak.<number>`. The second file holds the rules of the *Firewall* page (countries, allowed and blocked addresses). For rules of your own there is `/etc/pf.conf.local`: see [below](#your-own-firewall-rules) |
+| `/etc/sysctl.conf` | `net.pf.request_maxcount`, only when the lists of a country need more than there is. A line of yours stays, as a comment, above the new one |
+| `/etc/periodic.conf` | the daily checks that belong to sendmail, turned off |
+| `/etc/aliases`, `/etc/mail/aliases` | only when there is none: root's mail goes to a mailbox of yours. Then their compiled form, `/etc/aliases.db` |
+| `/usr/local/etc/mail/mailer.conf` | the programs that send mail on the server use Postfix; the file that was there is kept beside it |
+| `/etc/passwd` and `/etc/group`, with `pw` | `daemoxcp_mail`, `sievec`, `vmail` (number 5000), `roundcube`, `acme` with Let's Encrypt; the group `roundcube_fpm`; `rspamd` enters the groups of Redis and ClamAV. None of the new users has a password or a shell |
+| `/etc/localtime`, `/etc/resolvconf.conf` or `/etc/resolv.conf` | the time zone and the DNS, only from the menu's step 1. Then the server asks its own resolver, `127.0.0.1` |
+| `/var/unbound/` | the configuration of `local_unbound`, FreeBSD's own resolver; `/usr/local/etc/unbound/` only where that package is installed already |
+| `/usr/local/etc/postfix/` | `main.cf` and `master.cf`, written from the start; the `mysql-…` files, with which it finds domains and mailboxes. In `/var/spool/postfix/private/`, the sockets through which Postfix asks Dovecot and the panel |
+| `/usr/local/etc/dovecot/` | the whole configuration, written from the start |
+| `/usr/local/etc/rspamd/` | `local.d/`, `override.d/` and `lua.local.d/`: what FreeBSD's package leaves for one's own settings |
+| `/usr/local/etc/redis.conf`, `/usr/local/etc/clamd.conf` | a few lines at the end: they answer only on a local socket |
+| `/usr/local/etc/mysql/`, `/var/db/mysql/` | `my.cnf`; the data of MySQL, with the databases `daemoxcp_mail` (the panel's) and `roundcubemail` (the webmail's), and one user for each program that reads them |
+| `/usr/local/etc/nginx/` | `nginx.conf`, `sites-enabled/`, `conf.d/` and the files called `daemoxcp-mail…` |
+| `/usr/local/etc/php.ini`, `/usr/local/etc/php-fpm.conf`, `/usr/local/etc/php-fpm.d/` | the webmail's PHP; the package's own pool, `www.conf`, is set aside, because it would answer for nobody |
+| `/usr/local/www/roundcube/` | the webmail's configuration and the panel's plugin in it |
+| `/usr/local/etc/fail2ban/` | `jail.local`, `jail.d/`, `filter.d/`, `action.d/`: the jails of the mail, of the webmail and of the panel |
+| `/usr/local/etc/ssl/` | `mail/` and `roundcube/`: the certificates and their keys. `/usr/local/etc/mail/dkim/` holds the DKIM keys of servers installed long ago, and `/usr/local/etc/mail/mysql_password` was theirs too: it follows the password, nothing reads it |
+| `/usr/local/etc/newsyslog.conf.d/` | the files called `daemoxcp-mail-…`: the rotation of the logs of nginx, fail2ban, acme.sh and the panel's sign-ins; `roundcube.conf` and `php-errors.conf`, the webmail's and its PHP's |
+| `/usr/local/etc/pkg/repos/zz-panel-branch.conf` | only if you change the packages' branch (`quarterly` or `latest`) on the *Updates* page |
+| `/usr/local/etc/rc.d/`, `/usr/local/sbin/`, `/usr/local/libexec/daemoxcp-mail/` | the service `daemoxcp_mail`; the program `daemoxcp-mail-update`; the small programs that fail2ban, nginx and Dovecot call |
+| `/usr/local/etc/daemoxcp-mail/` | the passwords and the keys of the panel: root's, and only what it needs for the part that answers on the network |
+| `/home/panel/` | the panel: [Where things are](#where-things-are) |
+| `/var/vmail/`, `/var/mail/` | the mail; and `sieve/`, the filters the panel writes. `/var/mail/` gets the sticky bit, so that nobody can take that folder's place |
+| `/var/db/daemoxcp-mail/` | the panel's state and its own logs, `panel.log` and `panel-web.log`, which it sets aside itself past 10 MB. `/var/db/acme/` is acme.sh's, `/var/db/rspamd/` holds the DKIM keys; `/var/db/daemoxcp-mail-maintenance-locks` lasts as long as a job on the packages |
+| `/var/spool/daemoxcp-learn/` | the messages people moved into *Junk* or out of it, for a minute, until Rspamd has learned from them |
+| `/var/log/` | `daemoxcp-mail/` (the installations), `daemoxcp-mail-auth.log` (the sign-ins, right and wrong), `php_errors.log` (the webmail's PHP). `/var/log/nginx/` becomes root's, `/var/log/rspamd/` Rspamd's. ClamAV, Redis, fail2ban and PHP-FPM write their own there |
+| `/root/.ssh/` | only if you add or remove a key of root's yourself, in *Settings* |
+| The packages | those of the mail are locked (`pkg lock`), so that a `pkg upgrade` typed by hand cannot break it: the *Updates* page unlocks them, updates them one at a time and locks them again. `/var/db/daemoxcp-mail/locked-packages.txt` lists them, and says how to unlock them |
+| Boot environments | one before the installation, and before each update of the server or of the panel: `bectl list` shows them |
 
 **It never changes** SSH's configuration (its port, how one signs in), the other users and their folders, the rules
 of a `pf.conf` that is not its own (the *Fail2ban* page adds to its end the lines the bans need, only if you ask it to), and the packages and services that are not in this table. Root's SSH keys change only
 when you add or remove one yourself, in *Settings*, *Root's SSH keys*.
+
+### What it puts back at every start, and what it leaves alone
+
+Each time the panel starts it looks at the settings below and sets right what is different. The rule: **a value of yours stays,
+unless with it the server would be less safe or the panel could not do its job.** What it changes is written in the panel's log,
+`/var/db/daemoxcp-mail/panel.log`. The files named here go below `/usr/local/etc`.
+
+**Put back, whatever you write:**
+
+| Service | What |
+|---|---|
+| Postfix, `main.cf` | `disable_vrfy_command = yes` (nobody can ask which mailboxes exist); `smtpd_sasl_auth_enable = no`, when `master.cf` turns it on for ports 465 and 587: nobody signs in on port 25; `smtp_tls_security_level` from `may` to `dane`, where the server's resolver checks DNSSEC (any other value stays); the check of the sending limits and of the quotas, when it is missing. Once you have chosen IPv4 or IPv6 on the panel: `inet_protocols` and `smtp_address_preference` |
+| Postfix, its `mysql-…` files | user and password for MySQL, and the text of `mysql-sender-login-maps.cf` and `mysql-virtual-mailbox-addresses.cf`: who may send as whom, and catch-alls that do not swallow a mailbox's mail |
+| Dovecot, `conf.d/` | the whole of `10-sockets.conf`, `10-managesieve-local.conf`, `15-special-folders.conf`, `16-learn-from-users.conf` and `90-quota.conf`; in `10-auth-worker.conf`, only that it is not root; user and password for MySQL. In `dovecot.conf`: POP3 as chosen in *Settings*, and `listen` once you have chosen IPv4 or IPv6 |
+| The mail filters | the scripts written by the *Filters* page, from what the panel has saved; and `dovecot/sieve/spam-to-junk.sieve` |
+| Rspamd | `lua.local.d/daemoxcp-header-from.lua` (nobody writes in the *From* line an address that is not theirs); the panel's password of its controller |
+| nginx | `daemoxcp-mail-realip.conf`; the panel's port in the lines that lead to it; in `nginx.conf` what is missing of: no version shown, no answer to unknown names, the browser's safety headers, 403 to banned visitors |
+| PHP | the webmail's pool, `php-fpm.d/roundcube.conf`, except the lines `pm…`, which are yours; and that PHP's master is not root. With a pool of yours beside it, the panel leaves all of PHP-FPM alone |
+| Roundcube | the panel's two plugins, and its block at the end of `config.inc.php`: the change of password and the plugins; its password for MySQL |
+| fail2ban | the files with "DaemoxCP Mail" in their first line, in `filter.d/`, `action.d/` and `jail.d/`; the webmail's port in its jail |
+| MySQL | what the users of Postfix and Dovecot may read; the panel's own user may no longer touch Roundcube's database |
+| The system | `mail/mailer.conf`: the server's own messages go through Postfix; the files `daemoxcp-mail-…` in `newsyslog.conf.d/`; the program `/usr/local/sbin/daemoxcp-mail-update` |
+| Owners and permissions | nobody but `vmail` opens the mail in `/var/vmail`; `/var/mail` has the sticky bit and `/var/mail/sieve` is root's; Roundcube's configuration and folders are its own; the public file of MTA-STS can be read by nginx |
+
+**Added only when it is missing; a value of yours stays:** in `my.cnf`, `bind-address = 127.0.0.1` and `mysqlx = OFF`; a password for
+MySQL's root, if it has none; `try_fallback` in Rspamd's `dkim_signing.conf`; the socket's group in `clamd.conf`; `rspamd_user` in
+`/etc/rc.conf`; `cipher_method` in Roundcube's configuration; the jails of the mail and of the panel, with the numbers you have given
+them; the whole `php.ini`; the file of the aliases.
+
+**Changed only if it is still what the panel or FreeBSD wrote:** `/etc/pf.conf` ([your own rules](#your-own-firewall-rules)), `redis.conf`,
+`syslogd_flags`, the delivery from Postfix to Dovecot, the restrictions on who sends.
+
+**Never touched at a start:** everything else. Postfix's other lines and the whole of `master.cf` but the restrictions on who sends,
+Dovecot's other files, Rspamd's scores and actions, the numbers in `my.cnf` and `php.ini`, the times and tries of each jail.
+
+To keep one of the files put back as you want it, take the panel's name out of its first lines: this holds for fail2ban's files, for
+`16-learn-from-users.conf` and for `daemoxcp-header-from.lua`. For the rotation of a log, write a newsyslog file of your own: the
+panel then takes its own away.
+
+The installation and the reinstallation (menu 3, and 7) are another thing: they write all these files from the start, after asking.
+
+### Your own firewall rules
+
+`/etc/pf.conf.local` is yours: the panel reads it in at the end of its `pf.conf` and never writes it. For example, to let in a
+service of yours and keep a network out (`198.51.100.0/24` is an example):
+
+```
+pass in proto tcp to port 8089 keep state
+block in quick proto tcp from 198.51.100.0/24
+```
+
+The file must be root's, and only root may write it. After a change: `service daemoxcp_mail restart` (the mail does not stop). pf
+takes its rules whole or not at all, and FreeBSD starts pf with none when it finds a mistake. So the panel asks pf first: a file
+with a mistake is not read in, the rules pf had accepted before stay, and the log and the installation's check say which line is
+wrong.
+
+You can also keep a `pf.conf` of your own. The panel then does not touch it, and **these protections are yours to write**:
+
+- the panel's port only from Cloudflare's addresses;
+- the provider's metadata service (`169.254.169.254`) only for root;
+- the rules of the *Firewall* page: countries, allowed and blocked addresses;
+- the bans: fail2ban's anchor and the table of the bans by hand. The *Fail2ban* page adds their lines at the end, if you ask it to;
+- what is not let in, dropped.
+
+`java -jar daemoxcp-mail.jar --pf-rules`, from `/home/panel`, prints the rules the panel would write, and changes nothing.
+If the server's firewall is `ipfw`, the panel leaves it alone and does not turn `pf` on beside it: then fail2ban's bans need a
+rule of yours in `ipfw`.
+
+### What it connects to
+
+The panel sends nothing about you or your server to its author: there are no statistics and no licence check. These are the
+connections it opens by itself, and what each is for:
+
+| Where | When | What for |
+|---|---|---|
+| `api.github.com` | once a day | is there a new release. It can be turned off on the *Updates* page |
+| `github.com` | when you install an update of the panel | the release's files, checked against the signature |
+| `www.freebsd.org` | once a day | until when your FreeBSD release gets fixes |
+| `update.freebsd.org`, `pkg.freebsd.org` and its mirrors | once a day, and at each update | FreeBSD's patches and packages, signed by FreeBSD |
+| `vuxml.freebsd.org` | every night, by FreeBSD's own check of the packages; when you open *Updates*; before the report by email | the list of the known vulnerabilities. It is downloaded whole: which packages you have stays on the server |
+| `www.cloudflare.com` | once a day | Cloudflare's addresses |
+| `api.cloudflare.com` | only with a Cloudflare token of yours in the panel | the DNS records |
+| `acme-v02.api.letsencrypt.org` | only with Let's Encrypt certificates | to ask for them and renew them |
+| `api.ipify.org`, `icanhazip.com`, `ifconfig.me`, `api6.ipify.org` | when the *DNS* page needs the server's public address and the server's own network cards have none | the address other servers see |
+| `169.254.169.254` | when you look at the server's addresses | Hetzner's own service, inside its network, for the IPv6 address and gateway |
+| `www.ipdeny.com` | only with a rule for a country on the *Firewall* page | the networks of that country |
+| `ipapi.co`, and the `whois` servers | only when you ask who an address is, on the *Fail2ban* page | the country and the owner. The service sees the address you ask about |
+| `www.rfc-editor.org` | when the standards the panel follows are checked, on *Diagnostics* and in the report | is one of them replaced |
+| the mail servers of Google, Apple and Microsoft, port 25 | when *Diagnostics* checks whether mail can leave the server | many providers close port 25. It reads the greeting and closes: no message, no address |
+| the public block lists, by DNS | when you look whether your address is on one | mail from an address on a list is refused |
+| `1.1.1.1` and `8.8.8.8`, by DNS | after a DKIM record is written | is it visible from outside |
+| the panel's own name, the mail's and the webmail's | when you look at the installation's check | what a stranger sees from outside |
+
+The mail programs have connections of their own: **Postfix** delivers the mail and asks the DNS; **Rspamd** asks the public
+block lists and its authors' service whether a message is known spam (it sends fingerprints of the message, not the message);
+**ClamAV** downloads its virus signatures. They are the packages' own settings, and you change them in their files.
 
 ### Removing the panel, keeping the mail
 
@@ -801,6 +951,33 @@ mount | grep -q ' on /proc ' || mount /proc; java -version
    ```bash
    sha256 daemoxcp-mail-update.sh
    ```
+
+   **Or check everything yourself before you run anything**, with FreeBSD's own `openssl`. Download the whole release:
+
+   ```bash
+   install -d -m 700 /root/panel-release && cd /root/panel-release && fetch https://github.com/DaemoxCP/DaemoxCP-mail/releases/latest/download/daemoxcp-mail.jar https://github.com/DaemoxCP/DaemoxCP-mail/releases/latest/download/daemoxcp-mail-release.txt https://github.com/DaemoxCP/DaemoxCP-mail/releases/latest/download/daemoxcp-mail-release.txt.sig https://github.com/DaemoxCP/DaemoxCP-mail/releases/latest/download/daemoxcp-mail-update.sh
+   ```
+
+   This is the project's public key (Ed25519). It is the same in this page, in [SECURITY.md](SECURITY.md), on
+   [the site](https://daemoxcp.github.io/) and in every copy of the panel: write it down the first time, and compare it the next.
+
+   ```bash
+   printf '%s\n' '-----BEGIN PUBLIC KEY-----' 'MCowBQYDK2VwAyEAqyVRBNQWvAPJCBsgKh47187HhHlOu/x0nLzqeFv0WDA=' '-----END PUBLIC KEY-----' > key.pem
+   ```
+
+   ```bash
+   openssl pkeyutl -verify -pubin -inkey key.pem -rawin -in daemoxcp-mail-release.txt -sigfile daemoxcp-mail-release.txt.sig
+   ```
+
+   It must answer `Signature Verified Successfully`. The signed description holds the jar's SHA-256, and this compares the two;
+   it writes `OK` when they are the same:
+
+   ```bash
+   [ "$(sha256 -q daemoxcp-mail.jar)" = "$(sed -n 's/^sha256=//p' daemoxcp-mail-release.txt)" ] && echo OK
+   ```
+
+   The update program is a shell script: read it, if you want to know what it does as root. Then, in the next point, add
+   `--source /root/panel-release` to the command: it takes the files you have checked, and makes the same checks again.
 2. **Install the panel's jar with it.** It downloads the newest release into `/home/panel` and installs it only if
    its Ed25519 signature is the project's (the public key is written inside the program) and the jar's SHA-256 is
    the signed one. It also puts itself in `/usr/local/sbin`, as `daemoxcp-mail-update`, for the updates:
@@ -1081,6 +1258,7 @@ in [`tests/README.md`](tests/README.md).
 | `java -jar daemoxcp-mail.jar --ip-family both\|ipv4\|ipv6\|ipv6out` | IPv4, IPv6, both, or both with mail over IPv6 only going out, as in *Settings*, as root: the way back when a choice cut you off from the panel |
 | `java -jar daemoxcp-mail.jar --addresses show\|ipv6-off\|ipv4-dhcp` | the server's addresses, as root: show them, remove the IPv6 the panel added (the previous `rc.conf` lines come back), or take IPv4 again by DHCP |
 | `java -jar daemoxcp-mail.jar --empty-folders junk\|trash\|both all\|<mailbox>...` | empties *Junk*, *Trash* or both, in every active mailbox or in the active ones named, as root: it shows how many messages it deletes and asks you to type that number |
+| `java -jar daemoxcp-mail.jar --pf-rules` | the pf rules the panel would write now, for who keeps a `pf.conf` of their own (as root; it changes nothing) |
 | `java -jar daemoxcp-mail.jar --panel-port everyone\|cloudflare` | the panel's port open to every address, or only to Cloudflare's when the panel's name goes through Cloudflare's proxy, as root: pf is written again at once |
 | `service daemoxcp_mail start\|stop\|restart\|status` | the panel as a service |
 | `daemoxcp-mail-update check\|upgrade\|rollback\|status` | the panel's update, as root: the newest release and its signature, its installation (the *Install* button runs the same), the way back, how the last one ended |

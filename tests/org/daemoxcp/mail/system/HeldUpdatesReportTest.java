@@ -54,6 +54,15 @@ public class HeldUpdatesReportTest {
         check("and does not mark who is not protected", list.contains("redis 8.10.2 -> 8.11.0\"")
                 || list.contains("redis 8.10.2 -> 8.11.0,"));
 
+        // The report of 28/12/2026 listed 25 of 29 and did not say so: every one is listed.
+        JSONArray many = new JSONArray();
+        Map<String, String> newer = new LinkedHashMap<>();
+        for (int i = 0; i < 40; i++) {
+            many.put(line("package" + i, "1", true));
+            newer.put("package" + i, "2");
+        }
+        check("forty updates: forty lines", UpdatesReport.countUpdates(many, newer).getJSONArray("toUpdate").length() == 40);
+
         // Same version in the catalog: it is not an update.
         JSONObject same = UpdatesReport.countUpdates(
                 new JSONArray().put(line("redis", "8.10.2", false)), Map.of("redis", "8.10.2"));

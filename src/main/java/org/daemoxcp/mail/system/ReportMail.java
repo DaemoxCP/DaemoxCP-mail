@@ -126,16 +126,18 @@ public final class ReportMail {
         // tells a measurement apart from a number that looks like a measurement.
         {
             List<Block> b = new ArrayList<>();
-            long gv = d.optLong("vulnDbDays", -1), gc = d.optLong("catalogDays", -1);
+            long gv = d.optLong("vulnDbHours", -1), gc = d.optLong("catalogDays", -1);
+            // Its own date is the site's: in hours, because one of yesterday afternoon is not "today" at seven.
             String db = (gv < 0 ? I18n.t(lang, "mail.report.fact.ageUnknown")
-                         : gv == 0 ? I18n.t(lang, "mail.report.fact.updatedToday")
-                         : plural(lang, "mail.report.fact.daysAgo", gv, Map.of()))
-                    + " " + (d.optBoolean("vulnDbUpdatedNow", false)
-                             ? I18n.t(lang, "mail.report.fact.downloadedNow") : I18n.t(lang, "mail.report.fact.notDownloadedNow"));
+                         : gv == 0 ? I18n.t(lang, "mail.report.fact.underAnHour")
+                         : gv < 48 ? plural(lang, "mail.report.fact.hoursAgo", gv, Map.of())
+                         : plural(lang, "mail.report.fact.daysAgo", gv / 24, Map.of()))
+                    + " " + I18n.t(lang, d.optBoolean("vulnDbUpdatedNow", false) ? "mail.report.fact.downloadedNow"
+                             : d.optBoolean("vulnDbAsked", false) ? "mail.report.fact.downloadFailed" : "mail.report.fact.notDownloadedNow");
             // For the catalog we say when it was PUBLISHED on the pkg server (see PkgCatalog).
             String catalog = (gc < 0 ? I18n.t(lang, "mail.report.fact.catalogUnknown")
                               : I18n.t(lang, "mail.report.fact.published",
-                                       Map.of("howMuch", PkgCatalog.howMuch(gc), "date", d.optString("catalogDate"))))
+                                       Map.of("howMuch", I18n.inLanguage(lang, () -> PkgCatalog.howMuch(gc)), "date", d.optString("catalogDate"))))
                     + (d.optBoolean("refreshedCatalog", false) ? ", " + I18n.t(lang, "mail.report.fact.checkedNow") : "");
             b.add(new Facts(List.of(new String[]{I18n.t(lang, "mail.report.fact.vulnDb"), db},
                                     new String[]{I18n.t(lang, "mail.report.fact.catalog"), catalog})));

@@ -49,8 +49,8 @@
 # full way back. The three newest of these folders and of the boot environments it made are kept, older ones are
 # removed after a successful upgrade.
 #
-# For the tests only: --source DIR takes the release's files from a folder, --trust-key FILE trusts another public
-# key. The panel never passes them.
+# --source DIR takes the release's files from a folder, for who has downloaded and checked them already: they are checked
+# here all the same. For the tests only: --trust-key FILE trusts another public key. The panel never passes them.
 
 set -u
 PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin

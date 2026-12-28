@@ -211,8 +211,8 @@ public class PanelMailTest {
                 .put("daysToEndOfSupport", 56)
                 .put("branch", new JSONObject().put("branch", "quarterly"))
                 .put("totalPackages", 143).put("lockedPackageCount", 40).put("packagesWithUpdate", 3)
-                .put("toUpdate", new JSONArray().put("nginx 1.30.5,3 -> 1.30.6,3 (protected: pkg upgrade skips it)").put("<script>alert(1)</script> 1 -> 2"))
-                .put("vulnDbDays", 0).put("vulnDbUpdatedNow", true).put("catalogDays", 2).put("catalogDate", "03/11/2026")
+                .put("toUpdate", new JSONArray().put("nginx 1.30.5,3 -> 1.30.6,3 (protected)").put("<script>alert(1)</script> 1 -> 2"))
+                .put("vulnDbHours", 15).put("vulnDbAsked", true).put("vulnDbUpdatedNow", true).put("catalogDays", 2).put("catalogDate", "03/11/2026")
                 .put("refreshedCatalog", true)
                 .put("vulnWithRemedy", new JSONArray().put("nginx: 1.30.5,3 -> 1.30.6,3"))
                 .put("vulnWithoutRemedy", new JSONArray())
@@ -357,7 +357,7 @@ public class PanelMailTest {
             JSONObject d = data(new JSONArray());
             d.put("certificate", new JSONObject().put("name", "x").put("issuer", "y").put("expired", true).put("expiresOn", "1 November 2026"));
             d.put("vulnWithRemedy", new JSONArray()).put("vulnCountMismatch", "z").put("vulnNotUnderstood", new JSONArray().put("q"));
-            d.put("missingLibraries", new JSONArray().put("p")).put("vulnDbDays", 3).put("catalogDays", -1).put("space", "strange");
+            d.put("missingLibraries", new JSONArray().put("p")).put("vulnDbHours", 80).put("vulnDbUpdatedNow", false).put("catalogDays", -1).put("space", "strange");
             PanelMail.Message m = ReportMail.message(new ReportMail.Context(lang, "", "a@example.org", true, "weekly", WHEN), d);
             outputs.add(m.subject()); outputs.add(m.text()); outputs.add(m.html());
             for (CodeMail.Kind k : CodeMail.Kind.values()) {
