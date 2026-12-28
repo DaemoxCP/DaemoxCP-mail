@@ -930,6 +930,7 @@
   "dom.lead": "I domini per cui questo server riceve e invia posta.",
   "footer.text": "Pietro Giuseppe D'Amico · DaemoxCP Mail, per il sistema operativo FreeBSD® 15",
   "footer.links": "Il progetto e il suo autore",
+  "footer.site": "Il sito di DaemoxCP",
   "footer.repo": "DaemoxCP Mail su GitHub",
   "footer.org": "DaemoxCP su GitHub",
   "footer.author": "Il sito dell'autore",
