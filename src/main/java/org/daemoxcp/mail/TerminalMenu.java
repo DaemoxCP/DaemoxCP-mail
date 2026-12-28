@@ -330,7 +330,11 @@ final class TerminalMenu {
             return MenuPages.ask(gui, title, question + (others.getAsBoolean() || now.admin().isEmpty() || now.admin().equals(UNKNOWN) ? "" : "\n\n" + tr("console.setup.adminAgain", Map.of("name", now.admin()))), tr(others.getAsBoolean() ? "console.install" : "console.reinstall"));
         Page p = new Page(title).on(gui).text(tr("console.setup.intro", Map.of("name", host))).gap();
         for (String part : List.of("mail", "filters", "webmail", "mysql", "guard")) p.line("  [x] " + tr("console.setup.what." + part), Look.PLAIN, "", Look.PLAIN);
-        p.gap().text(tr("console.setup.time")).gap().text(tr(firewall.get() == PfPolicy.Whose.NOBODYS ? "console.setup.pf" : "console.setup.pfYours", Map.of("ports", PfPolicy.portsLetIn())));
+        PfPolicy.Whose whose = firewall.get();
+        String closed = whose == PfPolicy.Whose.NOBODYS ? closes.get() : "";
+        p.gap().text(tr("console.setup.time")).gap().text(tr(whose == PfPolicy.Whose.NOBODYS ? "console.setup.pf" : ipfw.getAsBoolean() ? "console.setup.ipfw" : "console.setup.pfYours",
+                Map.of("ports", PfPolicy.portsLetIn())));
+        if (!closed.isEmpty()) p.gap().text("! " + tr("console.setup.closes", Map.of("list", closed)));
         for (String w : warnings) p.gap().text("! " + w);
         return p.gap().buttons(tr("console.install"), tr("console.back")).show(gui) == Page.BUTTON;
     }
@@ -339,12 +343,15 @@ final class TerminalMenu {
 
     /** Whose the server's firewall rules are; the tests have their own answer. */
     static java.util.function.Supplier<PfPolicy.Whose> firewall = PfPolicy::whose;
+    /** What pf, turned on, keeps the network from reaching; whether the server's firewall is ipfw. The tests have their own. */
+    static java.util.function.Supplier<String> closes = PfPolicy::closes;
+    static java.util.function.BooleanSupplier ipfw = org.daemoxcp.mail.system.InTheWay::ipfw;
 
     /** Before the panel is turned on: what its start changes on the server, and why. */
     private boolean goesOn(String title) {
         Map<String, Object> v = Map.of("service", PanelRcScript.NAME, "ports", PfPolicy.portsLetIn());
         return new Page(title).on(gui).text(tr("console.start.service", v)).gap().text(tr("console.start.keeps"))
-                .text("  - " + tr(firewall.get() == PfPolicy.Whose.OTHERS ? "console.start.keeps.pfYours" : "console.start.keeps.pf", v))
+                .text("  - " + tr(firewall.get() != PfPolicy.Whose.OTHERS ? "console.start.keeps.pf" : ipfw.getAsBoolean() ? "console.start.keeps.ipfw" : "console.start.keeps.pfYours", v))
                 .text("  - " + tr("console.start.keeps.users")).text("  - " + tr("console.start.keeps.network")).text("  - " + tr("console.start.keeps.mail"))
                 .gap().text(tr("console.start.why")).gap().text(tr("console.start.never")).gap()
                 .buttons(tr("console.start.do"), tr("console.back")).show(gui) == Page.BUTTON;

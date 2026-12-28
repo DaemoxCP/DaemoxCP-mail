@@ -166,8 +166,13 @@ install_packages roundcube-php84
 install_packages php84-mysqli php84-mbstring php84-intl php84-xml php84-zip php84-pdo php84-pdo_mysql php84-session php84-fileinfo php84-dom php84-iconv php84-curl php84-gd
 
 # Create vmail user
-pw groupadd vmail -g 5000 2>/dev/null || true
-pw useradd vmail -u 5000 -g vmail -d /var/vmail -s /usr/sbin/nologin -c "Virtual Mail" 2>/dev/null || true
+pw groupshow vmail > /dev/null 2>&1 || pw groupadd vmail -g 5000
+pw usershow vmail > /dev/null 2>&1 || pw useradd vmail -u 5000 -g vmail -d /var/vmail -s /usr/sbin/nologin -c "Virtual Mail"
+# Dovecot takes the mail's user by its numbers: with others, no mail would be delivered.
+if [ "$(id -u vmail 2>/dev/null):$(id -g vmail 2>/dev/null)" != "5000:5000" ]; then
+    echo "${RED}ERROR: the mail's user, vmail, must be 5000:5000, and those numbers belong to somebody else on this server${NC}"
+    exit 1
+fi
 mkdir -p /var/vmail
 """
             // The mail folders to vmail without giving it other people's files: no hard links, no symbolic links

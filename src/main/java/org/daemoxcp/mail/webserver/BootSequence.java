@@ -78,6 +78,9 @@ final class BootSequence {
             // in the permaban list and in the installation scripts: here too, comments only.
             org.daemoxcp.mail.system.CommentRepair.ensureAtBoot();
 
+            // The resolver's forward.conf that earlier versions made immutable: root can change it again.
+            org.daemoxcp.mail.system.ForwardConfUnlocked.ensureAtBoot();
+
             // The backup copies of configuration files beyond the last ten per file: earlier versions did not
             // delete any (on the production server hundreds of pf.conf and of the firewall anchor). After
             // PfPolicy and Fail2banAutoSetup, which can make one (ConfigBackups).

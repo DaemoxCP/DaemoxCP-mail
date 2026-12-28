@@ -49,8 +49,8 @@
 # full way back. The three newest of these folders and of the boot environments it made are kept, older ones are
 # removed after a successful upgrade.
 #
-# For the tests only: --source DIR takes the release's files from a folder, --trust-key FILE trusts another public
-# key. The panel never passes them.
+# --source DIR takes the release's files from a folder, for who has downloaded and checked them already: they are checked
+# here all the same. For the tests only: --trust-key FILE trusts another public key. The panel never passes them.
 
 set -u
 PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin
@@ -738,6 +738,8 @@ if [ -n "$MAILBOX$PASSFILE" ]; then
     [ "$(stat -f %Su "$PASSFILE")" = root ] || fail "the password file must belong to root"
 fi
 
+command -v curl >/dev/null 2>&1 \
+    || fail "curl is missing (pkg install curl): without it nothing can say whether the panel and the webmail still answer"
 command -v bectl >/dev/null 2>&1 || fail "bectl is missing: without a boot environment there is no complete way back"
 bectl check >/dev/null 2>&1 || fail "bectl check: the system is not on a ZFS boot environment"
 bectl list -H | awk '{print $1}' | grep -qxF "$BE" && fail "the boot environment $BE already exists"

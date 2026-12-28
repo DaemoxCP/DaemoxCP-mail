@@ -96,6 +96,33 @@ public final class MailboxStore {
         return false;
     }
 
+    /** The copies found to be of the password in use, by mailbox: the hash and the copy they were compared in. */
+    private final java.util.Map<Integer, String> currentCopies = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The vault's copy is there and is the password in use. bcrypt is slow on purpose, so each pair of hash and copy is
+     * compared once: a new password changes both.
+     */
+    public boolean vaultCopyCurrent(int mailboxId) throws SQLException {
+        String copy = getMailboxPasswordEncrypted(mailboxId), stored = null;
+        if (copy == null || copy.isEmpty()) return false;
+        try (PreparedStatement stmt = db.getConnection().prepareStatement(SqlCatalog.MAIL_MAILBOX_PASSWORD_MATCHES)) {
+            stmt.setInt(1, mailboxId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) stored = rs.getString(1);
+            }
+        }
+        String pair = stored + "\n" + copy;
+        if (pair.equals(currentCopies.get(mailboxId))) return true;
+        try {
+            if (!passwordMatchesStored(stored, org.daemoxcp.mail.security.PasswordVault.getInstance().decrypt(copy))) return false;
+        } catch (RuntimeException e) {
+            return false; // not readable (another key, a damaged copy): it is written again
+        }
+        currentCopies.put(mailboxId, pair);
+        return true;
+    }
+
     /**
      * The vault has a copy of a correct password but the mailbox does not (mailboxes from before the
      * vault): adds it, only if the password matches the current hash. It serves those who log in

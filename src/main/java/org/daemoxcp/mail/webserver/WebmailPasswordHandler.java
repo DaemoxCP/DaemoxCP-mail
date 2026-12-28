@@ -168,14 +168,15 @@ final class WebmailPasswordHandler {
         if (form == null) return;
         String user = form.getOrDefault("user", "").trim().toLowerCase(java.util.Locale.ROOT);
         String pass = form.getOrDefault("pass", "");
-        if (!SecurityUtils.isValidEmail(user) || pass.isEmpty() || pass.length() > MAX_CURRENT_PASSWORD) {
+        if (!SecurityUtils.isValidEmail(user) || pass.length() > MAX_CURRENT_PASSWORD) {
             reply(ex, 400, "invalid");
             return;
         }
         try {
             MailDatabase.Mailbox box = Main.mailDatabase.mailboxStore.getMailboxByEmail(user);
-            if (box == null) {
-                reply(ex, 200, "ok");
+            // The webmail asks first, without the password, whether it is needed. Until 28/12/2026 it sent it at every login.
+            if (box == null || pass.isEmpty()) {
+                reply(ex, 200, box == null || Main.mailDatabase.mailboxStore.vaultCopyCurrent(box.id) ? "ok" : "needed");
                 return;
             }
             // The copy exists and is this password: nothing to do, and no bcrypt on every login

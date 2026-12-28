@@ -98,7 +98,7 @@ final class WebPartMain {
             System.out.println("Web part listening on https://" + host + ":" + port + " as " + System.getProperty("user.name")
                     + " (pid " + ProcessHandle.current().pid() + ")");
             System.out.flush();
-            Runtime.getRuntime().addShutdownHook(new Thread(server::stop));
+            org.daemoxcp.mail.util.AtStop.run(server::stop);
             try { new java.util.concurrent.CountDownLatch(1).await(); }
             catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
             return true;

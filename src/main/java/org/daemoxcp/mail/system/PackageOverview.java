@@ -238,7 +238,7 @@ public final class PackageOverview {
         r.put("procedures", procedures);
         return r.put("success", true).put("packages", rows).put("others", others)
                 .put("summary", new JSONObject().put("updates", updatable + others.length()).put("stackUpdates", updatable)
-                        .put("vulnerable", vulnerable).put("fixable", resolvable).put("locked", lockedPackages)
+                        .put("vulnerable", fixes.optBoolean("success") ? vulnerable : JSONObject.NULL).put("fixable", resolvable).put("locked", lockedPackages)
                         .put("stackUnlocked", unlockedStack).put("panelRestart", panelRestart));
     }
 
@@ -368,7 +368,10 @@ public final class PackageOverview {
         r.put("lockedUpdates", lockedUpdates());
 
         // --- Known vulnerabilities ---
-        String audit = UpdateManager.sh("pkg audit -F 2>&1", 180);
+        VulnerabilityList.Audit looked = VulnerabilityList.newest();
+        String audit = looked.text();
+        r.put("vulnRead", looked.read());
+        if (!looked.download().done()) r.put("vulnListWhy", looked.download().why());
         r.put("audit", audit.length() > 4000 ? audit.substring(audit.length() - 4000) : audit);
 
         // Vulnerability <-> lock cross-check. That is the point: a locked package does NOT

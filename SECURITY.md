@@ -23,6 +23,20 @@ Please include:
 
 A fix comes as a new release. How to install it: [Keeping it up to date](README.md#keeping-it-up-to-date).
 
+## Whose a release is
+
+Every release is signed. This is the project's public key (Ed25519), the same for both panels, in the README and inside every
+copy of the panel:
+
+```
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAqyVRBNQWvAPJCBsgKh47187HhHlOu/x0nLzqeFv0WDA=
+-----END PUBLIC KEY-----
+```
+
+How to check a release with FreeBSD's own `openssl`, before running anything: [Step 5](README.md#step-5--the-panel-and-the-certificates-on-the-server). The panel
+makes the same check before every update, and installs nothing that this key did not sign.
+
 ## What this covers
 
 - the panel, both its parts;

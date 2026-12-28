@@ -81,7 +81,7 @@ public final class PackageMaintenance {
 
         // Data collected only ONCE: pkg audit and the simulation are slow, and repeating them
         // for every step would turn the plan into a wait of minutes.
-        String audit = UpdateManager.sh("pkg audit -F 2>&1", 180);
+        String audit = VulnerabilityList.newest().text();
         // -U: the catalog is CatalogRefresh's, refreshed above or still downloading; without it the simulation would
         // start a catalog update of its own, under the same 180 seconds, and wait for pkg's lock.
         String dry = UpdateManager.sh("pkg upgrade -n -U 2>&1", 180);

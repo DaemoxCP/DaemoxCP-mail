@@ -407,7 +407,7 @@ public final class SendingLimits {
                 return s;
             });
             saver.scheduleWithFixedDelay(SendingLimits::save, 60, 60, TimeUnit.SECONDS);
-            Runtime.getRuntime().addShutdownHook(new Thread(SendingLimits::save, "sending-limits-exit"));
+            org.daemoxcp.mail.util.AtStop.run(SendingLimits::save);
             return true;
         } catch (Exception e) {
             LOGGER.warning("[SendingLimits] the policy service did not start: " + e.getMessage());

@@ -927,13 +927,13 @@ public final class UpdateManager {
         };
     }
 
-    /** For how many days a file has not been touched. -1 if it does not exist or cannot be read. */
-    static long daysSince(String path) {
+    /** How many hours old a file is. -1 if it does not exist or cannot be read. */
+    static long hoursSince(String path) {
         try {
             String m = sh("stat -f %m \"$1\" 2>/dev/null", 15, path).trim();
             if (m.isEmpty()) return -1;
             long epoch = Long.parseLong(m);
-            return (System.currentTimeMillis() / 1000L - epoch) / 86400L;
+            return Math.max(0, (System.currentTimeMillis() / 1000L - epoch) / 3600L);
         } catch (Exception e) {
             return -1;
         }

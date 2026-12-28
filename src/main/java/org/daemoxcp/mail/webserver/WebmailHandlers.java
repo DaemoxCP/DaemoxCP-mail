@@ -57,6 +57,8 @@ final class WebmailHandlers {
             response.put("success", token.success);
             response.put("sso", token.success);
             if (token.success) {
+                // Somebody's mail opened by an administrator: it is written, as a password shown is.
+                server.audit.logAudit("MAILBOX_OPENED_BY_ADMINISTRATOR", clientIp, "email=" + email);
                 response.put("redirect_url", token.redirectUrl);
                 response.put("expires_at", token.expiresAt);
             } else {

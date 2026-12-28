@@ -148,6 +148,11 @@ public class PfConfFileTest {
         System.out.println("\n== 3. The panel's anchor");
         String plain = "# my pf.conf\next_if = \"vtnet0\"\nset skip on lo0\nblock drop in all\npass out all keep state\n";
         String with = PfFirewallManager.withAnchor(plain, 2_000_000L);
+        check("somebody's own file without them: the two lines, said and not written", ("set limit table-entries 2000000  |  anchor \"panel-fw\"")
+                .equals(PfFirewallManager.missingLines("set skip on lo\n# anchor \"panel-fw\"\nblock in all\n", 2_000_000L)));
+        check("  with the anchor only in theirs, however it is written: the limit alone", "set limit table-entries 2000000".equals(
+                PfFirewallManager.missingLines("anchor panel-fw\nanchor \"panel-fw-old\"\n", 2_000_000L)));
+        check("  with both: nothing", PfFirewallManager.missingLines(with, 3_000_000L) == null);
         check("the table limit before the first line that is not a comment", with != null
                 && with.indexOf("set limit table-entries 2000000") < with.indexOf("ext_if")
                 && with.indexOf("set limit table-entries 2000000") > with.indexOf("# my pf.conf"));

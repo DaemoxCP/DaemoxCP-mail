@@ -42,7 +42,7 @@ public class ReportTextsTest {
         JSONObject d = PanelMailTest.data(toDo).put("daysToEndOfSupport", days);
         JSONArray broken = new JSONArray();
         for (int i = 0; i < libraries; i++) broken.put("lib" + i + ".so");
-        d.put("missingLibraries", broken).put("vulnDbDays", 1).put("vulnDbUpdatedNow", false);
+        d.put("missingLibraries", broken).put("vulnDbHours", 1).put("vulnDbAsked", false).put("vulnDbUpdatedNow", false);
         d.getJSONObject("certificate").put("days", days);
         return ReportMail.message(new ReportMail.Context(lang, "mail.example.org", "admin@example.org", true, "weekly",
                 ZonedDateTime.of(2026, 11, 26, 8, 0, 0, 0, ZoneId.of("Europe/Rome"))), d).text();
@@ -51,8 +51,8 @@ public class ReportTextsTest {
     public static void main(String[] args) {
         System.out.println("== The forms of a number ==");
         String en1 = text("en", new JSONArray(), 1, 1), en2 = text("en", new JSONArray(), 2, 2), it1 = text("it", new JSONArray(), 1, 1);
-        check("English, 1: \"(in 1 day)\", \"from yesterday\", \"in 1 day, on\", \"1 package cannot find a library it requires\"",
-                en1.contains("(in 1 day)") && en1.contains("from yesterday") && en1.contains("in 1 day, on")
+        check("English, 1: \"(in 1 day)\", \"from 1 hour ago\", \"in 1 day, on\", \"1 package cannot find a library it requires\"",
+                en1.contains("(in 1 day)") && en1.contains("from 1 hour ago") && en1.contains("in 1 day, on")
                         && en1.contains("1 package cannot find a library it requires"));
         check("  and never \"1 days\" nor \"1 packages\"", !en1.contains("1 days") && !en1.contains("1 packages"));
         check("English, 2: \"(in 2 days)\", \"2 packages cannot find a library they require\"",
@@ -62,7 +62,7 @@ public class ReportTextsTest {
         String it1Flat = flat(it1);
         check("Italian, 1: the singular forms of it.json (in days, days ago, expiry, missing libraries)",
                 it1Flat.contains(I18n.t("it", "mail.report.fact.inDays.one", Map.of("n", 1)))
-                        && it1Flat.contains(I18n.t("it", "mail.report.fact.daysAgo.one", Map.of("n", 1)))
+                        && it1Flat.contains(I18n.t("it", "mail.report.fact.hoursAgo.one", Map.of("n", 1)))
                         && it1Flat.contains(I18n.t("it", "mail.report.fact.certExpiresIn.one", Map.of("n", 1, "date", certOn)))
                         && it1Flat.contains(I18n.t("it", "mail.report.librariesMissing.one", Map.of("n", 1))));
         check("  and never the plural forms with 1",

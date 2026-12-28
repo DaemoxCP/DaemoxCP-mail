@@ -134,6 +134,10 @@
             const so = r.os || {};
             // The age of the data next to the data: a count without its date looks like a
             // current measurement even when it comes from three weeks ago.
+            // The vulnerabilities' list has the site's own date: in hours, one of yesterday afternoon is not "today".
+            const ageHours = (n, whatItem) => typeof n !== 'number' || n < 0 ? ''
+                : ' <span class="text-muted">' + escHtml(n < 1 ? t('hs.ageUnderAnHour', { what: whatItem })
+                    : n < 48 ? tn('hs.ageHours', n, { what: whatItem }) : tn('hs.ageDays', Math.floor(n / 24), { what: whatItem })) + '</span>';
             const ageText = (g, whatItem) => (g === undefined || g === null || g < 0) ? ''
                 : (g === 0 ? ' <span class="text-muted">' + escHtml(t('hs.ageToday', { what: whatItem })) + '</span>'
                            : ' <span class="' + (g > 14 ? 'text-warning' : 'text-muted') + '">'
@@ -192,11 +196,12 @@
                    : '')
                + '</td></tr>';
 
-            const v = r.vulnerable || 0;
+            const v = r.vulnerable;   // left out when the list could not be read: said so, never 0
             h += '<tr><th scope="row"><strong>' + escHtml(t('hs.vulnerable')) + '</strong></th><td>'
-               + (v === 0 ? '<span class="badge bg-success">' + escHtml(t('hs.none')) + '</span>'
+               + (typeof v !== 'number' ? '<span class="badge bg-secondary">' + escHtml(t('hs.notKnown')) + '</span>'
+                   : v === 0 ? '<span class="badge bg-success">' + escHtml(t('hs.none')) + '</span>'
                           : '<span class="badge bg-danger">' + v + '</span>')
-               + ageText(r.vulnDbDays, t('hs.database'))
+               + ageHours(r.vulnDbHours, t('hs.database'))
                + '<div class="small text-muted">' + t('hs.vulnHint.html') + '</div>'
                + '</td></tr>';
 

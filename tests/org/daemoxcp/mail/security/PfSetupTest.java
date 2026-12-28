@@ -86,7 +86,8 @@ public class PfSetupTest {
         check("inside a FreeBSD jail it does not try",
                 script.contains("security.jail.jailed") && script.contains("belongs to the host"));
         check("and if ipfw is already there it does not switch on a second firewall by surprise",
-                script.contains("ipfw.ko") && script.contains("already has a firewall"));
+                script.contains("sysctl -n net.inet.ip.fw.enable") && script.contains("sysrc -n firewall_enable")
+                        && script.contains("ipfw is this machine's firewall: left as it is, and pf not turned on"));
         check("an /etc/pf.conf already there is not rewritten, and pf is NOT enabled",
                 script.contains("left untouched, and pf NOT enabled"));
         check("it tests the syntax before switching on", script.contains("pfctl -nf /etc/pf.conf"));

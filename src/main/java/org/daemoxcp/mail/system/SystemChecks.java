@@ -144,11 +144,15 @@ public final class SystemChecks {
              .put("catalogNote", cat.optString("note"));
 
             // Vulnerabilities from the local database: "pkg audit" without -F does not download.
-            String audit = UpdateManager.sh("pkg audit -q 2>/dev/null", 60);
-            int vuln = 0;
-            for (String line : audit.split("\n")) if (!line.trim().isEmpty()) vuln++;
-            r.put("vulnerable", vuln);
-            r.put("vulnDbDays", UpdateManager.daysSince("/var/db/pkg/vuln.xml"));
+            // Without a list there is no number: not there (the page says so), never 0.
+            VulnerabilityList.Audit looked = VulnerabilityList.audit(null);
+            if (looked.read()) {
+                Matcher found = Pattern.compile("(?m)^\\S+ is vulnerable:").matcher(looked.text());
+                int vuln = 0;
+                while (found.find()) vuln++;
+                r.put("vulnerable", vuln);
+            }
+            r.put("vulnDbHours", UpdateManager.hoursSince("/var/db/pkg/vuln.xml"));
 
             return r.put("success", true);
         } catch (Exception e) {
@@ -341,13 +345,14 @@ public final class SystemChecks {
             t.append(I18n.tr("server.um.x.repNewer", java.util.Map.of("n", String.valueOf(different)))).append('\n');
 
             t.append("\n--- ").append(I18n.tr("server.um.x.repVulns")).append(" ---\n");
-            String audit = UpdateManager.sh("pkg audit -F 2>&1", 240);
+            VulnerabilityList.Audit looked = VulnerabilityList.newest();
+            String audit = looked.text();
             t.append(audit.isEmpty() ? I18n.tr("server.um.systemReport.4") : audit + "\n");
             t.append("\n").append(I18n.tr("server.um.x.repFixPerPkg")).append('\n');
             Matcher mv = Pattern.compile("(?m)^(\\S+?)-[0-9][^\\s]* is vulnerable:").matcher(audit);
             java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
             while (mv.find()) seen.add(mv.group(1));
-            if (seen.isEmpty()) t.append("  ").append(I18n.tr("server.um.x.repNoPkg")).append('\n');
+            if (seen.isEmpty() && looked.read()) t.append("  ").append(I18n.tr("server.um.x.repNoPkg")).append('\n');
             for (String n : seen) {
                 String cur = inst.getOrDefault(n, "?"), av = repo.getOrDefault(n, I18n.tr("server.um.x.absentInRepo"));
                 t.append(String.format(I18n.tr("server.um.systemReport.5"), n, cur, av,

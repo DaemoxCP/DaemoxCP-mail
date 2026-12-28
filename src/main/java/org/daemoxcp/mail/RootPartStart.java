@@ -177,14 +177,14 @@ final class RootPartStart {
 
                 // Handle Ctrl+C properly
                 final SSLMailServer finalServer = server;
-                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                org.daemoxcp.mail.util.AtStop.run(() -> {
                     System.out.println();
                     System.out.println(Main.ANSI_YELLOW + "Shutting down server..." + Main.ANSI_RESET);
                     org.daemoxcp.mail.system.StartedMark.clear();
                     // First the web part, which without the root would no longer serve the APIs.
                     org.daemoxcp.mail.system.PanelSeparation.stop();
                     finalServer.stop();
-                }));
+                });
 
                 // Here it stays until a signal arrives, and the shutdown hook takes care of that. stdin is not
                 // read, in either of the two forms it takes without a terminal: closed, readLine() returns null

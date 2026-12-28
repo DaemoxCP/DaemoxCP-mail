@@ -256,6 +256,8 @@ public class TerminalMenuTest {
     /** The questions: every page with its text and its buttons, and Enter alone where it must be a no. */
     static void pages(String lang) throws Exception {
         System.out.println("\n== " + lang + ": the pages ==");
+        TerminalMenu.closes = () -> "";
+        TerminalMenu.ipfw = () -> false;
         TerminalMenu.firewall = () -> PfPolicy.Whose.NOBODYS;
         MenuAnswers.mailName(name -> null);
         MenuChoices.set(MenuChoices.ADMIN, "");
@@ -334,6 +336,23 @@ public class TerminalMenuTest {
             key(KeyType.Escape);
             check("  Esc: nothing began", page(menu1) && org.daemoxcp.mail.system.SetupState.read() == null);
         }
+        for (boolean ipfw : new boolean[] { false, true }) {
+            TerminalMenu.firewall = () -> ipfw ? PfPolicy.Whose.OTHERS : PfPolicy.Whose.NOBODYS;
+            TerminalMenu.ipfw = () -> ipfw;
+            TerminalMenu.closes = () -> "3000 (node), 51820 (kernel, udp)";
+            key('3');
+            page(t(lang, "console.guide.mail.name.title"), t(lang, "console.guide.mail.name.text"));
+            clear();
+            type(MAIL);
+            key(KeyType.Enter, KeyType.Enter);
+            check(ipfw ? "  with ipfw: that it stays, and what it must let in" : "  with programs of the administrator's that pf will close: which ones, and how to let one in",
+                    ipfw ? page(t(lang, "console.setup.ipfw", Map.of("ports", PfPolicy.portsLetIn()))) && !screen().contains("node")
+                            : page("! " + t(lang, "console.setup.closes", Map.of("list", "3000 (node), 51820 (kernel, udp)"))));
+            key(KeyType.Escape);
+            page(menu1);
+        }
+        TerminalMenu.ipfw = () -> false;
+        TerminalMenu.closes = () -> "";
         TerminalMenu.here = org.daemoxcp.mail.system.InstallQuestion::text;
         TerminalMenu.others = org.daemoxcp.mail.system.InstallQuestion::othersHere;
 

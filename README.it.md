@@ -23,7 +23,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 [English](README.md) · **Italiano**
 
-Scritta: 17 novembre 2026 · Ultima modifica: 28 dicembre 2026
+Scritta: 17 novembre 2026 · Ultima modifica: 29 dicembre 2026
 
 <img src="docs/screenshots/it/home.png" alt="La pagina Home di DaemoxCP Mail: i record DNS che servono al server di posta, col valore attuale e quello atteso" width="900">
 
@@ -48,6 +48,7 @@ Scritta: 17 novembre 2026 · Ultima modifica: 28 dicembre 2026
 - [Installazione](#installazione)
 - [L'uso di tutti i giorni](#luso-di-tutti-i-giorni)
 - [I programmi di posta](#i-programmi-di-posta)
+- [Copie di sicurezza](#copie-di-sicurezza)
 - [Tenerlo aggiornato](#tenerlo-aggiornato)
 - [Riferimento](#riferimento)
 - [Se qualcosa non va](#se-qualcosa-non-va)
@@ -65,7 +66,8 @@ possono rompere la posta, firewall, ban, diagnostica.
 
 È **nativo**: niente container, niente strato di compatibilità Linux, nessuna copia nascosta di programmi. Ogni
 servizio è il pacchetto di FreeBSD, gira sotto `rc.d`, con la configurazione dove FreeBSD se l'aspetta
-(`/usr/local/etc`). Un amministratore che conosce FreeBSD non trova niente di strano sulla macchina.
+(`/usr/local/etc`). Ciò che un amministratore che conosce FreeBSD trova diverso da un server fatto a mano è scritto, con il
+motivo: [che cosa cambia](#che-cosa-cambia-sul-tuo-server-e-come-toglierlo).
 
 È **prudente**. Il pannello non cambia mai niente che non può controllare, e quando si rifiuta dice perché:
 
@@ -209,6 +211,22 @@ servizio è il pacchetto di FreeBSD, gira sotto `rc.d`, con la configurazione do
   è potuto leggere, sono una riga del rapporto, mai «Tutto a posto».
 - Interfaccia in **italiano e inglese** (un'altra lingua è un file in più: vedi [Lingue](#lingue)), tema chiaro e
   scuro, usabile dal telefono.
+
+**Che cosa non fa**
+- **Non è un groupware**: niente calendari, niente rubriche condivise, niente ActiveSync. La webmail ha i contatti di ogni persona.
+- **Non riscrive il mittente di un messaggio inoltrato** (SRS), e non aggiunge ARC. Un messaggio inoltrato a un altro fornitore
+  parte con l'indirizzo del primo mittente: lì l'SPF fallisce, e solo la firma DKIM, se c'è ed è intera, dice che è autentico. Una
+  parte della posta inoltrata può finire nello spam o essere rifiutata. Una casella con una copia è più sicura di un inoltro.
+- **Non crea `postmaster@` e `abuse@`** per i tuoi domini, a cui le regole della posta (RFC 5321, RFC 2142) vogliono che qualcuno
+  risponda: si fanno dalla pagina *Alias*, verso una casella che qualcuno legge.
+- **Non parla un TLS più vecchio di 1.2**, su nessuna porta. Un server che ha solo 1.0 consegna senza cifratura, sulla porta 25,
+  come la posta ha sempre permesso; un programma di posta che ha solo 1.0 non entra.
+- **Se Rspamd è fermo, la posta va avanti**: entra senza controllo ed esce senza firma finché non torna. La pagina *Diagnostica* e
+  il rapporto dicono che è fermo.
+- **Gestisce un server solo**: niente cluster, niente rivenditori, niente account per i clienti.
+- **Non è ancora nei ports di FreeBSD**: arriva dalle release di questo repository, firmate. `pkg` non lo conosce, e non c'è una
+  pagina di manuale.
+- **Non fa la copia di sicurezza del server**: [Copie di sicurezza](#copie-di-sicurezza) dice che cosa salvare e come rimetterlo.
 
 ---
 
@@ -374,7 +392,12 @@ Ognuno può fare esattamente il suo lavoro, e niente di più.
   - con una chiave AES-256-GCM nuova;
   - chiave a sua volta avvolta con RSA-OAEP 3072 nella chiave pubblica della parte root.
 
-  Chi prendesse il controllo della parte web non potrebbe leggerle.
+  Chi prendesse il controllo della parte web non potrebbe leggere le copie conservate; vedrebbe le password scritte da quel momento
+  sulle pagine del pannello. Quando qualcuno entra nella webmail, lei chiede prima al pannello, con il solo nome della casella,
+  se la sua copia è ancora la password in uso. Solo quando manca o è vecchia gli consegna la password, dentro il server.
+- **Un amministratore può aprire una casella** dal pannello, senza la sua password (*Apri la webmail*), se il suo ruolo lo
+  permette. Resta scritto nel registro delle azioni, `MAILBOX_OPENED_BY_ADMINISTRATOR`, con chi e quando; così anche una password
+  mostrata.
 - **Le risposte del pannello** portano:
   - una Content-Security-Policy stretta: niente script in linea, ogni file servito dal pannello stesso, nessuna CDN;
   - HSTS, `nosniff`, `frame-ancestors 'none'`.
@@ -502,54 +525,210 @@ configurazioni scritte da altri e i domini che hanno posta, e chiede prima di ca
 |---|---|
 | **Si apre il menu del terminale** | niente del server: solo cartelle del pannello, `/var/db/daemoxcp-mail/`, `/usr/local/etc/daemoxcp-mail/` (le password e le chiavi) e `/var/log/daemoxcp-mail/`, oltre ai suoi file accanto al jar |
 | **Parte il pannello**, la prima volta | due utenti senza password e senza shell, `daemoxcp_mail` per le pagine e `sievec` per i filtri della posta; il programma degli aggiornamenti `/usr/local/sbin/daemoxcp-mail-update` |
-| **Menu, 1** | il fuso orario, e `ntpd` in `/etc/rc.conf`. I server DNS (`/etc/resolv.conf`, `/etc/dhclient.conf`) solo se ci metti il segno |
+| **Menu, 1** | il fuso orario, e `ntpd` in `/etc/rc.conf`. I server DNS (`/etc/resolvconf.conf`, o `/etc/resolv.conf` dove lo scrivi a mano) solo se ci metti il segno |
 | **Menu, 2** | solo le impostazioni del pannello: il suo nome e il suo certificato, quelli della webmail, e chi è il primo amministratore |
-| **Menu, 3** | il server di posta. **Quello che c'era viene cancellato**, dopo averlo chiesto: la configurazione di Postfix, Dovecot e Rspamd, il certificato del server di posta, la posta in `/var/vmail/`, e le tabelle del pannello in MySQL (domini, caselle, alias, filtri, amministratori, impostazioni, registro delle azioni); la configurazione di nginx, PHP e Roundcube viene riscritta; prima, su ZFS, viene fatta una copia di tutto il sistema, e la manutenzione del menu torna a quella. I pacchetti postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban e bind-tools, con la loro configurazione e i loro utenti; `vmail`, il proprietario della posta, e `roundcube`, per la webmail, anche loro senza password e senza shell. Il sendmail di FreeBSD viene spento, e i messaggi del sistema passano da Postfix. Il server ha un suo risolutore DNS, `local_unbound`. Il firewall `pf`, solo se sul server non c'è un `/etc/pf.conf`: SSH resta aperto com'era, poi la posta, la 80, la 443, la webmail e il pannello; in un `pf.conf` tuo il pannello aggiunge solo le sue righe, per i ban e gli indirizzi bloccati, dopo averne fatto una copia e solo se `pfctl` le accetta, e non accende `pf` |
+| **Menu, 3** | il server di posta. **Quello che c'era viene cancellato**, dopo averlo chiesto: la configurazione di Postfix, Dovecot e Rspamd, il certificato del server di posta, la posta in `/var/vmail/`, e le tabelle del pannello in MySQL (domini, caselle, alias, filtri, amministratori, impostazioni, registro delle azioni); la configurazione di nginx, PHP e Roundcube viene riscritta; prima, su ZFS, viene fatta una copia di tutto il sistema, e la manutenzione del menu torna a quella. I pacchetti postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban e bind-tools, con la loro configurazione e i loro utenti; `vmail` (numero 5000: se lo ha già un altro utente, l'installazione si ferma prima di toccare qualunque cosa), il proprietario della posta, e `roundcube`, per la webmail, anche loro senza password e senza shell. Il sendmail di FreeBSD viene spento, e i messaggi del sistema passano da Postfix. Il server ha un suo risolutore DNS, `local_unbound`. Il firewall `pf`, solo se sul server non c'è un `/etc/pf.conf`: SSH resta aperto com'era, poi la posta, la 80, la 443, la webmail e il pannello; prima di accendere `pf`, il controllo dell'installazione dice quali programmi già in ascolto resterebbero chiusi. Un `pf.conf` tuo resta com'è, `pf` non viene acceso, e il controllo nomina le righe di cui il pannello avrebbe bisogno |
 | **Menu, 4** | il servizio `/usr/local/etc/rc.d/daemoxcp_mail`, e `daemoxcp_mail_enable="YES"` in `/etc/rc.conf` |
 | ***Certificati SSL***, la prima richiesta a Let's Encrypt | il pacchetto acme.sh, con il suo utente `acme` |
 | ***Diagnostica***, «Avvio automatico» | lo stesso servizio, per un pannello installato prima che lo facesse il menu |
 | **Ogni casella** | la sua cartella in `/var/vmail/`; nessun utente del sistema |
 
-In `/etc/rc.conf` aggiunge le righe che fanno partire questi servizi con il server, quelle che tengono spento sendmail,
-gli utenti di Rspamd e di PHP, e `syslogd_flags="-ss"`, così il registro di sistema non prende niente dalla rete. In
-`/etc/periodic.conf` spegne i controlli giornalieri che riguardano sendmail.
+**Lo stesso, posto per posto.** Un programma che prepara un server deve dire dove mette le mani. Una prova del progetto
+legge il codice e fallisce quando nomina un posto del sistema che non è in questa tabella.
+
+| Dove | Che cosa ci scrive il pannello |
+|---|---|
+| `/etc/rc.conf` | una riga per ogni servizio che fa partire: `postfix_enable`, `dovecot_enable`, `rspamd_enable`, `redis_enable`, `clamav_clamd_enable`, `clamav_freshclam_enable`, `mysql_enable`, `nginx_enable`, `php_fpm_enable`, `fail2ban_enable`, `pf_enable`, `local_unbound_enable`, `daemoxcp_mail_enable`; gli utenti di Rspamd e di PHP; le quattro righe di sendmail a `NO`; `syslogd_flags="-ss"`, così il registro di sistema non prende niente dalla rete; per l'orologio `ntpd_enable` e `ntpd_sync_on_start`; gli indirizzi del server, solo se li cambi dalle *Impostazioni* |
+| `/etc/pf.conf`, `/etc/pf.anchors/panel-fw.conf` | il file intero, quando non c'è; poi tiene aggiornato quello che ha scritto. Se cambi una regola il file è tuo: il pannello non lo tocca più, e lo dice. Gli ultimi dieci che ha sostituito restano lì accanto, `pf.conf.bak.<numero>`. Il secondo file contiene le regole della pagina *Firewall* (paesi, indirizzi ammessi e bloccati). Per le tue regole c'è `/etc/pf.conf.local`: vedi [più sotto](#le-tue-regole-del-firewall) |
+| `/etc/sysctl.conf` | `net.pf.request_maxcount`, solo quando gli elenchi di un paese hanno bisogno di più di quello che c'è. Una riga tua resta, come commento, sopra quella nuova |
+| `/etc/periodic.conf` | i controlli giornalieri di sendmail, spenti |
+| `/etc/aliases`, `/etc/mail/aliases` | solo quando non ci sono: la posta di root va a una tua casella. Poi la loro forma compilata, `/etc/aliases.db` |
+| `/usr/local/etc/mail/mailer.conf` | i programmi del server che mandano posta usano Postfix; il file che c'era resta lì accanto |
+| `/etc/passwd` e `/etc/group`, con `pw` | `daemoxcp_mail`, `sievec`, `vmail` (numero 5000), `roundcube`, `acme` con Let's Encrypt; il gruppo `roundcube_fpm`; `rspamd` entra nei gruppi di Redis e di ClamAV. Nessuno degli utenti nuovi ha una password o una shell |
+| `/etc/localtime`, `/etc/resolvconf.conf` o `/etc/resolv.conf` | il fuso orario e il DNS, solo dal passo 1 del menu. Poi il server chiede al suo resolver, `127.0.0.1` |
+| `/var/unbound/` | la configurazione di `local_unbound`, il resolver di FreeBSD; `/usr/local/etc/unbound/` solo dove quel pacchetto è già installato |
+| `/usr/local/etc/postfix/` | `main.cf` e `master.cf`, scritti da capo; i file `mysql-…`, con cui trova domini e caselle. In `/var/spool/postfix/private/`, i socket con cui Postfix chiede a Dovecot e al pannello |
+| `/usr/local/etc/dovecot/` | tutta la configurazione, scritta da capo |
+| `/usr/local/etc/rspamd/` | `local.d/`, `override.d/` e `lua.local.d/`: ciò che il pacchetto di FreeBSD lascia alle impostazioni proprie |
+| `/usr/local/etc/redis.conf`, `/usr/local/etc/clamd.conf` | poche righe in fondo: rispondono solo su un socket locale |
+| `/usr/local/etc/mysql/`, `/var/db/mysql/` | `my.cnf`; i dati di MySQL, con i database `daemoxcp_mail` (del pannello) e `roundcubemail` (della webmail), e un utente per ogni programma che li legge |
+| `/usr/local/etc/nginx/` | `nginx.conf`, `sites-enabled/`, `conf.d/` e i file che si chiamano `daemoxcp-mail…` |
+| `/usr/local/etc/php.ini`, `/usr/local/etc/php-fpm.conf`, `/usr/local/etc/php-fpm.d/` | il PHP della webmail; il pool del pacchetto, `www.conf`, viene messo da parte, perché non servirebbe a nessuno |
+| `/usr/local/www/roundcube/` | la configurazione della webmail e, dentro, il plugin del pannello |
+| `/usr/local/etc/fail2ban/` | `jail.local`, `jail.d/`, `filter.d/`, `action.d/`: le jail della posta, della webmail e del pannello |
+| `/usr/local/etc/ssl/` | `mail/` e `roundcube/`: i certificati e le loro chiavi. `/usr/local/etc/mail/dkim/` contiene le chiavi DKIM dei server installati molto tempo fa, e anche `/usr/local/etc/mail/mysql_password` era loro: segue la password, non lo legge nessuno |
+| `/usr/local/etc/newsyslog.conf.d/` | i file che si chiamano `daemoxcp-mail-…`: la rotazione dei registri di nginx, di fail2ban, di acme.sh e degli accessi al pannello; `roundcube.conf` e `php-errors.conf`, quella della webmail e del suo PHP |
+| `/usr/local/etc/pkg/repos/zz-panel-branch.conf` | solo se cambi il ramo dei pacchetti (`quarterly` o `latest`) dalla pagina *Aggiornamenti* |
+| `/usr/local/etc/rc.d/`, `/usr/local/sbin/`, `/usr/local/libexec/daemoxcp-mail/` | il servizio `daemoxcp_mail`; il programma `daemoxcp-mail-update`; i piccoli programmi che chiamano fail2ban, nginx e Dovecot |
+| `/usr/local/etc/daemoxcp-mail/` | le password e le chiavi del pannello: di root, e solo ciò che le serve per la parte che risponde sulla rete |
+| `/home/panel/` | il pannello: [Dove stanno le cose](#dove-stanno-le-cose) |
+| `/var/vmail/`, `/var/mail/` | la posta; e `sieve/`, i filtri che scrive il pannello. `/var/mail/` riceve lo sticky bit, così nessuno può prendere il posto di quella cartella |
+| `/var/db/daemoxcp-mail/` | lo stato del pannello e i suoi registri, `panel.log` e `panel-web.log`, che mette da parte da solo oltre i 10 MB. `/var/db/acme/` è di acme.sh, `/var/db/rspamd/` contiene le chiavi DKIM; `/var/db/daemoxcp-mail-maintenance-locks` dura quanto un lavoro sui pacchetti |
+| `/var/spool/daemoxcp-learn/` | i messaggi che le persone hanno spostato in *Junk* o tolto da lì, per un minuto, finché Rspamd non ha imparato |
+| `/var/log/` | `daemoxcp-mail/` (le installazioni), `daemoxcp-mail-auth.log` (gli accessi, giusti e sbagliati), `php_errors.log` (il PHP della webmail). `/var/log/nginx/` diventa di root, `/var/log/rspamd/` di Rspamd. ClamAV, Redis, fail2ban e PHP-FPM ci scrivono i loro |
+| `/root/.ssh/` | solo se aggiungi o togli tu una chiave di root, dalle *Impostazioni* |
+| I pacchetti | quelli della posta sono bloccati (`pkg lock`), così un `pkg upgrade` scritto a mano non può romperla: la pagina *Aggiornamenti* li sblocca, li aggiorna uno per volta e li blocca di nuovo. Li elenca `/var/db/daemoxcp-mail/locked-packages.txt`, che dice anche come sbloccarli |
+| I boot environment | uno prima dell'installazione, e prima di ogni aggiornamento del server o del pannello: li mostra `bectl list`. Dentro ci sono anche la posta e MySQL: [come tornare indietro](#il-menu-del-terminale) senza perdere posta |
 
 **Non cambia mai** la configurazione di SSH (la porta, il modo di entrare), gli altri utenti e le loro cartelle, le regole
 di un `pf.conf` che non è il suo (la pagina *Fail2ban* aggiunge in fondo le righe che servono ai ban, solo se glielo chiedi), e i pacchetti e i servizi che non sono in questa tabella. Le chiavi SSH di
 root cambiano solo quando ne aggiungi o ne togli una tu, in *Impostazioni*, *Chiavi SSH di root*.
 
+### Che cosa rimette a ogni avvio, e che cosa lascia stare
+
+Ogni volta che il pannello parte guarda le impostazioni qui sotto e rimette a posto ciò che è diverso. La regola: **un valore tuo
+resta, a meno che con quello il server sia meno sicuro o il pannello non possa fare il suo lavoro.** Ciò che cambia è scritto nel
+registro del pannello, `/var/db/daemoxcp-mail/panel.log`. I file nominati qui stanno sotto `/usr/local/etc`.
+
+**Rimesso, qualunque cosa tu scriva:**
+
+| Servizio | Che cosa |
+|---|---|
+| Postfix, `main.cf` | `disable_vrfy_command = yes` (nessuno può chiedere quali caselle esistono); `smtpd_sasl_auth_enable = no`, quando `master.cf` lo accende per le porte 465 e 587: sulla porta 25 non entra nessuno; `smtp_tls_security_level` da `may` a `dane`, dove il resolver del server controlla DNSSEC (ogni altro valore resta); il controllo dei limiti di invio e delle quote, quando manca. Dopo che hai scelto IPv4 o IPv6 nel pannello: `inet_protocols` e `smtp_address_preference` |
+| Postfix, i suoi file `mysql-…` | utente e password per MySQL, e il testo di `mysql-sender-login-maps.cf` e `mysql-virtual-mailbox-addresses.cf`: chi può spedire con quale indirizzo, e indirizzi raccogli-tutto che non si prendono la posta di una casella |
+| Dovecot, `conf.d/` | per intero `10-sockets.conf`, `10-managesieve-local.conf`, `15-special-folders.conf`, `16-learn-from-users.conf` e `90-quota.conf`; in `10-auth-worker.conf`, solo che non sia root; utente e password per MySQL. In `dovecot.conf`: POP3 come scelto nelle *Impostazioni*, e `listen` dopo che hai scelto IPv4 o IPv6 |
+| I filtri della posta | gli script scritti dalla pagina *Filtri*, da ciò che il pannello ha salvato; e `dovecot/sieve/spam-to-junk.sieve` |
+| Rspamd | `lua.local.d/daemoxcp-header-from.lua` (nessuno scrive nella riga *From* un indirizzo che non è suo); la password del pannello per il suo controller |
+| nginx | `daemoxcp-mail-realip.conf`; la porta del pannello nelle righe che portano a lui; in `nginx.conf` ciò che manca di: nessuna versione mostrata, nessuna risposta ai nomi sconosciuti, le intestazioni di sicurezza per il browser, 403 ai visitatori bloccati |
+| PHP | il pool della webmail, `php-fpm.d/roundcube.conf`, tranne le righe `pm…`, che sono tue; e che il processo principale di PHP non sia root. Con un tuo pool accanto, il pannello lascia stare tutto PHP-FPM |
+| Roundcube | i due plugin del pannello, e il suo blocco in fondo a `config.inc.php`: il cambio della password e i plugin; la sua password per MySQL |
+| fail2ban | i file con «DaemoxCP Mail» nella prima riga, in `filter.d/`, `action.d/` e `jail.d/`; la porta della webmail nella sua jail |
+| MySQL | che cosa possono leggere gli utenti di Postfix e di Dovecot; l'utente del pannello non può più toccare il database di Roundcube |
+| I pacchetti | solo dopo un aggiornamento interrotto a metà, per esempio dalla corrente: il pannello finisce ciò che era rimasto a metà. I pacchetti della posta si ribloccano, quelli mancanti o rovinati si installano di nuovo, i servizi che erano in funzione ripartono. Se il Java del pannello non parte più, il suo servizio rimette prima la copia del Java di prima |
+| Il sistema | `mail/mailer.conf`: i messaggi del server passano da Postfix; i file `daemoxcp-mail-…` in `newsyslog.conf.d/`; il programma `/usr/local/sbin/daemoxcp-mail-update` |
+| Proprietari e permessi | solo `vmail` apre la posta in `/var/vmail`; `/var/mail` ha lo sticky bit e `/var/mail/sieve` è di root; la configurazione e le cartelle di Roundcube sono sue; nginx può leggere il file pubblico di MTA-STS |
+
+**Aggiunto solo quando manca; un valore tuo resta:** in `my.cnf`, `bind-address = 127.0.0.1` e `mysqlx = OFF`; una password per il root
+di MySQL, se non ne ha; `try_fallback` nel `dkim_signing.conf` di Rspamd; il gruppo del socket in `clamd.conf`; `rspamd_user` in
+`/etc/rc.conf`; `cipher_method` nella configurazione di Roundcube; le jail della posta e del pannello, con i numeri che hai dato
+loro; il `php.ini` intero; il file degli alias.
+
+**Cambiato solo se è ancora come l'ha scritto il pannello o FreeBSD:** `/etc/pf.conf` ([le tue regole](#le-tue-regole-del-firewall)),
+`redis.conf`, `syslogd_flags`, la consegna da Postfix a Dovecot, le restrizioni su chi spedisce.
+
+**Mai toccato a un avvio:** tutto il resto. Le altre righe di Postfix e tutto `master.cf` tranne le restrizioni su chi spedisce, gli
+altri file di Dovecot, i punteggi e le azioni di Rspamd, i numeri in `my.cnf` e `php.ini`, i tempi e i tentativi di ogni jail.
+
+Per tenere come vuoi tu uno dei file che vengono rimessi, togli il nome del pannello dalle sue prime righe: vale per i file di
+fail2ban, per `16-learn-from-users.conf` e per `daemoxcp-header-from.lua`. Per la rotazione di un registro, scrivi un file di
+newsyslog tuo: il pannello allora toglie il suo.
+
+L'installazione e la reinstallazione (menu 3, e 7) sono un'altra cosa: scrivono tutti questi file da capo, dopo aver chiesto.
+
+### Le tue regole del firewall
+
+`/etc/pf.conf.local` è tuo: il pannello lo legge alla fine del suo `pf.conf` e non lo scrive mai. Per esempio, per far entrare
+un tuo servizio e tenere fuori una rete (`198.51.100.0/24` è un esempio):
+
+```
+pass in proto tcp to port 8089 keep state
+block in quick proto tcp from 198.51.100.0/24
+```
+
+Il file deve essere di root, e solo root deve poterlo scrivere. Dopo un cambiamento: `service daemoxcp_mail restart` (la posta non
+si ferma). pf prende le regole tutte o nessuna, e FreeBSD lo fa partire senza regole quando trova un errore. Per questo il
+pannello chiede prima a pf: un file con un errore non viene letto, restano le regole che pf aveva accettato prima, e il registro
+e il controllo dell'installazione dicono quale riga è sbagliata.
+
+Puoi anche tenere un `pf.conf` tutto tuo. Allora il pannello non lo tocca, e **queste protezioni le scrivi tu**:
+
+- la porta del pannello solo dagli indirizzi di Cloudflare;
+- il servizio dei metadati del fornitore (`169.254.169.254`) solo per root;
+- le regole della pagina *Firewall*: paesi, indirizzi ammessi e bloccati;
+- i blocchi: l'anchor di fail2ban e la tabella dei blocchi a mano. La pagina *Fail2ban* aggiunge le loro righe in fondo, se glielo
+  chiedi;
+- ciò che non è fatto entrare, scartato.
+
+`java -jar daemoxcp-mail.jar --pf-rules`, da `/home/panel`, stampa le regole che il pannello scriverebbe, e non cambia niente. Se
+il firewall del server è `ipfw`, il pannello lo lascia stare e non accende `pf` accanto: allora i blocchi di fail2ban hanno bisogno
+di una tua regola in `ipfw`.
+
+### A che cosa si collega
+
+Il pannello non manda al suo autore niente di te o del tuo server: non ci sono statistiche né controlli di licenza. Queste
+sono le connessioni che apre da solo, e a che cosa serve ognuna:
+
+| Dove | Quando | A che cosa serve |
+|---|---|---|
+| `api.github.com` | una volta al giorno | se c'è una versione nuova. Si può spegnere dalla pagina *Aggiornamenti* |
+| `github.com` | quando installi un aggiornamento del pannello | i file della release, controllati con la firma |
+| `www.freebsd.org` | una volta al giorno | fino a quando la tua release di FreeBSD riceve correzioni |
+| `update.freebsd.org`, `pkg.freebsd.org` e i suoi mirror | una volta al giorno, e a ogni aggiornamento | le patch e i pacchetti di FreeBSD, firmati da FreeBSD |
+| `vuxml.freebsd.org` | ogni notte, con il controllo dei pacchetti di FreeBSD; quando apri *Aggiornamenti*; prima del rapporto via email | l'elenco delle vulnerabilità conosciute. Si scarica intero: quali pacchetti hai resta sul server |
+| `www.cloudflare.com` | una volta al giorno | gli indirizzi di Cloudflare |
+| `api.cloudflare.com` | solo con un tuo token di Cloudflare nel pannello | i record DNS |
+| `acme-v02.api.letsencrypt.org` | solo con i certificati di Let's Encrypt | per chiederli e rinnovarli |
+| `api.ipify.org`, `icanhazip.com`, `ifconfig.me`, `api6.ipify.org` | quando la pagina *DNS* ha bisogno dell'indirizzo pubblico del server e le sue schede di rete non ne hanno uno | l'indirizzo che vedono gli altri server |
+| `169.254.169.254` | quando guardi gli indirizzi del server | il servizio di Hetzner, dentro la sua rete, per l'indirizzo e il gateway IPv6 |
+| `www.ipdeny.com` | solo con una regola per un paese nella pagina *Firewall* | le reti di quel paese |
+| `ipapi.co`, e i server `whois` | solo quando chiedi di chi è un indirizzo, nella pagina *Fail2ban* | il paese e il proprietario. Il servizio vede l'indirizzo che chiedi |
+| `www.rfc-editor.org` | quando si controllano gli standard che il pannello segue, nella *Diagnostica* e nel rapporto | se uno è stato sostituito |
+| i server di posta di Google, Apple e Microsoft, porta 25 | quando la *Diagnostica* controlla se la posta può uscire dal server | molti fornitori chiudono la porta 25. Legge il saluto e chiude: nessun messaggio, nessun indirizzo |
+| gli elenchi pubblici di blocco, via DNS | quando guardi se il tuo indirizzo è in uno di loro | la posta che parte da un indirizzo in elenco viene rifiutata |
+| `1.1.1.1` e `8.8.8.8`, via DNS | dopo aver scritto un record DKIM | se si vede da fuori |
+| il nome del pannello, della posta e della webmail | quando guardi il controllo dell'installazione | che cosa vede un estraneo da fuori |
+
+I programmi della posta hanno connessioni loro: **Postfix** consegna la posta e interroga il DNS; **Rspamd** chiede agli elenchi
+pubblici e al servizio dei suoi autori se un messaggio è spam conosciuto (manda delle impronte del messaggio, non il messaggio);
+**ClamAV** scarica le firme dei virus. Sono le impostazioni dei pacchetti, e si cambiano nei loro file.
+
 ### Togliere il pannello e tenere la posta
 
-La posta non passa dal pannello: Postfix, Dovecot, Rspamd e la webmail vanno avanti senza, anche dopo un riavvio. Si
-ferma quello che faceva il pannello: i limiti su quanto spedisce ogni casella, il filtro antispam che impara da ciò che
-le persone spostano in *Junk*, il cambio della password dalla webmail, la configurazione automatica dei programmi di
-posta, la regola MTA-STS, i rapporti. E **nessuno rinnova più i certificati di Let's Encrypt**: prima che scadano,
-rinnovali in un altro modo.
+La posta non passa dal pannello: Postfix, Dovecot, Rspamd e la webmail vanno avanti senza, anche dopo un riavvio. **Si ferma**
+quello che il pannello faceva per loro:
+
+- **nessuno rinnova più i certificati di Let's Encrypt**: prima che scadano, rinnovali in un altro modo;
+- nessuno aggiorna più i pacchetti uno per volta, con una via di ritorno: da adesso `pkg upgrade` aggiorna anche quelli della
+  posta, e dopo guardi tu se è ripartito tutto;
+- i limiti su quanto spedisce ogni casella, il filtro antispam che impara da ciò che le persone spostano in *Junk*, la pagina dei
+  filtri, lo svuotamento automatico di *Junk*, il cambio della password dalla webmail e *Apri webmail*;
+- la configurazione automatica dei programmi di posta, la regola MTA-STS, i rapporti via email;
+- le regole della pagina *Firewall* (paesi, indirizzi ammessi e bloccati), dal prossimo riavvio del server.
 
 Da root:
 
 ```bash
 service daemoxcp_mail stop
 sysrc -x daemoxcp_mail_enable
-rm /usr/local/etc/rc.d/daemoxcp_mail /usr/local/sbin/daemoxcp-mail-update
-rm -f /usr/local/etc/newsyslog.conf.d/daemoxcp-mail-auth.conf   # il suo utente sparisce qui sotto, e newsyslog si fermerebbe lì
+rm -f /usr/local/etc/rc.d/daemoxcp_mail /usr/local/sbin/daemoxcp-mail-update
 postconf -e "smtpd_data_restrictions = $(postconf -h smtpd_data_restrictions | sed 's/check_policy_service { unix:private.daemoxcp-sending-limits[^}]*}[, ]*//')"
 rm -f /usr/local/etc/dovecot/conf.d/16-learn-from-users.conf   # nessuno svuoterebbe la cartella che riempie
+rm -f /var/db/daemoxcp-mail/dovecot_master.key                 # con questa il pannello apriva una casella
+: > /usr/local/etc/dovecot/master-users
 service postfix reload && service dovecot reload
 rm -rf /var/spool/daemoxcp-learn
-pw userdel daemoxcp_mail
-chown -R root:wheel /usr/local/etc/daemoxcp-mail && chmod -R go-rwx /usr/local/etc/daemoxcp-mail
+sed -i '' -e '/^\/\/ BEGIN daemoxcp-mail/,/^\/\/ END daemoxcp-mail/d' -e "s/'daemoxcp_mail_sso', *//" /usr/local/www/roundcube/config/config.inc.php
+rm -rf /usr/local/www/roundcube/plugins/daemoxcp_mail_sso /usr/local/www/roundcube/plugins/daemoxcp_mail_cleanup
+sed -i '' '/^\[daemoxcp-mail-auth\]/,/^$/d' /usr/local/etc/fail2ban/jail.local
+fail2ban-client reload
+rm -f /usr/local/etc/fail2ban/filter.d/daemoxcp-mail-auth.conf /usr/local/etc/newsyslog.conf.d/daemoxcp-mail-auth.conf /var/log/daemoxcp-mail-auth.log*
 cd /home/panel && rm -rf daemoxcp-mail.jar database install_scripts admin run.sh
+ls -d /home/panel-upgrade-* 2>/dev/null | xargs rm -r
+pw userdel daemoxcp_mail
+pw userdel sievec
+rm -f /var/mail/daemoxcp_mail /var/mail/sievec
+chown -R root:wheel /usr/local/etc/daemoxcp-mail && chmod -R go-rwx /usr/local/etc/daemoxcp-mail
+grep -v '^#' /var/db/daemoxcp-mail/locked-packages.txt | xargs pkg unlock -y
 ```
 
 - `/usr/local/etc/daemoxcp-mail/` resta, solo per root: contiene le password di MySQL (`root-secrets.properties`).
-- `/var/db/daemoxcp-mail/` e `/usr/local/libexec/daemoxcp-mail/` restano: lì `pf`, fail2ban, PHP e la webmail leggono i
-  loro elenchi e le loro chiavi. Resta anche il database di MySQL: ci sono i domini, le caselle e gli alias.
+- `/var/db/daemoxcp-mail/` e `/usr/local/libexec/daemoxcp-mail/` restano: lì `pf`, fail2ban, nginx, PHP e la webmail leggono i
+  loro elenchi. Restano anche i database di MySQL: ci sono i domini, le caselle e gli alias.
+- `/etc/pf.conf` resta e continua a proteggere il server: da adesso è tuo. La porta del pannello (`2096`) si può togliere dalle
+  ultime righe; poi `service pf reload`.
+- I blocchi a mano restano, anche quelli con una scadenza: non li fa finire più niente. Togli la riga da
+  `/var/db/daemoxcp-mail/permaban.list`, poi `pfctl -t permaban -T replace -f /var/db/daemoxcp-mail/permaban.list`.
+- Gli indirizzi di Cloudflare non si aggiornano più. Cambiano di rado, ma se la webmail sta dietro Cloudflare confronta ogni tanto
+  `/usr/local/etc/nginx/daemoxcp-mail-realip.conf` con <https://www.cloudflare.com/ips/>.
 - Se avevi acceso MTA-STS, cancella dal DNS il record `_mta-sts` di ogni dominio: la regola che annuncia non risponde più.
-- `/etc/pf.conf` resta e continua a proteggere il server: da adesso è tuo.
+- Le cartelle `/home/panel-upgrade-…` contengono i dati del pannello com'erano prima di ogni aggiornamento, segreti compresi: per
+  questo si tolgono. I boot environment (`before-panel-upgrade-…`, `reinstall-before-…`) restano: li mostra `bectl list`, e
+  `bectl destroy` ne toglie uno.
+- Restano gli utenti `vmail` (la posta è sua), `roundcube` e, con Let's Encrypt, `acme`; restano i servizi con i loro pacchetti, e i
+  registri delle installazioni, in `/var/log/daemoxcp-mail/`.
 
-Per togliere tutto, posta compresa, salva quello che ti serve e riparti da un server nuovo: è più veloce e più sicuro che
-disfare una cosa alla volta.
+Per togliere tutto, posta compresa, salva ciò che ti serve e riparti da un server nuovo: è più veloce e più sicuro che disfare
+una cosa per volta.
 
 ---
 
@@ -818,6 +997,33 @@ mount | grep -q ' on /proc ' || mount /proc; java -version
    ```bash
    sha256 daemoxcp-mail-update.sh
    ```
+
+   **Oppure controlla tutto tu prima di eseguire qualunque cosa**, con l'`openssl` di FreeBSD. Scarica la release intera:
+
+   ```bash
+   install -d -m 700 /root/panel-release && cd /root/panel-release && fetch https://github.com/DaemoxCP/DaemoxCP-mail/releases/latest/download/daemoxcp-mail.jar https://github.com/DaemoxCP/DaemoxCP-mail/releases/latest/download/daemoxcp-mail-release.txt https://github.com/DaemoxCP/DaemoxCP-mail/releases/latest/download/daemoxcp-mail-release.txt.sig https://github.com/DaemoxCP/DaemoxCP-mail/releases/latest/download/daemoxcp-mail-update.sh
+   ```
+
+   Questa è la chiave pubblica del progetto (Ed25519). È la stessa in questa pagina, in [SECURITY.it.md](SECURITY.it.md), sul
+   [sito](https://daemoxcp.github.io/it/) e in ogni copia del pannello: segnatela la prima volta, e confrontala la prossima.
+
+   ```bash
+   printf '%s\n' '-----BEGIN PUBLIC KEY-----' 'MCowBQYDK2VwAyEAqyVRBNQWvAPJCBsgKh47187HhHlOu/x0nLzqeFv0WDA=' '-----END PUBLIC KEY-----' > key.pem
+   ```
+
+   ```bash
+   openssl pkeyutl -verify -pubin -inkey key.pem -rawin -in daemoxcp-mail-release.txt -sigfile daemoxcp-mail-release.txt.sig
+   ```
+
+   Deve rispondere `Signature Verified Successfully`. La descrizione firmata contiene lo SHA-256 del jar, e questo comando li
+   confronta; scrive `OK` quando sono uguali:
+
+   ```bash
+   [ "$(sha256 -q daemoxcp-mail.jar)" = "$(sed -n 's/^sha256=//p' daemoxcp-mail-release.txt)" ] && echo OK
+   ```
+
+   Il programma di aggiornamento è uno script di shell: leggilo, se vuoi sapere che cosa fa da root. Poi, nel punto che segue,
+   aggiungi al comando `--source /root/panel-release`: prende i file che hai controllato, e rifà gli stessi controlli.
 2. **Installa con lui il jar del pannello.** Scarica l'ultima release in `/home/panel` e la installa solo se la sua
    firma Ed25519 è quella del progetto (la chiave pubblica è scritta dentro il programma) e lo SHA-256 del jar è
    quello firmato. Mette anche sé stesso in `/usr/local/sbin`, come `daemoxcp-mail-update`, per gli aggiornamenti:
@@ -853,7 +1059,7 @@ mount | grep -q ' on /proc ' || mount /proc; java -version
    scp panel-origin.pem panel-origin.key webmail-origin.pem webmail-origin.key root@203.0.113.10:/root/certs/
    ```
 
-### Passo 6 — Il menu nel terminale
+### Passo 6 — Il menu del terminale
 
 Apri il menu dalla cartella del pannello (dal tuo computer: `ssh -t root@203.0.113.10`). Basta una finestra normale di
 80 × 24 caratteri.
@@ -865,13 +1071,13 @@ cd /home/panel && java -jar daemoxcp-mail.jar
 La prima volta chiede in che lingua deve parlare: quella del tuo terminale è già selezionata. Si ricorda la risposta, e
 con **L** la cambi quando vuoi. È solo la lingua del terminale: nel browser ogni amministratore sceglie la sua.
 
-<img src="docs/screenshots/it/terminal-menu.png" width="640" alt="Il menu nel terminale: i quattro passi dell'installazione in ordine, ognuno con il suo stato, poi quello che serve più avanti: il codice di emergenza, il controllo, la manutenzione, la lingua">
+<img src="docs/screenshots/it/terminal-menu.png" width="640" alt="Il menu del terminale: i quattro passi dell'installazione in ordine, ognuno con il suo stato, poi quello che serve più avanti: il codice di emergenza, il controllo, la manutenzione, la lingua">
 
 **Il prossimo passo è già selezionato: premi Invio**, un passo dopo l'altro, finché il pannello è acceso.
 
 | | Che cosa fa | Che cosa non tocca, e perché |
 |---|---|---|
-| **1** Fuso orario, orologio e DNS | Imposta il fuso orario, scelto da un elenco: l'area, poi la città (poi anche dal browser, nella pagina *Diagnostica*). Tiene giusto l'orologio con `ntpd`, che fa parte di FreeBSD, perché con l'ora sbagliata i certificati e i codici di accesso vengono rifiutati | Il DNS. Cambia solo se metti il segno ai risolutori di Cloudflare: in quel caso una copia di `/etc/resolv.conf` e di `/etc/dhclient.conf` resta accanto a ognuno, col nome `.before-daemoxcp`. Il passo 3 dà poi al server un risolutore tutto suo, perché gli elenchi contro lo spam non rispondono a quelli condivisi |
+| **1** Fuso orario, orologio e DNS | Imposta il fuso orario, scelto da un elenco: l'area, poi la città (poi anche dal browser, nella pagina *Diagnostica*). Tiene giusto l'orologio con `ntpd`, che fa parte di FreeBSD, perché con l'ora sbagliata i certificati e i codici di accesso vengono rifiutati | Il DNS. Cambia solo se metti il segno ai risolutori di Cloudflare: in quel caso una copia di `/etc/resolv.conf` e di `/etc/resolvconf.conf` resta accanto a ognuno, col nome `.before-daemoxcp`. Il passo 3 dà poi al server un risolutore tutto suo, perché gli elenchi contro lo spam non rispondono a quelli condivisi |
 | **2** Nomi di pannello e webmail, certificati, amministratore | Chiede una cosa alla volta e controlla ogni risposta prima della successiva: il nome del pannello (`mail1.example.net`) col suo certificato, quello della webmail (`webmail.example.com`) col suo, il tuo nome utente e la tua email. *Tutto in una pagina* ha anche le porte | Il DNS e Cloudflare: ti dice quale record creare, e riprova quando sei pronto |
 | **3** Installa il server di posta | Chiede il nome della posta (`mail.example.com`), che deve portare a questo server, *Solo DNS*. Poi installa e configura MySQL, Postfix, Dovecot, Rspamd, ClamAV, Redis, nginx, PHP, Roundcube, fail2ban e il firewall, uno dopo l'altro. Prima scarica tutti i pacchetti, e su ZFS fa una copia del server com'era: fino a lì non ferma e non cancella niente | SSH, e un `pf.conf` tuo. **Un server di posta che c'è già viene cancellato**, con la sua posta: se l'hai fatto tu, il menu dice quali file e chiede; se è quello del pannello, l'installazione sta nella *Manutenzione*, e chiede anche lei. Un MySQL di cui il pannello non conosce la password di root ferma l'installazione prima che tocchi qualcosa |
 | **4** Accendi il pannello | Prima dice che cosa cambia sul server il suo avvio, e perché. Poi lo avvia come servizio di FreeBSD, adesso e ogni volta che il server parte, e lo chiede col suo nome, come farebbe un browser. Poi mostra l'indirizzo e un codice per il primo accesso | La posta e la webmail: funzionano anche col pannello spento |
@@ -1019,6 +1225,70 @@ telefono) con queste impostazioni:
 
 ---
 
+## Copie di sicurezza
+
+Il pannello non fa copie di sicurezza del server. Quello che tiene prima di un'installazione o di un aggiornamento sta sullo
+stesso disco, e si perde con lui.
+
+**Quelle del fornitore**: molti hanno backup o snapshot di tutta la macchina, da accendere nella loro console. Sono il modo più
+semplice di tornare indietro: torna il server intero, com'era.
+
+**Una copia tua**, per il giorno in cui il problema è il fornitore: la posta, i database, le chiavi e la configurazione in un solo
+file, su un altro computer. Vuole ZFS, che l'installatore di FreeBSD propone. Sul server, una volta sola, da root:
+
+```bash
+cat > /root/mail-copy.sh << 'END'
+#!/bin/sh
+# Quello che serve per mettere questo server di posta su un altro, sullo standard output
+mount -p | awk '$2 ~ "^/(var/vmail|var/db|usr/local)" { print "su un file system suo, nella copia non ci sarebbe: " $2; bad = 1 } END { exit bad }' >&2 || exit 1
+s="$(zfs list -H -o name /)@mail-copy"
+zfs destroy "$s" 2>/dev/null
+zfs snapshot "$s" || exit 1
+cd /.zfs/snapshot/mail-copy || exit 1
+E=usr/local/etc
+tar -czf - --exclude '*.sock' $(ls -d var/vmail var/db/mysql var/db/daemoxcp-mail var/db/rspamd var/db/redis var/db/acme \
+  $E/daemoxcp-mail $E/postfix $E/dovecot $E/rspamd $E/redis.conf $E/clamd.conf $E/mysql $E/nginx $E/php.ini $E/php-fpm.conf \
+  $E/php-fpm.d $E/fail2ban $E/ssl $E/mail $E/newsyslog.conf.d usr/local/www/roundcube/config \
+  etc/pf.conf etc/pf.conf.local etc/pf.anchors etc/mail/aliases 2>/dev/null) \
+  -C / $(cd / && ls -d home/panel/database var/mail/sieve 2>/dev/null)
+r=$?
+cd / && zfs destroy "$s"
+exit $r
+END
+```
+
+Poi, dall'altro computer, ogni volta (può farlo un tuo lavoro programmato, ogni notte):
+
+```bash
+ssh root@mail.example.com sh /root/mail-copy.sh > mail-copy.tar.gz && tar -tzf mail-copy.tar.gz > /dev/null && echo "la copia è intera"
+```
+
+La posta non si ferma: la copia si prende da uno snapshot di ZFS, il server com'era in un istante, e alla fine lo snapshot se ne
+va. **Chi ha questo file ha tutta la posta e tutte le chiavi**: tienilo su un disco cifrato. Una copia mai rimessa è solo una
+speranza: provala una volta, su una macchina che poi butti via.
+
+**Per rimetterla**, su un server nuovo:
+
+1. Installa FreeBSD e il pannello come in [Installazione](#installazione): la stessa versione del pannello, e i passi 1, 2, 3 e 4
+   del menu con gli stessi nomi.
+2. Portaci la copia: `scp mail-copy.tar.gz root@<il nuovo indirizzo>:/root/`
+3. Da root, al posto di ciò che l'installazione ha appena fatto:
+
+```bash
+cd /
+for s in daemoxcp_mail fail2ban nginx php_fpm postfix dovecot rspamd redis clamav_clamd mysql-server; do service $s onestop; done
+rm -rf /var/db/mysql
+tar -xzpf /root/mail-copy.tar.gz -C / && shutdown -r now
+```
+
+4. Il server riparte con la sua posta, le sue caselle e le sue password. Se l'indirizzo è cambiato, correggi il DNS (la pagina *DNS*
+   del pannello dice che cosa manca) e il nome inverso (PTR) dal fornitore.
+5. Manda un messaggio a te stesso e leggilo; poi cancella `/root/mail-copy.tar.gz`.
+
+Può mancare ciò che Rspamd ha imparato negli ultimi minuti prima della copia: Redis lo scrive sul disco ogni tanto.
+
+---
+
 ## Tenerlo aggiornato
 
 - **FreeBSD e i programmi della posta**: la pagina *Aggiornamenti*. Dice cosa c'è di nuovo e fa ogni passo in
@@ -1098,7 +1368,7 @@ README: come, in [`tests/README.md`](tests/README.md).
 
 | Comando (da `/home/panel`) | Cosa fa |
 |---|---|
-| `java -jar daemoxcp-mail.jar` | il menu nel terminale |
+| `java -jar daemoxcp-mail.jar` | il menu del terminale |
 | `java -jar daemoxcp-mail.jar --check` | tutta l'installazione guardata, con che cosa fare per ciò che non va (da root; non cambia niente) |
 | `java -jar daemoxcp-mail.jar --web` | solo il server web, senza menu (quello che esegue il servizio) |
 | `java -jar daemoxcp-mail.jar --access-code [nome]` | un codice di accesso monouso di 12 cifre per un amministratore |
@@ -1106,6 +1376,7 @@ README: come, in [`tests/README.md`](tests/README.md).
 | `java -jar daemoxcp-mail.jar --ip-family both\|ipv4\|ipv6\|ipv6out` | IPv4, IPv6, tutte e due, o tutte e due con la posta in IPv6 solo in uscita, come in *Impostazioni*, da root: la strada per tornare indietro quando una scelta ti ha chiuso fuori dal pannello |
 | `java -jar daemoxcp-mail.jar --addresses show\|ipv6-off\|ipv4-dhcp` | gli indirizzi del server, da root: vederli, togliere l'IPv6 aggiunto dal pannello (tornano le righe di `rc.conf` di prima), o riprendere l'IPv4 col DHCP |
 | `java -jar daemoxcp-mail.jar --empty-folders junk\|trash\|both all\|<casella>...` | svuota *Junk*, *Trash* o tutte e due, in ogni casella attiva o in quelle attive indicate, da root: mostra quanti messaggi cancella e chiede di scrivere quel numero |
+| `java -jar daemoxcp-mail.jar --pf-rules` | le regole di pf che il pannello scriverebbe adesso, per chi tiene un `pf.conf` suo (da root; non cambia niente) |
 | `java -jar daemoxcp-mail.jar --panel-port everyone\|cloudflare` | la porta del pannello aperta a ogni indirizzo, o solo a quelli di Cloudflare quando il nome del pannello passa dal proxy di Cloudflare, da root: il pf si riscrive subito |
 | `service daemoxcp_mail start\|stop\|restart\|status` | il pannello come servizio |
 | `daemoxcp-mail-update check\|upgrade\|rollback\|status` | l'aggiornamento del pannello, da root: l'ultima release e la sua firma, la sua installazione (il pulsante *Installa* lancia lo stesso), il ritorno indietro, com'è finito l'ultimo |
@@ -1114,13 +1385,18 @@ I comandi da console vanno lanciati da `/home/panel`: il database del pannello �
 
 Il jar si chiama `daemoxcp-mail.jar`, senza la versione: la versione è dentro, e nella pagina *Home*.
 
-### Il menu nel terminale
+### Il menu del terminale
 
-Che cosa fa ogni numero è nel [Passo 6](#passo-6--il-menu-nel-terminale). Si apre col pannello acceso o spento, e aprirlo
+Che cosa fa ogni numero è nel [Passo 6](#passo-6--il-menu-del-terminale). Si apre col pannello acceso o spento, e aprirlo
 non cambia niente sul server.
 
 La *Manutenzione* torna al boot environment preso prima dell'ultima installazione, e riavvia il server dopo aver chiesto:
 la posta arrivata dopo resta, il database MySQL (domini, caselle, alias, amministratori) torna a quel momento.
+
+**Torna indietro da qui, o con `daemoxcp-mail-update rollback --full`, non con `bectl activate` scritto a mano.** Un boot
+environment contiene tutto `/`, e lì l'installatore di FreeBSD lascia anche la posta (`/var/vmail`) e MySQL (`/var/db/mysql`): i due
+comandi ci copiano prima la posta di oggi, `bectl` da solo no. Se l'hai già fatto non è perso niente: la posta sta nell'ambiente che
+hai lasciato, e `bectl mount <il suo nome> /mnt` la mostra.
 
 ### In caso di emergenza, dal terminale del server
 
@@ -1141,7 +1417,7 @@ amministratore, togliendo la sua riga da `/var/db/daemoxcp-mail/permaban.list`. 
 | **Il pannello non risponde più dopo un passo di *Indirizzi del server*** | `cd /home/panel && java -jar daemoxcp-mail.jar --addresses show`, poi `--addresses ipv6-off` o `--addresses ipv4-dhcp`. Senza rete, la console web del fornitore raggiunge comunque il server |
 | **Il pannello non risponde proprio** | `service daemoxcp_mail status`, poi `service daemoxcp_mail restart`. Cosa ha fatto è nel suo registro: `tail -n 50 /var/db/daemoxcp-mail/panel.log` |
 | **Un aggiornamento del pannello è andato male** | `daemoxcp-mail-update status` dice com'è finito. Il pannello di prima: `daemoxcp-mail-update rollback`. Tutto com'era, MySQL compreso: `daemoxcp-mail-update rollback --full`, poi `shutdown -r now`. Vedi [tools/upgrade/README.it.md](tools/upgrade/README.it.md) |
-| **Una reinstallazione dal menu è andata male** | il menu nel terminale, *Manutenzione*: il boot environment preso prima, poi un riavvio dopo aver chiesto. La posta arrivata dopo resta; il database MySQL (domini, caselle, alias) torna a quel momento |
+| **Una reinstallazione dal menu è andata male** | il menu del terminale, *Manutenzione*: il boot environment preso prima, poi un riavvio dopo aver chiesto. La posta arrivata dopo resta; il database MySQL (domini, caselle, alias) torna a quel momento |
 | **Junk o Trash hanno riempito le caselle** | `cd /home/panel && java -jar daemoxcp-mail.jar --empty-folders junk all` (o `trash`, `both`, o le caselle per nome): dice quanti messaggi cancella e chiede di scrivere quel numero |
 | **Il pf sembra bloccare qualcosa che non dovrebbe** | `pfctl -sr` mostra le regole in uso; il pannello tiene accanto a lui le ultime dieci copie dell'`/etc/pf.conf` che ha sostituito, come `/etc/pf.conf.bak.<momento>`. `pfctl -d` spegne il pf per il momento e `pfctl -e` lo riaccende: riaccendilo tu, perché il pannello lascia com'è un pf che qualcuno ha spento |
 | **Ti serve il menu del terminale** (cambiare nome, porta o certificato del pannello) | `cd /home/panel && java -jar daemoxcp-mail.jar`, col pannello acceso o spento. Se cambi qualcosa che lui legge solo all'avvio, il menu ti propone di riavviarlo |
@@ -1153,7 +1429,7 @@ amministratore, togliendo la sua riga da `/var/db/daemoxcp-mail/permaban.list`. 
 | `/home/panel/` | il jar, `database/` (la configurazione del pannello), `install_scripts/` |
 | `/usr/local/etc/daemoxcp-mail/` | i segreti del pannello |
 | `/var/db/daemoxcp-mail/` | lo stato del pannello: i suoi registri `panel.log` e `panel-web.log` (oltre 10 MB copiati in `.1` e svuotati), i lavori, i rapporti, i pacchetti bloccati, i file pubblici di MTA-STS |
-| `/var/log/daemoxcp-mail/` | i registri delle installazioni, e quello del menu nel terminale, `menu.log` |
+| `/var/log/daemoxcp-mail/` | i registri delle installazioni, e quello del menu del terminale, `menu.log` |
 | `/var/log/daemoxcp-mail-auth.log` | gli accessi, per fail2ban |
 | `/var/log/nginx/` | i registri di nginx: la webmail, gli indirizzi pubblici. Il pannello li fa ruotare ogni notte, 14 tenuti, a meno che non lo faccia già un tuo file di newsyslog |
 | `/usr/local/etc/rc.d/daemoxcp_mail` | il servizio |

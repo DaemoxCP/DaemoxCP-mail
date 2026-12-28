@@ -18,8 +18,8 @@ import java.util.regex.Pattern;
 
 /**
  * What of somebody else's stands in the way of an installation, known before anything is touched: programs that already
- * listen on the ports it needs, and packages that FreeBSD would remove, without a word, to install the panel's (MariaDB
- * for MySQL, another version of PHP for its own).
+ * listen on the ports it needs, packages that FreeBSD would remove, without a word, to install the panel's (MariaDB
+ * for MySQL, another version of PHP for its own), and programs that pf, once on, keeps out of the network's reach.
  */
 public final class InTheWay {
 
@@ -49,6 +49,35 @@ public final class InTheWay {
             if (!who.isEmpty() && who.stream().noneMatch(n.own()::contains)) out.put(port, port + " (" + String.join(", ", who) + ")");
         }
         return List.copyOf(out.values());
+    }
+
+    /** ipfw, FreeBSD's other firewall, is at work or starts with the server: pf is not put beside it. */
+    public static boolean ipfw() {
+        return Shell.run(Duration.ofSeconds(15), "/usr/sbin/sysrc", "-n", "firewall_enable").outputTrim().equalsIgnoreCase("YES")
+                || Shell.run(Duration.ofSeconds(10), "/sbin/sysctl", "-n", "net.inet.ip.fw.enable").outputTrim().equals("1");
+    }
+
+    /** The same columns, tcp and udp, the kernel's own sockets too (WireGuard's, with "?" for the program): its name, tcp or udp, the address, the port. */
+    private static final Pattern LISTENER = Pattern.compile("^\\S+\\s+(\\S.*?)\\s+(?:\\d+|\\?)\\s+\\S+\\s+(tcp|udp)\\S*\\s+(\\S*):(\\d+)\\s.*");
+    /** They open a udp port to ask, not to answer: pf lets the answers in. */
+    private static final Set<String> ASK_ONLY = Set.of("ntpd", "syslogd", "dhclient", "rtsold");
+
+    /** What can be reached from outside this server now, and no longer once pf lets in only these ports: "3000 (node)". */
+    public static List<String> closed(Set<Integer> letIn) {
+        return closed(Shell.run(Duration.ofSeconds(15), "/usr/bin/sockstat", "-46lw").output(), letIn);
+    }
+
+    static List<String> closed(String sockstat, Set<Integer> letIn) {
+        Map<Integer, Set<String>> out = new TreeMap<>();
+        for (String l : sockstat.split("\n")) {
+            Matcher m = LISTENER.matcher(l + " ");
+            if (!m.matches() || m.group(3).matches("127\\..*|\\[?(::1|fe80::1%lo0)]?")) continue;
+            boolean udp = m.group(2).equals("udp");
+            int port = Integer.parseInt(m.group(4));
+            if (udp ? ASK_ONLY.contains(m.group(1)) : letIn.contains(port)) continue;
+            out.computeIfAbsent(port, p -> new TreeSet<>()).add((m.group(1).equals("?") ? "kernel" : m.group(1)) + (udp ? ", udp" : ""));
+        }
+        return out.entrySet().stream().map(e -> e.getKey() + " (" + String.join(", ", e.getValue()) + ")").toList();
     }
 
     /**

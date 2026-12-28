@@ -855,8 +855,13 @@ with the Italian prefix of earlier versions, read from legacy-names.json), the n
 values of earlier versions in local time; the night summer time starts; a clock that went back. Before, weekly went
 out every six days.
 
+**VulnerabilityListTest** — pkg's list of the known vulnerabilities (28/12/2026), with the answers pkg 2.9 really gave: a
+list that came keeps the site's date, so "did the file change now" is not the question; one that did not come leaves `pkg
+audit -F` without a single name, which was read as "nothing vulnerable"; the download asked again up to three times by the
+automatic report; the packages judged on the list that is there; no list at all is "not known".
+
 **ReportTextsTest** — the words of the report: the forms of a number in English and Italian ("in 1 day", "from
-yesterday", "1 package cannot find"), "within a day" for a certificate, "(today)" for the end of support, the end of
+1 hour ago", "1 package cannot find"), "within a day" for a certificate, "(today)" for the end of support, the end of
 support as a date of the report's language, a long to-do title indented under itself, and the addresses accepted as
 recipient and sender.
 

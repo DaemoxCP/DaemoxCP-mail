@@ -137,7 +137,7 @@ public class PackageCatalogTest {
         PanelMail.Message report = ReportMail.message(new ReportMail.Context("en", "mail.example.org", "admin@example.org",
                 true, "weekly", java.time.ZonedDateTime.now()), new JSONObject()
                 .put("catalog", c).put("catalogDays", c.optLong("days")).put("catalogDate", c.optString("data"))
-                .put("refreshedCatalog", true).put("vulnDbDays", 0));
+                .put("refreshedCatalog", true).put("vulnDbHours", 0));
         // In the text the lines wrap at 72 columns: it is searched with the spaces reduced to one.
         String t = report.text().replaceAll("\\s+", " ");
         int at = t.indexOf("Package catalog: published 2 days ago (");

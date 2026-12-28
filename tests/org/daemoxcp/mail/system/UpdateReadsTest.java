@@ -9,8 +9,8 @@ import java.time.temporal.ChronoUnit;
 /**
  * Two small reads of the Updates pages, with their values as "$1", "$2" (SHELL-VALUES.md), which no test asked:
  *
- *  1. How many days a file has not been touched (UpdateManager.daysSince, stat -f %m): a file touched now, one
- *     dated three days ago, one whose name has a space and a quote, and one that does not exist.
+ *  1. How many hours old a file is (UpdateManager.hoursSince, stat -f %m): a file touched now, one
+ *     dated three days ago, one dated ahead of the clock, one whose name has a space and a quote, and one that does not exist.
  *  2. pkg's own comparison of two versions (VulnerabilityFixes.pkgComparison, pkg version -t): older, newer and the
  *     same, the port's revision after "_", the epoch after ","; a version that is not one is refused before pkg.
  *
@@ -33,10 +33,13 @@ public class UpdateReadsTest {
             Path now = Files.createFile(dir.resolve("now"));
             Path old = Files.createFile(dir.resolve("it's old"));
             Files.setLastModifiedTime(old, FileTime.from(Instant.now().minus(3, ChronoUnit.DAYS).minusSeconds(60)));
-            check("touched now: 0 days", UpdateManager.daysSince(now.toString()) == 0);
-            check("three days ago, a name with a space and a quote: 3 days",
-                    UpdateManager.daysSince(old.toString()) == 3);
-            check("a file that does not exist: -1", UpdateManager.daysSince(dir.resolve("none").toString()) == -1);
+            check("touched now: 0 hours", UpdateManager.hoursSince(now.toString()) == 0);
+            Path ahead = Files.createFile(dir.resolve("ahead"));
+            Files.setLastModifiedTime(ahead, FileTime.from(Instant.now().plus(5, ChronoUnit.HOURS)));
+            check("dated ahead of the clock: 0, never a negative age (which is \"not there\")", UpdateManager.hoursSince(ahead.toString()) == 0);
+            check("three days ago, a name with a space and a quote: 72 hours",
+                    UpdateManager.hoursSince(old.toString()) == 72);
+            check("a file that does not exist: -1", UpdateManager.hoursSince(dir.resolve("none").toString()) == -1);
         } finally {
             try (var s = Files.list(dir)) { for (Path p : s.toList()) Files.deleteIfExists(p); }
             Files.deleteIfExists(dir);

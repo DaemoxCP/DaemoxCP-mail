@@ -71,7 +71,8 @@ function pkRender(r) {
     const shown = (r.packages || []).filter(p => pkShowAll || pkNeedsAttention(p));
     let h = '<div class="d-flex flex-wrap gap-1 mb-2">'
           + '<span class="badge ' + (s.updates ? 'bg-primary' : 'bg-success') + '">' + escHtml(tn('pkgs.sum.updates', s.updates || 0)) + '</span>'
-          + '<span class="badge ' + (s.vulnerable ? 'bg-danger' : 'bg-success') + '">' + escHtml(tn('pkgs.sum.vulnerable', s.vulnerable || 0)) + '</span>'
+          + (typeof s.vulnerable !== 'number' ? ''   // not read: the notice below says it, never 0 in green
+              : '<span class="badge ' + (s.vulnerable ? 'bg-danger' : 'bg-success') + '">' + escHtml(tn('pkgs.sum.vulnerable', s.vulnerable)) + '</span>')
           + (s.fixable ? '<span class="badge bg-warning text-dark">' + escHtml(tn('pkgs.sum.fixable', s.fixable)) + '</span>' : '')
           + '<span class="badge bg-secondary"><i class="fas fa-lock me-1" aria-hidden="true"></i>' + escHtml(tn('pkgs.sum.locked', s.locked || 0)) + '</span></div>';
     if (s.panelRestart) h += '<div class="alert alert-warning py-2 small"><i class="fas fa-rotate me-1" aria-hidden="true"></i>' + escHtml(t('pkgs.panelRestart')) + '</div>';
