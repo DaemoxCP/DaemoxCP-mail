@@ -53,6 +53,8 @@ public final class PfConfFile {
                         : check.outputTrim());
             Path backup = Files.exists(conf, LinkOption.NOFOLLOW_LINKS)
                     ? org.daemoxcp.mail.system.ConfigBackups.copy(conf, StandardCopyOption.COPY_ATTRIBUTES) : null;
+            // The panel's own file stays the panel's; to somebody else's only what they asked for is added.
+            if (!Files.exists(conf, LinkOption.NOFOLLOW_LINKS) || PfPolicy.panels(Files.readString(conf, StandardCharsets.UTF_8))) PfWritten.add(next);
             Files.move(tmp, conf, StandardCopyOption.ATOMIC_MOVE);
             tmp = null;
             return new Replaced(backup, null);

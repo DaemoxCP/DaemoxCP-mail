@@ -738,6 +738,9 @@ public class PfFirewallManager {
             for (String line : existing.split("\n", -1)) {
                 if (!line.trim().startsWith("net.pf.request_maxcount=")) {
                     cleaned.append(line).append("\n");
+                } else if (!existing.contains("# Panel: raised for pf tables")) {
+                    // Somebody's own value: what it was stays in a comment
+                    cleaned.append("# Before the panel: ").append(line.trim()).append("\n");
                 }
             }
             // Remove double trailing newlines

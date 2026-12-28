@@ -738,6 +738,8 @@ if [ -n "$MAILBOX$PASSFILE" ]; then
     [ "$(stat -f %Su "$PASSFILE")" = root ] || fail "the password file must belong to root"
 fi
 
+command -v curl >/dev/null 2>&1 \
+    || fail "curl is missing (pkg install curl): without it nothing can say whether the panel and the webmail still answer"
 command -v bectl >/dev/null 2>&1 || fail "bectl is missing: without a boot environment there is no complete way back"
 bectl check >/dev/null 2>&1 || fail "bectl check: the system is not on a ZFS boot environment"
 bectl list -H | awk '{print $1}' | grep -qxF "$BE" && fail "the boot environment $BE already exists"

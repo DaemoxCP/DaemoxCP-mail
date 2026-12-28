@@ -116,7 +116,7 @@ public final class PfPolicy {
             "pass in inet proto icmp ", "pass in inet6 proto icmp6", "pass in inet proto udp from port 67 to port 68",
             "pass in proto tcp to port {", "pass in inet proto tcp to port {", "pass in inet6 proto tcp to port {",
             "block return in inet proto tcp to port {", "block return in inet6 proto tcp to port {", SMTP_OUT6_RULE,
-            "table " + TABLE + " persist file ", "pass in" + FROM_CLOUDFLARE, "pass in inet" + FROM_CLOUDFLARE,
+            "include \"" + PfWritten.local + "\"", "table " + TABLE + " persist file ", "pass in" + FROM_CLOUDFLARE, "pass in inet" + FROM_CLOUDFLARE,
             "pass in inet6" + FROM_CLOUDFLARE);
 
     /**
@@ -187,8 +187,10 @@ public final class PfPolicy {
         b.append("# Incoming, only the list at the bottom passes, the rest is dropped; outgoing, everything passes but the\n");
         b.append("# provider's metadata").append(smtpOut6Blocked ? " and mail over IPv6" : "").append(", refused below.\n");
         b.append("# Before the list, the blocks: fail2ban, the permaban table, the panel's rules (countries,\n");
-        b.append("# lists), which decide at once (quick). The panel rewrites it at every start from its\n");
-        b.append("# configuration (PfPolicy); if you add rules of your own, it no longer touches it and says so in the log.\n\n");
+        b.append("# lists), which decide at once (quick). The panel keeps this file\n");
+        b.append("# up to date from its configuration (PfPolicy). Your own rules go in ").append(PfWritten.local).append(", which it\n");
+        b.append("# reads in at the end of this one and never writes. A rule changed here makes this file yours: from then on\n");
+        b.append("# the panel does not touch it, and says so in the log and in the installation's check.\n\n");
         if (tableLimit != null) b.append("# The country tables are big.\nset limit table-entries ").append(tableLimit).append("\n\n");
         b.append("# The loopback is not filtered.\nset skip on lo\n\n");
         b.append("# fail2ban's blocks (block in quick, from the pf action of its jails).\nanchor \"f2b/*\"\n\n");
@@ -273,7 +275,17 @@ public final class PfPolicy {
 
     /** This pf.conf is the panel's: only rules it writes. */
     static boolean panels(String pfConf) {
-        return transform(pfConf, new Ports(new TreeSet<>(), new TreeSet<>())) != null;
+        if (transform(pfConf, new Ports(new TreeSet<>(), new TreeSet<>())) == null) return false;
+        // The files of the installation and of the earlier versions are already compared rule by rule.
+        String first = pfConf.lines().filter(l -> !l.isBlank()).findFirst().orElse("").strip();
+        if (!org.daemoxcp.mail.system.EnglishComments.english(first).equals(HEADER) && !first.equals(PREVIOUS_HEADER)) return true;
+        Boolean wrote = PfWritten.is(pfConf);
+        if (wrote != null) return wrote;
+        SortedSet<Integer> known = new TreeSet<>(FIXED);
+        known.addAll(List.of(110, 995));
+        addPort(known, configValue("panel_port"));
+        if (org.daemoxcp.mail.Main.dbManager != null) addPort(known, org.daemoxcp.mail.Main.dbManager.getRoundcubePort());
+        return PfWritten.plausible(pfConf, known);
     }
 
     /** The ports the panel's pf.conf lets in now, for a sentence of the terminal menu: "22, 25, 80". */
@@ -330,8 +342,8 @@ public final class PfPolicy {
     public static String renderNow() {
         int cloudflareOnly = cloudflareOnlyPort();
         if (cloudflareOnly > 0) CloudflareRanges.writeTableAtBoot();
-        return render(currentPorts(), null, org.daemoxcp.mail.system.IpFamily.pfKeyword(), org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6(),
-                cloudflareOnly);
+        return PfWritten.withLocal(render(currentPorts(), null, org.daemoxcp.mail.system.IpFamily.pfKeyword(),
+                org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6(), cloudflareOnly));
     }
 
     /** The TCP ports sshd listens on now, from the output of sockstat -46l -P tcp. */
@@ -421,10 +433,13 @@ public final class PfPolicy {
             }
             String next = transform(current, ports, org.daemoxcp.mail.system.IpFamily.pfKeyword(), org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6(),
                     cloudflareOnly);
-            if (next == null) {
+            if (next != null) next = PfWritten.withLocal(next);
+            // The same rules the panel would write now are the panel's, whoever wrote them.
+            if (next == null || !panels(current) && !PfWritten.rules(next).equals(PfWritten.rules(current))) {
                 LOGGER.info("[PfPolicy] /etc/pf.conf has rules the panel does not write: left as it is, every port it lets in stays open");
                 return;
             }
+            PfWritten.add(current);
             if (next.equals(current)) {
                 dropUnusedTable(current);
                 return;
@@ -543,8 +558,7 @@ public final class PfPolicy {
             if (ruleInPf() == port > 0) return;
             // A pf.conf with rules of someone else stays as it is, and is not said again every hour.
             String current = Files.readString(Path.of(PF_CONF), StandardCharsets.UTF_8);
-            if (transform(current, currentPorts(), org.daemoxcp.mail.system.IpFamily.pfKeyword(),
-                    org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6(), port) == null) return;
+            if (!panels(current)) return;
             ensureAtBoot();
         } catch (Exception e) {
             // no pf.conf, or unreadable: nothing to follow
