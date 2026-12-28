@@ -170,8 +170,6 @@
             } catch (e) {
                 panelSay('danger', t('common.networkError', { message: e.message }));
             }
-            // The button pressed goes away with its line: the focus goes to the form, not to nowhere.
-            if (banEl('bansBody').contains(document.activeElement)) banEl('banAddress').focus({ preventScroll: true });
             bansChanged = true;
             loadStatus();
         }

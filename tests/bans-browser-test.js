@@ -178,7 +178,7 @@ async function serve(route) {
         await button(2, 'banEnd').click();
         await asked(true);
         check('ended', await noticed(say('securityPage.unbanned', { address: BY_JAIL.address })) && same(last(), { action: 'ban_remove', address: BY_JAIL.address }));
-        check('  the focus on the form, not lost with the line', await until(async () => await page.evaluate(() => document.activeElement.id) === 'banAddress'));
+        check('  the focus on the card\'s title, not lost with the line', await until(async () => await page.evaluate(() => /^H[1-6]$/.test(document.activeElement.tagName) && document.activeElement.closest('.card')?.querySelector('#bansBody') !== null && document.activeElement.closest('.card') !== null)));
         reply = () => ({ success: true, still: 'STILL INSIDE' });
         await button(0, 'banEnd').click();
         await asked(true);
