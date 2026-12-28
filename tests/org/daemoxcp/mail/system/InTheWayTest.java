@@ -58,6 +58,20 @@ public class InTheWayTest {
         check("held by others, by name, in order: " + taken, taken.equals(List.of("443 (httpd)", "587 (smtpd)", "3306 (my program)")));
         check("  the installation's own are not, one of them is enough", InTheWay.ports(SOCKSTAT, List.of(new InTheWay.Need(Set.of(443), Set.of("httpd")))).isEmpty());
         check("nothing listens, or nothing was read: nothing in the way", InTheWay.ports("", needs).isEmpty());
+        String open = SOCKSTAT + """
+                root     ntpd         70 20 udp4   *:123                 *:*
+                root     syslogd      71  6 udp6   *:514                 *:*
+                node     node        800 18 tcp46  *:3000                *:*
+                node     node        800 19 tcp4   127.0.0.1:3001        *:*
+                redis    redis-serve 801  6 tcp6   [::1]:6379            *:*
+                ?        ?             ?  ? udp4   *:51820               *:*
+                bind     named       802 21 udp4   192.0.2.7:53          *:*
+                bind     named       802 22 tcp4   192.0.2.7:53          *:*
+                """;
+        List<String> closed = InTheWay.closed(open, Set.of(22, 443, 465, 587, 8443));
+        check("what pf keeps the network from reaching: not what answers this server alone, nor who only asks: " + closed,
+                closed.equals(List.of("53 (named, named, udp)", "3000 (node)", "3306 (my program)", "51820 (kernel, udp)")));
+        check("  a port let in is not among them", !InTheWay.closed(open, Set.of(3000)).toString().contains("node"));
         List<String> gone = InTheWay.removed(PKG);
         check("the packages pkg says it removes: " + gone, gone.equals(List.of("mariadb114-client", "mariadb114-server", "postfix")));
         check("nothing to remove", InTheWay.removed("The following 1 package(s) will be affected (of 0 checked):\n\nNew packages to be INSTALLED:\n\tpv: 1.10.3\n").isEmpty());

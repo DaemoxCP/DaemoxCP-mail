@@ -266,7 +266,7 @@ public final class PfPolicy {
     public static Whose whose() {
         Path conf = Path.of(PF_CONF);
         try {
-            if (!Files.isRegularFile(conf)) return Fail2banAutoSetup.pfEnabled() ? Whose.OTHERS : Whose.NOBODYS;
+            if (!Files.isRegularFile(conf)) return Fail2banAutoSetup.pfEnabled() || org.daemoxcp.mail.system.InTheWay.ipfw() ? Whose.OTHERS : Whose.NOBODYS;
             return panels(Files.readString(conf, StandardCharsets.UTF_8)) ? Whose.PANELS : Whose.OTHERS;
         } catch (java.io.IOException e) {
             return Whose.OTHERS;
@@ -290,10 +290,19 @@ public final class PfPolicy {
 
     /** The ports the panel's pf.conf lets in now, for a sentence of the terminal menu: "22, 25, 80". */
     public static String portsLetIn() {
+        return String.join(", ", numbers().stream().map(String::valueOf).toList());
+    }
+
+    private static SortedSet<Integer> numbers() {
         Ports p = currentPorts();
         SortedSet<Integer> all = new TreeSet<>(p.ssh());
         all.addAll(p.services());
-        return String.join(", ", all.stream().map(String::valueOf).toList());
+        return all;
+    }
+
+    /** What answers the network now on other ports, and no longer once pf is on: "3000 (node), 5432 (postgres)"; or empty. */
+    public static String closes() {
+        return String.join(", ", org.daemoxcp.mail.system.InTheWay.closed(numbers()));
     }
 
     /**

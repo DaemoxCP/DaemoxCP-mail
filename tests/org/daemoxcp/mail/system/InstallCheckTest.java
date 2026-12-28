@@ -114,6 +114,7 @@ public class InstallCheckTest {
         for (OutsideCheck.Answer a : OutsideCheck.Answer.values())
             if (a.state != OutsideCheck.State.OK) mistake("outside " + a.state + "|" + a, f -> f.outside = outside(a));
         mistake("pfOff LOOK", f -> f.pf = f.onlyFromCloudflare = false);
+        mistake("ipfw LOOK", f -> { f.pf = f.onlyFromCloudflare = false; f.ipfw = true; });
         mistake("pfEveryone LOOK", f -> { f.onlyFromCloudflare = false; f.everyoneByChoice = true; });
         mistake("pfNotYet LOOK", f -> f.onlyFromCloudflare = false);
         mistake("pfYours LOOK", f -> { f.pfYours = true; f.onlyFromCloudflare = false; });

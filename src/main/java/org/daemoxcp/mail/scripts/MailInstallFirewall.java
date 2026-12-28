@@ -33,9 +33,9 @@ echo "${YELLOW}Setting up pf, so that a ban actually blocks...${NC}"
 if [ "$(sysctl -n security.jail.jailed 2>/dev/null)" = 1 ]; then
     # Inside a jail modules do not load and the firewall belongs to the host: it is not a fault.
     echo "${YELLOW}  Inside a FreeBSD jail: pf belongs to the host, leaving it alone.${NC}"
-elif kldstat 2>/dev/null | grep -q ipfw.ko; then
+elif [ "$(sysctl -n net.inet.ip.fw.enable 2>/dev/null)" = 1 ] || sysrc -n firewall_enable 2>/dev/null | grep -qix yes; then
     # This machine already has a firewall. Turning on a second one is not done by surprise.
-    echo "${YELLOW}  ipfw is loaded: this machine already has a firewall, leaving pf alone.${NC}"
+    echo "${YELLOW}  ipfw is this machine's firewall: left as it is, and pf not turned on.${NC}"
     echo "  To use fail2ban's bans, add an ipfw rule for its table, or switch to pf."
 else
     if ! kldstat 2>/dev/null | grep -q pf.ko; then
