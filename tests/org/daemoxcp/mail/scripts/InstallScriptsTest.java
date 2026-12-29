@@ -71,13 +71,9 @@ public class InstallScriptsTest {
 
         System.out.println("\n== 2. An old script is rewritten ==");
         Files.writeString(script, "#!/bin/sh\n# a script from an older version\nexit 42\n");
-        Path tz = dir.resolve("setup_timezone_and_dns.sh");
-        Files.writeString(tz, "#!/bin/sh\n# old as well\nexit 43\n");
         InstallScripts.refreshAtStartup();
         String fresh = new FullMailServerScript().getScriptContent();
         check("install_mail_server.sh is the jar's", Files.readString(script).equals(InstallScripts.stamped(fresh)));
-        check("setup_timezone_and_dns.sh is the jar's", !Files.readString(tz).contains("exit 43")
-                && Files.readString(tz).contains("System Time and DNS Configuration"));
 
         System.out.println("\n== 3. The scripts nobody writes any more ==");
         List<Path> old = new ArrayList<>();
@@ -89,7 +85,7 @@ public class InstallScriptsTest {
         InstallScripts.refreshAtStartup();
         boolean allAside = true;
         for (Path f : old) allAside &= !Files.exists(f) && Files.exists(Path.of(f + ".retired"));
-        check("all five set aside, with their content", allAside
+        check("all " + old.size() + " set aside, with their content", allAside
                 && Files.readString(Path.of(old.get(0) + ".retired")).contains("from an older version"));
         InstallScripts.refreshAtStartup();
         check("repeating changes nothing", allAside && old.stream().noneMatch(Files::exists));
@@ -102,7 +98,7 @@ public class InstallScriptsTest {
         check("the #! line stays the first", s.startsWith("#!/bin/sh\n# --- Written by DaemoxCP Mail"));
         check("the fingerprint is the running jar's", s.contains("DAEMOXCP_MAIL_WRITTEN_BY_JAR=\"" + InstallScripts.jarSha256() + "\"")
                 && InstallScripts.jarSha256().matches("[0-9a-f]{64}"));
-        check("an indented #! goes back to the start of the file", Files.readString(tz).startsWith("#!/bin/sh\n# --- Written by DaemoxCP Mail"));
+        check("an indented #! goes back to the start of the file", InstallScripts.stamped("\n    #!/bin/sh\n    echo x\n").startsWith("#!/bin/sh\n# --- Written by DaemoxCP Mail"));
         System.exit(failed == 0 ? 0 : 1);
     }
 

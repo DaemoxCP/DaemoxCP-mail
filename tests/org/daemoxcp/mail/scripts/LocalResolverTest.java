@@ -10,11 +10,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The local recursive DNS resolver for rspamd (LocalResolverScript), and the "timezone" script that
- * must not undo it.
+ * The local recursive DNS resolver for rspamd (LocalResolverScript), only where nobody chose the DNS (DnsSetup).
  *
  * The defect, measured on the FreeBSD 15.1 VM on 29/10/2026 with rspamc and Spamhaus's test
- * domain: with the DNS the panel sets (1.1.1.1) rspamd gets DBL_BLOCKED_OPENRESOLVER, that is
+ * domain: with a public DNS (1.1.1.1) rspamd gets DBL_BLOCKED_OPENRESOLVER, that is
  * Spamhaus's lists do not work; with the VM's DNS, 5 seconds of waiting for every message. With a
  * recursive local_unbound, the right answer.
  *
@@ -26,8 +25,7 @@ import java.util.Map;
  *    local_unbound is made recursive again, Spamhaus refusing is a warning, and a resolver that
  *    does not answer puts the DNS back EXACTLY as it was — because a mail server without DNS
  *    delivers nothing;
- *  - the "timezone" script, which writes 1.1.1.1 into resolv.conf only when it is asked to, and with the local
- *    resolver on not even then.
+ *  - that a DNS somebody chose stays as it is.
  * The real resolver, on a real machine, is measured by the installation from scratch (findings).
  *
  * It runs on the VM, like the other script tests:
@@ -72,6 +70,7 @@ public class LocalResolverTest {
         replacements.put("/etc/resolvconf.conf", s.resolvconf.toString());
         replacements.put("/etc/resolv.conf", s.resolv.toString());
         replacements.put("/var/unbound/", s.unbound + "/");
+        replacements.put("/var/db/daemoxcp-mail/dns-chosen", s.dir.resolve("dns-chosen").toString());
         for (Map.Entry<String, String> r : replacements.entrySet()) {
             check("the piece names " + r.getKey(), piece.contains(r.getKey()));
             piece = piece.replace(r.getKey(), r.getValue());
@@ -155,42 +154,16 @@ public class LocalResolverTest {
         check("it really tried again (at least three questions)",
                 s.calls().split("drill ", -1).length - 1 >= 3);
 
-        OUT.println("\n== The \"timezone\" script ==");
-        String timezone = new SetTimeOnSystem().getScriptContent();
-        String start = "if [ \"${3:-}\" != \"cloudflare-dns\" ]; then";
-        String end = "echo \"=== Configuration Complete ===\"";
-        int a = timezone.indexOf(start), b = timezone.indexOf(end);
-        check("it has its DNS part", a >= 0 && b > a);
-        if (a >= 0 && b > a) {
-            Sandbox t = new Sandbox(home.resolve("timezone"));
-            Path named = t.dir.resolve("named-servers.conf");
-            String block = "set -- Europe/Rome no-clock ${ASKED:-cloudflare-dns}\n" + timezone.substring(a, b) + "echo \"DNS: $DNS_SUMMARY\"\n";
-            block = block.replace("/etc/resolv.conf", t.resolv.toString()).replace("/etc/resolvconf.conf", named.toString());
-            check("after the replacement it no longer names /etc", !block.contains("/etc/"));
-            Path blockFile = home.resolve("timezone-dns.sh");
-            Files.writeString(blockFile, block, StandardCharsets.UTF_8);
-
-            String local = "search home\nnameserver 127.0.0.1\noptions edns0\n";
-            t.reset(local, null, "ok");
-            Files.writeString(t.rcConf, "local_unbound_enable=\"YES\"\n");
-            Run tz1 = t.run(blockFile);
-            check("with the local resolver on it does not touch resolv.conf",
-                    local.equals(Files.readString(t.resolv)) && tz1.out.contains("left as"));
-            check("and it does not touch resolvconf.conf", !Files.exists(named));
-
-            t.reset(original, null, "ok");
-            Path notAsked = home.resolve("timezone-no-dns.sh");
-            Files.writeString(notAsked, block.replace("${ASKED:-cloudflare-dns}", "no-dns"), StandardCharsets.UTF_8);
-            Run tz0 = t.run(notAsked);
-            check("not asked for: neither file is touched", original.equals(Files.readString(t.resolv)) && !Files.exists(named)
-                    && tz0.out.contains("left as it is"));
-
-            t.reset(original, null, "ok");
-            Run tz2 = t.run(blockFile);
-            check("asked for, without a local resolver: 1.1.1.1",
-                    Files.readString(t.resolv).contains("nameserver 1.1.1.1") && tz2.out.contains("1.1.1.1"));
-            check("  resolv.conf is not resolvconf's here: its file is not made", !Files.exists(named));
-        }
+        OUT.println("\n-- 8. a DNS somebody chose (DnsSetup) --");
+        s.reset(original, null, "ok");
+        Path chosen = s.dir.resolve("dns-chosen");
+        Files.writeString(chosen, "quad9 9.9.9.9 149.112.112.112 (encrypted)\n");
+        Run r8 = s.run(pieceFile);
+        check("it stays: nothing is touched, and it is said", r8.code == 0 && original.equals(Files.readString(s.resolv)) && s.calls().isEmpty()
+                && r8.out.contains("quad9 9.9.9.9"));
+        Files.delete(chosen);
+        s.run(pieceFile);
+        check("without a choice: the server's own", Files.readString(s.resolv).contains("nameserver 127.0.0.1"));
 
         OUT.println("\n" + (failed == 0 ? "ALL GREEN" : failed + " CHECKS FAILED"));
         System.exit(failed == 0 ? 0 : 1);

@@ -514,7 +514,7 @@ final class ClamavHandlers {
             steps.put(server.services.buildStep("enable_freshclam_boot", I18n.tr("server.step.enableBoot", Map.of("service", "freshclam")), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else {
-            steps.put(server.services.buildSkipStep("enable_freshclam_boot", I18n.tr("server.unbound.step.bootAlready", Map.of("service", "freshclam"))));
+            steps.put(server.services.buildSkipStep("enable_freshclam_boot", I18n.tr("server.repair.step.bootAlready", Map.of("service", "freshclam"))));
         }
 
         // 3. Enable clamd at boot
@@ -523,7 +523,7 @@ final class ClamavHandlers {
             steps.put(server.services.buildStep("enable_clamd_boot", I18n.tr("server.step.enableBoot", Map.of("service", "clamd")), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else {
-            steps.put(server.services.buildSkipStep("enable_clamd_boot", I18n.tr("server.unbound.step.bootAlready", Map.of("service", "clamd"))));
+            steps.put(server.services.buildSkipStep("enable_clamd_boot", I18n.tr("server.repair.step.bootAlready", Map.of("service", "clamd"))));
         }
 
         // 4. Update the database (may take minutes)
@@ -550,10 +550,10 @@ final class ClamavHandlers {
         // 5. Start freshclam
         if (!server.services.isServiceRunning("clamav_freshclam")) {
             JSONObject res = server.services.serviceCommand("clamav_freshclam", "start", 30);
-            steps.put(server.services.buildStep("start_freshclam", I18n.tr("server.unbound.step.start", Map.of("service", "freshclam")), res));
+            steps.put(server.services.buildStep("start_freshclam", I18n.tr("server.repair.step.start", Map.of("service", "freshclam")), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else {
-            steps.put(server.services.buildSkipStep("start_freshclam", I18n.tr("server.unbound.step.running", Map.of("service", "freshclam"))));
+            steps.put(server.services.buildSkipStep("start_freshclam", I18n.tr("server.repair.step.running", Map.of("service", "freshclam"))));
         }
 
         // 6. Start clamd
@@ -562,7 +562,7 @@ final class ClamavHandlers {
             steps.put(server.services.buildStep("start_clamd", I18n.tr("server.clam.step.startClamd"), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else {
-            steps.put(server.services.buildSkipStep("start_clamd", I18n.tr("server.unbound.step.running", Map.of("service", "clamd"))));
+            steps.put(server.services.buildSkipStep("start_clamd", I18n.tr("server.repair.step.running", Map.of("service", "clamd"))));
         }
 
         // 7. Configure Rspamd -> ClamAV
@@ -584,7 +584,7 @@ final class ClamavHandlers {
 
         r.put("success", !anyFailed);
         r.put("steps", steps);
-        r.put("message", I18n.tr(anyFailed ? "server.unbound.someFailed" : "server.clam.allDone"));
+        r.put("message", I18n.tr(anyFailed ? "server.repair.someFailed" : "server.clam.allDone"));
         return r;
     }
 }

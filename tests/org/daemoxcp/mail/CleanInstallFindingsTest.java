@@ -99,10 +99,9 @@ public class CleanInstallFindingsTest {
         check("  after the panel's port is in the configuration, MySQL first and pf last", cert > 0 && cert < mysql && mysql < pf);
 
         System.out.println("\n== 2. The time zone with tzsetup");
-        String tz = new org.daemoxcp.mail.scripts.SetTimeOnSystem().getScriptContent();
-        check("no cp over /etc/localtime", !copiesOverLocaltime(tz));
-        check("tzsetup -s with the chosen name, and the script stops if it fails",
-                tz.contains("if ! tzsetup -s \"$TZ_NAME\"; then") && tz.contains("exit 1"));
+        String tz = read("src/main/java/org/daemoxcp/mail/system/TimeSetup.java");
+        check("tzsetup -s with the chosen name, nothing copied over /etc/localtime, and its failure said",
+                tz.contains("\"/usr/sbin/tzsetup\", \"-s\", zone") && !tz.contains("Files.copy") && tz.contains("SystemTimeZone.current().equals(zone)) return not(r)"));
 
         System.out.println("\n== 3. MySQL not installed yet");
         String fresh = org.daemoxcp.mail.database.MailDatabase.unavailableMessage(false, "Could not create connection");

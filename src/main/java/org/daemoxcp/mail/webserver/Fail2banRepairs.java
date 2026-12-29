@@ -382,7 +382,7 @@ final class Fail2banRepairs {
             steps.put(health.server.services.buildStep("enable_pf_at_boot", I18n.tr("server.step.enableBoot", Map.of("service", "pf")), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else if (pfConfExists) {
-            steps.put(health.server.services.buildSkipStep("enable_pf_at_boot", I18n.tr("server.unbound.step.bootAlready", Map.of("service", "pf"))));
+            steps.put(health.server.services.buildSkipStep("enable_pf_at_boot", I18n.tr("server.repair.step.bootAlready", Map.of("service", "pf"))));
         }
 
         // Step 8: start pf
@@ -391,21 +391,21 @@ final class Fail2banRepairs {
             steps.put(health.server.services.buildStep("start_pf", I18n.tr("server.f2bfix.startPf"), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else if (pfConfExists) {
-            steps.put(health.server.services.buildSkipStep("start_pf", I18n.tr("server.unbound.step.running", Map.of("service", "pf"))));
+            steps.put(health.server.services.buildSkipStep("start_pf", I18n.tr("server.repair.step.running", Map.of("service", "pf"))));
         }
 
         // Step 9: start Fail2ban
         if (f2bInstalled && !health.isFail2banRunning()) {
             JSONObject res = startFail2banService();
-            steps.put(health.server.services.buildStep("start_fail2ban", I18n.tr("server.unbound.step.start", Map.of("service", "Fail2ban")), res));
+            steps.put(health.server.services.buildStep("start_fail2ban", I18n.tr("server.repair.step.start", Map.of("service", "Fail2ban")), res));
             if (!res.optBoolean("success")) anyFailed = true;
         } else if (f2bInstalled) {
-            steps.put(health.server.services.buildSkipStep("start_fail2ban", I18n.tr("server.unbound.step.running", Map.of("service", "Fail2ban"))));
+            steps.put(health.server.services.buildSkipStep("start_fail2ban", I18n.tr("server.repair.step.running", Map.of("service", "Fail2ban"))));
         }
 
         r.put("success", !anyFailed);
         r.put("steps", steps);
-        r.put("message", I18n.tr(anyFailed ? "server.unbound.someFailed" : "server.f2bfix.allDone"));
+        r.put("message", I18n.tr(anyFailed ? "server.repair.someFailed" : "server.f2bfix.allDone"));
         return r;
     }
 

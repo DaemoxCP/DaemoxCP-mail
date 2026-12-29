@@ -195,6 +195,10 @@ final class UpdateHandlers {
                     response = org.daemoxcp.mail.system.TimeSetup.change(zone);
                     if (response.optBoolean("success")) server.audit.logAudit("SERVER_TIME_ZONE", ip, before + " -> " + zone);
                 }
+                case "time_clock" -> {
+                    response = org.daemoxcp.mail.system.TimeSetup.clock();
+                    if (response.optBoolean("success")) server.audit.logAudit("SERVER_CLOCK", ip, "ntpd on");
+                }
                 // Whom the server asks for names; the change begins here and goes on by itself.
                 case "dns_status" -> response = org.daemoxcp.mail.system.DnsSetup.status();
                 case "dns_check" -> response = org.daemoxcp.mail.system.DnsSetup.startCheck();

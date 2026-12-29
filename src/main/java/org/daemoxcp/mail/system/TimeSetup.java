@@ -65,6 +65,12 @@ public final class TimeSetup {
         return null;
     }
 
+    /** ntpd turned on from the browser. */
+    public static JSONObject clock() {
+        String why = keepClock();
+        return why == null ? status() : new JSONObject().put("success", false).put("error", why);
+    }
+
     /** The clock kept right by FreeBSD's ntpd, from now and at every start. Null when it is. */
     public static String keepClock() {
         Shell.Result r = Shell.run(Duration.ofSeconds(20), "/usr/sbin/sysrc", "ntpd_enable=YES", "ntpd_sync_on_start=YES");
