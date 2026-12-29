@@ -111,6 +111,7 @@ public class ReinstallJobTest {
             remember();
             sh("cd " + panel + " && /usr/sbin/daemon -o " + base.resolve("menu-j2.out") + " -p " + menuPid + " " + String.join(" ", menuCommand()));
             job = waitJobStep(3);
+            if (!Files.exists(menuPid)) throw new IllegalStateException("the menu under daemon(8) did not start");
             long menuJ2 = Long.parseLong(Files.readString(menuPid).trim());
             String pgid = sh("ps -o pgid= -p " + menuJ2).trim();
             check("the menu has a group of its own (" + pgid + ") and the reinstallation is outside it", job > 0 && !pgid.isEmpty()
@@ -307,6 +308,7 @@ public class ReinstallJobTest {
     }
 
     static void child(String[] a) throws Exception {
+        org.daemoxcp.mail.i18n.I18n.setProcessLanguage("en");     // nobody chooses one here, as the real menu does
         switch (a[1]) {
             case "setup" -> {
                 Main.dbManager = new dataBaseManager();
