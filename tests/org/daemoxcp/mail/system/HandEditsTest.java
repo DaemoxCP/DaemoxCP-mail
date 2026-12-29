@@ -211,7 +211,32 @@ public class HandEditsTest {
         check("the notes cannot be read: nothing written over", !HandEdits.tend(j) && is("j").equals("mine\n") && HandEdits.theirs(j));
         Files.writeString(file("by-hand.json"), notes);
 
+        wanted = "ours\n";
+        Files.writeString(file("theirs"), "ours\nmine\n");
+        Files.createSymbolicLink(file("link"), file("theirs"));
+        Place link = Place.part("link", file("link"), () -> is("link"), () -> wanted, () -> write(file("link"), wanted));
+        check("a link of somebody's: nothing written where it leads", !HandEdits.tend(link) && HandEdits.theirs(link) && Files.isSymbolicLink(file("link")) && is("theirs").equals("ours\nmine\n"));
+        Place refused = Place.part("link", file("link"), () -> is("link"), () -> wanted, () -> write(file("link"), "half\n"));
+        String why = "";
+        try { HandEdits.use(refused); } catch (IOException e) { why = e.getMessage(); }
+        check("  the panel's asked for, and not taken: the link again", !why.isEmpty() && Files.isSymbolicLink(file("link")) && is("theirs").equals("ours\nmine\n"));
+        HandEdits.use(link);
+        check("  asked for: a file of its own, theirs as it was", !Files.isSymbolicLink(file("link")) && is("link").equals("ours\n") && is("theirs").equals("ours\nmine\n")
+                && !Files.exists(file(".link.by-hand"), java.nio.file.LinkOption.NOFOLLOW_LINKS) && !Files.exists(file(".link.copy")));
+
         System.out.println("\n== 7. Installations and great works");
+        Files.writeString(file("o"), "mine\n");
+        HandEdits.anew(whole("o").since("1.0.9"));
+        HandEdits.anew(whole("p"));
+        check("a program just installed: what is missing is put there", is("p").equals("ours\n"));
+        Files.writeString(file("p"), "mine\n");
+        HandEdits.anew(whole("p"));
+        check("  what somebody changed stays", is("p").equals("mine\n"));
+        Files.delete(file("p"));
+        HandEdits.anew(whole("p"));
+        check("  and what went away with the program of before is put back", is("p").equals("ours\n"));
+        Place gone = whole("q").mine(t -> t != null && t.equals("ours\n"));
+        check("where the panel knows its own writing, a file taken away stays away too", !HandEdits.tend(gone) && !Files.exists(file("q")));
         Files.writeString(file("j"), "ours\n");
         HandEdits.installed(List.of(j));
         wanted = "ours, later\n";

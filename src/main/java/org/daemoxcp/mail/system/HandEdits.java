@@ -43,6 +43,7 @@ import java.util.regex.Pattern;
  *       another port): it writes it;</li>
  *   <li>different, and not as the panel left it: somebody changed it. It stays, the log says so once, and the page shows
  *       both texts. Only the page's button writes the panel's, after putting a copy of the other aside;</li>
+ *   <li>different, in a file that somebody made a link to one of theirs: it stays too, whatever is noted;</li>
  *   <li>never noted, on a server of an earlier version: if that version already wrote the same there at each of its starts,
  *       somebody changed it since, and it stays; otherwise it is this version's news, written with a copy of what was there.</li>
  * </ul>
@@ -167,6 +168,7 @@ public final class HandEdits {
 
     /** For the tests: a folder of their own. */
     public static void in(Path folder) {
+        folder.toFile().mkdirs();
         file = folder.resolve("by-hand.json");
         copies = folder.resolve("by-hand");
     }
@@ -232,7 +234,8 @@ public final class HandEdits {
     private static boolean byHand(Place p, State s) throws Exception {
         if (p.id.equals(asked.get())) return false;
         if (s.right() || s.wanted == null && s.now == null) return false;
-        if (p.mine != null) return s.now != null && !p.mine.test(s.now);
+        if (p.files.stream().anyMatch(Files::isSymbolicLink)) return true;
+        if (p.mine != null) return !p.mine.test(s.now);
         JSONObject noted = noted(p);
         String left = noted.optString("left", null);
         if (left == null) return s.wanted != null && s.now != null && reaches(previous.get(), p.since) && !said(s.now).equals(said(s.wanted));
@@ -348,6 +351,20 @@ public final class HandEdits {
         settle(places);
     }
 
+    /** The program of a place was just installed, and what is missing of the panel's there is new, not taken away by hand. */
+    public static void anew(Place p) {
+        try {
+            String now = p.read().now;
+            if (now == null || now.isEmpty()) again(p);
+            else tend(p);
+        } catch (Exception e) {
+            LOGGER.info("[HandEdits] " + p.where + " could not be compared, and is left as it is (" + p.id + "): " + e.getMessage());
+        }
+    }
+
+    /** Where the panel's notes of these places are. */
+    static Path folder() { return file.getParent(); }
+
     /** The files of a place were just written anew by the panel's own work: it is put as the panel wants, whatever is there. */
     public static void again(Place p) {
         asked.set(p.id);
@@ -402,7 +419,17 @@ public final class HandEdits {
         Map<Path, Path> kept = new LinkedHashMap<>();
         asked.set(p.id);
         try {
+            for (Path f : p.files) {
+                if (!Files.isSymbolicLink(f) || !Files.isRegularFile(f)) continue;
+                // A link: its file is not touched, and a copy of it takes the link's place, for the panel to write in.
+                Path link = f.resolveSibling("." + f.getFileName() + ".by-hand"), there = f.resolveSibling("." + f.getFileName() + ".copy");
+                Files.copy(f, link, LinkOption.NOFOLLOW_LINKS, StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(f, there, StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(there, f, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                kept.put(f, link);
+            }
             for (Path f : p.before == null ? p.away : p.files) {
+                if (kept.containsKey(f)) continue;
                 if (!Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) continue;
                 Path there = f.resolveSibling("." + f.getFileName() + ".by-hand");
                 Files.copy(f, there, StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING);
@@ -439,7 +466,7 @@ public final class HandEdits {
     }
 
     /** The lines that are not comments: those alone, when all one knows is the panel's version of before, whose comments may be others. */
-    private static List<String> said(String text) {
+    static List<String> said(String text) {
         return lines(text).stream().filter(l -> !l.strip().matches("(#|;|//|--( |$)).*")).toList();
     }
 
