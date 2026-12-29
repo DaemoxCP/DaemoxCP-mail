@@ -208,17 +208,17 @@ public class ServiceUsersTest {
                         "root    70001     1 /usr/local/openjdk25/bin/java -jar /home/panel/daemoxcp-mail-1.0.jar --web\n"
                         + "daemoxcp_mail 70002 70001 /usr/local/openjdk25/bin/java -jar /home/panel/daemoxcp-mail-1.0.jar --web-part")
                 + "dovecot 65001 59971 dovecot/auth\ndovecot 65002 59971 dovecot/auth -w\n"
-                + "dovenull 65010 59971 dovecot/imap-login\nvmail 65011 59971 dovecot/imap\nroot    65012 59971 dovecot/lmtp\n"
+                + "dovenull 65010 59971 dovecot/imap-login\nvmail 65011 59971 dovecot/imap\nvmail   65012 59971 dovecot/lmtp\n"
                 + "postfix 65020 64913 smtpd -n smtp -t inet -u -o stress=\nroot    65021 64913 local -t unix\n";
         f = ex(full, POOL_AFTER, "", false);
         check("still no warning (" + codes(f) + ")", f.problems().isEmpty());
         Map<String, java.util.Set<String>> dovecot = f.services().get("dovecot").roles;
-        check("Dovecot: root runs master, log, config, lmtp (" + dovecot.get("root") + ")",
-                dovecot.get("root").equals(new java.util.LinkedHashSet<>(List.of("master", "log", "config", "lmtp"))));
+        check("Dovecot: root runs master, log, config (" + dovecot.get("root") + ")",
+                dovecot.get("root").equals(new java.util.LinkedHashSet<>(List.of("master", "log", "config"))));
         check("Dovecot: dovecot runs anvil, auth, auth-worker (" + dovecot.get("dovecot") + ")",
                 dovecot.get("dovecot").equals(new java.util.LinkedHashSet<>(List.of("anvil", "auth", "auth-worker"))));
-        check("Dovecot: dovenull runs imap-login, vmail runs imap", dovecot.get("dovenull").equals(java.util.Set.of("imap-login"))
-                && dovecot.get("vmail").equals(java.util.Set.of("imap")));
+        check("Dovecot: dovenull runs imap-login, vmail runs imap and lmtp", dovecot.get("dovenull").equals(java.util.Set.of("imap-login"))
+                && dovecot.get("vmail").equals(java.util.Set.of("imap", "lmtp")));
         Map<String, java.util.Set<String>> postfix = f.services().get("postfix").roles;
         check("Postfix: root runs master and local, postfix pickup, qmgr, smtpd (" + postfix + ")",
                 postfix.get("root").equals(java.util.Set.of("master", "local"))

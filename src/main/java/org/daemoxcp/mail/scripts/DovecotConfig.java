@@ -318,6 +318,10 @@ public final class DovecotConfig {
             }
 
             service lmtp {
+              # As the mail's own user from its first moment, never as root: it reads what arrives from outside. Dovecot's
+              # group is for its internal sockets (the limit of deliveries at once per mailbox).
+              user = vmail
+              extra_groups = dovecot
               # Only Postfix delivers: the socket is in its queue, 0600 and its own (doc.dovecot.org, "Postfix and Dovecot
               # LMTP"; virtual_transport = lmtp:unix:private/dovecot-lmtp). No more port 24 on 127.0.0.1 nor the
               # 0666 socket, through which any process of the machine delivered into any mailbox (finding 234).
@@ -623,6 +627,10 @@ public final class DovecotConfig {
             }
 
             service lmtp {
+              # As the mail's own user from its first moment, never as root: it reads what arrives from outside. Dovecot's
+              # group is for its internal sockets (the limit of deliveries at once per mailbox).
+              user = vmail
+              extra_groups = dovecot
               # Only Postfix delivers: the socket is in its queue, 0600 and its own (doc.dovecot.org, "Postfix and Dovecot
               # LMTP"; virtual_transport = lmtp:unix:private/dovecot-lmtp). No more port 24 on 127.0.0.1 nor the
               # 0666 socket, through which any process of the machine delivered into any mailbox (finding 234).

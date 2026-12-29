@@ -44,6 +44,10 @@ import java.util.logging.Logger;
  * since the first one, with its permissions: a single test right after fell in the middle of the change
  * ("Connection reset") and the migration ended INCOMPLETE with everything already in place (finding 240, on the VM
  * installed with build 587 and upgraded to 632).
+ *
+ * <p>The service runs as vmail from its start (29/12/2026): Dovecot's default starts it as root and becomes the
+ * mailbox's user only once the recipient is known, which here is always vmail. The group has to be named: with a user set,
+ * Dovecot no longer adds its own group by itself, and the limit of deliveries at once was skipped (measured on 2.4.4).
  */
 public final class LmtpSocket {
 
@@ -90,6 +94,10 @@ public final class LmtpSocket {
     /** The current block, the same one DovecotConfig writes. */
     static final String NEW = """
             service lmtp {
+              # As the mail's own user from its first moment, never as root: it reads what arrives from outside. Dovecot's
+              # group is for its internal sockets (the limit of deliveries at once per mailbox).
+              user = vmail
+              extra_groups = dovecot
               # Only Postfix delivers: the socket is in its queue, 0600 and its own (doc.dovecot.org, "Postfix and Dovecot
               # LMTP"; virtual_transport = lmtp:unix:private/dovecot-lmtp). No more port 24 on 127.0.0.1 nor the
               # 0666 socket, through which any process of the machine delivered into any mailbox (finding 234).
@@ -104,6 +112,11 @@ public final class LmtpSocket {
               }
             }
             """;
+
+    /** Without the lines on the user: what the panel wrote until 1.0.9, when Dovecot started this service as root. */
+    static String asRoot(String block) {
+        return block.replaceAll("(?s)  # As the mail's own user.*?  extra_groups = dovecot\n", "");
+    }
 
     /** The intermediate state: the new block plus the old port 24, in the version's syntax. */
     static String transition(boolean v24) {
@@ -154,6 +167,8 @@ public final class LmtpSocket {
         /** The Dovecot socket in /var/run/dovecot belongs to root only. */
         boolean baseSocketRootOnly();
         void flushQueue();
+        /** Every delivery process now running is the mail user's (at least one, just used by the probe). */
+        boolean runsAsMailUser();
         /** One second of waiting, while Dovecot rebuilds its listeners after a reload. */
         default void pause() {
             try {
@@ -209,8 +224,10 @@ public final class LmtpSocket {
         String transport = sv.transport();
         boolean v24 = d != null && d.contains("dovecot_config_version");
         String mid = transition(v24);
+        if (count(m, asRoot(mid)) == 1) mid = asRoot(mid);
 
         if (m.contains(NEW) && TRANSPORT.equals(transport)) return new Result(Outcome.NOTHING, "");
+        if (count(m, asRoot(NEW)) == 1 && TRANSPORT.equals(transport)) return toMailUser(sv, master, m);
         boolean fromOld = count(m, OLD23) + count(m, OLD24) == 1;
         boolean fromMid = count(m, mid) == 1;
         if (!fromOld && !fromMid)
@@ -263,6 +280,37 @@ public final class LmtpSocket {
                     + (closed ? "closed" : "still open") + ", /var/run/dovecot/lmtp " + (rootOnly ? "root only" : "still open to others"));
         return new Result(Outcome.DONE, "Postfix delivers through " + SOCKET + " (postfix, 0600); port 24 and the 0666 socket are"
                 + " closed" + (dNew != null && !dNew.equals(d) ? "; last_valid_uid/gid = 5000" : ""));
+    }
+
+    /** The delivery service no longer started as root: the block changed, a reload, a delivery tried, whose process it is; or as before. */
+    private static Result toMailUser(Services sv, Path master, String m) {
+        String why;
+        try {
+            sv.write(master, m.replace(asRoot(NEW), NEW));
+            if (!sv.dovecotAccepts()) why = "doveconf refuses the delivery service with its own user";
+            else if (!sv.dovecotReload(true)) why = "after the reload Dovecot has no socket " + SOCKET + " of postfix, 0600";
+            else {
+                why = settledProbe(sv, false);
+                // The reload answers before the processes of before have gone: asked again, never once.
+                for (int i = 0; why == null && i < SETTLE_SECONDS && !sv.runsAsMailUser(); i++) {
+                    if (i == SETTLE_SECONDS - 1) why = "the delivery service still runs as root";
+                    sv.pause();
+                    String p = sv.probe();
+                    if (p != null) why = p;
+                }
+            }
+            if (why == null) return new Result(Outcome.DONE, "the delivery service (lmtp) runs as vmail from its start, no longer as root; a delivery was tried");
+        } catch (IOException e) {
+            why = "a file could not be written: " + e.getClass().getSimpleName();
+        }
+        boolean ok = true;
+        try {
+            sv.write(master, m);
+        } catch (IOException e) {
+            ok = false;
+        }
+        ok &= sv.dovecotReload(true);
+        return new Result(ok ? Outcome.ROLLED_BACK : Outcome.INCOMPLETE, why + (ok ? ": everything as it was" : "; and putting it back failed"));
     }
 
     private static Result back(Services sv, Path master, String m, Path main, String d, String transport, String why) {
@@ -352,6 +400,10 @@ public final class LmtpSocket {
                 } catch (IOException e) {
                     return true;   // not there: nobody delivers to it
                 }
+            }
+            @Override public boolean runsAsMailUser() {
+                String users = Shell.runShell(Duration.ofSeconds(20), "ps -axww -o user= -o command= | awk '$2 == \"dovecot/lmtp\" { print $1 }'").outputTrim();
+                return !users.isEmpty() && users.lines().allMatch("vmail"::equals);
             }
             @Override public void flushQueue() {
                 Shell.run(Duration.ofSeconds(60), "postqueue", "-f");

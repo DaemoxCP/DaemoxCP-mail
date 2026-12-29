@@ -313,10 +313,10 @@ Measured on a running server (`ps -ax -o user,command`):
 | | web part (`--web-part`) and its `daemon(8)` supervisor | `daemoxcp_mail` | Everything that answers on the network (port 2096). It forwards what needs root to the root part on `/var/run/daemoxcp-mail/root.sock`. |
 | **Postfix** | `master` | `root` | Opens the mail ports and delivers system mail. |
 | | `smtpd`, `qmgr`, `pickup`, … | `postfix` | Everything that talks to the Internet. |
-| **Dovecot** | main process, `config`, `log`, `anvil`, `lmtp` | `root` | Opens the IMAP/POP3 ports, starts each login and each mailbox with the right user; with Dovecot 2.4 `anvil` must reach every session's process to count and close connections; `lmtp` starts as root and changes to the mailbox's user before it delivers. |
+| **Dovecot** | main process, `config`, `log`, `anvil` | `root` | Opens the IMAP/POP3 ports, starts each login and each mailbox with the right user; with Dovecot 2.4 `anvil` must reach every session's process to count and close connections. |
 | | `auth` | `dovecot` | Looks up passwords. |
 | | logins | `dovenull` | Unauthenticated network side. |
-| | IMAP, POP3, mailboxes | `vmail` | The mail itself. |
+| | delivery (`lmtp`), IMAP, POP3, mailboxes | `vmail` | The mail itself. |
 | **nginx** | master | `root` | Opens the web ports and reads the TLS keys. |
 | | workers | `www` | Serve the requests. |
 | **PHP-FPM** | master | `roundcube` | Runs no pages: reads the configuration and starts the pool. Root is needed only to start pools as different users, and the only pool is Roundcube's. A pool of your own with another user needs the master as root again: `sysrc -x php_fpm_user`, then `service php_fpm restart`. |
