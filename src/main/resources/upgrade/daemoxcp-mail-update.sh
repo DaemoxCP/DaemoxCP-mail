@@ -233,6 +233,18 @@ panel_runs() {
     return 1
 }
 
+# A pkg that only reads (the panel's pages and periodic(8) ask it) is over in moments: it is waited for, two minutes at
+# most. One that goes on is somebody's work, and no update starts beside it. Root's only: a user's can have any name.
+PKG_WAIT=120
+pkg_over() {
+    waited=0
+    while pgrep -qU 0 -x 'pkg|pkg-static' 2>/dev/null; do
+        [ $waited -lt $PKG_WAIT ] || return 1
+        [ $waited -gt 0 ] || say "A pkg is running: I wait for it to finish, two minutes at most."
+        sleep 1; waited=$((waited + 1))
+    done
+}
+
 # Stops the panel, with either name, and waits for its java to end.
 stop_panel() {
     for s in daemoxcp_mail mailpanel; do
@@ -757,7 +769,7 @@ POOL=${ROOT_DS%%/*}
 FREE_KB=$(( $(zfs get -Hp -o value available "$POOL") / 1024 ))
 [ "$FREE_KB" -ge "$MIN_FREE_KB" ] || fail "the pool $POOL has $FREE_KB KiB left, at least $MIN_FREE_KB are needed"
 # Root's only, the jails' too: a user's program can have any name.
-pgrep -qU 0 -x 'pkg|pkg-static' 2>/dev/null && fail "a pkg is running: wait for it to finish"
+pkg_over || fail "a pkg is still running: wait for it to finish"
 # Not its "updatesready", which only reads: a page of the panel left on the updates asks it.
 pgrep -U 0 -lf -- '/usr/sbin/freebsd-update( |$)' 2>/dev/null | grep -qv ' updatesready' && fail "freebsd-update is running: wait for it to finish"
 # A version jump at work, or waiting for its restart: a boot environment made now would hold a system half way between

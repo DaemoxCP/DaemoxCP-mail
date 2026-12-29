@@ -327,7 +327,7 @@ public class PanelUpdateScriptTest {
         for (int i = 0; i < 1200 && !"snapshot".equals(status("step")) && p.isAlive(); i++) Thread.sleep(50);
         String pid = status("pid");
         boolean there = "snapshot".equals(status("step")) && pid.matches("[0-9]{1,10}");
-        check("the round reached the snapshot (step " + status("step") + ")", there);
+        check("the round reached the snapshot (step " + status("step") + ")" + (there ? "" : ": " + status("message")), there);
         if (there) out("kill", "-TERM", pid);
         if (!p.waitFor(300, TimeUnit.SECONDS)) p.destroyForcibly();
         reader.join(5000);
@@ -378,6 +378,14 @@ public class PanelUpdateScriptTest {
         check("  another user's with the same words is not", sh(List.of("/bin/sh", whose.toString(), "shop"), Map.of()).code() == 1);
         List<String> anybody = Files.readString(script).lines().filter(l -> !l.strip().startsWith("#") && l.contains("pgrep ") && !l.matches(".*pgrep (-q?U 0|-q?j none) .*")).toList();
         check("no process is looked for by its name alone" + (anybody.isEmpty() ? "" : ": " + anybody), anybody.isEmpty());
+
+        // A page of the panel left open reads with pkg: the upgrade refused to start for that (29/12/2026).
+        Path pkg = base.resolve("pkg.sh");
+        Files.writeString(pkg, "say() { echo \"$*\"; }\nn=0; pgrep() { n=$((n + 1)); [ $n -le $FOR ]; }\nsleep() { :; }\nFOR=$1\nPKG_WAIT=120\n"
+                + out("sed", "-n", "/^pkg_over() {/,/^}/p", script.toString()) + "\npkg_over; echo \"code $? after $n\"\n");
+        check("a pkg at work is waited for, and it is said once", sh(List.of("/bin/sh", pkg.toString(), "3"), Map.of()).out().strip().matches("A pkg is running: [^\\n]*\\ncode 0 after 4"));
+        check("  none: nothing said, nothing waited", sh(List.of("/bin/sh", pkg.toString(), "0"), Map.of()).out().strip().equals("code 0 after 1"));
+        check("  one that goes on is not waited for ever", sh(List.of("/bin/sh", pkg.toString(), "9000"), Map.of()).out().strip().endsWith("\ncode 1 after 121"));
 
         System.out.println("== The server is still starting ==");
         // As ps wrote them two minutes after a start (23/12/2026), then what stays in the background, what only names it, a jail's.

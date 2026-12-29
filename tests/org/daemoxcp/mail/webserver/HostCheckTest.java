@@ -207,7 +207,17 @@ public class HostCheckTest {
             socket.getOutputStream().flush();
             java.io.BufferedReader in = new java.io.BufferedReader(
                     new java.io.InputStreamReader(socket.getInputStream(), StandardCharsets.ISO_8859_1));
-            String statusLine = in.readLine();
+            String statusLine;
+            try {
+                statusLine = in.readLine();
+            } catch (java.net.SocketTimeoutException e) {
+                // Where the panel is waiting: without this the failure says only that it waits.
+                Thread.getAllStackTraces().forEach((t, at) -> {
+                    if (at.length > 0 && t.getName().startsWith("pool-")) OUT.println("      " + t.getName() + "\n        "
+                            + String.join("\n        ", java.util.Arrays.stream(at).map(String::valueOf).toList()));
+                });
+                throw e;
+            }
             if (statusLine == null) throw new IllegalStateException("no answer for Host " + host);
             String[] parts = statusLine.split(" ");
             if (parts.length < 2) throw new IllegalStateException("odd status line: " + statusLine);

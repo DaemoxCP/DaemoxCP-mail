@@ -434,9 +434,28 @@ public class Main {
     /** For the check of the installation, which also looks at the administrators: before the installation there are none. */
     static void connectIfInstalled() {
         if (!org.daemoxcp.mail.system.ReinstallJob.mailServerHere(dbManager.isServiceInstalled("postfix"))) return;
+        // One that is off is known at once: the driver tries again for four seconds, twice for each page of the menu, which
+        // stayed empty meanwhile (29/12/2026).
+        if (!mysqlListens()) { mysqlAvailable = false; return; }
         // An installation beside the menu gives MySQL another password: the connection of before is of no use then.
         if (mysqlAvailable) mailDatabase.getConnection();
         if (!mysqlAvailable || !mailDatabase.isConnected()) connectFromConfig();
+    }
+
+    /** Whether something listens where the panel's MySQL is. True also when that place is not known: who connects says why. */
+    static boolean mysqlListens() {
+        try (ResultSet r = dbManager.get_data_config(); java.net.Socket s = new java.net.Socket()) {
+            if (!r.next()) return true;
+            var place = new java.net.InetSocketAddress(r.getString("mysql_host"), Integer.parseInt(r.getString("mysql_port")));
+            try {
+                s.connect(place, 2000);
+                return true;
+            } catch (java.io.IOException e) {
+                return false;
+            }
+        } catch (Exception e) {
+            return true;
+        }
     }
 
     /** The console language: chooseConsoleLanguage picks it, once, at startup. */

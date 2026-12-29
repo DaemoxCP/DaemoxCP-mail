@@ -106,7 +106,7 @@ public class PfSetupTest {
         check("the generated script passes sh -n", run("/bin/sh", "-n", generated.toString()) == 0);
 
         OUT.println("\n== The pf.conf it writes: pf accepts it, and it blocks no service ==");
-        String pfConf = between(script, "cat > /etc/pf.conf << 'PFCONF'\n", "\nPFCONF\n");
+        String pfConf = between(script, "cat > /etc/pf.conf.daemoxcp-new << 'PFCONF'\n", "\nPFCONF\n");
         check("there is a pf.conf in the script", pfConf != null && !pfConf.isBlank());
         if (pfConf == null) { OUT.println("\n" + (++failed) + " CHECKS FAILED"); System.exit(1); }
         check("the anchor comes BEFORE the pass (after it, the pass would win and the block would"
