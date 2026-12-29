@@ -98,7 +98,7 @@ async function serve(route) {
             && Object.keys(asked[0]).filter(k => !['action', 'zone', 'csrf_token'].includes(k)).length === 0, JSON.stringify(asked));
         const said = await text('#time-result');
         check(where + ': done, and what still keeps the one of before', said.includes(say('serverTime.done', { zone: 'America/New_York' })) && said.includes(say('serverTime.after'))
-            && (await text('#time-now')).includes('08:34 EST'));
+            && (await text('#time-now')).includes('Dec 28, 2026, 8:34 AM EST'));
         off = 'fail2ban did not start again.' + XSS;
         await page.click('#time-change');
         await page.waitForSelector('#time-result .alert-warning');
