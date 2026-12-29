@@ -113,6 +113,14 @@ async function serve(route) {
         await page.click('#time-keep');
         await page.waitForSelector('#time-keep', { state: 'hidden' });
         check(where + ': ntpd off: said, and turned on from there', off === say('serverTime.clockNot') && asked.length === 1 && asked[0].action === 'time_clock' && (await text('#time-clock')) === say('serverTime.clock'));
+        // The Home page's link to this card: the card's title below the top bar, which stays over the page.
+        await page.goto('about:blank');
+        await page.goto(BASE + '/diagnostics#server-time');
+        await page.waitForSelector('#time-change:enabled');
+        await page.waitForTimeout(300);
+        const [card, bar, screen, atEnd] = await page.evaluate(() => [document.getElementById('server-time').getBoundingClientRect().top,
+            document.querySelector('.topbar').getBoundingClientRect().bottom, innerHeight, Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight]);
+        check(where + ': a link to the card stops with its top in sight, below the top bar', card >= bar - 1 && card < screen * (atEnd ? 1 : .6), [card, bar, screen, atEnd].join(' '));
         const wideness = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         check(where + ': nothing goes out of the screen', wideness <= 0, String(wideness));
         check(where + ': no error, nothing injected, nothing refused by the page\'s policy', errors.length === 0 && !(await page.evaluate(() => window.injected)),

@@ -6907,6 +6907,7 @@
   "uc.everythingRunning": "I passi vanno uno dopo l'altro: il registro è qui sotto. Puoi lasciare la pagina e tornare.",
   "uc.pkVulnOpen.one": "{n} pacchetto ha una vulnerabilità nota che l'aggiornamento non corregge ancora: l'elenco qui sotto dice quale.",
   "uc.pkVulnOpen.other": "{n} pacchetti hanno una vulnerabilità nota che l'aggiornamento non corregge ancora: l'elenco qui sotto dice quali.",
+  "uc.pkVulnNotRead": "Le vulnerabilità note non si sono potute leggere: il motivo è nell'elenco qui sotto.",
   "uc.pkOk": "Tutti aggiornati, rispetto al catalogo scaricato. I pacchetti del server di posta sono protetti: pkg upgrade non li tocca, e si aggiornano uno alla volta.",
   "uc.reboot": "Riavvio",
   "uc.rebootNo": "Non serve.",

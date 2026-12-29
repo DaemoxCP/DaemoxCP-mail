@@ -6907,6 +6907,7 @@
   "uc.everythingRunning": "The steps run one after the other: the log is below. You can leave the page and come back.",
   "uc.pkVulnOpen.one": "{n} package has a known vulnerability that the update does not fix yet: the list below says which.",
   "uc.pkVulnOpen.other": "{n} packages have a known vulnerability that the update does not fix yet: the list below says which.",
+  "uc.pkVulnNotRead": "The known vulnerabilities could not be read: the list below says why.",
   "uc.pkOk": "All up to date, compared with the downloaded catalog. The mail server packages are protected: pkg upgrade leaves them alone, and they are updated one at a time.",
   "uc.reboot": "Restart",
   "uc.rebootNo": "Not needed.",
