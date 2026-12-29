@@ -636,6 +636,9 @@ panel's, and what they are for. The Home says how many there are, in one line. T
   does not work with the panel's lines they go back as they were;
 - **Leave mine** takes it off the Home, until it changes again. Pressing neither is the same for the server: nothing is written.
 
+A link counts as yours too: if `main.cf` or another of these files is a link to a file you keep elsewhere, the panel does not write in
+it.
+
 A choice that has a place of its own on a page follows the file: turn POP3 on in `dovecot.conf`, and *Settings* shows it on. What you
 do on a page goes into your file without touching the rest of it: a new DKIM key changes only its own domain's lines, another name for
 the webmail only `server_name` and the certificate. When the panel cannot tell where to write, it writes nothing and says so.

@@ -648,6 +648,9 @@ pannello, e a che cosa servono. La Home dice quante sono, in una riga. I pulsant
 - **Lascia la mia** la toglie dalla Home, finché non cambia di nuovo. Non premere nessuno dei due per il server è lo stesso: non viene
   scritto nulla.
 
+Anche un collegamento conta come tuo: se `main.cf` o un altro di questi file è un link a un file che tieni altrove, il pannello non
+ci scrive dentro.
+
 Una scelta che ha il suo posto in una pagina segue il file: accendi POP3 in `dovecot.conf`, e le *Impostazioni* lo mostrano acceso. Ciò che
 fai in una pagina entra nel tuo file senza toccare il resto: una nuova chiave DKIM cambia solo le righe del suo dominio, un altro nome per
 la webmail solo `server_name` e il certificato. Quando il pannello non capisce dove scrivere, non scrive nulla e lo dice.
