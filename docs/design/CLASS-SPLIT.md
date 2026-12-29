@@ -188,7 +188,7 @@ answers, reading a request). Out of it, in `webserver`, 14 classes made with the
   its domain, opening it signed in);
 - DNS and certificates: `DnsHandlers` (DNS, DKIM, Cloudflare, the automatic DNS), `CertificateHandlers` (the
   certificates, autoconfig, the Apple profile, MTA-STS);
-- security: `Fail2banHandlers`, `Fail2banHealthHandlers`, `UnboundHandlers`, `ClamavHandlers`, `FilterHandlers` (the
+- security: `Fail2banHandlers`, `Fail2banHealthHandlers`, `ClamavHandlers`, `FilterHandlers` (the
   firewall, Rspamd, the blacklists);
 - the system: `UpdateHandlers`, `SystemHandlers` (the services, the versions, the logs, the queue, the statistics, the
   paths);

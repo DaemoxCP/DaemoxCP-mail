@@ -77,9 +77,9 @@ public class PackageReplacementE2ETest {
                 System.out.println(repos);
                 return;
             }
-            for (String flow : new String[]{"guided", "unprotected", "maintenance"}) innocuous(flow);
+            for (String flow : new String[]{"guided", "unprotected"}) innocuous(flow);
             innocuousCached();
-            for (String flow : new String[]{"guided", "unprotected", "maintenance"}) otherUserStops(flow);
+            for (String flow : new String[]{"guided", "unprotected"}) otherUserStops(flow);
             otherUserStartedAnyway();
             pluginBreaks();
         } finally {
@@ -271,7 +271,7 @@ public class PackageReplacementE2ETest {
         return switch (flow) {
             case "guided" -> GuidedUpdate.packagePreflight("fakeapp");
             case "unprotected" -> PackageOverview.updatesStatus();
-            default -> PackageOverview.maintenancePreview();
+            default -> throw new IllegalArgumentException(flow);
         };
     }
 
@@ -294,8 +294,7 @@ public class PackageReplacementE2ETest {
         String signature = pv.optString("signature");
         JSONObject start = switch (flow) {
             case "guided" -> GuidedUpdate.startGuidedUpdate("fakeapp", signature);
-            case "unprotected" -> PackageMaintenance.startUnlockedPackagesUpdate(signature);
-            default -> PackageMaintenance.startMaintenance(signature);
+            default -> PackageMaintenance.startUnlockedPackagesUpdate(signature);
         };
         String id = start.optString("jobId");
         if (id.isEmpty()) { check(flow + ": the job starts (" + start + ")", false); return null; }

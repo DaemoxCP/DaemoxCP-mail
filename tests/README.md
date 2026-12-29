@@ -79,7 +79,7 @@ is always zero. A test that does not start at all, read that way, looks passed.
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.RcScriptRepairTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.SafeOwnershipTest   (VM, as root)
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.AcmeCloudflareCopyTest   (VM, as root)
-    java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.ServiceFolderLinksTest   (VM, as root: it restarts local_unbound)
+    java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.ServiceFolderLinksTest   (VM, as root)
     java [-De2e.vm=yes] -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.DovecotSocketsTest   (VM, as root: it restarts Dovecot)
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.DovecotMoveTest
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.SieveStorageTest
@@ -462,8 +462,8 @@ root file is checked afterwards. ServiceFolderFile (install -S: a new file in pl
 the webmail's login log made and given 640 by roundcube; the mail's permissions closed by vmail, at boot and in the
 scripts; a folder given away while it is swapped for a link just before chown, the starting folder included and with
 nothing for chown to complain about (a file named `-R` among them); the comments' rewrite in a folder of another user;
-Unbound's conf.d file in the installation, with conf.d itself swapped for a link; turning Unbound's forwarder off,
-which also keeps `local_unbound_forwarders="none"` in rc.conf; a DKIM key; the Logs page on a log in a service's
+Unbound's conf.d file in the installation, with conf.d itself swapped for a link; the resolver's files read and
+written by a change of DNS; a DKIM key; the Logs page on a log in a service's
 folder (read by that service's user). Falsified with the old panel: 19 FAILED; each of 15 faults planted one at a time
 (root again where the service's user works, a write by name, no `-h`, `-exec` for `-execdir`, the starting folder
 skipped, `--` after the owner, the forwarders taken out...) is red.

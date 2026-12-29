@@ -220,7 +220,6 @@ public class PanelMailTest {
                         .put("expired", false).put("days", 10).put("expiresOn", "15 November 2026"))
                 .put("services", new JSONArray().put(new JSONObject().put("name", "postfix").put("active", true))
                         .put(new JSONObject().put("name", "dovecot").put("active", false)))
-                .put("inactiveServices", new JSONArray().put("dovecot"))
                 .put("missingLibraries", new JSONArray())
                 .put("space", "zroot/ROOT/default   29G   5.1G   24G    18%    /")
                 .put("environments", new JSONObject().put("success", true).put("environments", new JSONArray()

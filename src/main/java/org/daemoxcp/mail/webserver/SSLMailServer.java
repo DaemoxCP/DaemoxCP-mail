@@ -92,7 +92,6 @@ public class SSLMailServer {
     final CertificateHandlers certificateHandlers = new CertificateHandlers(this);
     final Fail2banHandlers fail2banHandlers = new Fail2banHandlers(this);
     final Fail2banHealthHandlers fail2banHealthHandlers = new Fail2banHealthHandlers(this);
-    final UnboundHandlers unboundHandlers = new UnboundHandlers(this);
     final ClamavHandlers clamavHandlers = new ClamavHandlers(this);
     final FilterHandlers filterHandlers = new FilterHandlers(this);
     final UpdateHandlers updateHandlers = new UpdateHandlers(this);
@@ -208,17 +207,17 @@ public class SSLMailServer {
 
     /** /api/updates: the actions that read (previews, states, diagnoses). All the others change the system. */
     static final Map<String, String> UPDATES_ACTIONS = Access.actions(SYSTEM_VIEW,
-        "packages_status", "packages_overview", "updates_status", "compatibility", "dovecot_config_dump", "maintenance_preview", "plan",
+        "packages_overview", "updates_status", "compatibility", "dovecot_config_dump",
         "mysql84_preflight", "dovecot24_preflight", "broken_libs", "mysql_client_diag", "defaults_check", "branch_status", "branch_preview",
         "system_report", "os_status", "reboot_preview", "reboot_state", "rc_state", "system_summary", "cf_intervals", "cf_check",
-        "rc_remove_preview", "rc_preview", "os_upgrade_targets", "os_upgrade_preflight", "os_upgrade_instructions",
-        "os_upgrade_verify", "jump_state", "be_list", "ssl_usage", "removal_candidates", "panel_uses", "deep_scan",
+        "rc_remove_preview", "rc_preview", "os_upgrade_targets", "os_upgrade_preflight",
+        "os_upgrade_verify", "jump_state", "ssl_usage", "removal_candidates", "panel_uses", "deep_scan",
         "panel_env", "dovecot24_preview", "rspamd_timeout", "web_diagnosis", "web443_status", "web443_config",
         "panel_release", "panel_release_check", "panel_update_status",
         "mtasts_plan", "watch", "watch_changes", "openssl_expiry", "port465_status",
         "python_preflight", "python_leftovers", "java_preflight", "java_status", "roundcube_preflight",
         "roundcube_diag", "roundcube_nginx_preview", "package_preflight", "job_status", "interruption_status",
-        "journal_list", "journal_read", "package_turn", "provider_firewall", "smtp_out", "install_check", "time_status");
+        "journal_list", "journal_read", "package_turn", "provider_firewall", "smtp_out", "install_check", "time_status", "dns_status", "dns_check");
 
     /** The declared routes, with their access: the tests check that they are all there. */
     final Map<String, Access> routes = new java.util.LinkedHashMap<>();
@@ -308,7 +307,7 @@ public class SSLMailServer {
                 dnsHandlers::handleApiDkim);
         context("/ssl", Access.page(DNS_VIEW), pages::handleProtectedPage);
         // install_acme installs a package and registers an account: the system's, not the DNS's.
-        context("/api/ssl", Access.api(DNS_VIEW, DNS_MANAGE, Access.actions(DNS_VIEW, "get_auto_renewal_settings", "check_self_signed",
+        context("/api/ssl", Access.api(DNS_VIEW, DNS_MANAGE, Access.actions(DNS_VIEW, "get_auto_renewal_settings",
                 SYSTEM_MANAGE, "install_acme")), certificateHandlers::handleApiSsl);
         context("/cloudflare", Access.page(DNS_VIEW), pages::handleProtectedPage);
         context("/api/cloudflare", Access.api(DNS_VIEW, DNS_MANAGE), dnsHandlers::handleApiCloudflare);
@@ -326,7 +325,6 @@ public class SSLMailServer {
                 .reading("banned", "get_jail_config", "ip_info", "jail", "live_state", "live_state_all", "status"), fail2banHandlers::handleApiFail2ban);
         context("/api/fail2ban_health", Access.api(SECURITY_VIEW, SECURITY_MANAGE), fail2banHealthHandlers::handleApiFail2banHealth);
         context("/api/clamav_health", Access.api(SECURITY_VIEW, SECURITY_MANAGE, Access.actions(SECURITY_VIEW, "test_eicar")), clamavHandlers::handleApiClamavHealth);
-        context("/api/unbound_health", Access.api(SECURITY_VIEW, SECURITY_MANAGE, Access.actions(SECURITY_VIEW, "test_query")), unboundHandlers::handleApiUnboundHealth);
         context("/api/blacklist_check", Access.api(SECURITY_VIEW), filterHandlers::handleApiBlacklistCheck);
         context("/api/firewall", Access.api(SECURITY_VIEW, SECURITY_MANAGE), filterHandlers::handleApiFirewall);
         context("/api/rspamd", Access.api(SECURITY_VIEW), filterHandlers::handleApiRspamd);

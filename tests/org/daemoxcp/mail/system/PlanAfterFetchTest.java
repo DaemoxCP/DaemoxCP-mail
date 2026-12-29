@@ -104,7 +104,7 @@ public class PlanAfterFetchTest {
         check("  and the order does not depend on the simulation's",
              lines.equals(PackagePlan.changesInLines(reorder(grown))));
 
-        // ===== The three package jobs ALL ask for the signature =====
+        // ===== The package jobs ALL ask for the signature =====
         //
         // It was the missing invariant: the update of the unprotected ones started without it, that
         // is it ran a "pkg upgrade -y" nobody had approved line by line. The check happens before
@@ -113,14 +113,11 @@ public class PlanAfterFetchTest {
                                          "0123456789abcdef0", "0123456789ABCDEF"}) {
             check("the update of the unprotected ones refuses the signature \"" + signature + "\"",
                  !PackageMaintenance.startUnlockedPackagesUpdate(signature).optBoolean("success"));
-            check("  the maintenance refuses the same",
-                 !PackageMaintenance.startMaintenance(signature).optBoolean("success"));
             check("  and the guided update too",
                  !GuidedUpdate.startGuidedUpdate("nginx", signature).optBoolean("success"));
         }
         check("and with no signature at all (null) nothing starts",
              !PackageMaintenance.startUnlockedPackagesUpdate(null).optBoolean("success")
-             && !PackageMaintenance.startMaintenance(null).optBoolean("success")
              && !GuidedUpdate.startGuidedUpdate("nginx", null).optBoolean("success"));
 
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " CHECKS FAILED");

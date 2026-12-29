@@ -209,53 +209,6 @@ public class LogManager {
     }
 
     /**
-     * Start real-time log streaming
-     * Returns a reader that can be polled for new lines
-     */
-    public BufferedReader startLogStream(String logId) {
-        LogFile logFile = logFiles.get(logId);
-        if (logFile == null || !logFile.exists) {
-            return null;
-        }
-
-        try {
-            // Stop any existing stream for this log
-            stopLogStream(logId);
-
-            // Built here, not with Shell.run: tail -f is a stream that runs until stopLogStream, and Shell.run waits
-            // for the end
-            ProcessBuilder pb = new ProcessBuilder(asReader(logFile.path, List.of("tail", "-f", "-n", "0", "--", logFile.path)));
-            org.daemoxcp.mail.util.Shell.applyPath(pb);
-            Process process = pb.start();
-            tailProcesses.put(logId, process);
-
-            return new BufferedReader(new InputStreamReader(process.getInputStream()));
-
-        } catch (Exception e) {
-            LOGGER.warning("Error starting log stream: " + e.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * Stop log streaming
-     */
-    public void stopLogStream(String logId) {
-        Process process = tailProcesses.remove(logId);
-        if (process != null) {
-            org.daemoxcp.mail.util.ProcessStop.ask(process);
-        }
-    }
-
-    /**
-     * Stop all log streams
-     */
-    public void stopAllStreams() {
-        tailProcesses.values().forEach(org.daemoxcp.mail.util.ProcessStop::ask);
-        tailProcesses.clear();
-    }
-
-    /**
      * Parse a log line based on log type
      */
     public LogEntry parseLogLine(String line, LogType type) {
@@ -607,35 +560,6 @@ public class LogManager {
         lastStatsUpdate = LocalDateTime.now();
 
         return stats;
-    }
-
-    /**
-     * Get hourly message distribution (for charts)
-     */
-    public Map<Integer, Integer> getHourlyDistribution() {
-        Map<Integer, Integer> distribution = new LinkedHashMap<>();
-        for (int i = 0; i < 24; i++) {
-            distribution.put(i, 0);
-        }
-
-        try {
-            List<LogEntry> entries = readLog("maillog", 5000, null);
-            LocalDateTime yesterday = LocalDateTime.now().minusDays(1);
-
-            for (LogEntry entry : entries) {
-                if (entry.timestamp != null && entry.timestamp.isAfter(yesterday)) {
-                    if ("received".equals(entry.eventType) || "sent".equals(entry.eventType)) {
-                        int hour = entry.timestamp.getHour();
-                        distribution.merge(hour, 1, Integer::sum);
-                    }
-                }
-            }
-
-        } catch (Exception e) {
-            LOGGER.warning("Error calculating hourly distribution: " + e.getMessage());
-        }
-
-        return distribution;
     }
 
     // ============== Model Classes ==============

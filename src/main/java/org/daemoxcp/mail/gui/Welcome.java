@@ -1,9 +1,12 @@
 package org.daemoxcp.mail.gui;
 
-import com.googlecode.lanterna.gui2.WindowBasedTextGUI;
-import com.googlecode.lanterna.gui2.dialogs.MessageDialogBuilder;
+import com.googlecode.lanterna.gui2.MultiWindowTextGUI;
 import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
+import org.daemoxcp.mail.i18n.I18n;
 
+import java.util.Arrays;
+
+/** A message with OK, or with Cancel and OK, in the look of the menu's pages ({@link Page}). */
 public class Welcome {
     private String title;
     private String message;
@@ -55,18 +58,10 @@ public class Welcome {
     }
 
     /** The button pressed; null for Esc, which is never a yes. */
-    public MessageDialogButton show(WindowBasedTextGUI textGUI) {
-        MessageDialogBuilder builder = new MessageDialogBuilder()
-                .setTitle(title)
-                .setText(wrap(message, width(textGUI.getScreen().getTerminalSize().getColumns())));
-
-        for (MessageDialogButton button : buttons) {
-            builder.addButton(button);
-        }
-
-        com.googlecode.lanterna.gui2.dialogs.MessageDialog dialog = builder.build();
-        dialog.setCloseWindowWithEscape(true);
-        return dialog.showDialog(textGUI);
+    public MessageDialogButton show(MultiWindowTextGUI gui) {
+        String[] labels = Arrays.stream(buttons).map(b -> b == MessageDialogButton.OK ? I18n.tr("console.ok") : I18n.tr("console.cancel")).toArray(String[]::new);
+        int n = new Page(title).on(gui).gap().text(message).gap().buttons(labels).show(gui) - Page.BUTTON;
+        return n < 0 ? null : buttons[n];
     }
 
 }

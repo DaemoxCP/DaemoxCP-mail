@@ -33,7 +33,7 @@ public class RoundcubeConfig implements GuidedSetup.Form {
     private Button submitButton;
     private Button exitButton;
     private final dataBaseManager database_manager;
-    private WindowBasedTextGUI gui;
+    private MultiWindowTextGUI gui;
     private Window window;
 
     private static final Pattern PORT_PATTERN = Pattern.compile("^[0-9]{1,5}$");
@@ -96,7 +96,7 @@ public class RoundcubeConfig implements GuidedSetup.Form {
     public void open(MultiWindowTextGUI gui) {
         String text = (org.daemoxcp.mail.system.ReinstallJob.mailServerHere(database_manager.isServiceInstalled("postfix")) ? I18n.tr("console.rc.alreadyInstalled") + "\n\n" : "")
                 + I18n.tr("console.guide.choose");
-        int how = GuidedSetup.choose(gui, I18n.tr("console.rc.title"), text,
+        int how = MenuPages.pick(gui, I18n.tr("console.rc.title"), text,
                 I18n.tr("console.guide.stepByStep"), I18n.tr("console.guide.allTogether"), I18n.tr("console.cancel"));
         if (how == 0) new GuidedSetup(gui, this).run();
         else if (how == 1) show(gui);

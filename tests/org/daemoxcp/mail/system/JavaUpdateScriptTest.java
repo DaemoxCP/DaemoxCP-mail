@@ -54,6 +54,7 @@ public class JavaUpdateScriptTest {
             notProtected(root);
             outcomeForThePage(root);
             closedByThePanel(root);
+            oldCopies(root);
         } finally {
             run(List.of("rm", "-rf", root.toString()), 30);
         }
@@ -302,6 +303,40 @@ public class JavaUpdateScriptTest {
                 JavaUpdate.closeCut("");
                 check("  closed once: a second time nothing changes", Files.readString(log).equals(closed) && Files.exists(wayBack));
             }
+        } finally {
+            JavaUpdate.logs = before;
+        }
+    }
+
+    static void oldCopies(Path root) throws Exception {
+        System.out.println("\n== of the Java of before only the last copy is kept ==");
+        Path before = JavaUpdate.logs, dir = Files.createDirectories(root.resolve("copies"));
+        JavaUpdate.logs = dir;
+        try {
+            JavaUpdate.forgetOldCopies();
+            List<String> stamps = List.of("20260831-170041", "20261109-155918", "20261202-233256", "20261217-223328");
+            for (String s : stamps) {
+                Path d = Files.createDirectories(dir.resolve(s));
+                Files.writeString(d.resolve("openjdk25-25.0." + stamps.indexOf(s) + ".pkg"), "x");
+                Files.writeString(d.resolve("upgrade-jdk.sh"), "#!/bin/sh\n");
+                Files.writeString(dir.resolve(s + ".log"), "result=done\n=== OUTCOME: SUCCEEDED (x UTC) ===\n");
+            }
+            Files.createDirectories(dir.resolve("20261220-000000"));       // the newest, without a package: not a way back
+            Files.writeString(dir.resolve(stamps.get(1)).resolve("mine.txt"), "x");
+            Path elsewhere = Files.createDirectories(root.resolve("elsewhere"));
+            Files.writeString(elsewhere.resolve("a.pkg"), "x");
+            Files.createSymbolicLink(dir.resolve("20260101-000000"), elsewhere);
+            Files.writeString(dir.resolve("way-back"), "/nowhere\n");
+            JavaUpdate.forgetOldCopies();
+            check("a new Java not answered on yet: everything stays", Files.exists(dir.resolve(stamps.get(0)).resolve("openjdk25-25.0.0.pkg")));
+            Files.delete(dir.resolve("way-back"));
+            JavaUpdate.forgetOldCopies();
+            check("the last one stays, with its package", Files.exists(dir.resolve(stamps.get(3)).resolve("openjdk25-25.0.3.pkg")) && Files.exists(dir.resolve(stamps.get(3)).resolve("upgrade-jdk.sh")));
+            check("the older ones are gone, their logs stay", !Files.exists(dir.resolve(stamps.get(0))) && !Files.exists(dir.resolve(stamps.get(2)))
+                    && stamps.stream().allMatch(s -> Files.exists(dir.resolve(s + ".log"))));
+            check("a file the panel did not put there stays, without the package", Files.exists(dir.resolve(stamps.get(1)).resolve("mine.txt"))
+                    && !Files.exists(dir.resolve(stamps.get(1)).resolve("openjdk25-25.0.1.pkg")));
+            check("a link is not followed", Files.exists(elsewhere.resolve("a.pkg")));
         } finally {
             JavaUpdate.logs = before;
         }

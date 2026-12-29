@@ -292,7 +292,7 @@ Tutti dai pacchetti di FreeBSD, configurati dal pannello, avviati da `rc.d`.
 | **MySQL 8.4** | domini, caselle, alias, i dati del pannello | 127.0.0.1:3306 |
 | **nginx + PHP-FPM** | la webmail Roundcube sulla 8443, la politica MTA-STS sulla 443 | 8443, 443, 80 |
 | **Roundcube** | webmail, con accesso diretto dal pannello | (dietro nginx) |
-| **local-unbound** | il risolutore DNS del server, ricorsivo, perché funzionino le liste DNSBL | 127.0.0.1:53 |
+| **local-unbound** | il risolutore DNS del server: verifica DNSSEC, e le liste contro lo spam (DNSBL) gli rispondono. Da solo, o davanti al DNS che scegli | 127.0.0.1:53 |
 | **fail2ban** | ban dai registri della posta e del pannello, dentro pf | — |
 | **pf** | il firewall | — |
 | **DaemoxCP Mail** | il pannello | 2096 |
@@ -525,7 +525,7 @@ configurazioni scritte da altri e i domini che hanno posta, e chiede prima di ca
 |---|---|
 | **Si apre il menu del terminale** | niente del server: solo cartelle del pannello, `/var/db/daemoxcp-mail/`, `/usr/local/etc/daemoxcp-mail/` (le password e le chiavi) e `/var/log/daemoxcp-mail/`, oltre ai suoi file accanto al jar |
 | **Parte il pannello**, la prima volta | due utenti senza password e senza shell, `daemoxcp_mail` per le pagine e `sievec` per i filtri della posta; il programma degli aggiornamenti `/usr/local/sbin/daemoxcp-mail-update` |
-| **Menu, 1** | il fuso orario, e `ntpd` in `/etc/rc.conf`. I server DNS (`/etc/resolvconf.conf`, o `/etc/resolv.conf` dove lo scrivi a mano) solo se ci metti il segno |
+| **Menu, 1** | il fuso orario, `ntpd` in `/etc/rc.conf`, il DNS: ognuno solo se lo cambi. Per il DNS, `local_unbound_enable`, `local_unbound_forwarders` e `local_unbound_tls` in `/etc/rc.conf`, e i file della tabella qui sotto |
 | **Menu, 2** | solo le impostazioni del pannello: il suo nome e il suo certificato, quelli della webmail, e chi è il primo amministratore |
 | **Menu, 3** | il server di posta. **Quello che c'era viene cancellato**, dopo averlo chiesto: la configurazione di Postfix, Dovecot e Rspamd, il certificato del server di posta, la posta in `/var/vmail/`, e le tabelle del pannello in MySQL (domini, caselle, alias, filtri, amministratori, impostazioni, registro delle azioni); la configurazione di nginx, PHP e Roundcube viene riscritta; prima, su ZFS, viene fatta una copia di tutto il sistema, e la manutenzione del menu torna a quella. I pacchetti postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban e bind-tools, con la loro configurazione e i loro utenti; `vmail` (numero 5000: se lo ha già un altro utente, l'installazione si ferma prima di toccare qualunque cosa), il proprietario della posta, e `roundcube`, per la webmail, anche loro senza password e senza shell. Il sendmail di FreeBSD viene spento, e i messaggi del sistema passano da Postfix. Il server ha un suo risolutore DNS, `local_unbound`. Il firewall `pf`, solo se sul server non c'è un `/etc/pf.conf`: SSH resta aperto com'era, poi la posta, la 80, la 443, la webmail e il pannello; prima di accendere `pf`, il controllo dell'installazione dice quali programmi già in ascolto resterebbero chiusi. Un `pf.conf` tuo resta com'è, `pf` non viene acceso, e il controllo nomina le righe di cui il pannello avrebbe bisogno |
 | **Menu, 4** | il servizio `/usr/local/etc/rc.d/daemoxcp_mail`, e `daemoxcp_mail_enable="YES"` in `/etc/rc.conf` |
@@ -545,8 +545,10 @@ legge il codice e fallisce quando nomina un posto del sistema che non è in ques
 | `/etc/aliases`, `/etc/mail/aliases` | solo quando non ci sono: la posta di root va a una tua casella. Poi la loro forma compilata, `/etc/aliases.db` |
 | `/usr/local/etc/mail/mailer.conf` | i programmi del server che mandano posta usano Postfix; il file che c'era resta lì accanto |
 | `/etc/passwd` e `/etc/group`, con `pw` | `daemoxcp_mail`, `sievec`, `vmail` (numero 5000), `roundcube`, `acme` con Let's Encrypt; il gruppo `roundcube_fpm`; `rspamd` entra nei gruppi di Redis e di ClamAV. Nessuno degli utenti nuovi ha una password o una shell |
-| `/etc/localtime`, `/etc/resolvconf.conf` o `/etc/resolv.conf` | il fuso orario e il DNS, solo dal passo 1 del menu. Poi il server chiede al suo resolver, `127.0.0.1` |
-| `/var/unbound/` | la configurazione di `local_unbound`, il resolver di FreeBSD; `/usr/local/etc/unbound/` solo dove quel pacchetto è già installato |
+| `/etc/localtime`, `/etc/resolvconf.conf`, `/etc/resolv.conf` | il fuso orario e il DNS, solo quando li cambi, dal passo 1 del menu o dalla pagina *Diagnostica*. I file del DNS di prima restano accanto, col nome `.before-daemoxcp` |
+| `/var/cache/pkg/` | quello che pkg ha scaricato. pkg lo tiene per sempre; una volta al giorno il pannello gli fa togliere le versioni che un'altra ha sostituito (`pkg clean`) |
+| `/var/unbound/` | la configurazione di `local_unbound`, il risolutore di FreeBSD |
+| `/usr/local/etc/unbound/` | non ci scrive niente: toglie solo le copie di `unbound.conf` lasciate da una versione precedente del pannello, tranne le ultime dieci |
 | `/usr/local/etc/postfix/` | `main.cf` e `master.cf`, scritti da capo; i file `mysql-…`, con cui trova domini e caselle. In `/var/spool/postfix/private/`, i socket con cui Postfix chiede a Dovecot e al pannello |
 | `/usr/local/etc/dovecot/` | tutta la configurazione, scritta da capo |
 | `/usr/local/etc/rspamd/` | `local.d/`, `override.d/` e `lua.local.d/`: ciò che il pacchetto di FreeBSD lascia alle impostazioni proprie |
@@ -633,7 +635,7 @@ e il controllo dell'installazione dicono quale riga è sbagliata.
 Puoi anche tenere un `pf.conf` tutto tuo. Allora il pannello non lo tocca, e **queste protezioni le scrivi tu**:
 
 - la porta del pannello solo dagli indirizzi di Cloudflare;
-- il servizio dei metadati del fornitore (`169.254.169.254`) solo per root;
+- il servizio dei metadati del fornitore (`169.254.169.254` e `fd00:ec2::254`) solo per root;
 - le regole della pagina *Firewall*: paesi, indirizzi ammessi e bloccati;
 - i blocchi: l'anchor di fail2ban e la tabella dei blocchi a mano. La pagina *Fail2ban* aggiunge le loro righe in fondo, se glielo
   chiedi;
@@ -653,6 +655,7 @@ sono le connessioni che apre da solo, e a che cosa serve ognuna:
 | `api.github.com` | una volta al giorno | se c'è una versione nuova. Si può spegnere dalla pagina *Aggiornamenti* |
 | `github.com` | quando installi un aggiornamento del pannello | i file della release, controllati con la firma |
 | `www.freebsd.org` | una volta al giorno | fino a quando la tua release di FreeBSD riceve correzioni |
+| il DNS che hai scelto: da solo, il server chiede a chi pubblica ogni nome; con Cloudflare, Google, Quad9 o indirizzi tuoi chiede a loro, e gli elenchi contro lo spam vengono comunque chiesti ai loro server | ogni volta che serve un nome | i nomi che il tuo server cerca. Con Cloudflare, Google e Quad9 le domande viaggiano cifrate (porta 853); se la tua rete non fa uscire da quella porta, il pannello lo dice, e viaggiano in chiaro |
 | `update.freebsd.org`, `pkg.freebsd.org` e i suoi mirror | una volta al giorno, e a ogni aggiornamento | le patch e i pacchetti di FreeBSD, firmati da FreeBSD |
 | `vuxml.freebsd.org` | ogni notte, con il controllo dei pacchetti di FreeBSD; quando apri *Aggiornamenti*; prima del rapporto via email | l'elenco delle vulnerabilità conosciute. Si scarica intero: quali pacchetti hai resta sul server |
 | `www.cloudflare.com` | una volta al giorno | gli indirizzi di Cloudflare |
@@ -1077,7 +1080,7 @@ con **L** la cambi quando vuoi. È solo la lingua del terminale: nel browser ogn
 
 | | Che cosa fa | Che cosa non tocca, e perché |
 |---|---|---|
-| **1** Fuso orario, orologio e DNS | Imposta il fuso orario, scelto da un elenco: l'area, poi la città (poi anche dal browser, nella pagina *Diagnostica*). Tiene giusto l'orologio con `ntpd`, che fa parte di FreeBSD, perché con l'ora sbagliata i certificati e i codici di accesso vengono rifiutati | Il DNS. Cambia solo se metti il segno ai risolutori di Cloudflare: in quel caso una copia di `/etc/resolv.conf` e di `/etc/resolvconf.conf` resta accanto a ognuno, col nome `.before-daemoxcp`. Il passo 3 dà poi al server un risolutore tutto suo, perché gli elenchi contro lo spam non rispondono a quelli condivisi |
+| **1** Fuso orario, orologio e DNS | Mostra il fuso orario, l'orologio e il DNS che il server ha adesso, e cambia solo quello che scegli tu. **Fuso orario**: da un elenco, l'area e poi la città. **Orologio**: tenuto giusto da `ntpd`, che fa parte di FreeBSD, perché con l'ora sbagliata i certificati e i codici di accesso vengono rifiutati. **DNS**: il server da solo, col risolutore di FreeBSD (consigliato), Cloudflare, Google, Quad9, quelli del tuo fornitore, o indirizzi tuoi. Dopo un cambio il pannello controlla che i nomi si trovino, che le loro firme (DNSSEC) vengano verificate e che le domande viaggino cifrate; se qualcosa non funziona, rimette da solo il DNS di prima. Tutto si può cambiare anche dopo dal browser, nella pagina *Diagnostica* | Quello che non cambi. Se qui non scegli un DNS, il passo 3 dà al server un risolutore tutto suo, perché gli elenchi contro lo spam non rispondono a quelli condivisi; quello che scegli resta |
 | **2** Nomi di pannello e webmail, certificati, amministratore | Chiede una cosa alla volta e controlla ogni risposta prima della successiva: il nome del pannello (`mail1.example.net`) col suo certificato, quello della webmail (`webmail.example.com`) col suo, il tuo nome utente e la tua email. *Tutto in una pagina* ha anche le porte | Il DNS e Cloudflare: ti dice quale record creare, e riprova quando sei pronto |
 | **3** Installa il server di posta | Chiede il nome della posta (`mail.example.com`), che deve portare a questo server, *Solo DNS*. Poi installa e configura MySQL, Postfix, Dovecot, Rspamd, ClamAV, Redis, nginx, PHP, Roundcube, fail2ban e il firewall, uno dopo l'altro. Prima scarica tutti i pacchetti, e su ZFS fa una copia del server com'era: fino a lì non ferma e non cancella niente | SSH, e un `pf.conf` tuo. **Un server di posta che c'è già viene cancellato**, con la sua posta: se l'hai fatto tu, il menu dice quali file e chiede; se è quello del pannello, l'installazione sta nella *Manutenzione*, e chiede anche lei. Un MySQL di cui il pannello non conosce la password di root ferma l'installazione prima che tocchi qualcosa |
 | **4** Accendi il pannello | Prima dice che cosa cambia sul server il suo avvio, e perché. Poi lo avvia come servizio di FreeBSD, adesso e ogni volta che il server parte, e lo chiede col suo nome, come farebbe un browser. Poi mostra l'indirizzo e un codice per il primo accesso | La posta e la webmail: funzionano anche col pannello spento |

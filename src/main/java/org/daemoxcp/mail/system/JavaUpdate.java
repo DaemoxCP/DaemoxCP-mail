@@ -451,6 +451,40 @@ public final class JavaUpdate {
     /** Where the scripts' folders and logs are; a test may put another in its place. */
     static Path logs = Path.of(JDK_DIR);
 
+    /**
+     * At the start: of the Java of before the last copy is kept, the one of the way back. Until 1.0.9 every update left its
+     * package, some 185 MB, for ever (740 MB on a real server, 28/12/2026). The logs stay; so does a folder with anything the
+     * panel did not put there. Nothing is done while an update works, was cut, or has not been answered on.
+     */
+    public static void forgetOldCopies() {
+        try {
+            if (!Files.isDirectory(logs, java.nio.file.LinkOption.NOFOLLOW_LINKS) || script() != Script.ENDED
+                    || Files.exists(logs.resolve(Path.of(WAY_BACK).getFileName()), java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
+            java.util.List<Path> copies = new ArrayList<>();
+            try (var all = Files.list(logs)) {
+                for (Path d : all.filter(f -> f.getFileName().toString().matches("[0-9]{8}-[0-9]{6}") && Files.isDirectory(f, java.nio.file.LinkOption.NOFOLLOW_LINKS)).toList())
+                    if (!packages(d).isEmpty()) copies.add(d);
+            }
+            copies.sort(java.util.Comparator.comparing((Path d) -> d.getFileName().toString()).reversed());
+            int gone = 0;
+            for (Path d : copies.subList(Math.min(1, copies.size()), copies.size())) {
+                for (Path p : packages(d)) Files.delete(p);
+                Files.deleteIfExists(d.resolve("upgrade-jdk.sh"));
+                try (var left = Files.list(d)) { if (left.findAny().isEmpty()) Files.delete(d); }
+                gone++;
+            }
+            if (gone > 0) UpdateManager.LOGGER.info("[JavaUpdate] DONE: " + gone + " packages of older Java removed, the last one stays for the way back: " + copies.getFirst());
+        } catch (java.io.IOException | RuntimeException e) {
+            UpdateManager.LOGGER.log(java.util.logging.Level.WARNING, "[JavaUpdate] the older copies of Java were not removed", e);
+        }
+    }
+
+    private static java.util.List<Path> packages(Path folder) throws java.io.IOException {
+        try (var all = Files.list(folder)) {
+            return all.filter(f -> f.getFileName().toString().endsWith(".pkg") && Files.isRegularFile(f, java.nio.file.LinkOption.NOFOLLOW_LINKS)).toList();
+        }
+    }
+
     /** The log written last, or null. */
     private static Path lastLog() {
         try (var all = Files.list(logs)) {

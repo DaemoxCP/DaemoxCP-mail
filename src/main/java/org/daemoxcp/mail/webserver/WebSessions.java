@@ -157,6 +157,8 @@ public final class WebSessions {
             throw new IllegalStateException("Session not created", e);
         }
         AuthStore.loggedIn(adminId);
+        // The expired ones, with their addresses, go now: until 1.0.9 only a restart of the panel took them away.
+        AuthStore.purgeSessions();
         return token;
     }
 

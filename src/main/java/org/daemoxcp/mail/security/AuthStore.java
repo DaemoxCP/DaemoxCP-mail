@@ -463,7 +463,7 @@ public final class AuthStore {
 
     public record CodeRow(long id, long adminId, String codeHash, int attempts, String targetEnc, String targetIndex) {}
 
-    /** Saves a new code and cancels those of the same administrator that are still valid. */
+    /** Saves a new code and cancels those of the same administrator that are still valid; the ones expired for more than a day go. */
     public static boolean saveCode(CodeFlow flow, long adminId, String codeHash, Instant expires, String targetEnc, String targetIndex) {
         LocalDateTime now = utc(now());
         try (PreparedStatement inv = db().prepareStatement(flow.invalidate);
@@ -479,7 +479,9 @@ public final class AuthStore {
                 ins.setString(5, targetEnc);
                 ins.setString(6, targetIndex);
             }
-            return ins.executeUpdate() == 1;
+            boolean saved = ins.executeUpdate() == 1;
+            purgeCodes(flow);
+            return saved;
         } catch (SQLException e) {
             LOGGER.log(Level.WARNING, "Code not saved (" + flow + ")", e);
             return false;
@@ -529,10 +531,16 @@ public final class AuthStore {
         }
     }
 
-    /** Removes the codes that expired more than a day ago and the expired sessions. */
-    public static void purgeExpired() {
+    /** At the start: the codes that expired more than a day ago and the expired sessions. */
+    static void purgeExpired() {
+        purgeCodes(CodeFlow.values());
+        purgeSessions();
+    }
+
+    /** The codes that expired more than a day ago: at every new one of the same kind too, or a panel left on for months keeps them all. */
+    private static void purgeCodes(CodeFlow... flows) {
         LocalDateTime limit = utc(now().minusSeconds(86400));
-        for (CodeFlow f : CodeFlow.values()) {
+        for (CodeFlow f : flows) {
             try (PreparedStatement p = db().prepareStatement(f.purge)) {
                 p.setObject(1, limit);
                 p.executeUpdate();
@@ -540,6 +548,10 @@ public final class AuthStore {
                 LOGGER.log(Level.WARNING, "Old codes not purged (" + f + ")", e);
             }
         }
+    }
+
+    /** The expired sessions: at every new one too (WebSessions.create). */
+    public static void purgeSessions() {
         try (PreparedStatement p = db().prepareStatement(SqlCatalog.AUTH_PURGE_EXPIRED)) {
             p.setObject(1, utc(now()));
             p.setObject(2, utc(now().minusSeconds(org.daemoxcp.mail.webserver.WebSessions.IDLE_SECONDS)));

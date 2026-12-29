@@ -95,6 +95,7 @@ final class WebPartMain {
             org.daemoxcp.mail.webserver.WebSessions.adoptRunKey(sessionKey);
             SSLMailServer server = new SSLMailServer(port, certContent, keyContent, SSLMailServer.Mode.WEB_PART);
             server.start();
+            org.daemoxcp.mail.system.TimeSetup.follow();
             System.out.println("Web part listening on https://" + host + ":" + port + " as " + System.getProperty("user.name")
                     + " (pid " + ProcessHandle.current().pid() + ")");
             System.out.flush();

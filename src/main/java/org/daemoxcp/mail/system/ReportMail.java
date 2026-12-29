@@ -189,13 +189,13 @@ public final class ReportMail {
         // --- services ---
         JSONArray sv = d.optJSONArray("services");
         if (sv != null) {
-            int active = 0;
-            for (int i = 0; i < sv.length(); i++) if (sv.getJSONObject(i).optBoolean("active")) active++;
+            List<String> running = ReportServices.running(sv), down = ReportServices.named(sv, false), off = ReportServices.named(sv, true);
             List<Block> b = new ArrayList<>();
             b.add(new Facts(List.<String[]>of(new String[]{I18n.t(lang, "mail.report.fact.servicesRunning"),
-                    I18n.t(lang, "mail.report.fact.nOfTotal", Map.of("n", active, "total", sv.length()))})));
-            List<String> down = strings(d.optJSONArray("inactiveServices"));
+                    I18n.t(lang, "mail.report.fact.nOfTotal", Map.of("n", running.size(), "total", running.size() + down.size()))
+                            + (running.isEmpty() ? "" : ": " + String.join(", ", running))})));
             if (!down.isEmpty()) b.add(new Bullets(I18n.t(lang, "mail.report.list.notRunning"), down));
+            if (!off.isEmpty()) b.add(new Bullets(I18n.t(lang, "mail.report.list.turnedOff"), off));
             out.add(new Section(I18n.t(lang, "mail.report.section.services"), b));
         }
 

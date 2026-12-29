@@ -192,7 +192,7 @@ public class InstallScriptDriftTest {
     static final String PID4 = "/var/run/drift-probe.4.pid", PID6 = "/var/run/drift-probe.6.pid";
     static final int PORT = 47425;
     static Path work;
-    static boolean createdReposDir;
+    static boolean createdReposDir, createdPkgDir;
 
     private static boolean onFreeBsdAsRoot() {
         return sh("uname -s").trim().equals("FreeBSD") && sh("id -u").trim().equals("0");
@@ -216,6 +216,7 @@ public class InstallScriptDriftTest {
             // On a freshly installed machine the folder is not there: the branch change creates it.
             // Measured on the VM restored on 24/10/2026, where the test fell here.
             if (!Files.isDirectory(Path.of(REPO_CONF).getParent())) {
+                createdPkgDir = !Files.isDirectory(Path.of(REPO_CONF).getParent().getParent());
                 Files.createDirectories(Path.of(REPO_CONF).getParent());
                 createdReposDir = true;
             }
@@ -228,7 +229,7 @@ public class InstallScriptDriftTest {
                 System.out.println(repos);
                 return;
             }
-            for (String flow : new String[]{"guided", "unprotected", "maintenance"}) {
+            for (String flow : new String[]{"guided", "unprotected"}) {
                 runCase(flow, "1.1", true);
                 runCase(flow, "1.2", false);
             }
@@ -237,6 +238,7 @@ public class InstallScriptDriftTest {
             sh("rm -f " + REPO_CONF + "; rm -rf " + REPO_DB + " " + work);
             removeWayBacks(bootEnvironmentsBefore);
             if (createdReposDir) sh("rmdir " + Path.of(REPO_CONF).getParent());
+            if (createdPkgDir) sh("rmdir " + Path.of(REPO_CONF).getParent().getParent());
             // The "before" copies the dirty cases set aside: they belong to the test.
             for (String d : sh("ls " + SAVED_DIR + " 2>/dev/null").split("\n"))
                 if (!d.isBlank() && !savedBefore.contains(d.trim())) sh("rm -rf " + SAVED_DIR + "/" + d.trim());
@@ -297,11 +299,7 @@ public class InstallScriptDriftTest {
                 plan = st.optJSONObject("plan");
                 signature = st.optString("signature");
             }
-            default -> {
-                JSONObject pv = PackageOverview.maintenancePreview();
-                plan = pv.optJSONObject("plan");
-                signature = pv.optString("signature");
-            }
+            default -> throw new IllegalArgumentException(flow);
         }
         Set<String> inPlan = new TreeSet<>();
         JSONArray ch = plan == null ? new JSONArray() : plan.optJSONArray("changes");
@@ -313,8 +311,7 @@ public class InstallScriptDriftTest {
         }
         start = switch (flow) {
             case "guided" -> GuidedUpdate.startGuidedUpdate(PKG, signature);
-            case "unprotected" -> PackageMaintenance.startUnlockedPackagesUpdate(signature);
-            default -> PackageMaintenance.startMaintenance(signature);
+            default -> PackageMaintenance.startUnlockedPackagesUpdate(signature);
         };
         String id = start.optString("jobId");
         if (id.isEmpty()) { check(flow + " " + version + ": the job starts (" + start + ")", false); return; }

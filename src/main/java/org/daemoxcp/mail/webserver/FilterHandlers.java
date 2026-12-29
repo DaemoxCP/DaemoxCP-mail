@@ -55,7 +55,6 @@ final class FilterHandlers {
      *        - remove_cidr_bl     {cidr: "..."}
      *        - add_country        {country: "it"}
      *        - remove_country     {country: "it"}
-     *        - sync_geo           {country: "it"}        (downloads the zone file from ipdeny)
      *        - sync_geo_all       (downloads the zone files for all the selected countries)
      *        - apply              (regenerates the anchor + syntax check + loads it into the kernel)
      */
@@ -198,17 +197,6 @@ final class FilterHandlers {
                             response.put("message", I18n.tr("server.fw.presetApplied", Map.of("group", groupId, "n", added)));
                             server.audit.logAudit("FW_PRESET_APPLIED", clientIp, "group=" + groupId + " added=" + added);
                         }
-                    }
-                    case "sync_geo" -> {
-                        String cc = req.optString("country", "").trim().toLowerCase();
-                        org.daemoxcp.mail.security.PfFirewallManager.SyncResult sr = server.firewallManager.syncCountry(cc);
-                        response.put("success", sr.success);
-                        response.put("message", sr.success ? sr.message : I18n.tr("server.errorWith", Map.of("error", String.valueOf(sr.error))));
-                        if (sr.success) sayListsLoaded(response);
-                        response.put("country", sr.country);
-                        response.put("cidr_count", sr.cidrCount);
-                        server.audit.logAudit(sr.success ? "FW_GEO_SYNC_OK" : "FW_GEO_SYNC_FAIL", clientIp,
-                            "cc=" + cc + " count=" + sr.cidrCount);
                     }
                     case "sync_geo_all" -> {
                         java.util.List<org.daemoxcp.mail.security.PfFirewallManager.SyncResult> results =

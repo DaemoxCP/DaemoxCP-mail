@@ -992,11 +992,11 @@ async function rmRemove(entryName) {
     }
     const sv = r.services || [];
     if (sv.length) {
-        const down = sv.filter(x => !x.active);
+        const down = sv.filter(x => !x.active && !x.off);
         h += '<div class="small ' + (down.length ? 'text-danger' : 'text-success') + '">'
            + (down.length
               ? escHtml(t('up.servicesDown', { list: down.map(x => x.name).join(', ') }))
-              : escHtml(tn('up.servicesUp', sv.length)))
+              : escHtml(tn('up.servicesUp', sv.filter(x => x.active).length)))
            + '</div>';
     }
     if (r.log) h += '<pre class="upd-log mt-1">' + escHtml(r.log) + '</pre>';

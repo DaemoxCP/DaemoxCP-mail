@@ -353,33 +353,16 @@ public class CommandTimeLimitTest {
                 !(Boolean) answersName.invoke(null, List.of(), "mail.example.test")
                         && !(Boolean) answersName.invoke(null, null, "mail.example.test"));
 
-        Class<?> unbound = Class.forName("org.daemoxcp.mail.webserver.UnboundHandlers");
-        Method ipv4 = unbound.getDeclaredMethod("answersIpv4", List.class);
-        ipv4.setAccessible(true);
-        String refused = ";; communications error to 127.0.0.1#5399: connection refused\n"
-                + ";; communications error to 127.0.0.1#5399: connection refused\n;; no servers could be reached\n";
-        check("after the switch to unbound: dig's error line was an address for the old check",
-                refused.trim().matches("(?s).*\\b\\d+\\.\\d+\\.\\d+\\.\\d+\\b.*"));
-        check("and is no answer now", !(Boolean) ipv4.invoke(null, Shell.digAnswers(result(9, refused, false))));
-        check("an address is an answer; a name alone (a CNAME without its address) is not",
-                (Boolean) ipv4.invoke(null, List.of("www.freebsd.org.", "96.47.72.84"))
-                        && !(Boolean) ipv4.invoke(null, List.of("www.freebsd.org.")));
         if (probe.exitCode() != -2) {
             Shell.Result r = Shell.digShort("@127.0.0.1", "-p", "5399", "A", "freebsd.org");
             System.out.println("    dig to a closed port: exit " + r.exitCode() + ": " + r.output().trim().replace("\n", " | "));
-            check("for real, a resolver that refuses: exit 9, not asked, no address",
-                    r.exitCode() == 9 && Shell.digAnswers(r) == null && !(Boolean) ipv4.invoke(null, Shell.digAnswers(r)));
+            check("for real, a resolver that refuses: exit 9, not asked",
+                    r.exitCode() == 9 && Shell.digAnswers(r) == null);
             Method pageDig = answers.getDeclaredMethod("dig", String[].class);
             pageDig.setAccessible(true);
             check("the pages' dig, to the same resolver: not asked (null), not dig's lines",
                     pageDig.invoke(null, (Object) new String[] {"@127.0.0.1", "-p", "5399", "A", "freebsd.org"}) == null);
         }
-        String unboundSrc = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/UnboundHandlers.java"));
-        int from = unboundSrc.indexOf("4. Post-flight test"), to = unboundSrc.indexOf("Rollback", from);
-        String postFlight = from < 0 || to < 0 ? "" : unboundSrc.substring(from, to);
-        check("the check after the switch to unbound reads dig through the shared reading",
-                postFlight.contains("answersIpv4(") && postFlight.contains("Shell.digAnswers(")
-                        && !postFlight.contains("ProcessBuilder"));
         List<String> own = new ArrayList<>();
         for (String c : new String[] {"webserver/SSLMailServer", "webserver/DnsAnswers", "webserver/SettingsHandlers",
                 "webserver/WebmailHandlers"}) {
@@ -429,7 +412,7 @@ public class CommandTimeLimitTest {
         for (Map.Entry<String, Integer> e : readUsed.entrySet()) if (e.getValue() == 0) readStale.add(e.getKey());
         check("every reason here still has its read " + readStale, readStale.isEmpty());
 
-        for (String c : new String[] {"Fail2banHealthHandlers", "ClamavHandlers", "UnboundHandlers"}) {
+        for (String c : new String[] {"Fail2banHealthHandlers", "ClamavHandlers"}) {
             Method run = Class.forName("org.daemoxcp.mail.webserver." + c).getDeclaredMethod("run", int.class, String[].class);
             run.setAccessible(true);
             long t1 = System.nanoTime();
@@ -446,13 +429,6 @@ public class CommandTimeLimitTest {
                 I18n.tr("server.cmd.timedOut", Map.of("what", "sysrc", "s", "10"))
                         .equals(exitText.invoke(null, "sysrc", new Shell.Result(-1, "", true, List.of("sysrc")), 10))
                         && "sysrc exit=3".equals(exitText.invoke(null, "sysrc", new Shell.Result(3, "", false, List.of("sysrc")), 10)));
-        Method refusedConf = unbound.getDeclaredMethod("checkconfRefused", Shell.Result.class);
-        refusedConf.setAccessible(true);
-        check("unbound-checkconf: a failure or no answer refuses the file; a checkconf that is not there does not",
-                (Boolean) refusedConf.invoke(null, new Shell.Result(1, "syntax error", false, List.of("x")))
-                        && (Boolean) refusedConf.invoke(null, new Shell.Result(-1, "", true, List.of("x")))
-                        && !(Boolean) refusedConf.invoke(null, new Shell.Result(-2, "IOException: Cannot run program", false, List.of("x")))
-                        && !(Boolean) refusedConf.invoke(null, new Shell.Result(0, "no errors", false, List.of("x"))));
         String clamav = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/ClamavHandlers.java"));
         check("the antivirus page says when rspamd did not reload, not 'reloaded'",
                 clamav.contains("reload.success() ? I18n.tr(\"server.clamav.confWritten\")")

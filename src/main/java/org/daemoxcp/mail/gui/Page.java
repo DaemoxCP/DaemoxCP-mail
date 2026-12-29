@@ -17,6 +17,7 @@ import com.googlecode.lanterna.gui2.Label;
 import com.googlecode.lanterna.gui2.LinearLayout;
 import com.googlecode.lanterna.gui2.MultiWindowTextGUI;
 import com.googlecode.lanterna.gui2.Panel;
+import com.googlecode.lanterna.gui2.TextBox;
 import com.googlecode.lanterna.gui2.TextGUIGraphics;
 import com.googlecode.lanterna.gui2.Window;
 import com.googlecode.lanterna.gui2.WindowListenerAdapter;
@@ -28,14 +29,17 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /**
  * A page of the terminal menu (28/12/2026): lines of text, entries to choose from with their state beside them, buttons
  * below; whole in a terminal of 80 x 24, in the middle of a larger one, scrolled in a smaller one. The same class in both
  * panels.
  *
+ * <p>Or something to write below the text: {@link #field}.
+ *
  * <p>With the keyboard only: the arrows move, Enter opens, an entry's number or letter opens it at once, the space bar
- * ticks, Tab goes to the buttons, Esc leaves. What a state is, is always written: the colour only repeats it. The cursor
+ * ticks, Tab goes to the buttons, Esc leaves; in a long list ({@link #letters}) the first letters typed go to the entry. What a state is, is always written: the colour only repeats it. The cursor
  * stands on the entry one is on, for who reads the terminal with a screen reader.
  */
 public final class Page {
@@ -85,6 +89,31 @@ public final class Page {
     private String hint = "";
     private int selected = NOTHING;
     private int width = WIDE;
+    private boolean letters;
+    private final List<Field> fields = new ArrayList<>();
+    /** The button that empties the first field instead of closing the page, and the one that Enter in a field presses; or -1. */
+    private int clears = -1, enters = -1;
+
+    /** Something to write, with its name above it where there is one. */
+    private record Field(String name, Box box) { }
+
+    /** A field of one line, or of the lines that are left ({@code many}): there a pasted PEM keeps its own, and Enter makes one more. */
+    private static final class Box extends TextBox {
+        final boolean many;
+        Runnable enter;
+
+        Box(String value, boolean many) {
+            super(new TerminalSize(WIDE, 1), value, many ? Style.MULTI_LINE : Style.SINGLE_LINE);
+            this.many = many;
+        }
+
+        @Override
+        public synchronized Interactable.Result handleKeyStroke(KeyStroke key) {
+            if (many || enter == null || key.getKeyType() != KeyType.Enter) return super.handleKeyStroke(key);
+            enter.run();
+            return Interactable.Result.HANDLED;
+        }
+    }
 
     public Page(String title) { this.title = title; }
 
@@ -153,15 +182,47 @@ public final class Page {
         return this;
     }
 
+    /**
+     * A field below the text, with what it holds now; {@code many}: of several lines. {@code allowed}: what can be typed in
+     * it, null for anything. Not on a page with entries. Enter in one of one line goes on, as Tab does.
+     */
+    public Page field(String name, String value, boolean many, Pattern allowed) {
+        Box box = new Box(value == null ? "" : value, many);
+        if (allowed != null) box.setValidationPattern(allowed);
+        fields.add(new Field(name, box));
+        return this;
+    }
+
+    /** What is written in a field, as it was typed. */
+    public String typed(int field) { return fields.get(field).box().getText(); }
+
+    /** A button that empties the first field and stays on the page. */
+    public Page clears(String label) {
+        clears = buttons.size();
+        return buttons(label);
+    }
+
+    /** Enter in a field presses this button ({@link #BUTTON} and more). */
+    public Page enters(int button) {
+        enters = button - BUTTON;
+        return this;
+    }
+
     /** The last line, below the buttons: how to move. */
     public Page hint(String text) {
         hint = text;
         return this;
     }
 
-    /** The entry the page opens on. */
+    /** The entry the page opens on; {@link #BUTTON}: its first button. */
     public Page open(int id) {
         selected = id;
+        return this;
+    }
+
+    /** A long list: letters typed one after the other go to the entry that starts with them, one alone to the next with it. */
+    public Page letters() {
+        letters = true;
         return this;
     }
 
@@ -182,16 +243,30 @@ public final class Page {
         String below = hint.isEmpty() ? "" : wrap(hint, width);
         int belowRows = below.isEmpty() ? 0 : 1 + below.split("\n", -1).length;
         BasicWindow window = new BasicWindow(title);
-        Lines lines = new Lines(rows, new TerminalSize(width, Math.max(1, Math.min(TALL, screen.getRows()) - 2 - 2 - belowRows)), selected,
-                id -> { answer[0] = id; window.close(); });
-        Panel all = new Panel(new GridLayout(1).setLeftMarginSize(1).setRightMarginSize(1).setVerticalSpacing(0));
+        int room = Math.max(1, Math.min(TALL, screen.getRows()) - 2 - 2 - belowRows);
+        // The fields right below the text; a field of several lines takes what is left, three at least: there the text scrolls.
+        int names = (int) fields.stream().filter(f -> !f.name().isEmpty()).count(), many = (int) fields.stream().filter(f -> f.box().many).count();
+        int tall = many == 0 ? 0 : Math.max(3, (room - rows.size() - names - (fields.size() - many)) / many);
+        int written = names + fields.size() - many + many * tall;
+        int text = fields.isEmpty() ? room : Math.max(1, Math.min(rows.size(), room - written));
+        Lines lines = new Lines(rows, new TerminalSize(width + 1, text), selected,
+                id -> { answer[0] = id; window.close(); }, letters);
+        // The margin at the right is the lines' own: the arrow that says there is more stands in it, and covers nothing.
+        Panel all = new Panel(new GridLayout(1).setLeftMarginSize(1).setRightMarginSize(0).setVerticalSpacing(0));
         all.addComponent(lines);
-        all.addComponent(new EmptySpace(new TerminalSize(1, 1)));
+        for (Field f : fields) {
+            if (!f.name().isEmpty()) all.addComponent(new Label(f.name()));
+            f.box().setPreferredSize(new TerminalSize(width, f.box().many ? tall : 1));
+            f.box().enter = enters < 0 ? null : () -> { answer[0] = BUTTON + enters; window.close(); };
+            all.addComponent(f.box());
+        }
+        all.addComponent(new EmptySpace(new TerminalSize(1, fields.isEmpty() ? 1 : Math.max(1, room - text - written + 1))));
         Panel row = new Panel(new LinearLayout(Direction.HORIZONTAL).setSpacing(3));
         Button first = null;
         for (int i = 0; i < buttons.size(); i++) {
             int n = BUTTON + i;
-            Button b = new Button(buttons.get(i), () -> { answer[0] = n; window.close(); });
+            Button b = i == clears ? new Button(buttons.get(i), () -> { fields.get(0).box().setText(""); fields.get(0).box().takeFocus(); })
+                    : new Button(buttons.get(i), () -> { answer[0] = n; window.close(); });
             if (first == null) first = b;
             row.addComponent(b);
         }
@@ -209,7 +284,8 @@ public final class Page {
             /** A page to read, with nothing to choose in it: the keys that scroll it work with the buttons selected. */
             @Override
             public void onInput(Window w, KeyStroke key, AtomicBoolean deliver) {
-                if (!lines.isFocusable() && lines.scroll(key.getKeyType())) deliver.set(false);
+                if (lines.isFocusable() || !fields.isEmpty() && (rows.size() <= text || key.getKeyType() != KeyType.PageUp && key.getKeyType() != KeyType.PageDown)) return;
+                if (lines.scroll(key.getKeyType())) deliver.set(false);
             }
 
             @Override
@@ -217,7 +293,8 @@ public final class Page {
                 if (key.getKeyType() == KeyType.Character && lines.open(key.getCharacter())) handled.set(true);
             }
         });
-        if (!lines.isFocusable() && first != null) window.setFocusedInteractable(first);
+        if (!fields.isEmpty()) window.setFocusedInteractable(fields.get(0).box());
+        else if ((!lines.isFocusable() || selected == BUTTON) && first != null) window.setFocusedInteractable(first);
 
         AtomicBoolean over = new AtomicBoolean();
         if (again != null) {
@@ -261,14 +338,18 @@ public final class Page {
     private static final class Lines extends AbstractInteractableComponent<Lines> {
         private final TerminalSize size;
         private final java.util.function.IntConsumer chosen;
+        /** The letters typed so far, and when the last one was; null where letters are the entries' keys. */
+        private final StringBuilder typed;
+        private long typedAt;
         private List<Row> rows;
         /** The row one is on (an index), or -1; and the first one shown. */
         private int at = -1, top;
 
-        Lines(List<Row> rows, TerminalSize size, int selected, java.util.function.IntConsumer chosen) {
+        Lines(List<Row> rows, TerminalSize size, int selected, java.util.function.IntConsumer chosen, boolean letters) {
             this.rows = List.copyOf(rows);
             this.size = size;
             this.chosen = chosen;
+            this.typed = letters ? new StringBuilder() : null;
             for (int i = 0; i < rows.size(); i++)
                 if (rows.get(i).id >= 0 && (at < 0 || rows.get(i).id == selected)) at = i;
             show();
@@ -289,6 +370,31 @@ public final class Page {
             for (Row r : rows) {
                 if (r.id < 0 || r.key == '\0' || Character.toLowerCase(r.key) != Character.toLowerCase(key)) continue;
                 chosen.accept(r.id);
+                return true;
+            }
+            return false;
+        }
+
+        /** To the entry that starts with what was typed, the letters of the last second and a half together. */
+        private void type(char letter) {
+            long now = System.nanoTime();
+            if (now - typedAt > 1_500_000_000L) typed.setLength(0);
+            typedAt = now;
+            typed.append(Character.toLowerCase(letter));
+            if (typed.length() > 1 && to(typed.toString(), 0)) return;
+            typed.setLength(0);
+            typed.append(Character.toLowerCase(letter));
+            to(typed.toString(), 1);
+        }
+
+        /** From the entry one is on, or the one after it, around the list. */
+        private boolean to(String start, int from) {
+            for (int i = from; i < rows.size() + from; i++) {
+                int n = (Math.max(0, at) + i) % rows.size();
+                if (rows.get(n).id < 0 || !rows.get(n).text.strip().toLowerCase(java.util.Locale.ROOT).startsWith(start)) continue;
+                at = n;
+                show();
+                invalidate();
                 return true;
             }
             return false;
@@ -346,6 +452,10 @@ public final class Page {
                         invalidate();
                         return Interactable.Result.HANDLED;
                     }
+                    if (typed != null) {
+                        type(key.getCharacter());
+                        return Interactable.Result.HANDLED;
+                    }
                     return open(key.getCharacter()) ? Interactable.Result.HANDLED : Interactable.Result.UNHANDLED;
                 default: return super.handleKeyStroke(key);
             }
@@ -361,7 +471,7 @@ public final class Page {
                 public TerminalSize getPreferredSize(Lines l) { return l.size; }
 
                 @Override
-                public void drawComponent(TextGUIGraphics g, Lines l) { l.draw(g, g.getSize().getColumns()); }
+                public void drawComponent(TextGUIGraphics g, Lines l) { l.draw(g, g.getSize().getColumns() - 1); }
             };
         }
 
@@ -383,8 +493,8 @@ public final class Page {
             }
             // More above or below than there is room for.
             g.applyThemeStyle(theme.getNormal());
-            if (top > 0) g.putString(columns - 1, 0, "\u2191");
-            if (top + size.getRows() < rows.size()) g.putString(columns - 1, size.getRows() - 1, "\u2193");
+            if (top > 0) g.putString(columns, 0, "\u2191");
+            if (top + size.getRows() < rows.size()) g.putString(columns, size.getRows() - 1, "\u2193");
         }
 
         /** On the entry one is on, its colour is the selection's. */

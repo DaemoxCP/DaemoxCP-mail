@@ -292,7 +292,7 @@ public class GuidedSetupTest {
         List<String> cut = new java.util.ArrayList<>();
         for (String n : names) if (!s.contains(t(n))) cut.add(t(n));
         check(what + "every name whole" + (cut.isEmpty() ? "" : ", but " + cut), cut.isEmpty());
-        check(what + "its frame whole, and both buttons", s.lines().filter(r -> r.contains("\u2514")).count() >= 3 && s.contains("\u255A") && shows(t("console.save").strip()));
+        check(what + "its frame whole, and both buttons", s.lines().filter(r -> r.contains("\u2514")).count() >= 3 && shows(t("console.save").strip()));
         if (!cut.isEmpty()) OUT.println(s);
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (int i = 0; i < names.size() * 2; i++) {
@@ -415,7 +415,8 @@ public class GuidedSetupTest {
             step(t("console.confirmTitle"), t("console.confirmSave"), NAME);
             // Cancel has the focus: Tab to OK.
             key(KeyType.Tab, KeyType.Enter);
-            check("  saved, and what to do if the panel is running", shows(t("console.guide.saved", "service", "daemoxcp_mail")));
+            check("  saved, and when the panel uses it", shows(org.daemoxcp.mail.system.ServiceStart.on()
+                    ? t("console.guide.saved", "service", "daemoxcp_mail") : t("console.guide.savedOff")));
             key(KeyType.Enter);
             menu.join(10_000);
             check("  the menu again", !menu.isAlive() && broken == null);

@@ -167,13 +167,6 @@ public final class FreebsdHalfway {
         return listed.substring(listed.lastIndexOf('/') + 1);
     }
 
-    /** The programs that still ask for one of the libraries to remove. */
-    static List<Path> usersOfOldLibraries() {
-        Set<String> names = new TreeSet<>();
-        for (String l : librariesToRemove()) names.add(name(l));
-        return users(roots, names);
-    }
-
     /**
      * Is only the last run left, and does an installed package still ask for a library it would take away? Then the
      * packages go first: their new versions are built for this FreeBSD.

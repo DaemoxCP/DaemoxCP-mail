@@ -1,7 +1,6 @@
 package org.daemoxcp.mail.webserver;
 
 import java.security.SecureRandom;
-import java.util.Base64;
 import java.util.regex.Pattern;
 
 /**
@@ -66,15 +65,6 @@ public class SecurityUtils {
     private static final Pattern ALPHANUMERIC_PATTERN = Pattern.compile("^[a-zA-Z0-9]+$");
 
     /**
-     * Generates a cryptographically secure CSRF token.
-     */
-    public static String generateCsrfToken() {
-        byte[] bytes = new byte[32];
-        secureRandom.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    /**
      * Validates CSRF token using constant-time comparison.
      */
     public static boolean validateCsrfToken(String expected, String actual) {
@@ -116,11 +106,6 @@ public class SecurityUtils {
         return EMAIL_PATTERN.matcher(email).matches();
     }
 
-    public static boolean isAlphanumeric(String input) {
-        if (input == null) return false;
-        return ALPHANUMERIC_PATTERN.matcher(input).matches();
-    }
-
     /**
      * Escapes special characters for JSON string values.
      */
@@ -143,15 +128,5 @@ public class SecurityUtils {
             }
         }
         return escaped.toString();
-    }
-
-    public static String sanitizeInput(String input) {
-        if (input == null) return null;
-        StringBuilder sanitized = new StringBuilder();
-        for (int i = 0; i < input.length(); i++) {
-            char c = input.charAt(i);
-            if (c >= 32 && c <= 126) sanitized.append(c);
-        }
-        return sanitized.toString();
     }
 }

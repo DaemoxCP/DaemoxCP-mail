@@ -20,10 +20,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class FormLayout {
     /** A box is this wide where there is room. */
     private static final int WIDE = 40;
-    /** Left and right together: the window's edge, the double line, the group's edge, a column of margin for each grid. */
-    private static final int SIDES = 10;
-    /** The rows that are not fields nor text: the edges of the window, of the double line, of the two groups, the buttons. */
-    private static final int EDGES = 9;
+    /** Left and right together: the window's edge, the group's edge, a column of margin for each grid. */
+    private static final int SIDES = 8;
+    /** The rows that are not fields nor text: the edges of the window, of the two groups, the buttons. */
+    private static final int EDGES = 7;
     private static final int GAP = 3;
 
     private record Field(String name, Box box, String hint) { }
@@ -94,8 +94,8 @@ final class FormLayout {
         all.addComponent(row);
 
         Window window = new BasicWindow(title);
-        window.setComponent(all.withBorder(Borders.doubleLine()));
-        window.setHints(List.of(Window.Hint.CENTERED));
+        window.setComponent(all);
+        window.setHints(List.of(Window.Hint.CENTERED, Window.Hint.NO_POST_RENDERING));
         window.addWindowListener(new WindowListenerAdapter() {
             @Override
             public void onUnhandledInput(Window w, KeyStroke key, AtomicBoolean handled) {

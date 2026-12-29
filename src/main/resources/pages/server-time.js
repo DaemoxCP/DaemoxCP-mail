@@ -1,5 +1,5 @@
         // The server's time (Diagnostics page): what its clock says, and its time zone chosen from all there are, the area and then the
-        // city, as in the terminal menu. Only the time zone: not the clock, not the DNS. The same in DaemoxCP Web.
+        // city, as in the terminal menu. ntpd can be turned on; the DNS has its own card. The same in DaemoxCP Web.
 
         let serverTimeAreas = [];
 
@@ -25,6 +25,8 @@
             }));
             serverTimeCities(r.zone);
             now.textContent = t('serverTime.now', { time: r.now, zone: r.zone });
+            document.getElementById('time-clock').textContent = t(r.clock ? 'serverTime.clock' : 'serverTime.clockNot');
+            document.getElementById('time-keep').hidden = r.clock;
             ['time-area', 'time-city', 'time-change'].forEach(id => { document.getElementById(id).disabled = false; });
         }
 
@@ -48,6 +50,16 @@
             panelIconText(text, 'fa-circle-check', t('serverTime.done', { zone: r.zone }));
             done.append(text, panelRebootEl('p', 'mb-0', t('serverTime.after')));
             box.replaceChildren(done);
+        }
+
+        async function serverTimeKeep() {
+            const box = document.getElementById('time-result'), button = document.getElementById('time-keep');
+            box.replaceChildren();
+            button.disabled = true;
+            const r = await updApi('time_clock');
+            button.disabled = false;
+            if (panelRefused(r)) return;
+            serverTimeDraw(r);
         }
 
         document.addEventListener('DOMContentLoaded', () => {

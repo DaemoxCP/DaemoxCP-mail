@@ -34,7 +34,7 @@ public class WhatItTouchesTest {
             "programs it runs, and what comes with a package", List.of("/usr/local/bin", "/usr/local/lib", "/usr/local/libexec/dovecot", "/usr/local/libexec/mysqld", "/usr/local/share",
                     "/usr/local/openjdk", "/usr/local/www/roundcubemail", "/usr/local/sbin/acme.sh", "/usr/local/sbin/clamd", "/usr/local/sbin/dovecot", "/usr/local/sbin/nginx",
                     "/usr/local/sbin/php-fpm", "/usr/local/sbin/pkg", "/usr/local/sbin/postalias", "/usr/local/sbin/postcat", "/usr/local/sbin/postconf", "/usr/local/sbin/postfix",
-                    "/usr/local/sbin/postmap", "/usr/local/sbin/postqueue", "/usr/local/sbin/postsuper", "/usr/local/sbin/sendmail", "/usr/local/sbin/unbound", "/usr/local/sbin/unbound-checkconf",
+                    "/usr/local/sbin/postmap", "/usr/local/sbin/postqueue", "/usr/local/sbin/postsuper", "/usr/local/sbin/sendmail", "/usr/local/sbin/unbound",
                     "/usr/local/etc/rc.d/clamav_clamd", "/usr/local/etc/newsyslog.conf.d/acme.sh.conf", "/usr/local/etc/fail2ban/jail.conf", "/var/db/clamav", "/var/spool/postfix/pid"),
             "somebody else's, only looked for or copied aside", List.of("/usr/local/etc/letsencrypt", "/usr/local/etc/my.cnf", "/usr/local/www/apache24"),
             "only the beginning of names the table has, or the end of a copy's", List.of("/etc/pf", "/usr/local/etc/php", "/etc/dovecot.conf"),

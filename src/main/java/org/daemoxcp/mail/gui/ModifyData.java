@@ -36,7 +36,7 @@ public class ModifyData implements GuidedSetup.Form {
     private Button submitButton;
     private Button exitButton;
     private final dataBaseManager database_manager;
-    private WindowBasedTextGUI gui;
+    private MultiWindowTextGUI gui;
     private Window window;
 
     private static final Pattern PORT_PATTERN = Pattern.compile("^[0-9]{1,5}$");
@@ -113,7 +113,7 @@ public class ModifyData implements GuidedSetup.Form {
 
     /** The menu's step 2, the panel: one question at a time, or the whole form. */
     public void open(MultiWindowTextGUI gui) {
-        int how = GuidedSetup.choose(gui, I18n.tr("console.cfg.title"), I18n.tr("console.guide.choose"),
+        int how = MenuPages.pick(gui, I18n.tr("console.cfg.title"), I18n.tr("console.guide.choose"),
                 I18n.tr("console.guide.stepByStep"), I18n.tr("console.guide.allTogether"), I18n.tr("console.cancel"));
         if (how == 0) new GuidedSetup(gui, this).run();
         else if (how == 1) show(gui);
@@ -141,7 +141,7 @@ public class ModifyData implements GuidedSetup.Form {
     @Override public String withoutCertificate(String name) { return null; }
 
     @Override public String saved() {
-        return I18n.tr("console.guide.saved", Map.of("service", Product.ID));
+        return org.daemoxcp.mail.system.ServiceStart.on() ? I18n.tr("console.guide.saved", Map.of("service", Product.ID)) : I18n.tr("console.guide.savedOff");
     }
 
     /**

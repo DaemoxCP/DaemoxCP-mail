@@ -1,17 +1,17 @@
 package org.daemoxcp.mail.gui;
 
-import com.googlecode.lanterna.TerminalSize;
-import com.googlecode.lanterna.gui2.*;
+import com.googlecode.lanterna.gui2.MultiWindowTextGUI;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.PemTls;
 import org.daemoxcp.mail.system.InstallNames;
 import org.daemoxcp.mail.system.OutsideCheck;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 /**
  * Menu option 2 one question at a time: a name, its certificate, the key; for the panel and for the webmail, with
@@ -20,10 +20,13 @@ import java.util.regex.Pattern;
  * installation must be understood by whoever does it for the first time, and must say what went wrong while it can still
  * be put right. The same in DaemoxCP Web.
  *
- * <p>The windows fit in a terminal of 80 x 24. What is saved goes through the form ({@link ModifyData},
+ * <p>The pages ({@link Page}) fit in a terminal of 80 x 24. What is saved goes through the form ({@link ModifyData},
  * {@link RoundcubeConfig}): the same checks, the same summary, the same way of saving.
  */
 public final class GuidedSetup {
+
+    /** What can be typed for a name; more than a name has, to say what is wrong with it. */
+    private static final Pattern NAME = Pattern.compile("[a-zA-Z0-9.:\\[\\]/-]*");
 
     /** Where a step leads. */
     enum Go { NEXT, BACK, CANCEL }
@@ -179,7 +182,7 @@ public final class GuidedSetup {
         while (true) {
             String problem = waiting(gui, named, name);
             if (problem == null) return true;
-            int answer = choose(gui, I18n.tr(key(named.whose(), "name.title")), problem,
+            int answer = MenuPages.pick(gui, I18n.tr(key(named.whose(), "name.title")), problem,
                     I18n.tr("console.guide.again"), I18n.tr("console.guide.back"), I18n.tr("console.guide.goOn"));
             if (answer == 2) return true;
             if (answer != 0) return false;
@@ -193,20 +196,9 @@ public final class GuidedSetup {
         return I18n.tr("server.installCheck.webmailPort.text", v) + "\n\n" + I18n.tr("server.installCheck.webmailPort.fix", v);
     }
 
-    /** The DNS asked with a window that says so: without an answer it can take some seconds. */
+    /** The DNS asked with a page that says so: without an answer it can take some seconds. */
     private static String waiting(MultiWindowTextGUI gui, Named named, String name) {
-        BasicWindow w = new BasicWindow(I18n.tr(key(named.whose(), "name.title")));
-        w.setComponent(new Label(I18n.tr("console.guide.name.looking")));
-        w.setHints(Arrays.asList(Window.Hint.CENTERED));
-        gui.addWindow(w);
-        try {
-            gui.updateScreen();
-            return named.inTheDns(name);
-        } catch (java.io.IOException e) {
-            return null;
-        } finally {
-            w.close();
-        }
+        return MenuPages.wait(gui, I18n.tr(key(named.whose(), "name.title")), I18n.tr("console.guide.name.looking"), say -> named.inTheDns(name));
     }
 
     private Go askCertificate() {
@@ -269,7 +261,7 @@ public final class GuidedSetup {
         }
     }
 
-    // ===================== The windows =====================
+    // ===================== The page =====================
 
     /** The answer to a question: where to go, and what was typed. */
     private record Asked(Go go, List<String> values) {
@@ -283,65 +275,24 @@ public final class GuidedSetup {
     }
 
     /**
-     * A window with its text, one field or the administrator's two with their names ({@code who}), and Back, Next, Cancel.
-     * Enter in a field of one line goes to Next's button; Esc cancels.
+     * A page with its text, one field or the administrator's two with their names ({@code who}), and Next, Back, Cancel.
+     * Enter in a field of one line goes to the next one, then to Next's button; Esc cancels.
      */
     private static Asked ask(MultiWindowTextGUI gui, String whose, String title, String text, boolean pem, boolean who, String... values) {
-        TerminalSize screen = gui.getScreen().getTerminalSize();
-        int width = Welcome.width(screen.getColumns());
-        Asked[] answer = {new Asked(Go.CANCEL, "")};
-        BasicWindow w = new BasicWindow(I18n.tr(key(whose, title)));
-        Panel p = new Panel(new LinearLayout(Direction.VERTICAL));
-        String shown = Welcome.wrap(text, width);
-        p.addComponent(new Label(shown));
-        p.addComponent(new EmptySpace(new TerminalSize(1, 1)));
-        // What is left of the screen under the text, for a PEM: at least three lines, at most eight.
-        int lines = pem ? Math.max(3, Math.min(8, screen.getRows() - shown.split("\n", -1).length - 7)) : 1;
-        TextBox[] boxes = new TextBox[values.length];
-        for (int i = 0; i < values.length; i++) {
-            boxes[i] = new TextBox(new TerminalSize(width - 2, lines), values[i] == null ? "" : values[i],
-                    pem ? TextBox.Style.MULTI_LINE : TextBox.Style.SINGLE_LINE);
-            if (who) p.addComponent(new Label(I18n.tr(i == 0 ? "console.guide.who.name" : "console.guide.who.email")));
-            else if (!pem) boxes[i].setValidationPattern(Pattern.compile("[a-zA-Z0-9.:\\[\\]/-]*"));
-            p.addComponent(boxes[i]);
-        }
-        p.addComponent(new EmptySpace(new TerminalSize(1, 1)));
-        Panel buttons = new Panel(new LinearLayout(Direction.HORIZONTAL));
-        java.util.function.Consumer<Go> done = go -> {
-            answer[0] = new Asked(go, Arrays.stream(boxes).map(TextBox::getText).toList());
-            w.close();
-        };
-        buttons.addComponent(new Button(I18n.tr("console.guide.next"), () -> done.accept(Go.NEXT)));
-        if (!title.equals("name.title") && !who) buttons.addComponent(new Button(I18n.tr("console.guide.back"), () -> done.accept(Go.BACK)));
-        if (pem) buttons.addComponent(new Button(I18n.tr("console.clear"), () -> { boxes[0].setText(""); boxes[0].takeFocus(); }));
-        buttons.addComponent(new Button(I18n.tr("console.cancel"), () -> done.accept(Go.CANCEL)));
-        p.addComponent(buttons);
-        w.setComponent(p);
-        w.setHints(Arrays.asList(Window.Hint.CENTERED));
-        w.setCloseWindowWithEscape(true);
-        gui.addWindowAndWait(w);
-        return answer[0];
+        Page p = new Page(I18n.tr(key(whose, title))).on(gui).gap().text(text).gap();
+        for (int i = 0; i < values.length; i++)
+            p.field(!who ? "" : I18n.tr(i == 0 ? "console.guide.who.name" : "console.guide.who.email"), values[i], pem, who || pem ? null : NAME);
+        List<Go> leads = new ArrayList<>(List.of(Go.NEXT));
+        p.buttons(I18n.tr("console.guide.next"));
+        if (!title.equals("name.title") && !who) { p.buttons(I18n.tr("console.guide.back")); leads.add(Go.BACK); }
+        if (pem) { p.clears(I18n.tr("console.clear")); leads.add(null); }
+        p.buttons(I18n.tr("console.cancel"));
+        leads.add(Go.CANCEL);
+        int c = p.show(gui);
+        return new Asked(c < Page.BUTTON ? Go.CANCEL : leads.get(c - Page.BUTTON), IntStream.range(0, values.length).mapToObj(p::typed).toList());
     }
 
     private static void say(MultiWindowTextGUI gui, String whose, String title, String text) {
         new Welcome(I18n.tr(key(whose, title)), text).show(gui);
-    }
-
-    /** A text and its buttons, the first one selected: which was pressed, -1 for Esc. */
-    static int choose(MultiWindowTextGUI gui, String title, String text, String... labels) {
-        int[] answer = {-1};
-        BasicWindow w = new BasicWindow(title);
-        Panel p = new Panel(new LinearLayout(Direction.VERTICAL));
-        p.addComponent(new Label(Welcome.wrap(text, Welcome.width(gui.getScreen().getTerminalSize().getColumns()))));
-        p.addComponent(new EmptySpace(new TerminalSize(1, 1)));
-        for (int i = 0; i < labels.length; i++) {
-            int n = i;
-            p.addComponent(new Button(labels[i], () -> { answer[0] = n; w.close(); }));
-        }
-        w.setComponent(p);
-        w.setHints(Arrays.asList(Window.Hint.CENTERED));
-        w.setCloseWindowWithEscape(true);
-        gui.addWindowAndWait(w);
-        return answer[0];
     }
 }

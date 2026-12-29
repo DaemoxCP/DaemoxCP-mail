@@ -227,9 +227,6 @@ public final class UpdateManager {
      */
     static Map<String, Boolean> servicesAfter() { return servicesState(s -> ServiceChecks.cameUp(s, 0)); }
 
-    /** Which services are running now, for a page: nothing is waited for. */
-    static Map<String, Boolean> servicesNow() { return servicesState(s -> ok("service \"$1\" status", 15, s)); }
-
     /** Only those actually present on the system. */
     private static Map<String, Boolean> servicesState(java.util.function.Predicate<String> running) {
         Map<String, Boolean> m = new LinkedHashMap<>();

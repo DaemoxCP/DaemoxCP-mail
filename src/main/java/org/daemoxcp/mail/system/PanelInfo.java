@@ -119,7 +119,9 @@ public final class PanelInfo {
                 .put("startedAt", start.toString())
                 .put("now", now.toString())
                 .put("uptimeSeconds", Math.max(0, Duration.between(start, now).toSeconds()))
-                .put("details", details);
+                .put("details", details)
+                // Whoever sees the details sees this too, without opening them: its clock's zone and whom it asks for names.
+                .put("zone", details ? SystemTimeZone.current() : null).put("dns", details ? DnsSetup.line(DnsSetup.now()) : null);
     }
 
     /**

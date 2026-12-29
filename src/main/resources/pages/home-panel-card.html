@@ -20,6 +20,16 @@
                             <div class="fs-5"><time id="panelInfoStarted">&ndash;</time></div>
                         </div>
                     </div>
+                    <div class="row g-3 mt-0" id="panelInfoServer" hidden>
+                        <div class="col-sm-6">
+                            <div class="small text-muted">{{t:hp.serverTime}}</div>
+                            <div><a href="/diagnostics#server-time" id="panelInfoZone"></a></div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="small text-muted">{{t:hp.serverDns}}</div>
+                            <div><a href="/diagnostics#server-dns" id="panelInfoDns" class="text-break"></a></div>
+                        </div>
+                    </div>
                     <p class="small text-muted mb-0 mt-2" id="panelInfoState" role="status">{{t:hp.reading}}</p>
                     <!-- A new version on GitHub (ReleaseCheck): only for those who see the system pages, with the link
                          to the release page. Nothing is downloaded from here. The outer box carries hidden: Bootstrap's

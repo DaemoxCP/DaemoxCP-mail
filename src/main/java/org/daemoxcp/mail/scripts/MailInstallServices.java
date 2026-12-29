@@ -87,12 +87,17 @@ fi
 # The local resolver for rspamd (LocalResolverScript.java): that it answers, and as a recursive one.
 # A few attempts: with a cold cache the first query to Spamhaus can fail (measured).
 DNS_RESOLVER_OK=no
+# The DNS somebody chose (DnsSetup) is not the server's own: the lists' silence is then a note, not a failure.
+DNS_CHOSEN=$(cat /var/db/daemoxcp-mail/dns-chosen 2>/dev/null); DNS_AT=@127.0.0.1
+case "$DNS_CHOSEN" in ""|own) ;; *) DNS_AT="" ;; esac
 for attempt in 1 2 3 4 5; do
-    if drill @127.0.0.1 2.0.0.127.zen.spamhaus.org A 2>/dev/null | grep -Eq "IN[[:space:]]+A[[:space:]]+127[.]0[.]0[.][0-9]+"; then DNS_RESOLVER_OK=yes; break; fi
+    if drill $DNS_AT 2.0.0.127.zen.spamhaus.org A 2>/dev/null | grep -Eq "IN[[:space:]]+A[[:space:]]+127[.]0[.]0[.][0-9]+"; then DNS_RESOLVER_OK=yes; break; fi
     sleep 2
 done
 if [ "$DNS_RESOLVER_OK" = "yes" ]; then
-    echo "  ${GREEN}[OK]${NC} Local DNS resolver answers, Spamhaus included"
+    echo "  ${GREEN}[OK]${NC} The DNS answers, Spamhaus included"
+elif [ -z "$DNS_AT" ]; then
+    echo "  ${YELLOW}[NOTE]${NC} The DNS chosen ($DNS_CHOSEN) does not answer for Spamhaus: the DNS blocklists do not work with it"
 else
     echo "  ${RED}[FAIL]${NC} Local DNS resolver does NOT answer for Spamhaus (DNS blocklists will not work)"
     SERVICES_OK=false

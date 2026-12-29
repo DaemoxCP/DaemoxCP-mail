@@ -162,6 +162,7 @@ public class OpensslExpiry {
     private static JSONObject review(String type, String path, LocalDate today, String whatItMeans) {
         JSONObject o = new JSONObject().put("type", type).put("path", path)
                 .put("whatItMeans", whatItMeans);
+        if (!java.nio.file.Files.isExecutable(java.nio.file.Path.of(path))) return o.put("present", false);
         RunResult v = run(path, "version");
         if (v.code != 0) return o.put("present", false);
 
