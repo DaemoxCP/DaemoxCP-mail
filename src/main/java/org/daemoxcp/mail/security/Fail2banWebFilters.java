@@ -41,7 +41,7 @@ public final class Fail2banWebFilters {
     static String webmailFilter() {
         return marker() + ", as Roundcube writes them in logs/userlogins.log.\n"
             + """
-            # Rewritten at every start while this line is the first: to keep a filter of your own, remove it.
+            # What you change here stays, and the panel's page shows it.
             # Read over fail2ban's own roundcube-auth.conf. fail2ban takes the date out of a line before it looks: the brackets
             # stay, empty. The address is the one at the end of the line: the user name comes earlier, as it was typed. A user
             # name with a new line in it can make a whole false line, but never the session between angle brackets: Roundcube

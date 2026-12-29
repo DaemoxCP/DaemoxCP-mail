@@ -12,11 +12,13 @@ import org.daemoxcp.mail.security.DkimManager;
 import org.daemoxcp.mail.security.DkimRotationScheduler;
 import org.daemoxcp.mail.security.DnsRecordsGenerator;
 import org.daemoxcp.mail.security.Fail2banManager;
+import org.daemoxcp.mail.system.HandPlaces;
 
 /**
  * What the panel does once it serves, in the root part or alone (SSLMailServer.start): the managers made, the
  * repairs of servers installed earlier, each after what it needs, and the panel's timers started. The order is the
  * point: every comment below says why a step comes where it is, and the tests that check an order read this file.
+ * What is somebody's to change goes through HandPlaces.tend: changed by hand, it stays (system.HandEditsBootTest).
  *
  * <p>Split out of {@link SSLMailServer} (CLASS-SPLIT.md, stage 4i). Made with it, which it holds in server; it holds
  * this in bootSequence.
@@ -44,6 +46,7 @@ final class BootSequence {
             server.firewallManager = new org.daemoxcp.mail.security.PfFirewallManager();
             server.rspamdManager = new RspamdManager();
             server.sieveGenerator = new SieveGenerator();
+            HandPlaces.with(server.ssoManager, server.sieveGenerator);
 
             // The columns of later versions (the login tables are set up by Main before startup)
             ensureSchemaUpgrades();
@@ -96,53 +99,55 @@ final class BootSequence {
             // The Dovecot process that looks up passwords no longer runs as root: it looks them up in MySQL,
             // it does not need root. It is verified with a real lookup, and if that fails it is put back as it
             // was.
-            org.daemoxcp.mail.system.DovecotAuthWorker.ensureAtBoot();
+            HandPlaces.tend("auth-worker");
 
             // The Dovecot sockets open to everyone (0666) that the panel does not use: indexer, imap-urlauth,
             // auth-token. Only in 2.4; a restart is needed, verified, and if Dovecot does not come back up the
             // file is removed (DovecotSockets).
-            org.daemoxcp.mail.system.DovecotSockets.ensureAtBoot();
+            HandPlaces.tend("sockets");
 
             // ManageSieve (4190) only on 127.0.0.1, where the webmail uses it: before, it listened on all
             // interfaces and only pf stopped it. Restart verified, and if something does not add up the file is
             // removed (ManageSieveLocal).
-            org.daemoxcp.mail.system.ManageSieveLocal.ensureAtBoot();
+            HandPlaces.tend("managesieve");
 
             // nginx does not reveal its version and the webmail sends HSTS, nosniff and Referrer-Policy: on servers
             // installed earlier only the missing lines are added, with nginx -t, reload and a real request;
             // otherwise it goes back as it was. And the visitor's own address behind Cloudflare (NginxRealIp), in the file
             // nginx.conf includes.
-            org.daemoxcp.mail.system.NginxMain.ensureAtBoot();
-            org.daemoxcp.mail.system.NginxRealIp.ensureAtBoot();
+            HandPlaces.tend("nginx");
+            HandPlaces.tend("nginx-visitors");
+            HandPlaces.tend("realip");
             // nginx's logs rotated every night, as nothing else does on FreeBSD
-            org.daemoxcp.mail.security.NginxLogs.ensureQuietly();
+            org.daemoxcp.mail.security.BanPlaces.tendNginxLogs();
             // The package catalogs a change of branch cut halfway had put aside
             org.daemoxcp.mail.system.PkgBranch.dropCatalogsLeft();
 
             // nginx asks the panel for the mail programs' settings on the port the panel has now: it was always 2096.
             // Only those lines, with nginx -t and a reload; otherwise the files go back as they were.
-            org.daemoxcp.mail.system.PanelProxy.ensureAtBoot();
+            HandPlaces.tend("panel-port");
             // The site of port 443 answers 429 to whoever goes over its limits, which its jail counts: before, nginx's own
             // 503, that no jail counted. Same way: those lines only, nginx -t, reload, or as it was.
-            org.daemoxcp.mail.system.WebProtection.ensureAtBoot();
+            HandPlaces.tend("public-site");
+            HandPlaces.tend("mta-sts");
 
             // VRFY off: it told anyone on port 25 which mailboxes exist (r6). postconf -e, postfix check, reload
             // and a real VRFY that must get 502; otherwise it goes back as it was (PostfixVrfy).
-            org.daemoxcp.mail.system.PostfixVrfy.ensureAtBoot();
+            HandPlaces.tend("vrfy");
 
             // AUTH only on the submission ports (587, 465), not on 25: only if master.cf turns it on for both,
             // with the real test with STARTTLS; otherwise it goes back as it was (PostfixSubmissionAuth).
-            org.daemoxcp.mail.system.PostfixSubmissionAuth.ensureAtBoot();
+            HandPlaces.tend("port25");
             // A change of DNS cut halfway is undone; then the spam filter and its lists follow the server's DNS.
             org.daemoxcp.mail.system.Followers.start();
             org.daemoxcp.mail.system.PackageDownloads.start();
             org.daemoxcp.mail.system.VulnerabilityList.start();
             // DANE for outgoing mail, with the local resolver that validates DNSSEC (PostfixDane).
-            org.daemoxcp.mail.system.PostfixDane.ensureAtBoot();
+            HandPlaces.tend("dane");
 
             // POP3 as the administrator chose it, off if no choice was made: nobody used it, and its ports
             // were only targets (Pop3 verifies and rolls back).
-            org.daemoxcp.mail.system.Pop3.ensureAtBoot();
+            HandPlaces.tend("pop3");
 
             // /var/mail with the sticky bit: whoever has the mail group (postfix, clamav, dma) can no longer
             // rename the folder of the panel's Sieve rules to put another one in its place. Before
@@ -154,7 +159,7 @@ final class BootSequence {
             // or files of others, and if something does not add up it puts things back as they were).
             org.daemoxcp.mail.system.SieveRulesOwner.ensureAtBoot();
             org.daemoxcp.mail.system.MailSpoolSticky.ensureAtBoot();
-            org.daemoxcp.mail.system.DovecotPrivilegedGroup.ensureAtBoot();
+            HandPlaces.tend("mail-group");
 
             // Dovecot's home for each mailbox in its home/ folder, not in the mail root: Dovecot's files
             // (the memory of auto-replies and forwards) showed up among the webmail's folders (DovecotHome
@@ -183,7 +188,7 @@ final class BootSequence {
             // The panel's rules rewritten from the database the way it writes them now, where they differ:
             // "Move" and "Copy" create the folder that does not exist (finding 229). Only the panel's files;
             // on the second boot it writes nothing.
-            org.daemoxcp.mail.system.SieveRulesRefresh.ensureAtBoot(server.sieveGenerator);
+            HandPlaces.tendFilters();
             // The rules of mailboxes deleted before 27/12/2026, which stayed on disk for the next mailbox with the same
             // address (SieveRulesLeftBehind).
             org.daemoxcp.mail.system.SieveRulesLeftBehind.sweepNow();
@@ -199,16 +204,16 @@ final class BootSequence {
             // The special folders (Drafts, Sent, Trash, Junk) marked for mail clients, and the spam that Rspamd
             // flags filed into Junk before any rule: no auto-reply nor forward on spam (SpecialFolders verifies
             // with IMAP, and if it fails goes back as it was).
-            org.daemoxcp.mail.system.SpecialFolders.ensureAtBoot();
+            HandPlaces.tend("special-folders");
             // Rspamd learns from users: moved into Junk is spam, moved out of Junk is good mail (SpamLearning,
             // Dovecot 2.4: IMAPSieve deposits the message, the root part hands it to Rspamd with SpamLearner,
             // after RspamdController).
-            org.daemoxcp.mail.system.SpamLearning.ensureAtBoot();
+            HandPlaces.tend("learn");
 
             // MySQL only from this machine and without the X protocol (33060 on all addresses),
             // syslogd without port 514, the mail in /var/vmail readable only by vmail, inside too.
             // Each one is verified, and if it fails goes back as it was; on the second boot they do nothing.
-            org.daemoxcp.mail.system.MysqlListen.ensureAtBoot();
+            HandPlaces.tend("mysql-listen");
             // Postfix and Dovecot in MySQL with their own users, which read only the columns they use, and no
             // longer with the panel's one: after MysqlRoot (it needs MySQL's root) and MysqlListen (MySQL as it
             // really is).
@@ -216,43 +221,44 @@ final class BootSequence {
             // Every mailbox points to itself after the aliases (MailboxAddressMap): a catch-all takes only the
             // addresses that are neither aliases nor mailboxes. After MailDbUsers: the map copies the connection
             // of the aliases map.
-            org.daemoxcp.mail.system.MailboxAddressMap.ensureAtBoot();
+            HandPlaces.tend("address-map");
             // Whoever authenticates sends only from their own addresses (the mailbox, the aliases pointing to
             // it): before, a mailbox could send as another one, DKIM-signed, or as anyone (SenderLoginMap). Same
             // connection.
-            org.daemoxcp.mail.system.SenderLoginMap.ensureAtBoot();
+            HandPlaces.tend("sender-map");
 
             // Mailbox quotas enforced by Dovecot 2.4, and checked by Postfix before accepting (DovecotQuota).
             // After MailDbUsers: Dovecot's MySQL user must already be able to read quota_mb.
-            org.daemoxcp.mail.system.DovecotQuota.ensureAtBoot();
+            HandPlaces.tend("quota");
+            HandPlaces.tend("quota-check");
 
             // The mailboxes' sending limits: the panel acts as a policy service for Postfix (SendingLimits),
             // then Postfix asks it before every message that a mailbox sends.
-            if (org.daemoxcp.mail.system.SendingLimits.start()) org.daemoxcp.mail.system.SendingLimits.ensurePostfix();
+            if (org.daemoxcp.mail.system.SendingLimits.start()) HandPlaces.tend("limits");
 
             // The counts of sent and received mail, from Postfix's log, every minute (MailLogStats): the
             // Statistics page reads them from email_statistics.
             org.daemoxcp.mail.system.MailLogStats.start();
             // The report's sender of earlier versions, saved when it is a real mailbox (PeriodicReport).
             org.daemoxcp.mail.system.ReportSender.ensureSenderAtBoot();
-            org.daemoxcp.mail.system.SyslogNetwork.ensureAtBoot();
+            HandPlaces.tend("syslog");
             org.daemoxcp.mail.system.VmailPermissions.ensureAtBoot();
             // rspamd entirely with its own user, the main process included: its ports are above 1023 and
             // its files are already its own (RspamdUser, with a real scan before and after).
-            org.daemoxcp.mail.system.RspamdUser.ensureAtBoot();
+            HandPlaces.tend("rspamd-user");
             // The services behind rspamd only for it: redis on the Unix socket of the redis group (RedisSocket,
             // finding 235), clamd on the socket of the clamav group (ClamdSocket, 237), the controller only with
             // the password (RspamdController, 236).
-            org.daemoxcp.mail.system.RedisSocket.ensureAtBoot();
-            org.daemoxcp.mail.system.ClamdSocket.ensureAtBoot();
-            org.daemoxcp.mail.system.RspamdController.ensureAtBoot();
+            HandPlaces.tend("redis");
+            HandPlaces.tend("clamd");
+            HandPlaces.tend("rspamd-controller");
             // Whoever authenticates writes in From only an address of their own: the envelope is checked by
             // Postfix (SenderLoginMap), the From by an Rspamd rule, which knows from the milter who authenticated
             // (HeaderFromCheck).
-            org.daemoxcp.mail.system.HeaderFromCheck.ensureAtBoot();
+            HandPlaces.tend("header-from");
             // Rspamd signs only the domains with their own DKIM key: no more "cannot load dkim key" for the
             // others (DkimFallback).
-            org.daemoxcp.mail.system.DkimFallback.ensureAtBoot();
+            org.daemoxcp.mail.security.BanPlaces.tendDkim();
             // The messages that users move into Junk or out of it, to Rspamd with the controller's password
             // (SpamLearning).
             org.daemoxcp.mail.system.SpamLearner.start();
@@ -269,7 +275,7 @@ final class BootSequence {
             // Postfix as the local MTA on servers installed before the installer did it:
             // after the aliases, because without aliases.db the system mail would stay in the queue.
             // Idempotent, and it activates nothing if the system mail would bounce.
-            org.daemoxcp.mail.system.LocalMtaRepair.ensureAtBoot();
+            HandPlaces.tend("system-mail");
             // The Cloudflare record comments written in Italian before 2026-10-30 switch to English
             // (finding 211): only the comment, in a thread of its own.
             org.daemoxcp.mail.security.CloudflareCommentsEnglish.ensureAtBoot(server.cloudflareManager, Main.mailDatabase);
@@ -279,7 +285,7 @@ final class BootSequence {
             org.daemoxcp.mail.system.PostfixInetProtocols.ensureAtBoot();
             // The address family chosen in Settings (IpFamily): Postfix, Dovecot, nginx. Without a choice it does
             // nothing.
-            org.daemoxcp.mail.system.IpFamily.ensureAtBoot();
+            HandPlaces.tend("families");
             // The jar name without a version (0.9.0): on earlier servers, the daemoxcp-mail.jar link.
             org.daemoxcp.mail.system.JarName.ensureAtBoot();
 
@@ -289,10 +295,10 @@ final class BootSequence {
             // php.ini if missing (the production server ran on the values compiled in) and
             // security.limit_extensions in Roundcube's pool (PhpHardening, finding 238); before RoundcubeUser,
             // which goes over the owners again.
-            org.daemoxcp.mail.system.PhpHardening.ensureAtBoot();
+            HandPlaces.tend("php-ini");
             org.daemoxcp.mail.system.RoundcubeUser.ensureAtBoot();
             // php-fpm's master as roundcube, not root (after RoundcubeUser: the pool must be its own already).
-            org.daemoxcp.mail.system.PhpFpmMaster.ensureAtBoot();
+            HandPlaces.tend("php-pool");
 
             // The Dovecot master user with which "Open webmail" logs in: the installation scripts
             // left it without a hash (or in a file that Dovecot could not read). Before the SSO plugin
@@ -334,9 +340,9 @@ final class BootSequence {
             org.daemoxcp.mail.system.RoundcubeDbUser.ensureAtBoot(server.ssoManager);
             // AES-256-CBC for the IMAP password in the Roundcube session, not DES-EDE3-CBC (RoundcubeCipher,
             // finding 239).
-            org.daemoxcp.mail.system.RoundcubeCipher.ensureAtBoot(server.ssoManager);
+            HandPlaces.tend("webmail-cipher");
             // Its name without a trademark, and each person's own language.
-            org.daemoxcp.mail.system.RoundcubeWelcome.ensureAtBoot();
+            HandPlaces.tend("webmail-name");
 
             // The password of the panel's MySQL user changed once: on servers installed earlier it sat for years
             // in the webmail's config.inc.php (finding 232). After RoundcubeDbUser and MailDbUsers: nobody else
@@ -411,7 +417,7 @@ final class BootSequence {
                 SSLMailServer.LOGGER.info("Roundcube detected, checking SSO plugin...");
 
                 // Always reinstall to ensure plugin is up-to-date
-                RoundcubeSsoManager.InstallResult result = server.ssoManager.installPlugin();
+                RoundcubeSsoManager.InstallResult result = server.ssoManager.installPlugin(() -> HandPlaces.tend("webmail-plugins"));
 
                 if (result.success) {
                     SSLMailServer.LOGGER.info("Roundcube SSO plugin installed/updated successfully");

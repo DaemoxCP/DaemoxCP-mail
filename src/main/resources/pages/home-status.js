@@ -73,9 +73,18 @@
                 + escHtml(text) + ' <a href="/diagnostics#cf-body" class="alert-link">' + escHtml(t('hs.seeList')) + '</a></div>';
         }
 
+        // What somebody changed by hand in the server's files, while nobody has said to leave it so: only said, nothing is wrong.
+        async function homeByHand() {
+            const el = document.getElementById('home-by-hand'), r = await homeApi('hand_status');
+            const open = r && r.success && r.items ? r.items.filter(e => !e.kept).length : 0;
+            el.innerHTML = !open ? '' : '<div class="alert alert-info py-2 small mb-0"><i class="fas fa-pen-to-square me-1" aria-hidden="true"></i>'
+                + escHtml(tn('hs.byHand', open)) + ' <a href="/diagnostics#by-hand" class="alert-link">' + escHtml(t('hs.byHandSee')) + '</a></div>';
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             if (document.getElementById('home-startup')) {
                 homeState();
+                homeByHand();
                 const f = document.getElementById('home-trust');
                 if (f) f.innerHTML = '<button class="btn btn-sm btn-outline-secondary" data-on-click="homeTrust()">'
                     + '<i class="fas fa-user-shield me-1" aria-hidden="true"></i>' + escHtml(t('hs.checkCf')) + '</button>';

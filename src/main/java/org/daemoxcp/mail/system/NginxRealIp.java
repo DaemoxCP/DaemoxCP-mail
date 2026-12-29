@@ -49,10 +49,9 @@ public final class NginxRealIp {
 
     /** What changed, or null when nothing did, or when nginx.conf does not include the file. */
     static synchronized String apply() throws IOException {
-        if (!Files.isRegularFile(NginxMain.conf, LinkOption.NOFOLLOW_LINKS)
-                || !Files.readString(NginxMain.conf, StandardCharsets.UTF_8).contains(NginxMain.REAL_IP)) return null;
+        String wanted = wanted();
+        if (wanted == null) return null;
         if (Files.isSymbolicLink(file)) return "LEFT: " + file + " is a link, not the panel's file";
-        String wanted = text(CloudflareRanges.v4(), CloudflareRanges.v6());
         String before = Files.isRegularFile(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
         if (wanted.equals(before)) return null;
         put(wanted);
@@ -73,6 +72,12 @@ public final class NginxRealIp {
         Files.setPosixFilePermissions(file, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
     }
 
+    /** The file as it should be on this server; null when nginx.conf does not read it. */
+    static String wanted() throws IOException {
+        return Files.isRegularFile(NginxMain.conf, LinkOption.NOFOLLOW_LINKS)
+                && Files.readString(NginxMain.conf, StandardCharsets.UTF_8).contains(NginxMain.REAL_IP) ? text(CloudflareRanges.v4(), CloudflareRanges.v6()) : null;
+    }
+
     /** At every start, after NginxMain has put its lines in nginx.conf. */
     public static void ensureAtBoot() {
         try {
@@ -88,7 +93,10 @@ public final class NginxRealIp {
     /** After Cloudflare's list changed: what happened to nginx, for CloudflareRanges's log line ("" when nothing). */
     public static String afterRangesChanged() {
         try {
+            HandEdits.Place place = HandPlaces.realIp();
+            if (HandEdits.theirs(place)) return "; nginx: " + file + " was changed by hand, and is left as it is";
             String r = apply();
+            HandEdits.settle(List.of(place));
             return r == null ? "" : "; nginx: " + r;
         } catch (Exception e) {
             return "; nginx's list NOT written (" + e.getMessage() + ")";

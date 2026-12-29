@@ -349,6 +349,7 @@ Misurati su un server in uso (`ps -ax -o user,command`):
 | `/var/run/daemoxcp-mail/root.sock` | `0660` | `root:daemoxcp_mail` | il canale fra le due parti |
 | `/var/run/daemoxcp-mail/web/` | `0750` | `daemoxcp_mail:daemoxcp_mail` | i file pid della parte web, scritti dal suo supervisore |
 | `/var/db/daemoxcp-mail/` | `0755` | `root:wheel` | lo stato del pannello, i registri, i file pubblici di MTA-STS |
+| `/var/db/daemoxcp-mail/by-hand.json`, `by-hand/` | `0600`, `0700` | `root:wheel` | le impronte di ciò che il pannello ha lasciato in ogni file, e le copie fatte prima di scrivere sopra ai tuoi: [quello che cambi a mano resta](#quello-che-cambi-a-mano-resta) |
 | `/var/db/daemoxcp-mail/banned/` | `0711` | `root:wheel` | un file per ogni indirizzo bannato: la parte web e nginx guardano se c'è, l'elenco lo legge solo root |
 | `/var/log/daemoxcp-mail-auth.log` | `0640` | `daemoxcp_mail:wheel` | gli accessi, letti da fail2ban |
 | `/var/vmail/` | `0770` | `vmail:vmail` | le caselle (Maildir) |
@@ -615,47 +616,66 @@ di quelli che il pannello legge soltanto o che crea un pacchetto.
 di un `pf.conf` che non è il suo (la pagina *Fail2ban* mette sopra le sue regole le righe che servono ai blocchi, solo se glielo chiedi), e i pacchetti e i servizi che non sono in questa tabella. Le chiavi SSH di
 root cambiano solo quando ne aggiungi o ne togli una tu, in *Impostazioni*, *Chiavi SSH di root*.
 
-### Che cosa rimette a ogni avvio, e che cosa lascia stare
+### Quello che cambi a mano resta
 
-Ogni volta che il pannello parte guarda le impostazioni qui sotto e rimette a posto ciò che è diverso. La regola: **un valore tuo
-resta, a meno che con quello il server sia meno sicuro o il pannello non possa fare il suo lavoro.** Ciò che cambia è scritto nel
-registro del pannello, `/var/db/daemoxcp-mail/panel.log`. I file nominati qui stanno sotto `/usr/local/etc`.
+Il server è FreeBSD, il pannello è solo la sua facciata: **ciò che scrivi tu nei file del server, il pannello lo vede, lo mostra e lo
+lascia com'è.** Ci scrive sopra il suo solo quando glielo chiedi tu.
 
-**Rimesso, qualunque cosa tu scriva:**
+Il pannello si occupa delle impostazioni nella tabella qui sotto. A ogni avvio le legge una per una, e ne scrive una solo quando nessuno
+l'ha toccata da quando il pannello l'ha lasciata: un'impostazione che manca ancora, o una che una versione nuova del pannello scrive in
+un altro modo. I file nominati qui stanno sotto `/usr/local/etc`.
 
-| Servizio | Che cosa |
+| Servizio | Di che cosa si occupa |
 |---|---|
-| Postfix, `main.cf` | `disable_vrfy_command = yes` (nessuno può chiedere quali caselle esistono); `smtpd_sasl_auth_enable = no`, quando `master.cf` lo accende per le porte 465 e 587: sulla porta 25 non entra nessuno; `smtp_tls_security_level` da `may` a `dane`, dove il resolver del server controlla DNSSEC (ogni altro valore resta); il controllo dei limiti di invio e delle quote, quando manca. Dopo che hai scelto IPv4 o IPv6 nel pannello: `inet_protocols` e `smtp_address_preference`; senza una scelta, `inet_protocols` viene scritto solo quando manca, col valore che Postfix usa già |
-| Postfix, i suoi file `mysql-…` | utente e password per MySQL, e il testo di `mysql-sender-login-maps.cf` e `mysql-virtual-mailbox-addresses.cf`: chi può spedire con quale indirizzo, e indirizzi raccogli-tutto che non si prendono la posta di una casella |
-| Dovecot, `conf.d/` | per intero `10-sockets.conf`, `10-managesieve-local.conf`, `15-special-folders.conf`, `16-learn-from-users.conf` e `90-quota.conf`; in `10-auth-worker.conf`, solo che non sia root; utente e password per MySQL. In `dovecot.conf`: POP3 come scelto nelle *Impostazioni*, e `listen` dopo che hai scelto IPv4 o IPv6 |
-| I filtri della posta | gli script scritti dalla pagina *Filtri*, da ciò che il pannello ha salvato; e `dovecot/sieve/spam-to-junk.sieve` |
-| Rspamd | `lua.local.d/daemoxcp-header-from.lua` (nessuno scrive nella riga `From:` un indirizzo che non è suo) |
-| nginx | `daemoxcp-mail-realip.conf`; la porta del pannello nelle righe che portano a lui; in `nginx.conf` ciò che manca di: nessuna versione mostrata, nessuna risposta ai nomi sconosciuti, le intestazioni di sicurezza per il browser, 403 ai visitatori bloccati; nel sito pubblico della porta 443, 429 a chi supera i suoi limiti |
-| PHP | il pool della webmail, `php-fpm.d/roundcube.conf`, tranne le righe `pm…`, che sono tue; e che il processo principale di PHP non sia root. Con un tuo pool accanto, il pannello lascia stare tutto PHP-FPM |
-| Roundcube | i due plugin del pannello, e il suo blocco in fondo a `config.inc.php`: il cambio della password e i plugin; la sua password per MySQL |
-| fail2ban | i file con «DaemoxCP Mail» nella prima riga, in `filter.d/`, `action.d/` e `jail.d/`; la porta della webmail nella sua jail |
-| MySQL | che cosa possono leggere gli utenti di Postfix e di Dovecot; l'utente del pannello non può più toccare il database di Roundcube |
-| I pacchetti | solo dopo un aggiornamento interrotto a metà, per esempio dalla corrente: il pannello finisce ciò che era rimasto a metà. I pacchetti della posta si ribloccano, quelli mancanti o rovinati si installano di nuovo, i servizi che erano in funzione ripartono. Se il Java del pannello non parte più, il suo servizio rimette prima la copia del Java di prima |
-| Il sistema | `mail/mailer.conf`: i messaggi del server passano da Postfix; i file `daemoxcp-mail-…` in `newsyslog.conf.d/`; il programma `/usr/local/sbin/daemoxcp-mail-update` |
+| Postfix, `main.cf` | `disable_vrfy_command = yes` (nessuno può chiedere quali caselle esistono); `smtpd_sasl_auth_enable = no`, quando `master.cf` lo accende per le porte 465 e 587: sulla porta 25 non entra nessuno; `smtp_tls_security_level` da `may` a `dane`, dove il resolver del server controlla DNSSEC; il controllo dei limiti di invio e delle quote; le tabelle degli indirizzi e di chi può spedire con quale indirizzo, con le restrizioni su chi spedisce (sulle porte 465 e 587 anche in `master.cf`). Dopo che hai scelto IPv4 o IPv6 nel pannello: `inet_protocols` e `smtp_address_preference` |
+| Postfix, due dei suoi file `mysql-…` | il testo di `mysql-sender-login-maps.cf` e `mysql-virtual-mailbox-addresses.cf`: chi può spedire con quale indirizzo, e indirizzi raccogli-tutto che non si prendono la posta di una casella |
+| Dovecot, `conf.d/` | per intero `10-sockets.conf`, `10-managesieve-local.conf`, `15-special-folders.conf`, `16-learn-from-users.conf` e `90-quota.conf`; in `10-auth-worker.conf`, solo che non sia root. In `dovecot.conf`: POP3, `listen` dopo che hai scelto IPv4 o IPv6, e che il gruppo `mail` non sia dato dove non serve a nulla |
+| I filtri della posta | lo script di ogni casella, da ciò che è salvato nella sua pagina; e `dovecot/sieve/spam-to-junk.sieve` |
+| Rspamd, Redis, ClamAV | `lua.local.d/daemoxcp-header-from.lua` (nessuno scrive nella riga `From:` un indirizzo che non è suo); `local.d/dkim_signing.conf`, con quale chiave firma ogni dominio; `local.d/antivirus.conf`, solo dalla pagina dell'antivirus; la password del controller di Rspamd; Redis su un socket che apre solo Rspamd; il gruppo del socket di ClamAV |
+| nginx | `daemoxcp-mail-realip.conf`; la porta del pannello nelle righe che portano a lui; in `nginx.conf` nessuna versione mostrata, nessuna risposta ai nomi sconosciuti, le intestazioni di sicurezza per il browser, 403 ai visitatori bloccati; nel sito pubblico della porta 443, 429 a chi supera i suoi limiti, e il file di MTA-STS |
+| PHP | il pool della webmail, `php-fpm.d/roundcube.conf`, tranne le righe `pm…`, che sono sempre tue; che il processo principale di PHP non sia root; un `php.ini`, quando non c'è. Con un tuo pool accanto, il pannello lascia stare tutto PHP-FPM |
+| Roundcube | in `config.inc.php`: il plugin del pannello nell'elenco, il suo blocco per il cambio della password, `cipher_method`, il nome e la prima lingua della webmail |
+| fail2ban | i suoi file con «DaemoxCP Mail» nella prima riga, in `filter.d/`, `action.d/` e `jail.d/`; la jail del pannello in `jail.local`; la porta della webmail nella sua jail |
+| MySQL | in `my.cnf`, `bind-address = 127.0.0.1` e `mysqlx = OFF` |
+| Il firewall | le regole della pagina *Firewall*, `/etc/pf.anchors/panel-fw.conf`. Per `/etc/pf.conf`: [le tue regole](#le-tue-regole-del-firewall) |
+| Il sistema | `mail/mailer.conf`: i messaggi del server passano da Postfix; `syslogd_flags` e `rspamd_user` in `/etc/rc.conf`; i file `daemoxcp-mail-…` in `newsyslog.conf.d/` |
+
+**Quando ne hai cambiata una, o l'hai tolta**, la pagina *Diagnostica*, *Modificato a mano*, ha le tue righe accanto a quelle del
+pannello, e a che cosa servono. La Home dice quante sono, in una riga. I pulsanti sono due:
+
+- **Usa quella del pannello** scrive le righe del pannello. Prima i tuoi file vengono copiati in `/var/db/daemoxcp-mail/by-hand/`, e se
+  con le righe del pannello il servizio non funziona tornano com'erano;
+- **Lascia la mia** la toglie dalla Home, finché non cambia di nuovo. Non premere nessuno dei due per il server è lo stesso: non viene
+  scritto nulla.
+
+Una scelta che ha il suo posto in una pagina segue il file: accendi POP3 in `dovecot.conf`, e le *Impostazioni* lo mostrano acceso. Ciò che
+fai in una pagina entra nel tuo file senza toccare il resto: una nuova chiave DKIM cambia solo le righe del suo dominio, un altro nome per
+la webmail solo `server_name` e il certificato. Quando il pannello non capisce dove scrivere, non scrive nulla e lo dice.
+
+**Come fa a saperlo.** In `/var/db/daemoxcp-mail/by-hand.json` annota un'impronta di ciò che ha lasciato in ogni posto, non il testo. Se le
+note non si possono leggere, non scrive sopra a nulla. Dal terminale: `grep HandEdits /var/db/daemoxcp-mail/panel.log`.
+
+**Che cosa questo non copre.** Le versioni fino alla 1.0.9 riscrivevano queste impostazioni a ogni avvio: al primo avvio dopo una di
+loro, il pannello considera tuo tutto ciò che è diverso da come lo scriveva quella versione; e se torni a una di loro, lo rifà. Il pulsante
+che installa le jail della posta scrive la porta, il registro, l'azione e se ogni jail è accesa; i numeri che hai dato loro e ciò che hai
+aggiunto restano. L'installazione e la reinstallazione (menu 3, e 7) scrivono tutti questi file da capo, dopo aver chiesto.
+
+**Rimesso ancora a posto a ogni avvio**, perché senza il pannello o la posta non funzionano:
+
+| Che cosa | Perché |
+|---|---|
+| I programmi del pannello: il suo servizio, il programma dei suoi aggiornamenti, i suoi due plugin in Roundcube | sono parte di lui, non configurazione |
+| L'utente e la password con cui Postfix, Dovecot e Roundcube leggono MySQL, e che cosa può leggere lì ognuno di loro; una password per il root di MySQL, se non ne ha | li fa il pannello, e devono essere uguali dalle due parti |
 | Proprietari e permessi | solo `vmail` apre la posta in `/var/vmail`; `/var/mail` ha lo sticky bit e `/var/mail/sieve` è di root; la configurazione e le cartelle di Roundcube sono sue; nginx può leggere il file pubblico di MTA-STS |
+| I pacchetti, solo dopo un aggiornamento interrotto a metà, per esempio dalla corrente | il pannello finisce ciò che era rimasto a metà. I pacchetti della posta si ribloccano, quelli mancanti o rovinati si installano di nuovo, i servizi che erano in funzione ripartono. Se il Java del pannello non parte più, il suo servizio rimette prima la copia del Java di prima |
 
-**Aggiunto solo quando manca; un valore tuo resta:** in `my.cnf`, `bind-address = 127.0.0.1` e `mysqlx = OFF`; una password per il root
-di MySQL, se non ne ha; `try_fallback` nel `dkim_signing.conf` di Rspamd; la password del pannello per il controller di Rspamd (una scritta a mano resta); il gruppo del socket in `clamd.conf`; `rspamd_user` in
-`/etc/rc.conf`; `cipher_method` nella configurazione di Roundcube; le jail della posta e del pannello, con i numeri che hai dato
-loro; il `php.ini` intero; il file degli alias.
+Ciò che le versioni di prima del pannello scrivevano in una forma che non si usa più (i commenti, la consegna da Postfix a Dovecot, la
+cartella di ogni casella e dei filtri) viene portato una volta alla forma di oggi, solo dove è ancora come l'avevano scritto loro. Nel
+file degli alias si aggiungono solo i nomi che mancano.
 
-**Cambiato solo se è ancora come l'ha scritto il pannello o FreeBSD:** `/etc/pf.conf` ([le tue regole](#le-tue-regole-del-firewall)),
-`redis.conf`, `syslogd_flags`, la consegna da Postfix a Dovecot, le restrizioni su chi spedisce; e, come li scrivevano le versioni di
-prima del pannello, la cartella di ogni casella e dei filtri di Dovecot, il suo gruppo `mail`, il nome e la prima lingua della webmail.
-
-**Mai toccato a un avvio:** tutto il resto. Le altre righe di Postfix e tutto `master.cf` tranne le restrizioni su chi spedisce, gli
-altri file di Dovecot, i punteggi e le azioni di Rspamd, i numeri in `my.cnf` e `php.ini`, i tempi e i tentativi di ogni jail.
-
-Per tenere come vuoi tu uno dei file che vengono rimessi, togli il nome del pannello dalle sue prime righe: vale per i file di
-fail2ban, per `16-learn-from-users.conf` e per `daemoxcp-header-from.lua`. Per la rotazione di un registro, scrivi un file di
+**Mai toccato a un avvio:** tutto il resto. Le altre righe di Postfix, gli altri file di Dovecot, i punteggi e le azioni di Rspamd, i
+numeri in `my.cnf` e `php.ini`, i tempi e i tentativi di ogni jail. Per la rotazione di un registro puoi anche scrivere un file di
 newsyslog tuo: il pannello allora toglie il suo.
-
-L'installazione e la reinstallazione (menu 3, e 7) sono un'altra cosa: scrivono tutti questi file da capo, dopo aver chiesto.
 
 ### Se il filtro antispam si ferma
 

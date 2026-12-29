@@ -82,6 +82,12 @@ public final class LocalMtaRepair {
                 + (mydestination == null ? "" : mydestination.trim()) + "): left on dma");
     }
 
+    /** Whether Postfix can take the system's own mail on this server. */
+    static boolean wanted() {
+        return Files.isExecutable(Path.of(POSTFIX_SENDMAIL)) && decide(true, null, postconf("-x", "-h", "myorigin"), postconf("-x", "-h", "mydestination"),
+                postconf("-x", "-h", "local_transport")).action() != Action.REFUSE;
+    }
+
     /** At panel startup. It throws no exceptions: it says everything in the log. */
     public static void ensureAtBoot() {
         try {

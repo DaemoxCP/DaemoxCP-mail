@@ -604,7 +604,7 @@ public class PfFirewallManager {
         StringBuilder sb = new StringBuilder();
         sb.append("# Anchor panel-fw — written by DaemoxCP Mail\n");
         sb.append("# Generated: ").append(Instant.now()).append("\n");
-        sb.append("# Do NOT edit by hand: it is overwritten.\n\n");
+        sb.append("# What you change by hand stays, until you choose the panel's rules again on its pages.\n\n");
         if (state.mode == Mode.DISABLED) return sb.append(anchorBody(state, List.of(), null)).toString();
         List<String> geoFiles = new ArrayList<>();
         if (state.mode == Mode.GEO_WHITELIST || state.mode == Mode.GEO_BLACKLIST) {
@@ -788,6 +788,8 @@ public class PfFirewallManager {
                 r.message = I18n.tr("server.pffw.othersConf", java.util.Map.of("lines", theirs));
                 return r;
             }
+            // Changed by hand: pf gets it as it is written, or nothing when the firewall is turned off, and the file stays.
+            if (org.daemoxcp.mail.system.HandEdits.theirs(place())) return asWritten(r);
             Files.createDirectories(Paths.get("/etc/pf.anchors"));
 
             // 0. PRE-CHECK: if geo mode is active, make sure net.pf.request_maxcount
@@ -838,6 +840,7 @@ public class PfFirewallManager {
 
             state.enabled = (state.mode != Mode.DISABLED);
             saveState();
+            org.daemoxcp.mail.system.HandEdits.settle(List.of(place()));
 
             r.success = true;
             r.message = I18n.tr("server.pffw.applied", java.util.Map.of("mode", String.valueOf(state.mode)));
@@ -848,6 +851,32 @@ public class PfFirewallManager {
         }
         return r;
     }
+
+    private ApplyResult asWritten(ApplyResult r) throws IOException {
+        boolean off = state.mode == Mode.DISABLED;
+        Shell.Result load = Shell.run(Duration.ofSeconds(20), off ? new String[] {"/sbin/pfctl", "-a", "panel-fw", "-F", "rules"}
+                : new String[] {"/sbin/pfctl", "-a", "panel-fw", "-f", ANCHOR_FILE});
+        if (off && load.success()) {
+            state.enabled = false;
+            saveState();
+        }
+        r.success = off && load.success();
+        if (!load.success()) r.message = I18n.tr("server.pffw.loadFailed", java.util.Map.of("out", String.valueOf(load.output())));
+        else if (off) r.message = I18n.tr("server.pffw.offByHand", java.util.Map.of("file", ANCHOR_FILE));
+        else r.message = I18n.tr("server.pffw.byHand", java.util.Map.of("file", ANCHOR_FILE));
+        return r;
+    }
+
+    /** The rules as the panel writes them from what is chosen on its page. The time of writing is not looked at. */
+    static org.daemoxcp.mail.system.HandEdits.Place place() {
+        Path file = Paths.get(ANCHOR_FILE);
+        return org.daemoxcp.mail.system.HandEdits.Place.part("firewall", file, () -> undated(org.daemoxcp.mail.system.HandEdits.text(file)), () -> {
+            PfFirewallManager m = new PfFirewallManager(false);
+            return m.state.enabled && m.state.mode != Mode.DISABLED ? undated(m.generateAnchorContent()) : null;
+        }, PfFirewallManager::reapplySaved).away(file).since("1.0.9");
+    }
+
+    private static String undated(String text) { return text == null ? null : text.replaceFirst("(?m)^# Generated: .*\\R", ""); }
 
     public static class ApplyResult {
         public boolean success;

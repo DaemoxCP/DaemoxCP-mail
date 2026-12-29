@@ -115,8 +115,8 @@ public class SenderLoginMapTest {
         check("  binding every ?", mdu.contains("ps.setString(i, PROBE)") && mdu.contains("SqlCatalog.MAILDB_POSTFIX_SENDER_LOOKUP"));
         // The boot sequence, in BootSequence since SSLMailServer's split (CLASS-SPLIT.md stage 4i)
         String boot = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"));
-        int users = boot.indexOf("MailDbUsers.ensureAtBoot();"), addresses = boot.indexOf("MailboxAddressMap.ensureAtBoot();"),
-                senders = boot.indexOf("SenderLoginMap.ensureAtBoot();");
+        int users = boot.indexOf("MailDbUsers.ensureAtBoot();"), addresses = boot.indexOf("tend(\"address-map\");"),
+                senders = boot.indexOf("tend(\"sender-map\");");
         check("the panel's start runs the repair after MailDbUsers and MailboxAddressMap", users > 0 && addresses > users && senders > addresses);
 
         if (!"yes".equals(System.getProperty("e2e.vm"))) {

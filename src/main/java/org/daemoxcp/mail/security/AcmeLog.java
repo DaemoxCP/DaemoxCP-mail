@@ -51,12 +51,17 @@ public final class AcmeLog {
 
     /** The file as it should be now: true when written or removed, false when it already was. */
     public static synchronized boolean ensure() throws IOException {
-        boolean wanted = AcmeSh.installed() && !rotates(AcmeKeys.read(packageConf, MAX));
-        if (!wanted) return Files.deleteIfExists(conf);
-        if (text().equals(AcmeKeys.read(conf, MAX))) return false;
+        String text = wanted();
+        if (text == null) return Files.deleteIfExists(conf);
+        if (text.equals(AcmeKeys.read(conf, MAX))) return false;
         if (!Files.isDirectory(conf.getParent(), LinkOption.NOFOLLOW_LINKS)) Files.createDirectories(conf.getParent());
-        MailCertificate.atomic(conf, text(), "rw-r--r--");
+        MailCertificate.atomic(conf, text, "rw-r--r--");
         return true;
+    }
+
+    /** The file as it should be on this server; null: none. */
+    static String wanted() throws IOException {
+        return AcmeSh.installed() && !rotates(AcmeKeys.read(packageConf, MAX)) ? text() : null;
     }
 
     /** Never an error of its own, only said. */

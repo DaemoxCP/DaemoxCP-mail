@@ -500,8 +500,9 @@ public final class Dovecot24Move {
             // The written configuration reads with the panel's user: it goes back to Dovecot's own, as after the
             // regeneration (MailDbUsers), before the tests, so that what is tested is what remains.
             MailDbUsers.ensureAtBoot();
-            // POP3 as the administrator chose it: the written configuration has only IMAP (Pop3).
-            Pop3.ensureAtBoot();
+            // POP3 as the administrator chose it: the written configuration has only IMAP (Pop3). And the panel's other lines,
+            // in files this move has just written anew: nobody's by hand.
+            HandPlaces.again("pop3", "mail-group", "auth-worker", "sockets", "managesieve", "special-folders", "learn", "quota");
             // And Postfix on the LMTP socket of the written configuration (finding 234), before the tests.
             String lmtp = LmtpSocket.alignPostfix();
             if (!lmtp.isEmpty()) job.write("    " + lmtp);

@@ -289,6 +289,7 @@ public final class DkimRotation {
             String oldSelector = d.dkimSelector;
             String newSelector = d.dkimPendingSelector;
 
+            dkim.readyFor(d.domain, newSelector);
             // 1) Promote in DB (atomic)
             dkim.database.dkimStore.promotePendingToActive(domainId);
 

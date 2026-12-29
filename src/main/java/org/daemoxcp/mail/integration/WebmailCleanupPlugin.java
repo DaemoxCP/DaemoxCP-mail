@@ -39,7 +39,7 @@ public final class WebmailCleanupPlugin {
                 <?php
                 /**
                  * DaemoxCP Mail: automatic emptying of Junk and Trash for the signed-in mailbox (Settings > Preferences).
-                 * Written by DaemoxCP Mail, which rewrites it: do not edit (WebmailCleanupPlugin).
+                 * Part of DaemoxCP Mail, like its own program: it is put back as it was at each start (WebmailCleanupPlugin).
                  */
                 class daemoxcp_mail_cleanup extends rcube_plugin
                 {
@@ -151,7 +151,7 @@ public final class WebmailCleanupPlugin {
     public static Map<String, String> localization() {
         Map<String, String> m = new LinkedHashMap<>();
         for (String lang : I18n.LANGUAGES) {
-            StringBuilder file = new StringBuilder("<?php\n// Written by DaemoxCP Mail, which rewrites it: do not edit (WebmailCleanupPlugin).\n$labels = [];\n");
+            StringBuilder file = new StringBuilder("<?php\n// Part of DaemoxCP Mail, like its own program: it is put back as it was at each start (WebmailCleanupPlugin).\n$labels = [];\n");
             for (String label : LABELS) file.append(label(label, I18n.t(lang, key(label))));
             m.put(roundcubeLocale(lang), file.toString());
         }

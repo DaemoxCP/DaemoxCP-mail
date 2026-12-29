@@ -208,16 +208,68 @@ __NOT_PASSED_ON__
     }
 
     /**
-     * The new file with the lines other parts of the panel put in the old one: the include of the public surface on
-     * 443 (WebProtection). Rewriting from scratch removed it.
+     * nginx.conf with the webmail's name and certificate, and every other line as it is: in the server block that serves the
+     * webmail, and the certificate also where the panel's block for the other names has the same. Null when there is no such
+     * block, or more than one, or it has a name the panel does not know what to do with. Pure.
      */
-    public static String keepIncludes(String next, String current) {
-        if (current == null || next == null) return next;
-        String folder = WebProtection.PROPOSED_FOLDER;
-        if (!current.contains("include " + folder + "/*.conf;") || next.contains(folder + "/*.conf")) return next;
-        String with = WebProtection.withInclude(next, folder);
-        return with == null ? next : with;
+    public static String withWebmail(String current, String before, String name, String cert, String key) {
+        if (current == null) return null;
+        String[] lines = current.split("\n", -1);
+        int from = -1, to = -1;
+        java.util.List<int[]> blocks = new java.util.ArrayList<>();
+        for (int i = 0; i < lines.length; i++) {
+            if (!lines[i].trim().matches("server\\s*\\{.*")) continue;
+            int depth = 0, end = i;
+            for (; end < lines.length; end++) {
+                String l = lines[end].trim().startsWith("#") ? "" : lines[end];
+                depth += count(l, '{') - count(l, '}');
+                if (depth == 0) break;
+            }
+            if (end == lines.length) return null;
+            blocks.add(new int[]{i, end});
+            for (int k = i; k <= end; k++) if (lines[k].trim().matches("root\\s+\\S*/roundcube(mail)?(/public_html)?/?\\s*;.*")) {
+                if (from >= 0 && from != i) return null;
+                from = i;
+                to = end;
+            }
+            i = end;
+        }
+        if (from < 0) return null;
+        String oldCert = null, oldKey = null;
+        boolean named = false;
+        for (int i = from; i <= to; i++) {
+            String t = lines[i].trim();
+            java.util.regex.Matcher m = DIRECTIVE.matcher(lines[i]);
+            if (t.startsWith("#") || !m.matches()) continue;
+            switch (m.group(2)) {
+                case "server_name" -> {
+                    java.util.List<String> names = new java.util.ArrayList<>(java.util.List.of(m.group(3).split("\\s+")));
+                    int at = names.size() == 1 ? 0 : names.contains(name) ? names.indexOf(name) : names.indexOf(before);
+                    if (named || at < 0) return null;
+                    names.set(at, name);
+                    named = true;
+                    lines[i] = m.group(1) + "server_name " + String.join(" ", names) + ";" + m.group(4);
+                }
+                case "ssl_certificate" -> { oldCert = m.group(3); lines[i] = m.group(1) + "ssl_certificate " + cert + ";" + m.group(4); }
+                case "ssl_certificate_key" -> { oldKey = m.group(3); lines[i] = m.group(1) + "ssl_certificate_key " + key + ";" + m.group(4); }
+                default -> { }
+            }
+        }
+        if (!named || oldCert == null || oldKey == null) return null;
+        for (int[] b : blocks) {
+            if (b[0] == from || java.util.Arrays.stream(lines, b[0], b[1] + 1).noneMatch(l -> l.trim().equals("server_name _;"))) continue;
+            for (int i = b[0]; i <= b[1]; i++) {
+                java.util.regex.Matcher m = DIRECTIVE.matcher(lines[i]);
+                if (!m.matches() || lines[i].trim().startsWith("#")) continue;
+                if (m.group(2).equals("ssl_certificate") && m.group(3).equals(oldCert)) lines[i] = m.group(1) + "ssl_certificate " + cert + ";" + m.group(4);
+                if (m.group(2).equals("ssl_certificate_key") && m.group(3).equals(oldKey)) lines[i] = m.group(1) + "ssl_certificate_key " + key + ";" + m.group(4);
+            }
+        }
+        return String.join("\n", lines);
     }
+
+    private static final java.util.regex.Pattern DIRECTIVE =
+            java.util.regex.Pattern.compile("(\\s*)(server_name|ssl_certificate|ssl_certificate_key)\\s+([^;{}]+?)\\s*;(.*)");
 
     /**
      * The lines missing from a panel file already on the server: server_tokens off in the http block; the
@@ -228,7 +280,10 @@ __NOT_PASSED_ON__
      * address. Null if there is nothing to add, or if the file does not have the shape the panel writes (an http block
      * and a server with the webmail name). Pure function.
      */
-    static String harden(String current, String webmailDomain) {
+    static String harden(String current, String webmailDomain) { return harden(current, webmailDomain, true, true); }
+
+    /** The same, with only the lines the panel added up to 1.0.9 too (first), or only those that came after it (visitorsToo). */
+    private static String harden(String current, String webmailDomain, boolean first, boolean visitorsToo) {
         if (current == null || webmailDomain == null || webmailDomain.isBlank()) return null;
         String[] lines = current.split("\n", -1);
         String nameLine = "server_name " + webmailDomain + ";";
@@ -268,7 +323,10 @@ __NOT_PASSED_ON__
             String t = l.trim();
             if (t.startsWith("listen ") && t.contains("default_server")) defaultServer = true;
         }
-        boolean addDefault = !defaultServer && !listens.isEmpty() && cert != null && key != null;
+        boolean addDefault = first && !defaultServer && !listens.isEmpty() && cert != null && key != null;
+        tokens |= !first;
+        headers |= !first;
+        if (!visitorsToo) visitors = networks = banned = bannedNetwork = notPassedOn = true;
         if (tokens && headers && !addDefault && visitors && networks && banned && bannedNetwork && (notPassedOn || passes < 0)) return null;
 
         StringBuilder out = new StringBuilder();
@@ -345,14 +403,26 @@ __NOT_PASSED_ON__
      * version is absent). If something does not match, the previous file and another reload.
      */
     public static void ensureAtBoot() {
+        ensure(true);
+        ensure(false);
+    }
+
+    /** nginx.conf with the lines the panel adds: those of up to 1.0.9 (first), or those that came after. The same text when none is missing. */
+    static String hardened(String current, boolean first) {
+        String domain = org.daemoxcp.mail.Main.dbManager == null ? null : org.daemoxcp.mail.Main.dbManager.getRoundcubeDomain();
+        String next = domain == null || !domain.matches("[A-Za-z0-9.-]{1,253}") ? null : harden(current, domain, first, !first);
+        return next == null ? current : next;
+    }
+
+    static void ensure(boolean first) {
         try {
             if (!Files.isRegularFile(conf) || org.daemoxcp.mail.Main.dbManager == null) return;
             String domain = org.daemoxcp.mail.Main.dbManager.getRoundcubeDomain();
             String port = org.daemoxcp.mail.Main.dbManager.getRoundcubePort();
-            if (domain == null || !domain.matches("[A-Za-z0-9.-]{1,253}") || port == null || !port.trim().matches("[0-9]{1,5}")) return;
+            if (port == null || !port.trim().matches("[0-9]{1,5}")) return;
             String current = Files.readString(conf, StandardCharsets.UTF_8);
-            String next = harden(current, domain);
-            if (next == null) return;
+            String next = hardened(current, first);
+            if (next.equals(current)) return;
             if (!Shell.run(Duration.ofSeconds(15), "service", "nginx", "status").success()) {
                 LOGGER.info("[NginxMain] nginx is not running: nginx.conf left as it is, retrying at the next start");
                 return;
@@ -369,9 +439,9 @@ __NOT_PASSED_ON__
                 LOGGER.warning("[NginxMain] ROLLED_BACK: " + check + "; nginx.conf put back as it was");
                 return;
             }
-            LOGGER.info("[NginxMain] DONE: nginx no longer says its version, other names get no answer on the webmail's"
-                    + " port, the webmail sends HSTS, nosniff and Referrer-Policy, and refuses the banned addresses behind"
-                    + " Cloudflare too (" + conf + ")");
+            LOGGER.info("[NginxMain] DONE: " + (first ? "nginx no longer says its version, other names get no answer on the webmail's"
+                    + " port, and the webmail sends HSTS, nosniff and Referrer-Policy"
+                    : "the webmail refuses the banned addresses behind Cloudflare too") + " (" + conf + ")");
         } catch (Throwable t) {
             LOGGER.warning("[NginxMain] ensureAtBoot exception: " + t.getMessage());
         }

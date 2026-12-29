@@ -123,7 +123,7 @@ public class AcmeManager {
             // startup, because it may install the package (minutes, if the network is slow), and before the check.
             AcmeUser.ensureAtBoot();
             // acme.sh's own log rotated, while acme.sh is installed (AcmeLog)
-            AcmeLog.ensureQuietly();
+            BanPlaces.tendAcmeLog();
             // The plaintext copies of the Cloudflare token that acme.sh had saved: removed (AcmeCloudflareCopy)
             AcmeCloudflareCopy.ensureAtBoot();
             // Which user each service runs as, and the warnings in the log: after the move of acme.sh.
@@ -205,7 +205,7 @@ public class AcmeManager {
             out.append(r.success() ? "the package is installed\n" : "pkg install did not succeed: " + AcmeInstalled.lastLine(r.outputTrim()) + "\n");
             AcmeUser.ensureAtBoot();
             if (!isAcmeInstalled()) return new InstallResult(false, I18n.tr("server.acme.installFailed"), out.toString());
-            AcmeLog.ensureQuietly();
+            BanPlaces.tendAcmeLog();
             if (settings != null) settings.set(SETTING_EMAIL, email);
             AcmeSh.Run reg = AcmeSh.register(email);
             log("install", reg.output());

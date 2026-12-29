@@ -127,6 +127,16 @@ public class FollowersTest {
         Followers.refresh();
         check("a file written by somebody else: left alone", Files.readString(conf).equals("server:\n\tnum-threads: 9\n"));
 
+        Files.writeString(conf, now.replace("\tstub-host: a.surbl.org.\n", "\tstub-host: mine.example.net.\n"));
+        String mine = Files.readString(conf);
+        calls.clear();
+        Followers.refresh();
+        check("a server of the lists changed by hand: left as it is", Files.readString(conf).equals(mine) && calls.stream().noneMatch(c -> c.endsWith("restart")));
+        Files.writeString(conf, now + "server:\n\tnum-threads: 4\n");
+        String more = Files.readString(conf);
+        Followers.refresh();
+        check("lines of somebody's after them stay", Files.readString(conf).equals(more));
+
         System.out.println("\n== The time zone ==");
         calls.clear();
         List<String> not = TimeSetup.readersAgain();

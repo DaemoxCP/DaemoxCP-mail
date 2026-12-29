@@ -217,7 +217,7 @@ public class SSLMailServer {
         "mtasts_plan", "watch", "watch_changes", "openssl_expiry", "port465_status",
         "python_preflight", "python_leftovers", "java_preflight", "java_status", "roundcube_preflight",
         "roundcube_diag", "roundcube_nginx_preview", "package_preflight", "job_status", "interruption_status",
-        "journal_list", "journal_read", "package_turn", "provider_firewall", "smtp_out", "install_check", "time_status", "dns_status", "dns_check");
+        "journal_list", "journal_read", "package_turn", "provider_firewall", "smtp_out", "install_check", "time_status", "dns_status", "dns_check", "hand_status");
 
     /** The declared routes, with their access: the tests check that they are all there. */
     final Map<String, Access> routes = new java.util.LinkedHashMap<>();
@@ -851,24 +851,31 @@ public class SSLMailServer {
      * address, or a folder on the path from / to the mailbox's one that others can change, RootOnlyPath of
      * finding 221), with the reason in the panel log. Then Dovecot carries on with the previous rules.
      */
+    enum Rules { WRITTEN, NOT_WRITTEN, BY_HAND }
+
+    /** For a mailbox just made: whatever an earlier one of the same address left there. */
     boolean regenerateSieveScript(int mailboxId) {
-        return regenerateSieveScript(mailboxId, new ArrayList<>());
+        return regenerateSieveScript(mailboxId, new ArrayList<>(), true) == Rules.WRITTEN;
     }
 
     /** The same, with the names of the rules sievec refuses, which are left out (SieveGenerator.acceptedScript). */
-    boolean regenerateSieveScript(int mailboxId, List<String> leftOut) {
+    Rules regenerateSieveScript(int mailboxId, List<String> leftOut, boolean always) {
         if (sieveGenerator == null) {
             LOGGER.warning("Sieve rules of mailbox " + mailboxId + " not written: no Sieve generator (MySQL was not there at start)");
-            return false;
+            return Rules.NOT_WRITTEN;
         }
         MailDatabase.Mailbox mailbox = Main.mailDatabase.mailboxStore.getMailboxById(mailboxId);
         if (mailbox == null) {
             LOGGER.warning("Sieve rules of mailbox " + mailboxId + " not written: no such mailbox");
-            return false;
+            return Rules.NOT_WRITTEN;
         }
+        org.daemoxcp.mail.system.HandEdits.Place place = org.daemoxcp.mail.system.HandPlaces.filters(mailboxId, mailbox.email);
+        if (!always && org.daemoxcp.mail.system.HandEdits.theirs(place)) return Rules.BY_HAND;
         String script = sieveGenerator.acceptedScript(mailboxId, Main.mailDatabase.mailRuleStore, leftOut);
         if (!leftOut.isEmpty()) LOGGER.warning("Sieve rules of mailbox " + mailboxId + ": sievec refuses " + leftOut.size() + " of them, left out");
-        return sieveGenerator.saveSieveScript(mailbox.email, script);
+        if (!sieveGenerator.saveSieveScript(mailbox.email, script)) return Rules.NOT_WRITTEN;
+        org.daemoxcp.mail.system.HandEdits.settle(List.of(place));
+        return Rules.WRITTEN;
     }
 
     // ============== REQUEST SIZE LIMITING ==============

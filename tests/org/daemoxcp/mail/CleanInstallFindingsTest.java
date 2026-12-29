@@ -138,8 +138,8 @@ public class CleanInstallFindingsTest {
         int firstWrite = server.indexOf("WebmailCertificate.save(", update);
         check("checked like the menu's (PemTls: readable, valid, covers the name, the key is its own) before anything is written",
                 update > 0 && pairCheck > update && firstWrite > pairCheck);
-        check("  and nginx.conf is written from NginxMain, keeping the include, only if nginx -t accepts it",
-                server.contains("NginxMain.content(domain, port, sslCert, sslKey, rcRoot,") && server.contains("NginxMain.keepIncludes(config, current)")
+        check("  and nginx.conf is written from NginxMain, or only its name and certificate when it is there, only if nginx -t accepts it",
+                server.contains("NginxMain.content(domain, port, sslCert, sslKey, rcRoot,") && server.contains("NginxMain.withWebmail(current, before, domain, sslCert, sslKey)")
                 && server.contains("NginxMain.write(config)"));
 
         System.out.println("\n== 6. The README");

@@ -33,7 +33,9 @@ public final class WebmailPasswordConfig {
 
     private WebmailPasswordConfig() {}
 
-    static final String BEGIN = "// BEGIN daemoxcp-mail: webmail password changes (rewritten by the panel at startup)";
+    static final String BEGIN = "// BEGIN daemoxcp-mail: webmail password changes";
+    /** After it, on the same line; up to 1.0.9 the line said that the panel wrote it again at each start. */
+    private static final String BEGIN_SAYS = " (what you change here stays, and the panel's page shows it)";
     static final String END = "// END daemoxcp-mail: webmail password changes";
     /** The path of the route on the panel. */
     public static final String PATH = "/api/internal/mailbox-password";
@@ -83,7 +85,8 @@ public final class WebmailPasswordConfig {
         // The block written by a previous version has the markers with the product's previous name: they are read
         // like the current ones (legacy-names.json, section "productComments"), so it is removed too.
         String s = org.daemoxcp.mail.system.PanelMarker.current(config == null ? "" : config, "productComments");
-        int b = s.indexOf(BEGIN);
+        // The block is written where it is: lines added after it by hand still come after it, and win.
+        int b = s.indexOf(BEGIN), at = b;
         while (b >= 0) {
             int e = s.indexOf(END, b);
             if (e < 0) { s = s.substring(0, b); break; }
@@ -92,6 +95,8 @@ public final class WebmailPasswordConfig {
             s = s.substring(0, b) + s.substring(after);
             b = s.indexOf(BEGIN);
         }
+        if (at >= 0 && !s.substring(at).isBlank() && !OLD_LINE.matcher(s).find())
+            return s.substring(0, at) + block(port, key) + s.substring(at);
         s = OLD_LINE.matcher(s).replaceAll("");
         // A "?>" at the end would close the PHP before the block
         String trimmed = s.stripTrailing();
@@ -101,7 +106,7 @@ public final class WebmailPasswordConfig {
     }
 
     static String block(int port, String key) {
-        return BEGIN + "\n"
+        return BEGIN + BEGIN_SAYS + "\n"
                 + "$config['password_driver'] = 'httpapi';\n"
                 + "$config['password_httpapi_url'] = 'https://127.0.0.1:" + port + PATH + "';\n"
                 + "$config['password_httpapi_method'] = 'POST';\n"

@@ -1,0 +1,233 @@
+package org.daemoxcp.mail.system;
+
+import org.daemoxcp.mail.system.HandEdits.Place;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Comparator;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * What an administrator writes by hand stays, and the page shows it (HandEdits, 29/12/2026). In a folder of its own:
+ *  1. nobody touched it: the panel writes its own, also when it is a new version that wants something else;
+ *  2. somebody changed it, or took it away: it stays, at every start, and the list has both texts;
+ *  3. the first look after an update from a version that already wrote the same; from one that did not;
+ *  4. a change in a file of somebody's: only the panel's lines count;
+ *  5. "use the panel's" with its copy, and the way back when it does not succeed; "leave mine";
+ *  6. a choice of a page follows the file; a package's update is nobody's hand; the notes cannot be read;
+ *  7. the end of an installation, the panel's own great works; the secrets hidden on the page.
+ *   java -cp "tests:target/…jar" org.daemoxcp.mail.system.HandEditsTest
+ */
+public class HandEditsTest {
+
+    static int failed = 0;
+
+    static void check(String what, boolean ok) {
+        System.out.println((ok ? "  OK     " : "  FAILED ") + what);
+        if (!ok) failed++;
+    }
+
+    static Path dir;
+    static String wanted;
+    static int repairs;
+
+    static Path file(String name) { return dir.resolve(name); }
+
+    static void write(Path f, String text) {
+        repairs++;
+        try {
+            if (text == null) Files.deleteIfExists(f); else Files.writeString(f, text);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static Place whole(String name) { return Place.whole(name, file(name), () -> wanted, () -> write(file(name), wanted)); }
+
+    static String is(String name) throws IOException { return HandEdits.text(file(name)); }
+
+    static List<Path> copies() throws IOException {
+        if (!Files.isDirectory(file("by-hand"))) return List.of();
+        try (var in = Files.list(file("by-hand"))) { return in.sorted().toList(); }
+    }
+
+    static boolean listed(Place p, String yours, String panels) {
+        List<HandEdits.Edit> l = HandEdits.list(List.of(p));
+        return l.size() == 1 && java.util.Objects.equals(l.get(0).yours(), yours) && java.util.Objects.equals(l.get(0).panels(), panels) && !l.get(0).kept();
+    }
+
+    static void jar(Path at, String version) throws IOException {
+        Files.createDirectories(at.getParent());
+        try (var z = new ZipOutputStream(Files.newOutputStream(at))) {
+            z.putNextEntry(new ZipEntry("build-info.properties"));
+            z.write(("version=" + version + "\nbuild=7\n").getBytes());
+            z.closeEntry();
+        }
+    }
+
+    public static void main(String[] a) throws Exception {
+        dir = Files.createTempDirectory("by-hand-test").toRealPath();
+        HandEdits.in(dir);
+        HandEdits.previous = () -> null;
+
+        System.out.println("== 1. Nobody touched it");
+        wanted = "one\n";
+        check("not there: written, and nothing to put aside", HandEdits.tend(whole("a")) && is("a").equals("one\n") && copies().isEmpty());
+        check("  as wanted: nothing written", !HandEdits.tend(whole("a")));
+        wanted = "two\n";
+        check("a new version of the panel wants something else: written", HandEdits.tend(whole("a")) && is("a").equals("two\n"));
+        check("  the notes are root's alone", PosixFilePermissions.toString(Files.getPosixFilePermissions(file("by-hand.json"))).equals("rw-------"));
+        Files.writeString(file("b"), "of the package\n");
+        check("a file nothing is known of: written, with a copy of what was there", HandEdits.tend(whole("b")) && is("b").equals("two\n") && copies().size() == 1
+                && Files.readString(copies().get(0).resolve("b")).equals("of the package\n"));
+        check("  the copy is root's alone", PosixFilePermissions.toString(Files.getPosixFilePermissions(copies().get(0))).equals("rwx------")
+                && PosixFilePermissions.toString(Files.getPosixFilePermissions(copies().get(0).resolve("b"))).equals("rw-------"));
+
+        System.out.println("\n== 2. Somebody changed it");
+        Files.writeString(file("a"), "two\nand mine\n");
+        repairs = 0;
+        check("it stays", !HandEdits.tend(whole("a")) && is("a").equals("two\nand mine\n") && repairs == 0);
+        check("  and is said to be somebody's", HandEdits.theirs(whole("a")));
+        wanted = "three\n";
+        check("  with a new version of the panel too", !HandEdits.tend(whole("a")) && !HandEdits.tend(whole("a")) && is("a").equals("two\nand mine\n") && repairs == 0);
+        check("  the page has both texts", listed(whole("a"), "two\nand mine\n", "three\n"));
+        HandEdits.settle(List.of(whole("a")));
+        check("  what the panel notes of its own works does not take it over", !HandEdits.tend(whole("a")) && repairs == 0);
+        Files.delete(file("b"));
+        check("a file taken away stays away, and the page says so", !HandEdits.tend(whole("b")) && !Files.exists(file("b")) && listed(whole("b"), null, "three\n"));
+        wanted = "two\nand mine\n";
+        check("what somebody wrote is what the panel wants now: it is the panel's again", !HandEdits.tend(whole("a")) && !HandEdits.theirs(whole("a")));
+        wanted = "four\n";
+        check("  and goes on with it", HandEdits.tend(whole("a")) && is("a").equals("four\n"));
+
+        System.out.println("\n== 3. The first look after an update");
+        HandEdits.previous = () -> "1.0.9";
+        Files.writeString(file("c"), "# of 1.0.9\nmine\n");
+        wanted = "# of today\nfour\n";
+        check("the version of before wrote the same at every start: changed since, it stays", !HandEdits.tend(whole("c").since("1.0.9")) && is("c").equals("# of 1.0.9\nmine\n"));
+        HandEdits.previous = () -> null;
+        check("  and at the starts after it", !HandEdits.tend(whole("c").since("1.0.9")) && listed(whole("c").since("1.0.9"), "# of 1.0.9\nmine\n", wanted));
+        HandEdits.previous = () -> "1.0.9";
+        Files.writeString(file("d"), "# of 1.0.9\nfour\n");
+        check("only its comments differ: the panel's own, brought up to date", HandEdits.tend(whole("d").since("1.0.9")) && is("d").equals(wanted));
+        Files.writeString(file("e"), "of before\n");
+        int before = copies().size();
+        check("the version of before did not write it: today's news, with a copy", HandEdits.tend(whole("e").since("1.1.0")) && is("e").equals(wanted) && copies().size() == before + 1);
+        HandEdits.previous = () -> { throw new IOException("not read"); };
+        Files.writeString(file("f"), "x\n");
+        check("the version of before cannot be read: left as it is", !HandEdits.tend(whole("f").since("1.0.9")) && is("f").equals("x\n"));
+        HandEdits.previous = () -> null;
+        check("versions compared as numbers", HandEdits.reaches("1.0.10", "1.0.9") && HandEdits.reaches("1.0.9", "1.0.9") && HandEdits.reaches("1.1", "1.0.9")
+                && !HandEdits.reaches("1.0.8", "1.0.9") && !HandEdits.reaches(null, "1.0.9") && !HandEdits.reaches("1.0.9", null));
+        jar(file("up/panel-20260101-000000/previous.jar"), "1.0.8");
+        jar(file("up/panel-20261228-101011/previous.jar"), "1.0.9");
+        Files.createDirectories(file("up/panel-20261229-000000"));
+        check("the version of before is in the last jar the updates put aside", "1.0.9".equals(HandEdits.before(file("up"), "panel-"))
+                && HandEdits.before(file("up"), "other-") == null && HandEdits.before(file("nowhere"), "panel-") == null);
+
+        System.out.println("\n== 4. A change in a file of somebody's");
+        Files.writeString(file("g"), "theirs 1\ntokens on\ntheirs 2\n");
+        Place g = Place.change("g", file("g"), t -> t == null ? null : t.contains("tokens off") ? t : t.replaceAll("tokens .*\n", "") + "tokens off\n",
+                () -> { try { write(file("g"), is("g").replaceAll("tokens .*\n", "") + "tokens off\n"); } catch (IOException e) { throw new IllegalStateException(e); } });
+        check("written, the rest as it was", HandEdits.tend(g) && is("g").equals("theirs 1\ntheirs 2\ntokens off\n"));
+        Files.writeString(file("g"), "theirs 1\nmore of theirs\ntheirs 2\ntokens off\n");
+        check("other lines of theirs are nothing of the panel's", !HandEdits.tend(g) && HandEdits.list(List.of(g)).isEmpty() && !HandEdits.theirs(g));
+        Files.writeString(file("g"), "theirs 1\nmore of theirs\ntheirs 2\ntokens build\n");
+        check("the panel's line changed: it stays, and the page has that line alone", !HandEdits.tend(g) && is("g").contains("tokens build") && listed(g, "tokens build", "tokens off"));
+        Files.writeString(file("g"), "theirs 1\nmore of theirs\ntheirs 2\n");
+        check("the panel's line taken away: it stays away", !HandEdits.tend(g) && !is("g").contains("tokens") && HandEdits.theirs(g));
+
+        System.out.println("\n== 5. The two buttons");
+        wanted = "five\n";
+        Files.writeString(file("a"), "mine\n");
+        Files.setPosixFilePermissions(file("a"), PosixFilePermissions.fromString("rw-r-----"));
+        Place h = whole("a");
+        HandEdits.keep(h);
+        check("\"leave mine\": no longer brought forward, and still there", HandEdits.list(List.of(h)).get(0).kept() && is("a").equals("mine\n"));
+        Files.writeString(file("a"), "mine again\n");
+        check("  until it changes", !HandEdits.list(List.of(h)).get(0).kept());
+        String copy = HandEdits.use(h);
+        check("\"use the panel's\": written, and what was there in the copy it names", is("a").equals("five\n") && Files.readString(Path.of(copy, "a")).equals("mine again\n"));
+        check("  nothing left of the work", !Files.exists(file(".a.by-hand")) && HandEdits.list(List.of(h)).isEmpty() && !HandEdits.theirs(h));
+        Files.writeString(file("a"), "mine\n");
+        Files.setPosixFilePermissions(file("a"), PosixFilePermissions.fromString("rw-r-----"));
+        boolean said = false;
+        try {
+            HandEdits.use(Place.whole("a", file("a"), () -> wanted, () -> write(file("a"), "half")));
+        } catch (IOException e) {
+            said = e.getMessage().contains("a is still not as the panel writes it");
+        }
+        check("the panel's could not be written: the file is back as it was, its rights too", said && is("a").equals("mine\n")
+                && PosixFilePermissions.toString(Files.getPosixFilePermissions(file("a"))).equals("rw-r-----") && HandEdits.theirs(h));
+        boolean[] seen = new boolean[1];
+        HandEdits.use(Place.whole("a", file("a"), () -> wanted, () -> { seen[0] = HandEdits.theirs(h); write(file("a"), wanted); }));
+        check("while the button works the place is nobody's by hand", !seen[0]);
+
+        System.out.println("\n== 6. Pages, packages, notes");
+        String[] choice = {"off"};
+        wanted = null;
+        Place i = Place.part("i", file("i"), () -> is("i"), () -> choice[0], () -> write(file("i"), choice[0]))
+                .follow(() -> { try { choice[0] = is("i"); } catch (IOException e) { throw new IllegalStateException(e); } });
+        HandEdits.tend(i);
+        Files.writeString(file("i"), "on");
+        repairs = 0;
+        HandEdits.tend(i);
+        check("a choice of a page: the page follows the file", choice[0].equals("on") && is("i").equals("on") && HandEdits.list(List.of(i)).isEmpty());
+        choice[0] = "off";
+        check("  and the page's choice is written as always", HandEdits.tend(i) && is("i").equals("off"));
+        Files.writeString(file("i"), "on");
+        HandEdits.follow(i);
+        check("  before a page shows it", choice[0].equals("on"));
+        String[] version = {"1"};
+        wanted = "ours\n";
+        Place j = whole("j").version(() -> version[0]);
+        HandEdits.tend(j);
+        Files.writeString(file("j"), "of the package\n");
+        check("changed with the same package: by hand", HandEdits.theirs(j));
+        version[0] = "2";
+        check("  with another version of it: the package's own, written again", !HandEdits.theirs(j) && HandEdits.tend(j) && is("j").equals("ours\n"));
+        String[] own = {"ours\n"};
+        Place n = whole("n:one.example.net").mine(t -> t.equals(own[0]));
+        Files.writeString(file("n:one.example.net"), "older, of the panel\n");
+        own[0] = "older, of the panel\n";
+        check("where the panel already knows its own writing: brought up to date", HandEdits.tend(n) && is("n:one.example.net").equals("ours\n"));
+        Files.writeString(file("n:one.example.net"), "not of the panel\n");
+        check("  and somebody's left, whatever the notes say", !HandEdits.tend(n) && HandEdits.theirs(n) && is("n:one.example.net").equals("not of the panel\n"));
+        repairs = 0;
+        Files.writeString(file("k"), "x\n");
+        check("only shown: never written by itself", !HandEdits.tend(whole("k").shownOnly()) && repairs == 0 && listed(whole("k").shownOnly(), "x\n", "ours\n"));
+        check("not wanted on this server: nothing done, nothing shown", !HandEdits.tend(Place.whole("l", file("k"), () -> null, () -> { }))
+                && HandEdits.list(List.of(Place.whole("l", file("k"), () -> null, () -> { }))).isEmpty());
+        repairs = 0;
+        check("a place that cannot be read is left as it is", !HandEdits.tend(Place.part("m", file("m"), () -> { throw new IOException("no"); }, () -> "x", () -> repairs++))
+                && repairs == 0);
+        String notes = Files.readString(file("by-hand.json"));
+        Files.writeString(file("by-hand.json"), "{ half");
+        Files.writeString(file("j"), "mine\n");
+        check("the notes cannot be read: nothing written over", !HandEdits.tend(j) && is("j").equals("mine\n") && HandEdits.theirs(j));
+        Files.writeString(file("by-hand.json"), notes);
+
+        System.out.println("\n== 7. Installations and great works");
+        Files.writeString(file("j"), "ours\n");
+        HandEdits.installed(List.of(j));
+        wanted = "ours, later\n";
+        check("an installation wrote everything: what was noted of the server before it is gone", !Files.readString(file("by-hand.json")).contains("\"a\"")
+                && HandEdits.tend(j) && is("j").equals("ours, later\n"));
+        Files.writeString(file("j"), "written anew by a work of the panel's\n");
+        HandEdits.again(j);
+        check("after a work of the panel's that wrote the file anew: as the panel wants", is("j").equals("ours, later\n") && !HandEdits.theirs(j));
+        check("the page does not show what follows a secret's name", HandEdits.hidden("password = \"abc\";").equals("password = \u2026")
+                && HandEdits.hidden("$config['des_key'] = 'abc';").equals("$config['des_key'] = \u2026") && HandEdits.hidden("inet_protocols = all").equals("inet_protocols = all")
+                && HandEdits.hidden("ssl_certificate_key /usr/local/etc/ssl/a.key;").equals("ssl_certificate_key /usr/local/etc/ssl/a.key;"));
+        check("lines compared with how many times they are there", HandEdits.only(List.of("a", "b", "a"), List.of("a")).equals(List.of("b", "a"))
+                && HandEdits.lines("a  \n\n b\n").equals(List.of("a", " b")));
+
+        try (var all = Files.walk(dir)) { all.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
+        System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
+        System.exit(failed == 0 ? 0 : 1);
+    }
+}

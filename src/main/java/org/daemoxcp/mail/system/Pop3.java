@@ -80,6 +80,29 @@ public final class Pop3 {
         return false;
     }
 
+    /** The line of dovecot.conf with the protocols; null when there is none, or more than one. */
+    static String line(String conf) {
+        Matcher m = PROTOCOLS.matcher(conf == null ? "" : conf);
+        if (!m.find()) return null;
+        String line = m.group().strip();
+        return m.find() ? null : line;
+    }
+
+    /** What dovecot.conf says becomes the panel's choice, with the firewall's ports: somebody wrote it there by hand. */
+    static void fromFile() {
+        try {
+            String line = line(HandEdits.text(Path.of(DOVECOT_CONF)));
+            org.daemoxcp.mail.database.MailDatabase db = org.daemoxcp.mail.Main.mailDatabase;
+            if (line == null || db == null) return;
+            boolean on = line.matches(".*[=\\s]pop3(\\s.*)?");
+            if (on == wanted()) return;
+            db.setSetting(SETTING, on ? "1" : "0");
+            org.daemoxcp.mail.security.PfPolicy.ensureAtBoot();
+        } catch (Exception e) {
+            LOGGER.info("[Pop3] " + DOVECOT_CONF + " not read: " + e.getMessage());
+        }
+    }
+
     /** At root part startup: Dovecot as per the choice (off if there is none). On the second startup it does nothing. */
     public static void ensureAtBoot() {
         String problem = align(wanted());

@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.security;
 
+import org.daemoxcp.mail.system.HandEdits;
 import org.daemoxcp.mail.util.WholeFile;
 
 import java.io.IOException;
@@ -36,10 +37,10 @@ public final class Fail2banAutoSetup {
     /** The jail for logins to the panel, with the product name (formerly mail-panel-auth: AuthJailRename). */
     public static final String AUTH_JAIL         = org.daemoxcp.mail.system.Product.SLUG + "-auth";
     public static final String LOG_FILE          = "/var/log/" + AUTH_JAIL + ".log";
-    private static final String FILTER_DIR        = "/usr/local/etc/fail2ban/filter.d";
+    static final String FILTER_DIR        = "/usr/local/etc/fail2ban/filter.d";
     private static final String JAIL_D            = "/usr/local/etc/fail2ban/jail.d";
     public static final String FILTER_FILE       = FILTER_DIR + "/" + AUTH_JAIL + ".conf";
-    private static final String JAIL_LOCAL        = "/usr/local/etc/fail2ban/jail.local";
+    static final String JAIL_LOCAL        = "/usr/local/etc/fail2ban/jail.local";
     private static final String NEWSYSLOG_DIR     = "/usr/local/etc/newsyslog.conf.d";
     public static final String NEWSYSLOG_CONF    = NEWSYSLOG_DIR + "/" + AUTH_JAIL + ".conf";
     /** fail2ban's backend for every jail, in a file of the panel's own: {@link #backendText()}. */
@@ -48,7 +49,7 @@ public final class Fail2banAutoSetup {
     public static final String BACKEND_MARKER    = "# " + org.daemoxcp.mail.system.PanelMarker.WRITTEN
             + ": fail2ban's backend for every jail.";
 
-    private static final String JAIL_MARKER = "[" + AUTH_JAIL + "]";
+    static final String JAIL_MARKER = "[" + AUTH_JAIL + "]";
 
     /** Starts the setup. Idempotent: can be called several times without harm. */
     public static void run() {
@@ -56,29 +57,31 @@ public final class Fail2banAutoSetup {
             // 1. Log file
             ensureLogFile();
             // 2. Filter
-            boolean filterChanged = writeFilterIfMissing();
+            boolean filterChanged = HandEdits.tend(BanPlaces.loginFilter());
             // 3. Jail
-            boolean jailChanged = appendJailIfMissing();
+            boolean jailChanged = HandEdits.tend(BanPlaces.loginJail());
             // 4. Log rotation: the panel's sign-in log, and fail2ban's own (nothing else rotates it on FreeBSD)
-            writeNewsyslogIfMissing();
-            Fail2banLog.ensureQuietly();
+            HandEdits.tend(BanPlaces.loginLog());
+            HandEdits.tend(BanPlaces.banLog());
             // 4b. Every jail on polling, the panel's own too (backendText says why)
             boolean installed = Files.isDirectory(Paths.get(FILTER_DIR)); // without fail2ban nothing to set
-            boolean backendChanged = installed && writeBackendFile(Paths.get(BACKEND_FILE));
-            boolean authJailChanged = installed && dropOldAutoBackend(Paths.get(JAIL_LOCAL));
+            boolean backendChanged = installed && HandEdits.tend(BanPlaces.backend());
+            boolean authJailChanged = installed && HandEdits.tend(BanPlaces.loginBackend());
             // 4b'. The Postfix filter of an older set-up: port 465 and every mechanism counted (Fail2banJailSetup)
             boolean postfixChanged = installed && Fail2banJailSetup.refreshPostfixFilter(
                     Paths.get(FILTER_DIR, Fail2banJailSetup.POSTFIX_FILTER_NAME));
             // 4b''. The webmail's jail closes the webmail's port (Fail2banJailSetup)
-            boolean webmailChanged = installed && Fail2banJailSetup.refreshWebmailPorts(Paths.get(MAIL_JAILS), Fail2banJailSetup.webmailPort());
+            boolean webmailChanged = installed && HandEdits.tend(BanPlaces.webmailPorts());
             // 4b'''. The webmail's and Rspamd's filters read the lines those programs write, and a Postfix filter that did
             //        not count the passwords is the one that does (Fail2banWebFilters, Fail2banJailSetup)
-            boolean filtersChanged = installed && Fail2banWebFilters.refresh(Paths.get(FILTER_DIR));
-            boolean levelChanged = installed && Fail2banJailSetup.refreshPostfixLevel();
+            boolean filtersChanged = installed && HandEdits.tend(BanPlaces.webmailFilter());
+            boolean levelChanged = false;
+            if (installed) for (HandEdits.Place p : BanPlaces.postfixLevels()) levelChanged |= HandEdits.tend(p);
             // 4c. A banned address refused by the panel and the webmail too (BannedVisitors), and its open connections
             //     closed, to its jail's ports (Fail2banOpenConnections, whose action runs both programs)
-            BannedVisitors.ensureQuietly();
-            boolean banChanged = Fail2banOpenConnections.ensureQuietly();
+            HandEdits.tend(BanPlaces.visitors());
+            HandEdits.tend(BanPlaces.connections());
+            boolean banChanged = HandEdits.tend(BanPlaces.action());
             // 5. The bans by hand: their file, their table and rule in pf.conf
             ensurePermanentBanSetup();
             // 6. Reload Fail2ban if we changed something. A reload is enough for a new backend: fail2ban stops
@@ -423,7 +426,7 @@ public final class Fail2banAutoSetup {
      * A filter modified by whoever administers the machine, instead, is not touched, and is
      * recognized by the fact that its first line is no longer the panel's signature.
      */
-    private static boolean writeFilterIfMissing() {
+    static boolean writeFilterIfMissing() {
         try {
             Path filterDir = Paths.get(FILTER_DIR);
             if (!Files.isDirectory(filterDir)) {
@@ -452,7 +455,7 @@ public final class Fail2banAutoSetup {
     }
 
     /** Adds the [daemoxcp-mail-auth] section to jail.local only if missing. */
-    private static boolean appendJailIfMissing() {
+    static boolean appendJailIfMissing() {
         try {
             Path jailPath = Paths.get(JAIL_LOCAL);
             String existing = Files.exists(jailPath)
@@ -535,8 +538,8 @@ public final class Fail2banAutoSetup {
      * away, and the jail takes this value too.
      */
     static String backendText() {
-        return BACKEND_MARKER + " Rewritten at every start while this line is\n"
-            + "# the first: to keep a backend of your own, remove it.\n"
+        return BACKEND_MARKER + " What you change here stays, and\n"
+            + "# the panel's page shows it.\n"
             + "#\n"
             + "# polling, not \"auto\": on FreeBSD 15, which has inotify, \"auto\" means pyinotify, and pyinotify stops\n"
             + "# reading a log after a large write (measured: a burst of 3,000 lines read up to line 251, and nothing\n"
@@ -598,7 +601,7 @@ public final class Fail2banAutoSetup {
      * Skipping meant precisely the normal case: no rotation, and an authentication
      * log that grows without end.
      */
-    private static void writeNewsyslogIfMissing() {
+    static void writeNewsyslogIfMissing() {
         try {
             Path dir = Paths.get(NEWSYSLOG_DIR);
             if (!Files.isDirectory(dir)) Files.createDirectories(dir);

@@ -30,7 +30,7 @@
                 if (!d.success) { ipfSay(d.error || t('set.ipfFailed', { e: '' }), 'danger'); return; }
                 ipfShow(d);
                 ipfLock(false);
-                ipfSay(d.chosen ? t('set.ipfChosen', { f: ipfName(d.chosen) }) : t('set.ipfNotChosen', { f: ipfName(d.effective) }), 'muted');
+                ipfSay((d.chosen ? t('set.ipfChosen', { f: ipfName(d.chosen) }) : t('set.ipfNotChosen', { f: ipfName(d.effective) })) + (d.byHand ? ' ' + t('set.ipfByHand') : ''), 'muted');
             }).catch(() => ipfSay(t('set.ipfFailed', { e: '' }), 'danger'));
         }
 

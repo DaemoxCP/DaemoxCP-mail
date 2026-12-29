@@ -784,7 +784,7 @@ public class PanelContent {
                         "service-users", resource("pages/service-users.js"),
                         "cf-ranges", resource("pages/cf-ranges.js"))
                 + getUpdatesScriptPackages() + resource("pages/branch.js") + resource("pages/os-update.js") + resource("pages/guided.js")
-                + resource("pages/update-center.js") + resource("pages/diag-all.js") + resource("pages/check-notice.js") + resource("pages/install-check.js") + resource("pages/server-time.js") + resource("pages/server-dns.js")
+                + resource("pages/update-center.js") + resource("pages/diag-all.js") + resource("pages/check-notice.js") + resource("pages/install-check.js") + resource("pages/by-hand.js") + resource("pages/server-time.js") + resource("pages/server-dns.js")
                 + resource("pages/panel-release.js");
     }
 

@@ -44,6 +44,19 @@ final class NginxFiles {
         return out;
     }
 
+    /** The files nginx reads now, with what each says; none when nginx is not there or refuses its configuration. */
+    static Map<Path, String> now() throws java.io.IOException {
+        Map<Path, String> out = new LinkedHashMap<>();
+        if (Shell.resolve("nginx") == null) return out;
+        Shell.Result dump = Shell.run(Duration.ofSeconds(20), "nginx", "-T");
+        Matcher m = Pattern.compile("(?m)^# configuration file (\\S+):").matcher(dump.success() ? dump.output() : "");
+        while (m.find()) {
+            Path file = Path.of(m.group(1));
+            if (Files.isRegularFile(file)) out.put(file, Files.readString(file));
+        }
+        return out;
+    }
+
     /** At the panel's start. who and what are for the log. */
     static void putRight(String who, Right right, String what) {
         Map<Path, String> before = new LinkedHashMap<>();

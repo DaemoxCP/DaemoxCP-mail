@@ -121,6 +121,20 @@ public class MtaSts {
         }
     }
 
+    private static final java.util.regex.Pattern MODE = java.util.regex.Pattern.compile("(?m)^mode:[ \\t]*([A-Za-z]+)[ \\t]*$");
+
+    /** The mode written in the policy file becomes the panel's choice: somebody wrote it there by hand. */
+    static void fromFile() {
+        try {
+            String text = HandEdits.text(java.nio.file.Path.of(WebProtection.POLICY_FILE));
+            java.util.regex.Matcher m = MODE.matcher(text == null ? "" : text);
+            if (m.find() && validMode(m.group(1)) && !m.group(1).equalsIgnoreCase(currentMode()))
+                Main.mailDatabase.setSetting("mta_sts_mode", m.group(1).toLowerCase(Locale.ROOT));
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger(MtaSts.class.getName()).info("[MtaSts] " + WebProtection.POLICY_FILE + " not read: " + e.getMessage());
+        }
+    }
+
     /** The chosen mode, kept among the settings. It starts from "testing". */
     public static String currentMode() {
         try {
@@ -136,10 +150,14 @@ public class MtaSts {
             return new JSONObject().put("success", false)
                     .put("error", I18n.tr("server.mtasts.badMode"));
         try {
+            boolean byHand = HandEdits.theirs(HandPlaces.policy());
             Main.mailDatabase.setSetting("mta_sts_mode", mode.toLowerCase(Locale.ROOT));
+            // A policy changed by hand takes the mode, and keeps the rest.
+            java.nio.file.Path file = java.nio.file.Path.of(WebProtection.POLICY_FILE);
+            if (byHand) PublicPolicyAccess.write(file.getParent(), file, HandEdits.text(file).replaceFirst(MODE.pattern(), "mode: " + mode.toLowerCase(Locale.ROOT)));
             // The file senders read, too. Until 1.0.9 only the setting changed: the page said "enforce" and showed that
             // policy, and nginx went on serving the one of before (found on 29/12/2026).
-            JSONObject served = WebProtection.policyFollows();
+            JSONObject served = byHand ? null : WebProtection.policyFollows();
             if (served != null && !served.optBoolean("success", false))
                 return new JSONObject().put("success", false).put("error", served.optString("error", ""));
             return new JSONObject().put("success", true).put("mode", mode.toLowerCase(Locale.ROOT))

@@ -88,7 +88,7 @@ public final class AcmeRenewal {
      */
     AcmeManager.CertificateResult daily() {
         org.daemoxcp.mail.system.RestartLock.State r = acme.restart.get();
-        if (r.known() && !r.scheduled()) AcmeLog.ensureQuietly();
+        if (r.known() && !r.scheduled()) BanPlaces.tendAcmeLog();
         return checkAndRenewCertificates(false);
     }
 

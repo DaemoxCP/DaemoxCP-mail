@@ -131,7 +131,31 @@ public final class Followers {
             b.append("stub-zone:\n\tname: \"").append(zone).append("\"\n");
             names.forEach(n -> b.append("\tstub-host: ").append(n).append(".\n"));
         });
-        return b.isEmpty() ? "" : "# The lists of spam refuse the public DNS services: each is asked of its own servers.\n" + b;
+        return b.isEmpty() ? "" : LISTS_HEAD + " (" + mark(b.toString()) + ").\n" + b;
+    }
+
+    /** The first line of this part of the resolver's file, with the mark of what the panel wrote under it: other lines there are somebody's. */
+    static final String LISTS_HEAD = "# The lists of spam refuse the public DNS services: each is asked of its own servers, kept up to date by the panel";
+
+    private static String mark(String lines) { return HandEdits.print(lines).substring(0, 8); }
+
+    /**
+     * The resolver's file with these servers in the place of those of the lists, and the rest as it is. Null when that part was
+     * changed by hand, or taken away: it stays so. Pure.
+     */
+    static String withLists(String is, Map<String, List<String>> asked) {
+        int from = is.indexOf(LISTS_HEAD);
+        if (from < 0) return null;
+        int body = is.indexOf('\n', from) + 1, end = body;
+        Map<String, List<String>> servers = new LinkedHashMap<>();
+        Matcher m = STUB.matcher(is);
+        while (m.find()) if (body > 0 && m.start() == end) {
+            servers.put(m.group(1), m.group().lines().skip(2).map(l -> l.strip().substring(11).replaceFirst("\\.$", "")).toList());
+            end = m.end();
+        }
+        if (body == 0 || !is.substring(from, body).contains("(" + mark(is.substring(body, end)) + ")")) return null;
+        servers.putAll(asked);
+        return is.substring(0, from) + stubs(servers) + is.substring(end);
     }
 
     enum Lists { ANSWER, REFUSE, SILENT }
@@ -206,7 +230,7 @@ public final class Followers {
 
     /** Rspamd reads the servers at its start; Postfix checks the other mail servers' certificates (DANE) only with a resolver here. */
     static void changed() {
-        PostfixDane.ensureAtBoot();
+        HandPlaces.tend("dane");
         if (!Shell.run(Duration.ofSeconds(15), "/usr/sbin/service", "rspamd", "status").success()) return;
         try {
             if (!RspamdUser.restart()) LOGGER.warning("[Dns] Rspamd does not analyse messages after its restart for the new DNS");
@@ -224,13 +248,10 @@ public final class Followers {
         if (c.servers().isEmpty() || DnsSetup.direct()) return;
         String is = DnsSetup.ownConf();
         if (!is.contains(DnsSetup.MARK)) return;
-        Map<String, List<String>> servers = new LinkedHashMap<>();
-        Matcher m = STUB.matcher(is);
-        while (m.find()) servers.put(m.group(1), m.group().lines().skip(2).map(l -> l.strip().substring(11).replaceFirst("\\.$", "")).toList());
-        servers.putAll(servers(asked()));
-        int from = is.indexOf("# The lists of spam");
-        String next = (from < 0 ? is : is.substring(0, from)) + stubs(servers);
-        if (next.equals(is)) return;
+        Map<String, List<String>> servers = servers(asked());
+        String next = withLists(is, servers);
+        if (next == null) LOGGER.info("[Dns] the servers of the lists of spam in " + CONF + " were changed by hand: left as they are");
+        if (next == null || next.equals(is)) return;
         String why = DnsSetup.replaceOwnConf(next, is);
         if (why == null) LOGGER.info("[Dns] DONE: the servers of the lists of spam brought up to date (" + servers.size() + " lists)");
         else LOGGER.warning("[Dns] the servers of the lists of spam were not brought up to date: " + why);

@@ -75,6 +75,16 @@ public final class DkimFallback {
         return dump != null && FALLBACK_FALSE.matcher(dump).find();
     }
 
+    /** Rspamd is Postfix's milter here: it signs, so its signing configuration is wanted. */
+    public static boolean signs() {
+        try {
+            String proxy = HandEdits.text(HeaderFromCheck.PROXY);
+            return Files.isExecutable(Path.of(RspamdController.RSPAMADM)) && proxy != null && HeaderFromCheck.MILTER.matcher(proxy).find();
+        } catch (java.io.IOException e) {
+            return false;
+        }
+    }
+
     public static void ensureAtBoot() {
         try {
             boolean installed = Files.isExecutable(Path.of(RspamdController.RSPAMADM));

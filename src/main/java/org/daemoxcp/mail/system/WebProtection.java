@@ -147,7 +147,7 @@ public class WebProtection {
     static String configuration(String cert, String key, int panelPort, boolean besideWebmail) {
         String text = """
             # DaemoxCP Mail's public surface on port 443.
-            # Written by DaemoxCP Mail: do not edit by hand, it would be overwritten.
+            # Written by DaemoxCP Mail. What you change here stays, and the panel's page shows it.
             #
             # TWO files are served here and nothing else:
             #   /.well-known/mta-sts.txt   the MTA-STS policy, a static file
@@ -222,8 +222,25 @@ public class WebProtection {
 
     /** At the panel's start, on servers whose site was written before: those lines only, with nginx -t and a reload; and the policy. */
     public static void ensureAtBoot() {
+        overLimitAtBoot();
+        policyAtBoot();
+    }
+
+    /** The panel's site of port 443 among the files nginx reads; null when it is not there. */
+    static Path site() {
+        try {
+            return NginxFiles.now().keySet().stream().filter(f -> f.getFileName().toString().equals(FILE_NAME)).findFirst().orElse(null);
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
+    static void overLimitAtBoot() {
         NginxFiles.putRight("WebProtection", (file, text) -> file.getFileName().toString().equals(FILE_NAME) ? overLimitSaid(text) : text,
                 "whoever goes over the limits of port 443 gets 429, which its jail counts");
+    }
+
+    static void policyAtBoot() {
         // The mode or the name changed with an older version, which left the file as it was.
         JSONObject policy = policyFollows();
         if (policy == null) return;
@@ -315,6 +332,9 @@ public class WebProtection {
             // 2. Backup copy of any previous version.
             Path f = Path.of(FILE);
             String before = Files.exists(f) ? Files.readString(f) : null;
+            // It is there and it works: somebody may have added lines of their own.
+            if (before != null && localTest().optBoolean("ok", false))
+                return r.put("success", true).put("note", I18n.tr("server.pubweb.installed"));
             if (before != null) {
                 Files.createDirectories(Path.of(COPY).getParent());
                 Files.writeString(Path.of(COPY), before);
@@ -594,12 +614,14 @@ public class WebProtection {
 
             Files.createDirectories(Path.of(FILTER).getParent());
             Files.createDirectories(Path.of(JAIL).getParent());
-            WholeFile.write(Path.of(FILTER), filter());
-            WholeFile.write(Path.of(JAIL), jail());
+            // What is there stays as it is: a jail turned off by hand is not turned on by somebody else's button.
+            boolean made = !Files.exists(Path.of(JAIL));
+            if (!Files.exists(Path.of(FILTER))) WholeFile.write(Path.of(FILTER), filter());
+            if (made) WholeFile.write(Path.of(JAIL), jail());
 
             RunResult rel = client("reload");
             if (rel.code != 0) {
-                Files.deleteIfExists(Path.of(JAIL));
+                if (made) Files.deleteIfExists(Path.of(JAIL));
                 client("reload");
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.pubweb.f2bRejected", java.util.Map.of("out", String.valueOf(rel.output.trim()))));

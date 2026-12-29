@@ -42,6 +42,7 @@ final class SettingsHandlers {
         try {
             String method = exchange.getRequestMethod();
             if ("GET".equals(method)) {
+                org.daemoxcp.mail.system.HandPlaces.follow("pop3");
                 response.put("success", true).put("enabled", org.daemoxcp.mail.system.Pop3.wanted());
             } else if ("POST".equals(method)) {
                 JSONObject req = new JSONObject(server.readRequestBodyWithLimit(exchange));
@@ -124,7 +125,8 @@ final class SettingsHandlers {
                     ? null : exchange.getRemoteAddress().getAddress().getHostAddress();
             if ("GET".equals(method)) {
                 org.daemoxcp.mail.system.IpFamily.Family c = org.daemoxcp.mail.system.IpFamily.chosen();
-                response.put("success", true).put("chosen", c == null ? JSONObject.NULL : c.key)
+                response.put("success", true).put("byHand", c != null && org.daemoxcp.mail.system.HandPlaces.theirs("families"))
+                        .put("chosen", c == null ? JSONObject.NULL : c.key)
                         .put("effective", org.daemoxcp.mail.system.IpFamily.effective().key);
                 // ?family=...: the warnings that choice would give, without making it. The guide's checkbox "Mail
                 // also comes in over IPv6" puts them in its single confirmation, before applying.

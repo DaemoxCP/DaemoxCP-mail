@@ -41,6 +41,7 @@ const ITALIAN = ['il', 'lo', 'gli', 'della', 'delle', 'degli', 'dello', 'nel', '
 const IT_RE = new RegExp('(^|[^\\p{L}_])(' + ITALIAN.join('|') + ')(?=$|[^\\p{L}_])', 'iu');
 
 const now = Date.now();
+const enText = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'resources', 'lang', 'en.json'), 'utf8'));
 const API = {
     'GET /api/domains': { success: true, domains: [{ id: 1, domain: 'example.com' }] },
     // Settings, IPv4/IPv6 (since 0.9): nothing chosen yet, both families in use.
@@ -164,6 +165,9 @@ const API = {
             { area: 'Europe', zones: [{ zone: 'Europe/Rome', city: 'Rome', distance: 'UTC+01:00' }] }] },
         dns_status: { success: true, signed: true, customText: 'One to three addresses.', now: { kind: 'own', name: 'The server itself', servers: [], encrypted: false, line: 'the server itself' },
             options: [{ kind: 'own', name: 'The server itself', servers: [], encrypted: false, text: 'It asks whoever publishes each name.' }] },
+        hand_status: { success: true, items: [
+            { id: 'vrfy', where: '/usr/local/etc/postfix/main.cf', kept: false, gone: false, what: enText['hand.vrfy'], yours: ['disable_vrfy_command = no'], panels: ['disable_vrfy_command = yes'] },
+            { id: 'pop3', where: '/usr/local/etc/dovecot/dovecot.conf', kept: true, gone: false, what: enText['hand.pop3'], yours: ['protocols = imap'], panels: [] }] },
         branch_status: { success: true, branch: 'quarterly', explanation: 'Quarterly is the default.', changeable: true, destination: ['latest'], panelOwnedFile: false,
                       repository: [{ name: 'FreeBSD', role: 'packages', branch: 'quarterly', enabled: true, url: 'pkg+https://pkg.FreeBSD.org/...' }] },
         os_status: { success: true, installedKernel: '15.0-RELEASE-p3', uname: '15.0-RELEASE-p3', restartNeeded: false, userland: '15.0-RELEASE-p3',

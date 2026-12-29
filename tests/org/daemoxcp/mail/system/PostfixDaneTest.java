@@ -53,7 +53,7 @@ public class PostfixDaneTest {
                 && !installer.contains("\nsmtp_tls_security_level = may\n"));
         // The boot sequence, in BootSequence since SSLMailServer's split (CLASS-SPLIT.md stage 4i)
         String boot = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"));
-        int auth = boot.indexOf("PostfixSubmissionAuth.ensureAtBoot();"), dane = boot.indexOf("PostfixDane.ensureAtBoot();");
+        int auth = boot.indexOf("tend(\"port25\");"), dane = boot.indexOf("tend(\"dane\");");
         check("the panel's start runs the repair", auth > 0 && dane > auth);
 
         if (!"yes".equals(System.getProperty("e2e.vm"))) {

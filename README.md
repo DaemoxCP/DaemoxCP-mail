@@ -346,6 +346,7 @@ Measured on a running server (`ps -ax -o user,command`):
 | `/var/run/daemoxcp-mail/root.sock` | `0660` | `root:daemoxcp_mail` | the channel between the two parts |
 | `/var/run/daemoxcp-mail/web/` | `0750` | `daemoxcp_mail:daemoxcp_mail` | the web part's pidfiles, written by its supervisor |
 | `/var/db/daemoxcp-mail/` | `0755` | `root:wheel` | the panel's state, logs, public MTA-STS files |
+| `/var/db/daemoxcp-mail/by-hand.json`, `by-hand/` | `0600`, `0700` | `root:wheel` | the fingerprints of what the panel left in each file, and the copies made before it writes over yours: [what you change by hand stays](#what-you-change-by-hand-stays) |
 | `/var/db/daemoxcp-mail/banned/` | `0711` | `root:wheel` | one file for each banned address: the web part and nginx look whether it is there, only root lists them |
 | `/var/log/daemoxcp-mail-auth.log` | `0640` | `daemoxcp_mail:wheel` | sign-ins, read by fail2ban |
 | `/var/vmail/` | `0770` | `vmail:vmail` | the mailboxes (Maildir) |
@@ -604,47 +605,65 @@ those the panel only reads, or that a package makes.
 of a `pf.conf` that is not its own (the *Fail2ban* page puts above its rules the lines the bans need, only if you ask it to), and the packages and services that are not in this table. Root's SSH keys change only
 when you add or remove one yourself, in *Settings*, *Root's SSH keys*.
 
-### What it puts back at every start, and what it leaves alone
+### What you change by hand stays
 
-Each time the panel starts it looks at the settings below and sets right what is different. The rule: **a value of yours stays,
-unless with it the server would be less safe or the panel could not do its job.** What it changes is written in the panel's log,
-`/var/db/daemoxcp-mail/panel.log`. The files named here go below `/usr/local/etc`.
+FreeBSD is the server, the panel is only its front end: **what you write in the server's files yourself, the panel sees, shows and
+leaves as it is.** It writes its own over it only when you ask for it.
 
-**Put back, whatever you write:**
+The panel looks after the settings in the table below. At every start it reads each of them, and writes one only when nobody has
+touched it since the panel last left it: a setting that is still missing, or one that a new version of the panel writes otherwise.
+The files named here go below `/usr/local/etc`.
 
-| Service | What |
+| Service | What it looks after |
 |---|---|
-| Postfix, `main.cf` | `disable_vrfy_command = yes` (nobody can ask which mailboxes exist); `smtpd_sasl_auth_enable = no`, when `master.cf` turns it on for ports 465 and 587: nobody signs in on port 25; `smtp_tls_security_level` from `may` to `dane`, where the server's resolver checks DNSSEC (any other value stays); the check of the sending limits and of the quotas, when it is missing. Once you have chosen IPv4 or IPv6 on the panel: `inet_protocols` and `smtp_address_preference`; without a choice, `inet_protocols` is written only when it is missing, with the value Postfix is already using |
-| Postfix, its `mysql-…` files | user and password for MySQL, and the text of `mysql-sender-login-maps.cf` and `mysql-virtual-mailbox-addresses.cf`: who may send as whom, and catch-alls that do not swallow a mailbox's mail |
-| Dovecot, `conf.d/` | the whole of `10-sockets.conf`, `10-managesieve-local.conf`, `15-special-folders.conf`, `16-learn-from-users.conf` and `90-quota.conf`; in `10-auth-worker.conf`, only that it is not root; user and password for MySQL. In `dovecot.conf`: POP3 as chosen in *Settings*, and `listen` once you have chosen IPv4 or IPv6 |
-| The mail filters | the scripts written by the *Filters* page, from what the panel has saved; and `dovecot/sieve/spam-to-junk.sieve` |
-| Rspamd | `lua.local.d/daemoxcp-header-from.lua` (nobody writes in the `From:` line an address that is not theirs) |
-| nginx | `daemoxcp-mail-realip.conf`; the panel's port in the lines that lead to it; in `nginx.conf` what is missing of: no version shown, no answer to unknown names, the browser's safety headers, 403 to banned visitors; on the public site of port 443, 429 to whoever goes over its limits |
-| PHP | the webmail's pool, `php-fpm.d/roundcube.conf`, except the lines `pm…`, which are yours; and that PHP's master is not root. With a pool of yours beside it, the panel leaves all of PHP-FPM alone |
-| Roundcube | the panel's two plugins, and its block at the end of `config.inc.php`: the change of password and the plugins; its password for MySQL |
-| fail2ban | the files with "DaemoxCP Mail" in their first line, in `filter.d/`, `action.d/` and `jail.d/`; the webmail's port in its jail |
-| MySQL | what the users of Postfix and Dovecot may read; the panel's own user may no longer touch Roundcube's database |
-| The packages | only after an update cut halfway, by a power cut for example: the panel finishes what was left halfway. The packages of the mail are locked again, the missing or damaged ones installed again, the services that were running started again. If the panel's Java does not start any more, its service first puts back the copy of the Java from before |
-| The system | `mail/mailer.conf`: the server's own messages go through Postfix; the files `daemoxcp-mail-…` in `newsyslog.conf.d/`; the program `/usr/local/sbin/daemoxcp-mail-update` |
-| Owners and permissions | nobody but `vmail` opens the mail in `/var/vmail`; `/var/mail` has the sticky bit and `/var/mail/sieve` is root's; Roundcube's configuration and folders are its own; the public file of MTA-STS can be read by nginx |
+| Postfix, `main.cf` | `disable_vrfy_command = yes` (nobody can ask which mailboxes exist); `smtpd_sasl_auth_enable = no`, when `master.cf` turns it on for ports 465 and 587: nobody signs in on port 25; `smtp_tls_security_level` from `may` to `dane`, where the server's resolver checks DNSSEC; the check of the sending limits and of the quotas; the maps of the addresses and of who may send as whom, with the restrictions on who sends (on ports 465 and 587 in `master.cf` too). Once you have chosen IPv4 or IPv6 on the panel: `inet_protocols` and `smtp_address_preference` |
+| Postfix, two of its `mysql-…` files | the text of `mysql-sender-login-maps.cf` and `mysql-virtual-mailbox-addresses.cf`: who may send as whom, and catch-alls that do not swallow a mailbox's mail |
+| Dovecot, `conf.d/` | the whole of `10-sockets.conf`, `10-managesieve-local.conf`, `15-special-folders.conf`, `16-learn-from-users.conf` and `90-quota.conf`; in `10-auth-worker.conf`, only that it is not root. In `dovecot.conf`: POP3, `listen` once you have chosen IPv4 or IPv6, and that the group `mail` is not given where nothing needs it |
+| The mail filters | each mailbox's script, from what is saved on its page; and `dovecot/sieve/spam-to-junk.sieve` |
+| Rspamd, Redis, ClamAV | `lua.local.d/daemoxcp-header-from.lua` (nobody writes in the `From:` line an address that is not theirs); `local.d/dkim_signing.conf`, with which key each domain signs; `local.d/antivirus.conf`, only from the antivirus page; the password of Rspamd's controller; Redis on a socket only Rspamd opens; the group of ClamAV's socket |
+| nginx | `daemoxcp-mail-realip.conf`; the panel's port in the lines that lead to it; in `nginx.conf` no version shown, no answer to unknown names, the browser's safety headers, 403 to banned visitors; on the public site of port 443, 429 to whoever goes over its limits, and the file of MTA-STS |
+| PHP | the webmail's pool, `php-fpm.d/roundcube.conf`, except the lines `pm…`, which are always yours; that PHP's master is not root; a `php.ini`, when there is none. With a pool of yours beside it, the panel leaves all of PHP-FPM alone |
+| Roundcube | in `config.inc.php`: the panel's plugin in the list, its block for the change of the password, `cipher_method`, the webmail's name and first language |
+| fail2ban | its files with "DaemoxCP Mail" in their first line, in `filter.d/`, `action.d/` and `jail.d/`; the panel's jail in `jail.local`; the webmail's port in its jail |
+| MySQL | in `my.cnf`, `bind-address = 127.0.0.1` and `mysqlx = OFF` |
+| The firewall | the rules of the *Firewall* page, `/etc/pf.anchors/panel-fw.conf`. For `/etc/pf.conf`: [your own rules](#your-own-firewall-rules) |
+| The system | `mail/mailer.conf`: the server's own messages go through Postfix; `syslogd_flags` and `rspamd_user` in `/etc/rc.conf`; the files `daemoxcp-mail-…` in `newsyslog.conf.d/` |
 
-**Added only when it is missing; a value of yours stays:** in `my.cnf`, `bind-address = 127.0.0.1` and `mysqlx = OFF`; a password for
-MySQL's root, if it has none; `try_fallback` in Rspamd's `dkim_signing.conf`; the panel's password of Rspamd's controller (one written by hand stays); the socket's group in `clamd.conf`; `rspamd_user` in
-`/etc/rc.conf`; `cipher_method` in Roundcube's configuration; the jails of the mail and of the panel, with the numbers you have given
-them; the whole `php.ini`; the file of the aliases.
+**When you have changed one of them, or taken it away**, the page *Diagnostics*, *Changed by hand*, has your lines beside the
+panel's, and what they are for. The Home says how many there are, in one line. There are two buttons:
 
-**Changed only if it is still what the panel or FreeBSD wrote:** `/etc/pf.conf` ([your own rules](#your-own-firewall-rules)), `redis.conf`,
-`syslogd_flags`, the delivery from Postfix to Dovecot, the restrictions on who sends; and, as earlier versions of the panel wrote them,
-Dovecot's folder of each mailbox and of the filters, its group `mail`, the webmail's name and first language.
+- **Use the panel's** writes the panel's lines. Your files are copied first in `/var/db/daemoxcp-mail/by-hand/`, and if the service
+  does not work with the panel's lines they go back as they were;
+- **Leave mine** takes it off the Home, until it changes again. Pressing neither is the same for the server: nothing is written.
 
-**Never touched at a start:** everything else. Postfix's other lines and the whole of `master.cf` but the restrictions on who sends,
-Dovecot's other files, Rspamd's scores and actions, the numbers in `my.cnf` and `php.ini`, the times and tries of each jail.
+A choice that has a place of its own on a page follows the file: turn POP3 on in `dovecot.conf`, and *Settings* shows it on. What you
+do on a page goes into your file without touching the rest of it: a new DKIM key changes only its own domain's lines, another name for
+the webmail only `server_name` and the certificate. When the panel cannot tell where to write, it writes nothing and says so.
 
-To keep one of the files put back as you want it, take the panel's name out of its first lines: this holds for fail2ban's files, for
-`16-learn-from-users.conf` and for `daemoxcp-header-from.lua`. For the rotation of a log, write a newsyslog file of your own: the
+**How it knows.** In `/var/db/daemoxcp-mail/by-hand.json` it notes a fingerprint of what it left in each place, not the text. If the
+notes cannot be read, it writes over nothing. From the terminal: `grep HandEdits /var/db/daemoxcp-mail/panel.log`.
+
+**What this does not cover.** The versions up to 1.0.9 wrote these settings again at every start: at its first start after one of
+them, the panel takes as yours whatever differs from what that version wrote; and if you go back to one, it does so again. The button
+that installs the mail's jails writes the port, the log, the action and whether each jail is on; the numbers you gave them and what you
+added stay. The installation and the reinstallation (menu 3, and 7) write all these files from the start, after asking.
+
+**Still put right at every start**, because without them the panel or the mail does not work:
+
+| What | Why |
+|---|---|
+| The panel's own programs: its service, the program of its updates, its two plugins in Roundcube | they are part of it, not configuration |
+| The user and password with which Postfix, Dovecot and Roundcube read MySQL, and what each of them may read there; a password for MySQL's root, if it has none | the panel makes them, and they must be the same on both sides |
+| Owners and permissions | nobody but `vmail` opens the mail in `/var/vmail`; `/var/mail` has the sticky bit and `/var/mail/sieve` is root's; Roundcube's configuration and folders are its own; nginx can read the public file of MTA-STS |
+| The packages, only after an update cut halfway, by a power cut for example | the panel finishes what was left halfway. The packages of the mail are locked again, the missing or damaged ones installed again, the services that were running started again. If the panel's Java does not start any more, its service first puts back the copy of the Java from before |
+
+What earlier versions of the panel wrote in a form no longer used (the comments, the delivery from Postfix to Dovecot, the folder of
+each mailbox and of the filters) is brought to today's form once, only where it is still as they wrote it. In the file of the aliases
+only the missing names are added.
+
+**Never touched at a start:** everything else. Postfix's other lines, Dovecot's other files, Rspamd's scores and actions, the numbers in
+`my.cnf` and `php.ini`, the times and tries of each jail. For the rotation of a log you can also write a newsyslog file of your own: the
 panel then takes its own away.
-
-The installation and the reinstallation (menu 3, and 7) are another thing: they write all these files from the start, after asking.
 
 ### If the spam filter stops
 

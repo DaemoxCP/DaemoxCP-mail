@@ -433,6 +433,43 @@ public final class IpFamily {
     }
 
     /**
+     * The lines that decide the families of Postfix, Dovecot and nginx: as they are, or as the panel writes them for the choice made
+     * on the page. Null: no choice was made, and the panel leaves them all alone.
+     */
+    static String lines(boolean asWanted) throws Exception {
+        Family f = chosen();
+        if (f == null) return null;
+        StringBuilder out = new StringBuilder();
+        if (Files.isExecutable(Path.of(POSTCONF))) {
+            String protocols = postconf("-h", "inet_protocols").trim();
+            out.append("inet_protocols = ").append(asWanted && fromPostfix(protocols) != Family.BOTH ? Family.BOTH.postfix : protocols).append('\n')
+                    .append("smtp_address_preference = ").append(asWanted ? postfixPreference(f) : postconf("-h", "smtp_address_preference").trim()).append('\n');
+        }
+        String dovecot = HandEdits.text(Path.of(DOVECOT_CONF));
+        if (dovecot != null) {
+            String next = asWanted ? withDovecotListen(dovecot, Family.BOTH) : null;
+            Matcher m = DOVECOT_LISTEN.matcher(next == null ? dovecot : next);
+            while (m.find()) out.append(m.group().strip()).append('\n');
+        }
+        for (Map.Entry<Path, Integer> e : nginxFiles().entrySet()) {
+            String text = Files.readString(e.getKey(), StandardCharsets.UTF_8);
+            Pattern listen = Pattern.compile("\\s*listen\\s.*(?<![0-9])" + e.getValue() + "(?![0-9]).*");
+            for (String l : (asWanted ? withNginxListen(text, e.getValue(), Family.BOTH) : text).split("\n")) if (listen.matcher(l).matches()) out.append(l.strip()).append('\n');
+        }
+        return out.toString();
+    }
+
+    private static Map<Path, Integer> nginxFiles() {
+        Map<Path, Integer> files = new LinkedHashMap<>();
+        if (Shell.resolve("nginx") == null) return files;
+        Integer webmail = webmailPort();
+        if (webmail != null && Files.isRegularFile(Path.of(NGINX_CONF))) files.put(Path.of(NGINX_CONF), webmail);
+        Path surface = publicSurfaceFile();
+        if (surface != null) files.put(surface, 443);
+        return files;
+    }
+
+    /**
      * Postfix, Dovecot and nginx in the universal form: listening on IPv4 and on IPv6, whatever f is (pf decides the
      * family); of f only Postfix's outbound preference counts. Null if done (or if it was already so); otherwise the
      * reason, with all the files put back as they were and the services already touched restarted.
@@ -496,14 +533,8 @@ public final class IpFamily {
     }
 
     private static String nginx(Family f, Map<Path, byte[]> before, List<String> touched) throws Exception {
-        if (Shell.resolve("nginx") == null) return null;
-        Map<Path, Integer> files = new LinkedHashMap<>();
-        Integer webmail = webmailPort();
-        if (webmail != null && Files.isRegularFile(Path.of(NGINX_CONF))) files.put(Path.of(NGINX_CONF), webmail);
-        Path surface = publicSurfaceFile();
-        if (surface != null) files.put(surface, 443);
         List<Integer> ports = new ArrayList<>();
-        for (Map.Entry<Path, Integer> e : files.entrySet()) {
+        for (Map.Entry<Path, Integer> e : nginxFiles().entrySet()) {
             String current = Files.readString(e.getKey(), StandardCharsets.UTF_8);
             String next = withNginxListen(current, e.getValue(), f);
             if (next.equals(current)) continue;

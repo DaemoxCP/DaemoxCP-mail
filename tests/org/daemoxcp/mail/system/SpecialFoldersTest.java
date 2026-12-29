@@ -102,7 +102,7 @@ public class SpecialFoldersTest {
         // The boot sequence, in BootSequence since SSLMailServer's split (CLASS-SPLIT.md stage 4i)
         String boot = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"));
         int binaries = boot.indexOf("org.daemoxcp.mail.system.SieveBinaries.ensureAtBoot();");
-        int repair = boot.indexOf("org.daemoxcp.mail.system.SpecialFolders.ensureAtBoot();");
+        int repair = boot.indexOf("HandPlaces.tend(\"special-folders\");");
         check("the panel's start runs the repair, after the panel's Sieve rules", binaries > 0 && repair > binaries);
 
         if (!"yes".equals(System.getProperty("e2e.vm"))) {

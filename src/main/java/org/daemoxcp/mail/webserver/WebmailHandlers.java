@@ -227,11 +227,12 @@ final class WebmailHandlers {
                     // Step 2: Regenerate entire nginx.conf with new domain
                     String rcCert = currentCert != null && !currentCert.isEmpty() ? currentCert : "/usr/local/etc/ssl/mail/fullchain.pem";
                     String rcKey = currentKey != null && !currentKey.isEmpty() ? currentKey : "/usr/local/etc/ssl/mail/privkey.pem";
-                    boolean nginxOk = regenerateNginxRoundcubeConfig(newDomain, currentPort, rcCert, rcKey);
+                    String nginxNot = writeNginxWebmail(oldDomain, newDomain, currentPort, rcCert, rcKey);
+                    boolean nginxOk = nginxNot == null;
                     steps.put(new JSONObject()
                             .put("step", I18n.tr("server.rcdomain.stepNginx"))
                             .put("success", nginxOk)
-                            .put("detail", nginxOk ? I18n.tr("server.rcdomain.nginxOnly", Map.of("domain", newDomain)) : I18n.tr("server.nginxConfWriteFailed")));
+                            .put("detail", nginxOk ? I18n.tr("server.rcdomain.nginxOnly", Map.of("domain", newDomain)) : nginxNot));
 
                     // Step 3: Reload Nginx
                     boolean nginxReload = server.services.executeServiceCommand("nginx", "reload");
@@ -260,7 +261,7 @@ final class WebmailHandlers {
                             .put("success", ssoOk)
                             .put("detail", ssoOk ? I18n.tr("server.rcdomain.ssoUpdated", Map.of("domain", newDomain)) : I18n.tr("server.rcdomain.ssoFailed")));
 
-                    boolean overallSuccess = sqliteOk;
+                    boolean overallSuccess = sqliteOk && nginxOk;
 
                     // Manual actions
                     JSONArray manualActions = new JSONArray();
@@ -398,15 +399,17 @@ final class WebmailHandlers {
                     // Step 3: Regenerate nginx.conf
                     String currentDomainForSsl = Main.dbManager != null ? Main.dbManager.getRoundcubeDomain() : "";
                     String currentPortForSsl = Main.dbManager != null ? Main.dbManager.getRoundcubePort() : "8443";
-                    boolean nginxOk = regenerateNginxRoundcubeConfig(
+                    String nginxNot = writeNginxWebmail(
+                        currentDomainForSsl != null ? currentDomainForSsl : "",
                         currentDomainForSsl != null ? currentDomainForSsl : "",
                         currentPortForSsl != null ? currentPortForSsl : "8443",
                         certPath, keyPath
                     );
+                    boolean nginxOk = nginxNot == null;
                     steps.put(new JSONObject()
                             .put("step", I18n.tr("server.rcdomain.stepNginxRegen"))
                             .put("success", nginxOk)
-                            .put("detail", nginxOk ? I18n.tr("server.rcdomain.nginxNewCerts") : I18n.tr("server.nginxConfWriteFailed")));
+                            .put("detail", nginxOk ? I18n.tr("server.rcdomain.nginxNewCerts") : nginxNot));
 
                     // Step 4: Reload Nginx
                     boolean nginxReload = server.services.executeServiceCommand("nginx", "reload");
@@ -472,11 +475,11 @@ final class WebmailHandlers {
     }
 
     /**
-     * Regenerate the entire /usr/local/etc/nginx/nginx.conf from current SQLite settings.
-     * Produces a config identical to FullMailServerScript but with a default_server block
-     * that rejects requests on non-matching hostnames (returns 444 = close connection).
+     * The webmail's name and certificate in nginx.conf, where they are: every other line stays (NginxMain.withWebmail). Until
+     * 1.0.9 the whole file was written again, and what an administrator had added to it was lost. Without a nginx.conf it is
+     * written whole, as the installer does. Null when done, or what to tell who asked.
      */
-    private boolean regenerateNginxRoundcubeConfig(String domain, String port, String sslCert, String sslKey) {
+    private String writeNginxWebmail(String before, String domain, String port, String sslCert, String sslKey) {
         try {
             // Defaults
             if (port == null || port.isEmpty()) port = "8443";
@@ -503,18 +506,19 @@ final class WebmailHandlers {
 
             Path nginxConf = Path.of("/usr/local/etc/nginx/nginx.conf");
             String current = Files.exists(nginxConf) ? Files.readString(nginxConf) : null;
-            config = org.daemoxcp.mail.system.NginxMain.keepIncludes(config, current);
+            if (current != null && !current.isBlank()) config = org.daemoxcp.mail.system.NginxMain.withWebmail(current, before, domain, sslCert, sslKey);
+            if (config == null) return I18n.tr("server.rcdomain.nginxByHand", Map.of("file", nginxConf.toString(), "domain", domain, "cert", sslCert, "key", sslKey));
             String problem = org.daemoxcp.mail.system.NginxMain.write(config);
             if (problem != null) {
                 SSLMailServer.LOGGER.warning("Nginx roundcube config not written: " + problem);
-                return false;
+                return I18n.tr("server.nginxConfWriteFailed");
             }
             // The visitor's own address behind Cloudflare: the file this one includes, if it is not there yet
-            org.daemoxcp.mail.system.NginxRealIp.ensureAtBoot();
-            return true;
+            org.daemoxcp.mail.system.HandPlaces.tend("realip");
+            return null;
         } catch (Exception e) {
             SSLMailServer.LOGGER.warning("Could not regenerate Nginx roundcube config: " + e.getMessage());
-            return false;
+            return I18n.tr("server.nginxConfWriteFailed");
         }
     }
 }

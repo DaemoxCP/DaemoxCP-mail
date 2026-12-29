@@ -90,8 +90,8 @@ public class SpamLearningTest {
         check("  once, also when the block is written again", again.split(Pattern.quote("$config['plugins'][] = 'markasjunk';"), -1).length == 2);
         // The boot sequence, in BootSequence since SSLMailServer's split (CLASS-SPLIT.md stage 4i)
         String boot = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"));
-        int folders = boot.indexOf("SpecialFolders.ensureAtBoot();"), learning = boot.indexOf("SpamLearning.ensureAtBoot();"),
-                controller = boot.indexOf("RspamdController.ensureAtBoot();"), learner = boot.indexOf("SpamLearner.start();");
+        int folders = boot.indexOf("tend(\"special-folders\");"), learning = boot.indexOf("tend(\"learn\");"),
+                controller = boot.indexOf("tend(\"rspamd-controller\");"), learner = boot.indexOf("SpamLearner.start();");
         check("SpamLearning after SpecialFolders (the Junk)", folders > 0 && learning > folders);
         check("the learner after RspamdController (the password)", controller > 0 && learner > controller);
 

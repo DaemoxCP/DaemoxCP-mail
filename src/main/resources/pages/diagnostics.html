@@ -18,6 +18,23 @@
                 </div>
             </section>
 
+            <!-- What is written otherwise than the panel does (HandPlaces): it stays until one of these buttons is pressed. -->
+            <section class="card mb-4" id="by-hand" aria-labelledby="byHandTitle">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h2 class="card-heading" id="byHandTitle"><i class="fas fa-pen-to-square me-2" aria-hidden="true"></i>{{t:byHand.title}}</h2>
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-on-click="byHandLoad()"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>{{t:byHand.look}}</button>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted">{{t:byHand.intro}}</p>
+                    <p id="by-hand-state" class="fw-semibold" role="status" aria-live="polite">{{t:byHand.looking}}</p>
+                    <div id="by-hand-list"></div>
+                    <details id="by-hand-kept-box" hidden>
+                        <summary class="small" id="by-hand-kept-title"></summary>
+                        <div id="by-hand-kept" class="mt-3"></div>
+                    </details>
+                </div>
+            </section>
+
             <!-- Check everything (finding 199): one button, the checks reading one after the other, and the list with
                  first what needs looking at, each with its next step. The cards below remain for the details. -->
             <section class="card mb-4" id="diag-all" aria-labelledby="diagAllTitle">

@@ -143,6 +143,7 @@ public final class ServerInstallation {
 
     private static void check() throws IOException {
         SetupState.at(CHECK);
+        org.daemoxcp.mail.system.HandPlaces.installed();   // from here on, what is different was changed by somebody
         List<String> wrong = InstallCheck.afterInstalling();
         wrong.forEach(System.out::println);
         if (wrong.isEmpty()) {

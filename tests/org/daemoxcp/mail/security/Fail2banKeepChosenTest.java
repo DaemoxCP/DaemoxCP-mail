@@ -62,6 +62,12 @@ public class Fail2banKeepChosenTest {
         check("nothing else than those lines", kept.equals(mine));
         check("the second time nothing changes", Fail2banJailSetup.keepChosen(kept, fresh, there).equals(kept));
 
+        String more = mine.replace("[dovecot]\nenabled = true\n", "[dovecot]\nenabled = true\nusedns = no\n") + "\n# my own\n[my-jail]\nenabled = true\nfilter = mine\nport = 8080\n";
+        String all = Fail2banJailSetup.keepChosen(more, fresh, there);
+        check("a jail of somebody's in the same file goes on, whole", of(all, "my-jail").contains("\nenabled = true\nfilter = mine\nport = 8080\n"));
+        check("  and a setting of theirs in a jail of the panel's", of(all, "dovecot").contains("\nusedns = no\n") && of(all, "dovecot").contains("\nmaxretry = 9\n"));
+        check("  once: the second time nothing changes", Fail2banJailSetup.keepChosen(all, fresh, there).equals(all));
+
         String odd = set(set(set(fresh, "dovecot", "maxretry", "many"), "dovecot", "findtime", "0"), "dovecot", "bantime", "3600; pass");
         check("values fail2ban would not take: the defaults", Fail2banJailSetup.keepChosen(odd, fresh, there).equals(fresh));
         check("a filter that is not there: the default", Fail2banJailSetup.keepChosen(set(fresh, "dovecot", "filter", "gone"), fresh, there).equals(fresh));

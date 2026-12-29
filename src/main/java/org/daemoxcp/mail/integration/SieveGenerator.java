@@ -20,9 +20,9 @@ public class SieveGenerator {
 
     private static final Logger LOGGER = Logger.getLogger(SieveGenerator.class.getName());
 
-    private static final String SIEVE_DIR = "/var/mail/sieve";
+    public static final String SIEVE_DIR = "/var/mail/sieve";
     /** The panel's rules file in every domain/name folder: Dovecot runs it before those of the mailbox. */
-    private static final String SCRIPT = ".dovecot.sieve";
+    public static final String SCRIPT = ".dovecot.sieve";
     private static final String GLOBAL_SIEVE = "/usr/local/etc/dovecot/sieve/global.sieve";
 
     /**

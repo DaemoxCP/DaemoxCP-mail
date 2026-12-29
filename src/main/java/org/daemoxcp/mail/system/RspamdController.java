@@ -220,6 +220,12 @@ public final class RspamdController {
         };
     }
 
+    /** Rspamd answers the panel's password, and nobody without one. */
+    static boolean works() {
+        String password = real().secret();
+        return password != null && locked(real(), password);
+    }
+
     /** At the start of the root part, after RspamdUser. */
     public static void ensureAtBoot() {
         try {

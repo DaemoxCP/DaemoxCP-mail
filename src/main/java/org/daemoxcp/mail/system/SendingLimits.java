@@ -374,6 +374,9 @@ public final class SendingLimits {
         limitsAt = 0;
     }
 
+    /** The panel answers Postfix: only then Postfix is told to ask it. */
+    static boolean answering() { return server != null; }
+
     /** The service, once per process. True if it is listening. */
     public static synchronized boolean start() {
         if (server != null) return true;

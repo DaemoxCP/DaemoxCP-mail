@@ -91,6 +91,28 @@ public final class PhpFpmMaster {
         void pause();
     }
 
+    /** The webmail's pool, php-fpm's two lines and its user, as they are or as the panel writes them; null when it leaves them alone. */
+    static String lines(boolean wanted) throws IOException {
+        Places at = Places.real();
+        String pool = HandEdits.text(at.pool()), conf = HandEdits.text(at.fpmConf());
+        if (pool == null || conf == null) return null;
+        Map<String, String> files = new java.util.TreeMap<>();
+        try (var s = Files.newDirectoryStream(at.fpmDir(), "*.conf")) {
+            for (Path f : s) if (Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) files.put(f.getFileName().toString(), Files.readString(f));
+        }
+        if (wanted && !otherPools(files).isEmpty()) return null;
+        String global = conf.lines().map(String::strip).filter(l -> !l.startsWith(";") && GLOBAL_KEY.matcher(l).matches()).collect(java.util.stream.Collectors.joining("\n"));
+        return wanted ? RoundcubeUser.poolConf(pmLines(pool)) + "pid = " + at.pid() + "\nerror_log = syslog\nphp_fpm_user=" + RoundcubeUser.USER
+                : pool + "\n" + global + "\nphp_fpm_user=" + new RealServices().rcConf("php_fpm_user");
+    }
+
+    /** For the page's button: a pool without the panel's signature is not touched by the work at the start. */
+    static void takeOver() throws IOException {
+        Path pool = Places.real().pool();
+        String now = HandEdits.text(pool);
+        if (now != null && !PanelMarker.writtenByPanel(now)) org.daemoxcp.mail.util.WholeFile.write(pool, "; " + PanelMarker.WRITTEN + "\n" + now);
+    }
+
     public static void ensureAtBoot() {
         try {
             Report r = migrate(Places.real(), new RealServices());

@@ -45,6 +45,7 @@ public class DkimRspamdConfigTest {
             return;
         }
         Path dir = Files.createTempDirectory("dkim-rspamd-config");
+        org.daemoxcp.mail.system.HandEdits.in(dir);
         System.setProperty("daemoxcp.mail.secrets.dir", dir.resolve("secrets").toString());
         System.setProperty("daemoxcp.mail.vault.key", dir.resolve("master.key").toString());
         MailDatabase db = new MailDatabase();
@@ -78,9 +79,18 @@ public class DkimRspamdConfigTest {
             Files.writeString(victim, "not rspamd's\n");
             Files.delete(conf);
             Files.createSymbolicLink(conf, victim);
+            String said = "";
+            try {
+                dkim.updateRspamdConfig();
+            } catch (java.io.IOException e) {
+                said = e.getMessage();
+            }
+            check("a link to a file of the administrator's in its place: left, and said; the file it points at untouched", said.contains(conf.toString())
+                    && Files.isSymbolicLink(conf) && Files.readString(victim).equals("not rspamd's\n"));
+            Files.delete(conf);
             ok = dkim.updateRspamdConfig();
-            check("a link in its place: replaced by the file, the file it pointed at untouched", ok
-                    && Files.isRegularFile(conf, LinkOption.NOFOLLOW_LINKS) && Files.readString(victim).equals("not rspamd's\n"));
+            check("taken away by hand, then a key asked for: written anew", ok && Files.isRegularFile(conf, LinkOption.NOFOLLOW_LINKS)
+                    && Files.readString(conf).equals(dkim.rspamdConfigText()));
 
             Files.createSymbolicLink(tmp, victim);
             ok = dkim.updateRspamdConfig();

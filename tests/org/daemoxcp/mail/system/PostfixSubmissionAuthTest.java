@@ -50,7 +50,7 @@ public class PostfixSubmissionAuthTest {
                 sub > 0 && installer.indexOf("-o smtpd_sasl_auth_enable=yes", sub) > sub
                 && smtps > 0 && installer.indexOf("-o smtpd_sasl_auth_enable=yes", smtps) > smtps);
         check("the panel's start runs the repair", Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"))
-                .contains("org.daemoxcp.mail.system.PostfixSubmissionAuth.ensureAtBoot();"));
+                .contains("HandPlaces.tend(\"port25\");"));
 
         if (!"yes".equals(System.getProperty("e2e.vm"))) {
             System.out.println("\n  (part 4 skipped: it talks to ports 25 and 587 of the TEST VM, turned on with -De2e.vm=yes)");

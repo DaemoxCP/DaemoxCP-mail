@@ -131,10 +131,9 @@ public final class DovecotQuota {
             switch (d.action()) {
                 case NOT_24 -> { return; }
                 case LEFT_ALONE -> { LOGGER.warning("[DovecotQuota] " + d.reason()); return; }
-                case APPLY -> { if (!applyDovecot(d.authSql())) return; }
+                case APPLY -> applyDovecot(d.authSql());
                 case NOTHING -> { }
             }
-            ensurePostfix();
         } catch (Throwable t) {
             LOGGER.warning("[DovecotQuota] ensureAtBoot exception: " + t.getMessage());
         }
@@ -250,7 +249,15 @@ public final class DovecotQuota {
     }
 
     /** The quota-status query in smtpd_recipient_restrictions, if quota-status answers and the rules are the panel's. */
-    static void ensurePostfix() throws Exception {
+    static void ensurePostfix() {
+        try {
+            alignPostfix();
+        } catch (Exception e) {
+            LOGGER.warning("[DovecotQuota] Postfix not checked: " + e.getMessage());
+        }
+    }
+
+    private static void alignPostfix() throws Exception {
         if (!Files.isExecutable(Path.of(POSTCONF))) return;
         String now = postconf("-h", "smtpd_recipient_restrictions");
         String wanted = withPolicy(now);

@@ -67,7 +67,7 @@ public class HeaderFromCheckTest {
                 < installer.indexOf("cat > " + HeaderFromCheck.PATH));
         // The boot sequence, in BootSequence since SSLMailServer's split (CLASS-SPLIT.md stage 4i)
         String boot = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"));
-        int controller = boot.indexOf("RspamdController.ensureAtBoot();"), from = boot.indexOf("HeaderFromCheck.ensureAtBoot();");
+        int controller = boot.indexOf("tend(\"rspamd-controller\");"), from = boot.indexOf("tend(\"header-from\");");
         check("the panel's start runs the repair after RspamdController", controller > 0 && from > controller);
         String sym = HeaderFromCheck.SYMBOL;
         check("verdict: own passes, other rejected: fine", HeaderFromCheck.judge("Action: no action\n", "Action: reject\n" + sym) == null);

@@ -301,7 +301,9 @@ public final class PhpHardening {
     public static void ensureAtBoot() {
         try {
             if (!Files.isDirectory(Path.of(RoundcubeUser.ROUNDCUBE_DIR))) return;
-            Result r = run(real(), PHP_INI, POOL, ROTATION, 30);
+            // A pool changed by hand stays as it is: only php.ini is looked at.
+            Path pool = HandEdits.theirs(HandPlaces.phpPool()) ? POOL.resolveSibling(".none") : POOL;
+            Result r = run(real(), PHP_INI, pool, ROTATION, 30);
             switch (r.outcome()) {
                 case NOTHING -> { }
                 case DONE -> LOGGER.info("[PhpHardening] DONE: " + r.detail());

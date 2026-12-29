@@ -321,6 +321,32 @@ public final class Fail2banJailSetup {
                 out = out.substring(0, at) + changed + out.substring(at + now.length());
             }
         }
+        return withTheirs(before, out);
+    }
+
+    /** What the panel itself has ever written in a jail of its own: anything else there is somebody's. */
+    private static final java.util.Set<String> PANELS_KEYS = java.util.Set.of("enabled", "port", "filter", "logpath", "maxretry", "findtime", "bantime", "action", "ignoreip");
+    private static final java.util.regex.Pattern SECTION = java.util.regex.Pattern.compile("(?m)^\\[([^\\]\\n]+)\\][ \\t]*$");
+    private static final java.util.regex.Pattern SETTING = java.util.regex.Pattern.compile("(?m)^([A-Za-z_][A-Za-z0-9_.-]*)[ \\t]*=.*(?:\\n[ \\t]+\\S.*)*\\n?");
+
+    /** The jails of somebody's in the panel's file, and the settings of theirs in the panel's jails: they go on as they are. Pure. */
+    static String withTheirs(String before, String fresh) {
+        String out = fresh;
+        java.util.regex.Matcher s = SECTION.matcher(before);
+        while (s.find()) {
+            String jail = s.group(1), old = section(before, jail), now = section(out, jail);
+            if (now == null) {
+                out += (out.endsWith("\n") ? "" : "\n") + (out.endsWith("\n\n") ? "" : "\n") + old.stripTrailing() + "\n";
+                continue;
+            }
+            StringBuilder more = new StringBuilder();
+            java.util.regex.Matcher k = SETTING.matcher(old);
+            while (k.find()) if (!PANELS_KEYS.contains(k.group(1)) && value(now, k.group(1)) == null) more.append(k.group().stripTrailing()).append('\n');
+            if (more.isEmpty()) continue;
+            int at = out.indexOf(now);
+            String body = now.stripTrailing();
+            out = out.substring(0, at) + body + "\n" + more + now.substring(Math.min(now.length(), body.length() + 1)) + out.substring(at + now.length());
+        }
         return out;
     }
 
@@ -460,7 +486,8 @@ public final class Fail2banJailSetup {
     private String generateMailJailsConfigImpl(String roundcubeLogpath) {
         return ("" + """
             # DaemoxCP Mail - Fail2ban mail jails
-            # Generated automatically - Do not edit manually
+            # Written by the panel. What you add here stays, and so do the numbers you change, also when the panel's page
+            # installs the jails again: that button writes port, logpath, action and enabled, after a copy of this file.
 
             # Dovecot (IMAP/POP3 authentication failures)
             [dovecot]
@@ -600,7 +627,9 @@ public final class Fail2banJailSetup {
         Files.createDirectories(Paths.get(FILTER_D));
 
         // Postfix SASL filter (postfix-sasl.conf)
-        WholeFile.write(Paths.get(FILTER_D, POSTFIX_FILTER_NAME), POSTFIX_FILTER);
+        Path postfix = Paths.get(FILTER_D, POSTFIX_FILTER_NAME);
+        if (Files.exists(postfix)) refreshPostfixFilter(postfix);   // changed by hand, it stays
+        else WholeFile.write(postfix, POSTFIX_FILTER);
 
         // The webmail's and Rspamd's (Fail2banWebFilters): the webmail's beside the package's own file, never over it
         Fail2banWebFilters.rspamdIfMissing(Paths.get(FILTER_D));

@@ -115,6 +115,9 @@ public final class PartsRelay {
             if (server.filters.restartLocked(ex, access, r.route())) return;
             if (server.filters.confirmationMissing(ex, access)) return;
             handler.handle(ex);
+            // What a page has just written is the panel's, not somebody's by hand.
+            if (access.changes(ex.getRequestMethod(), ex.getAttribute(RequestFilters.ACTION_ATTRIBUTE) instanceof String a ? a : null))
+                org.daemoxcp.mail.system.HandPlaces.soon();
         } finally {
             I18n.clearCurrent();
             SSLMailServer.forgetCurrentSession();

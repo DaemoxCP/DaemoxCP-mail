@@ -75,7 +75,7 @@ public final class BannedVisitors {
     static String scriptText() {
         return "#!/bin/sh\n"
             + marker() + " too.\n"
-            + "# Rewritten at every start while the line above is there: to keep a program of your own, remove it.\n"
+            + "# What you change here stays, and the panel's page shows it.\n"
             + """
             #
             # Usage: banned-visitors ban|unban <ban> <address>
@@ -249,7 +249,7 @@ public final class BannedVisitors {
     /** The file of the networks, as nginx reads it. Pure. */
     static String networksText(List<String> networks) {
         StringBuilder s = new StringBuilder("# " + org.daemoxcp.mail.system.PanelMarker.WRITTEN + ": the networks banned by hand from the Fail2ban"
-                + " page, refused by the panel and by nginx,\n# for the webmail. Rewritten at every change: the list is " + AddressBans.FILE + ".\n"
+                + " page, refused by the panel and by nginx,\n# for the webmail. Made from the list at each change of it: " + AddressBans.FILE + ".\n"
                 + "geo $banned_network {\n    default 0;\n");
         for (String n : networks) s.append("    ").append(n).append(" 1;\n");
         return s.append("}\n").toString();

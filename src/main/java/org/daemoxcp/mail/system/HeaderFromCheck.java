@@ -58,7 +58,7 @@ public final class HeaderFromCheck {
 
     /** The content of the file: the same for the installer (FullMailServerScript) and for the repair. */
     public static String content() {
-        return "-- " + PanelMarker.WRITTEN + ", which rewrites it: do not edit (HeaderFromCheck).\n"
+        return "-- " + PanelMarker.WRITTEN + " (HeaderFromCheck). What you change here stays, and the panel's page shows it.\n"
              + "-- A client that signs in writes in the From header only the envelope sender, which Postfix already\n"
              + "-- checked as its own (smtpd_sender_login_maps), or its own mailbox. Mail that does not sign in is not\n"
              + "-- looked at.\n"
