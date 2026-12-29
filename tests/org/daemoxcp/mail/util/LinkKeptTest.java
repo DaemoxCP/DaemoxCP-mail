@@ -46,6 +46,23 @@ public class LinkKeptTest {
             r = run("/usr/sbin/sysrc", "-f", rc.toString(), "-n", "a_enable");
             check("only read: nothing moves", r.outputTrim().equals("YES") && Files.isSymbolicLink(rc));
 
+            System.out.println("== a package that changes it");
+            Path pkg = Files.writeString(dir.resolve("pkg"), "#!/bin/sh\n/usr/sbin/sysrc -f " + rc + " c_enable=YES\n");
+            Files.setPosixFilePermissions(pkg, PosixFilePermissions.fromString("rwxr-xr-x"));
+            r = run(pkg.toString(), "install", "something");
+            check("its program too: in the file of theirs, the link stays", r.success() && Files.isSymbolicLink(rc) && Files.readString(mine).contains("c_enable=\"YES\"\n"));
+            r = run("/usr/sbin/sysrc", "-f", rc.toString(), "-x", "c_enable");
+            System.out.println("== two at once");
+            List<Thread> both = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                String name = "t" + i + "_enable=YES";
+                both.add(Thread.ofPlatform().start(() -> run("/usr/sbin/sysrc", "-f", rc.toString(), name)));
+            }
+            for (Thread t : both) t.join();
+            String all4 = Files.readString(mine);
+            check("four changes at the same time: every one is there, and the link", Files.isSymbolicLink(rc) && List.of("t0_", "t1_", "t2_", "t3_").stream().allMatch(all4::contains));
+            Files.writeString(mine, "# mine\na_enable=\"YES\"\n");
+
             System.out.println("== a file that is not root's alone to change");
             Files.setPosixFilePermissions(git, PosixFilePermissions.fromString("rwxrwxrwx"));
             r = run("/usr/sbin/sysrc", "-f", rc.toString(), "a_enable=NO");
@@ -55,6 +72,18 @@ public class LinkKeptTest {
             r = run("/usr/sbin/sysrc", "-f", rc.toString(), "-n", "a_enable");
             check("  reading it is no failure", r.success() && r.outputTrim().equals("YES"));
             Files.setPosixFilePermissions(git, PosixFilePermissions.fromString("rwxr-xr-x"));
+
+            System.out.println("== the folder they are in is the link");
+            Files.createSymbolicLink(dir.resolve("app"), git);
+            LinkKept.files = List.of(dir.resolve("app/rc"));
+            r = run("/usr/sbin/sysrc", "-f", dir.resolve("app/rc").toString(), "a_enable=NO");
+            check("root's: written there", r.success() && Files.readString(mine).equals("# mine\na_enable=\"NO\"\n"));
+            Files.setPosixFilePermissions(git, PosixFilePermissions.fromString("rwxrwxrwx"));
+            r = run("/usr/sbin/sysrc", "-f", dir.resolve("app/rc").toString(), "a_enable=YES");
+            check("others can change it: the file says what it said, and the command counts as failed: " + r.outputTrim(), !r.success() && r.outputTrim().contains(git + ", on the way")
+                    && Files.readString(mine).equals("# mine\na_enable=\"NO\"\n") && mode(mine).equals("rw-r-----"));
+            Files.setPosixFilePermissions(git, PosixFilePermissions.fromString("rwxr-xr-x"));
+            LinkKept.files = List.of(rc, etc.resolve("main.cf"));
 
             System.out.println("== no link");
             Files.delete(rc);

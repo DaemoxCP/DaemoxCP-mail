@@ -6,6 +6,7 @@ import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.FileText;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -251,7 +252,7 @@ final class ClamavHandlers {
         try {
             java.nio.file.Path conf = java.nio.file.Paths.get("/usr/local/etc/rspamd/local.d/antivirus.conf");
             if (java.nio.file.Files.exists(conf)) {
-                String c = java.nio.file.Files.readString(conf);
+                String c = FileText.read(conf);
                 rspamdHasAntivirus = c.contains("clamav") && c.contains("clamd.sock");
             }
         } catch (Exception ignored) {}
@@ -552,7 +553,7 @@ final class ClamavHandlers {
         try {
             java.nio.file.Path conf = java.nio.file.Paths.get("/usr/local/etc/rspamd/local.d/antivirus.conf");
             if (java.nio.file.Files.exists(conf)) {
-                String c = java.nio.file.Files.readString(conf);
+                String c = FileText.read(conf);
                 rspamdConfigured = c.contains("clamav") && c.contains("clamd.sock");
             }
         } catch (Exception ignored) {}

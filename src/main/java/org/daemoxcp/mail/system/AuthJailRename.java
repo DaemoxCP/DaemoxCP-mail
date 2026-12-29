@@ -2,10 +2,10 @@ package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.Fail2banClient;
 import org.daemoxcp.mail.security.Fail2banAutoSetup;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -76,7 +76,8 @@ public final class AuthJailRename {
                 Report r = rename(p[0], p[1], at, new RealServices());
                 if (r.outcome() == Outcome.NOTHING) continue;
                 String line = "[AuthJailRename] " + r.outcome() + ": " + r.detail();
-                if (r.outcome() == Outcome.DONE) LOGGER.info(line); else LOGGER.warning(line);
+                if (r.outcome() == Outcome.ROLLED_BACK) LOGGER.warning(line);
+                else LOGGER.info(r.outcome() == Outcome.DONE ? line : AsItIs.line("AuthJailRename", r.detail()));
             } catch (Throwable t) {
                 LOGGER.warning("[AuthJailRename] failed: " + t);
             }
@@ -119,14 +120,14 @@ public final class AuthJailRename {
         String oldLog = at.logDir().resolve(oldName + ".log").toString();
         String newLog = at.logDir().resolve(newName + ".log").toString();
 
-        String jail = Files.isRegularFile(jailLocal) ? Files.readString(jailLocal, StandardCharsets.UTF_8) : "";
+        String jail = Files.isRegularFile(jailLocal) ? FileText.read(jailLocal) : "";
         boolean section = Pattern.compile("(?m)^\\[" + Pattern.quote(oldName) + "\\]\\s*$").matcher(jail).find();
         boolean anything = section || Files.exists(oldFilter, LinkOption.NOFOLLOW_LINKS) || Files.exists(Path.of(oldLog), LinkOption.NOFOLLOW_LINKS)
                 || Files.exists(oldNewsyslog, LinkOption.NOFOLLOW_LINKS);
         if (!anything) return new Report(Outcome.NOTHING, "");
         if (Pattern.compile("(?m)^\\[" + Pattern.quote(newName) + "\\]\\s*$").matcher(jail).find() || Files.exists(newFilter, LinkOption.NOFOLLOW_LINKS))
             return new Report(Outcome.LEFT, "both " + oldName + " and " + newName + " exist in fail2ban: " + oldName + " left as it is");
-        if (Files.exists(oldFilter) && !Fail2banAutoSetup.ownFilter(Files.readString(oldFilter, StandardCharsets.UTF_8)))
+        if (Files.exists(oldFilter) && !Fail2banAutoSetup.ownFilter(FileText.read(oldFilter)))
             return new Report(Outcome.LEFT, oldFilter + " was not written by the panel: left as it is");
 
         List<Path[]> movedLogs = new ArrayList<>();
@@ -145,7 +146,7 @@ public final class AuthJailRename {
             }
             // 2. the filter, with the current signature
             if (Files.exists(oldFilter, LinkOption.NOFOLLOW_LINKS)) {
-                String f = Files.readString(oldFilter, StandardCharsets.UTF_8);
+                String f = FileText.read(oldFilter);
                 Files.move(oldFilter, newFilter, StandardCopyOption.ATOMIC_MOVE);
                 filterMoved = true;
                 String n = PanelMarker.current(f, Fail2banAutoSetup.MARKER_SECTION).replace(oldLog, newLog)
@@ -162,7 +163,7 @@ public final class AuthJailRename {
             }
             // 4. newsyslog
             if (Files.exists(oldNewsyslog, LinkOption.NOFOLLOW_LINKS)) {
-                String f = Files.readString(oldNewsyslog, StandardCharsets.UTF_8);
+                String f = FileText.read(oldNewsyslog);
                 Files.move(oldNewsyslog, newNewsyslog, StandardCopyOption.ATOMIC_MOVE);
                 newsyslogMoved = true;
                 String n = PanelMarker.current(f, "newsyslogHeaders").replace(oldLog, newLog);

@@ -1,7 +1,6 @@
 package org.daemoxcp.mail.security;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -16,6 +15,7 @@ import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 import org.daemoxcp.mail.system.JailSection;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.ShownException;
 import org.daemoxcp.mail.util.WholeFile;
@@ -49,7 +49,7 @@ public final class SshAndBans {
 
     private static String read(Path f) {
         try {
-            return Files.isRegularFile(f) ? Files.readString(f, StandardCharsets.UTF_8) : null;
+            return Files.isRegularFile(f) ? FileText.read(f) : null;
         } catch (IOException e) {
             return null;
         }

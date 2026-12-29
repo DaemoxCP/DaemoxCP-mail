@@ -1,10 +1,10 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.json.JSONObject;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -249,7 +249,7 @@ public final class OsPatchSteps {
     /** The panel's configuration for freebsd-update, from the system's; false if not written, and the job says it. */
     private static boolean configWritten(UpdateManager.Job j, String be) {
         try {
-            writeRootOnly(config, OsPatch.installConfig(Files.readString(systemConfig, StandardCharsets.UTF_8)));
+            writeRootOnly(config, OsPatch.installConfig(FileText.read(systemConfig)));
             return true;
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "[OsPatchSteps] cannot write " + config, e);
@@ -389,7 +389,7 @@ public final class OsPatchSteps {
 
     static String read(Path p) {
         try {
-            return Files.readString(p, StandardCharsets.UTF_8);
+            return FileText.read(p);
         } catch (Exception e) {
             return "";
         }
@@ -399,7 +399,7 @@ public final class OsPatchSteps {
     private static void writeRootOnly(Path file, String text) throws java.io.IOException {
         Files.createDirectories(file.getParent());
         Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-        Files.writeString(tmp, text, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(text));
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-------"));
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }

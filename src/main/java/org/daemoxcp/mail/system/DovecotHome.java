@@ -1,11 +1,11 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.SafeNames;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -176,7 +176,7 @@ public final class DovecotHome {
      */
     public static boolean configured() {
         try {
-            return Files.isRegularFile(authSql, LinkOption.NOFOLLOW_LINKS) && usesHome(Files.readString(authSql, StandardCharsets.UTF_8));
+            return Files.isRegularFile(authSql, LinkOption.NOFOLLOW_LINKS) && usesHome(FileText.read(authSql));
         } catch (Exception e) {
             return false;
         }
@@ -213,7 +213,7 @@ public final class DovecotHome {
             if (!SafeNames.domain(domain) || !SafeNames.localPart(user)) return;
             Path home = of(domain, user);
             if (Files.isDirectory(home, LinkOption.NOFOLLOW_LINKS) || !Files.isDirectory(vmail, LinkOption.NOFOLLOW_LINKS)) return;
-            if (!Files.isRegularFile(authSql, LinkOption.NOFOLLOW_LINKS) || !usesHome(Files.readString(authSql, StandardCharsets.UTF_8))) return;
+            if (!Files.isRegularFile(authSql, LinkOption.NOFOLLOW_LINKS) || !usesHome(FileText.read(authSql))) return;
             Shell.Result r = Shell.run(Duration.ofSeconds(20), "su", "-m", "vmail", "-c",
                     "PATH=/bin:/usr/bin; cd / && umask 077 && mkdir -p \"$1\"", "sh", home.toString());
             if (!r.success()) LOGGER.warning("[DovecotHome] cannot create " + home + " as vmail: " + first(r.outputTrim()));
@@ -236,7 +236,7 @@ public final class DovecotHome {
     static synchronized String ensure() throws Exception {
         if (!Files.isRegularFile(authSql, LinkOption.NOFOLLOW_LINKS) || !Files.isExecutable(Path.of(DOVECONF))
                 || !Files.isDirectory(vmail, LinkOption.NOFOLLOW_LINKS)) return null;
-        String current = Files.readString(authSql, StandardCharsets.UTF_8);
+        String current = FileText.read(authSql);
         String next = migrated(current);
         if (next == null) {
             // Already done (or the panel rewrote the configuration with the new template): what remains is to bring
@@ -254,7 +254,7 @@ public final class DovecotHome {
         }
         Path tmp = authSql.resolveSibling(".auth-sql.conf.ext.home");
         Files.copy(authSql, tmp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
-        Files.writeString(tmp, next, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(next));
         Files.move(tmp, authSql, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         if (!Shell.run(Duration.ofSeconds(15), DOVECONF, "-n").success())
             return putBack(current, "doveconf refuses the new home");

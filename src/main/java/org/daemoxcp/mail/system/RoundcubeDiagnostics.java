@@ -8,6 +8,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONArray;
@@ -198,7 +199,7 @@ public final class RoundcubeDiagnostics {
                 return r.put("success", false).put("error", I18n.tr("server.um.testWebmailOrigin.1"));
             String file = roots.getJSONObject(0).getString("file");
             int rootLine = roots.getJSONObject(0).getInt("line");
-            java.util.List<String> lines = Files.readAllLines(Paths.get(file));
+            java.util.List<String> lines = FileText.lines(Paths.get(file));
 
             // The PHP location inside this server block.
             int start = -1;

@@ -2,6 +2,7 @@ package org.daemoxcp.mail.security;
 
 import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 
 import java.io.*;
 import java.nio.file.*;
@@ -333,7 +334,7 @@ public class DkimManager {
         Files.createDirectories(rspamdConfig.getParent());
         Path at = org.daemoxcp.mail.util.LinkTarget.of(rspamdConfig), tmp = at.resolveSibling("." + at.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
-        Files.writeString(tmp, config, java.nio.charset.StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(config));
         Files.setPosixFilePermissions(tmp, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
         Files.move(tmp, at, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         org.daemoxcp.mail.system.HandEdits.settle(List.of(place(this)));
@@ -376,7 +377,7 @@ public class DkimManager {
                 String now = org.daemoxcp.mail.system.HandEdits.text(m.rspamdConfig);
                 if (m.database != null && (now == null ? !m.keys().isEmpty() : now.startsWith(CONFIG_HEADER) && !now.equals(m.rspamdConfigText()))) m.updateRspamdConfig();
             } catch (Exception e) {
-                LOGGER.warning("[DKIM] " + m.rspamdConfig + " not written: " + e.getMessage());
+                LOGGER.log(org.daemoxcp.mail.util.LinkTarget.level(e), "[DKIM] " + m.rspamdConfig + " not written: " + e.getMessage());
             }
         }).since("1.0.9");
     }

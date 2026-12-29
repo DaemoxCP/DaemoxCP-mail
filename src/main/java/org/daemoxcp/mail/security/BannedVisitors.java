@@ -172,7 +172,7 @@ public final class BannedVisitors {
         String old = AcmeKeys.read(script, MAX);
         if (Files.exists(script, LinkOption.NOFOLLOW_LINKS)
                 && (old == null || !old.lines().skip(1).findFirst().orElse("").startsWith(marker()))) {
-            LOGGER.warning("[BannedVisitors] " + script + " is not the panel's: left as it is");
+            LOGGER.info("[BannedVisitors] " + script + " is not the panel's: left as it is");
             return false;
         }
         if (scriptText().equals(old)) return false;

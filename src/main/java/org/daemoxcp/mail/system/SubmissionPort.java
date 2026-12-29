@@ -2,6 +2,7 @@ package org.daemoxcp.mail.system;
 
 import org.json.JSONObject;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
@@ -124,7 +125,7 @@ public class SubmissionPort {
             if (!Files.isReadable(p))
                 return new JSONObject().put("success", false)
                         .put("error", I18n.tr("server.subm.cannotRead", java.util.Map.of("file", String.valueOf(MASTER))));
-            Change m = addRestriction(Files.readString(p));
+            Change m = addRestriction(FileText.read(p));
             r.put("entry", m.entry == null ? JSONObject.NULL : m.entry)
              .put("line", m.line)
              .put("state", m.outcome.name())
@@ -175,14 +176,14 @@ public class SubmissionPort {
                                 : I18n.tr("server.subm.delayRejectUnread", java.util.Map.of("v", String.valueOf(st.optString("delayReject", "?")))));
 
             Path p = Path.of(MASTER);
-            String before = Files.readString(p);
+            String before = FileText.read(p);
             Change m = addRestriction(before);
             if (m.outcome != Outcome.ADDED)
                 return r.put("success", false).put("error", I18n.tr("server.subm.changed", java.util.Map.of("state", String.valueOf(m.outcome.name()))));
 
             Path copy = Path.of(COPY);
             Files.createDirectories(copy.getParent());
-            Files.writeString(copy, before);
+            Files.write(copy, FileText.bytes(before));
             r.put("copy", copy.toString()).put("entry", m.entry).put("line", m.line);
 
             WholeFile.write(p, m.content);
@@ -203,7 +204,7 @@ public class SubmissionPort {
             }
 
             // It is not enough that the commands did not complain: the file is read again and checked.
-            Change after = addRestriction(Files.readString(p));
+            Change after = addRestriction(FileText.read(p));
             if (after.outcome != Outcome.ALREADY_PRESENT)
                 return r.put("success", false)
                         .put("error", I18n.tr("server.subm.notPresent", java.util.Map.of("file", String.valueOf(MASTER))));

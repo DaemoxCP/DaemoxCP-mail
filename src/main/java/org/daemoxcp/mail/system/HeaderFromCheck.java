@@ -1,8 +1,8 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -143,8 +143,8 @@ public final class HeaderFromCheck {
         try {
             Path file = DIR.resolve(FILE_NAME);
             boolean installed = Files.isExecutable(Path.of(RspamdController.RSPAMADM)) && Files.isExecutable(Path.of(RspamdUser.RSPAMC));
-            String proxy = Files.isRegularFile(PROXY) ? Files.readString(PROXY, StandardCharsets.UTF_8) : null;
-            String current = Files.isRegularFile(file) ? Files.readString(file, StandardCharsets.UTF_8)
+            String proxy = Files.isRegularFile(PROXY) ? FileText.read(PROXY) : null;
+            String current = Files.isRegularFile(file) ? FileText.read(file)
                     : Files.exists(file, LinkOption.NOFOLLOW_LINKS) ? "" : null;
             switch (decide(installed, proxy, current)) {
                 case NOTHING -> { }
@@ -197,7 +197,7 @@ public final class HeaderFromCheck {
     private static void write(Path file, String content) throws Exception {
         file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
-        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(content));
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }

@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.system.HandEdits.Place;
+import org.json.JSONObject;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -19,7 +20,8 @@ import java.util.zip.ZipOutputStream;
  *  4. a change in a file of somebody's: only the panel's lines count;
  *  5. "use the panel's" with its copy, and the way back when it does not succeed; "leave mine";
  *  6. a choice of a page follows the file; a package's update is nobody's hand; the notes cannot be read;
- *  7. the end of an installation, the panel's own great works; the secrets hidden on the page.
+ *  7. a folder that is a link, letters that are not in UTF-8, the copies put aside;
+ *  8. the end of an installation, the panel's own great works; the secrets hidden on the page.
  *   java -cp "tests:target/…jar" org.daemoxcp.mail.system.HandEditsTest
  */
 public class HandEditsTest {
@@ -226,7 +228,66 @@ public class HandEditsTest {
         check("  asked for: a file of its own, theirs as it was", !Files.isSymbolicLink(file("link")) && is("link").equals("ours\n") && is("theirs").equals("ours\nmine\n")
                 && !Files.exists(file(".link.by-hand"), java.nio.file.LinkOption.NOFOLLOW_LINKS) && !Files.exists(file(".link.copy")));
 
-        System.out.println("\n== 7. Installations and great works");
+        System.out.println("\n== 7. A folder that is a link, letters that are not in UTF-8, copies");
+        Files.createDirectory(file("git"));
+        Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwxr-xr-x"));
+        Files.setPosixFilePermissions(file("git"), PosixFilePermissions.fromString("rwxr-xr-x"));
+        Files.createSymbolicLink(file("conf"), file("git"));
+        Path inside = file("conf").resolve("in.conf");
+        Place f = Place.whole("folder", inside, () -> wanted, () -> write(inside, wanted));
+        check("a file that is not there yet, in a folder that is a link: written there", HandEdits.tend(f) && Files.readString(file("git").resolve("in.conf")).equals("ours\n"));
+        wanted = "ours of today\n";
+        check("  from then on it is in a folder of theirs: nothing written by itself", !HandEdits.tend(f) && Files.readString(inside).equals("ours\n") && HandEdits.theirs(f));
+        JSONObject told = HandEdits.shown(List.of(f)).getJSONObject(0);
+        check("  the page is told that it is the folder, and where it leads", told.getBoolean("folder") && told.getString("link").equals(file("git").resolve("in.conf").toString()));
+        copy = HandEdits.use(f);
+        check("  asked for: in their file, with a copy", Files.isSymbolicLink(file("conf")) && Files.readString(file("git").resolve("in.conf")).equals("ours of today\n")
+                && Files.readString(Path.of(copy, "in.conf")).equals("ours\n") && HandEdits.list(List.of(f)).isEmpty() && file("git").toFile().list().length == 1);
+        Files.setPosixFilePermissions(file("git"), PosixFilePermissions.fromString("rwxrwxrwx"));
+        wanted = "ours again\n";
+        why = "";
+        try { HandEdits.use(f); } catch (IOException e) { why = e.getMessage(); }
+        check("  a folder others can change: nothing made there (" + why + ")", why.contains("is not root's alone") && Files.readString(inside).equals("ours of today\n") && file("git").toFile().list().length == 1);
+
+        wanted = "ours\n";
+        HandEdits.tend(whole("q"));
+        byte[] latin = "caff\u00e8\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        Files.write(file("q"), latin);
+        check("letters that are not in UTF-8: read, and left as they are", !HandEdits.tend(whole("q")) && java.util.Arrays.equals(Files.readAllBytes(file("q")), latin) && HandEdits.theirs(whole("q")));
+        check("  the page has the letters", HandEdits.shown(List.of(whole("q"))).getJSONObject(0).getJSONArray("yours").getString(0).equals("caff\u00e8"));
+        copy = HandEdits.putAside(whole("q"));
+        check("  a copy of it, byte for byte", copy != null && java.util.Arrays.equals(Files.readAllBytes(Path.of(copy, "q")), latin));
+
+        HandEdits.tend(whole("r"));
+        int had = copies().size();
+        check("nothing of theirs to put aside: no copy", HandEdits.putAside(whole("r")) == null && copies().size() == had);
+        wanted = "ours of tomorrow\n";
+        check("what the panel is about to write is nobody's by hand", HandEdits.list(List.of(whole("r"))).isEmpty());
+        Files.writeString(file("t"), "level=theirs\nother=x\n");
+        Place level = Place.part("t", file("t"), () -> is("t").lines().filter(l -> l.startsWith("level=")).findFirst().orElse(null), () -> "level=ours",
+                () -> {
+                    try {
+                        if (!is("t").contains("level=")) write(file("t"), is("t") + "level=ours\n");
+                    } catch (IOException e) {
+                        throw new java.io.UncheckedIOException(e);
+                    }
+                })
+                .before(() -> write(file("t"), is("t").replaceAll("level=.*\n", "")));
+        check("a value chosen before the panel came, which it leaves alone: said", !HandEdits.tend(level) && is("t").startsWith("level=theirs\n")
+                && HandEdits.list(List.of(level)).size() == 1 && HandEdits.list(List.of(level)).getFirst().yours().equals("level=theirs"));
+        HandEdits.use(level);
+        check("  the panel's, asked for: written, and said no more", is("t").equals("other=x\nlevel=ours\n") && HandEdits.list(List.of(level)).isEmpty());
+        write(file("t"), "other=x\n");
+        check("  not there: the panel's to write, nothing to say", HandEdits.list(List.of(Place.part("t2", file("t"), () -> null, () -> "level=ours", () -> { }).before(() -> { }))).isEmpty());
+        Files.writeString(file("r"), "mine\n");
+        copy = HandEdits.putAside(whole("r"));
+        check("theirs: the copy, and the file as it was", copy != null && Files.readString(Path.of(copy, "r")).equals("mine\n") && is("r").equals("mine\n"));
+        String[] pool = {"[a]\n"};
+        Place s = Place.elsewhere("pool:a", "a jail", () -> "a", () -> "b", () -> { }).copied(() -> "; a comment\n" + pool[0]).mine(x -> false);
+        check("something in no file of the server's: the whole of it in the copy", Files.readString(Path.of(HandEdits.putAside(s), "was.txt")).equals("; a comment\n[a]\n"));
+
+        wanted = "ours\n";
+        System.out.println("\n== 8. Installations and great works");
         Files.writeString(file("o"), "mine\n");
         HandEdits.anew(whole("o").since("1.0.9"));
         HandEdits.anew(whole("p"));
@@ -237,8 +298,8 @@ public class HandEditsTest {
         Files.delete(file("p"));
         HandEdits.anew(whole("p"));
         check("  and what went away with the program of before is put back", is("p").equals("ours\n"));
-        Place gone = whole("q").mine(t -> t != null && t.equals("ours\n"));
-        check("where the panel knows its own writing, a file taken away stays away too", !HandEdits.tend(gone) && !Files.exists(file("q")));
+        Place gone = whole("taken").mine(t -> t != null && t.equals("ours\n"));
+        check("where the panel knows its own writing, a file taken away stays away too", !HandEdits.tend(gone) && !Files.exists(file("taken")));
         Files.writeString(file("j"), "ours\n");
         HandEdits.installed(List.of(j));
         wanted = "ours, later\n";

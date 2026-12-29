@@ -481,7 +481,7 @@ public final class CloudflareRanges {
             writeTable(r);
             return true;
         } catch (Exception e) {
-            LOGGER.warning("[CloudflareRanges] pf's table file not written: " + e.getMessage());
+            LOGGER.log(org.daemoxcp.mail.util.LinkTarget.level(e), "[CloudflareRanges] pf's table file not written: " + e.getMessage());
             return false;
         }
     }
@@ -513,7 +513,7 @@ public final class CloudflareRanges {
                 // no daemoxcp_mail group: the panel runs as root, which reads the state itself
             }
         } catch (Exception e) {
-            LOGGER.warning("[CloudflareRanges] the copy for the web part not written: " + e.getMessage());
+            LOGGER.log(org.daemoxcp.mail.util.LinkTarget.level(e), "[CloudflareRanges] the copy for the web part not written: " + e.getMessage());
         }
     }
 

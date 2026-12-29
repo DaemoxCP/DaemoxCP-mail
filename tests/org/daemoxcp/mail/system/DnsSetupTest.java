@@ -18,7 +18,7 @@ import java.util.Map;
  * that do not work, a network that stops port 853, servers without signatures, a cut in the middle, somebody else's
  * resolver, links in the resolver's folder. The same test in both panels.
  *
- * Run it from the project's folder: java -cp "tests:target/daemoxcp-web.jar" org.daemoxcp.mail.system.DnsSetupTest
+ * Run it from the project's folder: java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.DnsSetupTest
  */
 public class DnsSetupTest {
 
@@ -299,6 +299,9 @@ public class DnsSetupTest {
         m.signatures = false;
         m.fails = "local_unbound onerestart";
         to("cloudflare", "");
+        Files.writeString(DnsSetup.resolvConf, "# mine\nnameserver 192.0.2.53\n");
+        check("the files are back and only the service is not: whoever puts the DNS right by hand meanwhile does not find it written over", !DnsSetup.undoCut() && !DnsSetup.undoCut()
+                && Files.readString(DnsSetup.resolvConf).equals("# mine\nnameserver 192.0.2.53\n"));
         m.signatures = true;
         m.fails = "nothing";
         check("a DNS chosen meanwhile puts it right too, and nothing is left to go back to", to("quad9", "").done() && DnsSetup.now().kind() == Kind.QUAD9 && !DnsSetup.cut());

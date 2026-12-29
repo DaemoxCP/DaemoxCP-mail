@@ -1,9 +1,11 @@
 package org.daemoxcp.mail.util;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -12,13 +14,15 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Pattern;
 
 /**
  * rc.conf and Postfix's two files when somebody put a link in their place, to a file of theirs. {@code postconf -e} and
  * {@code sysrc} write a new file and give it the old one's name: the link was gone, and the file it led to never knew of the
  * change (measured on 29/12/2026; sysrc also gives the new file the link's own permissions, 0755). After a command that may
  * have done so, what it wrote goes in the file of theirs, and the link comes back. Where {@link LinkTarget} refuses that
- * file, the link comes back all the same and the command counts as failed, with the reason. The same class in both panels.
+ * file, the link comes back all the same and the command counts as failed, with the reason; so it does when the link refused is the
+ * folder they are in, and the file says again what it said. The same class in both panels.
  */
 public final class LinkKept {
 
@@ -26,39 +30,72 @@ public final class LinkKept {
     static List<Path> files = List.of(Path.of("/etc/rc.conf"), Path.of("/etc/rc.conf.local"),
             Path.of("/usr/local/etc/postfix/main.cf"), Path.of("/usr/local/etc/postfix/master.cf"));
 
-    /** One such link: what it says, the file it leads to, or why that one is not written. */
-    private record Link(Path file, Path to, Path target, String refused) {}
+    /** The panel and the terminal's menu are two programs: one at a time in this file, each time a link is there to keep. */
+    private static final Path TURN = Path.of(System.getProperty("daemoxcp.by.hand.dir", "/var/db/daemoxcp-mail"), "links.lock");
+
+    /**
+     * One such link: what it says, the file it leads to, or why that one is not written. Of a file whose folder is the link nothing is
+     * replaced: only when it is refused it is here, with no link of its own ({@code to}) and with what it said before the command.
+     */
+    private record Link(Path file, Path to, Path target, String refused, byte[] was) {}
 
     /** Two at once on the same link: the second one's change would be lost between the first one's and the link put back. */
     private static final ReentrantLock ONE = new ReentrantLock();
 
     private final List<Link> links = new ArrayList<>();
-    private boolean held;
+    private boolean held, packages;
+    private FileChannel turn;
 
     private LinkKept() {}
 
-    /** Before a command, whatever it is: looks only when it names one of the two programs, or runs a script. */
+    /** Before a command, whatever it is: looks only when it names one of the two programs, or runs a script; a package may run them too. */
     public static LinkKept before(List<String> cmd) {
         LinkKept k = new LinkKept();
-        if (cmd == null || cmd.stream().noneMatch(w -> w != null && (w.contains("sysrc") || w.contains("postconf") || w.endsWith(".sh")))) return k;
-        if (files.stream().noneMatch(Files::isSymbolicLink)) return k;
-        try {
-            k.held = ONE.tryLock(60, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        if (cmd == null) return k;
+        boolean theTwo = cmd.stream().anyMatch(w -> w != null && (w.contains("sysrc") || w.contains("postconf") || w.endsWith(".sh")));
+        k.packages = !theTwo && cmd.stream().anyMatch(w -> w != null && PKG.matcher(w).find());
+        if (!theTwo && !k.packages) return k;
+        if (files.stream().allMatch(f -> LinkTarget.link(f) == null)) return k;
+        // Packages take minutes: nobody waits for them, and what they replaced is put right in an instant at the end.
+        if (!k.packages) k.take();
         for (Path f : files) {
-            if (!Files.isSymbolicLink(f) || !Files.exists(f)) continue;
+            if (LinkTarget.link(f) == null || !Files.exists(f)) continue;
             try {
-                Path to = Files.readSymbolicLink(f), target = null;
+                Path to = Files.isSymbolicLink(f) ? Files.readSymbolicLink(f) : null, target = null;
                 String refused = null;
                 try { target = LinkTarget.of(f); } catch (IOException e) { refused = e.getMessage(); }
-                k.links.add(new Link(f, to, target, refused));
+                if (to != null || refused != null && !k.packages) k.links.add(new Link(f, to, target, refused, to != null ? null : Files.readAllBytes(f)));
             } catch (IOException e) {
                 // taken away in this very instant: there is no link to keep
             }
         }
         return k;
+    }
+
+    private static final Pattern PKG = Pattern.compile("(^|[^A-Za-z0-9_-])pkg(-static)?($|[^A-Za-z0-9_-])");
+
+    private void take() {
+        try {
+            held = ONE.tryLock(60, TimeUnit.SECONDS);
+            if (!held) return;
+            turn = FileChannel.open(TURN, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+            for (int i = 0; i < 600 && turn.tryLock() == null; i++) Thread.sleep(100);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (IOException e) {
+            // no folder of the panel's yet: the menu, before the installation, and nobody else runs
+        }
+    }
+
+    private void leave() {
+        try {
+            if (turn != null) turn.close();
+        } catch (IOException e) {
+            // its lock goes with the program, at the latest
+        }
+        turn = null;
+        if (held) ONE.unlock();
+        held = false;
     }
 
     /** Those that lead where the panel does not write, for whoever is about to need them: "/etc/rc.conf (/home/ann)". */
@@ -80,9 +117,16 @@ public final class LinkKept {
     public String after() {
         String wrong = null;
         try {
+            if (packages && links.stream().anyMatch(l -> !Files.isSymbolicLink(l.file))) take();
             for (Link l : links) {
                 if (Files.isSymbolicLink(l.file) || !Files.isRegularFile(l.file)) continue;
                 try {
+                    if (l.to == null) {
+                        if (Arrays.equals(Files.readAllBytes(l.file), l.was)) continue;
+                        write(l.file, l.was);
+                        wrong = l.refused;
+                        continue;
+                    }
                     if (l.target == null) wrong = l.refused;
                     else write(l.target, Files.readAllBytes(l.file));
                     Path back = l.file.resolveSibling("." + l.file.getFileName() + ".link");
@@ -90,12 +134,12 @@ public final class LinkKept {
                     Files.createSymbolicLink(back, l.to);
                     Files.move(back, l.file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
                 } catch (IOException e) {
-                    wrong = l.file + " was a link to " + l.to + " and is a file now: " + e;
+                    wrong = l.to == null ? l.refused + ", and what the command wrote there is not taken back: " + e
+                            : l.file + " was a link to " + l.to + " and is a file now: " + e;
                 }
             }
         } finally {
-            if (held) ONE.unlock();
-            held = false;
+            leave();
             links.clear();
         }
         return wrong;

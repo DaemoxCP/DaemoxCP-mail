@@ -1,7 +1,8 @@
 package org.daemoxcp.mail.security;
 
+import org.daemoxcp.mail.util.FileText;
+
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -102,7 +103,7 @@ public final class Fail2banWebFilters {
     }
 
     private static String text(Path file) throws IOException {
-        return Files.isRegularFile(file) ? Files.readString(file, StandardCharsets.UTF_8)
+        return Files.isRegularFile(file) ? FileText.read(file)
                 : Files.exists(file, LinkOption.NOFOLLOW_LINKS) ? "" : null;
     }
 

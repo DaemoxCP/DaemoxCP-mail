@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -117,7 +118,7 @@ public final class SpamFilterStopped {
         String before;
         List<String> changes;
         try {
-            before = Files.readString(file);
+            before = FileText.read(file);
             changes = toWrite(waits ? WAITS : PASSES, value(ACTION), value(ARRIVING), value(OWN));
         } catch (Exception e) {
             return "main.cf was not read: " + e.getMessage();

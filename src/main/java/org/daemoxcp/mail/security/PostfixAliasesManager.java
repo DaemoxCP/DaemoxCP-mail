@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.security;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.WholeFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -97,7 +98,7 @@ public class PostfixAliasesManager {
             // Extract the current root forward (if the source exists)
             if (s.sourceExists) {
                 s.rootForward = extractRootForward(src);
-                try { s.sourceContent = Files.readString(src, StandardCharsets.UTF_8); }
+                try { s.sourceContent = FileText.read(src); }
                 catch (Exception ignore) {}
             }
 
@@ -233,7 +234,7 @@ public class PostfixAliasesManager {
             r.aliasDbFile = s.aliasDbFile;
 
             Path src = Paths.get(s.aliasFile);
-            String content = Files.readString(src, StandardCharsets.UTF_8);
+            String content = FileText.read(src);
 
             // Pattern: find the "root:" line (possibly with whitespace) and replace it.
             // If it is not there, append it.
@@ -334,7 +335,7 @@ public class PostfixAliasesManager {
 
     private String extractRootForward(Path source) {
         try {
-            for (String line : Files.readAllLines(source, StandardCharsets.UTF_8)) {
+            for (String line : FileText.lines(source)) {
                 String trimmed = line.trim();
                 if (trimmed.startsWith("#") || trimmed.isEmpty()) continue;
                 if (trimmed.toLowerCase().startsWith("root:") || trimmed.toLowerCase().startsWith("root :")) {

@@ -3,10 +3,10 @@ package org.daemoxcp.mail.system;
 import org.daemoxcp.mail.database.CatalogGuard;
 import org.daemoxcp.mail.database.SqlCatalog;
 import org.daemoxcp.mail.security.PanelSecrets;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -479,7 +479,7 @@ public final class MailDbUsers {
     }
 
     private static String read(Path f) throws IOException {
-        return Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS) ? Files.readString(f, StandardCharsets.UTF_8) : null;
+        return Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS) ? FileText.read(f) : null;
     }
 
     /**
@@ -710,8 +710,8 @@ public final class MailDbUsers {
         Report r = switchFiles(at, sv, panelUser, panelDb, postfixPassword, dovecotPassword);
         done.addAll(r.done());
         if (!done.isEmpty()) LOGGER.info("[MailDbUsers] DONE: " + String.join("; ", done));
+        if (!r.left().isEmpty()) LOGGER.info("[MailDbUsers] " + String.join("; ", r.left()));   // somebody's: how the server is
         List<String> problems = new ArrayList<>(r.rolledBack());
-        problems.addAll(r.left());
         if (!r.rolledBack().isEmpty()) problems.set(0, "ROLLED_BACK: " + problems.get(0));
         return problems.isEmpty() ? null : String.join("; ", problems);
     }

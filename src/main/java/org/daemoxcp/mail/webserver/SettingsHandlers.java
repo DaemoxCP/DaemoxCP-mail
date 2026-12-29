@@ -10,6 +10,7 @@ import org.daemoxcp.mail.security.AcmeManager;
 import org.daemoxcp.mail.security.AuthStore;
 import org.daemoxcp.mail.security.DnsRecordsGenerator;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -618,7 +619,7 @@ final class SettingsHandlers {
                             .put("success", postfixOk)
                             .put("detail", postfixOk ? I18n.tr("server.hostname.postfixUpdated", Map.of("name", newHostname)) : I18n.tr("server.hostname.fileWriteFailed")));
                     // The MTA-STS policy names this server: with the old name, senders that keep to it would not deliver.
-                    JSONObject policy = org.daemoxcp.mail.system.WebProtection.policyFollows();
+                    JSONObject policy = org.daemoxcp.mail.system.WebProtection.policyRenamed(oldHostname);
                     if (policy != null) steps.put(new JSONObject()
                             .put("step", "MTA-STS policy (mx)")
                             .put("success", policy.optBoolean("success", false))
@@ -812,7 +813,7 @@ final class SettingsHandlers {
         try {
             Path mainCf = Path.of("/usr/local/etc/postfix/main.cf");
             if (!Files.exists(mainCf)) return "";
-            List<String> lines = Files.readAllLines(mainCf);
+            List<String> lines = FileText.lines(mainCf);
             for (String line : lines) {
                 String trimmed = line.trim();
                 if (trimmed.startsWith("myhostname") && trimmed.contains("=")) {
@@ -838,7 +839,7 @@ final class SettingsHandlers {
             Path mainCf = Path.of("/usr/local/etc/postfix/main.cf");
             if (!Files.exists(mainCf)) return false;
 
-            List<String> lines = Files.readAllLines(mainCf);
+            List<String> lines = FileText.lines(mainCf);
             List<String> updated = new ArrayList<>();
             boolean foundMyhostname = false;
             boolean foundMydomain = false;

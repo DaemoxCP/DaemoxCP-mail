@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.webserver.RootChannel;
 
@@ -581,7 +582,7 @@ public final class PanelSeparation {
 
     static int readPid(Path f) {
         try {
-            return Integer.parseInt(Files.readString(f).trim());
+            return Integer.parseInt(FileText.read(f).trim());
         } catch (Exception e) {
             return -1;
         }

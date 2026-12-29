@@ -66,7 +66,8 @@ public class PublicLimitTest {
         String j = "src/main/java/org/daemoxcp/mail/";
         for (String f : List.of("system/MtaSts.java", "webserver/DnsHandlers.java", "webserver/SettingsHandlers.java")) {
             String s = Files.readString(Path.of(j + f));
-            check(f + ": whoever changes the mode or the name has the policy follow", s.contains("WebProtection.policyFollows()") && s.indexOf("WebProtection.policyFollows()") > s.indexOf("mailDatabase.setSetting("));
+            java.util.regex.Matcher follows = java.util.regex.Pattern.compile("WebProtection\\.policy(?:Follows|Renamed)\\(").matcher(s);
+            check(f + ": whoever changes the mode or the name has the policy follow", follows.find() && follows.start() > s.indexOf("mailDatabase.setSetting("));
         }
     }
 

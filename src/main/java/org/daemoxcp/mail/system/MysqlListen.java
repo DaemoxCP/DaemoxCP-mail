@@ -1,11 +1,11 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.database.MysqlRoot;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -115,7 +115,7 @@ public final class MysqlListen {
     public static void ensureAtBoot() {
         try {
             if (!Files.isExecutable(Path.of(MYSQLD))) return;
-            String before = Files.exists(myCnf) ? Files.readString(myCnf) : null;
+            String before = Files.exists(myCnf) ? FileText.read(myCnf) : null;
             String after = harden(before);
             if (after == null) return;
             apply(before, after);
@@ -204,12 +204,11 @@ public final class MysqlListen {
         return b.toString();
     }
 
-    private static void write(String text) throws Exception {
+    static void write(String text) throws Exception {
         if (myCnf.getParent() != null) Files.createDirectories(myCnf.getParent());
-        Path at = org.daemoxcp.mail.util.LinkTarget.of(myCnf), tmp = at.resolveSibling("." + at.getFileName() + ".daemoxcp-mail.tmp");
-        Files.writeString(tmp, text);
-        Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
-        Files.move(tmp, at, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        boolean there = Files.exists(myCnf);
+        org.daemoxcp.mail.util.WholeFile.write(myCnf, text);   // the owner and the permissions somebody gave it stay
+        if (!there) Files.setPosixFilePermissions(myCnf, PosixFilePermissions.fromString("rw-r--r--"));
     }
 
     private static void putBack(String before, boolean restart) throws Exception {

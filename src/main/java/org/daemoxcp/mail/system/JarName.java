@@ -29,7 +29,7 @@ public final class JarName {
             if (o == Outcome.LINKED || o == Outcome.RELINKED)
                 LOGGER.info("[JarName] DONE: " + Product.JAR_FILE + " -> " + Path.of(jar).getFileName() + " (servers installed before 0.9.0)");
             else if (o == Outcome.BLOCKED)
-                LOGGER.warning("[JarName] " + Path.of(jar).resolveSibling(Product.JAR_FILE) + " is a file of its own, not this panel's"
+                LOGGER.info("[JarName] " + Path.of(jar).resolveSibling(Product.JAR_FILE) + " is a file of its own, not this panel's"
                         + " jar: left alone, so the console commands with " + Product.JAR_FILE + " would run that one");
         } catch (Throwable t) {
             LOGGER.warning("[JarName] ensureAtBoot exception: " + t.getMessage());

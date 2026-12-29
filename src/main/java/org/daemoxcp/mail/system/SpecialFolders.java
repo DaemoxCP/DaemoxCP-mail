@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.TemporaryFiles;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -167,9 +167,9 @@ public final class SpecialFolders {
             Path file = Path.of(DovecotAuthWorker.CONF_D, FILE_NAME);
             String wanted = fileContent(v24);
             boolean there = Files.isRegularFile(file);
-            if (there && wanted.equals(Files.readString(file, StandardCharsets.UTF_8))) return;
+            if (there && wanted.equals(FileText.read(file))) return;
             if (otherNamespace(conf.output(), there)) {
-                LOGGER.warning("[SpecialFolders] Dovecot already has a namespace written by someone else: special folders and"
+                LOGGER.info("[SpecialFolders] Dovecot already has a namespace written by someone else: special folders and"
                         + " spam to " + JUNK + " not configured, nothing changed");
                 return;
             }
@@ -183,7 +183,7 @@ public final class SpecialFolders {
     static boolean writeScript() throws Exception {
         String wanted = scriptContent();
         if (Files.isRegularFile(SCRIPT, LinkOption.NOFOLLOW_LINKS)
-                && wanted.equals(Files.readString(SCRIPT, StandardCharsets.UTF_8))) return false;
+                && wanted.equals(FileText.read(SCRIPT))) return false;
         Path dir = SCRIPT.getParent();
         if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
             Files.createDirectory(dir, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwxr-xr-x")));
@@ -280,7 +280,7 @@ public final class SpecialFolders {
         file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
-        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(content));
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }

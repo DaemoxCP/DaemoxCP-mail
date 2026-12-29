@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.scripts.LocalMtaScript;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.nio.file.Files;
@@ -92,7 +93,7 @@ public final class LocalMtaRepair {
     public static void ensureAtBoot() {
         try {
             boolean installed = Files.isExecutable(Path.of(POSTFIX_SENDMAIL));
-            String mailerConf = Files.isRegularFile(Path.of(MAILER_CONF)) ? Files.readString(Path.of(MAILER_CONF)) : null;
+            String mailerConf = Files.isRegularFile(Path.of(MAILER_CONF)) ? FileText.read(Path.of(MAILER_CONF)) : null;
             String myorigin = "", mydestination = "", localTransport = "", genericMaps = "";
             if (installed) {
                 myorigin = postconf("-x", "-h", "myorigin");
@@ -116,7 +117,7 @@ public final class LocalMtaRepair {
                     if (genericMaps.isBlank()) {
                         if (!run(POSTCONF, "-e", "smtp_generic_maps=" + GENERIC_MAPS)) return;
                     } else {
-                        LOGGER.warning("[LocalMta] smtp_generic_maps is already set (" + genericMaps
+                        LOGGER.info("[LocalMta] smtp_generic_maps is already set (" + genericMaps
                                 + "): left alone, system mail leaving the server may say root@localhost");
                     }
                     if (!run("/usr/local/sbin/postfix", "reload")) return;
@@ -126,7 +127,7 @@ public final class LocalMtaRepair {
             Shell.Result r = Shell.runShell(Duration.ofSeconds(120), LocalMtaScript.SHELL);
             for (String line : r.outputTrim().split("\n"))
                 if (!line.isBlank()) LOGGER.info("[LocalMta] " + line.trim());
-            String after = Files.isRegularFile(Path.of(MAILER_CONF)) ? Files.readString(Path.of(MAILER_CONF)) : "";
+            String after = Files.isRegularFile(Path.of(MAILER_CONF)) ? FileText.read(Path.of(MAILER_CONF)) : "";
             if (POSTFIX_LINE.matcher(after).find())
                 LOGGER.info("[LocalMta] Postfix is now the local MTA (" + MAILER_CONF + ")");
             else

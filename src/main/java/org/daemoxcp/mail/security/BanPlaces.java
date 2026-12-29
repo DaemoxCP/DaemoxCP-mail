@@ -30,6 +30,19 @@ public final class BanPlaces {
                 () -> installed() ? Fail2banAutoSetup.JAIL_MARKER : null, Fail2banAutoSetup::appendJailIfMissing);
     }
 
+    /** The jails of the mail's services: taken away by hand, they stay away. Their numbers are the administrator's and are not looked at. */
+    static Place mailJails() {
+        Path file = Path.of(Fail2banAutoSetup.MAIL_JAILS);
+        return Place.part("ban-mail-jails", file, () -> jails(HandEdits.text(file)),
+                () -> installed() && Fail2banAutoSetup.mailStackPresent() ? jails("[" + String.join("]\n[", Fail2banJailSetup.JAILS) + "]") : null,
+                Fail2banAutoSetup::writeMailJails).since(BEFORE);
+    }
+
+    static String jails(String text) {
+        return text == null ? null : text.lines().map(String::strip).filter(l -> Fail2banJailSetup.JAILS.contains(l.replaceAll("^\\[|\\]$", "")) && l.startsWith("["))
+                .distinct().sorted().collect(java.util.stream.Collectors.joining("\n"));
+    }
+
     static Place loginLog() {
         return Place.whole("log-panel", Path.of(Fail2banAutoSetup.NEWSYSLOG_CONF), () -> Fail2banAutoSetup.newsyslogText(Fail2banAutoSetup.logOwner()),
                 Fail2banAutoSetup::writeNewsyslogIfMissing).since(BEFORE);
@@ -104,7 +117,7 @@ public final class BanPlaces {
 
     /** All of them, as they are to be looked at now. */
     public static List<Place> all() {
-        List<Place> out = new java.util.ArrayList<>(List.of(loginFilter(), loginJail(), loginLog(), backend(), loginBackend(), webmailPorts()));
+        List<Place> out = new java.util.ArrayList<>(List.of(loginFilter(), loginJail(), mailJails(), loginLog(), backend(), loginBackend(), webmailPorts()));
         out.addAll(postfixLevels());
         out.addAll(List.of(webmailFilter(), visitors(), connections(), action(), banLog(), acmeLog(), nginxLogs(), DkimManager.place(), PfFirewallManager.place()));
         return out;
@@ -122,7 +135,7 @@ public final class BanPlaces {
             try {
                 step.run();
             } catch (Exception e) {
-                java.util.logging.Logger.getLogger(BanPlaces.class.getName()).warning("[BanPlaces] " + id + " not written: " + e.getMessage());
+                java.util.logging.Logger.getLogger(BanPlaces.class.getName()).log(org.daemoxcp.mail.util.LinkTarget.level(e), "[BanPlaces] " + id + " not written: " + e.getMessage());
             }
         };
     }

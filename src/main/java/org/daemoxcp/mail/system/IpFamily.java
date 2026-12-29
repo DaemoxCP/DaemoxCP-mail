@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
@@ -7,7 +8,6 @@ import java.net.Inet4Address;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -452,7 +452,7 @@ public final class IpFamily {
             while (m.find()) out.append(m.group().strip()).append('\n');
         }
         for (Map.Entry<Path, Integer> e : nginxFiles().entrySet()) {
-            String text = Files.readString(e.getKey(), StandardCharsets.UTF_8);
+            String text = FileText.read(e.getKey());
             Pattern listen = Pattern.compile("\\s*listen\\s.*(?<![0-9])" + e.getValue() + "(?![0-9]).*");
             for (String l : (asWanted ? withNginxListen(text, e.getValue(), Family.BOTH) : text).split("\n")) if (listen.matcher(l).matches()) out.append(l.strip()).append('\n');
         }
@@ -519,10 +519,10 @@ public final class IpFamily {
     private static String dovecot(Family f, Map<Path, byte[]> before, List<String> touched) throws Exception {
         Path conf = Path.of(DOVECOT_CONF);
         if (!Files.isRegularFile(conf) || !Files.isExecutable(Path.of(DOVECONF))) return null;
-        String current = Files.readString(conf, StandardCharsets.UTF_8);
+        String current = FileText.read(conf);
         String next = withDovecotListen(current, f);
         if (next == null) return null;
-        before.put(conf, current.getBytes(StandardCharsets.UTF_8));
+        before.put(conf, FileText.bytes(current));
         replace(conf, next);
         if (!Shell.run(Duration.ofSeconds(15), DOVECONF, "-n").success())
             return "Dovecot: doveconf refuses listen = " + f.dovecot;
@@ -535,10 +535,10 @@ public final class IpFamily {
     private static String nginx(Family f, Map<Path, byte[]> before, List<String> touched) throws Exception {
         List<Integer> ports = new ArrayList<>();
         for (Map.Entry<Path, Integer> e : nginxFiles().entrySet()) {
-            String current = Files.readString(e.getKey(), StandardCharsets.UTF_8);
+            String current = FileText.read(e.getKey());
             String next = withNginxListen(current, e.getValue(), f);
             if (next.equals(current)) continue;
-            before.put(e.getKey(), current.getBytes(StandardCharsets.UTF_8));
+            before.put(e.getKey(), FileText.bytes(current));
             replace(e.getKey(), next);
             ports.add(e.getValue());
         }
@@ -586,7 +586,7 @@ public final class IpFamily {
         p = org.daemoxcp.mail.util.LinkTarget.of(p);
         Path tmp = p.resolveSibling("." + p.getFileName() + ".ipfamily");
         Files.copy(p, tmp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
-        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(content));
         Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 

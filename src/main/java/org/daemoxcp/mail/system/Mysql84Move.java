@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.logging.Level;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.TemporaryFiles;
+import org.daemoxcp.mail.util.FileText;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -282,7 +283,7 @@ public final class Mysql84Move {
     private static boolean addMysqldDirective(String line) {
         try {
             java.nio.file.Path f = org.daemoxcp.mail.util.LinkTarget.of(Paths.get("/usr/local/etc/mysql/my.cnf"));
-            java.util.List<String> lines = Files.readAllLines(f);
+            java.util.List<String> lines = FileText.lines(f);
             String key = line.split("=")[0].trim();
             for (String r : lines) if (!r.trim().startsWith("#") && r.trim().startsWith(key)) return true;
             java.util.List<String> fresh = new ArrayList<>();

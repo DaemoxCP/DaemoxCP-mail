@@ -4,11 +4,11 @@ import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.database.MysqlRoot;
 import org.daemoxcp.mail.database.SqlCatalog;
 import org.daemoxcp.mail.sqli.dataBaseManager;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -255,7 +255,7 @@ public final class MysqlRename {
                 names.put(panelUser, Product.ID);
             for (Path f : sv.files()) {
                 if (!Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) continue;
-                String text = Files.readString(f, StandardCharsets.UTF_8);
+                String text = FileText.read(f);
                 String n = renamedNames(text, oldDb, names);
                 if (n.equals(text)) continue;
                 before.put(f, text);

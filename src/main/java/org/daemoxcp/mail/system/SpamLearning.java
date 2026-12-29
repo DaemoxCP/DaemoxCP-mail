@@ -1,8 +1,8 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -171,7 +171,7 @@ public final class SpamLearning {
                 return;
             }
             Path conf = conf();
-            String current = Files.isRegularFile(conf) ? Files.readString(conf, StandardCharsets.UTF_8)
+            String current = Files.isRegularFile(conf) ? FileText.read(conf)
                     : Files.exists(conf, LinkOption.NOFOLLOW_LINKS) ? "" : null;
             switch (decide(true, junk, current, partsCurrent())) {
                 case NOTHING -> {
@@ -203,7 +203,7 @@ public final class SpamLearning {
     }
 
     private static boolean same(Path file, String content) throws Exception {
-        return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && content.equals(Files.readString(file, StandardCharsets.UTF_8));
+        return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && content.equals(FileText.read(file));
     }
 
     /** A real folder, owned by vmail, 0700. */
@@ -244,7 +244,7 @@ public final class SpamLearning {
         // afterwards, explicitly.
         for (Path d : pipeDirs()) {
             if (Files.isSymbolicLink(d)) {
-                LOGGER.warning("[SpamLearning] " + d + " is a link: learning from the users not set up");
+                LOGGER.info("[SpamLearning] " + d + " is a link: learning from the users not set up");
                 return false;
             }
             Files.createDirectories(d);
@@ -333,7 +333,7 @@ public final class SpamLearning {
         file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
-        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(content));
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString(perms));
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }

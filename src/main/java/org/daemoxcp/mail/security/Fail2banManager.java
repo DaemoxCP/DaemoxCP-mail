@@ -2,6 +2,7 @@ package org.daemoxcp.mail.security;
 
 import java.io.*;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 import java.nio.file.*;
 import java.time.*;
 import java.time.format.*;
@@ -440,7 +441,7 @@ public class Fail2banManager {
             for (Path f : file) {
                 if (!Files.isRegularFile(f)) continue;
                 boolean inside = false;
-                for (String line : Files.readAllLines(f, java.nio.charset.StandardCharsets.UTF_8)) {
+                for (String line : FileText.lines(f)) {
                     String t = line.trim();
                     if (t.startsWith("[") && t.endsWith("]")) { inside = t.equals("[" + jailName + "]"); continue; }
                     if (!inside || t.startsWith("#") || !t.contains("=")) continue;

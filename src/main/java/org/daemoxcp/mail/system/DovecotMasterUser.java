@@ -204,7 +204,8 @@ public final class DovecotMasterUser {
             Report r = repair(Places.real(), new RealServices());
             if (r.outcome() == Outcome.NOTHING) return;
             String line = "[DovecotMasterUser] " + r.outcome() + ": " + r.detail();
-            if (r.outcome() == Outcome.DONE || r.outcome() == Outcome.NOT_OURS) LOGGER.info(line);
+            if (r.outcome() == Outcome.NOT_OURS) LOGGER.info(AsItIs.line("DovecotMasterUser", r.detail()));
+            else if (r.outcome() == Outcome.DONE) LOGGER.info(line);
             else LOGGER.warning(line);
         } catch (Throwable t) {
             LOGGER.warning("[DovecotMasterUser] failed: " + t);

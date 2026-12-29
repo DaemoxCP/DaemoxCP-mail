@@ -1,7 +1,8 @@
 package org.daemoxcp.mail.integration;
 
+import org.daemoxcp.mail.util.FileText;
+
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -140,7 +141,7 @@ public final class WebmailPasswordConfig {
      */
     public static boolean ensure(Path written, int port, String key) throws IOException {
         Path configFile = org.daemoxcp.mail.util.LinkTarget.of(written);
-        String before = Files.readString(configFile, StandardCharsets.UTF_8);
+        String before = FileText.read(configFile);
         String after = apply(before, port, key);
         if (after.equals(before)) {
             restrict(configFile);
@@ -161,7 +162,7 @@ public final class WebmailPasswordConfig {
         } catch (UnsupportedOperationException ignored) {
             // File system without POSIX permissions
         }
-        Files.writeString(tmp, after, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(after));
         try {
             Files.move(tmp, configFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (AtomicMoveNotSupportedException e) {

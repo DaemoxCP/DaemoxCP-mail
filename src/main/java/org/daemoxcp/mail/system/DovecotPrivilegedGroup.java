@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.RootOnlyPath;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.BufferedReader;
@@ -131,7 +132,7 @@ public final class DovecotPrivilegedGroup {
     /** Null if there was nothing to do; otherwise how it went (DONE, ROLLED_BACK, or why it stays as it is). */
     static synchronized String ensure() throws Exception {
         if (!Files.isRegularFile(CONF) || !Files.isExecutable(Path.of(DOVECONF))) return null;
-        String before = new String(RootOnlyPath.read(CONF, 1 << 20), StandardCharsets.UTF_8);
+        String before = FileText.of(RootOnlyPath.read(CONF, 1 << 20));
         String after = migrated(before);
         if (after == null) return null;
         Shell.Result n = Shell.run(Duration.ofSeconds(15), DOVECONF, "-n");
@@ -150,7 +151,7 @@ public final class DovecotPrivilegedGroup {
         if (!reload()) return putBack(before, like, true, "Dovecot did not reload");
         String mailbox = SieveStorage.someMailbox(VMAIL);
         if (mailbox == null) return done + "; Dovecot reloaded, no mailbox to try a login with";
-        String why = verify(mailbox, gidOf(Files.readString(GROUPS), "mail"));
+        String why = verify(mailbox, gidOf(FileText.read(GROUPS), "mail"));
         if (why != null) return putBack(before, like, true, why);
         return done + "; Dovecot reloaded, an imap of " + mailbox + " logs in without it; sessions already open keep it until"
                 + " they reconnect";
@@ -226,7 +227,7 @@ public final class DovecotPrivilegedGroup {
     }
 
     private static void write(String content, PosixFileAttributes like) throws IOException {
-        RootOnlyPath.replace(CONF.getParent(), CONF.getFileName().toString(), content.getBytes(StandardCharsets.UTF_8),
+        RootOnlyPath.replace(CONF.getParent(), CONF.getFileName().toString(), FileText.bytes(content),
                 like.owner(), like.group(), like.permissions());
     }
 

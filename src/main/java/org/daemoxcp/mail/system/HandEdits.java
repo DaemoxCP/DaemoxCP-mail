@@ -1,6 +1,8 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
+import org.daemoxcp.mail.util.LinkTarget;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -44,8 +46,9 @@ import java.util.regex.Pattern;
  *   <li>different, and not as the panel left it: somebody changed it. It stays, the log says so once, and the page shows
  *       both texts. Only the page's button writes the panel's, after putting a copy of the other aside;</li>
  *   <li>different, in a file that somebody made a link to one of theirs: it stays too, whatever is noted;</li>
- *   <li>never noted, on a server of an earlier version: if that version already wrote the same there at each of its starts,
- *       somebody changed it since, and it stays; otherwise it is this version's news, written with a copy of what was there.</li>
+ *   <li>never noted, at the first start after an earlier version: if that version already wrote the same there at each of its
+ *       starts, somebody changed it since, and it stays; otherwise it is this version's news, written with a copy of what was
+ *       there. After that start ({@link #started}) it is something new of the panel's.</li>
  * </ul>
  * A choice that has its own place on a page (POP3, for one) follows the file: the page shows what is written there.
  *
@@ -75,8 +78,9 @@ public final class HandEdits {
         private Step before;
         private Runnable follow;
         private Text version;
-        private String since, service;
+        private String since, service, again;
         private Predicate<String> mine;
+        private Text copied;
         private boolean shownOnly;
 
         private Place(String id, String where, List<Path> files, Text now, Text wanted, UnaryOperator<String> change, Runnable repair) {
@@ -121,7 +125,10 @@ public final class HandEdits {
         public Place before(Step step) { before = step; return this; }
 
         /** The service that reads the files again, when the button's work failed and they are put back. */
-        public Place service(String name) { service = name; return this; }
+        public Place service(String name) { service = name; again = "reload"; return this; }
+
+        /** The same for one that reads its files only when it starts. */
+        public Place restarted(String name) { service = name; again = "restart"; return this; }
 
         /** A choice made on a page: how the panel takes on what is written in the file. */
         public Place follow(Runnable how) { follow = how; return this; }
@@ -131,6 +138,9 @@ public final class HandEdits {
 
         /** How the panel tells its own writing there, where it already keeps that itself: these notes are not asked then. */
         public Place mine(Predicate<String> how) { mine = how; return this; }
+
+        /** For something in no file of the server's own: the whole of it as it is, for the copy put aside. */
+        public Place copied(Text as) { copied = as; return this; }
 
         /** The version of the panel from which it wants what it wants today. */
         public Place since(String panel) { since = panel; return this; }
@@ -154,10 +164,12 @@ public final class HandEdits {
     private record State(String now, String wanted, List<String> all) {
         boolean right() { return Objects.equals(now, wanted) || all != null && now != null && now.isEmpty() && "".equals(wanted); }
         boolean differs() { return wanted != null && !right(); }
+        /** Something is written there that the panel does not write. */
+        boolean others() { return now != null && !only(lines(now), lines(wanted)).isEmpty(); }
         String mark() { return print(all == null ? now : now + "\n\n" + wanted); }
     }
 
-    /** A place that is not as the panel would write it. {@code kept}: the administrator said to leave it so. */
+    /** A place somebody changed. {@code kept}: the administrator said to leave it so. */
     public record Edit(Place place, String yours, String panels, boolean kept) {}
 
     /** The panel's state folder; the tests are started with one of their own, so that they never note anything of the server's. */
@@ -182,11 +194,14 @@ public final class HandEdits {
     /** Noted of a place somebody had changed before this panel first looked at it. */
     private static final String CHANGED_BEFORE = "changed before";
 
+    /** Noted once every place was looked at: which panel ran here before no longer says anything of what is found from then on. */
+    private static final String LOOKED = "@looked";
+
     private HandEdits() {}
 
     /** A file's text; null when it is not there. A link is followed. */
     public static String text(Path file) throws IOException {
-        return Files.isRegularFile(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+        return Files.isRegularFile(file) ? FileText.read(file) : null;
     }
 
     /** Where the panel's updates keep what they replaced: the version of the last jar of before; null when there is none. */
@@ -234,11 +249,11 @@ public final class HandEdits {
     private static boolean byHand(Place p, State s) throws Exception {
         if (p.id.equals(asked.get())) return false;
         if (s.right() || s.wanted == null && s.now == null) return false;
-        if (p.files.stream().anyMatch(Files::isSymbolicLink)) return true;
+        if (p.files.stream().anyMatch(f -> LinkTarget.link(f) != null)) return true;
         if (p.mine != null) return !p.mine.test(s.now);
         JSONObject noted = noted(p);
         String left = noted.optString("left", null);
-        if (left == null) return s.wanted != null && s.now != null && reaches(previous.get(), p.since) && !said(s.now).equals(said(s.wanted));
+        if (left == null) return !looked() && s.wanted != null && s.now != null && reaches(previous.get(), p.since) && !said(s.now).equals(said(s.wanted));
         if (left.equals(CHANGED_BEFORE)) return s.wanted != null;
         if (p.version != null && noted.has("version") && !noted.getString("version").equals(p.version.get())) return false;
         if (s.all == null) return !left.equals(print(s.now));
@@ -345,11 +360,40 @@ public final class HandEdits {
     public static void installed(List<Place> places) {
         try {
             synchronized (HandEdits.class) { Files.deleteIfExists(file); }
+            note(Map.of(LOOKED, new JSONObject().put("by", "an installation")));
         } catch (IOException e) {
-            LOGGER.info("[HandEdits] " + file + " was not taken away: " + e.getMessage());
+            LOGGER.info("[HandEdits] " + file + " was not made anew: " + e.getMessage());
         }
         settle(places);
     }
+
+    /**
+     * At the end of a start: the places as they are, noted. After the first one of this panel's, what no note speaks of is of a program
+     * installed since, and nobody's by hand; a file that could not be compared at that start is taken as somebody's.
+     */
+    public static void started(List<Place> places) {
+        settle(places);
+        try {
+            if (looked()) return;
+            Map<String, JSONObject> out = new LinkedHashMap<>();
+            for (Place p : places) {
+                if (p.mine != null || !noted(p).isEmpty()) continue;
+                boolean theirs;
+                try {
+                    theirs = byHand(p, p.read());
+                } catch (Exception e) {
+                    theirs = p.files.stream().anyMatch(Files::exists);
+                }
+                if (theirs) out.put(p.id, new JSONObject().put("left", CHANGED_BEFORE));
+            }
+            out.put(LOOKED, new JSONObject().put("by", "a start"));
+            note(out);
+        } catch (Exception e) {
+            LOGGER.info("[HandEdits] " + file + " was not written: " + e.getMessage());
+        }
+    }
+
+    private static boolean looked() throws IOException { return read().has(LOOKED); }
 
     /** The program of a place was just installed, and what is missing of the panel's there is new, not taken away by hand. */
     public static void anew(Place p) {
@@ -378,14 +422,18 @@ public final class HandEdits {
 
     // ===================== the page =====================
 
-    /** The places that are not as the panel would write them, as they are at this moment. */
+    /**
+     * The places somebody changed, as they are at this moment. One that differs with nobody's hand in it (the panel is about to write it, or
+     * its service refused what it wrote) is not among them: the panel's log speaks of it. One that is only shown always is, and so is a value
+     * the repair leaves alone ({@link Place#before}), chosen before the panel first came too.
+     */
     public static List<Edit> list(List<Place> places) {
         List<Edit> out = new ArrayList<>();
         for (Place p : places) {
             if (p.follow != null) follow(p);
             try {
                 State s = p.read();
-                if (s.differs()) out.add(new Edit(p, s.now, s.wanted, s.mark().equals(noted(p).optString("kept"))));
+                if (s.differs() && (p.shownOnly || byHand(p, s) || p.before != null && s.others())) out.add(new Edit(p, s.now, s.wanted, s.mark().equals(noted(p).optString("kept"))));
             } catch (Exception e) {
                 LOGGER.info("[HandEdits] " + p.where + " could not be compared (" + p.id + "): " + e.getMessage());
             }
@@ -393,10 +441,16 @@ public final class HandEdits {
         return out;
     }
 
-    /** The file of somebody's that one of the place's files is a link to; null when none is. */
+    /** The one of the place's files that is a link of somebody's, or in a folder that is; null when none is. */
+    private static Path linked(Place p) {
+        for (Path f : p.files) if (LinkTarget.link(f) != null) return f;
+        return null;
+    }
+
+    /** Where that one leads; null when there is none. */
     private static String leadsTo(Place p) {
-        for (Path f : p.files) {
-            if (!Files.isSymbolicLink(f)) continue;
+        Path f = linked(p);
+        if (f != null) {
             try {
                 return f.toRealPath().toString();
             } catch (IOException e) {
@@ -412,7 +466,8 @@ public final class HandEdits {
         for (Edit e : list(places)) {
             List<String> yours = lines(e.yours), panels = lines(e.panels);
             String id = e.place.id;
-            out.put(new JSONObject().put("id", id).put("link", leadsTo(e.place)).put("where", e.place.where).put("what", I18n.tr("hand." + id.replaceFirst("(-[0-9]+|:.*)$", "")))
+            Path linked = linked(e.place);
+            out.put(new JSONObject().put("id", id).put("link", leadsTo(e.place)).put("folder", linked != null && !Files.isSymbolicLink(linked)).put("where", e.place.where).put("what", I18n.tr("hand." + id.replaceFirst("(-[0-9]+|:.*)$", "")))
                     .put("kept", e.kept).put("gone", e.yours == null)
                     .put("yours", new JSONArray(only(yours, panels).stream().map(HandEdits::hidden).toList()))
                     .put("panels", new JSONArray(only(panels, yours).stream().map(HandEdits::hidden).toList())));
@@ -427,6 +482,8 @@ public final class HandEdits {
 
     /** "Use the panel's": a copy of what is there, then the panel's writing. Says where the copy is, "" without one; or throws why not. */
     public static String use(Place p) throws Exception {
+        // In a folder that is a link nothing is made, not even the copy to go back to, where somebody other than root could change it
+        for (Path f : p.files) if (!Files.isSymbolicLink(f)) LinkTarget.of(f);
         State s = p.read();
         String copy = s.now == null ? "" : aside(p, s.now);
         Map<Path, Path> kept = new LinkedHashMap<>();
@@ -438,6 +495,7 @@ public final class HandEdits {
                 Path link = f.resolveSibling("." + f.getFileName() + ".by-hand"), there = f.resolveSibling("." + f.getFileName() + ".copy");
                 Files.copy(f, link, LinkOption.NOFOLLOW_LINKS, StandardCopyOption.REPLACE_EXISTING);
                 Files.copy(f, there, StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING);
+                LinkTarget.rootsOwn(there);
                 Files.move(there, f, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
                 kept.put(f, link);
             }
@@ -457,11 +515,28 @@ public final class HandEdits {
             return copy;
         } catch (Exception e) {
             for (Map.Entry<Path, Path> f : kept.entrySet()) Files.move(f.getValue(), f.getKey(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            if (!kept.isEmpty() && p.service != null) org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(120), "service", p.service, "reload");
+            if (!kept.isEmpty() && p.service != null) org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(120), "service", p.service, p.again);
             throw e;
         } finally {
             asked.remove();
         }
+    }
+
+    /** A copy of what somebody wrote in a place, before a choice of theirs on a page takes it away: where it is, null when nobody did. */
+    public static String putAside(Place p) throws IOException {
+        try {
+            State s = p.read();
+            return s.now != null && !(s.now.isEmpty() && p.files.stream().noneMatch(Files::isRegularFile)) && byHand(p, s) ? wentAside(p, aside(p, s.now)) : null;
+        } catch (IOException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IOException(p.where + " could not be put aside: " + e.getMessage(), e);
+        }
+    }
+
+    private static String wentAside(Place p, String copy) {
+        LOGGER.info("[HandEdits] " + p.where + " was changed by hand: a copy of it is in " + copy + " (" + p.id + ")");
+        return copy;
     }
 
     // ===================== texts =====================
@@ -504,12 +579,12 @@ public final class HandEdits {
 
     /** A line for the page: what follows a password's name is not shown. Pure. */
     static String hidden(String line) {
-        return SECRET.matcher(line).replaceFirst("$1\u2026");
+        return FileText.shown(SECRET.matcher(line).replaceFirst("$1\u2026"));
     }
 
     static String print(String text) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(((text == null) + "\n" + Objects.toString(text, "")).getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(FileText.bytes((text == null) + "\n" + Objects.toString(text, ""))));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
@@ -534,7 +609,7 @@ public final class HandEdits {
     private static synchronized JSONObject read() throws IOException {
         if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) return new JSONObject();
         try {
-            return new JSONObject(Files.readString(file, StandardCharsets.UTF_8));
+            return new JSONObject(FileText.read(file));
         } catch (org.json.JSONException e) {
             throw new IOException(file + " cannot be read: " + e.getMessage());
         }
@@ -549,7 +624,15 @@ public final class HandEdits {
         for (int n = 2; Files.exists(to, LinkOption.NOFOLLOW_LINKS); n++) to = copies.resolve(name + "." + n);
         Files.createDirectory(to, owner);
         for (Path f : p.files) if (Files.isRegularFile(f)) place(to.resolve(f.getFileName()), Files.readAllBytes(f));
-        if (p.files.isEmpty()) place(to.resolve("was.txt"), (now + "\n").getBytes(StandardCharsets.UTF_8));
+        if (p.files.isEmpty()) {
+            String all = now;
+            try {
+                if (p.copied != null) all = p.copied.get();
+            } catch (Exception e) {
+                throw new IOException(p.where + " not read for its copy: " + e.getMessage(), e);
+            }
+            place(to.resolve("was.txt"), FileText.bytes(all.endsWith("\n") ? all : all + "\n"));
+        }
         return to.toString();
     }
 

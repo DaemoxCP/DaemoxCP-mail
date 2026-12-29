@@ -635,7 +635,7 @@ un altro modo. I file nominati qui stanno sotto `/usr/local/etc`.
 | nginx | `daemoxcp-mail-realip.conf`; la porta del pannello nelle righe che portano a lui; in `nginx.conf` nessuna versione mostrata, nessuna risposta ai nomi sconosciuti, le intestazioni di sicurezza per il browser, 403 ai visitatori bloccati; nel sito pubblico della porta 443, 429 a chi supera i suoi limiti, e il file di MTA-STS |
 | PHP | il pool della webmail, `php-fpm.d/roundcube.conf`, tranne le righe `pm…`, che sono sempre tue; che il processo principale di PHP non sia root; un `php.ini`, quando non c'è. Con un tuo pool accanto, il pannello lascia stare tutto PHP-FPM |
 | Roundcube | in `config.inc.php`: il plugin del pannello nell'elenco, il suo blocco per il cambio della password, `cipher_method`, il nome e la prima lingua della webmail |
-| fail2ban | i suoi file con «DaemoxCP Mail» nella prima riga, in `filter.d/`, `action.d/` e `jail.d/`; la jail del pannello in `jail.local`; la porta della webmail nella sua jail |
+| fail2ban | i suoi file con «DaemoxCP Mail» nella prima riga, in `filter.d/`, `action.d/` e `jail.d/`; la jail del pannello in `jail.local`; che le cinque jail della posta siano in `jail.d/mail.local`, e la porta della webmail nella sua jail |
 | MySQL | in `my.cnf`, `bind-address = 127.0.0.1` e `mysqlx = OFF` |
 | Il firewall | le regole della pagina *Firewall*, `/etc/pf.anchors/panel-fw.conf`. Per `/etc/pf.conf`: [le tue regole](#le-tue-regole-del-firewall) |
 | Il sistema | `mail/mailer.conf`: i messaggi del server passano da Postfix; `syslogd_flags` e `rspamd_user` in `/etc/rc.conf`; i file `daemoxcp-mail-…` in `newsyslog.conf.d/` |
@@ -651,7 +651,7 @@ pannello, e a che cosa servono. La Home dice quante sono, in una riga. I pulsant
 **Un collegamento resta un collegamento.** Se `main.cf` o un altro di questi file è un link a un file che tieni altrove, per esempio
 la tua configurazione in git, il pannello legge il tuo, e *Modificato a mano* dice dove porta il link. Ai suoi avvii non ci scrive nulla. Una modifica
 che chiedi in una pagina entra nel tuo file, e il link resta; *Usa quella del pannello* mette un file del pannello al posto del link, e lascia il tuo
-com'è. Le cartelle per arrivare al tuo file devono essere di root, e nessun altro deve poterci scrivere: altrimenti il pannello non
+com'è. Quando il link è la cartella, quel pulsante scrive nel tuo file, dopo averne fatto una copia. Le cartelle per arrivare al tuo file devono essere di root, e nessun altro deve poterci scrivere: altrimenti il pannello non
 cambia nulla e dice quale cartella è.
 
 Una scelta che ha il suo posto in una pagina segue il file: accendi POP3 in `dovecot.conf`, e le *Impostazioni* lo mostrano acceso. Ciò che
@@ -661,8 +661,10 @@ la webmail solo `server_name` e il certificato. Quando il pannello non capisce d
 **Come fa a saperlo.** In `/var/db/daemoxcp-mail/by-hand.json` annota un'impronta di ciò che ha lasciato in ogni posto, non il testo. Se le
 note non si possono leggere, non scrive sopra a nulla. Dal terminale: `grep HandEdits /var/db/daemoxcp-mail/panel.log`.
 
-**Che cosa questo non copre.** Le versioni fino alla 1.0.9 riscrivevano queste impostazioni a ogni avvio: al primo avvio dopo una di
-loro, il pannello considera tuo tutto ciò che è diverso da come lo scriveva quella versione; e se torni a una di loro, lo rifà. Il pulsante
+**Che cosa questo non copre.** Le versioni fino alla 1.0.9 riscrivevano queste impostazioni a ogni avvio. Dopo la 1.0.9, il primo avvio
+del pannello considera tuo tutto ciò che è diverso da come lo scriveva quella versione. Dopo una più vecchia, che ne scriveva alcune in un
+altro modo, scrive le sue, con una copia di ciò che c'era in `/var/db/daemoxcp-mail/by-hand/`. Se torni a una di quelle versioni,
+scriverà di nuovo sopra alle tue modifiche a ogni avvio. Il pulsante
 che installa le jail della posta scrive la porta, il registro, l'azione e se ogni jail è accesa; i numeri che hai dato loro e ciò che hai
 aggiunto restano. L'installazione e la reinstallazione (menu 3, e 7) scrivono tutti questi file da capo, dopo aver chiesto, con una copia
 di quelli di prima in `/var/db/daemoxcp-mail/config-before-install-<data>.tar.gz`; un tuo file a cui portava un collegamento resta com'è.
@@ -722,6 +724,9 @@ pannello chiede prima a pf, e `pf.conf` legge una copia del tuo file come pf l'h
 `/var/db/daemoxcp-mail/pf.conf.local.accepted`. Un file con un errore, o che possono scrivere anche altri, non viene preso:
 restano le regole che pf aveva accettato prima, e il registro e il controllo dell'installazione dicono perché. Uno sbaglio fatto
 dopo non può lasciare il server senza firewall al prossimo avvio.
+
+I commenti che scrivi nell'`/etc/pf.conf` del pannello restano sopra le regole di cui parlano. Se togli il file, il pannello non lo
+rimette: lo riscrive la pagina *Fail2ban*, quando glielo chiedi.
 
 Puoi anche tenere un `pf.conf` tutto tuo. Allora il pannello non lo tocca, e **queste protezioni le scrivi tu**:
 
@@ -1522,6 +1527,7 @@ amministratore si toglie togliendo la sua riga da `/var/db/daemoxcp-mail/permaba
 | **Un aggiornamento del pannello è andato male** | `daemoxcp-mail-update status` dice com'è finito. Il pannello di prima: `daemoxcp-mail-update rollback`. Tutto com'era, MySQL compreso: `daemoxcp-mail-update rollback --full`, poi `shutdown -r now`. Vedi [tools/upgrade/README.it.md](tools/upgrade/README.it.md) |
 | **Una reinstallazione dal menu è andata male** | il menu del terminale, *Manutenzione*: il boot environment preso prima, poi un riavvio dopo aver chiesto. La posta arrivata dopo resta; il database MySQL (domini, caselle, alias) torna a quel momento |
 | **Junk o Trash hanno riempito le caselle** | `cd /home/panel && java -jar daemoxcp-mail.jar --empty-folders junk all` (o `trash`, `both`, o le caselle per nome): dice quanti messaggi cancella e chiede di scrivere quel numero |
+| **La pagina *Fail2ban* dice che fail2ban rifiuta la sua configurazione** | uno sbaglio in un file cambiato a mano: la frase riporta le parole di fail2ban, con il file e la riga. Correggilo, poi `service fail2ban start`; `fail2ban-client -t` dice la stessa cosa dal terminale. Intanto nessuno viene bloccato in automatico, e i blocchi fatti a mano restano |
 | **Il pf sembra bloccare qualcosa che non dovrebbe** | `pfctl -sr` mostra le regole in uso; il pannello tiene accanto a lui le ultime dieci copie dell'`/etc/pf.conf` che ha sostituito, come `/etc/pf.conf.bak.<momento>`. `pfctl -d` spegne il pf per il momento e `pfctl -e` lo riaccende: riaccendilo tu, perché il pannello lascia com'è un pf che qualcuno ha spento |
 | **Ti serve il menu del terminale** (cambiare nome, porta o certificato del pannello) | `cd /home/panel && java -jar daemoxcp-mail.jar`, col pannello acceso o spento. Se cambi qualcosa che lui legge solo all'avvio, il menu ti propone di riavviarlo |
 

@@ -13,6 +13,7 @@ import org.daemoxcp.mail.security.ProviderFirewall;
 import org.daemoxcp.mail.security.ReverseDns;
 import org.daemoxcp.mail.security.RunAs;
 import org.daemoxcp.mail.security.WebmailCertificate;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -454,7 +455,7 @@ public final class InstallCheck {
         Shell.Result mounts = run(10, "/sbin/mount", "-p");
         if (mounts.success()) f.proc = mounts.output().lines().anyMatch(l -> l.matches("\\S+\\s+/proc\\s.*"));
         try {
-            f.procAtBoot = Files.readString(Path.of("/etc/fstab")).lines().anyMatch(l -> l.matches("\\s*[^#\\s]\\S*\\s+/proc\\s.*"));
+            f.procAtBoot = FileText.read(Path.of("/etc/fstab")).lines().anyMatch(l -> l.matches("\\s*[^#\\s]\\S*\\s+/proc\\s.*"));
         } catch (Exception e) {
             f.procAtBoot = null;
         }

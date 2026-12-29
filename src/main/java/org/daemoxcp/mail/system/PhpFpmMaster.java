@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -101,7 +101,7 @@ public final class PhpFpmMaster {
         if (pool == null || conf == null) return null;
         Map<String, String> files = new java.util.TreeMap<>();
         try (var s = Files.newDirectoryStream(at.fpmDir(), "*.conf")) {
-            for (Path f : s) if (Files.isRegularFile(f)) files.put(f.getFileName().toString(), Files.readString(f));
+            for (Path f : s) if (Files.isRegularFile(f)) files.put(f.getFileName().toString(), FileText.read(f));
         }
         if (wanted && !otherPools(files).isEmpty()) return null;
         String global = conf.lines().map(String::strip).filter(l -> !l.startsWith(";") && GLOBAL_KEY.matcher(l).matches()).collect(java.util.stream.Collectors.joining("\n"));
@@ -121,8 +121,8 @@ public final class PhpFpmMaster {
             Report r = migrate(Places.real(), new RealServices());
             if (r.outcome() == Outcome.NOTHING) return;
             String line = "[PhpFpmMaster] " + r.outcome() + ": " + r.detail();
-            if (r.outcome() == Outcome.DONE) LOGGER.info(line);
-            else LOGGER.warning(line);
+            if (r.outcome() == Outcome.ROLLED_BACK) LOGGER.warning(line);
+            else LOGGER.info(r.outcome() == Outcome.DONE ? line : AsItIs.line("PhpFpmMaster", r.detail()));   // other pools, or a file that is not the panel's
         } catch (Throwable t) {
             LOGGER.warning("[PhpFpmMaster] failed: " + t);
         }
@@ -203,19 +203,19 @@ public final class PhpFpmMaster {
         Path pool = at.pool();
         if (!Files.isRegularFile(pool) || !Files.isRegularFile(at.fpmConf()))
             return new Report(Outcome.NOTHING, "");
-        String poolBefore = Files.readString(pool, StandardCharsets.UTF_8);
+        String poolBefore = FileText.read(pool);
         if (!PanelMarker.writtenByPanel(poolBefore))
             return new Report(Outcome.NOT_OURS, pool + " was not written by the panel: php-fpm left as it is");
         Map<String, String> files = new java.util.TreeMap<>();
         try (var s = Files.newDirectoryStream(at.fpmDir(), "*.conf")) {
-            for (Path f : s) if (Files.isRegularFile(f)) files.put(f.getFileName().toString(), Files.readString(f));
+            for (Path f : s) if (Files.isRegularFile(f)) files.put(f.getFileName().toString(), FileText.read(f));
         }
         List<String> others = otherPools(files);
         if (!others.isEmpty())
             return new Report(Outcome.OTHER_POOLS, "php-fpm has other pools (" + String.join(", ", others)
                     + "): their users need the master as root, so it stays root");
 
-        String confBefore = Files.readString(at.fpmConf(), StandardCharsets.UTF_8);
+        String confBefore = FileText.read(at.fpmConf());
         String poolAfter = RoundcubeUser.poolConf(pmLines(poolBefore));
         boolean linkOk = Files.isSymbolicLink(at.rcPidfile())
                 && Files.readSymbolicLink(at.rcPidfile()).equals(at.pid());
@@ -232,7 +232,7 @@ public final class PhpFpmMaster {
         if (dump == null) return new Report(Outcome.NOTHING, "nginx does not answer: php-fpm left as it is, tried again at the next start");
         for (Map.Entry<Path, String> f : RoundcubeUser.configFiles(dump).entrySet()) {
             if (!Files.isRegularFile(f.getKey(), LinkOption.NOFOLLOW_LINKS)) continue;
-            String before = Files.readString(f.getKey(), StandardCharsets.UTF_8);
+            String before = FileText.read(f.getKey());
             String after = RoundcubeUser.repointed(before, "unix:" + RoundcubeUser.ROOT_MASTER_SOCKET);
             if (!after.equals(before)) edits.add(new RoundcubeUser.FileEdit(f.getKey(), before, after));
         }

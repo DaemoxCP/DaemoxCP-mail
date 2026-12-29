@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.nio.file.Files;
@@ -62,11 +63,11 @@ public final class SyslogNetwork {
 
     static List<String> confLines() throws Exception {
         List<String> out = new ArrayList<>();
-        for (String f : CONF_FILES) if (Files.isRegularFile(Path.of(f))) out.addAll(Files.readAllLines(Path.of(f)));
+        for (String f : CONF_FILES) if (Files.isRegularFile(Path.of(f))) out.addAll(FileText.lines(Path.of(f)));
         for (String d : CONF_DIRS) {
             if (!Files.isDirectory(Path.of(d))) continue;
             try (var s = Files.list(Path.of(d))) {
-                for (Path p : s.filter(x -> x.toString().endsWith(".conf")).sorted().toList()) out.addAll(Files.readAllLines(p));
+                for (Path p : s.filter(x -> x.toString().endsWith(".conf")).sorted().toList()) out.addAll(FileText.lines(p));
             }
         }
         return out;

@@ -142,7 +142,7 @@ public final class Fail2banLog {
                     ? " written: fail2ban's log rotated at " + (SIZE_KB / 1024) + " MB, " + KEEP + " kept"
                     : " removed (fail2ban not installed, or another newsyslog file rotates its log)"));
         } catch (Throwable t) {
-            LOGGER.warning("[Fail2banLog] " + conf + " not written: " + t.getMessage());
+            LOGGER.log(org.daemoxcp.mail.util.LinkTarget.level(t), "[Fail2banLog] " + conf + " not written: " + t.getMessage());
         }
     }
 }

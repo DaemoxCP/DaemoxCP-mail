@@ -391,6 +391,18 @@ public class RoundcubeUserTest {
                     && Files.readString(b.fpm.resolve("www.conf")).equals(RoundcubeUser.wwwPlaceholder()));
             check("php-fpm reloaded: no www pool any more", !f.running.containsKey("www"));
 
+            OUT.println("\n-- www.conf a link to somebody's own copy of the package's file");
+            Path theirs = b.fpm.resolveSibling("their-www.conf");
+            Files.writeString(theirs, WWW_DEFAULT);
+            Files.delete(b.fpm.resolve("www.conf"));
+            Files.createSymbolicLink(b.fpm.resolve("www.conf"), theirs);
+            r = RoundcubeUser.migrate(b.at, f);
+            OUT.println("     " + r.outcome() + ": " + r.detail());
+            check("the link and their file stay", Files.isSymbolicLink(b.fpm.resolve("www.conf")) && Files.readString(theirs).equals(WWW_DEFAULT)
+                    && r.outcome() == RoundcubeUser.Outcome.NOT_OURS);
+            Files.delete(b.fpm.resolve("www.conf"));
+            Files.delete(theirs);
+
             OUT.println("\n-- a www.conf with a pool written by somebody");
             Files.writeString(b.fpm.resolve("www.conf"), "[www]\nuser = www\nlisten = 127.0.0.1:9100\n");
             r = RoundcubeUser.migrate(b.at, f);

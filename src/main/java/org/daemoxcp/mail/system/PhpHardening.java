@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -238,14 +238,14 @@ public final class PhpHardening {
     static Services real() {
         return new Services() {
             @Override public String read(Path file) throws IOException {
-                return Files.isRegularFile(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+                return Files.isRegularFile(file) ? FileText.read(file) : null;
             }
             @Override public void create(Path file, String text) throws IOException {
                 RoundcubeDbUser.write(file, text, new RoundcubeDbUser.FileState(file, text, "root", "wheel",
                         PosixFilePermissions.fromString("rw-r--r--")));
             }
             @Override public void write(Path file, String text) throws IOException {
-                RoundcubeDbUser.write(file, text, RoundcubeDbUser.FileState.of(file, Files.readString(file, StandardCharsets.UTF_8)));
+                RoundcubeDbUser.write(file, text, RoundcubeDbUser.FileState.of(file, FileText.read(file)));
             }
             @Override public void delete(Path file) throws IOException {
                 Files.deleteIfExists(file);

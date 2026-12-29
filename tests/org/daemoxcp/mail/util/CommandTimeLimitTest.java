@@ -49,10 +49,10 @@ public class CommandTimeLimitTest {
      * test until it gets a limit or a line here.
      */
     static final String[][] ALLOWED = {
-        {"Main.java", "int exitCode = process.waitFor()", "an installation script: pkg can take long, a limit would cut it"},
+        {"Main.java", "exitCode = process.waitFor()", "an installation script: pkg can take long, a limit would cut it"},
         {"UpdateManager.java", "int code = p.waitFor()", "a guard thread stops the process at its limit"},
         {"PkgBranch.java", "int code = p.waitFor()", "a guard thread stops the process at its limit"},
-        {"ServiceControl.java", "int exitCode = process.waitFor()", "the mail configuration script: a limit would leave"
+        {"ServiceControl.java", "exitCode = process.waitFor()", "the mail configuration script: a limit would leave"
                 + " the files half written"},
         {"ReinstallJob.java", "pb.start().waitFor()", "daemon(8), which ends as soon as the child is detached"},
     };

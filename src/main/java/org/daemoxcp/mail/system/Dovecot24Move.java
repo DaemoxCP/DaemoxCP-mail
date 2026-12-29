@@ -1,6 +1,5 @@
 package org.daemoxcp.mail.system;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -12,6 +11,7 @@ import java.util.Set;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -80,7 +80,7 @@ public final class Dovecot24Move {
         try {
             Path p = Paths.get(org.daemoxcp.mail.integration.RoundcubeSsoManager.MASTER_PASSWORD_FILE);
             if (!Files.isRegularFile(p)) return null;
-            String pw = Files.readString(p, StandardCharsets.UTF_8).trim();
+            String pw = FileText.read(p).trim();
             return pw.isEmpty() ? null : pw;
         } catch (Exception e) {
             return null;
@@ -102,11 +102,11 @@ public final class Dovecot24Move {
         try {
             Path auth = Paths.get(UpdateManager.DOVECOT_DIR, "conf.d", "auth-sql.conf.ext"), sql = Paths.get(UpdateManager.DOVECOT_DIR, "dovecot-sql.conf");
             if (Files.isRegularFile(auth)) {
-                MailDbUsers.Login l = MailDbUsers.dovecot24Login(Files.readString(auth, StandardCharsets.UTF_8));
+                MailDbUsers.Login l = MailDbUsers.dovecot24Login(FileText.read(auth));
                 if (l != null) return l.user();
             }
             if (Files.isRegularFile(sql)) {
-                MailDbUsers.Login l = MailDbUsers.dovecot23Login(Files.readString(sql, StandardCharsets.UTF_8));
+                MailDbUsers.Login l = MailDbUsers.dovecot23Login(FileText.read(sql));
                 if (l != null) return l.user();
             }
         } catch (Exception ignored) {}
@@ -502,7 +502,7 @@ public final class Dovecot24Move {
             MailDbUsers.ensureAtBoot();
             // POP3 as the administrator chose it: the written configuration has only IMAP (Pop3). And the panel's other lines,
             // in files this move has just written anew: nobody's by hand.
-            HandPlaces.again("pop3", "mail-group", "auth-worker", "sockets", "managesieve", "special-folders", "learn", "quota");
+            HandPlaces.again("pop3", "mail-group", "auth-worker", "sockets", "managesieve", "special-folders", "learn", "quota", "quota-check");
             // And Postfix on the LMTP socket of the written configuration (finding 234), before the tests.
             String lmtp = LmtpSocket.alignPostfix();
             if (!lmtp.isEmpty()) job.write("    " + lmtp);

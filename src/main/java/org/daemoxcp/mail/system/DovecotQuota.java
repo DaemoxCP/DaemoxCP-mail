@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.scripts.DovecotConfig;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONArray;
@@ -108,6 +109,9 @@ public final class DovecotQuota {
         return new Decision(Action.APPLY, wanted, "quotas not applied yet");
     }
 
+    /** Who may be written to, as the installation sets it (MailInstallPostfix). */
+    static final String RECIPIENT = "permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination, reject_non_fqdn_recipient, reject_unknown_recipient_domain";
+
     /**
      * Postfix's rules with the query to quota-status after reject_unauth_destination; the same if it is already
      * there; null if it is not known where.
@@ -130,7 +134,7 @@ public final class DovecotQuota {
             Decision d = decide(v.outputTrim(), read(AUTH_SQL), read(QUOTA));
             switch (d.action()) {
                 case NOT_24 -> { return; }
-                case LEFT_ALONE -> { LOGGER.warning("[DovecotQuota] " + d.reason()); return; }
+                case LEFT_ALONE -> { LOGGER.info("[DovecotQuota] " + d.reason()); return; }
                 case APPLY -> applyDovecot(d.authSql());
                 case NOTHING -> { }
             }
@@ -140,7 +144,7 @@ public final class DovecotQuota {
     }
 
     private static String read(Path f) throws IOException {
-        return Files.isRegularFile(f) ? Files.readString(f, StandardCharsets.UTF_8) : null;
+        return Files.isRegularFile(f) ? FileText.read(f) : null;
     }
 
     /** The two Dovecot files, the doveconf test, the restart and the checks; if they fail, everything as it was. */
@@ -262,7 +266,7 @@ public final class DovecotQuota {
         String now = postconf("-h", "smtpd_recipient_restrictions");
         String wanted = withPolicy(now);
         if (wanted == null) {
-            LOGGER.warning("[DovecotQuota] smtpd_recipient_restrictions has no single reject_unauth_destination: Postfix left as it is"
+            LOGGER.info("[DovecotQuota] smtpd_recipient_restrictions has no single reject_unauth_destination: Postfix left as it is"
                     + " (a full mailbox is refused at delivery, not before)");
             return;
         }
@@ -376,7 +380,7 @@ public final class DovecotQuota {
         file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
-        Files.writeString(tmp, content);
+        Files.write(tmp, FileText.bytes(content));
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
         Shell.run(Duration.ofSeconds(10), "chown", "root:wheel", tmp.toString());
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -389,7 +393,7 @@ public final class DovecotQuota {
         Files.deleteIfExists(tmp);
         Files.createFile(tmp);
         restoreAttributes(tmp, attrs);
-        Files.writeString(tmp, content);
+        Files.write(tmp, FileText.bytes(content));
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 

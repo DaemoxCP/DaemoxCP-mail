@@ -138,7 +138,9 @@ public class HandEditsBootTest {
         List<String> over = new ArrayList<>();
         Map<String, String> sources = new TreeMap<>();
         for (Path f : files) sources.put(f.getFileName().toString().replace(".java", ""), Files.readString(f));
-        for (String c : new TreeSet<>(List.of(all.split("[^A-Za-z0-9]+"))))
+        // Of the firewall's class only its place is a repair: what else it names writes files of the panel's own.
+        String named = places + bans + sources.get("DkimManager") + " PfFirewallManager";
+        for (String c : new TreeSet<>(List.of(named.split("[^A-Za-z0-9]+"))))
             if (sources.containsKey(c) && sources.get(c).contains("Files.move(") && !sources.get(c).contains("LinkTarget") && !OWN_MOVES.containsKey(c)) over.add(c);
         check("each class of the page's list that puts a file in its place writes through it (LinkTarget), or is here with its reason: " + over, over.isEmpty());
 

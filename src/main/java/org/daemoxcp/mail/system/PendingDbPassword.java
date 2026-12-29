@@ -2,8 +2,8 @@ package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.PanelSecrets;
+import org.daemoxcp.mail.util.FileText;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -190,7 +190,7 @@ public final class PendingDbPassword {
         try {
             if (!Files.isRegularFile(postfixMap)) return "";
             String fileUser = null, password = null;
-            for (String line : Files.readAllLines(postfixMap, StandardCharsets.UTF_8)) {
+            for (String line : FileText.lines(postfixMap)) {
                 int eq = line.indexOf('=');
                 if (eq < 0 || line.trim().startsWith("#")) continue;
                 String key = line.substring(0, eq).trim();

@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.security;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.OthersFile;
 import org.daemoxcp.mail.util.Shell;
 
@@ -80,7 +81,7 @@ public final class ServiceFolderFile {
 
     /** Like {@link #put(Path, byte[], String, String, String, String)} with UTF-8 text. */
     public static void put(Path target, String text, String owner, String group, String mode, String flags) throws IOException {
-        put(target, text.getBytes(StandardCharsets.UTF_8), owner, group, mode, flags);
+        put(target, FileText.bytes(text), owner, group, mode, flags);
     }
 
     /**

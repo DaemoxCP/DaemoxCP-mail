@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -85,7 +85,7 @@ public final class NginxMain {
     /** Whether the webmail refuses a banned network: only then a change of the list needs nginx to read it again. */
     public static boolean refusesNetworks() {
         try {
-            return Files.isRegularFile(conf) && Files.readString(conf, StandardCharsets.UTF_8).contains("if ($banned_network)");
+            return Files.isRegularFile(conf) && FileText.read(conf).contains("if ($banned_network)");
         } catch (java.io.IOException e) {
             return false;
         }
@@ -179,7 +179,7 @@ __NOT_PASSED_ON__
     public static String[] webmailCertificate() {
         Path old = conf.resolveSibling("sites-enabled").resolve("roundcube.conf"), file = Files.exists(old) ? old : conf;
         try {
-            return Files.exists(file) ? certificateIn(Files.readString(file, StandardCharsets.UTF_8)) : new String[]{"", ""};
+            return Files.exists(file) ? certificateIn(FileText.read(file)) : new String[]{"", ""};
         } catch (java.io.IOException e) {
             LOGGER.warning("[NginxMain] the webmail's certificate could not be read in " + file + ": " + e.getMessage());
             return new String[]{"", ""};
@@ -384,7 +384,7 @@ __NOT_PASSED_ON__
         try {
             // Tried in nginx's folder also when nginx.conf is a link: what it includes is looked for from there.
             Path candidate = conf.resolveSibling(".nginx.conf.panel-new");
-            Files.writeString(candidate, next, StandardCharsets.UTF_8);
+            Files.write(candidate, FileText.bytes(next));
             Files.setPosixFilePermissions(candidate, PosixFilePermissions.fromString("rw-r--r--"));
             Shell.Result test = Shell.run(Duration.ofSeconds(30), "nginx", "-t", "-c", candidate.toString());
             if (!test.success()) {
@@ -450,7 +450,7 @@ __NOT_PASSED_ON__
 
     /** The administrator asked for the panel's lines in place of those written by hand. */
     static void takeOver() throws Exception {
-        String current = Files.readString(conf, StandardCharsets.UTF_8), next = panels(current);
+        String current = FileText.read(conf), next = panels(current);
         if (next.equals(current)) return;
         String problem = apply(current, next, org.daemoxcp.mail.Main.dbManager.getRoundcubeDomain(), org.daemoxcp.mail.Main.dbManager.getRoundcubePort().trim());
         if (problem != null) throw new java.io.IOException(problem);
@@ -473,7 +473,7 @@ __NOT_PASSED_ON__
             String domain = org.daemoxcp.mail.Main.dbManager.getRoundcubeDomain();
             String port = org.daemoxcp.mail.Main.dbManager.getRoundcubePort();
             if (port == null || !port.trim().matches("[0-9]{1,5}")) return;
-            String current = Files.readString(conf, StandardCharsets.UTF_8);
+            String current = FileText.read(conf);
             String next = hardened(current, first);
             if (next.equals(current)) return;
             if (!Shell.run(Duration.ofSeconds(15), "service", "nginx", "status").success()) {

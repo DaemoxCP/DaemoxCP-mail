@@ -59,6 +59,10 @@ public class QuickHardeningTest {
             quick
             """;
 
+    static String rights(java.nio.file.Path f) throws Exception {
+        return java.nio.file.attribute.PosixFilePermissions.toString(java.nio.file.Files.getPosixFilePermissions(f));
+    }
+
     public static void main(String[] args) throws Exception {
         System.out.println("== 1. my.cnf ==");
         String h = MysqlListen.harden(SAMPLE);
@@ -89,6 +93,21 @@ public class QuickHardeningTest {
         check("no [mysqld] at all: the section is added at the end",
                 MysqlListen.harden("[client]\nport = 3306\n").endsWith("\n[mysqld]\n" + MysqlListen.COMMENT
                         + "\nbind-address                    = 127.0.0.1\nmysqlx                          = OFF\n"));
+
+        java.nio.file.Path real = MysqlListen.myCnf, own = java.nio.file.Files.createTempDirectory(java.nio.file.Path.of("/var/tmp"), "mycnf");
+        try {
+            MysqlListen.myCnf = own.resolve("my.cnf");
+            MysqlListen.write("[mysqld]\n");
+            check("a my.cnf that was not there: for everybody to read, as the package's", rights(MysqlListen.myCnf).equals("rw-r--r--"));
+            java.nio.file.Files.setPosixFilePermissions(MysqlListen.myCnf, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+            MysqlListen.write("[mysqld]\nport = 3306\n");
+            check("  closed by somebody: it stays closed", rights(MysqlListen.myCnf).equals("rw-------")
+                    && java.nio.file.Files.readString(MysqlListen.myCnf).contains("port = 3306"));
+        } finally {
+            java.nio.file.Files.deleteIfExists(own.resolve("my.cnf"));
+            java.nio.file.Files.deleteIfExists(own);
+            MysqlListen.myCnf = real;
+        }
 
         System.out.println("\n== 2. syslogd ==");
         check("FreeBSD's default -s: apply", SyslogNetwork.decide("-s", List.of()).action() == SyslogNetwork.Action.APPLY);

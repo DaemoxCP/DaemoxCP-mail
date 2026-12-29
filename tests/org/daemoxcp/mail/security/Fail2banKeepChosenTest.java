@@ -42,6 +42,11 @@ public class Fail2banKeepChosenTest {
         String fresh = (String) template.invoke(setup, "/usr/local/www/roundcube/logs/userlogins.log");
         Predicate<String> there = name -> java.util.List.of("dovecot", "postfix-sasl", "postfix", "roundcube-auth", "rspamd", "recidive").contains(name);
 
+        String five = BanPlaces.jails("[" + String.join("]\n[", Fail2banJailSetup.JAILS) + "]");
+        check("the file the panel writes has its five jails", five.split("\n").length == 5 && five.equals(BanPlaces.jails(fresh)));
+        check("  another number, a comment, a jail of one's own: still the five", five.equals(BanPlaces.jails(set(fresh, "dovecot", "maxretry", "9") + "# mine\n[my-own]\nenabled = true\n")));
+        check("  one taken away: seen", !five.equals(BanPlaces.jails(fresh.replace(of(fresh, "recidive"), ""))) && BanPlaces.jails(null) == null);
+
         check("nothing set: the new file as it is", Fail2banJailSetup.keepChosen(fresh, fresh, there).equals(fresh));
 
         String mine = set(set(set(fresh, "dovecot", "maxretry", "9"), "dovecot", "bantime", "2h"), "postfix-auth", "findtime", "1200");

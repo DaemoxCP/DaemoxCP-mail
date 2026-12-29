@@ -2,7 +2,6 @@ package org.daemoxcp.mail.util;
 
 import java.io.IOException;
 import java.nio.channels.FileChannel;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -29,7 +28,7 @@ public final class WholeFile {
     private WholeFile() {}
 
     public static void write(Path file, String text) throws IOException {
-        write(file, text.getBytes(StandardCharsets.UTF_8));
+        write(file, FileText.bytes(text));
     }
 
     /** Its owner's only, from the first moment: a file that is not there yet too. */

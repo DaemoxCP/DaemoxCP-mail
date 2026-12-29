@@ -1,5 +1,7 @@
 package org.daemoxcp.mail.integration;
 
+import org.daemoxcp.mail.util.FileText;
+
 import javax.crypto.*;
 import javax.crypto.spec.*;
 import java.io.*;
@@ -259,7 +261,7 @@ public class RoundcubeSsoManager {
             // (its class has that name) it goes away, and in Roundcube's configuration it takes the current name.
             for (String old : org.daemoxcp.mail.system.LegacyNames.oldNamesOf("roundcubePlugin", PLUGIN)) {
                 Path oldPhp = Paths.get(ROUNDCUBE_PLUGINS, old, old + ".php");
-                if (Files.isRegularFile(oldPhp, LinkOption.NOFOLLOW_LINKS) && Files.readString(oldPhp).contains("class " + old + " extends rcube_plugin"))
+                if (Files.isRegularFile(oldPhp, LinkOption.NOFOLLOW_LINKS) && FileText.read(oldPhp).contains("class " + old + " extends rcube_plugin"))
                     org.daemoxcp.mail.util.Shell.run(Duration.ofSeconds(60), "rm", "-rf", "--", ROUNDCUBE_PLUGINS + "/" + old);
             }
 
@@ -603,7 +605,7 @@ $config['daemoxcp_mail_sso_token_expiry'] = %d;
         if (!Files.exists(configPath)) {
             throw new Exception("Roundcube config not found");
         }
-        String before = Files.readString(configPath), config = withPlugin(before);
+        String before = FileText.read(configPath), config = withPlugin(before);
         if (config.equals(before)) LOGGER.fine("[SSO] Plugin already enabled in config");
         else replaceKeepingRights(configPath, config);
     }
@@ -634,7 +636,7 @@ $config['daemoxcp_mail_sso_token_expiry'] = %d;
                 java.nio.file.attribute.PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (!now.isRegularFile()) throw new IOException(file + " is not a file");
         org.daemoxcp.mail.security.RootOnlyPath.replace(file.getParent(), file.getFileName().toString(),
-                text.getBytes(StandardCharsets.UTF_8), now.owner(), now.group(), now.permissions());
+                FileText.bytes(text), now.owner(), now.group(), now.permissions());
     }
 
     /**
@@ -657,7 +659,7 @@ $config['daemoxcp_mail_sso_token_expiry'] = %d;
 
             // Check if plugin enabled in config
             if (Files.exists(Paths.get(ROUNDCUBE_CONFIG))) {
-                String config = Files.readString(Paths.get(ROUNDCUBE_CONFIG));
+                String config = FileText.read(Paths.get(ROUNDCUBE_CONFIG));
                 status.pluginEnabled = config.contains("daemoxcp_mail_sso");
             }
 

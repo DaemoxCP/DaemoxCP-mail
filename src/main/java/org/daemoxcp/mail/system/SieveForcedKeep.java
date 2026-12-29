@@ -2,9 +2,9 @@ package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.integration.SieveGenerator;
 import org.daemoxcp.mail.security.RootOnlyPath;
+import org.daemoxcp.mail.util.FileText;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -93,7 +93,7 @@ public final class SieveForcedKeep {
                 continue;
             }
             PosixFileAttributes like = Files.readAttributes(script, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-            String before = new String(RootOnlyPath.read(script, MAX_SCRIPT), StandardCharsets.UTF_8);
+            String before = FileText.of(RootOnlyPath.read(script, MAX_SCRIPT));
             String after = fixed(before);
             if (after == null) continue;
             replace(script, after, like);
@@ -113,7 +113,7 @@ public final class SieveForcedKeep {
      * rename): whoever delivers does not see it half written, and a link in its place is not followed.
      */
     private static void replace(Path script, String content, PosixFileAttributes like) throws IOException {
-        RootOnlyPath.replace(script.getParent(), SCRIPT, content.getBytes(StandardCharsets.UTF_8), like.owner(), like.group(),
+        RootOnlyPath.replace(script.getParent(), SCRIPT, FileText.bytes(content), like.owner(), like.group(),
                 like.permissions());
     }
 
@@ -126,9 +126,9 @@ public final class SieveForcedKeep {
                 LOGGER.info("[SieveForcedKeep] DONE: " + o.fixed() + " Sieve script(s) of the panel without the forced keep at"
                         + " the end, recompiled: move, forward without a copy and delete now do what they say");
             for (Path p : o.putBack())
-                LOGGER.warning("[SieveForcedKeep] LEFT AS IT WAS: sievec refuses " + p + " without the forced keep");
+                LOGGER.info("[SieveForcedKeep] LEFT AS IT WAS: sievec refuses " + p + " without the forced keep");
             for (String u : o.unsafe())
-                LOGGER.warning("[SieveForcedKeep] LEFT AS IT WAS, root does not write where others can change the path: " + u);
+                LOGGER.info("[SieveForcedKeep] LEFT AS IT WAS, root does not write where others can change the path: " + u);
         } catch (Throwable t) {
             LOGGER.warning("[SieveForcedKeep] failed: " + t);
         }

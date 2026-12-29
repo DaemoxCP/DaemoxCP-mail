@@ -113,6 +113,13 @@ async function serve(route) {
         check('  the question says that the link goes, and their file stays', await has(dialog, say('byHand.useLink', { to: target })));
         await dialog.getByRole('button', { name: T['common.cancel'], exact: true }).click();
         await until(async () => await dialog.count() === 0);
+        await open([{ ...one, link: target, folder: true }], T['byHand.some.one']);
+        await first.getByRole('button', { name: T['byHand.use'] }).click();
+        await until(async () => await dialog.count() === 1);
+        check('  the folder is the link: the question says that their file is written, after a copy', await has(dialog, say('byHand.useFolder', { to: target }))
+            && !(await dialog.innerText()).includes(say('byHand.useLink', { to: target })));
+        await dialog.getByRole('button', { name: T['common.cancel'], exact: true }).click();
+        await until(async () => await dialog.count() === 0);
 
         await open([one, many], say('byHand.some.other', { n: 2 }));
         await page.setViewportSize({ width: 320, height: 900 });

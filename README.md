@@ -624,7 +624,7 @@ The files named here go below `/usr/local/etc`.
 | nginx | `daemoxcp-mail-realip.conf`; the panel's port in the lines that lead to it; in `nginx.conf` no version shown, no answer to unknown names, the browser's safety headers, 403 to banned visitors; on the public site of port 443, 429 to whoever goes over its limits, and the file of MTA-STS |
 | PHP | the webmail's pool, `php-fpm.d/roundcube.conf`, except the lines `pm…`, which are always yours; that PHP's master is not root; a `php.ini`, when there is none. With a pool of yours beside it, the panel leaves all of PHP-FPM alone |
 | Roundcube | in `config.inc.php`: the panel's plugin in the list, its block for the change of the password, `cipher_method`, the webmail's name and first language |
-| fail2ban | its files with "DaemoxCP Mail" in their first line, in `filter.d/`, `action.d/` and `jail.d/`; the panel's jail in `jail.local`; the webmail's port in its jail |
+| fail2ban | its files with "DaemoxCP Mail" in their first line, in `filter.d/`, `action.d/` and `jail.d/`; the panel's jail in `jail.local`; that the mail's five jails are in `jail.d/mail.local`, and the webmail's port in its jail |
 | MySQL | in `my.cnf`, `bind-address = 127.0.0.1` and `mysqlx = OFF` |
 | The firewall | the rules of the *Firewall* page, `/etc/pf.anchors/panel-fw.conf`. For `/etc/pf.conf`: [your own rules](#your-own-firewall-rules) |
 | The system | `mail/mailer.conf`: the server's own messages go through Postfix; `syslogd_flags` and `rspamd_user` in `/etc/rc.conf`; the files `daemoxcp-mail-…` in `newsyslog.conf.d/` |
@@ -638,7 +638,8 @@ panel's, and what they are for. The Home says how many there are, in one line. T
 
 **A link stays a link.** If `main.cf` or another of these files is a link to a file you keep elsewhere, your configuration in git
 for example, the panel reads yours, and *Changed by hand* says where the link leads. At its starts it writes nothing in it. A change you ask for on a page
-goes into your file, and the link stays; *Use the panel's* puts a file of the panel's where the link was, and leaves yours as it is. The folders on
+goes into your file, and the link stays; *Use the panel's* puts a file of the panel's where the link was, and leaves yours as it is.
+When it is the folder that is a link, that button writes in your file, after a copy of it. The folders on
 the way to your file must be root's, and nobody else able to write in them: otherwise the panel changes nothing and says which folder
 it is.
 
@@ -649,8 +650,10 @@ the webmail only `server_name` and the certificate. When the panel cannot tell w
 **How it knows.** In `/var/db/daemoxcp-mail/by-hand.json` it notes a fingerprint of what it left in each place, not the text. If the
 notes cannot be read, it writes over nothing. From the terminal: `grep HandEdits /var/db/daemoxcp-mail/panel.log`.
 
-**What this does not cover.** The versions up to 1.0.9 wrote these settings again at every start: at its first start after one of
-them, the panel takes as yours whatever differs from what that version wrote; and if you go back to one, it does so again. The button
+**What this does not cover.** The versions up to 1.0.9 wrote these settings again at every start. After 1.0.9, the panel's first start
+takes as yours whatever differs from what that version wrote. After an older one, which wrote some of them otherwise, it writes its own,
+with a copy of what was there in `/var/db/daemoxcp-mail/by-hand/`. If you go back to one of those versions, it writes over your changes
+again at every start. The button
 that installs the mail's jails writes the port, the log, the action and whether each jail is on; the numbers you gave them and what you
 added stay. The installation and the reinstallation (menu 3, and 7) write all these files from the start, after asking, with a copy of the ones of before in
 `/var/db/daemoxcp-mail/config-before-install-<date>.tar.gz`; a file of yours that a link led to stays as it is.
@@ -709,6 +712,9 @@ takes its rules whole or not at all, and FreeBSD starts pf with none when it fin
 `pf.conf` reads in a copy of your file as pf accepted it, `/var/db/daemoxcp-mail/pf.conf.local.accepted`. A file with a mistake,
 or that others may write, is not taken: the rules pf had accepted before stay, and the log and the installation's check say why.
 A mistake made later cannot leave the server without a firewall at the next start.
+
+The comments you write in the panel's own `/etc/pf.conf` stay above the rules they are about. If you take the file away, the panel does
+not put it back: the *Fail2ban* page writes it again when you ask for it.
 
 You can also keep a `pf.conf` of your own. The panel then does not touch it, and **these protections are yours to write**:
 
@@ -1494,6 +1500,7 @@ hand is lifted by taking its line out of `/var/db/daemoxcp-mail/permaban.list`. 
 | **An upgrade of the panel went wrong** | `daemoxcp-mail-update status` says how it ended. The panel from before: `daemoxcp-mail-update rollback`. Everything from before, MySQL included: `daemoxcp-mail-update rollback --full`, then `shutdown -r now`. See [tools/upgrade/README.md](tools/upgrade/README.md) |
 | **A reinstallation from the menu went wrong** | the terminal menu, *Maintenance*: the boot environment taken before it, then a reboot after asking. The mail that arrived since stays; the MySQL database (domains, mailboxes, aliases) goes back to that moment |
 | **Junk or Trash filled the mailboxes** | `cd /home/panel && java -jar daemoxcp-mail.jar --empty-folders junk all` (or `trash`, `both`, or the mailboxes by name): it says how many messages it deletes and asks you to type that number |
+| **The *Fail2ban* page says that fail2ban refuses its own configuration** | a mistake in a file changed by hand: the sentence has fail2ban's words, with the file and the line. Correct it, then `service fail2ban start`; `fail2ban-client -t` says the same from the terminal. Meanwhile nobody is banned automatically, and the bans by hand stay |
 | **pf seems to block something it should not** | `pfctl -sr` shows the rules in use; the panel keeps the last ten copies of the `/etc/pf.conf` it replaced next to it, as `/etc/pf.conf.bak.<time>`. `pfctl -d` turns pf off for the moment and `pfctl -e` on again: turn it on yourself, because the panel keeps a pf that someone turned off as it is |
 | **You need the terminal menu** (change the panel's name, port or certificate) | `cd /home/panel && java -jar daemoxcp-mail.jar`, with the panel on or off. If you change something it reads only when it starts, the menu offers to restart it |
 

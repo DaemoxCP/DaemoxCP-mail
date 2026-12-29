@@ -1,10 +1,10 @@
 package org.daemoxcp.mail.security;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.List;
 import java.util.regex.*;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.WholeFile;
 
 /**
@@ -80,7 +80,7 @@ public final class Fail2banJailSetup {
             String mailJailsConfig = generateMailJailsConfig();
             Path mailJailsPath = Paths.get(Fail2banManager.JAIL_D, "mail.local");
             if (Files.exists(mailJailsPath)) {   // what an administrator set on the jails stays
-                String before = Files.readString(mailJailsPath, StandardCharsets.UTF_8);
+                String before = FileText.read(mailJailsPath);
                 mailJailsConfig = keepChosen(before, mailJailsConfig, Fail2banJailSetup::filterThere);
                 if (!mailJailsConfig.equals(before)) Files.copy(mailJailsPath, manager.backupCopy(mailJailsPath));
             }
@@ -185,7 +185,7 @@ public final class Fail2banJailSetup {
         try {
             Path cfg = Paths.get(installPath + "/config/config.inc.php");
             if (Files.exists(cfg)) {
-                String t = Files.readString(cfg, java.nio.charset.StandardCharsets.UTF_8);
+                String t = FileText.read(cfg);
                 java.util.regex.Matcher m = Pattern.compile(
                         "\\$config\\[['\"]log_file_ext['\"]\\]\\s*=\\s*['\"]([^'\"]*)['\"]").matcher(t);
                 if (m.find()) return m.group(1);
@@ -218,7 +218,7 @@ public final class Fail2banJailSetup {
                 LOGGER.warning("[Fail2banManager] Roundcube config not found in " + configPath);
                 return;
             }
-            String config = Files.readString(configPath, java.nio.charset.StandardCharsets.UTF_8);
+            String config = FileText.read(configPath);
             StringBuilder additions = new StringBuilder();
 
             // log_logins = true (required to log the attempts)
@@ -285,6 +285,9 @@ public final class Fail2banJailSetup {
         return withWebmailPorts(generateMailJailsConfigImpl(roundcubeLogpath), webmailPort());
     }
 
+    /** The jails this file holds. */
+    static final List<String> JAILS = List.of("dovecot", "postfix-auth", "roundcube-auth", "rspamd", "recidive");
+
     /** What the page of a jail changes in its section, and the shape a value must have to be kept. */
     private static final java.util.Map<String, java.util.regex.Pattern> CHOSEN = java.util.Map.of(
             "maxretry", java.util.regex.Pattern.compile("[1-9][0-9]{0,5}"),
@@ -302,7 +305,7 @@ public final class Fail2banJailSetup {
      */
     static String keepChosen(String before, String fresh, java.util.function.Predicate<String> filterThere) {
         String out = fresh;
-        for (String jail : List.of("dovecot", "postfix-auth", "roundcube-auth", "rspamd", "recidive")) {
+        for (String jail : JAILS) {
             String old = section(before, jail);
             if (old == null) continue;
             for (String key : List.of("maxretry", "findtime", "bantime", "filter", "ignoreip")) {
@@ -392,7 +395,7 @@ public final class Fail2banJailSetup {
         boolean changed = false;
         for (Path file : files) try {
             if (!Files.isRegularFile(file)) continue;
-            String now = Files.readString(file, StandardCharsets.UTF_8), wanted = withPostfixLevel(now);
+            String now = FileText.read(file), wanted = withPostfixLevel(now);
             if (wanted.equals(now)) continue;
             Files.copy(file, manager.backupCopy(file));
             org.daemoxcp.mail.system.PanelMarker.replaceKeeping(file, wanted);
@@ -425,7 +428,7 @@ public final class Fail2banJailSetup {
     public static String filterOf(String jail) {
         String of = null;
         try {
-            String s = section(Files.readString(Paths.get(Fail2banAutoSetup.MAIL_JAILS)), jail);
+            String s = section(FileText.read(Paths.get(Fail2banAutoSetup.MAIL_JAILS)), jail);
             of = s == null ? null : value(s, "filter");
         } catch (java.io.IOException e) {
             LOGGER.fine("[Fail2banManager] " + Fail2banAutoSetup.MAIL_JAILS + " not read: " + e.getMessage());
@@ -471,7 +474,7 @@ public final class Fail2banJailSetup {
     static boolean refreshWebmailPorts(Path mailLocal, String port) {
         try {
             if (!Files.isRegularFile(mailLocal)) return false;
-            String now = Files.readString(mailLocal, java.nio.charset.StandardCharsets.UTF_8);
+            String now = FileText.read(mailLocal);
             String wanted = withWebmailPorts(now, port);
             if (wanted.equals(now)) return false;
             org.daemoxcp.mail.system.PanelMarker.replaceKeeping(mailLocal, wanted);
@@ -602,7 +605,7 @@ public final class Fail2banJailSetup {
     static boolean refreshPostfixFilter(Path file) {
         try {
             if (!Files.isRegularFile(file)) return false;
-            String now = Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
+            String now = FileText.read(file);
             if (now.equals(POSTFIX_FILTER)) return false;
             int end = now.indexOf('\n');
             String body = now.startsWith("#") && end >= 0 ? now.substring(end + 1) : now;

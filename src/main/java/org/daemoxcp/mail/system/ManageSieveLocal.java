@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.TemporaryFiles;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.BufferedReader;
@@ -98,7 +99,7 @@ public final class ManageSieveLocal {
             Shell.Result version = Shell.run(Duration.ofSeconds(15), DOVECOT, "--version");
             if (!version.success()) return;
             String wanted = fileContent(is24(version.outputTrim()));
-            if (Files.isRegularFile(file) && wanted.equals(Files.readString(file, StandardCharsets.UTF_8))) return;
+            if (Files.isRegularFile(file) && wanted.equals(FileText.read(file))) return;
             if (!Shell.run(Duration.ofSeconds(15), DovecotAuthWorker.DOVECONF, "-n").output().contains("managesieve-login")) return;
             apply(file, wanted);
         } catch (Throwable t) {
@@ -183,7 +184,7 @@ public final class ManageSieveLocal {
     private static void write(Path file, String content) throws Exception {
         file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
-        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(content));
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }

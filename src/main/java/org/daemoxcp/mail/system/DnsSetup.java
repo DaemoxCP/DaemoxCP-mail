@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.OthersFile;
 import org.daemoxcp.mail.util.Shell;
 import org.json.JSONArray;
@@ -9,7 +10,6 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
@@ -300,7 +300,7 @@ public final class DnsSetup {
             try {
                 failed = put(w);
             } catch (IOException e) {
-                LOGGER.warning("[Dns] not written: " + e.getMessage());
+                LOGGER.log(org.daemoxcp.mail.util.LinkTarget.level(e), "[Dns] not written: " + e.getMessage());
                 failed = I18n.tr("dns.notWritten");
             }
             say.accept(I18n.tr("dns.step.checking"));
@@ -391,7 +391,7 @@ public final class DnsSetup {
         Files.createDirectories(state);
         Path tmp = state.resolve("dns-new.conf");
         try {
-            Files.writeString(tmp, text, StandardCharsets.UTF_8);
+            Files.write(tmp, FileText.bytes(text));
             Shell.Result r = runner.run(SHORT, "/bin/sh", "-c", "cd \"$1\" && [ \"$(pwd -P)\" = \"$1\" ] && install -S -m 644 -o root -g unbound \"$2\" \"$3\"",
                     "sh", file.getParent().toString(), tmp.toString(), file.getFileName().toString());
             return r.success() ? null : last(r);
@@ -404,7 +404,7 @@ public final class DnsSetup {
     static String readThere(Path f) {
         try {
             if (!Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS) || ((Number) Files.getAttribute(f, "unix:nlink", LinkOption.NOFOLLOW_LINKS)).intValue() != 1) return "";
-            return new String(OthersFile.read(f, 256 * 1024), StandardCharsets.UTF_8);
+            return FileText.of(OthersFile.read(f, 256 * 1024));
         } catch (IOException | UnsupportedOperationException e) {
             return "";
         }
@@ -575,6 +575,10 @@ public final class DnsSetup {
         }
         String mine = ownConf();
         JSONObject j = new JSONObject().put("files", files).put("conf", mine).put("values", new JSONObject(set())).put("runs", runs());
+        keep(j);
+    }
+
+    private static void keep(JSONObject j) throws IOException {
         // Beside it first: a file there with nothing in it, the disk full or the power gone, would be a change that was cut.
         Path half = before().resolveSibling(".new-" + before().getFileName());
         Files.deleteIfExists(half);
@@ -585,7 +589,8 @@ public final class DnsSetup {
 
     /**
      * Everything as it was before the change that did not work, or was cut. What was kept goes only once all of it is back: until
-     * then it is an IOException, and it is tried again (every minute by the panel, and at the next change).
+     * then it is an IOException, and it is tried again (every minute by the panel, and at the next change): only what is still
+     * missing, so that whoever puts the rest right by hand meanwhile does not find it written over.
      */
     private static void putBack() throws IOException {
         JSONObject j;
@@ -600,19 +605,31 @@ public final class DnsSetup {
         List<String> not = new ArrayList<>();
         for (Path f : touched()) {
             if (!files.has(f.toString())) continue;
+            int wrong = not.size();
             if (files.isNull(f.toString())) Files.deleteIfExists(f);
             else if (f.startsWith(unbound)) add(not, place(f, files.getString(f.toString())));
             else if (!read(f).equals(files.getString(f.toString())) || !Files.exists(f)) Followers.put(f, files.getString(f.toString()));
+            if (not.size() == wrong) files.remove(f.toString());
         }
-        for (String v : set().keySet()) if (!values.has(v)) add(not, SHORT, "/usr/sbin/sysrc", "-x", v);
-        for (String v : values.keySet()) add(not, SHORT, "/usr/sbin/sysrc", v + "=" + values.getString(v));
-        if (Files.isDirectory(unbound.resolve("conf.d"), LinkOption.NOFOLLOW_LINKS)) {
+        if (!j.optBoolean("valuesBack")) {
+            int wrong = not.size();
+            for (String v : set().keySet()) if (!values.has(v)) add(not, SHORT, "/usr/sbin/sysrc", "-x", v);
+            for (String v : values.keySet()) add(not, SHORT, "/usr/sbin/sysrc", v + "=" + values.getString(v));
+            j.put("valuesBack", not.size() == wrong);
+        }
+        if (!j.optBoolean("confBack") && Files.isDirectory(unbound.resolve("conf.d"), LinkOption.NOFOLLOW_LINKS)) {
+            int wrong = not.size();
             if (!j.getString("conf").isEmpty()) add(not, conf(j.getString("conf")));
             else add(not, SHORT, "/bin/sh", "-c", "cd \"$1\" && [ \"$(pwd -P)\" = \"$1\" ] && rm -f \"$2\"", "sh", unbound.resolve("conf.d").toString(), Followers.CONF);
+            j.put("confBack", not.size() == wrong);
         }
+        String kept = read(before()), rest = j.toString(2);
         if (j.getBoolean("runs")) add(not, LONG, "/usr/sbin/service", "local_unbound", "onerestart");
         else if (runs()) add(not, LONG, "/usr/sbin/service", "local_unbound", "onestop");
-        if (!not.isEmpty()) throw new IOException(String.join("; ", not));
+        if (!not.isEmpty()) {
+            if (!rest.equals(kept)) keep(j);
+            throw new IOException(String.join("; ", not));
+        }
         Files.deleteIfExists(before());
     }
 
@@ -652,7 +669,7 @@ public final class DnsSetup {
 
     static String read(Path f) {
         try {
-            return Files.isRegularFile(f) ? Files.readString(f, StandardCharsets.UTF_8) : "";
+            return Files.isRegularFile(f) ? FileText.read(f) : "";
         } catch (IOException e) {
             return "";
         }

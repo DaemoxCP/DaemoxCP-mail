@@ -42,6 +42,14 @@ public class LinkTargetTest {
             check("one that leads nowhere: itself", LinkTarget.of(nowhere).equals(nowhere));
             check("one to a folder: refused", refused(Files.createSymbolicLink(etc.resolve("f.conf"), git)).contains("not a file"));
 
+            check("a folder that is a link: the file where it is", LinkTarget.of(dir.resolve("way/a.conf")).equals(file) && LinkTarget.of(dir.resolve("way/new.conf")).equals(git.resolve("new.conf")));
+            check("  the link somebody made: the folder, once the file is there", dir.resolve("way").equals(LinkTarget.link(dir.resolve("way/a.conf"))) && LinkTarget.link(dir.resolve("way/new.conf")) == null);
+            check("  or the file itself; none for a plain one", link.equals(LinkTarget.link(link)) && LinkTarget.link(plain) == null && nowhere.equals(LinkTarget.link(nowhere)));
+            Path moved = Files.createDirectories(dir.resolve("disk/etc/app")), disk = Files.createDirectories(dir.resolve("s"));
+            Files.writeString(moved.resolve("x"), "x\n");
+            Files.createSymbolicLink(disk.resolve("etc"), dir.resolve("disk/etc"));
+            check("  a folder of the system on another disk is nobody's configuration", LinkTarget.link(disk.resolve("etc/app/x")) == null && LinkTarget.of(disk.resolve("etc/app/x")).equals(disk.resolve("etc/app/x")));
+
             // An installation: a copy in the place of each link, theirs as it was
             Path conf = Files.createDirectory(dir.resolve("conf")), own = Files.createDirectory(dir.resolve("own"));
             Files.writeString(own.resolve("in.conf"), "in\n");
@@ -71,6 +79,9 @@ public class LinkTargetTest {
             check("a file in a folder of another user: refused, and it says which", refused(Files.createSymbolicLink(etc.resolve("g.conf"), theirs.resolve("g.conf"))).contains(theirs + ", on the way"));
             check("a link of root's to one another user can change: refused", refused(Files.createSymbolicLink(etc.resolve("h.conf"), theirs.resolve("h.conf"))).contains(theirs + ", on the way"));
             check("the link itself in such a folder: refused", refused(theirs.resolve("h.conf")).contains(theirs + ", on the way"));
+            Files.createSymbolicLink(dir.resolve("app"), theirs);
+            check("a folder that is a link to one of another user: refused, for a new file too", refused(dir.resolve("app/g.conf")).contains("is in a folder that is a link, and " + theirs)
+                    && refused(dir.resolve("app/new.conf")).contains(theirs + ", on the way"));
             Files.setPosixFilePermissions(git, PosixFilePermissions.fromString("rwxrwxrwx"));
             check("a folder everybody writes in: refused", refused(link).contains(git + ", on the way"));
         } finally {

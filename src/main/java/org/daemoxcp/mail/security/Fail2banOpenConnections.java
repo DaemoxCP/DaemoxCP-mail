@@ -196,7 +196,7 @@ public final class Fail2banOpenConnections {
         if (!installed()) return removeOwn(actionLocal, 1);
         String old = AcmeKeys.read(actionLocal, MAX);
         if (Files.exists(actionLocal, LinkOption.NOFOLLOW_LINKS) && (old == null || !old.startsWith(marker()))) {
-            LOGGER.warning("[Fail2banOpenConnections] " + actionLocal + " is not the panel's: left as it is, and a"
+            LOGGER.info("[Fail2banOpenConnections] " + actionLocal + " is not the panel's: left as it is, and a"
                     + " banned address's open connections are not closed");
             return false;
         }

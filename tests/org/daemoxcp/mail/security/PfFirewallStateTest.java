@@ -133,6 +133,20 @@ public class PfFirewallStateTest {
                             && java.util.Arrays.equals(Files.readAllBytes(kept), cut));
             if (kept != null) Files.delete(kept);
 
+            System.out.println("\n== 5b. Its file, and who changed it ==");
+            java.nio.file.Path rules = dir.resolve("panel-fw.conf");
+            Files.writeString(file, "{\"mode\": \"DISABLED\", \"enabled\": false}");
+            Files.writeString(rules, manager().generateAnchorContent());
+            var place = List.of(PfFirewallManager.place(rules));
+            org.daemoxcp.mail.system.HandEdits.installed(place);
+            check("off, as the panel wrote it: nobody's hand", org.daemoxcp.mail.system.HandEdits.list(place).isEmpty());
+            Files.writeString(file, "{\"mode\": \"CIDR_ONLY\", \"enabled\": false, \"whitelist_cidrs\": [\"192.0.2.0/24\"]}");
+            check("  a choice made on the page and not applied yet is not one either", org.daemoxcp.mail.system.HandEdits.list(place).isEmpty());
+            Files.writeString(rules, Files.readString(rules) + "block in quick from 198.51.100.7\n");
+            check("  a rule written by hand is shown", org.daemoxcp.mail.system.HandEdits.list(place).size() == 1);
+            Files.delete(rules);
+            check("  off, and no file: nothing to say", org.daemoxcp.mail.system.HandEdits.list(place).isEmpty());
+
             System.out.println("\n== 6. A wrong value at the end ==");
             Files.writeString(file, "{\"mode\": \"GEO_WHITELIST\", \"enabled\": true,"
                     + " \"whitelist_cidrs\": [\"192.0.2.20/32\"], \"geo_countries\": [],"

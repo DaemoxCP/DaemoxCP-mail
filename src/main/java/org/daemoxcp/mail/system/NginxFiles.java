@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
@@ -38,7 +39,7 @@ final class NginxFiles {
         while (m.find()) {
             Path file = Path.of(m.group(1));
             if (!Files.isRegularFile(file)) continue;
-            String now = Files.readString(file), then = right.of(file, now);
+            String now = FileText.read(file), then = right.of(file, now);
             if (!then.equals(now)) out.put(file, then);
         }
         return out;
@@ -52,7 +53,7 @@ final class NginxFiles {
         Matcher m = Pattern.compile("(?m)^# configuration file (\\S+):").matcher(dump.success() ? dump.output() : "");
         while (m.find()) {
             Path file = Path.of(m.group(1));
-            if (Files.isRegularFile(file)) out.put(file, Files.readString(file));
+            if (Files.isRegularFile(file)) out.put(file, FileText.read(file));
         }
         return out;
     }
@@ -65,7 +66,7 @@ final class NginxFiles {
             Shell.Result dump = Shell.run(Duration.ofSeconds(20), "nginx", "-T");
             Map<Path, String> wrong = dump.success() ? wrong(dump.output(), right) : Map.of();
             if (wrong.isEmpty()) return;
-            for (Path f : wrong.keySet()) before.put(f, Files.readString(f));
+            for (Path f : wrong.keySet()) before.put(f, FileText.read(f));
             for (Map.Entry<Path, String> e : wrong.entrySet()) {
                 ConfigBackups.copy(e.getKey(), StandardCopyOption.COPY_ATTRIBUTES);
                 WholeFile.write(e.getKey(), e.getValue());
@@ -85,7 +86,7 @@ final class NginxFiles {
             List<Path> not = new ArrayList<>();
             before.forEach((f, text) -> {
                 try {
-                    if (!Files.readString(f).equals(text)) WholeFile.write(f, text);
+                    if (!FileText.read(f).equals(text)) WholeFile.write(f, text);
                 } catch (Exception again) {
                     not.add(f);
                 }

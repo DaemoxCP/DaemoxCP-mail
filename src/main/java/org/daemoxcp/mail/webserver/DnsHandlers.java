@@ -572,12 +572,13 @@ final class DnsHandlers {
                 } else if ("set_hostname".equals(action)) {
                     String hostname = req.optString("hostname", "");
                     if (!hostname.isEmpty()) {
+                        String nameBefore = org.daemoxcp.mail.system.MtaSts.mailHost();
                         Main.mailDatabase.setSetting("mail_hostname", hostname);
                         // Keep SQLite in sync
                         if (Main.dbManager != null) {
                             Main.dbManager.setMailHostname(hostname);
                         }
-                        JSONObject policy = org.daemoxcp.mail.system.WebProtection.policyFollows();
+                        JSONObject policy = org.daemoxcp.mail.system.WebProtection.policyRenamed(nameBefore);
                         boolean served = policy == null || policy.optBoolean("success", false);
                         response.put("success", served);
                         if (!served) response.put("error", policy.optString("error"));

@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.integration;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -209,7 +210,7 @@ public final class WebmailCleanupPlugin {
     }
 
     private static boolean write(Path file, String content) throws IOException {
-        if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && content.equals(Files.readString(file, StandardCharsets.UTF_8))) return false;
+        if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && content.equals(FileText.read(file))) return false;
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
         Files.writeString(tmp, content, StandardCharsets.UTF_8);

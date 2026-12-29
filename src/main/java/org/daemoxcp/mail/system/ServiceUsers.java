@@ -4,10 +4,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.AcmeUser;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -451,7 +451,7 @@ public final class ServiceUsers {
         if (!Files.isDirectory(dir)) return out;
         try (Stream<Path> s = Files.list(dir)) {
             for (Path p : s.filter(x -> x.getFileName().toString().endsWith(suffix) && Files.isRegularFile(x)).sorted().toList())
-                out.put(p, Files.readString(p, StandardCharsets.UTF_8));
+                out.put(p, FileText.read(p));
         } catch (IOException e) {
             LOGGER.warning("[ServiceUsers] cannot read " + dir + ": " + e.getMessage());
         }

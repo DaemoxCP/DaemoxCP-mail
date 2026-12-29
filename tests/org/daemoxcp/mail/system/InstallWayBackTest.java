@@ -118,7 +118,7 @@ public class InstallWayBackTest {
     static String run(Path dir, String kind) throws Exception {
         Files.createDirectories(dir);
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        List<String> cmd = new ArrayList<>(List.of(java, "-Ddaemoxcp.mail.secrets.dir=" + dir.resolve("secrets"),
+        List<String> cmd = new ArrayList<>(List.of(java, "-Ddaemoxcp.mail.secrets.dir=" + dir.resolve("secrets"), "-Ddaemoxcp.by.hand.dir=" + dir,
                 "-cp", absolute(System.getProperty("java.class.path")), InstallWayBackTest.class.getName(), "child", kind));
         Process p = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true)
                 .redirectInput(ProcessBuilder.Redirect.from(new java.io.File("/dev/null"))).start();
@@ -138,6 +138,8 @@ public class InstallWayBackTest {
         // At its end it closes the server's ports, this panel's own by its name: not in the real firewall, where the name
         // it has here (none) would open the real panel's port to everybody (29/12/2026).
         org.daemoxcp.mail.security.TestHooks.pfConfIn(cwd);
+        // Nor in the real fail2ban, whose jails it wrote until 29/12/2026.
+        org.daemoxcp.mail.security.TestHooks.noFail2ban();
         Main.dbManager = new dataBaseManager();
         Main.dbManager.ensureMailHostnameColumn();
         Main.dbManager.ensureSslChainColumn();

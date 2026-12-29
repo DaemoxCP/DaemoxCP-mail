@@ -7,6 +7,7 @@ import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.Fail2banManager;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.FileText;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -245,7 +246,7 @@ final class Fail2banHealthHandlers {
         try {
             java.nio.file.Path jl = java.nio.file.Paths.get("/usr/local/etc/fail2ban/jail.local");
             if (java.nio.file.Files.exists(jl)) {
-                String c = java.nio.file.Files.readString(jl);
+                String c = FileText.read(jl);
                 jailPresent = c.contains("[daemoxcp-mail-auth]");
             }
         } catch (Exception ignored) {}
@@ -267,7 +268,7 @@ final class Fail2banHealthHandlers {
             java.nio.file.Path mailLocal = java.nio.file.Paths.get("/usr/local/etc/fail2ban/jail.d/mail.local");
             if (java.nio.file.Files.exists(mailLocal)) {
                 mailFileExists = true;
-                String c = java.nio.file.Files.readString(mailLocal);
+                String c = FileText.read(mailLocal);
                 for (String j : expectedMailJails) {
                     if (c.contains("[" + j + "]")) jailsInFile.add(j);
                 }
@@ -560,8 +561,7 @@ final class Fail2banHealthHandlers {
         int f2bLine = -1;
         try {
             if (pfConfExists && pfAnchorPresent) {
-                String[] lines = java.nio.file.Files.readString(
-                    java.nio.file.Paths.get("/etc/pf.conf")).split("\n", -1);
+                String[] lines = FileText.read(java.nio.file.Paths.get("/etc/pf.conf")).split("\n", -1);
                 for (int i = 0; i < lines.length; i++) {
                     String t = lines[i].trim();
                     if (t.isEmpty() || t.startsWith("#")) continue;

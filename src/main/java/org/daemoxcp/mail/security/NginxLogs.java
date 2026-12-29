@@ -106,7 +106,7 @@ public final class NginxLogs {
                     ? " written: nginx's logs rotated every night, " + KEEP + " kept"
                     : " removed (no nginx, or other newsyslog files rotate its logs)"));
         } catch (Throwable t) {
-            LOGGER.warning("[NginxLogs] " + conf + " not written: " + t.getMessage());
+            LOGGER.log(org.daemoxcp.mail.util.LinkTarget.level(t), "[NginxLogs] " + conf + " not written: " + t.getMessage());
         }
     }
 }

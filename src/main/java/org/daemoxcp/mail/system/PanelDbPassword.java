@@ -5,6 +5,7 @@ import org.daemoxcp.mail.database.MysqlRoot;
 import org.daemoxcp.mail.database.SqlCatalog;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.PanelSecrets;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
@@ -331,7 +332,7 @@ public final class PanelDbPassword {
         for (Path f : copies) {
             try {
                 if (!Files.isRegularFile(f)) continue;
-                String text = Files.readString(f, StandardCharsets.UTF_8);
+                String text = FileText.read(f);
                 if (!text.contains(old)) continue;
                 RoundcubeDbUser.write(f, text.replace(old, fresh), RoundcubeDbUser.FileState.of(f, text).withoutOthers());
             } catch (IOException | RuntimeException e) {

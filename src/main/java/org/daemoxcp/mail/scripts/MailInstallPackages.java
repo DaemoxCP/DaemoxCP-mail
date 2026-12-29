@@ -66,7 +66,8 @@ echo ""
     /** The configuration that the installation deletes or writes from the start. */
     static final String[] WRITTEN = {"/usr/local/etc/postfix", "/usr/local/etc/dovecot", "/usr/local/etc/rspamd", "/usr/local/etc/rspamd/local.d", "/usr/local/etc/nginx",
             "/usr/local/etc/nginx/nginx.conf", "/usr/local/etc/mysql", "/usr/local/etc/mysql/my.cnf", "/usr/local/etc/redis.conf", "/usr/local/etc/clamd.conf",
-            "/usr/local/etc/php.ini", "/usr/local/etc/newsyslog.conf.d/php-errors.conf", "/usr/local/www/roundcube/config/config.inc.php", "/usr/local/etc/ssl/mail"};
+            "/usr/local/etc/php.ini", "/usr/local/etc/php-fpm.conf", "/usr/local/etc/php-fpm.d", "/usr/local/etc/php-fpm.d/www.conf",
+            "/usr/local/etc/php-fpm.d/roundcube.conf", "/usr/local/etc/newsyslog.conf.d/php-errors.conf", "/usr/local/etc/newsyslog.conf.d/roundcube.conf", "/usr/local/www/roundcube/config/config.inc.php", "/usr/local/etc/ssl/mail"};
 
     /**
      * Before anything is touched: that configuration in one archive that only root reads. A folder or file of the list that

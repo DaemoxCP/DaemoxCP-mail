@@ -200,8 +200,9 @@ public class Fail2banOpenConnectionsTest {
         check("  actionstop: they are let in, as in pf (" + stops + " of " + pf.size() + ")", stops == pf.size());
         check("  dovecot's ports as its jail has them", dump.contains("f2b-dovecot -T add <ip> && { " + realScript
                 + " '<ip>' '" + DOVECOT_PORTS + "' 'tcp' || true; }\""));
-        check("  recidive's: every port", dump.contains("f2b-recidive -T add <ip> && { " + realScript
-                + " '<ip>' '0:65535' 'tcp' || true; }\""));
+        // SSH's port left out of the bans, as on a new installation, or not.
+        check("  recidive's: every port", java.util.stream.Stream.of("0:65535", "1:21,23:65535").anyMatch(p -> dump.contains("f2b-recidive -T add <ip> && { " + realScript
+                + " '<ip>' '" + p + "' 'tcp' || true; }\"")));
     }
 
     static final String STATES = String.join("\n",

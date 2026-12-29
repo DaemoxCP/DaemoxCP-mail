@@ -3,6 +3,7 @@ package org.daemoxcp.mail.security;
 import java.nio.file.*;
 import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 
 /**
  * A jail's state as the running fail2ban reports it.
@@ -151,7 +152,7 @@ public final class Fail2banLiveState {
         for (Path file : candidates) {
             try {
                 if (!Files.exists(file)) continue;
-                List<String> lines = Files.readAllLines(file);
+                List<String> lines = FileText.lines(file);
                 boolean inSection = false;
                 for (String raw : lines) {
                     String line = raw.trim();

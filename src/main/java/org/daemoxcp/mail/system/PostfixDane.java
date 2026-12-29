@@ -1,8 +1,8 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -85,7 +85,7 @@ public final class PostfixDane {
             Shell.Result dns = Shell.run(Duration.ofSeconds(15), POSTCONF, "-h", DNS);
             if (!level.success() || !dns.success()) return;
             Path resolv = Path.of("/etc/resolv.conf");
-            boolean local = Files.isRegularFile(resolv) && localResolver(Files.readString(resolv, StandardCharsets.UTF_8));
+            boolean local = Files.isRegularFile(resolv) && localResolver(FileText.read(resolv));
             Action a = decide(level.outputTrim(), dns.outputTrim(), local, local && validates());
             switch (a) {
                 case NOTHING -> { }

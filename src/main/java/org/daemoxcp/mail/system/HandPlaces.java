@@ -54,9 +54,10 @@ public final class HandPlaces {
         return setting("port25", PostfixSubmissionAuth.SETTING, v -> switch (PostfixSubmissionAuth.decide(v,
                 own("-Ph", "submission/inet/" + PostfixSubmissionAuth.SETTING), own("-Ph", "smtps/inet/" + PostfixSubmissionAuth.SETTING))) {
             case NOTHING -> v;
-            case APPLY -> "no";
-            case MASTER_NOT_READY -> null;
-        }, PostfixSubmissionAuth::ensureAtBoot);
+            case APPLY, MASTER_NOT_READY -> "no";
+        }, PostfixSubmissionAuth::ensureAtBoot).in(MAIN_CF + ", " + MASTER_CF.getFileName(), MAIN_CF, MASTER_CF)
+                // Only once 587 and 465 ask for the password by themselves: otherwise nobody could send any more
+                .before(() -> postconf("-P", "submission/inet/" + PostfixSubmissionAuth.SETTING + "=yes", "smtps/inet/" + PostfixSubmissionAuth.SETTING + "=yes")).service("postfix");
     }
 
     static Place dane() {
@@ -74,7 +75,10 @@ public final class HandPlaces {
     }
 
     static Place quotaCheck() {
-        return setting("quota-check", "smtpd_recipient_restrictions", v -> Files.exists(DovecotQuota.QUOTA) ? DovecotQuota.withPolicy(v) : null, DovecotQuota::ensurePostfix);
+        String name = "smtpd_recipient_restrictions";
+        return setting("quota-check", name, v -> !Files.exists(DovecotQuota.QUOTA) ? null : or(DovecotQuota.withPolicy(v), DovecotQuota.withPolicy(DovecotQuota.RECIPIENT)),
+                DovecotQuota::ensurePostfix)
+                .before(() -> { if (DovecotQuota.withPolicy(value(name)) == null) postconf("-e", name + " = " + DovecotQuota.RECIPIENT); }).service("postfix");
     }
 
     static Place addressMap() {
@@ -83,7 +87,8 @@ public final class HandPlaces {
             return dir == null ? null : line("virtual_alias_maps", tables(value("virtual_alias_maps"))) + "\n" + there(dir.resolve(MailboxAddressMap.FILE));
         }, () -> {
             Path dir = panelsPostfix();
-            String map = dir == null ? null : MailboxAddressMap.mapText(HandEdits.text(dir.resolve(MailboxAddressMap.ALIASES)));
+            // From a table of the aliases that is somebody's own, the panel cannot make its second one: that one is as it is
+            String map = dir == null ? null : or(MailboxAddressMap.mapText(HandEdits.text(dir.resolve(MailboxAddressMap.ALIASES))), there(dir.resolve(MailboxAddressMap.FILE)));
             return map == null ? null : line("virtual_alias_maps", "mysql:" + dir + "/" + MailboxAddressMap.ALIASES + ", mysql:" + dir + "/" + MailboxAddressMap.FILE) + "\n" + map;
         }, MailboxAddressMap::ensureAtBoot).in(MAIN_CF + ", " + MailboxAddressMap.FILE, MAIN_CF, MAIN_CF.resolveSibling(MailboxAddressMap.FILE))
                 .before(() -> postconf("-e", "virtual_alias_maps = mysql:" + panelsPostfix() + "/" + MailboxAddressMap.ALIASES)).service("postfix").since(BEFORE);
@@ -100,7 +105,7 @@ public final class HandPlaces {
                     + there(dir.resolve(SenderLoginMap.FILE));
         }, () -> {
             Path dir = panelsPostfix();
-            String map = dir == null ? null : MailboxAddressMap.mapText(HandEdits.text(dir.resolve(MailboxAddressMap.ALIASES)), SenderLoginMap.QUERY);
+            String map = dir == null ? null : or(MailboxAddressMap.mapText(HandEdits.text(dir.resolve(MailboxAddressMap.ALIASES)), SenderLoginMap.QUERY), there(dir.resolve(SenderLoginMap.FILE)));
             String port = String.join(", ", SenderLoginMap.WANTED_SENDER);
             return map == null ? null : line("smtpd_sender_login_maps", "mysql:" + dir + "/" + SenderLoginMap.FILE) + "\n"
                     + line("smtpd_sender_restrictions", String.join(", ", SenderLoginMap.PANEL_SENDER)) + "\n"
@@ -162,8 +167,8 @@ public final class HandPlaces {
 
     static Place quota() {
         return Place.part("quota", DovecotQuota.QUOTA, () -> !dovecot24() ? null : EnglishComments.english(both(DovecotQuota.QUOTA, DovecotQuota.AUTH_SQL)), () -> {
-            String sql = !dovecot24() ? null : DovecotQuota.withQuotaUserdb(EnglishComments.english(HandEdits.text(DovecotQuota.AUTH_SQL)));
-            return sql == null ? null : DovecotConfig.QUOTA_FILE + sql;
+            String now = !dovecot24() ? null : EnglishComments.english(HandEdits.text(DovecotQuota.AUTH_SQL)), sql = DovecotQuota.withQuotaUserdb(now);
+            return now == null ? null : DovecotConfig.QUOTA_FILE + or(sql, now + "\n" + DovecotConfig.QUOTA_USERDB);   // one of somebody's own: shown, and the button says it cannot write there
         }, DovecotQuota::ensureAtBoot).in(DovecotQuota.QUOTA + ", " + DovecotQuota.AUTH_SQL, DovecotQuota.QUOTA, DovecotQuota.AUTH_SQL).since(BEFORE);
     }
 
@@ -245,13 +250,13 @@ public final class HandPlaces {
             String t = EnglishComments.english(HandEdits.text(conf)), r = HandEdits.text(rspamd);
             return t == null || r == null ? null : RedisSocket.lines(t) + r;
         }, () -> HandEdits.text(conf) == null || HandEdits.text(rspamd) == null ? null : RedisSocket.FINAL + RedisSocket.NEW_RSPAMD,
-                RedisSocket::ensureAtBoot).in(conf + ", " + rspamd, conf, rspamd).before(RedisSocket::takeOver).service("redis").since(BEFORE);
+                RedisSocket::ensureAtBoot).in(conf + ", " + rspamd, conf, rspamd).before(RedisSocket::takeOver).restarted("redis").since(BEFORE);
     }
 
     static Place clamd() {
         Path conf = ClamdSocket.CLAMD_CONF;
         return Place.part("clamd", conf, () -> ClamdSocket.lines(HandEdits.text(conf)), () -> HandEdits.text(conf) == null ? null : ClamdSocket.LINES, ClamdSocket::ensureAtBoot)
-                .before(() -> org.daemoxcp.mail.util.WholeFile.write(conf, ClamdSocket.withoutLines(HandEdits.text(conf)))).service("clamav_clamd").since(BEFORE);
+                .before(() -> org.daemoxcp.mail.util.WholeFile.write(conf, ClamdSocket.withoutLines(HandEdits.text(conf)))).restarted("clamav_clamd").since(BEFORE);
     }
 
     /** The password the panel asks Rspamd with: the file is another at every new one, so what is looked at is whether it works. */
@@ -304,7 +309,7 @@ public final class HandPlaces {
                 writeAntivirus();
                 Shell.run(Duration.ofSeconds(120), "service", "rspamd", "reload");
             } catch (IOException e) {
-                LOGGER.warning("[HandPlaces] " + ANTIVIRUS + " not written: " + e.getMessage());
+                LOGGER.log(org.daemoxcp.mail.util.LinkTarget.level(e), "[HandPlaces] " + ANTIVIRUS + " not written: " + e.getMessage());
             }
         }).away().shownOnly().since(BEFORE);
     }
@@ -530,6 +535,13 @@ public final class HandPlaces {
     public static boolean theirs(String id) {
         Place p = PLACES.get(id).get();
         return p != null && HandEdits.theirs(p);
+    }
+
+    /** At the end of a start: every place was looked at, and what differs from now on was changed by somebody. */
+    public static void started() {
+        if (Main.mysqlAvailable) HandEdits.started(all());
+        else HandEdits.settle(all());   // what depends on the database was not looked at: the next start will
+        forget();
     }
 
     /** At the end of the installation. */

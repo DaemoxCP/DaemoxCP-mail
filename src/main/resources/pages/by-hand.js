@@ -55,7 +55,7 @@
         }
 
         async function byHandChoose(e, text, box) {
-            if (text === 'panel' && !await panelAsk({ title: t('byHand.useTitle'), text: t('byHand.useText', { where: e.where }) + (e.link ? ' ' + t('byHand.useLink', { to: e.link }) : ''), confirm: t('byHand.use') })) return;
+            if (text === 'panel' && !await panelAsk({ title: t('byHand.useTitle'), text: t('byHand.useText', { where: e.where }) + (e.link ? ' ' + t(e.folder ? 'byHand.useFolder' : 'byHand.useLink', { to: e.link }) : ''), confirm: t('byHand.use') })) return;
             const said = box.querySelector('[role="status"]'), buttons = [...box.querySelectorAll('button')];
             buttons.forEach(b => { b.disabled = true; });
             said.textContent = t('byHand.working');

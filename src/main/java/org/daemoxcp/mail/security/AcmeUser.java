@@ -161,7 +161,9 @@ public final class AcmeUser {
             Report r = migrate(Places.real(), new RealServices());
             if (r.outcome() == Outcome.NOTHING) return;
             String line = "[AcmeUser] " + r.outcome() + ": " + r.detail();
-            if (r.outcome() == Outcome.DONE) LOGGER.info(line); else LOGGER.warning(line);
+            if (r.outcome() == Outcome.BOTH_PLACES) LOGGER.info(org.daemoxcp.mail.system.AsItIs.line("AcmeUser", r.detail()));
+            else if (r.outcome() == Outcome.DONE) LOGGER.info(line);
+            else LOGGER.warning(line);
         } catch (Throwable t) {
             LOGGER.warning("[AcmeUser] failed: " + t);
         }

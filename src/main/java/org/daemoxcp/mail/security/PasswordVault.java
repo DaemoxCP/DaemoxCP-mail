@@ -326,7 +326,7 @@ public class PasswordVault {
                 done++;
             } catch (RuntimeException e) {
                 failed++;
-                LOGGER.warning("[PasswordVault] the copy of mailbox " + row[0] + " is not readable with " + KEY_FILE + ": left as it is");
+                LOGGER.info("[PasswordVault] the copy of mailbox " + row[0] + " is not readable with " + KEY_FILE + ": left as it is");
             }
         }
         if (done > 0) LOGGER.info("[PasswordVault] DONE: " + done + " password copies of before encrypted again with the public key");

@@ -84,12 +84,39 @@ public class PfWrittenTest {
 
             System.out.println("3. the fingerprints kept");
             for (int port = 3001; port <= 3008; port++) PfWritten.add(PfPolicy.render(ports(List.of(), List.of(port)), null));
-            check("five", Files.readAllLines(PfWritten.file()).size() == 5);
-            check("the oldest went", Boolean.FALSE.equals(PfWritten.is(mine)));
+            check("two: the one before, and the one that takes its place", Files.readAllLines(PfWritten.file()).size() == 2);
+            check("the oldest went: put back by somebody, it is theirs", Boolean.FALSE.equals(PfWritten.is(mine)) && !PfPolicy.panels(mine));
             check("the newest is there", Boolean.TRUE.equals(PfWritten.is(PfPolicy.render(ports(List.of(), List.of(3008)), null))));
+            String newest = PfPolicy.render(ports(List.of(), List.of(3008)), null);
+            PfWritten.settle(mine);
+            check("a text that is not among them settles nothing", Files.readAllLines(PfWritten.file()).size() == 2);
+            PfWritten.settle(newest);
+            check("pf took the newest: it is the only one", Files.readAllLines(PfWritten.file()).equals(List.of(PfWritten.print(newest))));
             PfWritten.add(mine);
             PfWritten.add(mine);
             check("the same one twice is kept once", Files.readAllLines(PfWritten.file()).stream().filter(PfWritten.print(mine)::equals).count() == 1);
+
+            System.out.println("3b. what somebody wrote in its comments");
+            String first = "# the panel's\n# one\nblock in all\n\n# two\npass in proto tcp to port { 22 } keep state\npass in proto tcp to port { 80, 443 } keep state\n";
+            String theirs = "# the panel's\n# one\nblock in all\n\n# my office\npass in proto tcp to port { 22 } keep state\n# the shop\npass in proto tcp to port { 80, 443 } keep state\n# last\n";
+            check("the same text drawn again: theirs, as it was", PfWritten.withComments(first, first, theirs).replace("\n\n", "\n").equals(theirs.replace("\n\n", "\n")));
+            String more = PfWritten.withComments(first.replace("80, 443", "443, 2096").replace("# one\n", "# one, today\n"), first, theirs);
+            check("another list of ports: each comment above the line it was above, the panel's new one with them",
+                    more.contains("# one, today\n") && more.contains("# my office\npass in proto tcp to port { 22 }") && more.contains("# the shop\npass in proto tcp to port { 443, 2096 }") && more.endsWith("# last\n"));
+            check("  the panel's comment they took away stays away", !more.contains("# two\n"));
+            String without = PfWritten.withComments("# the panel's\n# one\nblock in all\n", first, theirs);
+            check("the line it was above is gone: the comment stays, at the end", without.contains("# the shop\n") && without.contains("# my office\n"));
+            check("the rules are never touched", PfWritten.rules(more).equals(PfWritten.rules(first.replace("80, 443", "443, 2096"))));
+            check("no drawing kept: the panel's text", PfWritten.withComments(first, theirs).equals(first));
+            PfWritten.drew(first);
+            check("with one", PfWritten.withComments(first, theirs).contains("# my office\n"));
+            check("the same but for spaces and empty lines", PfWritten.same(first, first.replace("\n\n", "\n").replace("in all", "in  all")) && !PfWritten.same(first, theirs));
+            check("a pf.conf was written here before", PfWritten.wroteOne());
+            PfWritten.forget();
+            check("  and taken back: as if none had been", !PfWritten.wroteOne() && PfWritten.withComments(first, theirs).equals(first));
+            check("a version that kept nothing, and a port the panel opens now taken away: somebody's",
+                    PfWritten.plausible(first, java.util.Set.of(80, 443), java.util.Set.of(22, 80, 443)) && !PfWritten.plausible(first.replace("80, 443", "443"), java.util.Set.of(80, 443), java.util.Set.of(22, 80, 443)));
+            PfWritten.add(mine);
 
             System.out.println("4. the administrator's own rules");
             PfWritten.local = dir.resolve("pf.conf.local");

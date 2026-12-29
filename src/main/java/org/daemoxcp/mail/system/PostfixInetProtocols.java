@@ -70,7 +70,7 @@ public final class PostfixInetProtocols {
             Decision d = decide(installed, explicit, effective);
             switch (d.action()) {
                 case NOTHING -> { return; }
-                case LEFT_ALONE -> { LOGGER.warning("[PostfixInetProtocols] " + d.reason()); return; }
+                case LEFT_ALONE -> { LOGGER.info("[PostfixInetProtocols] " + d.reason()); return; }
                 case WRITE -> write(d);
             }
         } catch (Throwable t) {
@@ -81,7 +81,7 @@ public final class PostfixInetProtocols {
     private static void write(Decision d) throws Exception {
         Path mainCf = Path.of(postconf("-h", "config_directory"), "main.cf");
         if (!Files.isRegularFile(mainCf)) {
-            LOGGER.warning("[PostfixInetProtocols] " + mainCf + " not found: left as it is");
+            LOGGER.info("[PostfixInetProtocols] " + mainCf + " not found: left as it is");
             return;
         }
         byte[] before = Files.readAllBytes(mainCf);

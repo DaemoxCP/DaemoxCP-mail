@@ -4,6 +4,7 @@ import org.json.JSONArray;
 import org.daemoxcp.mail.i18n.I18n;
 import org.json.JSONObject;
 import org.daemoxcp.mail.Main;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
@@ -139,7 +140,7 @@ public class Autoconfig {
             try {
                 Path p = Path.of(c);
                 if (!Files.isReadable(p)) continue;
-                String t = Files.readString(p);
+                String t = FileText.read(p);
                 // We do NOT look for "listen 443": this server listens on 8443, and "listen 8443"
                 // does not contain "listen 443". The check written that way declared as not found
                 // a configuration that was there, on a port chosen on purpose.
@@ -179,7 +180,7 @@ public class Autoconfig {
                     .put("error", I18n.tr("server.autoconf.noNginx443"));
 
         String text = "";
-        try { text = Files.readString(Path.of(conf)); } catch (Exception ignore) {}
+        try { text = FileText.read(Path.of(conf)); } catch (Exception ignore) {}
         boolean coveredName = text.contains("autoconfig.") && text.contains("mta-sts.");
         boolean brokenPresent = hasBlock(text);
         r.put("coveredName", coveredName).put("brokenPresent", brokenPresent);
@@ -364,12 +365,12 @@ public class Autoconfig {
 
             String conf = st.getString("conf");
             Path p = Path.of(conf);
-            String text = Files.readString(p);
+            String text = FileText.read(p);
             r.put("conf", conf);
 
             Path copy = Path.of("/var/db/daemoxcp-mail/nginx-before-autoconfig.conf");
             Files.createDirectories(copy.getParent());
-            Files.writeString(copy, text);
+            Files.write(copy, FileText.bytes(text));
             r.put("copy", copy.toString());
 
             String fresh = text;

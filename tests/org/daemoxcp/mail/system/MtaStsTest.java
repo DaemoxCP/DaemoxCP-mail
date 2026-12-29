@@ -258,6 +258,25 @@ public class MtaStsTest {
             }
         }
 
+        System.out.println("\n== The server takes another name, in a policy somebody changed by hand ==");
+        String theirs = "version: STSv1\r\nmode: enforce\r\nmx: old.example.net\r\nmx: *.example.org\r\nmax_age: 86400\r\n";
+        require("only the line with the name of before changes", theirs.replace("old.example.net", "new.example.net").equals(WebProtection.withName(theirs, "old.example.net", "new.example.net")));
+        require("one that already has the new name stays as it is", theirs.equals(WebProtection.withName(theirs, "older.example.net", "OLD.example.net")));
+        require("neither name in it: not known where to write", WebProtection.withName(theirs, "other.example.net", "new.example.net") == null
+                && WebProtection.withName(theirs, "", "new.example.net") == null && WebProtection.withName(theirs, "old.example.net", "") == null);
+        require("a name that only ends the same is another one", WebProtection.withName("mx: an.old.example.net\n", "old.example.net", "new.example.net") == null);
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("policy"), policy = java.nio.file.Files.writeString(dir.resolve("mta-sts.txt"), theirs);
+        try {
+            var said = WebProtection.policyRenamed(policy, "old.example.net", "new.example.net");
+            require("written in their file", said.getBoolean("success") && java.nio.file.Files.readString(policy).contains("mx: new.example.net\r\nmx: *.example.org"));
+            said = WebProtection.policyRenamed(policy, "old.example.net", "third.example.net");
+            require("nowhere to write it: said, with the line to add, and the file stays", !said.getBoolean("success") && said.getString("error").contains("mx: third.example.net")
+                    && java.nio.file.Files.readString(policy).contains("mx: new.example.net"));
+        } finally {
+            java.nio.file.Files.deleteIfExists(policy);
+            java.nio.file.Files.deleteIfExists(dir);
+        }
+
         System.out.println("\n" + (failed == 0 ? "ALL GREEN" : failed + " CHECKS FAILED"));
         if (failed > 0) System.exit(1);
     }

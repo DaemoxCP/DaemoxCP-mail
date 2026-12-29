@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.security;
 
 import org.daemoxcp.mail.system.HandEdits;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.WholeFile;
 
 import java.io.IOException;
@@ -51,8 +52,12 @@ public final class Fail2banAutoSetup {
 
     static final String JAIL_MARKER = "[" + AUTH_JAIL + "]";
 
+    /** For a test that goes through a whole installation: the server's own fail2ban is left alone. */
+    static boolean notHere = false;
+
     /** Starts the setup. Idempotent: can be called several times without harm. */
     public static void run() {
+        if (notHere) return;
         try {
             // 1. Log file
             ensureLogFile();
@@ -94,7 +99,7 @@ public final class Fail2banAutoSetup {
             // and its bans stay (measured on 25/12/2026).
             if (webmailChanged) restartJail("roundcube-auth");
             // 7. The jails of the mail services, if missing
-            ensureMailJailsIfMissing();
+            HandEdits.tend(BanPlaces.mailJails());
             // 7b. The addresses banned before now, for the panel and the webmail
             BannedVisitors.sync();
             // 7c. The bans by hand, in pf too, and from now on each one ends at its time
@@ -117,7 +122,7 @@ public final class Fail2banAutoSetup {
         for (String f : new String[]{LOG_FILE, FILTER_FILE, NEWSYSLOG_CONF})
             if (!Files.isRegularFile(Paths.get(f))) out.add(f);
         try {
-            if (!Files.readString(Paths.get(JAIL_LOCAL), StandardCharsets.UTF_8).contains(JAIL_MARKER)) out.add(JAIL_LOCAL + " " + JAIL_MARKER);
+            if (!FileText.read(Paths.get(JAIL_LOCAL)).contains(JAIL_MARKER)) out.add(JAIL_LOCAL + " " + JAIL_MARKER);
         } catch (IOException e) {
             out.add(JAIL_LOCAL);
         }
@@ -146,7 +151,7 @@ public final class Fail2banAutoSetup {
     static void banLinesInPfConf() throws IOException {
         Path pfConf = PfConfFile.path();
         if (Files.exists(pfConf)) {
-            String content = Files.readString(pfConf, java.nio.charset.StandardCharsets.UTF_8);
+            String content = FileText.read(pfConf);
             java.util.List<String> missing = missingBanLines(content);
             if (!missing.isEmpty() && !PfPolicy.panels(content)) {
                 // Somebody's own rules, which the panel promises to leave as they are: only the Fail2ban page adds
@@ -199,17 +204,16 @@ public final class Fail2banAutoSetup {
      * <p>Only if missing. The real work is done by {@code Fail2banManager.installMailJails()} --
      * which writes the file, creates its own filters, turns on Roundcube's login log
      * (otherwise fail2ban rejects the roundcube-auth jail) and reloads -- but that method
-     * overwrites {@code mail.local} without looking, and at boot that would mean erasing at
-     * every restart the parameters an administrator has changed. If the file is already there
-     * it is not touched, as for the panel's filter.
+     * overwrites {@code mail.local}, and at boot that would mean erasing at every restart the
+     * parameters an administrator has changed. {@link HandEdits} asks for it only when they are missing
+     * and nobody took them away by hand.
      */
-    private static void ensureMailJailsIfMissing() {
+    static void writeMailJails() {
         try {
             if (!Files.isDirectory(Paths.get(JAIL_D))
                     && !Files.isDirectory(Paths.get(FILTER_DIR))) {
                 return;                                   // fail2ban not installed
             }
-            if (Files.exists(Paths.get(MAIL_JAILS))) return;      // already there, even if tweaked
             if (!mailStackPresent()) {
                 LOGGER.info("[Fail2banAutoSetup] no mail server here yet: mail jails skipped");
                 return;
@@ -304,7 +308,7 @@ public final class Fail2banAutoSetup {
             boolean conf = Files.exists(Paths.get("/etc/pf.conf"));
             if (conf) {
                 try {
-                    anchor = hasF2bAnchor(Files.readString(Paths.get("/etc/pf.conf"), StandardCharsets.UTF_8));
+                    anchor = hasF2bAnchor(FileText.read(Paths.get("/etc/pf.conf")));
                 } catch (IOException ignored) { }
             }
             String why = whyBansWouldNotBite(pfModuleLoaded(), conf, anchor, pfEnabled());
@@ -376,7 +380,7 @@ public final class Fail2banAutoSetup {
     /** Those of the pf.conf that is there now; all of them when there is none, or it cannot be read. */
     public static java.util.List<String> missingBanLines() {
         try {
-            return missingBanLines(Files.readString(PfConfFile.path(), StandardCharsets.UTF_8));
+            return missingBanLines(FileText.read(PfConfFile.path()));
         } catch (IOException e) {
             return missingBanLines("");
         }
@@ -436,7 +440,7 @@ public final class Fail2banAutoSetup {
             Path filterPath = Paths.get(FILTER_FILE);
             String wanted = filterContent();
             if (Files.exists(filterPath)) {
-                String existing = Files.readString(filterPath, StandardCharsets.UTF_8);
+                String existing = FileText.read(filterPath);
                 if (!shouldRewriteFilter(existing)) {
                     if (!existing.equals(wanted))
                         LOGGER.info("[Fail2banAutoSetup] " + FILTER_FILE + " was edited by hand — left alone");
@@ -459,7 +463,7 @@ public final class Fail2banAutoSetup {
         try {
             Path jailPath = Paths.get(JAIL_LOCAL);
             String existing = Files.exists(jailPath)
-                ? Files.readString(jailPath, StandardCharsets.UTF_8)
+                ? FileText.read(jailPath)
                 : "";
 
             if (existing.contains(JAIL_MARKER)) {
@@ -501,7 +505,7 @@ public final class Fail2banAutoSetup {
         try {
             String wanted = backendText();
             if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
-                String existing = Files.readString(file, StandardCharsets.UTF_8);
+                String existing = FileText.read(file);
                 if (existing.equals(wanted)) return false;
                 if (!existing.startsWith(BACKEND_MARKER)) {
                     LOGGER.info("[Fail2banAutoSetup] " + file + " is not the panel's any more — left alone");
@@ -560,7 +564,7 @@ public final class Fail2banAutoSetup {
     static boolean dropOldAutoBackend(Path jailPath) {
         try {
             if (!Files.exists(jailPath, LinkOption.NOFOLLOW_LINKS)) return false;
-            String before = Files.readString(jailPath, StandardCharsets.UTF_8);
+            String before = FileText.read(jailPath);
             String after = withoutOldAutoBackend(before);
             if (after.equals(before)) return false;
             org.daemoxcp.mail.system.PanelMarker.replaceKeeping(jailPath, after);
@@ -614,7 +618,7 @@ public final class Fail2banAutoSetup {
                 // of the log has changed: with the panel separated the web part writes it (daemoxcp_mail),
                 // and the file that newsyslog recreates at every rotation must stay its own, otherwise the
                 // web part can no longer write and fail2ban no longer sees the attempts.
-                String now = Files.readString(conf, StandardCharsets.UTF_8);
+                String now = FileText.read(conf);
                 if (now.equals(content) || !ownNewsyslog(now)) return;
                 WholeFile.write(conf, content);
                 LOGGER.info("[Fail2banAutoSetup] DONE: " + NEWSYSLOG_CONF + " recreates the log as " + logOwner());

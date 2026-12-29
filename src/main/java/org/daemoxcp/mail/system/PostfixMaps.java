@@ -3,6 +3,7 @@ package org.daemoxcp.mail.system;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.BufferedReader;
@@ -287,11 +288,11 @@ final class PostfixMaps {
         Path meta = Path.of(postconf("meta_directory").isEmpty() ? "/usr/local/libexec/postfix" : postconf("meta_directory"));
         try {
             Path main = meta.resolve("dynamicmaps.cf");
-            if (Files.isReadable(main)) dm.append(Files.readString(main)).append('\n');
+            if (Files.isReadable(main)) dm.append(FileText.read(main)).append('\n');
             Path d = meta.resolve("dynamicmaps.cf.d");
             if (Files.isDirectory(d)) try (Stream<Path> s = Files.list(d)) {
                 for (Path p : s.filter(p -> p.toString().endsWith(".cf")).sorted().toList())
-                    dm.append(Files.readString(p)).append('\n');
+                    dm.append(FileText.read(p)).append('\n');
             }
         } catch (Exception ignored) { }
         Map<String, String> plugins = new TreeMap<>(pluginsFrom(dm.toString()));
@@ -775,7 +776,7 @@ final class PostfixMaps {
                 continue;
             }
             String key;
-            try { key = firstKey(Files.readString(source), t.kind() == Kind.ALIAS); } catch (Exception e) { key = ""; }
+            try { key = firstKey(FileText.read(source), t.kind() == Kind.ALIAS); } catch (Exception e) { key = ""; }
             if (key.isEmpty()) {
                 log.accept(I18n.tr("server.maps.rebuiltNoKey", Map.of("table", label)));
                 continue;

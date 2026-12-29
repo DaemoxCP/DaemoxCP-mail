@@ -2,6 +2,7 @@ package org.daemoxcp.mail.security;
 
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.system.Product;
+import org.daemoxcp.mail.util.FileText;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -40,8 +41,14 @@ final class PfWritten {
         return conf.equals(Path.of("/etc/pf.conf")) ? Path.of("/var/db/" + Product.SLUG + "/pf.conf.written") : conf.resolveSibling("pf.conf.written");
     }
 
-    /** More than one: a pf.conf that pf refuses is put back, and the one before is still the panel's. */
-    private static final int KEPT = 5;
+    /**
+     * The one before and the one that takes its place, until pf has accepted it ({@link #settle}): then the last alone. An older one of the
+     * panel's, put back by somebody, is somebody's choice (29/12/2026; until then the last five were the panel's).
+     */
+    private static final int KEPT = 2;
+
+    /** The panel's last drawing, whole, without what somebody wrote in its comments ({@link #withComments}). */
+    private static Path drawing() { return file().resolveSibling("pf.conf.written.text"); }
 
     /** The administrator's own rules, named as FreeBSD names rc.conf.local and periodic.conf.local. */
     static Path local = Path.of("/etc/pf.conf.local");
@@ -76,7 +83,7 @@ final class PfWritten {
 
     private static List<String> kept() {
         try {
-            return Files.isRegularFile(file()) ? Files.readAllLines(file(), StandardCharsets.UTF_8).stream().map(String::strip).filter(l -> !l.isEmpty()).toList() : List.of();
+            return Files.isRegularFile(file()) ? FileText.lines(file()).stream().map(String::strip).filter(l -> !l.isEmpty()).toList() : List.of();
         } catch (IOException e) {
             return List.of();
         }
@@ -92,11 +99,92 @@ final class PfWritten {
         write(file(), String.join("\n", kept.subList(Math.max(0, kept.size() - KEPT), kept.size())) + "\n");
     }
 
+    /** pf took it: of the panel's texts only this one counts from now on. Somebody else's text is not noted. */
+    static void settle(String pfConf) throws IOException {
+        if (Boolean.TRUE.equals(is(pfConf)) && kept().size() > 1) write(file(), print(pfConf) + "\n");
+    }
+
+    /** What the panel drew, before somebody's comments were put in it again. */
+    static void drew(String pfConf) throws IOException {
+        if (!Files.isRegularFile(drawing()) || !FileText.read(drawing()).equals(pfConf)) write(drawing(), pfConf);
+    }
+
+    /** The panel has written a pf.conf on this server before: one that is not there now was taken away. */
+    static boolean wroteOne() { return !kept().isEmpty(); }
+
+    /** What it wrote was taken back, and there was none before. */
+    static void forget() throws IOException {
+        Files.deleteIfExists(file());
+        Files.deleteIfExists(drawing());
+    }
+
+    /**
+     * The panel's new text with the comments somebody wrote in the one that is there, each above the line it was above, and
+     * without the panel's own comments they took away. The same text when the panel never kept a drawing.
+     */
+    static String withComments(String drawn, String current) throws IOException {
+        return Files.isRegularFile(drawing()) ? withComments(drawn, FileText.read(drawing()), current) : drawn;
+    }
+
+    /** As above. Pure. */
+    static String withComments(String drawn, String before, String current) {
+        Set<String> had = comments(before), has = comments(current);
+        // Each line of the panel's by its shape (the ports in it change) and by how many like it come before.
+        java.util.Map<String, List<String>> above = new java.util.HashMap<>();
+        java.util.Map<String, Integer> seen = new java.util.HashMap<>();
+        List<String> theirs = new ArrayList<>();
+        for (String l : current.split("\n")) {
+            if (l.isBlank()) continue;
+            if (l.strip().startsWith("#") && !had.contains(l.strip())) theirs.add(l);
+            else {
+                String at = shape(l), nth = at + "\n" + seen.merge(at, 1, Integer::sum);
+                if (!theirs.isEmpty()) above.put(nth, List.copyOf(theirs));
+                theirs.clear();
+            }
+        }
+        List<String> out = new ArrayList<>();
+        seen.clear();
+        for (String l : drawn.replaceFirst("\n+$", "").split("\n", -1)) {
+            if (!l.isBlank()) {
+                String at = shape(l);
+                List<String> mine = above.remove(at + "\n" + seen.merge(at, 1, Integer::sum));
+                if (mine != null) out.addAll(mine);
+                if (l.strip().startsWith("#") && had.contains(l.strip()) && !has.contains(l.strip())) continue;
+            }
+            out.add(l);
+        }
+        // The line they were above is not there any more: at the end, in the order they had.
+        for (String l : current.split("\n"))
+            if (l.strip().startsWith("#") && !had.contains(l.strip()) && !out.contains(l)) out.add(l);
+        for (String l : theirs) if (!out.contains(l)) out.add(l);
+        return String.join("\n", out) + "\n";
+    }
+
+    private static Set<String> comments(String text) {
+        return text.lines().map(String::strip).filter(l -> l.startsWith("#")).collect(java.util.stream.Collectors.toSet());
+    }
+
+    private static String shape(String line) { return line.strip().replaceAll("\\s+", " ").replaceAll("\\{[^}]*}", "{}"); }
+
+    /** The same lines, but for the spaces and the empty ones. Pure. */
+    static boolean same(String a, String b) { return said(a).equals(said(b)); }
+
+    private static List<String> said(String text) { return text.lines().map(l -> l.strip().replaceAll("\\s+", " ")).filter(l -> !l.isEmpty()).toList(); }
+
     /**
      * For a pf.conf written by a version that kept nothing: whether its lists of open ports are the panel's. Two at most
-     * (SSH's, which has 22, and the services'), and no port among the services that the panel does not open. Pure.
+     * (SSH's, which has 22, and the services'), no port among the services that the panel does not open, and none of those
+     * it opens now ({@code open}) taken away. Pure.
      */
-    static boolean plausible(String pfConf, Set<Integer> known) {
+    static boolean plausible(String pfConf, Set<Integer> known, Set<Integer> open) {
+        Set<Integer> there = new java.util.TreeSet<>();
+        for (String rule : rules(pfConf))
+            if (rule.startsWith("pass in ")) {
+                Matcher all = Pattern.compile("to port (?:\\{([0-9, ]*)}|([0-9]+))").matcher(rule);
+                while (all.find())
+                    for (String p : (all.group(1) != null ? all.group(1) : all.group(2)).strip().split("[,\\s]+")) if (!p.isEmpty()) there.add(Integer.parseInt(p));
+            }
+        if (!there.containsAll(open)) return false;
         int lists = 0;
         for (String rule : rules(pfConf)) {
             Matcher m = PORTS.matcher(rule);
@@ -139,10 +227,10 @@ final class PfWritten {
         }
         String refused = unusable("en");
         if (refused.isEmpty()) {
-            String now = Files.readString(local, StandardCharsets.UTF_8);
+            String now = FileText.read(local);
             refused = asked(pfConf, now);
             if (refused.isEmpty()) {
-                boolean news = !Files.isRegularFile(good) || !Files.readString(good, StandardCharsets.UTF_8).equals(now);
+                boolean news = !Files.isRegularFile(good) || !FileText.read(good).equals(now);
                 if (news) write(good, now);
                 return new Whole(reading(pfConf, good), news, "");
             }
@@ -167,7 +255,7 @@ final class PfWritten {
     private static boolean readIn(Path good) {
         try {
             Path conf = PfConfFile.path();
-            return Files.isRegularFile(conf) && rules(Files.readString(conf, StandardCharsets.UTF_8)).contains(include(good));
+            return Files.isRegularFile(conf) && rules(FileText.read(conf)).contains(include(good));
         } catch (IOException e) {
             return true;
         }
@@ -177,7 +265,7 @@ final class PfWritten {
     static String localRefused(String pfConf) throws IOException {
         if (!Files.exists(local, LinkOption.NOFOLLOW_LINKS)) return "";
         String unusable = unusable(I18n.current());
-        return unusable.isEmpty() ? asked(pfConf, Files.readString(local, StandardCharsets.UTF_8)) : unusable;
+        return unusable.isEmpty() ? asked(pfConf, FileText.read(local)) : unusable;
     }
 
     private static String reading(String pfConf, Path rules) {

@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.security;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.nio.charset.StandardCharsets;
@@ -271,7 +272,7 @@ public final class PfPolicy {
         Path conf = PfConfFile.path();
         try {
             if (!Files.isRegularFile(conf)) return Fail2banAutoSetup.pfEnabled() || org.daemoxcp.mail.system.InTheWay.ipfw() ? Whose.OTHERS : Whose.NOBODYS;
-            return panels(Files.readString(conf, StandardCharsets.UTF_8)) ? Whose.PANELS : Whose.OTHERS;
+            return panels(FileText.read(conf)) ? Whose.PANELS : Whose.OTHERS;
         } catch (java.io.IOException e) {
             return Whose.OTHERS;
         }
@@ -289,7 +290,8 @@ public final class PfPolicy {
         known.addAll(List.of(110, 995));
         addPort(known, configValue("panel_port"));
         if (org.daemoxcp.mail.Main.dbManager != null) addPort(known, org.daemoxcp.mail.Main.dbManager.getRoundcubePort());
-        return PfWritten.plausible(pfConf, known);
+        SortedSet<Integer> open = new TreeSet<>(currentPorts().services());
+        return PfWritten.plausible(pfConf, known, open);
     }
 
     /** The ports the panel's pf.conf lets in now, for a sentence of the terminal menu: "22, 25, 80". */
@@ -436,7 +438,7 @@ public final class PfPolicy {
             if (!Files.isRegularFile(conf) || !Files.isExecutable(Path.of(PfConfFile.pfctl))) return;
             if ("1".equals(Shell.run(Duration.ofSeconds(10), "sysctl", "-n", "security.jail.jailed").outputTrim())) return;
             if (!Shell.run(Duration.ofSeconds(15), PfConfFile.pfctl, "-s", "info").output().contains("Status: Enabled")) return;
-            String current = Files.readString(conf, StandardCharsets.UTF_8);
+            String current = FileText.read(conf);
             Ports ports = currentPorts();
             int cloudflareOnly = cloudflareOnlyPort();
             // The list changed while the panel was off: the table pf holds is the old one (found on DaemoxCP Web's VM).
@@ -454,10 +456,17 @@ public final class PfPolicy {
                 return;
             }
             PfWritten.add(current);
+            PfWritten.settle(current);
+            String drawn = next;
+            next = PfWritten.withComments(drawn, current);
+            PfWritten.drew(drawn);
             // The same file, and pf without it: its own rules changed, or a start of the server at which pf refused it.
-            if (next.equals(current) && !own.news() && PfConfFile.inForce()) {
-                dropUnusedTable(current);
-                return;
+            if (PfWritten.same(next, current)) {
+                next = current;
+                if (!own.news() && PfConfFile.inForce()) {
+                    dropUnusedTable(current);
+                    return;
+                }
             }
             apply(conf, current, next, ports, cloudflareOnly);
         } catch (Exception e) {
@@ -486,6 +495,7 @@ public final class PfPolicy {
                     + (load.success() ? "rules checked" : load.outputTrim()) + ")");
             return;
         }
+        PfWritten.settle(next);
         dropUnusedTable(next);
         SortedSet<Integer> open = new TreeSet<>(ports.services());
         if (cloudflareOnly > 0) open.remove(cloudflareOnly);
@@ -557,7 +567,7 @@ public final class PfPolicy {
     static boolean ruleInPf() {
         try {
             Path conf = PfConfFile.path();
-            return Files.isRegularFile(conf) && Files.readString(conf, StandardCharsets.UTF_8).contains(FROM_CLOUDFLARE + "{");
+            return Files.isRegularFile(conf) && FileText.read(conf).contains(FROM_CLOUDFLARE + "{");
         } catch (Exception e) {
             return false;
         }
@@ -572,7 +582,7 @@ public final class PfPolicy {
             int port = cloudflareOnlyPort();
             if (ruleInPf() == port > 0) return;
             // A pf.conf with rules of someone else stays as it is, and is not said again every hour.
-            String current = Files.readString(PfConfFile.path(), StandardCharsets.UTF_8);
+            String current = FileText.read(PfConfFile.path());
             if (!panels(current)) return;
             ensureAtBoot();
         } catch (Exception e) {
@@ -632,7 +642,7 @@ public final class PfPolicy {
     public static String refusedNow() {
         try {
             Path conf = PfConfFile.path();
-            return Files.isRegularFile(conf) && !org.daemoxcp.mail.system.InTheWay.ipfw() ? PfConfFile.refused(Files.readString(conf, StandardCharsets.UTF_8)) : "";
+            return Files.isRegularFile(conf) && !org.daemoxcp.mail.system.InTheWay.ipfw() ? PfConfFile.refused(FileText.read(conf)) : "";
         } catch (Exception e) {
             return "";
         }
@@ -641,7 +651,7 @@ public final class PfPolicy {
     /** Why pf refuses the administrator's own rules (PfWritten), which are then left out, or "". */
     public static String ownRulesRefused() {
         try {
-            return Files.isRegularFile(PfConfFile.path()) ? PfWritten.localRefused(PfWritten.withoutLocal(Files.readString(PfConfFile.path(), StandardCharsets.UTF_8))) : "";
+            return Files.isRegularFile(PfConfFile.path()) ? PfWritten.localRefused(PfWritten.withoutLocal(FileText.read(PfConfFile.path()))) : "";
         } catch (Exception e) {
             return "";
         }

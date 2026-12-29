@@ -1,11 +1,11 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.scripts.DovecotConfig;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -117,7 +117,7 @@ public final class SieveStorage {
     /** Null if there was nothing to do or if it is done; otherwise why it stayed as it was. */
     static synchronized String ensure() throws Exception {
         if (!Files.isRegularFile(MASTER_CONF, LinkOption.NOFOLLOW_LINKS) || !Files.isExecutable(Path.of(DOVECONF))) return null;
-        String current = Files.readString(MASTER_CONF, StandardCharsets.UTF_8);
+        String current = FileText.read(MASTER_CONF);
         String next = migrated(current);
         if (next == null) return null;
         List<Path> links = manageSieveLinks(PANEL_RULES);
@@ -125,7 +125,7 @@ public final class SieveStorage {
             return "left as it is: " + links.get(0) + " is a ManageSieve link, so scripts were made to work there by hand";
         Path tmp = MASTER_CONF.resolveSibling(".10-master.conf.sieve");
         Files.copy(MASTER_CONF, tmp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
-        Files.writeString(tmp, next, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(next));
         Files.move(tmp, MASTER_CONF, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         if (!Shell.run(Duration.ofSeconds(15), DOVECONF, "-n").success())
             return putBack(current, "doveconf refuses the new Sieve settings");

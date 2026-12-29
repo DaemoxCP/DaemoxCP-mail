@@ -1,7 +1,6 @@
 package org.daemoxcp.mail.system;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -9,6 +8,7 @@ import java.util.List;
 import java.util.logging.Logger;
 
 import org.daemoxcp.mail.security.CloudflareRanges;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
@@ -51,7 +51,7 @@ public final class NginxRealIp {
         String wanted = wanted();
         if (wanted == null) return null;
         if (Files.isSymbolicLink(file)) return "LEFT: " + file + " is a link, not the panel's file";
-        String before = Files.isRegularFile(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+        String before = Files.isRegularFile(file) ? FileText.read(file) : null;
         if (wanted.equals(before)) return null;
         put(wanted);
         Shell.Result test = Shell.run(Duration.ofSeconds(30), "nginx", "-t");
@@ -74,7 +74,7 @@ public final class NginxRealIp {
     /** The file as it should be on this server; null when nginx.conf does not read it. */
     static String wanted() throws IOException {
         return Files.isRegularFile(NginxMain.conf)
-                && Files.readString(NginxMain.conf, StandardCharsets.UTF_8).contains(NginxMain.REAL_IP) ? text(CloudflareRanges.v4(), CloudflareRanges.v6()) : null;
+                && FileText.read(NginxMain.conf).contains(NginxMain.REAL_IP) ? text(CloudflareRanges.v4(), CloudflareRanges.v6()) : null;
     }
 
     /** At every start, after NginxMain has put its lines in nginx.conf. */

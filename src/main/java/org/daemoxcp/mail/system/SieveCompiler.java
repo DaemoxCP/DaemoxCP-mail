@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.TemporaryFiles;
+import org.daemoxcp.mail.util.FileText;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -292,7 +293,7 @@ public final class SieveCompiler {
             Files.setPosixFilePermissions(work, PosixFilePermissions.fromString("rwx--x--x"));
             String conf = "";
             try {
-                if (Files.isRegularFile(DOVECOT_CONF)) conf = minimalConfig(Files.readString(DOVECOT_CONF, StandardCharsets.UTF_8));
+                if (Files.isRegularFile(DOVECOT_CONF)) conf = minimalConfig(FileText.read(DOVECOT_CONF));
             } catch (IOException e) {
                 LOGGER.warning("[SieveCompiler] cannot read " + DOVECOT_CONF + ": " + e.getMessage());
             }

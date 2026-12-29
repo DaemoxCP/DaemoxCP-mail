@@ -71,7 +71,7 @@ public final class AcmeLog {
                     ? " written: acme.sh's log rotated every night, " + KEEP + " kept"
                     : " removed (acme.sh not installed, or its package's line in use)"));
         } catch (Throwable t) {
-            LOGGER.warning("[AcmeLog] " + conf + " not written: " + t.getMessage());
+            LOGGER.log(org.daemoxcp.mail.util.LinkTarget.level(t), "[AcmeLog] " + conf + " not written: " + t.getMessage());
         }
     }
 }

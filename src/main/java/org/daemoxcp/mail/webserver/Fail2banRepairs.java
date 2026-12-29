@@ -5,6 +5,7 @@ import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.Fail2banManager;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -93,7 +94,7 @@ final class Fail2banRepairs {
                 try {
                     java.nio.file.Path loaderConf = java.nio.file.Paths.get("/boot/loader.conf");
                     String content = java.nio.file.Files.exists(loaderConf)
-                        ? java.nio.file.Files.readString(loaderConf) : "";
+                        ? FileText.read(loaderConf) : "";
                     if (!content.contains("pf_load=")) {
                         WholeFile.write(loaderConf,
                             content + (content.endsWith("\n") || content.isEmpty() ? "" : "\n") + "pf_load=\"YES\"\n");
@@ -254,7 +255,7 @@ final class Fail2banRepairs {
             java.nio.file.Path mailLocal = java.nio.file.Paths.get("/usr/local/etc/fail2ban/jail.d/mail.local");
             boolean mailFileOk = false;
             if (java.nio.file.Files.exists(mailLocal)) {
-                String c = java.nio.file.Files.readString(mailLocal);
+                String c = FileText.read(mailLocal);
                 mailFileOk = c.contains("[dovecot]") && c.contains("[postfix-auth]");
             }
             // Runtime check: all 4 jails active?
@@ -427,7 +428,7 @@ final class Fail2banRepairs {
                 r.put("message", I18n.tr("server.f2bfix.anchorNoConf"));
                 return r;
             }
-            String content = java.nio.file.Files.readString(pfConfPath);
+            String content = FileText.read(pfConfPath);
             java.util.List<String> missing = org.daemoxcp.mail.security.Fail2banAutoSetup.missingBanLines(content);
             if (missing.isEmpty()) {
                 r.put("success", true);

@@ -171,6 +171,7 @@ final class RootPartStart {
                 else
                     System.out.println(Main.ANSI_GREEN + org.daemoxcp.mail.system.Product.NAME + " server started on port " + port + Main.ANSI_RESET);
                 org.daemoxcp.mail.system.StartedMark.write();
+                org.daemoxcp.mail.system.HandPlaces.started();
                 if (!Main.mysqlAvailable) org.daemoxcp.mail.system.DatabaseBack.watch(Main.mailDatabase);
                 System.out.println(Main.ANSI_GREEN + "Open your browser: https://" + host + ":" + port + Main.ANSI_RESET);
                 System.out.println();

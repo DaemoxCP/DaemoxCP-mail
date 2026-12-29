@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -98,6 +98,7 @@ public final class Pop3 {
             if (on == wanted()) return;
             db.setSetting(SETTING, on ? "1" : "0");
             org.daemoxcp.mail.security.PfPolicy.ensureAtBoot();
+            org.daemoxcp.mail.security.PfFirewallManager.portsChanged();
         } catch (Exception e) {
             LOGGER.info("[Pop3] " + DOVECOT_CONF + " not read: " + e.getMessage());
         }
@@ -124,6 +125,7 @@ public final class Pop3 {
             return problem;
         }
         org.daemoxcp.mail.security.PfPolicy.ensureAtBoot();
+        org.daemoxcp.mail.security.PfFirewallManager.portsChanged();
         return null;
     }
 
@@ -132,7 +134,7 @@ public final class Pop3 {
         try {
             Path conf = Path.of(DOVECOT_CONF);
             if (!Files.isRegularFile(conf) || !Files.isExecutable(Path.of(DOVECONF))) return null;
-            String current = Files.readString(conf, StandardCharsets.UTF_8);
+            String current = FileText.read(conf);
             String next = withPop3(current, on);
             if (next == null) return null;
             if (!Shell.run(Duration.ofSeconds(15), "service", "dovecot", "status").success()) {
@@ -149,7 +151,7 @@ public final class Pop3 {
         conf = org.daemoxcp.mail.util.LinkTarget.of(conf);
         Path tmp = conf.resolveSibling(".dovecot.conf.pop3");
         Files.copy(conf, tmp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
-        Files.writeString(tmp, next, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(next));
         Files.move(tmp, conf, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         Shell.Result check = Shell.run(Duration.ofSeconds(15), DOVECONF, "-n");
         if (!check.success()) {

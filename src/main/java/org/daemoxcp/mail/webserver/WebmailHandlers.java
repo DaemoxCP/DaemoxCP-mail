@@ -9,6 +9,7 @@ import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.integration.RoundcubeSsoManager;
 import org.daemoxcp.mail.security.WebmailCertificate;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.FileText;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -505,7 +506,7 @@ final class WebmailHandlers {
                         org.daemoxcp.mail.system.IpFamily.chosen());
 
             Path nginxConf = Path.of("/usr/local/etc/nginx/nginx.conf");
-            String current = Files.exists(nginxConf) ? Files.readString(nginxConf) : null;
+            String current = Files.exists(nginxConf) ? FileText.read(nginxConf) : null;
             if (current != null && !current.isBlank()) config = org.daemoxcp.mail.system.NginxMain.withWebmail(current, before, domain, sslCert, sslKey);
             if (config == null) return I18n.tr("server.rcdomain.nginxByHand", Map.of("file", nginxConf.toString(), "domain", domain, "cert", sslCert, "key", sslKey));
             String problem = org.daemoxcp.mail.system.NginxMain.write(config);
