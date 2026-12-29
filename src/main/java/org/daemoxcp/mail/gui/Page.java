@@ -35,7 +35,7 @@ import java.util.function.Supplier;
  * panels.
  *
  * <p>With the keyboard only: the arrows move, Enter opens, an entry's number or letter opens it at once, the space bar
- * ticks, Tab goes to the buttons, Esc leaves. What a state is, is always written: the colour only repeats it. The cursor
+ * ticks, Tab goes to the buttons, Esc leaves; in a long list ({@link #letters}) the first letters typed go to the entry. What a state is, is always written: the colour only repeats it. The cursor
  * stands on the entry one is on, for who reads the terminal with a screen reader.
  */
 public final class Page {
@@ -85,6 +85,7 @@ public final class Page {
     private String hint = "";
     private int selected = NOTHING;
     private int width = WIDE;
+    private boolean letters;
 
     public Page(String title) { this.title = title; }
 
@@ -165,6 +166,12 @@ public final class Page {
         return this;
     }
 
+    /** A long list: letters typed one after the other go to the entry that starts with them, one alone to the next with it. */
+    public Page letters() {
+        letters = true;
+        return this;
+    }
+
     public boolean ticked(int id) {
         return rows.stream().anyMatch(r -> r.id == id && Boolean.TRUE.equals(r.ticked));
     }
@@ -182,9 +189,10 @@ public final class Page {
         String below = hint.isEmpty() ? "" : wrap(hint, width);
         int belowRows = below.isEmpty() ? 0 : 1 + below.split("\n", -1).length;
         BasicWindow window = new BasicWindow(title);
-        Lines lines = new Lines(rows, new TerminalSize(width, Math.max(1, Math.min(TALL, screen.getRows()) - 2 - 2 - belowRows)), selected,
-                id -> { answer[0] = id; window.close(); });
-        Panel all = new Panel(new GridLayout(1).setLeftMarginSize(1).setRightMarginSize(1).setVerticalSpacing(0));
+        Lines lines = new Lines(rows, new TerminalSize(width + 1, Math.max(1, Math.min(TALL, screen.getRows()) - 2 - 2 - belowRows)), selected,
+                id -> { answer[0] = id; window.close(); }, letters);
+        // The margin at the right is the lines' own: the arrow that says there is more stands in it, and covers nothing.
+        Panel all = new Panel(new GridLayout(1).setLeftMarginSize(1).setRightMarginSize(0).setVerticalSpacing(0));
         all.addComponent(lines);
         all.addComponent(new EmptySpace(new TerminalSize(1, 1)));
         Panel row = new Panel(new LinearLayout(Direction.HORIZONTAL).setSpacing(3));
@@ -261,14 +269,18 @@ public final class Page {
     private static final class Lines extends AbstractInteractableComponent<Lines> {
         private final TerminalSize size;
         private final java.util.function.IntConsumer chosen;
+        /** The letters typed so far, and when the last one was; null where letters are the entries' keys. */
+        private final StringBuilder typed;
+        private long typedAt;
         private List<Row> rows;
         /** The row one is on (an index), or -1; and the first one shown. */
         private int at = -1, top;
 
-        Lines(List<Row> rows, TerminalSize size, int selected, java.util.function.IntConsumer chosen) {
+        Lines(List<Row> rows, TerminalSize size, int selected, java.util.function.IntConsumer chosen, boolean letters) {
             this.rows = List.copyOf(rows);
             this.size = size;
             this.chosen = chosen;
+            this.typed = letters ? new StringBuilder() : null;
             for (int i = 0; i < rows.size(); i++)
                 if (rows.get(i).id >= 0 && (at < 0 || rows.get(i).id == selected)) at = i;
             show();
@@ -289,6 +301,31 @@ public final class Page {
             for (Row r : rows) {
                 if (r.id < 0 || r.key == '\0' || Character.toLowerCase(r.key) != Character.toLowerCase(key)) continue;
                 chosen.accept(r.id);
+                return true;
+            }
+            return false;
+        }
+
+        /** To the entry that starts with what was typed, the letters of the last second and a half together. */
+        private void type(char letter) {
+            long now = System.nanoTime();
+            if (now - typedAt > 1_500_000_000L) typed.setLength(0);
+            typedAt = now;
+            typed.append(Character.toLowerCase(letter));
+            if (typed.length() > 1 && to(typed.toString(), 0)) return;
+            typed.setLength(0);
+            typed.append(Character.toLowerCase(letter));
+            to(typed.toString(), 1);
+        }
+
+        /** From the entry one is on, or the one after it, around the list. */
+        private boolean to(String start, int from) {
+            for (int i = from; i < rows.size() + from; i++) {
+                int n = (Math.max(0, at) + i) % rows.size();
+                if (rows.get(n).id < 0 || !rows.get(n).text.strip().toLowerCase(java.util.Locale.ROOT).startsWith(start)) continue;
+                at = n;
+                show();
+                invalidate();
                 return true;
             }
             return false;
@@ -346,6 +383,10 @@ public final class Page {
                         invalidate();
                         return Interactable.Result.HANDLED;
                     }
+                    if (typed != null) {
+                        type(key.getCharacter());
+                        return Interactable.Result.HANDLED;
+                    }
                     return open(key.getCharacter()) ? Interactable.Result.HANDLED : Interactable.Result.UNHANDLED;
                 default: return super.handleKeyStroke(key);
             }
@@ -361,7 +402,7 @@ public final class Page {
                 public TerminalSize getPreferredSize(Lines l) { return l.size; }
 
                 @Override
-                public void drawComponent(TextGUIGraphics g, Lines l) { l.draw(g, g.getSize().getColumns()); }
+                public void drawComponent(TextGUIGraphics g, Lines l) { l.draw(g, g.getSize().getColumns() - 1); }
             };
         }
 
@@ -383,8 +424,8 @@ public final class Page {
             }
             // More above or below than there is room for.
             g.applyThemeStyle(theme.getNormal());
-            if (top > 0) g.putString(columns - 1, 0, "\u2191");
-            if (top + size.getRows() < rows.size()) g.putString(columns - 1, size.getRows() - 1, "\u2193");
+            if (top > 0) g.putString(columns, 0, "\u2191");
+            if (top + size.getRows() < rows.size()) g.putString(columns, size.getRows() - 1, "\u2193");
         }
 
         /** On the entry one is on, its colour is the selection's. */

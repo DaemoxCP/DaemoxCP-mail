@@ -1,8 +1,6 @@
 package org.daemoxcp.mail.gui;
 
-import com.googlecode.lanterna.TerminalSize;
-import com.googlecode.lanterna.gui2.*;
-import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
+import com.googlecode.lanterna.gui2.MultiWindowTextGUI;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.system.SystemTimeZone;
 import org.json.JSONArray;
@@ -12,6 +10,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -19,12 +18,12 @@ import java.util.function.UnaryOperator;
 
 /**
  * The time zone chosen from the list of them all: first the area (Europe, America...), then the city, each with its
- * distance from UTC now. The one the server has is selected in both, so two Enters keep it. Esc goes back by one window.
+ * distance from UTC now. The one the server has is selected in both, so two Enters keep it. Esc goes back by one page.
  *
- * <p>Until 26/12/2026 the name had to be written, and known. It still can be: the last entry of the first window. The
+ * <p>Until 26/12/2026 the name had to be written, and known. It still can be: the last entry of the first page. The
  * list is every zone that both FreeBSD and Java know ({@link SystemTimeZone#all}), the short and historical names
- * (GB, Etc/GMT+5, US/Eastern) under "Other names". A letter goes to the next entry that starts with it (Lanterna's
- * AbstractListBox). Both windows fit in a terminal of 80 x 24. The same class in DaemoxCP Mail and in DaemoxCP Web.
+ * (GB, Etc/GMT+5, US/Eastern) under "Other names". The first letters typed go to the entry
+ * ({@link Page#letters}). Both pages fit in a terminal of 80 x 24. The same class in DaemoxCP Mail and in DaemoxCP Web.
  */
 public final class ZoneList {
 
@@ -32,9 +31,8 @@ public final class ZoneList {
     static final List<String> AREAS = List.of("Africa", "America", "Antarctica", "Arctic", "Asia", "Atlantic", "Australia",
             "Europe", "Indian", "Pacific");
     static final String UTC = "UTC", OTHER = "Other";
-    static final int ROWS = 13;
 
-    /** The last entry of the first window: the name is written. */
+    /** The last entry of the first page: the name is written. */
     static final String WRITE = "write";
 
     private ZoneList() {}
@@ -104,7 +102,7 @@ public final class ZoneList {
             if (name == null) return null;
             String wrong = problem.apply(name);
             if (wrong == null) return name;
-            new Welcome(I18n.tr("console.tz.title"), wrong, MessageDialogButton.OK).show(gui);
+            MenuPages.say(gui, I18n.tr("console.tz.title"), wrong);
             proposed = name;
         }
     }
@@ -124,7 +122,7 @@ public final class ZoneList {
             List<String> labels = new ArrayList<>();
             for (String a : areas) labels.add(areaText(a));
             labels.add(I18n.tr("console.tz.write"));
-            int i = list(gui, I18n.tr("console.tz.title"), I18n.tr("console.tz.chooseArea", Map.of("zone", current)), labels,
+            int i = list(gui, I18n.tr("console.tz.title"), I18n.tr("console.tz.chooseArea", Map.of("zone", current)), "", labels, Collections.nCopies(labels.size(), ""),
                     selected.equals(WRITE) ? areas.size() : areas.indexOf(selected));
             if (i < 0) return null;
             if (i == areas.size()) {
@@ -138,38 +136,21 @@ public final class ZoneList {
 
             List<String> here = all.get(selected);
             Instant now = Instant.now();
-            int width = here.stream().mapToInt(z -> city(z).length()).max().orElse(0);
-            labels = new ArrayList<>();
-            for (String z : here) labels.add(String.format("%-" + width + "s  %s", city(z), distance(z, now)));
-            i = list(gui, I18n.tr("console.tz.title") + " - " + areaText(selected), I18n.tr("console.tz.chooseCity"), labels,
-                    here.indexOf(current));
+            // What to do is below the buttons: above, a long list would push it out of the page.
+            i = list(gui, I18n.tr("console.tz.title") + " - " + areaText(selected), "", I18n.tr("console.tz.chooseCity"), here.stream().map(ZoneList::city).toList(),
+                    here.stream().map(z -> distance(z, now)).toList(), here.indexOf(current));
             if (i >= 0) return here.get(i);
             // Esc or Cancel: back to the areas
         }
     }
 
-    /** A window with a text, a list and Cancel: the place chosen, or -1. */
-    private static int list(MultiWindowTextGUI gui, String title, String text, List<String> entries, int selected) {
-        int[] chosen = {-1};
-        BasicWindow window = new BasicWindow(title);
-        Panel panel = new Panel(new GridLayout(1).setLeftMarginSize(1).setRightMarginSize(1));
-        panel.addComponent(new Label(Welcome.wrap(text, Welcome.width(gui.getScreen().getTerminalSize().getColumns()))));
-        int rows = Math.max(3, Math.min(ROWS, gui.getScreen().getTerminalSize().getRows() - 11));
-        int columns = entries.stream().mapToInt(String::length).max().orElse(0) + 2;
-        ActionListBox box = new ActionListBox(new TerminalSize(columns, Math.min(rows, entries.size())));
-        for (int i = 0; i < entries.size(); i++) {
-            int n = i;
-            box.addItem(entries.get(i), () -> { chosen[0] = n; window.close(); });
-        }
-        box.setSelectedIndex(Math.max(0, selected));
-        panel.addComponent(box);
-        panel.addComponent(new EmptySpace(TerminalSize.ONE));
-        panel.addComponent(new Button(I18n.tr("console.cancel"), window::close));
-        window.setHints(List.of(Window.Hint.CENTERED, Window.Hint.MODAL));
-        window.setCloseWindowWithEscape(true);
-        window.setComponent(panel);
-        window.setFocusedInteractable(box);
-        gui.addWindowAndWait(window);
-        return chosen[0];
+    /** A page with a list and Cancel: the place chosen, or -1. {@code states} are what is written beside each. */
+    private static int list(MultiWindowTextGUI gui, String title, String text, String hint, List<String> entries, List<String> states, int selected) {
+        Page p = new Page(title).on(gui).letters();
+        if (!text.isEmpty()) p.gap().text(text).gap();
+        for (int i = 0; i < entries.size(); i++)
+            p.entry(i, '\0', entries.get(i), states.get(i), i == selected ? Page.Look.DONE : Page.Look.PLAIN);
+        int c = p.buttons(I18n.tr("console.cancel")).hint(hint).open(Math.max(0, selected)).show(gui);
+        return c < entries.size() ? c : -1;
     }
 }

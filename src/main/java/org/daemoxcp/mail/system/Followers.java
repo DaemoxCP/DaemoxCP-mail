@@ -68,11 +68,15 @@ public final class Followers {
 
     static void follow() { }
 
-    /** The time zone is another one: what reads the clock for its work starts again. fail2ban last: it reads the others' logs. */
+    /**
+     * The time zone is another one: what reads the clock for its work starts again. Postfix and Rspamd too, or fail2ban, last
+     * because it reads their logs, would find each wrong sign-in hours old, and ban nobody. Postfix without closing anything:
+     * its processes end what they are doing, and the next ones have the new zone.
+     */
     static void zone() {
-        for (String s : List.of("syslogd", "cron", "dovecot", "nginx", "fail2ban")) {
+        for (String s : List.of("syslogd", "cron", "postfix", "dovecot", "rspamd", "nginx", "fail2ban")) {
             if (!DnsSetup.runner.run(Duration.ofSeconds(20), "/usr/sbin/service", s, "onestatus").success()) continue;
-            if (!DnsSetup.runner.run(Duration.ofMinutes(2), "/usr/sbin/service", s, "onerestart").success())
+            if (!DnsSetup.runner.run(Duration.ofMinutes(2), "/usr/sbin/service", s, s.equals("postfix") ? "onereload" : "onerestart").success())
                 LOGGER.warning("[Time] " + s + " was not started again: it keeps the time zone of before");
         }
     }

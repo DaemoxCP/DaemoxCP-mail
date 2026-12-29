@@ -24,7 +24,7 @@ import java.util.TreeSet;
  * Java's here (which ones the server has is SystemTimeZone.all, tried on FreeBSD by the installation runs).
  *  1. no zone is lost: the areas together have them all, each once; the names people read, the distance from UTC;
  *  2. two Enters keep the zone the server has, wherever it is in the lists (Europe/Rome, a long name, UTC, an old name);
- *  3. another area and another city, with a letter; both windows whole on the screen;
+ *  3. another area and another city, with a letter or with the first letters; both pages whole on the screen;
  *  4. Esc in the cities goes back to the areas, Esc there gives up;
  *  5. the name written: a wrong one is said and asked again with what was typed, a right one is taken, Cancel goes back
  *     to the areas; with nothing to list only the name is asked.
@@ -157,6 +157,8 @@ public class ZoneListTest {
             s.sees(areas);
             s.keys(KeyType.Home, KeyType.ArrowDown, KeyType.Enter);
             String us = s.sees(cities);
+            check("each city with its whole distance from UTC, beside the arrows too", us != null && us.lines()
+                    .filter(l -> l.contains("UTC")).allMatch(l -> l.matches(".*UTC[+-]\\d\\d:\\d\\d[^0-9]+")));
             for (int i = 0; i < 12 && us != null && !words(s.screen()).contains("New York"); i++) s.keys('n');
             check("the letter N comes to New York", words(s.screen()).contains("New York"));
             // The list shows New York somewhere: on it when Enter takes it
@@ -171,6 +173,15 @@ public class ZoneListTest {
                 if ("America/New_York".equals(z)) got = z;
             }
             check("and Enter takes it", got != null);
+            for (String[] w : new String[][]{{"tok", "Asia/Tokyo"}, {"kua", "Asia/Kuala_Lumpur"}, {"ho chi", "Asia/Ho_Chi_Minh"}}) {
+                Session t = new Session(lang, "Asia/Dubai", ZONES);
+                t.sees(areas);
+                t.keys(KeyType.Enter);
+                t.sees(cities);
+                for (char c : w[0].toCharArray()) t.keys(c);
+                String z = t.keys(KeyType.Enter).end();
+                check("the letters \"" + w[0] + "\" come to " + w[1] + " (" + z + ")", w[1].equals(z));
+            }
             s.keys(KeyType.Escape);
             check("== 4. Esc goes back to the areas", s.sees(areas) != null);
             s.keys(KeyType.Escape);

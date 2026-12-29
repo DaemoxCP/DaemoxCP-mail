@@ -128,8 +128,9 @@ public class FollowersTest {
         System.out.println("\n== The time zone ==");
         calls.clear();
         Followers.zone();
-        check("what reads the clock for its work starts again, only if it is on, fail2ban last " + calls.stream().filter(c -> c.endsWith("onerestart")).map(c -> c.split(" ")[1]).toList(),
-                calls.stream().filter(c -> c.endsWith("onerestart")).map(c -> c.split(" ")[1]).toList().equals(List.of("syslogd", "cron", "nginx", "fail2ban")));
+        check("what reads the clock for its work starts again, only if it is on, fail2ban last " + calls.stream().filter(c -> c.matches(".* onere(start|load)")).toList(),
+                calls.stream().filter(c -> c.matches(".* onere(start|load)")).map(c -> c.replace("/usr/sbin/service ", "")).toList()
+                        .equals(List.of("syslogd onerestart", "cron onerestart", "postfix onereload", "rspamd onerestart", "nginx onerestart", "fail2ban onerestart")));
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
