@@ -175,7 +175,7 @@ public class PackageTurnAcrossProcessesTest {
         String full = new FullMailServerScript().getScriptContent();
         // The cut is the opening of the protected-packages check: the comment above it is in the
         // script's own language, the code line is not.
-        String cut = "if true; then\n    if ! LOCKED_PACKAGES=";
+        String cut = "\nif ! LOCKED_PACKAGES=";
         int at = full.indexOf(cut);
         check("the script has the protected-packages check after the turn", at > 0 && full.indexOf("PACKAGE_TURN_LOCK=") > 0
                 && full.indexOf("PACKAGE_TURN_LOCK=") < at && at < full.indexOf("PHASE 1: CLEANUP"));

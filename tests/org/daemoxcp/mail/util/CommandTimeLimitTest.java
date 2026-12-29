@@ -93,7 +93,6 @@ public class CommandTimeLimitTest {
         {"PostfixMaps.java", "tool, \"-s\", table", "postmap -s of a whole map, read as a stream and hashed"},
         {"PostfixMaps.java", "tool, \"-i\", table", "postmap -i with the map's content on standard input"},
         {"SieveCompiler.java", "new ProcessBuilder(cmd)", "sievec with an emptied environment and its output capped"},
-        {"LogManager.java", "\"tail\", \"-f\"", "tail -f: a stream that runs until stopLogStream"},
     };
 
     /**

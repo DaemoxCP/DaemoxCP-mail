@@ -856,12 +856,6 @@ public class PfFirewallManager {
         public String anchorContent;
     }
 
-    /**
-     * Checks that /etc/pf.conf names 'anchor "panel-fw"', raises the table limit and has no 'load anchor panel-fw';
-     * if not, writes it so through PfConfFile: only a text pfctl accepts replaces it, and if pf refuses to load it the
-     * pf.conf of before goes back. Until 15/12/2026 it was written in place without asking pfctl and kept when the
-     * load failed: pf would refuse it again at the next boot, with every port open.
-     */
     /** The lines this needs in a pf.conf that is not the panel's; null if it is the panel's, or has them all. */
     private String missingInOthers() throws IOException {
         Path pfConf = PfConfFile.path();
@@ -882,6 +876,12 @@ public class PfFirewallManager {
         return Math.max((countTotalGeoCidrs() + state.whitelistCidrs.size() + state.blacklistCidrs.size()) * 2L, 2_000_000L);
     }
 
+    /**
+     * In a pf.conf that is the panel's own: checks that it names 'anchor "panel-fw"', raises the table limit and has no 'load anchor panel-fw';
+     * if not, writes it so through PfConfFile: only a text pfctl accepts replaces it, and if pf refuses to load it the
+     * pf.conf of before goes back. Until 15/12/2026 it was written in place without asking pfctl and kept when the
+     * load failed: pf would refuse it again at the next boot, with every port open.
+     */
     private void ensureAnchorInPfConf() throws IOException {
         Path pfConf = PfConfFile.path();
         if (!Files.exists(pfConf)) return;

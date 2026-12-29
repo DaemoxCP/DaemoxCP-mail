@@ -306,11 +306,11 @@ final class TerminalMenu {
         return MenuPages.Left.MENU;
     }
 
-    /** On a new server what is about to be installed; on one that has a mail server what is deleted, and Enter alone does not go on. */
     /** What is asked where there is a mail server already, and whether somebody else made it; the tests have their own. */
     static java.util.function.Supplier<String> here = InstallQuestion::text;
     static java.util.function.BooleanSupplier others = InstallQuestion::othersHere;
 
+    /** On a new server what is about to be installed; on one that has a mail server what is deleted, and Enter alone does not go on. */
     private boolean accepted(String title, Now now, String host, List<String> warnings) {
         String question = here.get();
         if (!question.isEmpty())

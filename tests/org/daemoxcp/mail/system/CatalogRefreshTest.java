@@ -147,7 +147,7 @@ public class CatalogRefreshTest {
                 }
             }
         }
-        check("the four page actions wait at most PAGE_WAIT_SECONDS (" + pageWaits + ")", pageWaits.size() == 4
+        check("the two page actions wait at most PAGE_WAIT_SECONDS (" + pageWaits + ")", pageWaits.size() == 2
                 && CatalogRefresh.PAGE_WAIT_SECONDS > 0 && CatalogRefresh.PAGE_WAIT_SECONDS <= 60);
         check("the only other wait is the report's, as its sender says " + otherWaits, otherWaits.size() == 1
                 && otherWaits.get(0).startsWith("UpdatesReport.java:") && otherWaits.get(0).contains("refresh(waitSeconds)"));

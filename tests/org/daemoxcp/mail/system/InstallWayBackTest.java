@@ -135,6 +135,9 @@ public class InstallWayBackTest {
         PendingDbPassword.postfixMap = cwd.resolve("mysql-virtual-domains.cf");
         // The installation prepares the webmail's certificate too: here, not in the real server's folder (26/12/2026).
         org.daemoxcp.mail.security.TestHooks.webmailCertificateIn(cwd.resolve("roundcube-ssl"));
+        // At its end it closes the server's ports, this panel's own by its name: not in the real firewall, where the name
+        // it has here (none) would open the real panel's port to everybody (29/12/2026).
+        org.daemoxcp.mail.security.TestHooks.pfConfIn(cwd);
         Main.dbManager = new dataBaseManager();
         Main.dbManager.ensureMailHostnameColumn();
         Main.dbManager.ensureSslChainColumn();

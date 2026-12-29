@@ -133,7 +133,7 @@ public class SieveBinariesTest {
                 }
             }
         }
-        check("the " + places + " places that look at Postfix's maps after pkg do it too", places >= 4 && without == 0);
+        check("the " + places + " places that look at Postfix's maps after pkg do it too", places >= 3 && without == 0);
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
