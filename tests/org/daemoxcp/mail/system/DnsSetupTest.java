@@ -406,6 +406,16 @@ public class DnsSetupTest {
         for (int i = 0; i < 200 && DnsSetup.status().has("step"); i++) Thread.sleep(25);
         check("  with no answer: not well, and what to do is said", !DnsSetup.status().getJSONObject("last").getBoolean("done"));
 
+        System.out.println("\n== The server's time, written as the reader writes one ==");
+        String english = TimeSetup.written("2026-12-30T00:06 CET");
+        I18n.setCurrent("it");
+        String italian = TimeSetup.written("2026-12-30T00:06 CET"), offset = TimeSetup.written("2026-12-30T21:36 +0330");
+        I18n.setCurrent("en");
+        check("in English: " + english, english.contains("Dec 30, 2026") && english.contains("12:06 AM") && english.endsWith(" CET"));
+        check("in Italian: " + italian, italian.startsWith("30 dic 2026") && italian.contains("00:06") && italian.endsWith(" CET"));
+        check("a zone without letters: " + offset, offset.contains("21:36") && offset.endsWith(" +0330"));
+        check("what is not a time stays as it came", TimeSetup.written("").isEmpty() && TimeSetup.written("date: no").equals("date: no"));
+
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }

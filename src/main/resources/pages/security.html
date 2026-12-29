@@ -15,7 +15,7 @@
 {{part:bans-card}}
             <!-- Setup Wizard / Health Check -->
             <div class="card mb-4">
-                <div class="card-header d-flex justify-content-between align-items-center">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h2 class="card-heading"><i class="fas fa-stethoscope me-2" aria-hidden="true"></i>{{t:sec.f2bState}} <small class="ms-2" id="fhcOverallStatus"></small></h2>
                     <div class="d-flex gap-2 flex-wrap">
                         <button class="btn btn-sm btn-warning d-none" id="btnFixAll" data-on-click="runFhcFixAll()">
@@ -56,7 +56,7 @@
 
             <!-- Postfix Aliases Health / Auto-fix -->
             <div class="card mb-4">
-                <div class="card-header d-flex justify-content-between align-items-center">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h2 class="card-heading"><i class="fas fa-at me-2" aria-hidden="true"></i>{{t:sec.paliasTitle}} <small class="ms-2" id="paliasOverallBadge"></small></h2>
                     <div class="d-flex gap-2">
                         <button class="btn btn-sm btn-warning d-none" id="paliasFixBtn" data-on-click="paliasFix()">

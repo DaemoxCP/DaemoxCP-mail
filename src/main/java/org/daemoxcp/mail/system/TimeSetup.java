@@ -41,9 +41,17 @@ public final class TimeSetup {
         return AtBoot.missing("ntpd") == null && Shell.run(Duration.ofSeconds(20), "/usr/sbin/service", "ntpd", "onestatus").success();
     }
 
-    /** The time as the server says it, in the zone just chosen: this process may still have the one it started with. */
+    /** The time as the server says it, in the zone just chosen (this process may still have the one it started with), written as the reader writes one. */
     public static String clockNow() {
-        return Shell.run(Duration.ofSeconds(10), "/bin/date", "+%Y-%m-%d %H:%M %Z").outputTrim();
+        return written(Shell.run(Duration.ofSeconds(10), "/bin/date", "+%Y-%m-%dT%H:%M %Z").outputTrim());
+    }
+
+    /** What date said, "2026-12-30T00:06 CET", in the reader's own shape; as it came, when it is something else. */
+    static String written(String said) {
+        String[] p = said.split(" ", 2);
+        try {
+            return p.length < 2 ? said : I18n.dateTime(java.time.LocalDateTime.parse(p[0]).atZone(java.time.ZoneOffset.UTC), false) + " " + p[1];
+        } catch (java.time.format.DateTimeParseException e) { return said; }
     }
 
     /** What the browser shows: the clock as the server says it, its zone, every zone there is. */

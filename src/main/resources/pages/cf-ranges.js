@@ -15,7 +15,7 @@
         function cfSource(r) {
             return r.source === 'cloudflare.com' && r.updatedAt
                 ? t('cfi.fromCloudflare.html', { date: escHtml(panelDateTime(r.updatedAt)) })
-                : t('cfi.builtIn.html', { date: escHtml(r.builtInOn || '?') });
+                : t('cfi.builtIn.html', { date: escHtml(r.builtInOn ? panelDate(r.builtInOn) : '?') });
         }
 
         // Every text with its key written in full: that is how I18nTest finds them in both languages.

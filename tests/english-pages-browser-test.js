@@ -161,7 +161,7 @@ const API = {
     })[body.action] || { success: true },
     // Updates: one endpoint, the reply depends on the action in the body.
     'POST /api/updates': (q, body) => ({
-        time_status: { success: true, clock: true, zone: 'Europe/Rome', now: '2026-12-28 14:34 CET', areas: [
+        time_status: { success: true, clock: true, zone: 'Europe/Rome', now: 'Dec 28, 2026, 2:34 PM CET', areas: [
             { area: 'Europe', zones: [{ zone: 'Europe/Rome', city: 'Rome', distance: 'UTC+01:00' }] }] },
         dns_status: { success: true, signed: true, customText: 'One to three addresses.', now: { kind: 'own', name: 'The server itself', servers: [], encrypted: false, line: 'the server itself' },
             options: [{ kind: 'own', name: 'The server itself', servers: [], encrypted: false, text: 'It asks whoever publishes each name.' }] },

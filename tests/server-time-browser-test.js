@@ -27,7 +27,7 @@ function fresh() {
     asked.length = 0;
     refuse = false;
     off = '';
-    state = { success: true, clock: true, zone: 'Europe/Rome', now: '2026-12-28 14:34 CET', areas: [
+    state = { success: true, clock: true, zone: 'Europe/Rome', now: 'Dec 28, 2026, 2:34 PM CET', areas: [
         { area: 'America', zones: [{ zone: 'America/Argentina/Buenos_Aires', city: 'Argentina / Buenos Aires', distance: 'UTC-03:00' }, { zone: 'America/New_York', city: 'New York', distance: 'UTC-05:00' }] },
         { area: 'Europe', zones: [{ zone: 'Europe/Lisbon', city: 'Lisbon', distance: 'UTC+00:00' }, { zone: 'Europe/Rome', city: 'Rome' + XSS, distance: 'UTC+01:00' }] },
         { area: 'UTC', zones: [{ zone: 'UTC', city: 'UTC', distance: 'UTC+00:00' }] }] };
@@ -58,7 +58,7 @@ async function serve(route) {
     if (body.action === 'time_zone') {
         asked.push(body);
         if (refuse) return json(route, { success: false, error: 'tzsetup did not set it.' + XSS });
-        state = { ...state, zone: body.zone, now: '2026-12-28 08:34 EST' };
+        state = { ...state, zone: body.zone, now: 'Dec 28, 2026, 8:34 AM EST' };
         return json(route, { ...state, changed: true, off });
     }
     return json(route, { success: false, error: 'not in this test' });
@@ -82,7 +82,7 @@ async function serve(route) {
         await page.waitForSelector('#time-change:enabled');
         const text = s => page.locator(s).innerText();
         const cities = () => page.$$eval('#time-city option', o => o.map(x => x.textContent));
-        check(where + ': what the clock says, with its zone', (await text('#time-now')) === say('serverTime.now', { time: '2026-12-28 14:34 CET', zone: 'Europe/Rome' }));
+        check(where + ': what the clock says, with its zone', (await text('#time-now')) === say('serverTime.now', { time: 'Dec 28, 2026, 2:34 PM CET', zone: 'Europe/Rome' }));
         check(where + ': the area and the city of now chosen', await page.$eval('#time-area', s => s.selectedOptions[0].textContent) === 'Europe'
             && await page.inputValue('#time-city') === 'Europe/Rome');
         check(where + ': each city with how far it is, its name as text', (await cities()).join('|') === 'Lisbon (UTC+00:00)|Rome' + XSS + ' (UTC+01:00)');
