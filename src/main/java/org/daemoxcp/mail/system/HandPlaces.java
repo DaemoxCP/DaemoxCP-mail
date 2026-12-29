@@ -73,7 +73,7 @@ public final class HandPlaces {
     }
 
     static Place dane() {
-        return Place.part("dane", MAIN_CF, () -> !postfix() ? null : line(PostfixDane.LEVEL, value(PostfixDane.LEVEL)) + "\n" + line(PostfixDane.DNS, value(PostfixDane.DNS)),
+        return Place.part("dane", MAIN_CF, () -> !postfix() ? null : (written(PostfixDane.LEVEL, "dane") + "\n" + written(PostfixDane.DNS, "dnssec")).strip(),
                 () -> {
                     if (!postfix()) return null;
                     String level = value(PostfixDane.LEVEL), dns = value(PostfixDane.DNS);
@@ -244,7 +244,7 @@ public final class HandPlaces {
     }
 
     static Place syslog() {
-        return Place.part("syslog", Path.of("/etc/rc.conf"), () -> "syslogd_flags=\"" + rc("syslogd_flags") + "\"",
+        return Place.part("syslog", Path.of("/etc/rc.conf"), () -> inRcConf("syslogd_flags") || SyslogNetwork.closed(rc("syslogd_flags")) ? "syslogd_flags=\"" + rc("syslogd_flags") + "\"" : "",
                 () -> SyslogNetwork.confLines().stream().anyMatch(l -> SyslogNetwork.FORWARD.matcher(l).find()) ? null
                         : "syslogd_flags=\"" + (SyslogNetwork.closed(rc("syslogd_flags")) ? rc("syslogd_flags") : "-ss") + "\"",
                 SyslogNetwork::ensureAtBoot).before(() -> Shell.run(Duration.ofSeconds(10), "sysrc", "syslogd_flags=-s")).service("syslogd").since(BEFORE);
@@ -567,7 +567,7 @@ public final class HandPlaces {
     // ===================== reading =====================
 
     private static Place setting(String id, String name, UnaryOperator<String> wanted, Runnable repair) {
-        return Place.part(id, MAIN_CF, () -> postfix() ? line(name, value(name)) : null, () -> {
+        return Place.part(id, MAIN_CF, () -> postfix() ? written(name, wanted.apply(value(name))) : null, () -> {
             String w = postfix() ? wanted.apply(value(name)) : null;
             return w == null ? null : line(name, w);
         }, repair).since(BEFORE);
@@ -583,6 +583,12 @@ public final class HandPlaces {
     }
 
     private static String value(String setting) throws IOException { return postconf("-h", setting); }
+
+    /** What main.cf says of a setting; "" when it says nothing of it and Postfix's own value is not the panel's. */
+    private static String written(String name, String panels) throws IOException {
+        String v = value(name);
+        return v.equals(panels) || !postconf("-n", name).isEmpty() ? line(name, v) : "";
+    }
 
     /** A value of master.cf, "" when it says none: postconf's own messages are not values. */
     private static String own(String... args) {
@@ -641,6 +647,12 @@ public final class HandPlaces {
     private static String rc(String name) {
         Shell.Result r = Shell.run(Duration.ofSeconds(10), "sysrc", "-n", name);
         return r.success() ? r.outputTrim() : "";
+    }
+
+    /** Whether one of the server's own files says it, and not only FreeBSD's defaults. */
+    private static boolean inRcConf(String name) {
+        Shell.Result r = Shell.run(Duration.ofSeconds(10), "sysrc", "-nF", name);
+        return r.success() && !r.outputTrim().startsWith("/etc/defaults/");
     }
 
     private static volatile RoundcubeSsoManager sso;

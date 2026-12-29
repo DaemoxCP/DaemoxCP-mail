@@ -228,6 +228,19 @@ public class HandEditsTest {
         check("  asked for: a file of its own, theirs as it was", !Files.isSymbolicLink(file("link")) && is("link").equals("ours\n") && is("theirs").equals("ours\nmine\n")
                 && !Files.exists(file(".link.by-hand"), java.nio.file.LinkOption.NOFOLLOW_LINKS) && !Files.exists(file(".link.copy")));
 
+        // A line of the panel's in a file of somebody's that a link leads to (rc.conf in git), which says nothing of it yet
+        Files.writeString(file("theirs-rc"), "host=mine\n");
+        Files.createSymbolicLink(file("rc"), file("theirs-rc"));
+        HandEdits.Text says = () -> is("rc").lines().filter(l -> l.startsWith("flags=")).findFirst().orElse("");
+        Place line = Place.part("line", file("rc"), says, () -> "flags=-ss", () -> write(file("theirs-rc"), "host=mine\nflags=-ss\n"));
+        int kept = copies().size();
+        check("a linked file that says nothing of it: nobody's by hand, written where it leads, no copy of nothing", !HandEdits.theirs(line) && HandEdits.tend(line)
+                && is("theirs-rc").equals("host=mine\nflags=-ss\n") && Files.isSymbolicLink(file("rc")) && copies().size() == kept);
+        Files.writeString(file("theirs-rc"), "host=mine\n");
+        check("  taken away there afterwards: it stays away, and is shown", !HandEdits.tend(line) && HandEdits.theirs(line) && is("theirs-rc").equals("host=mine\n") && listed(line, "", "flags=-ss"));
+        Files.writeString(file("theirs-rc"), "host=mine\nflags=-l\n");
+        check("  another value there: theirs", !HandEdits.tend(line) && listed(line, "flags=-l", "flags=-ss"));
+
         System.out.println("\n== 7. A folder that is a link, letters that are not in UTF-8, copies");
         Files.createDirectory(file("git"));
         Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwxr-xr-x"));
@@ -305,6 +318,13 @@ public class HandEditsTest {
         wanted = "ours, later\n";
         check("an installation wrote everything: what was noted of the server before it is gone", !Files.readString(file("by-hand.json")).contains("\"a\"")
                 && HandEdits.tend(j) && is("j").equals("ours, later\n"));
+        Files.writeString(file("q"), "half, as the installation leaves it\n");
+        Files.writeString(file("r"), "half, as the installation leaves it\n");
+        HandEdits.installed(List.of(j, whole("q"), whole("r")));
+        Files.writeString(file("r"), "half, and mine\n");
+        int aside = copies().size();
+        check("  what the panel's first start completes: nobody's by hand, no copy of it", HandEdits.tend(whole("q")) && is("q").equals("ours, later\n") && copies().size() == aside);
+        check("  changed between the installation and that start: it stays, and is shown", !HandEdits.tend(whole("r")) && listed(whole("r"), "half, and mine\n", "ours, later\n"));
         Files.writeString(file("j"), "written anew by a work of the panel's\n");
         HandEdits.again(j);
         check("after a work of the panel's that wrote the file anew: as the panel wants", is("j").equals("ours, later\n") && !HandEdits.theirs(j));

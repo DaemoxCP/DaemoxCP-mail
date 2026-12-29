@@ -249,7 +249,8 @@ public final class HandEdits {
     private static boolean byHand(Place p, State s) throws Exception {
         if (p.id.equals(asked.get())) return false;
         if (s.right() || s.wanted == null && s.now == null) return false;
-        if (p.files.stream().anyMatch(f -> LinkTarget.link(f) != null)) return true;
+        // What a linked file says is of whoever keeps it. Where it says nothing of this place, only the notes below know of a hand in it.
+        if (s.now != null && !s.now.isBlank() && p.files.stream().anyMatch(f -> LinkTarget.link(f) != null)) return true;
         if (p.mine != null) return !p.mine.test(s.now);
         JSONObject noted = noted(p);
         String left = noted.optString("left", null);
@@ -286,7 +287,7 @@ public final class HandEdits {
                 settle(List.of(p));
                 return false;
             }
-            if (s.differs() && s.now != null && !noted(p).has("left")) copy = aside(p, s.now);
+            if (s.differs() && s.now != null && (s.all != null || !s.now.isBlank()) && !noted(p).has("left")) copy = aside(p, s.now);
         } catch (Exception e) {
             LOGGER.info("[HandEdits] " + p.where + " could not be compared, and is left as it is (" + p.id + "): " + e.getMessage());
             return false;
@@ -365,6 +366,25 @@ public final class HandEdits {
             LOGGER.info("[HandEdits] " + file + " was not made anew: " + e.getMessage());
         }
         settle(places);
+        // What the panel's first start completes is as the installation wrote it, nobody's by hand: unless it changes before that start.
+        Map<String, JSONObject> out = new LinkedHashMap<>();
+        for (Place p : places) {
+            try {
+                State s = p.read();
+                if (s.differs() && s.all == null && s.now != null && !s.now.isBlank() && p.files.stream().noneMatch(f -> LinkTarget.link(f) != null)) {
+                    JSONObject now = new JSONObject().put("left", print(s.now));
+                    if (p.version != null) now.put("version", Objects.toString(p.version.get(), ""));
+                    out.put(p.id, now);
+                }
+            } catch (Exception e) {
+                LOGGER.info("[HandEdits] " + p.where + ": what is there now could not be noted (" + p.id + "): " + e.getMessage());
+            }
+        }
+        try {
+            if (!out.isEmpty()) note(out);
+        } catch (Exception e) {
+            LOGGER.info("[HandEdits] " + file + " was not written: " + e.getMessage());
+        }
     }
 
     /**
