@@ -318,6 +318,7 @@ public class ServiceFolderLinksTest {
 
             section("7. The resolver's files, read and written by a change of DNS (DnsSetup)", () -> {
                 Path fc = Path.of("/var/unbound/forward.conf"), aside = Path.of("/var/unbound/forward.conf.test-aside");
+                Path twin = Path.of("/var/db/daemoxcp-test-victim-forward");
                 boolean had = Files.exists(fc, LinkOption.NOFOLLOW_LINKS);
                 if (had) sh("mv " + fc + " " + aside);
                 Path v = victim(base, "victim-forward", "forward-zone:\n    name: \".\"\n    forward-addr: 192.0.2.1\n");
@@ -330,10 +331,12 @@ public class ServiceFolderLinksTest {
                             why == null && state(fc).startsWith("root:unbound rw-r--r-- [") && state(fc).contains("] # DaemoxCP Mail"));
                     check("the root file behind the link untouched (" + state(v).replace('\n', ' ') + ")", state(v).equals(before));
                     sh("rm -f " + fc);
-                    Files.createLink(fc, v);
+                    // In /var/db: a second name is only possible on the same dataset, and /var/tmp is another one.
+                    Files.writeString(twin, "forward-zone:\n    name: \".\"\n");
+                    Files.createLink(fc, twin);
                     check("a second name of a root file is not read either", DnsSetup.readThere(fc).isEmpty());
                     DnsSetup.place(fc, "# DaemoxCP Mail: a test\n");
-                    check("  nor written", Files.readString(v).startsWith("forward-zone:"));
+                    check("  nor written", Files.readString(twin).startsWith("forward-zone:"));
                     sh("chflags schg " + fc);
                     ForwardConfUnlocked.ensureAtBoot();
                     check("  locked by a version until 1.0.9: unlocked at the start", !state(fc).contains("schg") && state(fc).contains("# DaemoxCP Mail"));
@@ -345,7 +348,7 @@ public class ServiceFolderLinksTest {
                     check("  a link in its place: neither it nor what it leads to is touched", !state(v).contains("schg")
                             && sh("ls -ldo " + fc).output().contains("schg"));
                 } finally {
-                    sh("chflags -h noschg " + fc + "; chflags noschg '" + v + "'; rm -f " + fc);
+                    sh("chflags -h noschg " + fc + "; chflags noschg '" + v + "'; rm -f " + fc + " " + twin);
                     if (had) sh("mv " + aside + " " + fc);
                 }
             });

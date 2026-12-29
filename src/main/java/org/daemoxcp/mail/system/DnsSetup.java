@@ -283,10 +283,12 @@ public final class DnsSetup {
 
     /**
      * A file in the resolver's folder, which belongs to the user unbound: a link put there in place of a file would have root
-     * write, or read, somewhere else. So it is put by install(1) from inside the real folder. Null when it is in place.
+     * write, or read, somewhere else. So it is made in the panel's own folder and put by install(1) from inside the real one. Null
+     * when it is in place.
      */
     static String place(Path file, String text) throws IOException {
-        Path tmp = Files.createTempFile("daemoxcp-dns", ".conf");
+        Files.createDirectories(state);
+        Path tmp = state.resolve("dns-new.conf");
         try {
             Files.writeString(tmp, text, StandardCharsets.UTF_8);
             Shell.Result r = runner.run(SHORT, "/bin/sh", "-c", "cd \"$1\" && [ \"$(pwd -P)\" = \"$1\" ] && install -S -m 644 -o root -g unbound \"$2\" \"$3\"",
