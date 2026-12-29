@@ -5216,7 +5216,7 @@
   "set.hostnameChanging": "Cambio hostname in corso...",
   "set.hostnameMismatch": "L'hostname non è lo stesso in tutti i componenti: usa il pulsante di modifica per allinearlo.",
   "set.hostnameWarning.html": "<strong>Attenzione:</strong> cambiare l'hostname del server di posta tocca SMTP, IMAP, POP3, i certificati SSL e i record DNS. Il pannello aggiorna da solo tutto quello che può e ti guida nei passi da fare a mano.",
-  "set.intro": "Le impostazioni del pannello: chi può aprirlo, porta 465, rapporto periodico, password delle caselle, chiavi SSH di root, nome del server, dominio della webmail, POP3, IPv4 e IPv6. Il tuo account è nel pulsante col tuo nome, in alto.",
+  "set.intro": "Le impostazioni del pannello: chi può aprirlo, porta 465, rapporto periodico, password delle caselle, chiavi SSH di root, nome del server, dominio della webmail, filtro antispam fermo, POP3, IPv4 e IPv6. Il tuo account è nel pulsante col tuo nome, in alto.",
   "set.keyBase64": "chiave privata (base64)",
   "set.keyCopied": "Chiave privata copiata negli appunti. Incollala SUBITO nel tuo gestore di password.",
   "set.keyPem": "La chiave deve essere in formato PEM (comincia con -----BEGIN PRIVATE KEY----- o -----BEGIN RSA PRIVATE KEY-----)",

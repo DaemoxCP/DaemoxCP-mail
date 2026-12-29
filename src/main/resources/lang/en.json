@@ -5216,7 +5216,7 @@
   "set.hostnameChanging": "Changing the hostname...",
   "set.hostnameMismatch": "The hostname is not the same in every component: use the edit button to line it up.",
   "set.hostnameWarning.html": "<strong>Warning:</strong> changing the mail server hostname affects SMTP, IMAP, POP3, the SSL certificates and the DNS records. The panel updates by itself everything it can and guides you through the steps to do by hand.",
-  "set.intro": "Panel settings: who can open it, port 465, periodic report, the mailboxes' passwords, root's SSH keys, server name, webmail domain, POP3, IPv4 and IPv6. Your account is behind the button with your name, at the top.",
+  "set.intro": "Panel settings: who can open it, port 465, periodic report, the mailboxes' passwords, root's SSH keys, server name, webmail domain, a stopped spam filter, POP3, IPv4 and IPv6. Your account is behind the button with your name, at the top.",
   "set.keyBase64": "private key (base64)",
   "set.keyCopied": "Private key copied to the clipboard. Paste it RIGHT AWAY into your password manager.",
   "set.keyPem": "The key must be in PEM format (it starts with -----BEGIN PRIVATE KEY----- or -----BEGIN RSA PRIVATE KEY-----)",
