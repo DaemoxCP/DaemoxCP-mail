@@ -285,7 +285,7 @@ public final class DnsSetup {
      * A file in the resolver's folder, which belongs to the user unbound: a link put there in place of a file would have root
      * write, or read, somewhere else. So it is put by install(1) from inside the real folder. Null when it is in place.
      */
-    private static String place(Path file, String text) throws IOException {
+    static String place(Path file, String text) throws IOException {
         Path tmp = Files.createTempFile("daemoxcp-dns", ".conf");
         try {
             Files.writeString(tmp, text, StandardCharsets.UTF_8);

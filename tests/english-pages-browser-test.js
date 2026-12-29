@@ -112,7 +112,6 @@ const API = {
         { ok: false, unknown: true, label: 'The bans are really in the firewall (pf table and rule)',
           status: '6 of 7 jails checked and fine | daemoxcp-mail-public: not measured: fail2ban did not answer: it is restarting.',
           impact: 'This is not a fault found: I could not look, even reading a second time a few seconds later.' }] },
-    'GET /api/unbound_health': { success: true, all_ok: true, checks: [{ ok: true, label: 'unbound running', status: 'listening on 127.0.0.1' }] },
     'GET /api/clamav_health': { success: true, all_ok: false, checks: [
         { ok: true, label: 'ClamAV installed', status: 'clamav 1.4' },
         { ok: false, label: 'Rspamd uses ClamAV', status: 'antivirus.conf missing', impact: 'mail is not scanned', fix_description: 'Writes antivirus.conf', fix_action: 'configure_rspamd' }] },
@@ -160,6 +159,10 @@ const API = {
     })[body.action] || { success: true },
     // Updates: one endpoint, the reply depends on the action in the body.
     'POST /api/updates': (q, body) => ({
+        time_status: { success: true, clock: true, zone: 'Europe/Rome', now: '2026-12-28 14:34 CET', areas: [
+            { area: 'Europe', zones: [{ zone: 'Europe/Rome', city: 'Rome', distance: 'UTC+01:00' }] }] },
+        dns_status: { success: true, signed: true, customText: 'One to three addresses.', now: { kind: 'own', name: 'The server itself', servers: [], encrypted: false, line: 'the server itself' },
+            options: [{ kind: 'own', name: 'The server itself', servers: [], encrypted: false, text: 'It asks whoever publishes each name.' }] },
         branch_status: { success: true, branch: 'quarterly', explanation: 'Quarterly is the default.', changeable: true, destination: ['latest'], panelOwnedFile: false,
                       repository: [{ name: 'FreeBSD', role: 'packages', branch: 'quarterly', enabled: true, url: 'pkg+https://pkg.FreeBSD.org/...' }] },
         os_status: { success: true, installedKernel: '15.0-RELEASE-p3', uname: '15.0-RELEASE-p3', restartNeeded: false, userland: '15.0-RELEASE-p3',
@@ -254,7 +257,6 @@ const VISITS = [
         await page.waitForSelector('#bansBody .ip-badge');
         await page.waitForSelector('#bansWarnings .alert');
         await page.waitForSelector('#fhcContainer .list-group-item');
-        await page.waitForSelector('#ubContainer .alert-success');
         await page.waitForSelector('#cavContainer .btn-warning');
         await page.waitForSelector('#paliasBody table');
         await page.waitForSelector('#jailLiveBody .p-2');

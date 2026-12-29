@@ -118,10 +118,8 @@ async function serve(route) {
 
         console.log('\n== 2. Security: "fix everything" ==');
         await page.goto(BASE + '/security');
-        await page.waitForFunction(() => typeof runFhcFixAll === 'function' && typeof runUbFixAll === 'function'
-            && typeof runCavFixAll === 'function', null, { timeout: 10000 });
+        await page.waitForFunction(() => typeof runFhcFixAll === 'function' && typeof runCavFixAll === 'function', null, { timeout: 10000 });
         for (const [api, fn, report, name] of [['/api/fail2ban_health', 'runFhcFixAll', 'fhcFixAllReport', 'Fail2ban'],
-            ['/api/unbound_health', 'runUbFixAll', 'ubFixAllReport', 'Unbound'],
             ['/api/clamav_health', 'runCavFixAll', 'cavFixAllReport', 'ClamAV']]) {
             one(name + ' refused: one red notice', await answer(api + ' fix_all', { success: false, error: name + ' refused B' }, fn),
                 name + ' refused B');

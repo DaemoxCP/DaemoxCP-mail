@@ -44,7 +44,7 @@ const COMMIT = 'ca5c22430963bcd278bfdcc80e2e973642c07eb5';
 function uptimeReply(o) {
     const now = Date.now() + SKEW;
     return { success: true, startedAt: new Date(now - (o.up ?? UP) * 1000).toISOString(), now: new Date(now).toISOString(),
-             uptimeSeconds: o.up ?? UP, details: o.details ?? true };
+             uptimeSeconds: o.up ?? UP, details: o.details ?? true, ...((o.details ?? true) ? { zone: 'Asia/Tokyo', dns: 'Quad9: 9.9.9.9, 149.112.112.112' } : {}) };
 }
 function detailsReply(o) {
     return Object.assign({ success: true, version: '1.0', build: '408', commit: COMMIT, modified: false, builtAt: '2026-11-07T14:50:43Z',
@@ -159,6 +159,10 @@ async function remote() {
         && /(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/.test(started.text));
     check('  and the UTC instant in <time datetime>', /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(started.datetime) && started.title === started.datetime);
     check('the status line says nothing when all went well', await text(page, '#panelInfoState') === '');
+    const tokyo = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo' }).format(new Date(Date.now() + SKEW));
+    check('the server\'s time zone, with the hour there, and its DNS: ' + await text(page, '#panelInfoZone') + ' | ' + await text(page, '#panelInfoDns'),
+        (await text(page, '#panelInfoZone')).includes('Asia/Tokyo') && (await text(page, '#panelInfoZone')).replace(/^0?/, '').includes(tokyo.slice(3)) && await text(page, '#panelInfoDns') === 'Quad9: 9.9.9.9, 149.112.112.112');
+    check('  each leads to where it is changed', await page.$eval('#panelInfoZone', a => a.getAttribute('href')) === '/diagnostics#server-time' && await page.$eval('#panelInfoDns', a => a.getAttribute('href')) === '/diagnostics#server-dns');
     await page.evaluate(() => { panelInfo.offsetMs += 2 * 60 * 1000; panelInfoTick(); });
     check('it moves on its own (two minutes later): ' + await text(page, '#panelInfoUptime'), /^3 days, 4 hours,? and 14 minutes$/.test(await text(page, '#panelInfoUptime')));
     await page.evaluate(() => { panelInfo.offsetMs -= 2 * 60 * 1000; panelInfoTick(); });
@@ -211,6 +215,7 @@ async function remote() {
     console.log('\n== 4. Permissions and other jars ==');
     ({ page, seen, errors } = await open(ctx, 'en', { details: false }));
     check('whoever cannot see the details has no eye', await page.$eval('#panelInfoToggle', b => b.hidden) && !seen.includes('GET details'));
+    check('  nor the server\'s time zone and DNS', !await page.isVisible('#panelInfoServer'));
     await page.close();
     ({ page, seen, errors } = await open(ctx, 'en', { forbidden: true }));
     await page.click('#panelInfoToggle');

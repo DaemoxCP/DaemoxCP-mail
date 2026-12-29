@@ -26,7 +26,7 @@ const asked = [];
 function fresh() {
     asked.length = 0;
     refuse = false;
-    state = { success: true, zone: 'Europe/Rome', now: '2026-12-28 14:34 CET', areas: [
+    state = { success: true, clock: true, zone: 'Europe/Rome', now: '2026-12-28 14:34 CET', areas: [
         { area: 'America', zones: [{ zone: 'America/Argentina/Buenos_Aires', city: 'Argentina / Buenos Aires', distance: 'UTC-03:00' }, { zone: 'America/New_York', city: 'New York', distance: 'UTC-05:00' }] },
         { area: 'Europe', zones: [{ zone: 'Europe/Lisbon', city: 'Lisbon', distance: 'UTC+00:00' }, { zone: 'Europe/Rome', city: 'Rome' + XSS, distance: 'UTC+01:00' }] },
         { area: 'UTC', zones: [{ zone: 'UTC', city: 'UTC', distance: 'UTC+00:00' }] }] };
@@ -53,6 +53,7 @@ async function serve(route) {
     try { body = JSON.parse(req.postData() || '{}'); } catch (e) { /* not JSON */ }
     if (p !== '/api/updates') return json(route, { success: true });
     if (body.action === 'time_status') return json(route, state);
+    if (body.action === 'time_clock') { asked.push(body); state = { ...state, clock: true }; return json(route, state); }
     if (body.action === 'time_zone') {
         asked.push(body);
         if (refuse) return json(route, { success: false, error: 'tzsetup did not set it.' + XSS });
@@ -103,6 +104,15 @@ async function serve(route) {
         await refusal.waitFor();
         check(where + ': a refusal in the server\'s words, the page still usable', (await refusal.innerText()).includes('tzsetup did not set it.' + XSS)
             && await page.locator('#time-change').isEnabled() && await page.locator('#time-result .alert-success').count() === 0);
+        check(where + ': ntpd keeps the clock right: said, no button', (await text('#time-clock')) === say('serverTime.clock') && !await page.isVisible('#time-keep'));
+        state = { ...state, clock: false };
+        await page.reload();
+        await page.waitForSelector('#time-keep:visible');
+        const off = await text('#time-clock');
+        asked.length = 0;
+        await page.click('#time-keep');
+        await page.waitForSelector('#time-keep', { state: 'hidden' });
+        check(where + ': ntpd off: said, and turned on from there', off === say('serverTime.clockNot') && asked.length === 1 && asked[0].action === 'time_clock' && (await text('#time-clock')) === say('serverTime.clock'));
         const wideness = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         check(where + ': nothing goes out of the screen', wideness <= 0, String(wideness));
         check(where + ': no error, nothing injected, nothing refused by the page\'s policy', errors.length === 0 && !(await page.evaluate(() => window.injected)),

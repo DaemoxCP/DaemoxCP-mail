@@ -211,7 +211,7 @@ public final class Followers {
      * The lists' servers as they are now, for a resolver that asks somebody else. A list
      * that did not answer keeps the servers it had.
      */
-    private static void refresh() {
+    static void refresh() {
         DnsChoice c = DnsSetup.now();
         if (c.servers().isEmpty() || !c.throughOwn()) return;
         String is = DnsSetup.ownConf();

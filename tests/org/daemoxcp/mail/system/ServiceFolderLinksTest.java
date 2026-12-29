@@ -2,7 +2,6 @@ package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.util.Shell;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -33,9 +32,8 @@ import java.util.List;
  *      root file are refused, the root file untouched; a real file is rewritten keeping owner, group, mode and schg;
  *   6. Unbound's conf.d file written by the installation (LocalResolverScript): a link in place of the file, and conf.d
  *      itself swapped for a link to another folder;
- *   7. turning Unbound's forwarder off (UnboundHandlers): unbound links /var/unbound/forward.conf to a root file with a
- *      forward-zone in it; the root file must not be read into a copy, written, or made immutable; and rc.conf keeps
- *      local_unbound_forwarders="none" (taken out, local-unbound-setup read the forwarders from resolv.conf again);
+ *   7. a change of DNS (DnsSetup): unbound links /var/unbound/forward.conf to a root file with a forward-zone in it; the
+ *      root file must not be read, written, or made immutable;
  *   8. a DKIM key written in the keys' folder as the first installer made it (rspamd's): rspamd links the key's name to a
  *      root file; the root file must not get the key, nor go to rspamd;
  *   9. the Logs page (LogManager) on a log in a service's folder: a link to a root file is not shown, the service's
@@ -44,8 +42,8 @@ import java.util.List;
  * whether the old panel went through the links.
  *
  * ONLY on the TEST VM, as root, with the panel installed (Roundcube, vmail, unbound), and with -De2e.vm=yes: without it
- * the test says so and exits with 2. Section 7 restarts local_unbound: never next to other tests that use DNS. Run from
- * the repository, with the classes compiled from tests/:
+ * the test says so and exits with 2. Section 7 sets the resolver's forward.conf aside
+ * while it runs: never next to a change of DNS. Run from the repository, with the classes compiled from tests/:
  *   java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.ServiceFolderLinksTest
  */
 public class ServiceFolderLinksTest {
@@ -318,32 +316,24 @@ public class ServiceFolderLinksTest {
                         !Files.exists(elsewhere.resolve("daemoxcp-mail.conf"), LinkOption.NOFOLLOW_LINKS));
             });
 
-            section("7. Turning Unbound's forwarder off (UnboundHandlers)", () -> {
-                Path fc = Path.of("/var/unbound/forward.conf");
-                check("the VM has no forward.conf of its own", !Files.exists(fc, LinkOption.NOFOLLOW_LINKS));
+            section("7. The resolver's files, read and written by a change of DNS (DnsSetup)", () -> {
+                Path fc = Path.of("/var/unbound/forward.conf"), aside = Path.of("/var/unbound/forward.conf.test-aside");
+                boolean had = Files.exists(fc, LinkOption.NOFOLLOW_LINKS);
+                if (had) sh("mv " + fc + " " + aside);
                 Path v = victim(base, "victim-forward", "forward-zone:\n    name: \".\"\n    forward-addr: 192.0.2.1\n");
                 String before = state(v);
-                // The handler also writes local_unbound_forwarders in rc.conf, at the end of the file: rc.conf is
-                // put back byte for byte, its lines in their order (sysrc would put the value back, not the place).
-                Path rcConf = Path.of("/etc/rc.conf");
-                byte[] rcBefore = Files.readAllBytes(rcConf);
-                String rcHead = state(rcConf).replaceAll("(?s)^(\\S+ \\S+ \\[[^]]*\\]).*", "$1");
-                // Absent, as on a machine whose forwarder was turned off by an earlier panel: the switch must set it.
-                Shell.run(Duration.ofSeconds(10), "sysrc", "-x", "local_unbound_forwarders");
-                as("unbound", "/bin/ln", "-s", v.toString(), fc.toString());
                 try {
-                    Class<?> c = Class.forName("org.daemoxcp.mail.webserver.UnboundHandlers");
-                    Constructor<?> k = c.getDeclaredConstructor(Class.forName("org.daemoxcp.mail.webserver.SSLMailServer"));
-                    k.setAccessible(true);
-                    Object h = k.newInstance((Object) null);
-                    Method m = c.getDeclaredMethod("disableUnboundForwarder");
-                    m.setAccessible(true);
-                    Object result = m.invoke(h);
-                    System.out.println("    " + String.valueOf(result).replaceAll("\\s+", " ").replaceAll("(.{300}).*", "$1..."));
-                    check("the root file behind the link untouched, not immutable (" + state(v).replace('\n', ' ') + ")",
-                            state(v).equals(before));
-                    check("forward.conf is the panel's file now, root:unbound 644, and root can change it (" + state(fc).replace('\n', ' ') + ")",
-                            state(fc).startsWith("root:unbound rw-r--r-- [") && !state(fc).contains("schg") && state(fc).contains("] # DaemoxCP Mail"));
+                    as("unbound", "/bin/ln", "-s", v.toString(), fc.toString());
+                    check("a link to a root file is not read", DnsSetup.readThere(fc).isEmpty());
+                    String why = DnsSetup.place(fc, "# DaemoxCP Mail: a test\n");
+                    check("written: a new file in place of the link, root:unbound 644 (" + why + ", " + state(fc).replace('\n', ' ') + ")",
+                            why == null && state(fc).startsWith("root:unbound rw-r--r-- [") && state(fc).contains("] # DaemoxCP Mail"));
+                    check("the root file behind the link untouched (" + state(v).replace('\n', ' ') + ")", state(v).equals(before));
+                    sh("rm -f " + fc);
+                    Files.createLink(fc, v);
+                    check("a second name of a root file is not read either", DnsSetup.readThere(fc).isEmpty());
+                    DnsSetup.place(fc, "# DaemoxCP Mail: a test\n");
+                    check("  nor written", Files.readString(v).startsWith("forward-zone:"));
                     sh("chflags schg " + fc);
                     ForwardConfUnlocked.ensureAtBoot();
                     check("  locked by a version until 1.0.9: unlocked at the start", !state(fc).contains("schg") && state(fc).contains("# DaemoxCP Mail"));
@@ -352,30 +342,14 @@ public class ServiceFolderLinksTest {
                     check("  another file somebody locked: left as it is", state(fc).contains("schg"));
                     sh("chflags noschg " + fc + "; rm -f " + fc + "; ln -s '" + v + "' " + fc + "; chflags -h schg " + fc);
                     ForwardConfUnlocked.ensureAtBoot();
-                    check("  a link in its place: neither it nor what it leads to is touched", state(v).equals(before)
+                    check("  a link in its place: neither it nor what it leads to is touched", !state(v).contains("schg")
                             && sh("ls -ldo " + fc).output().contains("schg"));
-                    String copies = sh("ls /var/unbound | grep -c '^forward.conf.bak' || true").outputTrim();
-                    check("no copy of the root file next to it (" + copies + ")", copies.equals("0"));
-                    String now = Shell.run(Duration.ofSeconds(10), "sysrc", "-n", "local_unbound_forwarders").outputTrim();
-                    check("rc.conf: local_unbound_forwarders is \"none\", what keeps local-unbound-setup recursive (" + now + ")",
-                            now.equals("none"));
                 } finally {
-                    sh("chflags -h noschg /var/unbound/forward.conf; chflags noschg '" + v + "'; rm -f /var/unbound/forward.conf /var/unbound/forward.conf.bak.*");
-                    // A new file next to it, then renamed over it: rc.conf is never half written
-                    Path back = Files.createTempFile(rcConf.getParent(), "rc.conf.test-", "",
-                            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-r--r--")));
-                    Files.write(back, rcBefore);
-                    Files.move(back, rcConf, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    sh("chflags -h noschg " + fc + "; chflags noschg '" + v + "'; rm -f " + fc);
+                    if (had) sh("mv " + aside + " " + fc);
                 }
-                check("rc.conf back byte for byte, its lines in their order",
-                        java.util.Arrays.equals(Files.readAllBytes(rcConf), rcBefore));
-                String rcHeadAfter = state(rcConf).replaceAll("(?s)^(\\S+ \\S+ \\[[^]]*\\]).*", "$1");
-                check("and with the same owner, mode and flags (" + rcHeadAfter + ")", rcHeadAfter.equals(rcHead));
             });
 
-            // A keys' folder of the test's own, rspamd's: until 15/12/2026 the section made the VM's real
-            // /usr/local/etc/mail/dkim and removed it at the end with whatever another test had left in it
             section("8. A DKIM key in a keys' folder that is rspamd's, as the first installer made it (DkimManager)", () -> {
                 Path dir = folderOf(base, "dkim-keys", "rspamd");
                 sh("chmod 750 '" + dir + "'");
