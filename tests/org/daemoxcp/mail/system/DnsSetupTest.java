@@ -229,6 +229,7 @@ public class DnsSetupTest {
         m.signatures = true;
         check("a file that cannot be written halfway: back all the same (" + o.checks() + ")", !o.done() && Files.readString(DnsSetup.resolvConf).contains("\nnameserver 127.0.0.1") && m.runs);
         to("own", "");
+        was = m.files();
         check("nothing left of the way back", !Files.exists(DnsSetup.state.resolve("dns-before.json")));
 
         System.out.println("\n== A cut in the middle ==");

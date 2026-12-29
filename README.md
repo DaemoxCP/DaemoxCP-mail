@@ -535,6 +535,7 @@ reads the code and fails when it names a place of the system that is not in this
 | `/etc/passwd` and `/etc/group`, with `pw` | `daemoxcp_mail`, `sievec`, `vmail` (number 5000), `roundcube`, `acme` with Let's Encrypt; the group `roundcube_fpm`; `rspamd` enters the groups of Redis and ClamAV. None of the new users has a password or a shell |
 | `/etc/localtime`, `/etc/resolvconf.conf`, `/etc/resolv.conf` | the time zone and the DNS, only when you change them, from the menu's step 1 or from the *Diagnostics* page. The DNS files of before stay beside them, named `.before-daemoxcp` |
 | `/var/unbound/` | the configuration of `local_unbound`, FreeBSD's own resolver |
+| `/usr/local/etc/unbound/` | nothing is written: only the copies of `unbound.conf` an earlier version of the panel left there are removed, all but the last ten |
 | `/usr/local/etc/postfix/` | `main.cf` and `master.cf`, written from the start; the `mysql-…` files, with which it finds domains and mailboxes. In `/var/spool/postfix/private/`, the sockets through which Postfix asks Dovecot and the panel |
 | `/usr/local/etc/dovecot/` | the whole configuration, written from the start |
 | `/usr/local/etc/rspamd/` | `local.d/`, `override.d/` and `lua.local.d/`: what FreeBSD's package leaves for one's own settings |
