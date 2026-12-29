@@ -655,7 +655,7 @@ public final class DnsSetup {
             putBack();
             followed.run();
             saidNotBack = "";
-            LOGGER.warning("[Dns] a change of DNS had been cut halfway: the DNS of before is back (" + now() + ")");
+            LOGGER.info("[Dns] a change of DNS had been cut halfway: the DNS of before is back (" + now() + ")");
             return true;
         } catch (IOException e) {
             String why = String.valueOf(e.getMessage());

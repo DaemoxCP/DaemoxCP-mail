@@ -160,7 +160,7 @@ public final class TimeSetup {
                 LOGGER.warning("[Time] " + r.name() + " did not start again for the new time zone: it may be off");
             }
             Files.deleteIfExists(owed());
-            if (left) LOGGER.warning("[Time] a change of time zone had been cut halfway: " + String.join(", ", were) + " started again");
+            if (left) LOGGER.info("[Time] a change of time zone had been cut halfway: " + String.join(", ", were) + " started again");
             return not;
         } catch (IOException e) {
             LOGGER.warning("[Time] what reads the clock was not started again: " + e.getMessage());
