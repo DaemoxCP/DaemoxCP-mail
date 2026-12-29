@@ -342,6 +342,8 @@ public class PendingDbPasswordE2ETest {
         PendingDbPassword.postfixMap = cwd.resolve("mysql-virtual-domains.cf");
         // The installation prepares the webmail's certificate too: here, not in the real server's folder (26/12/2026).
         org.daemoxcp.mail.security.TestHooks.webmailCertificateIn(cwd.resolve("roundcube-ssl"));
+        // And it draws pf's rules again: without a name for this panel, the server's own port would open to everyone (29/12/2026).
+        org.daemoxcp.mail.security.TestHooks.pfConfIn(cwd);
         Main.dbManager = new dataBaseManager();
         Main.dbManager.ensureMailHostnameColumn();
         Main.dbManager.ensureSslChainColumn();

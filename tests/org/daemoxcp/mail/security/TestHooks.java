@@ -13,6 +13,11 @@ public final class TestHooks {
         PanelSecrets.reset();
     }
 
+    /** pf.conf in this folder, where there is none: whatever closes the server's ports finds pf not in use and leaves it. */
+    public static void pfConfIn(Path folder) {
+        PfConfFile.conf = folder.resolve("pf.conf");
+    }
+
     /** The webmail's certificate in this folder; the folder. */
     public static Path webmailCertificateIn(Path folder) {
         WebmailCertificate.dir = folder;

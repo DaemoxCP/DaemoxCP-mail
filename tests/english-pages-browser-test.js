@@ -181,8 +181,6 @@ const API = {
                        { name: 'openjdk25', installed: '25.0.1', available: '25.0.2', update: true, locked: true, stack: true, role: 'Java', javaFlow: true,
                          inUse: 'the panel runs on it', panelRestart: 'Restart the panel.', canUpdate: false, whyNot: 'Own procedure.' }],
             others: [{ name: 'curl', installed: '8.9', available: '8.10' }] },
-        packages_status: { success: true, lockedCount: 1, installedCount: 2, packages: [
-            { name: 'postfix', role: 'SMTP', version: '3.9', locked: true }, { name: 'dovecot', role: 'IMAP', version: '2.3', locked: false }] },
         updates_status: { success: true, rebootPending: true, kernel: '15.0-p3', running: '15.0-p2', dryRun: 'Nothing to do.',
             vulnerable: [{ name: 'curl', role: 'tools', locked: false, fixedByUpgrade: true, cve: ['CVE-2026-0001'],
                            fix: { verdict: 'fixed-by-upgrade', explanation: 'The repository has 8.10.' } }],

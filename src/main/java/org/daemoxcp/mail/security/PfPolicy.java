@@ -59,8 +59,6 @@ public final class PfPolicy {
 
     private static final Logger LOGGER = Logger.getLogger(PfPolicy.class.getName());
 
-    static final String PF_CONF = "/etc/pf.conf";
-    static final String PFCTL = "/sbin/pfctl";
 
     /** The first line of the pf.conf written from here. */
     static final String HEADER = "# /etc/pf.conf, written by " + org.daemoxcp.mail.system.Product.NAME
@@ -266,7 +264,7 @@ public final class PfPolicy {
     public enum Whose { NOBODYS, PANELS, OTHERS }
 
     public static Whose whose() {
-        Path conf = Path.of(PF_CONF);
+        Path conf = PfConfFile.path();
         try {
             if (!Files.isRegularFile(conf)) return Fail2banAutoSetup.pfEnabled() || org.daemoxcp.mail.system.InTheWay.ipfw() ? Whose.OTHERS : Whose.NOBODYS;
             return panels(Files.readString(conf, StandardCharsets.UTF_8)) ? Whose.PANELS : Whose.OTHERS;
@@ -430,10 +428,10 @@ public final class PfPolicy {
         // Cloudflare's list in pf's table file and in the web part's copy, pf or not: TrustedProxy uses it too.
         boolean tableChanged = CloudflareRanges.writeTableAtBoot();
         try {
-            Path conf = Path.of(PF_CONF);
-            if (!Files.isRegularFile(conf) || !Files.isExecutable(Path.of(PFCTL))) return;
+            Path conf = PfConfFile.path();
+            if (!Files.isRegularFile(conf) || !Files.isExecutable(Path.of(PfConfFile.pfctl))) return;
             if ("1".equals(Shell.run(Duration.ofSeconds(10), "sysctl", "-n", "security.jail.jailed").outputTrim())) return;
-            if (!Shell.run(Duration.ofSeconds(15), PFCTL, "-s", "info").output().contains("Status: Enabled")) return;
+            if (!Shell.run(Duration.ofSeconds(15), PfConfFile.pfctl, "-s", "info").output().contains("Status: Enabled")) return;
             String current = Files.readString(conf, StandardCharsets.UTF_8);
             Ports ports = currentPorts();
             int cloudflareOnly = cloudflareOnlyPort();
@@ -470,15 +468,15 @@ public final class PfPolicy {
             return;
         }
         Path backup = replaced.backup();
-        Shell.Result load = Shell.run(Duration.ofSeconds(30), PFCTL, "-f", PF_CONF);
-        String rules = Shell.run(Duration.ofSeconds(15), PFCTL, "-sr").output();
+        Shell.Result load = Shell.run(Duration.ofSeconds(30), PfConfFile.pfctl, "-f", PfConfFile.path().toString());
+        String rules = Shell.run(Duration.ofSeconds(15), PfConfFile.pfctl, "-sr").output();
         boolean sshOpen = load.success() && ports.ssh().stream().allMatch(p -> letsIn(rules, p));
         // With the panel's port only from Cloudflare, the table must hold the list: an empty one would shut the panel out.
         int inTable = cloudflareOnly > 0 ? tableSize() : -1;
         boolean table = cloudflareOnly <= 0 || inTable >= CloudflareRanges.MIN_CREDIBLE;
         if (!sshOpen || !rules.contains("block drop in all") || !table) {
             PfConfFile.putBack(current);
-            Shell.run(Duration.ofSeconds(30), PFCTL, "-f", PF_CONF);
+            Shell.run(Duration.ofSeconds(30), PfConfFile.pfctl, "-f", PfConfFile.path().toString());
             LOGGER.warning("[PfPolicy] after loading, " + (table ? "SSH or the policy did not show in pf's rules"
                     : "pf's table of Cloudflare's addresses had " + inTable + " ranges") + ": back to the previous pf.conf ("
                     + (load.success() ? "rules checked" : load.outputTrim()) + ")");
@@ -499,13 +497,13 @@ public final class PfPolicy {
      */
     private static void dropUnusedTable(String loaded) {
         if (loaded.contains(TABLE) || tableSize() < 0) return;
-        Shell.Result kill = Shell.run(Duration.ofSeconds(15), PFCTL, "-t", CloudflareRanges.PF_TABLE, "-T", "kill");
+        Shell.Result kill = Shell.run(Duration.ofSeconds(15), PfConfFile.pfctl, "-t", CloudflareRanges.PF_TABLE, "-T", "kill");
         if (!kill.success()) LOGGER.warning("[PfPolicy] pf's table of Cloudflare's addresses, no longer used, not removed: " + kill.outputTrim());
     }
 
     /** The number of ranges in pf's table of Cloudflare's addresses, or -1 if pf does not have it. */
     static int tableSize() {
-        Shell.Result r = Shell.run(Duration.ofSeconds(15), PFCTL, "-t", CloudflareRanges.PF_TABLE, "-T", "show");
+        Shell.Result r = Shell.run(Duration.ofSeconds(15), PfConfFile.pfctl, "-t", CloudflareRanges.PF_TABLE, "-T", "show");
         return r.success() ? (int) r.output().lines().filter(l -> !l.isBlank()).count() : -1;
     }
 
@@ -554,7 +552,7 @@ public final class PfPolicy {
     /** True if /etc/pf.conf has the rule of the panel's port from Cloudflare's table. */
     static boolean ruleInPf() {
         try {
-            Path conf = Path.of(PF_CONF);
+            Path conf = PfConfFile.path();
             return Files.isRegularFile(conf) && Files.readString(conf, StandardCharsets.UTF_8).contains(FROM_CLOUDFLARE + "{");
         } catch (Exception e) {
             return false;
@@ -570,7 +568,7 @@ public final class PfPolicy {
             int port = cloudflareOnlyPort();
             if (ruleInPf() == port > 0) return;
             // A pf.conf with rules of someone else stays as it is, and is not said again every hour.
-            String current = Files.readString(Path.of(PF_CONF), StandardCharsets.UTF_8);
+            String current = Files.readString(PfConfFile.path(), StandardCharsets.UTF_8);
             if (!panels(current)) return;
             ensureAtBoot();
         } catch (Exception e) {
