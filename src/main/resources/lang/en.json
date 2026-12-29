@@ -3925,6 +3925,7 @@
   "server.wayBack.menuNoCopy": "The last complete installation of the mail server stopped halfway (its log: {log}). The mail services may be off, and their configurations deleted.\n\nThis system has no copy of the server as it was before. Option 3 of the menu installs the mail server again, empty: the mail and the accounts come back only from a backup of yours.",
   "server.wayBack.mergeFailed": "Copying the mail of now into {name} failed ({err}): nothing was activated, and the mail services run again.",
   "server.wayBack.merged": "{n} mail files that arrived after {name} was made are copied into it; the messages already there are not touched.",
+  "server.wayBack.mergedNone": "No mail file arrived after {name} was made: there is nothing to copy into it.",
   "server.wayBack.missing": "The boot environment {name} is not there any more: nothing done.",
   "server.wayBack.notReinstall": "{name} is not the way back of a complete reinstallation: nothing done.",
   "server.wayBack.queued": "Careful: {n} messages are in the Postfix queue now. The queue is inside the boot environment and goes back to the one of then.",

@@ -138,7 +138,7 @@ final class PfWritten {
             return new Whole(reading(pfConf, local), news, "");
         }
         boolean before = Files.isRegularFile(good) && PfConfFile.refused(reading(pfConf, good)).isEmpty();
-        LOGGER.info("[PfPolicy] " + local + " is not read in, pf refuses it: " + refused + (before ? ". The rules it had before stay" : ""));
+        LOGGER.info("[PfWritten] " + local + " is not read in, pf refuses it: " + refused + (before ? ". The rules it had before stay" : ""));
         return new Whole(before ? reading(pfConf, good) : pfConf, false, refused);
     }
 

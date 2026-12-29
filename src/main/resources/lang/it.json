@@ -3925,6 +3925,7 @@
   "server.wayBack.menuNoCopy": "L'ultima installazione completa del server di posta si è fermata a metà (il suo registro: {log}). I servizi di posta possono essere spenti e le loro configurazioni cancellate.\n\nQuesto sistema non ha una copia del server com'era prima. L'opzione 3 del menu installa di nuovo il server di posta, vuoto: la posta e gli account tornano solo da un tuo backup.",
   "server.wayBack.mergeFailed": "La copia della posta di adesso in {name} non è riuscita ({err}): non ho attivato niente, e i servizi di posta ripartono.",
   "server.wayBack.merged": "{n} file di posta arrivati dopo la creazione di {name} copiati dentro; i messaggi che c'erano già non si toccano.",
+  "server.wayBack.mergedNone": "Dopo la creazione di {name} non è arrivato nessun file di posta: non c'è niente da copiarci dentro.",
   "server.wayBack.missing": "L'ambiente di avvio {name} non c'è più: non ho fatto niente.",
   "server.wayBack.notReinstall": "{name} non è la via di ritorno di una reinstallazione completa: non ho fatto niente.",
   "server.wayBack.queued": "Attenzione: adesso ci sono {n} messaggi nella coda di Postfix. La coda sta nell'ambiente di avvio e torna a quella di allora.",
