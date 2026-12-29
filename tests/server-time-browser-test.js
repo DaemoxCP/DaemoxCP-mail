@@ -113,11 +113,11 @@ async function serve(route) {
         state = { ...state, clock: false };
         await page.reload();
         await page.waitForSelector('#time-keep:visible');
-        const off = await text('#time-clock');
+        const clock = await text('#time-clock');
         asked.length = 0;
         await page.click('#time-keep');
         await page.waitForSelector('#time-keep', { state: 'hidden' });
-        check(where + ': ntpd off: said, and turned on from there', off === say('serverTime.clockNot') && asked.length === 1 && asked[0].action === 'time_clock' && (await text('#time-clock')) === say('serverTime.clock'));
+        check(where + ': ntpd off: said, and turned on from there', clock === say('serverTime.clockNot') && asked.length === 1 && asked[0].action === 'time_clock' && (await text('#time-clock')) === say('serverTime.clock'));
         // The Home page's link to this card: the card's title below the top bar, which stays over the page.
         await page.goto('about:blank');
         await page.goto(BASE + '/diagnostics#server-time');
