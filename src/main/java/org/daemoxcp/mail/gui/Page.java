@@ -304,11 +304,30 @@ public final class Page {
             look.start();
         }
         try {
-            gui.addWindowAndWait(window);
+            open(gui, window);
         } finally {
             over.set(true);
         }
         return answer[0];
+    }
+
+    /**
+     * A window shown until it is closed. Lanterna's own wait looks for a key a thousand times a second: a menu left open for the night
+     * kept 6 % of a processor busy (measured on 29/12/2026). Fifty times a second nobody notices.
+     */
+    static void open(MultiWindowTextGUI gui, Window window) {
+        gui.addWindow(window);
+        while (window.getTextGUI() != null) {
+            try {
+                if (!gui.getGUIThread().processEventsAndUpdate()) Thread.sleep(20);
+            } catch (java.io.EOFException e) {
+                return;   // the terminal is gone
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            } catch (InterruptedException e) {
+                // as Lanterna's: only the window's closing ends the wait
+            }
+        }
     }
 
     private static void follow(MultiWindowTextGUI gui, Window window, Lines lines, Supplier<Page> again, AtomicBoolean over) {

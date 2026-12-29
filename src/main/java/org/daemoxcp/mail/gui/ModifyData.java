@@ -169,7 +169,7 @@ public class ModifyData implements GuidedSetup.Form {
                 .add(I18n.tr("console.cfg.chain"), panelSslChain, I18n.tr("console.cfg.pemHint"));
         this.window = form.window(gui.getScreen().getTerminalSize(), I18n.tr("console.cfg.title"), "",
                 I18n.tr("console.cfg.settings"), I18n.tr("console.allowedChars"), this::onExit, submitButton, exitButton);
-        gui.addWindowAndWait(window);
+        Page.open(gui, window);
     }
 
     private String resolvedCert = "", resolvedKey = "", resolvedChain = "";

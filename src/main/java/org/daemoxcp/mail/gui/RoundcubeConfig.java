@@ -203,7 +203,7 @@ public class RoundcubeConfig implements GuidedSetup.Form {
                 .add(I18n.tr("console.rc.chainPath"), chainBox, files);
         this.window = form.window(gui.getScreen().getTerminalSize(), I18n.tr("console.rc.title"), I18n.tr("console.rc.required"),
                 I18n.tr("console.rc.settings"), I18n.tr("console.examples"), this::onExit, submitButton, exitButton);
-        gui.addWindowAndWait(window);
+        Page.open(gui, window);
     }
 
     /** The fields as typed: what is checked and what is saved, never trimmed. */
