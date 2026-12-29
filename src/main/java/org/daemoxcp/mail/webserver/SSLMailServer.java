@@ -25,7 +25,6 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.*;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -810,7 +809,7 @@ public class SSLMailServer {
         try {
             java.time.LocalDateTime dt = java.time.LocalDateTime.parse(iso);
             java.time.Duration diff = java.time.Duration.between(dt, java.time.LocalDateTime.now());
-            String formatted = dt.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+            String formatted = I18n.dateTime(dt.atZone(java.time.ZoneId.systemDefault()), false);
             long minutes = diff.toMinutes();
             if (minutes < 1)        return formatted + " " + I18n.tr("server.ago.now");
             else if (minutes < 60)  return formatted + " " + I18n.tr("server.ago.min", java.util.Map.of("n", String.valueOf(minutes)));

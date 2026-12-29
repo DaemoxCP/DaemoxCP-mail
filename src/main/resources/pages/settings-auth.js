@@ -6,9 +6,7 @@
 
         // Dates arrive in UTC (ISO with the Z): they are shown in the browser's time zone.
         function accDate(iso) {
-            if (!iso) return '-';
-            const d = new Date(iso);
-            return isNaN(d) ? iso : d.toLocaleString(window.I18N_LANG || undefined);
+            return iso ? panelDateTime(iso) : '-';
         }
         async function accPost(action, body) {
             const r = await fetch('/api/account', { method: 'POST', headers: { 'Content-Type': 'application/json' },

@@ -126,7 +126,7 @@
         // The time of a check, in the panel's language, with seconds: two checks in the same minute can be
         // told apart, and the screen reader reads again a sentence that has changed.
         function addrTime() {
-            return new Date().toLocaleTimeString(window.I18N_LANG, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            return panelTime();
         }
 
         function addrSetLast(text, cls) {

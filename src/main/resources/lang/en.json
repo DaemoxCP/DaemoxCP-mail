@@ -2595,7 +2595,6 @@
   "server.branch.writing": "Writing {f}:",
   "server.branch.wrongAfter": "After the change pkg sees the \"{now}\" branch, not {destination}.",
   "server.catalog.badRepoName": "repository name I do not use in a path",
-  "server.catalog.dateTime": "dd/MM/yyyy 'at' HH:mm",
   "server.catalog.daysAgo": "{n} days ago",
   "server.catalog.missing.one": "The repository {list} is enabled but has no downloaded catalog: its packages are not in the counts.",
   "server.catalog.missing.other": "The repositories {list} are enabled but have no downloaded catalog: their packages are not in the counts.",

@@ -360,10 +360,10 @@ public final class ReportMail {
         };
     }
 
-    /** A date of the support table (dd/MM/yyyy, copied by hand) as a long date in the report's language. */
+    /** A date of the support table ("2027-09-30") as a long date in the report's language. */
     static String tableDate(String lang, String d) {
         try {
-            return PanelMail.longDate(lang, java.time.LocalDate.parse(d, java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+            return PanelMail.longDate(lang, java.time.LocalDate.parse(d)
                     .atStartOfDay(java.time.ZoneId.systemDefault()));
         } catch (Exception e) {
             return String.valueOf(d);

@@ -47,7 +47,7 @@ public final class SystemChecks {
             Matcher m = Pattern.compile("^([0-9]+\\.[0-9]+)").matcher(userland);
             String series = m.find() ? m.group(1) : "";
             FreebsdSupport.Release known = FreebsdSupport.of(series);
-            String eol = known == null ? "" : known.endShown();
+            String eol = known == null ? "" : known.end().toString();
             String eolNotes = known == null ? "" : I18n.tr("server.freebsdSupport.released", java.util.Map.of("date", known.releasedShown()));
             // "I do not know this series" is a piece of information, and it must be said.
             //
@@ -292,7 +292,7 @@ public final class SystemChecks {
             if (os.optBoolean("restartNeeded"))
                 t.append(I18n.tr("server.um.x.repRestartNeeded")).append('\n');
             if (!os.optString("endOfSupport").isEmpty())
-                t.append(I18n.tr("server.um.x.repEol", java.util.Map.of("series", String.valueOf(os.optString("series")), "end", String.valueOf(os.optString("endOfSupport")), "note", String.valueOf(os.optString("supportNotes"))))).append('\n');
+                t.append(I18n.tr("server.um.x.repEol", java.util.Map.of("series", String.valueOf(os.optString("series")), "end", FreebsdSupport.shown(os.optString("endOfSupport")), "note", String.valueOf(os.optString("supportNotes"))))).append('\n');
             else
                 t.append(I18n.tr("server.um.x.repEolUnknown")).append('\n');
             t.append(I18n.tr("server.um.x.repSource", java.util.Map.of("f", String.valueOf(os.optString("supportSource"))))).append('\n');

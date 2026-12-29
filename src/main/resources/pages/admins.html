@@ -154,9 +154,7 @@
         const ADM_EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,}$/;
         // Dates arrive in UTC (ISO with the Z): they are shown in the browser's time zone.
         function admDate(iso) {
-            if (!iso) return '';
-            const d = new Date(iso);
-            return isNaN(d) ? iso : d.toLocaleString(window.I18N_LANG || undefined);
+            return iso ? panelDateTime(iso) : '';
         }
         let admList = [];
         function loadAdmins() {

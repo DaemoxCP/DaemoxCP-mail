@@ -207,7 +207,7 @@ public class PanelMailTest {
         return new JSONObject()
                 .put("toDo", toDo)
                 .put("system", new JSONObject().put("installedKernel", "15.1-RELEASE-p3").put("runningKernel", "15.1-RELEASE-p2")
-                        .put("userland", "15.1-RELEASE-p3").put("arch", "arm64").put("endOfSupport", "31/12/2026"))
+                        .put("userland", "15.1-RELEASE-p3").put("arch", "arm64").put("endOfSupport", "2026-12-31"))
                 .put("daysToEndOfSupport", 56)
                 .put("branch", new JSONObject().put("branch", "quarterly"))
                 .put("totalPackages", 143).put("lockedPackageCount", 40).put("packagesWithUpdate", 3)
@@ -298,10 +298,9 @@ public class PanelMailTest {
             check("  a FreeBSD out of support: said beside its date, and only then", text.apply(data(one).put("daysToEndOfSupport", -3).put("supportOver", true)).contains(lapsed)
                     && !text.apply(data(one)).contains(lapsed) && !text.apply(data(one).put("daysToEndOfSupport", -1)).contains(lapsed));
         }
-        java.time.format.DateTimeFormatter day = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
         java.time.LocalDate today = java.time.LocalDate.now();
-        check("the days to a date: ahead, today, passed, and not readable", UpdatesReport.daysToDate(today.plusDays(40).format(day)) == 40 && UpdatesReport.daysToDate(today.format(day)) == 0
-                && UpdatesReport.daysToDate(today.minusDays(3).format(day)) == -3 && UpdatesReport.daysToDate("") == null && UpdatesReport.daysToDate("31/02/2026") == null && UpdatesReport.daysToDate(null) == null);
+        check("the days to a date: ahead, today, passed, and not readable", UpdatesReport.daysToDate(today.plusDays(40).toString()) == 40 && UpdatesReport.daysToDate(today.toString()) == 0
+                && UpdatesReport.daysToDate(today.minusDays(3).toString()) == -3 && UpdatesReport.daysToDate("") == null && UpdatesReport.daysToDate("2026-02-31") == null && UpdatesReport.daysToDate(null) == null);
 
         ReportMail.Context onRequest = new ReportMail.Context("en", SERVER, "admin@example.org", false, "weekly", WHEN);
         PanelMail.Message manual = ReportMail.message(onRequest, data(one));

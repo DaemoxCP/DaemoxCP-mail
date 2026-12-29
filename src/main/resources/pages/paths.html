@@ -73,7 +73,7 @@
                     if (entry.exists) {
                         if (entry.size !== undefined) meta.push(formatSize(entry.size));
                         if (entry.perms) meta.push(escHtml(t('pt.perms', { perms: entry.perms })));
-                        if (entry.modified) meta.push(escHtml(t('pt.modified', { date: new Date(entry.modified).toLocaleString(window.I18N_LANG) })));
+                        if (entry.modified) meta.push(escHtml(t('pt.modified', { date: panelDateTime(entry.modified) })));
                         if (entry.readable === false) meta.push('<span class="text-warning">' + escHtml(t('pt.unreadable')) + '</span>');
                     } else if (entry.optional) meta.push(escHtml(t('pt.notYet')));
                     else {

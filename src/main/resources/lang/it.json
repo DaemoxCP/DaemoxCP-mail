@@ -2595,7 +2595,6 @@
   "server.branch.writing": "Scrivo {f}:",
   "server.branch.wrongAfter": "Dopo la modifica pkg vede il ramo \"{now}\", non {destination}.",
   "server.catalog.badRepoName": "nome di repository che non uso in un percorso",
-  "server.catalog.dateTime": "dd/MM/yyyy 'alle' HH:mm",
   "server.catalog.daysAgo": "{n} giorni fa",
   "server.catalog.missing.one": "Il repository {list} è acceso ma non ha un catalogo scaricato: i suoi pacchetti non entrano nei conteggi.",
   "server.catalog.missing.other": "I repository {list} sono accesi ma non hanno un catalogo scaricato: i loro pacchetti non entrano nei conteggi.",

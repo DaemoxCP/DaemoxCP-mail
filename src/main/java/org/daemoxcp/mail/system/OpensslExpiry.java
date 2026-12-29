@@ -181,9 +181,9 @@ public class OpensslExpiry {
 
         o.put("endOfSupport", end).put("days", days);
         o.put("comment", u == 2
-                ? I18n.tr("server.sslexp.outSince", java.util.Map.of("date", String.valueOf(end), "d", String.valueOf(-days)))
-                : u == 1 ? I18n.tr("server.sslexp.leaves", java.util.Map.of("date", String.valueOf(end), "d", String.valueOf(days)))
-                : I18n.tr("server.sslexp.until", java.util.Map.of("date", String.valueOf(end), "lts", String.valueOf(isLts(version) ? " (LTS)" : ""), "d", String.valueOf(days))));
+                ? I18n.tr("server.sslexp.outSince", java.util.Map.of("date", FreebsdSupport.shown(end), "d", String.valueOf(-days)))
+                : u == 1 ? I18n.tr("server.sslexp.leaves", java.util.Map.of("date", FreebsdSupport.shown(end), "d", String.valueOf(days)))
+                : I18n.tr("server.sslexp.until", java.util.Map.of("date", FreebsdSupport.shown(end), "lts", String.valueOf(isLts(version) ? " (LTS)" : ""), "d", String.valueOf(days))));
         return o;
     }
 

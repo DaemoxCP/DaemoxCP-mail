@@ -58,7 +58,7 @@ public final class FreebsdRelease {
             int majorExpected = Integer.parseInt(m.group(1));
             JSONArray outside = new JSONArray();
             for (FreebsdSupport.Release e : FreebsdSupport.targets(series))
-                outside.put(new JSONObject().put("version", e.series()).put("endOfSupport", e.endShown())
+                outside.put(new JSONObject().put("version", e.series()).put("endOfSupport", e.end().toString())
                         .put("note", I18n.tr("server.freebsdSupport.released", java.util.Map.of("date", e.releasedShown()))));
             return new JSONObject().put("success", true).put("current", series)
                     .put("versions", outside)
@@ -141,13 +141,13 @@ public final class FreebsdRelease {
             // End of support of the target version: moving to something that expires soon
             // solves nothing.
             FreebsdSupport.Release to = FreebsdSupport.of(targetVersion);
-            String eolNew = to == null ? "" : to.endShown();
+            String eolNew = to == null ? "" : to.end().toString();
             String noteNew = to == null ? "" : I18n.tr("server.freebsdSupport.released", java.util.Map.of("date", to.releasedShown()));
             r.put("targetEndOfSupport", eolNew);
             UpdateManager.addCheck(checks, "eol", I18n.tr("server.um.systemUpgradePreflight.12"), eolNew.isEmpty() ? "wait" : "ok",
                     eolNew.isEmpty()
                     ? I18n.tr("server.um.systemUpgradePreflight.13", java.util.Map.of("target", String.valueOf(targetVersion), "source", FreebsdSupport.SOURCE, "date", FreebsdSupport.readOn()))
-                    : I18n.tr("server.um.x.supportedUntil", java.util.Map.of("target", String.valueOf(target), "eol", String.valueOf(eolNew), "note", String.valueOf(noteNew), "series", String.valueOf(os.optString("series")), "end", String.valueOf(os.optString("endOfSupport")))));
+                    : I18n.tr("server.um.x.supportedUntil", java.util.Map.of("target", String.valueOf(target), "eol", FreebsdSupport.shown(eolNew), "note", String.valueOf(noteNew), "series", String.valueOf(os.optString("series")), "end", FreebsdSupport.shown(os.optString("endOfSupport")))));
 
             // Custom kernel: the Handbook warns that it is not updated.
             String kconf = UpdateManager.sh("sysctl -n kern.conftxt 2>/dev/null | head -1", 20).trim();

@@ -57,6 +57,14 @@ public class AcmeRenewalThresholdTest {
             check(lang + ": one's own certificate says its days, and once expired that it has: " + bad.message, good.success && good.message.contains("12") && !bad.success
                     && bad.message.contains("mail.example.net") && !bad.message.equals("server.acme.ownCertExpired") && !bad.message.equals(good.message));
         }
+        // The check runs by itself, in no reader's language: until 29/12/2026 the page showed its sentence in Italian to everybody.
+        String kept = "OK|" + new org.json.JSONObject(java.util.Map.of("en", "12 days left", "it", "text of the other language"));
+        org.daemoxcp.mail.i18n.I18n.setCurrent("en");
+        check("the outcome kept is read in the reader's language", AcmeRenewal.read(kept).equals("OK|12 days left"));
+        org.daemoxcp.mail.i18n.I18n.setCurrent("it");
+        check("  and in another's", AcmeRenewal.read(kept).equals("OK|text of the other language"));
+        check("  one written by a version up to 1.0.9, or nothing, as it is", AcmeRenewal.read("FAIL|a sentence {n}").equals("FAIL|a sentence {n}")
+                && AcmeRenewal.read("FAIL|{ not json").equals("FAIL|{ not json") && AcmeRenewal.read("").isEmpty());
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " CHECKS FAILED");
         System.exit(failures == 0 ? 0 : 1);
     }

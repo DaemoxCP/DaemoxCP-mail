@@ -7,7 +7,10 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Supplier;
 import org.daemoxcp.mail.i18n.I18n;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * The automatic renewal: its settings and its last check, the check at start and every day (due within the
@@ -72,7 +75,7 @@ public final class AcmeRenewal {
 
     public String getLastCheckTime()    { return setting(SETTING_AUTO_RENEW_LAST_CHECK, ""); }
 
-    public String getLastCheckResult()  { return setting(SETTING_AUTO_RENEW_LAST_RESULT, ""); }
+    public String getLastCheckResult()  { return read(setting(SETTING_AUTO_RENEW_LAST_RESULT, "")); }
 
     public String getLastRenewalTime()  { return setting(SETTING_AUTO_RENEW_LAST_RENEWAL, ""); }
 
@@ -101,23 +104,23 @@ public final class AcmeRenewal {
         String now = LocalDateTime.now().toString();
         try {
             if (!forceRun && !isAutoRenewalEnabled()) {
-                String msg = I18n.tr("server.acme.autoOff");
+                Supplier<String> msg = () -> I18n.tr("server.acme.autoOff");
                 AcmeManager.LOGGER.info("[ACME] Auto-renewal disabled: check skipped");
-                return checked(now, "SKIP", msg, new AcmeManager.CertificateResult(true, msg, null));
+                return checked(now, "SKIP", msg, new AcmeManager.CertificateResult(true, msg.get(), null));
             }
             // A restart scheduled, or whether one is not known: the panel changes nothing until it has happened.
             org.daemoxcp.mail.system.RestartLock.State r = acme.restart.get();
             if (!r.known() || r.scheduled()) {
-                String msg = I18n.tr("server.acme.restartAhead");
+                Supplier<String> msg = () -> I18n.tr("server.acme.restartAhead");
                 AcmeManager.LOGGER.info("[ACME] the renewal waits: a restart is scheduled, or whether one is is not known");
-                return checked(now, "SKIP", msg, new AcmeManager.CertificateResult(false, msg, null));
+                return checked(now, "SKIP", msg, new AcmeManager.CertificateResult(false, msg.get(), null));
             }
 
             AcmeManager.CertificateInfo info = acme.inPlace.getCertificateInfo();
             if (info == null || info.expiresAt == null) {
-                String msg = I18n.tr("server.acme.noCertInfo");
+                Supplier<String> msg = () -> I18n.tr("server.acme.noCertInfo");
                 AcmeManager.LOGGER.info("[ACME] No certificate installed or expiry date not readable");
-                return checked(now, "INFO", msg, new AcmeManager.CertificateResult(false, msg, null));
+                return checked(now, "INFO", msg, new AcmeManager.CertificateResult(false, msg.get(), null));
             }
 
             long daysUntilExpiry = info.daysUntilExpiry;
@@ -126,17 +129,17 @@ public final class AcmeRenewal {
                 AcmeManager.CertificateResult own = own(info);
                 AcmeManager.LOGGER.info("[ACME] The certificate in use was pasted by an administrator and is not of Let's Encrypt: never replaced by itself ("
                         + (info.expired ? "expired" : daysUntilExpiry + " days left") + ")");
-                return checked(now, own.success ? "INFO" : "FAIL", own.message, own);
+                return checked(now, own.success ? "INFO" : "FAIL", () -> own(info).message, own);
             }
             String host = renewalHost(info);
 
             if (host != null && daysUntilExpiry <= threshold) {
                 Instant next = forceRun ? null : nextAutomaticTry();
                 if (next != null) {
-                    String msg = I18n.tr("server.acme.retryLater", Map.of("at",
+                    Supplier<String> msg = () -> I18n.tr("server.acme.retryLater", Map.of("at",
                             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(next.atOffset(ZoneOffset.UTC))));
                     AcmeManager.LOGGER.info("[ACME] the automatic renewal failed less than " + AFTER_FAILURE.toHours() + " hours ago: the next try after " + next);
-                    return checked(now, "SKIP", msg, new AcmeManager.CertificateResult(false, msg, null));
+                    return checked(now, "SKIP", msg, new AcmeManager.CertificateResult(false, msg.get(), null));
                 }
                 boolean expired = info.expired;
                 AcmeManager.LOGGER.info("[ACME] Certificate expires in " + daysUntilExpiry + " days (threshold: " + threshold + "), renewing...");
@@ -147,15 +150,16 @@ public final class AcmeRenewal {
                 } else if (!forceRun) {
                     acme.settings.set(AcmeManager.SETTING_AUTO_RENEW_LAST_FAILURE, acme.clock.get().toString());
                 }
-                return checked(now, result.success ? "OK" : "FAIL", renewalSummary(result, daysUntilExpiry, expired), result);
+                return checked(now, result.success ? "OK" : "FAIL", () -> renewalSummary(result, daysUntilExpiry, expired), result);
             }
-            String msg = I18n.tr("server.acme.certOk", Map.of("n", String.valueOf(daysUntilExpiry), "cn", String.valueOf(info.commonName)));
+            Supplier<String> msg = () -> I18n.tr("server.acme.certOk", Map.of("n", String.valueOf(daysUntilExpiry), "cn", String.valueOf(info.commonName)));
             AcmeManager.LOGGER.info("[ACME] Certificate: expires in " + daysUntilExpiry + " days (" + info.commonName + ")");
-            return checked(now, "OK", msg, new AcmeManager.CertificateResult(true, msg, null));
+            return checked(now, "OK", msg, new AcmeManager.CertificateResult(true, msg.get(), null));
         } catch (Exception e) {
             AcmeManager.LOGGER.warning("[ACME] Certificate check failed: " + e.getMessage());
-            String msg = I18n.tr("server.acme.error", Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("AcmeRenewal", e)));
-            return checked(now, "FAIL", msg, new AcmeManager.CertificateResult(false, msg, null));
+            String detail = org.daemoxcp.mail.util.ErrorText.detail("AcmeRenewal", e);
+            Supplier<String> msg = () -> I18n.tr("server.acme.error", Map.of("m", detail));
+            return checked(now, "FAIL", msg, new AcmeManager.CertificateResult(false, msg.get(), null));
         }
     }
 
@@ -175,11 +179,28 @@ public final class AcmeRenewal {
         return "manual".equals(type) && !info.letsEncrypt;
     }
 
-    /** The check's time and outcome kept for the page, then the result given back. */
-    private AcmeManager.CertificateResult checked(String now, String kind, String message, AcmeManager.CertificateResult result) {
+    /**
+     * The check's time and outcome kept for the page, then the result given back. The sentence is kept in every language of the panel:
+     * the check has the server's, whoever reads it on the page has their own.
+     */
+    private AcmeManager.CertificateResult checked(String now, String kind, Supplier<String> message, AcmeManager.CertificateResult result) {
+        JSONObject said = new JSONObject();
+        for (String lang : I18n.LANGUAGES) said.put(lang, I18n.inLanguage(lang, message));
         acme.settings.set(SETTING_AUTO_RENEW_LAST_CHECK, now);
-        acme.settings.set(SETTING_AUTO_RENEW_LAST_RESULT, kind + "|" + message);
+        acme.settings.set(SETTING_AUTO_RENEW_LAST_RESULT, kind + "|" + said);
         return result;
+    }
+
+    /** The outcome kept, "OK|the sentence", with the sentence in the reader's language; as it is, when a version up to 1.0.9 wrote it. Pure. */
+    static String read(String kept) {
+        int bar = kept.indexOf('|');
+        if (bar < 0 || !kept.startsWith("{", bar + 1)) return kept;
+        try {
+            JSONObject said = new JSONObject(kept.substring(bar + 1));
+            return kept.substring(0, bar + 1) + said.optString(I18n.current(), said.optString(I18n.FALLBACK_LANGUAGE));
+        } catch (JSONException e) {
+            return kept;
+        }
     }
 
     /** When the next automatic renewal may run, after one that failed; null when it may run now. */

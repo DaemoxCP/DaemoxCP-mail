@@ -11,16 +11,10 @@
                  + entries.map(c => '<span class="' + badge + ' me-1 mb-1">' + escHtml(c) + '</span>').join('') + '</div>';
         }
 
-        // An instant of the server (UTC, ISO 8601) in the page's language.
-        function cfWhen(iso) {
-            const d = new Date(iso || '');
-            return isNaN(d.getTime()) ? String(iso || '') : d.toLocaleString(document.documentElement.lang || undefined);
-        }
-
         // Where the list in use comes from: Cloudflare's official lists (and when), or the ranges compiled into the panel.
         function cfSource(r) {
             return r.source === 'cloudflare.com' && r.updatedAt
-                ? t('cfi.fromCloudflare.html', { date: escHtml(cfWhen(r.updatedAt)) })
+                ? t('cfi.fromCloudflare.html', { date: escHtml(panelDateTime(r.updatedAt)) })
                 : t('cfi.builtIn.html', { date: escHtml(r.builtInOn || '?') });
         }
 
@@ -50,7 +44,7 @@
         // The last check, in a line: when, and whether it could not read the lists or did not take them.
         function cfLast(l) {
             if (!l) return '<p class="small text-muted mb-2">' + escHtml(t('cfi.neverChecked')) + '</p>';
-            const date = cfWhen(l.checkedAt);
+            const date = panelDateTime(l.checkedAt);
             if (l.refused) return '<div class="alert alert-warning py-2 small mb-2"><i class="fas fa-hand me-1" aria-hidden="true"></i>'
                 + escHtml(t('cfi.refused', { date: date, reason: cfRefusal(l.refused) })) + '</div>';
             if (l.ok === false) return '<div class="alert alert-secondary py-2 small mb-2"><i class="fas fa-circle-question me-1" aria-hidden="true"></i>'

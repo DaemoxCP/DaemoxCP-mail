@@ -240,7 +240,7 @@
                             <i class="fas fa-${event.action === 'ban' ? 'ban text-danger' : 'unlock text-success'}" aria-hidden="true"></i>
                             <span class="ip-badge">${escHtml(event.ip)}</span>
                             <span class="text-muted ms-2">${escHtml(event.jail)}</span>
-                            <small class="float-end text-muted">${event.timestamp ? new Date(event.timestamp).toLocaleString(window.I18N_LANG) : ''}</small>
+                            <small class="float-end text-muted">${event.timestamp ? panelDateTime(event.timestamp) : ''}</small>
                         </div>
                     `).join('') || '<p class="text-muted">' + escHtml(t('sec.noRecent')) + '</p>';
                     document.getElementById('recentBans').innerHTML = recentHtml;

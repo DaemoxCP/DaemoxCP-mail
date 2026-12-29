@@ -205,7 +205,7 @@
                     document.getElementById('rspamdShare').textContent = data.scanned > 0
                         ? (data.spam_count / data.scanned).toLocaleString(window.I18N_LANG, { style: 'percent', maximumFractionDigits: 1 }) : '-';
                     document.getElementById('rspamdUptime').textContent = data.uptime > 0
-                        ? new Date(Date.now() - data.uptime * 1000).toLocaleString(window.I18N_LANG) : '-';
+                        ? panelDateTime(new Date(Date.now() - data.uptime * 1000)) : '-';
                 })
                 .catch(() => { document.getElementById('rspamdNote').textContent = t('common.noAnswer'); });
         }
@@ -216,7 +216,7 @@
             trafficChart = new Chart(document.getElementById('trafficChart').getContext('2d'), {
                 type: 'line',
                 data: {
-                    labels: daily.map(d => new Date(d.date + 'T00:00:00').toLocaleDateString(window.I18N_LANG)),
+                    labels: daily.map(d => panelDate(d.date)),
                     datasets: [
                         { label: t('st.sent'), data: daily.map(d => d.sent), borderColor: '#198754', backgroundColor: 'rgba(25, 135, 84, 0.1)', fill: true, tension: 0.4 },
                         { label: t('st.received'), data: daily.map(d => d.received), borderColor: '#0dcaf0', backgroundColor: 'rgba(13, 202, 240, 0.1)', fill: true, tension: 0.4 }

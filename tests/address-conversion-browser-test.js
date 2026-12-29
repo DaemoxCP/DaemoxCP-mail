@@ -142,7 +142,7 @@ async function served(route) {
     await page.waitForSelector('#aaSi:not(.d-none)');
     const losses = await page.textContent('#aaLosses');
     real('what is lost: the login (with the last access), the auto-reply, 2 filters, the forwards, the copy to itself',
-        losses.includes(fill(IT['aa.lastLogin'], { date: '30/09/2026' })) && losses.includes(IT['aa.lostAutoReply'])
+        losses.includes(fill(IT['aa.lastLogin'], { date: new Date(2026, 8, 30).toLocaleDateString('it', { day: 'numeric', month: 'short', year: 'numeric' }) })) && losses.includes(IT['aa.lostAutoReply'])
         && losses.includes(fill(IT['aa.lostFilters.other'], { n: 2 }))
         && losses.includes(IT['aa.lostForwards'].split(' (')[0]) && losses.includes('info@domain-d.test → info@domain-d.test'));
     const stays = await page.textContent('#aaStays');

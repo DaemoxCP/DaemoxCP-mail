@@ -41,12 +41,10 @@
             return out.filter(Boolean).join(' ') || tn('securityPage.span.seconds', 0);
         }
 
-        function banDate(iso) { return new Date(iso).toLocaleString(window.I18N_LANG); }
-
         function banUntil(ban) {
             if (!ban.until) return t('securityPage.forEver');
             const left = (new Date(ban.until) - new Date(bansState.now)) / 1000;
-            return t('securityPage.untilValue', { date: banDate(ban.until), left: left > 0 ? banSpan(Math.max(60, left)) : banSpan(0) });
+            return t('securityPage.untilValue', { date: panelDateTime(ban.until), left: left > 0 ? banSpan(Math.max(60, left)) : banSpan(0) });
         }
 
         // ---------- what stands in the way ----------
@@ -136,7 +134,7 @@
                 address.append(panelRebootEl('span', 'ip-badge', ban.address));
                 const by = [panelRebootEl('span', '', ban.jail ? t('securityPage.byJail', { jail: ban.jail }) : t('securityPage.byHand'))];
                 if (ban.note) by.push(panelRebootEl('div', 'small text-muted text-long', ban.note));
-                if (ban.since) by.push(panelRebootEl('div', 'small text-muted', t('securityPage.since', { date: banDate(ban.since) })));
+                if (ban.since) by.push(panelRebootEl('div', 'small text-muted', t('securityPage.since', { date: panelDateTime(ban.since) })));
                 const buttons = panelRebootEl('div', 'd-flex flex-wrap gap-2');
                 buttons.append(banButton('btn-outline-secondary', 'fa-stopwatch', t('securityPage.change'), 'banAgain', ban.address),
                     banButton('btn-outline-success', 'fa-unlock', t('securityPage.unban'), 'banEnd', ban.address),

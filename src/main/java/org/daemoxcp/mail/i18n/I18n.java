@@ -288,6 +288,32 @@ public final class I18n {
         function shownCount(value) {
             return typeof value === 'number' ? String(value) : '-';
         }
+        // Every date of the pages is written by these three, in the panel's language and the reader's time zone.
+        function panelLang() { return window.I18N_LANG || document.documentElement.lang || 'en'; }
+        function panelDateOf(value) {
+            if (value instanceof Date) return value;
+            const text = String(value == null ? '' : value);
+            const day = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(text);
+            if (day) return new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]));
+            // A moment as the panel's database keeps it ("2026-12-21 15:43:00"): UTC (r13), never the reader's own time.
+            if (/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?$/.test(text)) return new Date(text.replace(' ', 'T') + 'Z');
+            return new Date(value);
+        }
+        // "1 dic 2027" / "Dec 1, 2027"; what is not a date comes back as it was.
+        function panelDate(value) {
+            const d = panelDateOf(value);
+            return isNaN(d.getTime()) ? String(value == null ? '' : value) : d.toLocaleDateString(panelLang(), { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+        // "21 dic 2026, 15:43" / "Dec 21, 2026, 3:43 PM".
+        function panelDateTime(value) {
+            const d = panelDateOf(value);
+            return isNaN(d.getTime()) ? String(value == null ? '' : value) : d.toLocaleString(panelLang(), { dateStyle: 'medium', timeStyle: 'short' });
+        }
+        // The time of day with seconds, for the lines of a job's console.
+        function panelTime(value) {
+            const d = value === undefined ? new Date() : panelDateOf(value);
+            return isNaN(d.getTime()) ? '' : d.toLocaleTimeString(panelLang());
+        }
         function tn(key, count, params) {
             var values = Object.assign({ n: count }, params || {});
             var category = count === 1 ? 'one' : 'other';
@@ -343,6 +369,22 @@ public final class I18n {
     public static String current() {
         String lang = CURRENT.get();
         return lang != null ? lang : processLanguage;
+    }
+
+    /**
+     * A day in the current language, as the pages write it (the scripts' panelDate): "Sep 29, 2026", "29 set 2026". Before
+     * 29/12/2026 the server wrote "29/09/2026" in every language, which an English reader takes for the 9th of a 29th
+     * month at best.
+     */
+    public static String date(java.time.LocalDate day) {
+        return day.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+                .withLocale(Locale.forLanguageTag(current())));
+    }
+
+    /** A moment in the current language, as the pages write it (panelDateTime); with the seconds for a job's log. */
+    public static String dateTime(java.time.ZonedDateTime when, boolean seconds) {
+        return when.format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM,
+                seconds ? java.time.format.FormatStyle.MEDIUM : java.time.format.FormatStyle.SHORT).withLocale(Locale.forLanguageTag(current())));
     }
 
     /** A text in the language of the current request. */

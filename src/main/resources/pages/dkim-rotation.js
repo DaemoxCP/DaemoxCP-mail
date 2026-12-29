@@ -129,7 +129,7 @@
                         }
                     }
                     if (data.activated_at) {
-                        html += '<div class="mt-1 small text-muted">' + escHtml(t('dns.activatedAt', { date: pickTs(data, 'activated_at') ? formatPanelDate(pickTs(data, 'activated_at')) : data.activated_at })) + '</div>';
+                        html += '<div class="mt-1 small text-muted">' + escHtml(t('dns.activatedAt', { date: pickTs(data, 'activated_at') ? panelDateTime(pickTs(data, 'activated_at')) : data.activated_at })) + '</div>';
                     }
                     html += '</div>';
 
@@ -140,9 +140,7 @@
                         : null;
                     if (actMs) {
                         const completionDate = new Date(actMs + graceDays * 24 * 60 * 60 * 1000);
-                        expectedCompletionStr = (typeof formatPanelDate === 'function')
-                            ? formatPanelDate(completionDate)
-                            : completionDate.toLocaleString(window.I18N_LANG);
+                        expectedCompletionStr = panelDateTime(completionDate);
                     }
 
                     if (isOver) {

@@ -173,7 +173,7 @@ const API = {
         os_status: { success: true, installedKernel: '15.0-RELEASE-p3', uname: '15.0-RELEASE-p3', restartNeeded: false, userland: '15.0-RELEASE-p3',
                      arch: 'amd64', endOfSupport: '2026-12-31', supportNotes: '', supportSource: 'freebsd.org', updatableWithFreebsdUpdate: true, alreadyReady: 'none' },
         // A move to a newer release prepared and waiting for the command from SSH: the guided steps (finding 196).
-        os_upgrade_targets: { success: true, current: '15.0', versions: [{ version: '15.1', endOfSupport: '31/03/2027', note: '' }] },
+        os_upgrade_targets: { success: true, current: '15.0', versions: [{ version: '15.1', endOfSupport: '2027-03-31', note: '' }] },
         jump_state: { success: true, inProgress: true, phase: 'prepared', target: '15.1', upgradeFetched: false, steps: [],
                       installedKernel: '15.0-RELEASE-p3', runningKernel: '15.0-RELEASE-p3', userland: '15.0-RELEASE-p3', restartNeeded: false },
         plan: { success: true, toDo: 1, steps: [

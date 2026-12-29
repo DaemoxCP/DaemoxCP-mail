@@ -2,7 +2,6 @@ package org.daemoxcp.mail.webserver;
 
 import com.sun.net.httpserver.*;
 import java.io.*;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.AcmeManager;
@@ -247,11 +246,10 @@ final class CertificateHandlers {
                     response.put("expired", certInfo.expired);
                     response.put("expiring_soon", certInfo.expiringSoon);
                     if (certInfo.issuedAt != null) {
-                        response.put("issued_at", certInfo.issuedAt.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-                        response.put("valid_from", certInfo.issuedAt.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+                        response.put("valid_from", certInfo.issuedAt.toInstant(java.time.ZoneOffset.UTC).toString());
                     }
                     if (certInfo.expiresAt != null) {
-                        response.put("expires_at", certInfo.expiresAt.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+                        response.put("expires_at", certInfo.expiresAt.toInstant(java.time.ZoneOffset.UTC).toString());
                     }
                     if (certInfo.subjectAltNames != null) {
                         response.put("san", new JSONArray(certInfo.subjectAltNames));
@@ -333,7 +331,7 @@ final class CertificateHandlers {
                                 try {
                                     java.time.LocalDateTime last = java.time.LocalDateTime.parse(lastCheck);
                                     java.time.LocalDateTime next = last.plusHours(24);
-                                    response.put("next_check_human", next.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+                                    response.put("next_check_human", I18n.dateTime(next.atZone(java.time.ZoneId.systemDefault()), false));
                                 } catch (Exception ignored) {
                                     response.put("next_check_human", I18n.tr("server.ssl.within24h"));
                                 }

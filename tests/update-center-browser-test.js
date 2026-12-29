@@ -69,7 +69,7 @@ function replies(o, st) {
             : { success: true, installedKernel: '15.1-RELEASE', uname: '15.1-RELEASE', userland: '15.1-RELEASE', arch: 'arm64 GENERIC',
                 restartNeeded: false, endOfSupport: '2027-03-31', supportNotes: '', supportSource: 'freebsd.org', series: '15.1',
                 updatableWithFreebsdUpdate: true, readyExist: !o.noPatches, readyTarget: '15.1-RELEASE-p6', readyKernel: true },
-        os_upgrade_targets: { success: true, current: '15.1', versions: o.targets ? [{ version: '15.2', endOfSupport: '30/06/2027', note: '' }] : [] },
+        os_upgrade_targets: { success: true, current: '15.1', versions: o.targets ? [{ version: '15.2', endOfSupport: '2027-06-30', note: '' }] : [] },
         jump_state: { success: true, inProgress: !!st.phase, phase: st.phase || '', target: st.phase ? (st.target || '15.2') : '', upgradeFetched: !!st.fetched,
             steps: [], restartNeeded: false, bootEnvironment: 'before-upgrade-15.2' },
         os_upgrade_preflight: o.blocked

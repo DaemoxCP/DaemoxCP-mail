@@ -199,7 +199,7 @@
             if (uc.os && os.success && !moving && !os.restartNeeded && tv.length) {
                 const v = tv[0];
                 const line = ucEl('div', 'd-flex flex-wrap align-items-center gap-2 mt-2 small');
-                line.append(ucEl('span', '', t('osu.newRelease', { version: v.version, date: v.endOfSupport })),
+                line.append(ucEl('span', '', t('osu.newRelease', { version: v.version, date: panelDate(v.endOfSupport) })),
                     ucButton('btn-outline-primary', 'fa-forward', t('osu.moveTo', { version: v.version }), 'ucRelease()'));
                 document.querySelector('#uc-os .uc-head .flex-grow-1').append(line);
             }
