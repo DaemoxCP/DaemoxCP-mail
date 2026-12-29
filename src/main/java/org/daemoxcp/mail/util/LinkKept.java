@@ -12,6 +12,8 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
@@ -42,6 +44,10 @@ public final class LinkKept {
     /** Two at once on the same link: the second one's change would be lost between the first one's and the link put back. */
     private static final ReentrantLock ONE = new ReentrantLock();
 
+    /** The links that gave their place to a file of the panel's because somebody asked for it, and when (nanoTime). */
+    private static final Map<Path, Long> GIVEN = new ConcurrentHashMap<>();
+
+    private final long began = System.nanoTime();
     private final List<Link> links = new ArrayList<>();
     private boolean held, packages;
     private FileChannel turn;
@@ -55,6 +61,7 @@ public final class LinkKept {
         boolean theTwo = cmd.stream().anyMatch(w -> w != null && (w.contains("sysrc") || w.contains("postconf") || w.endsWith(".sh")));
         k.packages = !theTwo && cmd.stream().anyMatch(w -> w != null && PKG.matcher(w).find());
         if (!theTwo && !k.packages) return k;
+        if (files.stream().noneMatch(f -> Files.isWritable(f.getParent()))) return k;   // the web part, not root: it can replace nothing
         if (files.stream().allMatch(f -> LinkTarget.link(f) == null)) return k;
         // Packages take minutes: nobody waits for them, and what they replaced is put right in an instant at the end.
         if (!k.packages) k.take();
@@ -70,6 +77,21 @@ public final class LinkKept {
             }
         }
         return k;
+    }
+
+    /**
+     * A link's place taken by a file, on purpose: no command that began before puts the link back, nor writes through it what is in the
+     * file now (on 29/12/2026 a reading of rc.conf that ended just after did both).
+     */
+    public static void replace(Path link, Path file) throws IOException {
+        LinkKept k = new LinkKept();
+        k.take();
+        try {
+            Files.move(file, link, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            GIVEN.put(link, System.nanoTime());
+        } finally {
+            k.leave();
+        }
     }
 
     private static final Pattern PKG = Pattern.compile("(^|[^A-Za-z0-9_-])pkg(-static)?($|[^A-Za-z0-9_-])");
@@ -120,6 +142,7 @@ public final class LinkKept {
             if (packages && links.stream().anyMatch(l -> !Files.isSymbolicLink(l.file))) take();
             for (Link l : links) {
                 if (Files.isSymbolicLink(l.file) || !Files.isRegularFile(l.file)) continue;
+                if (l.to != null && GIVEN.containsKey(l.file) && GIVEN.get(l.file) - began > 0) continue;
                 try {
                     if (l.to == null) {
                         if (Arrays.equals(Files.readAllBytes(l.file), l.was)) continue;

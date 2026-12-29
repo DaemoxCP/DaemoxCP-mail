@@ -63,6 +63,24 @@ public class LinkKeptTest {
             check("four changes at the same time: every one is there, and the link", Files.isSymbolicLink(rc) && List.of("t0_", "t1_", "t2_", "t3_").stream().allMatch(all4::contains));
             Files.writeString(mine, "# mine\na_enable=\"YES\"\n");
 
+            System.out.println("== its place given to a file of the panel's, while a command is reading it");
+            Path slow = Files.writeString(dir.resolve("slow.sh"), "/usr/sbin/sysrc -f " + rc + " -n a_enable; touch " + dir + "/reading; sleep 2\n");
+            for (String how : List.of("a script", "a package")) {
+                Files.deleteIfExists(dir.resolve("reading"));
+                Files.writeString(pkg, Files.readString(slow).replaceFirst("^", "#!/bin/sh\n"));
+                Thread reading = Thread.ofPlatform().start(() -> { if (how.equals("a script")) run("/bin/sh", slow.toString()); else run(pkg.toString(), "install", "something"); });
+                while (!Files.exists(dir.resolve("reading"))) Thread.sleep(20);
+                Path theirs = Files.writeString(etc.resolve("the-panels"), "a_enable=\"PANEL\"\n");
+                LinkKept.replace(rc, theirs);
+                reading.join();
+                check(how + ": the file stays in the link's place, and theirs is as it was", Files.isRegularFile(rc, LinkOption.NOFOLLOW_LINKS)
+                        && Files.readString(rc).equals("a_enable=\"PANEL\"\n") && Files.readString(mine).equals("# mine\na_enable=\"YES\"\n"));
+                Files.delete(rc);
+                Files.createSymbolicLink(rc, mine);
+                r = run("/usr/sbin/sysrc", "-f", rc.toString(), "a_enable=YES");
+                check("  a link made again later is kept as always", r.success() && Files.isSymbolicLink(rc));
+            }
+
             System.out.println("== a file that is not root's alone to change");
             Files.setPosixFilePermissions(git, PosixFilePermissions.fromString("rwxrwxrwx"));
             r = run("/usr/sbin/sysrc", "-f", rc.toString(), "a_enable=NO");

@@ -496,7 +496,7 @@ public final class HandEdits {
                 Files.copy(f, link, LinkOption.NOFOLLOW_LINKS, StandardCopyOption.REPLACE_EXISTING);
                 Files.copy(f, there, StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING);
                 LinkTarget.rootsOwn(there);
-                Files.move(there, f, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                org.daemoxcp.mail.util.LinkKept.replace(f, there);
                 kept.put(f, link);
             }
             for (Path f : p.before == null ? p.away : p.files) {
