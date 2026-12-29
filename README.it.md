@@ -1509,7 +1509,8 @@ hai lasciato, e `bectl mount <il suo nome> /mnt` la mostra.
 Cosa fare quando il pannello non si raggiunge o non riesci a entrare. Tutto qui si fa da root via SSH. Se non risponde
 nemmeno SSH, forse il tuo indirizzo è bloccato: il blocco per gli accessi sbagliati al pannello e quello per i blocchi
 ripetuti chiudono ogni porta, anche quella di SSH se la pagina *Fail2ban* non lo lascia fuori, come fanno le installazioni
-nuove. Entra da un altro indirizzo (la
+nuove. Una sessione SSH già aperta continua, se il blocco non è stato fatto a mano:
+usa quella. Altrimenti entra da un altro indirizzo (la
 connessione di un telefono) o dalla console del fornitore, e toglilo con `fail2ban-client unban <indirizzo>`:
 l'indirizzo è quello che mostra `fail2ban-client banned`, e con IPv6 il blocco di uno tiene fuori tutto il suo /64. Uno messo a mano da un
 amministratore si toglie togliendo la sua riga da `/var/db/daemoxcp-mail/permaban.list`. I comandi che cominciano con

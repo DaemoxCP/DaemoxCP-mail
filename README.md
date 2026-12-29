@@ -1482,7 +1482,8 @@ is in the environment you left, and `bectl mount <its name> /mnt` shows it.
 
 What to do when the panel cannot be reached or you cannot sign in. Everything here is done as root over SSH. If SSH does
 not answer either, your address may be banned: the ban for wrong sign-ins to the panel and the one for repeated bans
-close every port, SSH's too unless the *Fail2ban* page leaves it out, as new installations do. Come in from another address (a phone's
+close every port, SSH's too unless the *Fail2ban* page leaves it out, as new installations do. An SSH session
+that was open already goes on, unless the ban was made by hand: use it. Otherwise come in from another address (a phone's
 connection) or from your provider's console, and lift it with `fail2ban-client unban <address>`:
 the address is the one `fail2ban-client banned` shows, and with IPv6 the ban of one keeps out its whole /64. A ban an administrator made by
 hand is lifted by taking its line out of `/var/db/daemoxcp-mail/permaban.list`. The commands that start with
