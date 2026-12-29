@@ -116,36 +116,7 @@ public final class InputValidator {
         return s != null && s.length() <= 254 && EMAIL.matcher(s).matches();
     }
 
-    public static boolean isValidSqlIdentifier(String s) {
-        return s != null && SQL_IDENT.matcher(s).matches();
-    }
-
     public static boolean isValidDkimSelector(String s) {
         return s != null && DKIM_SELECTOR.matcher(s).matches();
-    }
-
-    /**
-     * Sanitizes for shell: lets it through ONLY if it is a valid hostname/domain,
-     * otherwise throws IllegalArgumentException.
-     * To be used as a gate before putting a string in a shell command.
-     */
-    public static String requireHostname(String s) {
-        if (!isValidHostname(s)) throw new IllegalArgumentException("Invalid hostname: " + s);
-        return s;
-    }
-
-    public static String requireIp(String s) {
-        if (!isValidIp(s)) throw new IllegalArgumentException("Invalid IP: " + s);
-        return s;
-    }
-
-    public static String requireJailName(String s) {
-        if (!isValidJailName(s)) throw new IllegalArgumentException("Invalid jail name: " + s);
-        return s;
-    }
-
-    public static String requireSqlIdentifier(String s) {
-        if (!isValidSqlIdentifier(s)) throw new IllegalArgumentException("Invalid SQL identifier: " + s);
-        return s;
     }
 }

@@ -93,14 +93,14 @@ public class PostfixMapsJobsE2ETest {
             sh("postconf -e 'transport_maps = lmdb:" + SOURCE + (transportOld.isEmpty() ? "" : ", " + transportOld) + "'");
             sh("postconf -e 'address_verify_map = lmdb:" + CACHE + "'");
             sh("postfix reload");
-            for (String flow : new String[]{"guided", "unprotected", "maintenance"}) rebuilt(flow);
-            for (String flow : new String[]{"guided", "unprotected", "maintenance"}) fromSaved(flow, false);
-            for (String flow : new String[]{"guided", "unprotected", "maintenance"}) fromSaved(flow, true);
+            for (String flow : new String[]{"guided", "unprotected"}) rebuilt(flow);
+            for (String flow : new String[]{"guided", "unprotected"}) fromSaved(flow, false);
+            for (String flow : new String[]{"guided", "unprotected"}) fromSaved(flow, true);
             long budget = PostfixMaps.maxSavedBytes;
             PostfixMaps.maxSavedBytes = 1;
             try {
-                for (String flow : new String[]{"guided", "unprotected", "maintenance"}) predicted(flow);
-                for (String flow : new String[]{"guided", "unprotected", "maintenance"}) afterTheFact(flow);
+                for (String flow : new String[]{"guided", "unprotected"}) predicted(flow);
+                for (String flow : new String[]{"guided", "unprotected"}) afterTheFact(flow);
                 onlyInDatabasePredicted();
             } finally {
                 PostfixMaps.maxSavedBytes = budget;
@@ -193,8 +193,7 @@ public class PostfixMapsJobsE2ETest {
         check(label + "and the reason names the map without text", reason.contains(SOURCE));
         JSONObject start = switch (flow) {
             case "guided" -> GuidedUpdate.startGuidedUpdate(FAKE, pv.optString("signature"));
-            case "unprotected" -> PackageMaintenance.startUnlockedPackagesUpdate(pv.optString("signature"));
-            default -> PackageMaintenance.startMaintenance(pv.optString("signature"));
+            default -> PackageMaintenance.startUnlockedPackagesUpdate(pv.optString("signature"));
         };
         String id = start.optString("jobId");
         long deadline = System.currentTimeMillis() + 600_000;
@@ -304,7 +303,7 @@ public class PostfixMapsJobsE2ETest {
         return switch (flow) {
             case "guided" -> GuidedUpdate.packagePreflight(FAKE);
             case "unprotected" -> PackageOverview.updatesStatus();
-            default -> PackageOverview.maintenancePreview();
+            default -> throw new IllegalArgumentException(flow);
         };
     }
 
@@ -327,8 +326,7 @@ public class PostfixMapsJobsE2ETest {
         String signature = pv.optString("signature");
         JSONObject start = switch (flow) {
             case "guided" -> GuidedUpdate.startGuidedUpdate(FAKE, signature);
-            case "unprotected" -> PackageMaintenance.startUnlockedPackagesUpdate(signature);
-            default -> PackageMaintenance.startMaintenance(signature);
+            default -> PackageMaintenance.startUnlockedPackagesUpdate(signature);
         };
         String id = start.optString("jobId");
         if (id.isEmpty()) { check(flow + ": the job starts (" + start + ")", false); return null; }

@@ -529,9 +529,20 @@ public class LoginSecurityTest {
         String token3 = sessions.create(admin.id(), ua, "203.0.113.79");
         sql("UPDATE panel_sessions SET expires_at = UTC_TIMESTAMP() - INTERVAL 1 SECOND WHERE token_hash = '" + WebSessions.tokenHash(token3) + "'");
         check("past the 12 hours: expired, even if active", sessions.check(token3, ua).isEmpty());
-        AuthStore.purgeExpired();
-        check("the expired ones are purged", one("SELECT COUNT(*) FROM panel_sessions WHERE token_hash IN (?, ?)",
-                WebSessions.tokenHash(token2), WebSessions.tokenHash(token3)).equals("0"));
+        String after = sessions.create(admin.id(), ua, "203.0.113.80");
+        check("the expired ones are gone at the next sign-in, without a restart", one("SELECT COUNT(*) FROM panel_sessions WHERE token_hash IN (?, ?)",
+                WebSessions.tokenHash(token2), WebSessions.tokenHash(token3)).equals("0") && sessions.check(after, ua).isPresent());
+        sessions.revoke(after);
+        for (AuthStore.CodeFlow f : AuthStore.CodeFlow.values()) {
+            Instant now = Instant.now();
+            String hash = "%064x".formatted(f.ordinal() + 1);
+            boolean old = AuthStore.saveCode(f, admin.id(), hash, now.minusSeconds(86400 + 60), "x", "y"), recent = AuthStore.saveCode(f, admin.id(), hash.replace('0', 'a'), now.minusSeconds(3600), "x", "y");
+            boolean fresh = AuthStore.saveCode(f, admin.id(), hash.replace('0', 'b'), now.plusSeconds(600), "x", "y");
+            String table = f.purge.replaceAll("(?i)^DELETE FROM (\\S+).*", "$1");
+            check(f + ": a code expired for more than a day goes with the next one, a later one stays", old && recent && fresh
+                    && one("SELECT COUNT(*) FROM " + table + " WHERE code_hash = ?", hash).equals("0") && one("SELECT COUNT(*) FROM " + table + " WHERE code_hash = ?", hash.replace('0', 'a')).equals("1"));
+            sql("DELETE FROM " + table + " WHERE admin_id = " + admin.id());
+        }
 
         AuthStore.Admin second = AuthStore.adminByUsername("Second").orElseThrow();
         String theirs = sessions.create(second.id(), ua, "203.0.113.90");

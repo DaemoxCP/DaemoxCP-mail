@@ -119,31 +119,6 @@ public class DnsRecordsGenerator {
     }
 
     /**
-     * Generate A Record for mail subdomain
-     */
-    private DnsRecord generateARecord(String hostname, String ip) {
-        DnsRecord record = new DnsRecord();
-        record.type = "A";
-        // Extract subdomain part (mail.example.com -> mail)
-        String[] parts = hostname.split("\\.");
-        String subdomain = parts[0];
-        // Extract parent domain (mail.example.com -> example.com)
-        String parentDomain = hostname.substring(hostname.indexOf('.') + 1);
-        record.name = subdomain;
-        record.value = ip;
-        record.ttl = DEFAULT_TTL;
-        record.dnsZone = parentDomain;
-        record.description = I18n.tr("server.dnsg.descA", java.util.Map.of("h", String.valueOf(hostname)));
-        record.checkType = "A";
-        record.required = true;
-        record.explanation = zone(parentDomain)
-            + table(row("Type:", "A"), row("Name:", code(subdomain)), row("IPv4 address:", code(ip)),
-                    row("Proxy status:", "<span class=\"text-danger\"><i class=\"fas fa-triangle-exclamation me-1\" aria-hidden=\"true\"></i>" + tx("a.proxy") + "</span>"), row("TTL:", "Auto"))
-            + "<div class=\"alert alert-warning mt-2 mb-0\">\n<i class=\"fas fa-triangle-exclamation me-1\" aria-hidden=\"true\"></i>" + th("a.warn") + "\n</div>\n";
-        return record;
-    }
-
-    /**
      * Generate SPF Record
      * SPF specifies which servers are allowed to send email for the domain
      */

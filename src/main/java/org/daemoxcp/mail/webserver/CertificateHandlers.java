@@ -293,30 +293,6 @@ final class CertificateHandlers {
                             for (String k : outcome.keySet()) response.put(k, outcome.get(k));
                         }
                     }
-                    case "renew" -> {
-                        String mailHostname = req.optString("mail_hostname", "");
-                        if (mailHostname.isEmpty()) {
-                            // Get from certificate
-                            AcmeManager.CertificateInfo info = server.acmeManager.inPlace.getCertificateInfo();
-                            if (info != null) {
-                                mailHostname = info.commonName;
-                            }
-                        }
-
-                        if (mailHostname == null || mailHostname.isEmpty()) {
-                            response.put("success", false);
-                            response.put("error", I18n.tr("server.hostnameRequired"));
-                        } else {
-                            AcmeManager.CertificateResult result = server.acmeManager.renewCertificate(mailHostname);
-                            response.put("success", result.success);
-                            response.put("message", result.message);
-                            if (result.output != null) {
-                                response.put("output", result.output);
-                            }
-                            server.audit.logAudit(result.success ? "SSL_CERT_RENEWED" : "SSL_CERT_RENEW_FAILED",
-                                server.getClientIp(exchange), "hostname=" + mailHostname + " msg=" + result.message);
-                        }
-                    }
 
                     // ============== AUTO-RENEWAL ==============
 
@@ -493,13 +469,6 @@ final class CertificateHandlers {
                             server.audit.logAudit(result.success ? "SSL_CERT_INSTALLED_MANUAL" : "SSL_CERT_MANUAL_FAILED",
                                 server.getClientIp(exchange), "hostname=" + hostname + " msg=" + result.message);
                         }
-                    }
-
-                    case "check_self_signed" -> {
-                        // Check if current certificate is self-signed
-                        boolean selfSigned = server.acmeManager.inPlace.isSelfSigned();
-                        response.put("success", true);
-                        response.put("self_signed", selfSigned);
                     }
 
                     default -> {

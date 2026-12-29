@@ -99,10 +99,12 @@ public final class PfPolicy {
      *
      * <p>pf.conf(5), FreeBSD 15: "user" applies to the machine's TCP and UDP sockets, for an outgoing connection it is
      * whoever opened it; forwarded packets ("unknown") are caught only by a rule that names unknown. "return": whoever
-     * is blocked gets a refusal at once instead of waiting. In IPv6 the same service (fe80::a9fe:a9fe) on the
-     * production server does not answer: no rule is needed.
+     * is blocked gets a refusal at once instead of waiting. Since 29/12/2026 also at the IPv6 address some providers use
+     * (AWS: fd00:ec2::254), as DaemoxCP Web does; Hetzner's link-local one did not answer on a real server.
      */
-    static final String METADATA_RULE = "block return out quick proto { tcp, udp } to 169.254.169.254 user != 0";
+    static final String METADATA_RULE = "block return out quick proto { tcp, udp } to { 169.254.169.254, fd00:ec2::254 } user != 0";
+    /** The same rule until 1.0.9, IPv4 only: recognised as the panel's, and rewritten. */
+    static final String METADATA_RULE_IPV4 = "block return out quick proto { tcp, udp } to 169.254.169.254 user != 0";
 
     /** Mail that does not go out over IPv6 (IPv4 only): Postfix can send over both, pf decides the family. */
     static final String SMTP_OUT6_RULE = "block return out inet6 proto tcp to port 25";
@@ -112,7 +114,7 @@ public final class PfPolicy {
     static final String FROM_CLOUDFLARE = " proto tcp from " + TABLE + " to port ";
 
     /** The beginnings of the rules this class writes: in a file with its HEADER they are recognised and rewritten. */
-    private static final List<String> POLICY_PREFIXES = List.of("block in all", "pass out all keep state", METADATA_RULE,
+    private static final List<String> POLICY_PREFIXES = List.of("block in all", "pass out all keep state", METADATA_RULE, METADATA_RULE_IPV4,
             "pass in inet proto icmp ", "pass in inet6 proto icmp6", "pass in inet proto udp from port 67 to port 68",
             "pass in proto tcp to port {", "pass in inet proto tcp to port {", "pass in inet6 proto tcp to port {",
             "block return in inet proto tcp to port {", "block return in inet6 proto tcp to port {", SMTP_OUT6_RULE,

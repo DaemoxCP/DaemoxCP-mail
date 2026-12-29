@@ -634,7 +634,7 @@ e il controllo dell'installazione dicono quale riga è sbagliata.
 Puoi anche tenere un `pf.conf` tutto tuo. Allora il pannello non lo tocca, e **queste protezioni le scrivi tu**:
 
 - la porta del pannello solo dagli indirizzi di Cloudflare;
-- il servizio dei metadati del fornitore (`169.254.169.254`) solo per root;
+- il servizio dei metadati del fornitore (`169.254.169.254` e `fd00:ec2::254`) solo per root;
 - le regole della pagina *Firewall*: paesi, indirizzi ammessi e bloccati;
 - i blocchi: l'anchor di fail2ban e la tabella dei blocchi a mano. La pagina *Fail2ban* aggiunge le loro righe in fondo, se glielo
   chiedi;

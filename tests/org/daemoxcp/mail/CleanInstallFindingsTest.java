@@ -126,10 +126,9 @@ public class CleanInstallFindingsTest {
         }
 
         System.out.println("\n== 5. The menu");
-        String input = method(main, "public static String showTextInputDialogWithDefault(");
-        check("Enter in the field confirms", input.contains("KeyType.Enter") && input.contains("result[0] = getText();"));
-        check("  and Cancel is still the first button",
-                input.indexOf("I18n.tr(\"console.cancel\")") > 0 && input.indexOf("I18n.tr(\"console.cancel\")") < input.indexOf("I18n.tr(\"console.ok\")"));
+        String input = method(read("src/main/java/org/daemoxcp/mail/gui/MenuPages.java"), "public static String write(");
+        check("Enter in the field confirms, and Cancel is still the first button (pressed key by key: gui.WelcomeTest)",
+                input.contains(".buttons(I18n.tr(\"console.cancel\"), I18n.tr(\"console.ok\")).enters(Page.BUTTON + 1)"));
 
         System.out.println("\n== 7. The webmail's certificate from the page");
         // Roundcube's domain and certificate, in WebmailHandlers since SSLMailServer's split (CLASS-SPLIT.md stage 2)

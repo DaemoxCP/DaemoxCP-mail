@@ -189,14 +189,4 @@ public class database {
             // Silent fail
         }
     }
-
-    public void closeConnections() {
-        try {
-            if (this.connection != null) {
-                this.connection.close();
-            }
-        } catch (SQLException e) {
-            // Silent fail
-        }
-    }
 }

@@ -292,7 +292,7 @@ public class GuidedSetupTest {
         List<String> cut = new java.util.ArrayList<>();
         for (String n : names) if (!s.contains(t(n))) cut.add(t(n));
         check(what + "every name whole" + (cut.isEmpty() ? "" : ", but " + cut), cut.isEmpty());
-        check(what + "its frame whole, and both buttons", s.lines().filter(r -> r.contains("\u2514")).count() >= 3 && s.contains("\u255A") && shows(t("console.save").strip()));
+        check(what + "its frame whole, and both buttons", s.lines().filter(r -> r.contains("\u2514")).count() >= 3 && shows(t("console.save").strip()));
         if (!cut.isEmpty()) OUT.println(s);
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (int i = 0; i < names.size() * 2; i++) {

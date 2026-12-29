@@ -1,7 +1,6 @@
 package org.daemoxcp.mail.gui;
 
 import com.googlecode.lanterna.gui2.MultiWindowTextGUI;
-import org.daemoxcp.mail.Main;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.system.DnsChoice;
 import org.daemoxcp.mail.system.DnsSetup;
@@ -46,7 +45,7 @@ public final class TimePages {
 
     private static boolean zone(MultiWindowTextGUI gui) {
         String title = I18n.tr("console.tz.title");
-        String zone = ZoneList.choose(gui, SystemTimeZone.current(), was -> Main.showTextInputDialogWithDefault(gui, title, I18n.tr("console.tz.ask"), was));
+        String zone = ZoneList.choose(gui, SystemTimeZone.current(), was -> MenuPages.write(gui, title, I18n.tr("console.tz.ask"), was));
         if (zone == null) return false;
         if (zone.equals(SystemTimeZone.current())) return true;
         String why = MenuPages.wait(gui, title, I18n.tr("console.time.setting"), say -> TimeSetup.setZone(zone));
@@ -81,7 +80,7 @@ public final class TimePages {
             DnsChoice want;
             if (c != CUSTOM) want = all.get(c);
             else {
-                typed = Main.showTextInputDialogWithDefault(gui, title, I18n.tr("console.dns.ask"), typed.isEmpty() && now.kind() == DnsChoice.Kind.CUSTOM ? String.join(" ", now.servers()) : typed);
+                typed = MenuPages.write(gui, title, I18n.tr("console.dns.ask"), typed.isEmpty() && now.kind() == DnsChoice.Kind.CUSTOM ? String.join(" ", now.servers()) : typed);
                 if (typed == null) { typed = ""; continue; }
                 want = DnsSetup.chosen("custom", typed);
                 String wrong = DnsSetup.wrong(want);

@@ -26,7 +26,6 @@ import org.daemoxcp.mail.system.PythonTransition;
 import org.daemoxcp.mail.system.Relinking;
 import org.daemoxcp.mail.system.RoundcubeDiagnostics;
 import org.daemoxcp.mail.system.RoundcubeUpdate;
-import org.daemoxcp.mail.system.RspamdCacheCleanup;
 import org.daemoxcp.mail.system.ServerReboot;
 import org.daemoxcp.mail.system.SystemChecks;
 import org.daemoxcp.mail.system.UpdateManager;
@@ -77,7 +76,6 @@ final class UpdateHandlers {
             JSONObject response;
 
             switch (action) {
-                case "packages_status" -> response = PackageOverview.packagesStatus();
                 case "packages_overview" -> response = PackageOverview.packagesOverview();
                 case "updates_status" -> response = PackageOverview.updatesStatus();
                 case "compatibility" -> response = CompatibilityChecks.compatibilityReport();
@@ -92,12 +90,6 @@ final class UpdateHandlers {
                     response = ConfigJobs.startDovecotRegeneration();
                     server.audit.logAudit("DOVECOT_CONFIG_REGEN", ip, response.optString("jobId", ""));
                 }
-                case "maintenance_preview" -> {
-                    String now = org.daemoxcp.mail.system.PackageQueue.planNotNow();
-                    response = now != null ? new JSONObject().put("success", false).put("error", now)
-                             : PackageOverview.maintenancePreview();
-                }
-                case "plan" -> response = PackageMaintenance.maintenancePlan();
                 case "mysql84_preflight" -> response = Mysql84Move.mysql84Preflight();
                 case "dovecot24_preflight" -> response = Dovecot24Move.dovecot24Preflight();
                 case "broken_libs" -> response = PackageRemoval.packagesWithMissingLibraries();
@@ -243,11 +235,8 @@ final class UpdateHandlers {
                 case "os_upgrade_targets" -> response = FreebsdRelease.targetVersions();
                 case "os_upgrade_preflight" -> response = FreebsdRelease.systemUpgradePreflight(
                         req.optString("target", "15.1"));
-                case "os_upgrade_instructions" -> response = FreebsdRelease.systemUpgradeInstructions(
-                        req.optString("target", "15.1"));
                 case "os_upgrade_verify" -> response = SystemChecks.verifyAfterUpdate();
                 case "jump_state" -> response = VersionJump.versionJumpStatus();
-                case "be_list" -> response = BootEnvironments.bootEnvironments();
                 // An interrupted package job: the warning, and closing it after checking.
                 case "interruption_status" -> response = org.daemoxcp.mail.system.PackageRecovery.status();
                 // Going back to the server as it was before a full reinstall (ReinstallReturn): the
@@ -412,14 +401,6 @@ final class UpdateHandlers {
                     response = FreebsdPatches.startOsPatchInstall();
                     server.audit.logAudit("OS_PATCH_INSTALL", ip, response.optString("jobId", response.optString("error", "")));
                 }
-                case "os_fetch" -> {
-                    if (!"FETCH UPDATES".equals(req.optString("confirm", ""))) {
-                        response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
-                        break;
-                    }
-                    response = FreebsdPatches.startSystemUpdateSearch();
-                    server.audit.logAudit("OS_UPDATE_FETCH", ip, response.optString("jobId", ""));
-                }
                 case "python_preflight" -> response = PythonTransition.pythonPreflight();
                 case "python_leftovers" -> response = PythonTransition.pythonLeftovers(false);
                 case "python_leftovers_clean" -> {
@@ -483,16 +464,6 @@ final class UpdateHandlers {
                     }
                     response = Relinking.startRelinking();
                     server.audit.logAudit("RELINK_STARTED", ip, response.optString("jobId", ""));
-                }
-                case "rspamd_clean_cache" -> {
-                    // It is a deletion: the confirmation is typed by hand, and the path does not
-                    // come from the request but is fixed in the code.
-                    if (!"DELETE CACHE".equals(req.optString("confirm", ""))) {
-                        response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
-                        break;
-                    }
-                    response = RspamdCacheCleanup.startRspamdCacheCleanup();
-                    server.audit.logAudit("RSPAMD_CACHE_CLEANED", ip, response.optString("jobId", ""));
                 }
                 case "mysql84_migrate" -> {
                     if (!"MIGRATE TO 8.4".equals(req.optString("confirm", ""))) {
@@ -570,14 +541,6 @@ final class UpdateHandlers {
                     }
                     response = PackageMaintenance.startUnlockedPackagesUpdate(req.optString("signature", ""));
                     server.audit.logAudit("UPDATES_APPLY_STARTED", ip, response.optString("jobId", ""));
-                }
-                case "maintenance_run" -> {
-                    if (!"MAINTENANCE".equals(req.optString("confirm", ""))) {
-                        response = new JSONObject().put("success", false).put("error", I18n.tr("server.confirmMissing"));
-                        break;
-                    }
-                    response = PackageMaintenance.startMaintenance(req.optString("signature", ""));
-                    server.audit.logAudit("MAINTENANCE_STARTED", ip, response.optString("jobId", ""));
                 }
                 case "job_status" -> response = UpdateManager.jobStatus(req.optString("jobId", ""));
                 // The on-disk logs of the jobs (JobJournal): they survive restarts, and are read from Diagnostics.

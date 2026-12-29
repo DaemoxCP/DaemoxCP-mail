@@ -622,7 +622,7 @@ wrong.
 You can also keep a `pf.conf` of your own. The panel then does not touch it, and **these protections are yours to write**:
 
 - the panel's port only from Cloudflare's addresses;
-- the provider's metadata service (`169.254.169.254`) only for root;
+- the provider's metadata service (`169.254.169.254` and `fd00:ec2::254`) only for root;
 - the rules of the *Firewall* page: countries, allowed and blocked addresses;
 - the bans: fail2ban's anchor and the table of the bans by hand. The *Fail2ban* page adds their lines at the end, if you ask it to;
 - what is not let in, dropped.

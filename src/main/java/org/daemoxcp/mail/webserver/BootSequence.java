@@ -85,6 +85,8 @@ final class BootSequence {
             // delete any (on the production server hundreds of pf.conf and of the firewall anchor). After
             // PfPolicy and Fail2banAutoSetup, which can make one (ConfigBackups).
             org.daemoxcp.mail.system.ConfigBackups.ensureAtBoot();
+            // And of the Java of before, the last package only.
+            org.daemoxcp.mail.system.JavaUpdate.forgetOldCopies();
 
             // MySQL root with its own password on servers installed before the installer
             // set it: without it, anyone with a user on the machine got in as root. Before

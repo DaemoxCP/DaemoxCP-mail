@@ -10,7 +10,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -179,20 +178,6 @@ public class StandardsWatch {
         List<String> rfcList = new ArrayList<>();
         for (String x : rfc) rfcList.add("RFC " + x);
         return String.join(", ", rfcList);
-    }
-
-    /** The entries to put in the periodic report: only what deserves to be read. */
-    public static List<String> forReport(JSONObject check) {
-        List<String> outside = new ArrayList<>();
-        if (check == null || !check.optBoolean("success", false)) return outside;
-        JSONArray a = check.optJSONArray("standard");
-        if (a == null) return outside;
-        for (int i = 0; i < a.length(); i++) {
-            JSONObject o = a.getJSONObject(i);
-            int g = o.optInt("severity", 0);
-            if (g == 1 || g == 2) outside.add(o.optString("comment"));
-        }
-        return outside;
     }
 
     /*
@@ -421,6 +406,4 @@ public class StandardsWatch {
                          java.util.regex.Pattern.CASE_INSENSITIVE)
                 .matcher(line).find();
     }
-
-    static String[][] standardForTest() { return Arrays.stream(STANDARD).toArray(String[][]::new); }
 }

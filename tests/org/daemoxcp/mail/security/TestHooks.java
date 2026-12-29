@@ -16,6 +16,7 @@ public final class TestHooks {
     /** The webmail's certificate in this folder; the folder. */
     public static Path webmailCertificateIn(Path folder) {
         WebmailCertificate.dir = folder;
+        ServiceFolderFile.staging = folder.resolveSibling("staging");
         return folder;
     }
 }

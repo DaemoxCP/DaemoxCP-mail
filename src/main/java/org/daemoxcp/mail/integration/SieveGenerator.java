@@ -470,30 +470,4 @@ public class SieveGenerator {
         }
         return null;
     }
-
-    /**
-     * Create example filter conditions/actions for UI
-     */
-    public static String getExampleConditions() {
-        JSONArray conditions = new JSONArray();
-
-        JSONObject cond = new JSONObject();
-        cond.put("field", "from");
-        cond.put("operator", "contains");
-        cond.put("value", "@example.com");
-        conditions.put(cond);
-
-        return conditions.toString();
-    }
-
-    public static String getExampleActions() {
-        JSONArray actions = new JSONArray();
-
-        JSONObject action = new JSONObject();
-        action.put("type", "move");
-        action.put("value", "INBOX.Work");
-        actions.put(action);
-
-        return actions.toString();
-    }
 }

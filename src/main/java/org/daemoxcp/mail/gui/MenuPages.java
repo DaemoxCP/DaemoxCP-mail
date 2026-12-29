@@ -53,6 +53,22 @@ public final class MenuPages {
         return new Page(title).on(gui).gap().text(text).gap().buttons(I18n.tr("console.no"), yes).show(gui) == Page.BUTTON + 1;
     }
 
+    /** One of these answers, one below the other, the first selected: which, or -1 for Esc. */
+    public static int pick(MultiWindowTextGUI gui, String title, String text, String... answers) {
+        Page p = new Page(title).on(gui).gap().text(text).gap();
+        for (int i = 0; i < answers.length; i++) p.entry(i, '\0', answers[i], "", Page.Look.PLAIN);
+        return p.show(gui);
+    }
+
+    /**
+     * Something to write, with what it holds now: as it was typed, or null for no. Enter in the field is OK: whoever typed
+     * and pressed Enter twice, as in any form, cancelled what they had typed (20/11/2026).
+     */
+    public static String write(MultiWindowTextGUI gui, String title, String text, String now) {
+        Page p = new Page(title).on(gui).gap().text(text).gap().field("", now, false, null).buttons(I18n.tr("console.cancel"), I18n.tr("console.ok")).enters(Page.BUTTON + 1);
+        return p.show(gui) == Page.BUTTON + 1 ? p.typed(0) : null;
+    }
+
     /** Work of some seconds, with a page that says so; {@code step} may change what it says. Esc does not cut it. */
     public static <T> T wait(MultiWindowTextGUI gui, String title, String text, Function<java.util.function.Consumer<String>, T> work) {
         AtomicReference<String> now = new AtomicReference<>(text);

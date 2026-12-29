@@ -559,26 +559,4 @@ public final class PackageOverview {
         if (desc.length() > 600) desc = desc.substring(0, 600) + "...";
         return new JSONObject().put("cve", cve).put("references", references).put("description", desc);
     }
-
-    public static JSONObject maintenancePreview() {
-        CatalogRefresh.refresh(CatalogRefresh.PAGE_WAIT_SECONDS);
-        JSONArray arr = lockedUpdates();
-        int majors = 0, expectedOnes = 0;
-        for (int i = 0; i < arr.length(); i++) {
-            JSONObject o = arr.getJSONObject(i);
-            if (o.getBoolean("majorJump")) majors++;
-            if (o.has("advisory") && "wait".equals(o.getJSONObject("advisory").getString("level"))) expectedOnes++;
-        }
-        // The exact plan of the whole maintenance, computed on a copy of the pkg database
-        // with the same unlocks the real job will make. The table above gives the locked
-        // packages; this one gives EVERYTHING that will change, dependencies included.
-        JSONObject plan = SignedPlans.judged(PackageMaintenance.maintenancePlan(arr).getJSONObject("plan"));
-        String blocked = SignedPlans.cardBlockedReason(plan);
-        return new JSONObject().put("success", true).put("packages", arr)
-                .put("blockedReason", blocked == null ? "" : blocked)
-                .put("plan", GuidedUpdate.planForCard(plan)).put("signature", plan.optString("signature", ""))
-                .put("majorCount", majors).put("waitCount", expectedOnes)
-                .put("generalNote",
-                    I18n.tr("server.um.maintenancePreview.1"));
-    }
 }

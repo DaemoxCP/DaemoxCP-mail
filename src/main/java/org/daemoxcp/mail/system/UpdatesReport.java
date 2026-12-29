@@ -301,15 +301,11 @@ final class UpdatesReport {
         // --- services ---
         JSONArray services = servicesJson();
         r.put("services", services);
-        JSONArray down = new JSONArray();
-        for (int i = 0; i < services.length(); i++)
-            if (!services.getJSONObject(i).getBoolean("active")) down.put(services.getJSONObject(i).getString("name"));
-        r.put("inactiveServices", down);
-        if (down.length() > 0)
-            toDo.put(new JSONObject().put("urgency", 0)
-                    .put("title", I18n.tr("mail.report.title.servicesDown", java.util.Map.of("list", String.join(", ", UpdateManager.jsonArrayToList(down)))))
-                    .put("what", I18n.tr("server.um.x.svcDown", java.util.Map.of("list", String.valueOf(String.join(", ", UpdateManager.jsonArrayToList(down))))))
-                    .put("where", I18n.tr("server.um.reportData.11")));
+        JSONObject stopped = ReportServices.down(services, java.util.Set.of("postfix", "dovecot", "mysql-server", "rspamd", "redis",
+                "clamav_clamd", "clamav-clamd", "nginx", "php_fpm", "php-fpm"), I18n.tr("server.report.where.services"));
+        if (stopped != null) toDo.put(stopped);
+        JSONObject notAtStart = ReportServices.notAtStart(services);
+        if (notAtStart != null) toDo.put(notAtStart);
 
         // --- an interrupted package job, and the stack packages left without a lock ---
         //
@@ -386,13 +382,20 @@ final class UpdatesReport {
         return out;
     }
 
-    /** servicesNow() as a JSON list, for the tabs that show it. */
-    static JSONArray servicesJson() {
-        JSONArray a = new JSONArray();
-        for (var e : UpdateManager.servicesNow().entrySet())
-            a.put(new JSONObject().put("name", e.getKey()).put("active", e.getValue()));
-        return a;
-    }
+    /** What the mail needs, then what protects the server. */
+    static final List<ReportServices.Service> SERVICES = java.util.stream.Stream.concat(java.util.stream.Stream.of(
+            new ReportServices.Service("mail.report.service.postfix", ReportServices.Off.NEWS, "postfix"),
+            new ReportServices.Service("mail.report.service.dovecot", ReportServices.Off.NEWS, "dovecot"),
+            new ReportServices.Service("mail.report.service.rspamd", ReportServices.Off.NEWS, "rspamd"),
+            new ReportServices.Service("mail.report.service.redis", ReportServices.Off.NEWS, "redis"),
+            new ReportServices.Service("mail.report.service.clamd", ReportServices.Off.SAID, "clamav_clamd", "clamav-clamd"),
+            new ReportServices.Service("mail.report.service.freshclam", ReportServices.Off.SAID, "clamav_freshclam", "clamav-freshclam"),
+            new ReportServices.Service("mail.report.service.database", ReportServices.Off.NEWS, "mysql-server"),
+            new ReportServices.Service("mail.report.service.nginx", ReportServices.Off.NEWS, "nginx"),
+            new ReportServices.Service("mail.report.service.php", ReportServices.Off.NEWS, "php_fpm", "php-fpm")), ReportServices.GUARDS.stream()).toList();
+
+    /** The services as they are now, for the report and for the page that removes a package. */
+    static JSONArray servicesJson() { return ReportServices.look(SERVICES); }
 
     static int countLines(String s) {
         int n = 0;

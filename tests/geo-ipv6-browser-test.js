@@ -106,7 +106,7 @@ function reach(host, port) {
         console.log('== 1. Sync ' + CC + ' ==');
         let d = await fw({ action: 'add_country', country: CC });
         check('country added (' + (d.message || d.error) + ')', d.success === true);
-        d = await fw({ action: 'sync_geo', country: CC });
+        d = await fw({ action: 'sync_geo_all' });
         check('synced (' + (d.message || d.error) + ')', d.success === true);
         const zone = remote('cat ' + GEO + '/' + CC + '.zone');
         const v4lines = zone.split('\n').filter(l => /^[0-9.]+\/\d+$/.test(l.trim())).length;

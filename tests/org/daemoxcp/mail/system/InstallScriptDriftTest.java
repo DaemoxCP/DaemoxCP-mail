@@ -228,7 +228,7 @@ public class InstallScriptDriftTest {
                 System.out.println(repos);
                 return;
             }
-            for (String flow : new String[]{"guided", "unprotected", "maintenance"}) {
+            for (String flow : new String[]{"guided", "unprotected"}) {
                 runCase(flow, "1.1", true);
                 runCase(flow, "1.2", false);
             }
@@ -297,11 +297,7 @@ public class InstallScriptDriftTest {
                 plan = st.optJSONObject("plan");
                 signature = st.optString("signature");
             }
-            default -> {
-                JSONObject pv = PackageOverview.maintenancePreview();
-                plan = pv.optJSONObject("plan");
-                signature = pv.optString("signature");
-            }
+            default -> throw new IllegalArgumentException(flow);
         }
         Set<String> inPlan = new TreeSet<>();
         JSONArray ch = plan == null ? new JSONArray() : plan.optJSONArray("changes");
@@ -313,8 +309,7 @@ public class InstallScriptDriftTest {
         }
         start = switch (flow) {
             case "guided" -> GuidedUpdate.startGuidedUpdate(PKG, signature);
-            case "unprotected" -> PackageMaintenance.startUnlockedPackagesUpdate(signature);
-            default -> PackageMaintenance.startMaintenance(signature);
+            default -> PackageMaintenance.startUnlockedPackagesUpdate(signature);
         };
         String id = start.optString("jobId");
         if (id.isEmpty()) { check(flow + " " + version + ": the job starts (" + start + ")", false); return; }

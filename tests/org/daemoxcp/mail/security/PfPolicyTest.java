@@ -227,8 +227,11 @@ public class PfPolicyTest {
         check("  and 4190 is not", !PfPolicy.letsIn(pfctl, 4190));
 
         System.out.println("\n== 6. The provider's metadata service only for root ==");
-        check("the rule: TCP and UDP to 169.254.169.254 refused at once for every user but root",
-                r.contains("block return out quick proto { tcp, udp } to 169.254.169.254 user != 0"));
+        check("the rule: TCP and UDP to 169.254.169.254 and fd00:ec2::254 refused at once for every user but root",
+                r.contains("block return out quick proto { tcp, udp } to { 169.254.169.254, fd00:ec2::254 } user != 0"));
+        String ipv4 = fromServer == null ? "" : fromServer.replace(PfPolicy.METADATA_RULE, PfPolicy.METADATA_RULE_IPV4);
+        check("  the rule until 1.0.9, IPv4 only, is rewritten at the next start", !ipv4.equals(fromServer) && fromServer != null
+                && fromServer.equals(PfPolicy.transform(ipv4, today)));
         check("  once, outgoing only, and nothing else names that address", r.stream().filter(l -> l.contains("169.254.169.254")).count() == 1
                 && r.stream().filter(l -> l.contains("169.254.169.254")).allMatch(l -> l.startsWith("block return out quick")));
         check("  in the IPv6-only file too (the family touches only the services rule)",

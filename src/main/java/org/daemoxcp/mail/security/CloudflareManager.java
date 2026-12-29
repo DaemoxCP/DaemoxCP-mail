@@ -53,10 +53,6 @@ public class CloudflareManager {
         return database.cloudflareStore.listCloudflareAccounts();
     }
 
-    public MailDatabase.CloudflareAccount getAccount(int id) throws Exception {
-        return database.cloudflareStore.getCloudflareAccount(id);
-    }
-
     public MailDatabase.CloudflareAccount getAccountForDomain(int domainId) throws Exception {
         return database.cloudflareStore.getCloudflareAccountForDomain(domainId);
     }

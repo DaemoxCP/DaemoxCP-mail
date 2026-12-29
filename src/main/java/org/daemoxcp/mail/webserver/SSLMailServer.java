@@ -207,11 +207,11 @@ public class SSLMailServer {
 
     /** /api/updates: the actions that read (previews, states, diagnoses). All the others change the system. */
     static final Map<String, String> UPDATES_ACTIONS = Access.actions(SYSTEM_VIEW,
-        "packages_status", "packages_overview", "updates_status", "compatibility", "dovecot_config_dump", "maintenance_preview", "plan",
+        "packages_overview", "updates_status", "compatibility", "dovecot_config_dump",
         "mysql84_preflight", "dovecot24_preflight", "broken_libs", "mysql_client_diag", "defaults_check", "branch_status", "branch_preview",
         "system_report", "os_status", "reboot_preview", "reboot_state", "rc_state", "system_summary", "cf_intervals", "cf_check",
-        "rc_remove_preview", "rc_preview", "os_upgrade_targets", "os_upgrade_preflight", "os_upgrade_instructions",
-        "os_upgrade_verify", "jump_state", "be_list", "ssl_usage", "removal_candidates", "panel_uses", "deep_scan",
+        "rc_remove_preview", "rc_preview", "os_upgrade_targets", "os_upgrade_preflight",
+        "os_upgrade_verify", "jump_state", "ssl_usage", "removal_candidates", "panel_uses", "deep_scan",
         "panel_env", "dovecot24_preview", "rspamd_timeout", "web_diagnosis", "web443_status", "web443_config",
         "panel_release", "panel_release_check", "panel_update_status",
         "mtasts_plan", "watch", "watch_changes", "openssl_expiry", "port465_status",
@@ -307,7 +307,7 @@ public class SSLMailServer {
                 dnsHandlers::handleApiDkim);
         context("/ssl", Access.page(DNS_VIEW), pages::handleProtectedPage);
         // install_acme installs a package and registers an account: the system's, not the DNS's.
-        context("/api/ssl", Access.api(DNS_VIEW, DNS_MANAGE, Access.actions(DNS_VIEW, "get_auto_renewal_settings", "check_self_signed",
+        context("/api/ssl", Access.api(DNS_VIEW, DNS_MANAGE, Access.actions(DNS_VIEW, "get_auto_renewal_settings",
                 SYSTEM_MANAGE, "install_acme")), certificateHandlers::handleApiSsl);
         context("/cloudflare", Access.page(DNS_VIEW), pages::handleProtectedPage);
         context("/api/cloudflare", Access.api(DNS_VIEW, DNS_MANAGE), dnsHandlers::handleApiCloudflare);

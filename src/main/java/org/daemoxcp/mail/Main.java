@@ -1,7 +1,5 @@
 package org.daemoxcp.mail;
 
-import com.googlecode.lanterna.TerminalSize;
-import com.googlecode.lanterna.gui2.*;
 
 import org.daemoxcp.mail.content.PanelContent;
 import org.daemoxcp.mail.database.MailDatabase;
@@ -67,55 +65,6 @@ public class Main {
         if (!Files.exists(path)) {
             Files.createDirectories(path);
         }
-    }
-
-    public static String showTextInputDialogWithDefault(MultiWindowTextGUI gui, String title, String description, String defaultValue) {
-        final String[] result = {null};
-
-        BasicWindow window = new BasicWindow(title);
-        Panel panel = new Panel();
-        panel.setLayoutManager(new GridLayout(2));
-
-        if (description != null && !description.isEmpty()) {
-            panel.addComponent(new Label(description));
-            panel.addComponent(new EmptySpace());
-        }
-
-        // Enter in the field counts as OK. In Lanterna, Enter in a one-line field moves the focus to the next
-        // component, which here is Cancel: whoever typed the value and pressed Enter twice, as in any form, cancelled
-        // what they had typed (install from the README, 2026-11-20). Cancel stays the first button.
-        TextBox textBox = new TextBox(new TerminalSize(40, 1)) {
-            @Override
-            public Result handleKeyStroke(com.googlecode.lanterna.input.KeyStroke key) {
-                if (key.getKeyType() == com.googlecode.lanterna.input.KeyType.Enter) {
-                    result[0] = getText();
-                    window.close();
-                    return Result.HANDLED;
-                }
-                return super.handleKeyStroke(key);
-            }
-        };
-        if (defaultValue != null && !defaultValue.isEmpty()) {
-            textBox.setText(defaultValue);
-        }
-        panel.addComponent(new Label(org.daemoxcp.mail.i18n.I18n.tr("console.input")));
-        panel.addComponent(textBox);
-
-        // Cancel first = pre-selected (safety)
-        panel.addComponent(new Button(org.daemoxcp.mail.i18n.I18n.tr("console.cancel"), () -> {
-            result[0] = null;
-            window.close();
-        }));
-        panel.addComponent(new Button(org.daemoxcp.mail.i18n.I18n.tr("console.ok"), () -> {
-            result[0] = textBox.getText();
-            window.close();
-        }));
-
-        window.setComponent(panel);
-        window.setCloseWindowWithEscape(true);
-        gui.addWindowAndWait(window);
-
-        return result[0];
     }
 
     /**

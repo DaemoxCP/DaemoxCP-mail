@@ -922,15 +922,4 @@ public class AutoDns {
     private JSONObject error(String m) {
         return new JSONObject().put("success", false).put("error", m);
     }
-
-    /**
-     * On rotation, which we were asked to implement "only if it is needed":
-     * it is NOT. DKIM is rotated because it has a private key, and a key that stays the
-     * same for years is a key that sooner or later leaks. SPF and DMARC contain no
-     * secrets: they are public declarations of policy. They change when the server or
-     * the policy changes, not on a schedule.
-     */
-    public static String whyNoRotation() {
-        return I18n.tr("server.adns.noRotation");
-    }
 }
