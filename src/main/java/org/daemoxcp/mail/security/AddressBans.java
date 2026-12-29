@@ -18,6 +18,7 @@ import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import org.daemoxcp.mail.system.InTheWay;
 import org.daemoxcp.mail.system.Product;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
@@ -236,7 +237,7 @@ public final class AddressBans {
                 .put("now", Instant.now().toString()).put("installed", installed).put("running", running)
                 .put("refused", installed && !running ? Fail2banRefusal.now() : "")
                 .put("strange", new JSONArray(strange())).put("file", file.toString()).put("table", table)
-                .put("pf", pfOn).put("rule", pfOn && ruleLoaded())
+                .put("pf", pfOn).put("ipfw", !pfOn && InTheWay.ipfw()).put("rule", pfOn && ruleLoaded())
                 .put("guard", SshAndBans.status());
     }
 

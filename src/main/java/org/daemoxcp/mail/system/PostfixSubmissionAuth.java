@@ -29,6 +29,9 @@ public final class PostfixSubmissionAuth {
 
     public static final String SETTING = "smtpd_sasl_auth_enable";
 
+    /** The ports mail programs send from, 587 and 465, as master.cf calls them. */
+    static final java.util.List<String> SENDING = java.util.List.of("submission/inet", "smtps/inet");
+
     enum Action { NOTHING, APPLY, MASTER_NOT_READY }
 
     private PostfixSubmissionAuth() {}
@@ -66,6 +69,19 @@ public final class PostfixSubmissionAuth {
             }
         } catch (Throwable t) {
             LOGGER.warning("[PostfixSubmissionAuth] ensureAtBoot exception: " + t.getMessage());
+        }
+    }
+
+    /** The sending ports ask for the password by themselves again, and Postfix has read it: only then can port 25 stop asking. */
+    static void sendingPortsAsk() throws java.io.IOException {
+        for (String port : SENDING) {
+            if (SenderLoginMap.masterValue(Shell.run(Duration.ofSeconds(15), PostfixVrfy.POSTCONF, "-M", port).outputTrim()).isEmpty()) continue;
+            Shell.Result set = Shell.run(Duration.ofSeconds(30), PostfixVrfy.POSTCONF, "-P", port + "/" + SETTING + "=yes");
+            if (!set.success()) throw new java.io.IOException("postconf -P " + port + ": " + set.outputTrim());
+        }
+        if (!Shell.run(Duration.ofSeconds(30), "postfix", "reload").success()) return;   // off: read when it starts
+        for (int i = 0; i < 5 && !offersAuth(ehlo(587)); i++) {
+            try { Thread.sleep(500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
         }
     }
 

@@ -636,7 +636,7 @@ public final class Fail2banJailSetup {
 
         // The webmail's and Rspamd's (Fail2banWebFilters): the webmail's beside the package's own file, never over it
         Fail2banWebFilters.rspamdIfMissing(Paths.get(FILTER_D));
-        Fail2banWebFilters.refresh(Paths.get(FILTER_D));
+        org.daemoxcp.mail.system.HandEdits.tend(BanPlaces.webmailFilter());   // changed by hand, it stays (until 29/12/2026 this wrote over it)
 
         // Readable by all, as the package's filters (until 16/12/2026 "chmod 644 *.conf" through a shell, every filter of
         // the folder)

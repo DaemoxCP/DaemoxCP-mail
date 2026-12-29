@@ -53,7 +53,8 @@
 
         function bansWarnings() {
             const s = bansState, say = [];
-            if (!s.pf) say.push(t('securityPage.warn.pfOff'));
+            if (s.ipfw) say.push(t('securityPage.warn.ipfw'));
+            else if (!s.pf) say.push(t('securityPage.warn.pfOff'));
             else if (!s.rule) say.push(t('securityPage.warn.noRule', { table: s.table }));
             if (!s.installed) say.push(t('securityPage.warn.notInstalled'));
             else if (!s.running) say.push(s.refused ? t('securityPage.warn.refused', { said: s.refused }) : t('securityPage.warn.stopped'));

@@ -6,6 +6,7 @@ import java.io.*;
 import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.Fail2banManager;
+import org.daemoxcp.mail.security.PfPolicy;
 import org.daemoxcp.mail.util.ErrorText;
 import org.daemoxcp.mail.util.FileText;
 import org.json.JSONArray;
@@ -51,6 +52,7 @@ final class Fail2banHealthHandlers {
         }
         String method = exchange.getRequestMethod();
         JSONObject response = new JSONObject();
+        boolean turnedOn = false;
         try {
             if ("GET".equals(method)) {
                 response = buildFail2banHealthReport();
@@ -61,6 +63,7 @@ final class Fail2banHealthHandlers {
                 if (!server.validateCsrfForRequest(exchange, req)) { server.sendCsrfError(exchange); return; }
                 String action = req.optString("action", "");
                 String clientIp = server.getClientIp(exchange);
+                turnedOn = Set.of("fix_all", "start_pf").contains(action) && !isPfRunning();
                 switch (action) {
                     case "install_fail2ban" -> {
                         JSONObject r = repairs.installFail2ban();
@@ -166,6 +169,7 @@ final class Fail2banHealthHandlers {
             response.put("error", ErrorText.forPage("handleApiFail2banHealth", e));
         }
         server.sendJsonResponse(exchange, response);
+        if (turnedOn && isPfRunning()) PfPolicy.closeWhatWasOpen();
     }
 
     /**
@@ -523,6 +527,44 @@ final class Fail2banHealthHandlers {
             (logOk || !f2bInstalled) ? null : "install_mail_jails",
             I18n.tr("server.f2b.log.fix")));
 
+        pfChecks(checks);
+
+        // The overall verdict is read from the checks, not from a list of booleans written
+        // by hand. That list was a second version of the same truth, and the two
+        // diverged as soon as a check was added: the new check appeared red in the
+        // list while at the top "All OK" remained and the button to fix it stayed hidden,
+        // because nobody had remembered to name it here as well. By counting the red rows
+        // the oversight is no longer possible.
+        boolean allOk = true;
+        boolean somethingToRepair = false;
+        int unchecked = 0;
+        for (int i = 0; i < checks.length(); i++) {
+            JSONObject c = checks.getJSONObject(i);
+            if (c.optBoolean("ok", false)) continue;
+            // A check that could not look is not a fault: it does not ask for remedies, it asks for a retry.
+            if (c.optBoolean("unknown", false)) { unchecked++; continue; }
+            allOk = false;
+            if (c.has("fix_action")) somethingToRepair = true;
+        }
+        r.put("can_fix_all", somethingToRepair);
+        r.put("success", true);
+        r.put("all_ok", allOk);
+        r.put("unchecked", unchecked);
+        r.put("checks", checks);
+        // CSRF token state for the following POSTs
+        try {
+            // we reuse the exchange's session token -- it is obtained outside. Here we generate the check.
+        } catch (Exception ignored) {}
+        return r;
+    }
+
+    /** The rows of the firewall. With ipfw one only: the panel neither turns pf on beside it, nor offers to. */
+    private void pfChecks(JSONArray checks) {
+        if (org.daemoxcp.mail.system.InTheWay.ipfw()) {
+            checks.put(server.makeCheck("pf-ipfw", I18n.tr("server.pf.checkIpfw"), false, I18n.tr("server.installCheck.ipfw.text"),
+                I18n.tr("server.pf.impactIpfw"), null, null));
+            return;
+        }
         // ========== pf check (FreeBSD firewall) ==========
         boolean pfEnabledAtBoot = isPfEnabledAtBoot();
         boolean pfRunning = isPfRunning();
@@ -646,7 +688,7 @@ final class Fail2banHealthHandlers {
             pfRunning ? null
                 : I18n.tr("server.pf.impactRunning"),
             (pfRunning || !pfConfExists) ? null : "start_pf",
-            pfConfExists ? I18n.tr("server.pf.fixRunning") : null));
+            !pfConfExists ? null : PfPolicy.whose() == PfPolicy.Whose.OTHERS ? I18n.tr("server.pf.fixRunningYours") : I18n.tr("server.pf.fixRunning")));
 
         checks.put(server.makeCheck("pf-enabled-boot",
             I18n.tr("server.pf.checkBoot"),
@@ -666,34 +708,6 @@ final class Fail2banHealthHandlers {
                 : I18n.tr("server.pf.impactAnchor"),
             (pfLinesPresent || !pfConfExists) ? null : "add_pf_anchor",
             I18n.tr("server.pf.fixAnchor", missingLines)));
-
-        // The overall verdict is read from the checks, not from a list of booleans written
-        // by hand. That list was a second version of the same truth, and the two
-        // diverged as soon as a check was added: the new check appeared red in the
-        // list while at the top "All OK" remained and the button to fix it stayed hidden,
-        // because nobody had remembered to name it here as well. By counting the red rows
-        // the oversight is no longer possible.
-        boolean allOk = true;
-        boolean somethingToRepair = false;
-        int unchecked = 0;
-        for (int i = 0; i < checks.length(); i++) {
-            JSONObject c = checks.getJSONObject(i);
-            if (c.optBoolean("ok", false)) continue;
-            // A check that could not look is not a fault: it does not ask for remedies, it asks for a retry.
-            if (c.optBoolean("unknown", false)) { unchecked++; continue; }
-            allOk = false;
-            if (c.has("fix_action")) somethingToRepair = true;
-        }
-        r.put("can_fix_all", somethingToRepair);
-        r.put("success", true);
-        r.put("all_ok", allOk);
-        r.put("unchecked", unchecked);
-        r.put("checks", checks);
-        // CSRF token state for the following POSTs
-        try {
-            // we reuse the exchange's session token -- it is obtained outside. Here we generate the check.
-        } catch (Exception ignored) {}
-        return r;
     }
 
     /**

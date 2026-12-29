@@ -394,6 +394,14 @@ public final class PfPolicy {
         return new Ports(ssh, services);
     }
 
+    /** pf has just been turned on from the page: what was open before is closed, with somebody's own rules only on the panel's port. */
+    public static void closeWhatWasOpen() {
+        SortedSet<Integer> panel = new TreeSet<>();
+        addPort(panel, configValue("panel_port"));
+        if (whose() == Whose.PANELS) PfTurnedOn.closeWhatWasOpen(currentPorts().ssh(), 0);
+        else if (!panel.isEmpty()) PfTurnedOn.closeWhatWasOpen(currentPorts().ssh(), panel.first());
+    }
+
     private static String configValue(String column) {
         if (org.daemoxcp.mail.Main.dbManager == null) return null;
         try (java.sql.ResultSet r = org.daemoxcp.mail.Main.dbManager.get_data_config()) {

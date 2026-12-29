@@ -51,13 +51,25 @@ public final class HandPlaces {
     }
 
     static Place port25() {
-        return setting("port25", PostfixSubmissionAuth.SETTING, v -> switch (PostfixSubmissionAuth.decide(v,
-                own("-Ph", "submission/inet/" + PostfixSubmissionAuth.SETTING), own("-Ph", "smtps/inet/" + PostfixSubmissionAuth.SETTING))) {
-            case NOTHING -> v;
-            case APPLY, MASTER_NOT_READY -> "no";
-        }, PostfixSubmissionAuth::ensureAtBoot).in(MAIN_CF + ", " + MASTER_CF.getFileName(), MAIN_CF, MASTER_CF)
+        return Place.part("port25", MAIN_CF, () -> postfix() ? askedAt(false) : null, () -> postfix() ? askedAt(true) : null, PostfixSubmissionAuth::ensureAtBoot)
+                .since(BEFORE).in(MAIN_CF + ", " + MASTER_CF.getFileName(), MAIN_CF, MASTER_CF)
                 // Only once 587 and 465 ask for the password by themselves: otherwise nobody could send any more
-                .before(() -> postconf("-P", "submission/inet/" + PostfixSubmissionAuth.SETTING + "=yes", "smtps/inet/" + PostfixSubmissionAuth.SETTING + "=yes")).service("postfix");
+                .before(PostfixSubmissionAuth::sendingPortsAsk).service("postfix");
+    }
+
+    /** Where a mailbox's password is asked for: main.cf's word, for port 25, and master.cf's for each sending port that is there; as they are, or as the panel wants them. */
+    private static String askedAt(boolean wanted) throws IOException {
+        String main = value(PostfixSubmissionAuth.SETTING);
+        StringBuilder sending = new StringBuilder();
+        int there = 0;
+        for (String port : PostfixSubmissionAuth.SENDING) {
+            if (own("-M", port).isEmpty()) continue;   // taken away by hand: nothing to ask of it
+            there++;
+            String now = own("-Ph", port + "/" + PostfixSubmissionAuth.SETTING), v = wanted && !now.equalsIgnoreCase("yes") ? "yes" : now;
+            if (!v.isEmpty()) sending.append('\n').append(line(port + "/" + PostfixSubmissionAuth.SETTING, v));
+        }
+        boolean off = wanted && there == PostfixSubmissionAuth.SENDING.size() && !main.equalsIgnoreCase("no");
+        return line(PostfixSubmissionAuth.SETTING, off ? "no" : main) + sending;
     }
 
     static Place dane() {
