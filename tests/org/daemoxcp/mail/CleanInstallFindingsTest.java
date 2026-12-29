@@ -101,7 +101,7 @@ public class CleanInstallFindingsTest {
         System.out.println("\n== 2. The time zone with tzsetup");
         String tz = read("src/main/java/org/daemoxcp/mail/system/TimeSetup.java");
         check("tzsetup -s with the chosen name, nothing copied over /etc/localtime, and its failure said",
-                tz.contains("\"/usr/sbin/tzsetup\", \"-s\", zone") && !tz.contains("Files.copy") && tz.contains("SystemTimeZone.current().equals(zone)) return not(r)"));
+                tz.contains("\"/usr/sbin/tzsetup\", \"-s\", zone") && !tz.contains("Files.copy") && tz.contains("if (!r.success() || !SystemTimeZone.current().equals(zone)) {\n                not[0] = not(r);"));
 
         System.out.println("\n== 3. MySQL not installed yet");
         String fresh = org.daemoxcp.mail.database.MailDatabase.unavailableMessage(false, "Could not create connection");
