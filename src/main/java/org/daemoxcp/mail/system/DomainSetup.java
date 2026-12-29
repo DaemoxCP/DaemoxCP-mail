@@ -29,8 +29,8 @@ import java.util.List;
  *
  * The destination of the DMARC reports is not asked for: it is copied from another domain
  * already configured. Whoever has already decided where they want the reports should not have
- * to decide again for every domain; and if there is no precedent to copy from, that step is
- * skipped, saying so.
+ * to decide again for every domain; with no precedent it is the only mailbox there is, and with
+ * several that step is skipped, saying so. The same for postmaster@ and abuse@ (DutyAddresses).
  */
 public class DomainSetup {
 
@@ -74,7 +74,7 @@ public class DomainSetup {
             put.accept(reduce("SPF", auto.create(domainId, "spf", "")));
 
             // 3. The reports mailbox, with the destination copied from another domain.
-            String target = existingReportDestination();
+            String target = DutyAddresses.proposedForReports();
             JSONObject deliveryState = auto.reportDelivery(d);
             if (deliveryState.optBoolean("exists", false))
                 put.accept(entry(I18n.tr("server.cfgdom.reportBox"), true, I18n.tr("server.cfgdom.boxPresent", java.util.Map.of("kind", AutoDns.kindWord(deliveryState)))));
@@ -86,6 +86,9 @@ public class DomainSetup {
 
             // 4. DMARC, always in monitoring mode: it is tightened after reading the reports.
             put.accept(reduce("DMARC (p=none)", auto.create(domainId, "dmarc", "none")));
+
+            // postmaster@ and abuse@, which every mail domain must answer at.
+            put.accept(reduce(I18n.tr("server.duty.title"), DutyAddresses.step(d)));
 
             // 5. The records that help the clients.
             for (String[] o : new String[][] {
@@ -229,23 +232,6 @@ public class DomainSetup {
         } catch (Exception e) {
             return entry("DKIM", false, I18n.tr("server.cfgdom.dkimError", java.util.Map.of("err", org.daemoxcp.mail.util.ErrorText.detail("DomainSetup", e))));
         }
-    }
-
-    /**
-     * Where the DMARC reports of the other domains end up.
-     *
-     * We look at an existing dmarc@ alias and reuse its destination: whoever has already
-     * decided where they want the reports should not have to decide again for every domain.
-     */
-    public static String existingReportDestination() {
-        try {
-            for (MailDatabase.Domain d : Main.mailDatabase.domainStore.getDomains())
-                for (MailDatabase.Alias a : Main.mailDatabase.aliasStore.getAliases(d.id))
-                    if (a.source != null && a.source.equalsIgnoreCase("dmarc@" + d.domain)
-                            && a.destination != null && !a.destination.isBlank())
-                        return a.destination.trim();
-        } catch (Exception ignore) {}
-        return null;
     }
 
     private static MailDatabase.Domain find(int id) throws Exception {

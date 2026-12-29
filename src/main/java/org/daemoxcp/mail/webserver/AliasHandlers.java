@@ -155,6 +155,12 @@ final class AliasHandlers {
                         }
                         break;
                     }
+                    // For the Domains page: postmaster@ and abuse@, where they are missing. Here, and not with the domains: the
+                    // web part answers those by itself, and may not read these tables.
+                    if (QueryParameters.queryParameter(exchange.getRequestURI().getRawQuery(), "duty") != null) {
+                        response.put("success", true).put("duty", org.daemoxcp.mail.system.DutyAddresses.state());
+                        break;
+                    }
                     JSONArray aliases = new JSONArray();
                     for (MailDatabase.Alias a : Main.mailDatabase.aliasStore.getAllAliases()) {
                         JSONObject alias = new JSONObject();
@@ -184,6 +190,13 @@ final class AliasHandlers {
 
                     if ("transform_to_mailbox".equals(req.optString("action", ""))) {
                         response = aliasToMailbox(req, server.getClientIp(exchange));
+                        break;
+                    }
+
+                    if ("duty_addresses".equals(req.optString("action", ""))) {
+                        response = org.daemoxcp.mail.system.DutyAddresses.create(req.optString("destination", ""));
+                        for (Object made : response.optJSONArray("created") == null ? new JSONArray() : response.getJSONArray("created"))
+                            server.audit.logAudit("ALIAS_CREATED", server.getClientIp(exchange), made + " -> " + req.optString("destination", "").trim());
                         break;
                     }
 

@@ -8,6 +8,8 @@
             </div>
             <p class="page-lead">{{t:dom.lead}}</p>
 
+            <div id="dutyNotice" aria-live="polite"></div>
+
             <div class="table-responsive">
                 <table class="table table-hover table-cards"><caption class="visually-hidden">{{t:dom.tableDomains}}</caption>
                     <thead class="table-light">
@@ -74,6 +76,7 @@
         let csrfToken = document.getElementById('csrf_token').value;
 
         function loadDomains() {
+            fetch('/api/aliases?duty=1').then(r => r.json()).then(data => drawDuty(data.duty)).catch(() => drawDuty(null));
             fetch('/api/domains').then(r => r.json()).then(data => {
                 const tbody = document.getElementById('domainsTable');
                 // Refused: said, never "no domain"
@@ -103,6 +106,39 @@
                     </tr>
                 `).join('');
             });
+        }
+
+        // postmaster@ and abuse@: said only once there is a mailbox somebody can read them in.
+        function drawDuty(duty) {
+            const el = document.getElementById('dutyNotice');
+            if (!duty || !duty.missing.length || !duty.mailboxes.length) { el.innerHTML = ''; return; }
+            el.innerHTML = `
+                <div class="alert alert-warning">
+                    <h2 class="h6"><i class="fas fa-envelope-circle-check me-2" aria-hidden="true"></i>${escHtml(t('dom.duty.title'))}</h2>
+                    <p class="mb-2">${escHtml(t('dom.duty.text'))} <strong class="text-long">${duty.missing.map(escHtml).join(', ')}</strong></p>
+                    <div class="d-flex flex-wrap gap-2 align-items-end">
+                        <div>
+                            <label class="form-label mb-1" for="dutyTo">${escHtml(t('dom.duty.to'))}</label>
+                            <select class="form-select" id="dutyTo">${duty.proposed ? '' : '<option value="">' + escHtml(t('dom.duty.choose')) + '</option>'}
+                                ${duty.mailboxes.map(m => `<option value="${escHtml(m)}"${m === duty.proposed ? ' selected' : ''}>${escHtml(m)}</option>`).join('')}</select>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="dutyCreate" data-on-click="createDuty()"><i class="fas fa-plus me-1" aria-hidden="true"></i>${escHtml(t('dom.duty.create'))}</button>
+                    </div>
+                    <p class="small mb-0 mt-2">${escHtml(t('dom.duty.note'))}</p>
+                </div>`;
+        }
+
+        async function createDuty() {
+            const to = document.getElementById('dutyTo').value;
+            if (!to) { document.getElementById('dutyTo').focus(); return; }
+            document.getElementById('dutyCreate').disabled = true;
+            const data = await fetch('/api/aliases', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'duty_addresses', destination: to, csrf_token: csrfToken })
+            }).then(r => r.json()).catch(() => ({ success: false }));
+            panelSay(data.success ? 'success' : 'danger', data.note || data.error || t('common.errorShort'));
+            loadDomains();
         }
 
         function addDomain() {
