@@ -141,7 +141,7 @@ public class ModifyData implements GuidedSetup.Form {
     @Override public String withoutCertificate(String name) { return null; }
 
     @Override public String saved() {
-        return I18n.tr("console.guide.saved", Map.of("service", Product.ID));
+        return org.daemoxcp.mail.system.ServiceStart.on() ? I18n.tr("console.guide.saved", Map.of("service", Product.ID)) : I18n.tr("console.guide.savedOff");
     }
 
     /**

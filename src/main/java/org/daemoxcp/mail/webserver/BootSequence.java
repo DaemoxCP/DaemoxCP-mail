@@ -135,6 +135,7 @@ final class BootSequence {
             org.daemoxcp.mail.system.PostfixSubmissionAuth.ensureAtBoot();
             // A change of DNS cut halfway is undone; then the spam filter and its lists follow the server's DNS.
             org.daemoxcp.mail.system.Followers.start();
+            org.daemoxcp.mail.system.PackageDownloads.start();
             // DANE for outgoing mail, with the local resolver that validates DNSSEC (PostfixDane).
             org.daemoxcp.mail.system.PostfixDane.ensureAtBoot();
 

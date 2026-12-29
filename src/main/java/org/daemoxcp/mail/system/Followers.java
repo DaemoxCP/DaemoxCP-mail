@@ -166,6 +166,9 @@ public final class Followers {
         if (!own) out.add(new Check(State.NOTE, I18n.tr("dns.look.dane")));
     }
 
+    /** The jails with packages of their own: none here. */
+    static List<String> packageJails() { return List.of(); }
+
     /**
      * At the panel's start: a change cut halfway is undone; then, every minute, Rspamd is brought after a change that was not
      * made here (the terminal menu, the network, a hand), and once a day the lists' servers are looked at again.
