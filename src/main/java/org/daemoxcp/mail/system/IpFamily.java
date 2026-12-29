@@ -583,6 +583,7 @@ public final class IpFamily {
 
     /** Writes alongside and replaces with a rename, keeping owner and permissions. */
     private static void replace(Path p, String content) throws Exception {
+        p = org.daemoxcp.mail.util.LinkTarget.of(p);
         Path tmp = p.resolveSibling("." + p.getFileName() + ".ipfamily");
         Files.copy(p, tmp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         Files.writeString(tmp, content, StandardCharsets.UTF_8);

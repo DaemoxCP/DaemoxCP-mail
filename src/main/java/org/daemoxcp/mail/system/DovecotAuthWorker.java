@@ -231,6 +231,7 @@ public final class DovecotAuthWorker {
     }
 
     private static void write(Path file, String content) throws Exception {
+        file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.writeString(tmp, content);
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));

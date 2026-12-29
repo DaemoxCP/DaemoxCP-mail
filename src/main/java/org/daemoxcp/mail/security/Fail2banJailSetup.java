@@ -391,7 +391,7 @@ public final class Fail2banJailSetup {
     static boolean refreshPostfixLevel(List<Path> files, Fail2banManager manager) {
         boolean changed = false;
         for (Path file : files) try {
-            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) continue;
+            if (!Files.isRegularFile(file)) continue;
             String now = Files.readString(file, StandardCharsets.UTF_8), wanted = withPostfixLevel(now);
             if (wanted.equals(now)) continue;
             Files.copy(file, manager.backupCopy(file));
@@ -470,7 +470,7 @@ public final class Fail2banJailSetup {
     /** At startup, on a server set up before, or whose webmail has changed port. Returns whether the file changed. */
     static boolean refreshWebmailPorts(Path mailLocal, String port) {
         try {
-            if (!Files.isRegularFile(mailLocal, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return false;
+            if (!Files.isRegularFile(mailLocal)) return false;
             String now = Files.readString(mailLocal, java.nio.charset.StandardCharsets.UTF_8);
             String wanted = withWebmailPorts(now, port);
             if (wanted.equals(now)) return false;
@@ -601,7 +601,7 @@ public final class Fail2banJailSetup {
      */
     static boolean refreshPostfixFilter(Path file) {
         try {
-            if (!Files.isRegularFile(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return false;
+            if (!Files.isRegularFile(file)) return false;
             String now = Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
             if (now.equals(POSTFIX_FILTER)) return false;
             int end = now.indexOf('\n');

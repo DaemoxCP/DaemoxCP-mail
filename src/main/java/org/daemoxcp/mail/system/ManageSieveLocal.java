@@ -181,6 +181,7 @@ public final class ManageSieveLocal {
     }
 
     private static void write(Path file, String content) throws Exception {
+        file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.writeString(tmp, content, StandardCharsets.UTF_8);
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));

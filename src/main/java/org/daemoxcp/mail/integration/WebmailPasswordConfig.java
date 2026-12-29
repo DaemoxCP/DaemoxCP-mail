@@ -138,7 +138,8 @@ public final class WebmailPasswordConfig {
      * Rewrites config.inc.php if needed (atomic write, same permissions and owner as
      * before, never world-readable). Returns true if the file changed.
      */
-    public static boolean ensure(Path configFile, int port, String key) throws IOException {
+    public static boolean ensure(Path written, int port, String key) throws IOException {
+        Path configFile = org.daemoxcp.mail.util.LinkTarget.of(written);
         String before = Files.readString(configFile, StandardCharsets.UTF_8);
         String after = apply(before, port, key);
         if (after.equals(before)) {

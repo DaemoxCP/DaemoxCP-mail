@@ -102,7 +102,7 @@ public final class Fail2banWebFilters {
     }
 
     private static String text(Path file) throws IOException {
-        return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ? Files.readString(file, StandardCharsets.UTF_8)
+        return Files.isRegularFile(file) ? Files.readString(file, StandardCharsets.UTF_8)
                 : Files.exists(file, LinkOption.NOFOLLOW_LINKS) ? "" : null;
     }
 

@@ -382,6 +382,7 @@ __NOT_PASSED_ON__
      */
     public static String write(String next) {
         try {
+            // Tried in nginx's folder also when nginx.conf is a link: what it includes is looked for from there.
             Path candidate = conf.resolveSibling(".nginx.conf.panel-new");
             Files.writeString(candidate, next, StandardCharsets.UTF_8);
             Files.setPosixFilePermissions(candidate, PosixFilePermissions.fromString("rw-r--r--"));
@@ -391,7 +392,10 @@ __NOT_PASSED_ON__
                 return "nginx -t refuses it: " + firstLine(test.outputTrim());
             }
             if (Files.exists(conf)) ConfigBackups.copy(conf, StandardCopyOption.COPY_ATTRIBUTES);
-            Files.move(candidate, conf, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            if (Files.isSymbolicLink(conf)) {
+                Files.delete(candidate);
+                WholeFile.write(conf, next);
+            } else Files.move(candidate, conf, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             return null;
         } catch (Exception e) {
             return "nginx.conf not written: " + e.getMessage();

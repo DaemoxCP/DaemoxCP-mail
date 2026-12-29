@@ -523,6 +523,18 @@ public final class UpdateManager {
     private static int runWords(Job job, String shown, List<String> words, int timeoutSeconds,
                                 StringBuilder capture, Map<String, String> environment,
                                 java.util.function.Predicate<String> kept) throws Exception {
+        org.daemoxcp.mail.util.LinkKept links = org.daemoxcp.mail.util.LinkKept.before(words);
+        int code;
+        String lost;
+        try { code = runWordsNow(job, shown, words, timeoutSeconds, capture, environment, kept); } finally { lost = links.after(); }
+        if (lost == null) return code;
+        job.write(lost);
+        return code == 0 ? 1 : code;
+    }
+
+    private static int runWordsNow(Job job, String shown, List<String> words, int timeoutSeconds,
+                                   StringBuilder capture, Map<String, String> environment,
+                                   java.util.function.Predicate<String> kept) throws Exception {
         // A list of its own: applyPath writes the program's full path in its first word.
         ProcessBuilder pb = new ProcessBuilder(new ArrayList<>(words));
         org.daemoxcp.mail.util.Shell.applyPath(pb);

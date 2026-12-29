@@ -252,6 +252,10 @@ async function serve(route) {
         await open();
         await until(async () => (await text('bansWarnings')) !== '');
         check('no fail2ban and pf off: both said, a ban by hand still possible', (await text('bansWarnings')).includes(T['securityPage.warn.notInstalled']) && (await text('bansWarnings')).includes(T['securityPage.warn.pfOff']) && await page.isEnabled('#banGo') && await rows.count() === 1);
+        const said = "While reading from '/usr/local/etc/fail2ban/jail.local' [line 12]: section '<i>x</i>' already exists";
+        state = { ...whole(), running: false, refused: said };
+        await page.reload();
+        check('fail2ban refuses its configuration: the file and the line, as text', await page.waitForFunction(w => document.getElementById('bansWarnings').textContent.includes(w), say('securityPage.warn.refused', { said: said }), { timeout: 5000 }).then(() => true, () => false));
         state = { ...whole(), running: false, rule: false, strange: ['203.0.113.300', '<b>x</b>'] };
         await open();
         await until(async () => (await text('bansWarnings')) !== '');

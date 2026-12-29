@@ -47,12 +47,12 @@ public final class WholeFile {
     }
 
     /**
-     * A link is followed, as writing in place did: what it leads to is replaced, the link stays. A file that is not there
+     * A link stays, and what it leads to is written ({@link LinkTarget}). A file that is not there
      * yet is made with the process's own permissions. In a folder where this process may not make a file, but may write
      * the one that is there, it is written in place: there is no other way.
      */
     public static void write(Path file, byte[] content) throws IOException {
-        Path target = Files.isSymbolicLink(file) && Files.exists(file) ? file.toRealPath() : file.toAbsolutePath();
+        Path target = LinkTarget.of(file).toAbsolutePath();
         PosixFileAttributes now = null;
         if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
             now = Files.readAttributes(target, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);

@@ -101,7 +101,7 @@ public final class PhpFpmMaster {
         if (pool == null || conf == null) return null;
         Map<String, String> files = new java.util.TreeMap<>();
         try (var s = Files.newDirectoryStream(at.fpmDir(), "*.conf")) {
-            for (Path f : s) if (Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) files.put(f.getFileName().toString(), Files.readString(f));
+            for (Path f : s) if (Files.isRegularFile(f)) files.put(f.getFileName().toString(), Files.readString(f));
         }
         if (wanted && !otherPools(files).isEmpty()) return null;
         String global = conf.lines().map(String::strip).filter(l -> !l.startsWith(";") && GLOBAL_KEY.matcher(l).matches()).collect(java.util.stream.Collectors.joining("\n"));
@@ -201,14 +201,14 @@ public final class PhpFpmMaster {
 
     static Report migrate(Places at, Services sv) throws IOException {
         Path pool = at.pool();
-        if (!Files.isRegularFile(pool, LinkOption.NOFOLLOW_LINKS) || !Files.isRegularFile(at.fpmConf(), LinkOption.NOFOLLOW_LINKS))
+        if (!Files.isRegularFile(pool) || !Files.isRegularFile(at.fpmConf()))
             return new Report(Outcome.NOTHING, "");
         String poolBefore = Files.readString(pool, StandardCharsets.UTF_8);
         if (!PanelMarker.writtenByPanel(poolBefore))
             return new Report(Outcome.NOT_OURS, pool + " was not written by the panel: php-fpm left as it is");
         Map<String, String> files = new java.util.TreeMap<>();
         try (var s = Files.newDirectoryStream(at.fpmDir(), "*.conf")) {
-            for (Path f : s) if (Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) files.put(f.getFileName().toString(), Files.readString(f));
+            for (Path f : s) if (Files.isRegularFile(f)) files.put(f.getFileName().toString(), Files.readString(f));
         }
         List<String> others = otherPools(files);
         if (!others.isEmpty())

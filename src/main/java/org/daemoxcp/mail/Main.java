@@ -137,18 +137,24 @@ public class Main {
             processBuilder.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
             processBuilder.directory(new File(System.getProperty("user.dir")));
 
-            Process process = processBuilder.start();
-
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    System.out.println(line);
-                    System.out.flush();
-                    if (onLine != null) onLine.accept(line);
+            int exitCode;
+            org.daemoxcp.mail.util.LinkKept links = org.daemoxcp.mail.util.LinkKept.before(processBuilder.command());
+            String lost;
+            try {
+                Process process = processBuilder.start();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        System.out.println(line);
+                        System.out.flush();
+                        if (onLine != null) onLine.accept(line);
+                    }
                 }
+                exitCode = process.waitFor();
+            } finally {
+                lost = links.after();
             }
-
-            int exitCode = process.waitFor();
+            if (lost != null) throw new IOException(lost);
 
             System.out.println();
             System.out.println("═══════════════════════════════════════════════════════════════");

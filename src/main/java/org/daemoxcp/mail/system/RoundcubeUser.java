@@ -228,7 +228,7 @@ public final class RoundcubeUser {
     static boolean migrated(Places at) {
         try {
             Path pool = at.fpmDir().resolve(POOL + ".conf");
-            return Files.isRegularFile(pool, LinkOption.NOFOLLOW_LINKS)
+            return Files.isRegularFile(pool)
                     && PanelMarker.writtenByPanel(Files.readString(pool, StandardCharsets.UTF_8));
         } catch (IOException e) {
             return false;

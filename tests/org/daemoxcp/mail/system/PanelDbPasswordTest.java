@@ -27,7 +27,7 @@ import java.util.function.Supplier;
  *  5. the process killed at three points (before any RETAIN, after the first, before the panel adopts): the next start
  *     (settle, then the run) always ends with one password, the new or a newer one, that the panel has;
  *  6. putting MySQL back failing: INCOMPLETE, and the panel still enters;
- *  7. the real file helpers: a service file with the password blocks, a backup name, a link and the copies do not;
+ *  7. the real file helpers: a service file with the password blocks, through a link too, a backup name and the copies do not;
  *     a copy with the old password gets the new one with its mode (minus others), one without it is untouched; the
  *     MySQL error is reduced to its code.
  * It calls nothing on the machine besides temporary files.
@@ -282,10 +282,12 @@ public class PanelDbPasswordTest {
             List<Path> dirs = List.of(postfix, base.resolve("dovecot"), mail, base.resolve("missing"));
             List<Path> copies = List.of(copy, other);
             List<String> users = PanelDbPassword.usersOf(dirs, copies, OLD);
-            check("usersOf: the Dovecot file, nothing else (" + users + ")", users.equals(List.of(used.toString())));
+            Path linked = postfix.resolve("linked.cf");
+            check("usersOf: the Dovecot file, and the one behind a link: the service reads it too (" + users + ")", users.equals(List.of(linked.toString(), used.toString())));
             check("  nothing for a password nobody has", PanelDbPassword.usersOf(dirs, copies, "NobodyHasThisOne0123456").isEmpty());
             Files.delete(used);
-            check("  without it: nothing (the .bak, the dated copy, the link and the copies do not count)",
+            Files.delete(linked);
+            check("  without them: nothing (the .bak, the dated copy and the copies do not count)",
                     PanelDbPassword.usersOf(dirs, copies, OLD).isEmpty());
             List<String> left = PanelDbPassword.rewriteCopies(copies, OLD, "NewOne0123456789012345678");
             check("rewriteCopies: nothing left (" + left + ")", left.isEmpty());

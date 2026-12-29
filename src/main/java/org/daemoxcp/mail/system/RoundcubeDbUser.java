@@ -273,7 +273,7 @@ public final class RoundcubeDbUser {
 
     static Report migrate(Places at, Services sv) throws IOException {
         Path cfg = at.config();
-        if (!Files.isRegularFile(cfg, LinkOption.NOFOLLOW_LINKS)) return new Report(Outcome.NOTHING, "");
+        if (!Files.isRegularFile(cfg)) return new Report(Outcome.NOTHING, "");
         String before = Files.readString(cfg, StandardCharsets.UTF_8);
         Dsn d = activeDsn(before);
         if (d == null)
@@ -619,7 +619,7 @@ public final class RoundcubeDbUser {
     /** A file as it was: text, owner, group, permissions. */
     record FileState(Path path, String content, String owner, String group, Set<PosixFilePermission> perms) {
         static FileState of(Path p, String content) throws IOException {
-            PosixFileAttributes a = Files.readAttributes(p, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            PosixFileAttributes a = Files.readAttributes(p, PosixFileAttributes.class);
             return new FileState(p, content, a.owner().getName(), a.group().getName(), a.permissions());
         }
         /** The same permissions without the ones for others: the database password is inside. */
@@ -641,6 +641,7 @@ public final class RoundcubeDbUser {
      * before it has the right permissions.
      */
     static void write(Path p, String content, FileState like) throws IOException {
+        p = org.daemoxcp.mail.util.LinkTarget.of(p);
         Path tmp = p.resolveSibling(p.getFileName() + ".daemoxcp-mail.tmp");
         Files.deleteIfExists(tmp);
         Files.createFile(tmp, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));

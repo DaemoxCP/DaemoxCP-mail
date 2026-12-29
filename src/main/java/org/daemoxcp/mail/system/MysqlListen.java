@@ -206,10 +206,10 @@ public final class MysqlListen {
 
     private static void write(String text) throws Exception {
         if (myCnf.getParent() != null) Files.createDirectories(myCnf.getParent());
-        Path tmp = myCnf.resolveSibling("." + myCnf.getFileName() + ".daemoxcp-mail.tmp");
+        Path at = org.daemoxcp.mail.util.LinkTarget.of(myCnf), tmp = at.resolveSibling("." + at.getFileName() + ".daemoxcp-mail.tmp");
         Files.writeString(tmp, text);
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
-        Files.move(tmp, myCnf, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        Files.move(tmp, at, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 
     private static void putBack(String before, boolean restart) throws Exception {

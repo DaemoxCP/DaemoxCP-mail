@@ -216,11 +216,13 @@ public class HandEditsTest {
         Files.createSymbolicLink(file("link"), file("theirs"));
         Place link = Place.part("link", file("link"), () -> is("link"), () -> wanted, () -> write(file("link"), wanted));
         check("a link of somebody's: nothing written where it leads", !HandEdits.tend(link) && HandEdits.theirs(link) && Files.isSymbolicLink(file("link")) && is("theirs").equals("ours\nmine\n"));
+        check("  the page is told where it leads", HandEdits.shown(List.of(link)).getJSONObject(0).getString("link").equals(file("theirs").toRealPath().toString()));
         Place refused = Place.part("link", file("link"), () -> is("link"), () -> wanted, () -> write(file("link"), "half\n"));
         String why = "";
         try { HandEdits.use(refused); } catch (IOException e) { why = e.getMessage(); }
         check("  the panel's asked for, and not taken: the link again", !why.isEmpty() && Files.isSymbolicLink(file("link")) && is("theirs").equals("ours\nmine\n"));
         HandEdits.use(link);
+        check("  no link any more", HandEdits.shown(List.of(Place.part("link", file("link"), () -> "another\n", () -> wanted, () -> { }))).getJSONObject(0).isNull("link"));
         check("  asked for: a file of its own, theirs as it was", !Files.isSymbolicLink(file("link")) && is("link").equals("ours\n") && is("theirs").equals("ours\nmine\n")
                 && !Files.exists(file(".link.by-hand"), java.nio.file.LinkOption.NOFOLLOW_LINKS) && !Files.exists(file(".link.copy")));
 

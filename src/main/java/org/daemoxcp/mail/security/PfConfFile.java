@@ -55,7 +55,7 @@ public final class PfConfFile {
                     ? org.daemoxcp.mail.system.ConfigBackups.copy(conf, StandardCopyOption.COPY_ATTRIBUTES) : null;
             // The panel's own file stays the panel's; to somebody else's only what they asked for is added.
             if (!Files.exists(conf, LinkOption.NOFOLLOW_LINKS) || PfPolicy.panels(Files.readString(conf, StandardCharsets.UTF_8))) PfWritten.add(next);
-            Files.move(tmp, conf, StandardCopyOption.ATOMIC_MOVE);
+            Files.move(tmp, org.daemoxcp.mail.util.LinkTarget.of(conf), StandardCopyOption.ATOMIC_MOVE);
             tmp = null;
             return new Replaced(backup, null);
         } finally {
@@ -67,7 +67,7 @@ public final class PfConfFile {
     public static void putBack(String before) throws IOException {
         Path tmp = written(before);
         try {
-            Files.move(tmp, conf, StandardCopyOption.ATOMIC_MOVE);
+            Files.move(tmp, org.daemoxcp.mail.util.LinkTarget.of(conf), StandardCopyOption.ATOMIC_MOVE);
             tmp = null;
         } finally {
             if (tmp != null) Files.deleteIfExists(tmp);
@@ -117,9 +117,10 @@ public final class PfConfFile {
 
     /** The text in a new file next to pf.conf, with pf.conf's mode (or {@link #NEW_MODE}); root's, as the panel is. */
     private static Path written(String text) throws IOException {
-        Set<PosixFilePermission> mode = Files.exists(conf, LinkOption.NOFOLLOW_LINKS)
-                ? Files.getPosixFilePermissions(conf, LinkOption.NOFOLLOW_LINKS) : NEW_MODE;
-        Path tmp = TemporaryFiles.file(conf.getParent(), "." + conf.getFileName() + ".", ".panel-new",
+        // Beside the file a link of somebody's leads to: it is moved over that one, and the link stays.
+        Path at = org.daemoxcp.mail.util.LinkTarget.of(conf);
+        Set<PosixFilePermission> mode = Files.exists(at) ? Files.getPosixFilePermissions(at) : NEW_MODE;
+        Path tmp = TemporaryFiles.file(at.getParent(), "." + at.getFileName() + ".", ".panel-new",
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         try {
             Files.writeString(tmp, text, StandardCharsets.UTF_8);

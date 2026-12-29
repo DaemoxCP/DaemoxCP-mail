@@ -171,7 +171,7 @@ public final class SpamLearning {
                 return;
             }
             Path conf = conf();
-            String current = Files.isRegularFile(conf, LinkOption.NOFOLLOW_LINKS) ? Files.readString(conf, StandardCharsets.UTF_8)
+            String current = Files.isRegularFile(conf) ? Files.readString(conf, StandardCharsets.UTF_8)
                     : Files.exists(conf, LinkOption.NOFOLLOW_LINKS) ? "" : null;
             switch (decide(true, junk, current, partsCurrent())) {
                 case NOTHING -> {
@@ -330,6 +330,7 @@ public final class SpamLearning {
     }
 
     private static void write(Path file, String content, String perms) throws Exception {
+        file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
         Files.writeString(tmp, content, StandardCharsets.UTF_8);

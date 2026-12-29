@@ -56,7 +56,7 @@
             if (!s.pf) say.push(t('securityPage.warn.pfOff'));
             else if (!s.rule) say.push(t('securityPage.warn.noRule', { table: s.table }));
             if (!s.installed) say.push(t('securityPage.warn.notInstalled'));
-            else if (!s.running) say.push(t('securityPage.warn.stopped'));
+            else if (!s.running) say.push(s.refused ? t('securityPage.warn.refused', { said: s.refused }) : t('securityPage.warn.stopped'));
             if (s.strange.length) say.push(t('securityPage.warn.strange', { file: s.file, lines: s.strange.join(' / ') }));
             banEl('bansWarnings').replaceChildren(...say.map(function (text) {
                 const p = panelRebootEl('div', 'alert alert-warning py-2');

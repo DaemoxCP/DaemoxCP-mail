@@ -326,6 +326,14 @@ public final class Shell {
 
     /** input null: the standard input is /dev/null (see NO_STDIN); otherwise that text, then EOF. */
     private static Result runInternal(Duration timeout, List<String> cmd, String input) {
+        LinkKept links = LinkKept.before(cmd);
+        Result r;
+        String lost;
+        try { r = runNow(timeout, cmd, input); } finally { lost = links.after(); }
+        return lost == null ? r : new Result(-2, lost, false, cmd);
+    }
+
+    private static Result runNow(Duration timeout, List<String> cmd, String input) {
         // applyPath and not just the PATH in the environment: Java looks for the program to launch with the
         // panel's PATH, not with the child's. Started from rc.d without /usr/local, the panel
         // did not find nginx, doveadm, postmap... even though the child's PATH had them. On the production

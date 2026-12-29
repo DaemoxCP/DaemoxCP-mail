@@ -162,7 +162,7 @@ public final class MailboxAddressMap {
             if (aliasesFile) {
                 Path own = Path.of(dir, FILE);
                 String expected = mapText(Files.readString(Path.of(dir, ALIASES), StandardCharsets.UTF_8));
-                fileCurrent = expected == null || (Files.isRegularFile(own, LinkOption.NOFOLLOW_LINKS)
+                fileCurrent = expected == null || (Files.isRegularFile(own)
                         && expected.equals(Files.readString(own, StandardCharsets.UTF_8)));
             }
             Decision d = decide(installed, dir, maps, aliasesFile, fileCurrent);
@@ -183,7 +183,7 @@ public final class MailboxAddressMap {
             LOGGER.warning("[MailboxAddressMap] " + aliases + " does not have exactly one query line: left as it is, and no catch-all can be created");
             return;
         }
-        if (!Files.isRegularFile(mainCf, LinkOption.NOFOLLOW_LINKS)) {
+        if (!Files.isRegularFile(mainCf)) {
             LOGGER.warning("[MailboxAddressMap] " + mainCf + " not found: left as it is");
             return;
         }
@@ -261,6 +261,7 @@ public final class MailboxAddressMap {
 
     /** Atomic write, with the owner, group and permissions of another file (the aliases map). */
     static void writeLike(Path file, String text, PosixFileAttributes like) throws Exception {
+        file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
         Files.writeString(tmp, text, StandardCharsets.UTF_8);

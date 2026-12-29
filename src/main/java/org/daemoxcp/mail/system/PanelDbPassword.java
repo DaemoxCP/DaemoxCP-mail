@@ -300,7 +300,7 @@ public final class PanelDbPassword {
             if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) continue;
             try (Stream<Path> s = Files.walk(dir, 3)) {
                 for (Path f : (Iterable<Path>) s::iterator) {
-                    if (copies.contains(f) || !Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)
+                    if (copies.contains(f) || !Files.isRegularFile(f)
                             || backupName(f.getFileName().toString())) continue;
                     try {
                         if (Files.size(f) > MAX_FILE) continue;
@@ -330,7 +330,7 @@ public final class PanelDbPassword {
         List<String> left = new ArrayList<>();
         for (Path f : copies) {
             try {
-                if (!Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) continue;
+                if (!Files.isRegularFile(f)) continue;
                 String text = Files.readString(f, StandardCharsets.UTF_8);
                 if (!text.contains(old)) continue;
                 RoundcubeDbUser.write(f, text.replace(old, fresh), RoundcubeDbUser.FileState.of(f, text).withoutOthers());

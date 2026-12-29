@@ -1,0 +1,99 @@
+package org.daemoxcp.mail.util;
+
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/** {@link LinkKept}, as root and with the real sysrc and postconf (where it is installed): their links stay, and their files change. */
+public class LinkKeptTest {
+
+    private static int failed;
+
+    private static void check(String what, boolean ok) {
+        if (!ok) failed++;
+        System.out.println((ok ? "  ok   " : "  FAIL ") + what);
+    }
+
+    private static Shell.Result run(String... cmd) { return Shell.run(Duration.ofSeconds(30), cmd); }
+
+    private static String mode(Path p) throws Exception { return PosixFilePermissions.toString(Files.getPosixFilePermissions(p, LinkOption.NOFOLLOW_LINKS)); }
+
+    public static void main(String[] args) throws Exception {
+        Path dir = Files.createTempDirectory("link-kept").toRealPath();
+        try {
+            Path etc = Files.createDirectory(dir.resolve("etc")), git = Files.createDirectory(dir.resolve("git"));
+            for (Path p : List.of(dir, etc, git)) Files.setPosixFilePermissions(p, PosixFilePermissions.fromString("rwxr-xr-x"));
+            Path mine = Files.writeString(git.resolve("rc"), "# mine\na_enable=\"YES\"\n"), rc = Files.createSymbolicLink(etc.resolve("rc.conf"), mine);
+            Files.setPosixFilePermissions(mine, PosixFilePermissions.fromString("rw-r-----"));
+            LinkKept.files = List.of(rc, etc.resolve("main.cf"));
+
+            System.out.println("== sysrc");
+            Shell.Result r = run("/usr/sbin/sysrc", "-f", rc.toString(), "a_enable=NO", "b_enable=YES");
+            check("a value changed and one added: in the file of theirs (" + r.outputTrim().replace("\n", ", ") + ")", r.success()
+                    && Files.readString(mine).equals("# mine\na_enable=\"NO\"\nb_enable=\"YES\"\n"));
+            check("  the link is the one they made", Files.isSymbolicLink(rc) && Files.readSymbolicLink(rc).equals(mine));
+            check("  the file has its own permissions, not the link's", mode(mine).equals("rw-r-----"));
+            r = Shell.runShell(Duration.ofSeconds(30), "sysrc -f " + rc + " -x b_enable");
+            check("one taken away, from a line of shell", r.success() && Files.isSymbolicLink(rc) && Files.readString(mine).equals("# mine\na_enable=\"NO\"\n"));
+            Path script = Files.writeString(dir.resolve("install.sh"), "sysrc -f " + rc + " a_enable=YES\n");
+            r = run("/bin/sh", script.toString());
+            check("from a script", r.success() && Files.isSymbolicLink(rc) && Files.readString(mine).equals("# mine\na_enable=\"YES\"\n"));
+            r = run("/usr/sbin/sysrc", "-f", rc.toString(), "-n", "a_enable");
+            check("only read: nothing moves", r.outputTrim().equals("YES") && Files.isSymbolicLink(rc));
+
+            System.out.println("== a file that is not root's alone to change");
+            Files.setPosixFilePermissions(git, PosixFilePermissions.fromString("rwxrwxrwx"));
+            r = run("/usr/sbin/sysrc", "-f", rc.toString(), "a_enable=NO");
+            check("the link stays, their file too, and the command counts as failed: " + r.outputTrim(), !r.success() && r.outputTrim().contains(git + ", on the way")
+                    && Files.isSymbolicLink(rc) && Files.readString(mine).equals("# mine\na_enable=\"YES\"\n"));
+            check("  said before an installation: " + LinkKept.refused(), LinkKept.refused().equals(List.of(rc + " (" + git + ")")));
+            r = run("/usr/sbin/sysrc", "-f", rc.toString(), "-n", "a_enable");
+            check("  reading it is no failure", r.success() && r.outputTrim().equals("YES"));
+            Files.setPosixFilePermissions(git, PosixFilePermissions.fromString("rwxr-xr-x"));
+
+            System.out.println("== no link");
+            Files.delete(rc);
+            Files.writeString(rc, "a_enable=\"YES\"\n");
+            r = run("/usr/sbin/sysrc", "-f", rc.toString(), "a_enable=NO");
+            check("a file: as always", r.success() && Files.isRegularFile(rc, LinkOption.NOFOLLOW_LINKS) && Files.readString(rc).equals("a_enable=\"NO\"\n"));
+
+            System.out.println("== postconf");
+            if (Shell.resolve("postconf") == null) System.out.println("  NOT RUN HERE: no Postfix on this server");
+            else {
+                Path cf = Files.writeString(git.resolve("main"), "# mine\nmynetworks_style = subnet\n");
+                Files.createSymbolicLink(etc.resolve("main.cf"), Path.of("../git/main"));
+                Files.writeString(etc.resolve("master.cf"), "smtp inet n - n - - smtpd\n");
+                r = run("postconf", "-c", etc.toString(), "-e", "mynetworks_style = host");
+                check("a setting: in the file of theirs, the link still relative (" + r.outputTrim() + ")", r.success() && Files.readString(cf).equals("# mine\nmynetworks_style = host\n")
+                        && Files.isSymbolicLink(etc.resolve("main.cf")) && Files.readSymbolicLink(etc.resolve("main.cf")).equals(Path.of("../git/main")));
+            }
+            List<String> left = new ArrayList<>();
+            try (var all = Files.walk(dir)) { all.filter(p -> p.getFileName().toString().startsWith(".")).forEach(p -> left.add(p.toString())); }
+            check("nothing left beside them " + left, left.isEmpty());
+
+            System.out.println("== in the sources (run from the project's folder)");
+            // Two updates that go on by themselves once the panel has stopped, sendmail and postmap: none writes the four files.
+            List<String> none = List.of("PanelUpdate", "JavaUpdate", "ReportDelivery", "PostfixMaps"), alone = new ArrayList<>();
+            Path src = Path.of("src/main/java", LinkKept.class.getPackageName().replace('.', '/')).getParent();
+            try (var all = Files.walk(src)) {
+                for (Path p : all.filter(x -> x.toString().endsWith(".java")).toList()) {
+                    String s = Files.readString(p);
+                    // A script has every program in it; the installation's scripts hold sysrc and postconf.
+                    String name = p.getFileName().toString().replace(".java", "");
+                    if (s.contains("new ProcessBuilder(") && (s.contains("sysrc") || s.contains("postconf") || s.contains("\"/bin/sh\""))
+                            && !s.contains("LinkKept.before(") && !none.contains(name)) alone.add(name);
+                }
+            }
+            check("who starts a program by itself, and has one of the two or a script to run, looks after the links: " + alone, alone.isEmpty());
+        } finally {
+            try (var all = Files.walk(dir)) { all.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
+        }
+        System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
+        System.exit(failed == 0 ? 0 : 1);
+    }
+}

@@ -10,7 +10,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.SecureRandom;
@@ -178,7 +177,7 @@ public final class RspamdController {
         HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
         return new Services() {
             @Override public String read(Path file) throws IOException {
-                return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+                return Files.isRegularFile(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
             }
             @Override public void write(Path file, String text) throws IOException {
                 RoundcubeDbUser.write(file, text, new RoundcubeDbUser.FileState(file, text, "root", "rspamd",

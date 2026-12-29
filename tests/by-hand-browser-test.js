@@ -105,6 +105,15 @@ async function serve(route) {
             && await has(state, T['byHand.noOther']) && calls.length === 2 && calls.every(c => c.id === 'filters-12' && c.text === 'panel'));
         await until(async () => await dialog.count() === 0);
 
+        const target = '/usr/local/dotfiles/<i>one</i>.conf';
+        await open([{ ...one, link: target }], T['byHand.some.one']);
+        check('a link of theirs: where it leads, as text', (await first.innerText()).includes(ITEM.where + ', ' + T['byHand.link'] + ' ' + target));
+        await first.getByRole('button', { name: T['byHand.use'] }).click();
+        await until(async () => await dialog.count() === 1);
+        check('  the question says that the link goes, and their file stays', await has(dialog, say('byHand.useLink', { to: target })));
+        await dialog.getByRole('button', { name: T['common.cancel'], exact: true }).click();
+        await until(async () => await dialog.count() === 0);
+
         await open([one, many], say('byHand.some.other', { n: 2 }));
         await page.setViewportSize({ width: 320, height: 900 });
         check('no sideways scroll at 320 px', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));

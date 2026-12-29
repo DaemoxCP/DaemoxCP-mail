@@ -140,7 +140,7 @@ public final class DovecotQuota {
     }
 
     private static String read(Path f) throws IOException {
-        return Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS) ? Files.readString(f, StandardCharsets.UTF_8) : null;
+        return Files.isRegularFile(f) ? Files.readString(f, StandardCharsets.UTF_8) : null;
     }
 
     /** The two Dovecot files, the doveconf test, the restart and the checks; if they fail, everything as it was. */
@@ -155,7 +155,7 @@ public final class DovecotQuota {
             return false;
         }
         byte[] authBefore = Files.readAllBytes(AUTH_SQL);
-        PosixFileAttributes authAttrs = Files.readAttributes(AUTH_SQL, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        PosixFileAttributes authAttrs = Files.readAttributes(AUTH_SQL, PosixFileAttributes.class);
         byte[] quotaBefore = Files.exists(QUOTA, LinkOption.NOFOLLOW_LINKS) ? Files.readAllBytes(QUOTA) : null;
         String problem;
         try {
@@ -373,6 +373,7 @@ public final class DovecotQuota {
     // ===================== file =====================
 
     private static void writeConf(Path file, String content) throws Exception {
+        file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
         Files.writeString(tmp, content);
@@ -383,6 +384,7 @@ public final class DovecotQuota {
 
     /** Atomic write with the previous owner, group and permissions (auth-sql.conf.ext has the database password). */
     private static void writeLike(Path file, String content, PosixFileAttributes attrs) throws Exception {
+        file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
         Files.createFile(tmp);

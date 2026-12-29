@@ -235,8 +235,8 @@ public final class HandPlaces {
 
     static Place rspamdUser() {
         return Place.part("rspamd-user", Path.of("/etc/rc.conf"), () -> rspamd() && !rc("rspamd_user").isEmpty() ? "rspamd_user=\"" + rc("rspamd_user") + "\"" : null,
-                () -> !rspamd() || rc("rspamd_user").isEmpty() && !"root".equals(RspamdUser.mainUser()) ? null : "rspamd_user=\"" + RspamdUser.USER + "\"",
-                RspamdUser::ensureAtBoot).before(() -> Shell.run(Duration.ofSeconds(10), "sysrc", "-x", "rspamd_user")).since(BEFORE);
+                () -> rspamd() && RspamdUser.looksAfter(rc("rspamd_user"), RspamdUser.mainUser()) ? "rspamd_user=\"" + RspamdUser.USER + "\"" : null,
+                RspamdUser::ensureAtBoot).before(RspamdUser::takeOver).since(BEFORE);
     }
 
     static Place redis() {

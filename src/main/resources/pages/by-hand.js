@@ -23,6 +23,7 @@
             box.append(panelRebootEl('p', 'mb-1', e.what));
             const where = panelRebootEl('p', 'small text-muted mb-2');
             where.append(t('byHand.where') + ' ', panelRebootEl('code', 'text-break', e.where));
+            if (e.link) where.append(', ' + t('byHand.link') + ' ', panelRebootEl('code', 'text-break', e.link));
             texts.append(byHandText(t('byHand.yours'), e.yours, t(e.gone ? 'byHand.gone' : 'byHand.noLines')), byHandText(t('byHand.panels'), e.panels, t('byHand.takesAway')));
             const use = panelRebootEl('button', 'btn btn-sm btn-outline-primary');
             use.type = 'button';
@@ -54,7 +55,7 @@
         }
 
         async function byHandChoose(e, text, box) {
-            if (text === 'panel' && !await panelAsk({ title: t('byHand.useTitle'), text: t('byHand.useText', { where: e.where }), confirm: t('byHand.use') })) return;
+            if (text === 'panel' && !await panelAsk({ title: t('byHand.useTitle'), text: t('byHand.useText', { where: e.where }) + (e.link ? ' ' + t('byHand.useLink', { to: e.link }) : ''), confirm: t('byHand.use') })) return;
             const said = box.querySelector('[role="status"]'), buttons = [...box.querySelectorAll('button')];
             buttons.forEach(b => { b.disabled = true; });
             said.textContent = t('byHand.working');

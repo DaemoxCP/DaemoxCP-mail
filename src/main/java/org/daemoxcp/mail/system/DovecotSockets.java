@@ -120,7 +120,7 @@ public final class DovecotSockets {
             Shell.Result v = Shell.run(Duration.ofSeconds(15), "dovecot", "--version");
             if (!v.success()) return;
             Path file = Path.of(DovecotAuthWorker.CONF_D, FILE_NAME);
-            String now = Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ? Files.readString(file) : null;
+            String now = Files.isRegularFile(file) ? Files.readString(file) : null;
             Action a = decide(v.outputTrim(), now, wrong(RUN));
             if (a == Action.NOTHING || a == Action.NOT_24) return;
             apply(file, fileContent());
@@ -210,6 +210,7 @@ public final class DovecotSockets {
     }
 
     private static void write(Path file, String content) throws Exception {
+        file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
         Files.writeString(tmp, content);

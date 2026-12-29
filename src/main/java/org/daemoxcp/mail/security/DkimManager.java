@@ -331,11 +331,11 @@ public class DkimManager {
         // Written beside it and renamed over it: rspamd never reads half a file, nor one with the root part's 0600
         // (0644: rspamd reads it with its own user). A temporary left by a stop halfway (or a link in its place) goes.
         Files.createDirectories(rspamdConfig.getParent());
-        Path tmp = rspamdConfig.resolveSibling("." + rspamdConfig.getFileName() + ".tmp");
+        Path at = org.daemoxcp.mail.util.LinkTarget.of(rspamdConfig), tmp = at.resolveSibling("." + at.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
         Files.writeString(tmp, config, java.nio.charset.StandardCharsets.UTF_8);
         Files.setPosixFilePermissions(tmp, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
-        Files.move(tmp, rspamdConfig, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        Files.move(tmp, at, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         org.daemoxcp.mail.system.HandEdits.settle(List.of(place(this)));
 
         org.daemoxcp.mail.util.Shell.Result r = rspamdReload.get();

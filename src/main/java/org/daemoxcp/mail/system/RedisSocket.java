@@ -251,7 +251,7 @@ public final class RedisSocket {
     static Services real() {
         return new Services() {
             @Override public String read(Path file) throws IOException {
-                return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+                return Files.isRegularFile(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
             }
             @Override public void write(Path file, String text) throws IOException {
                 RoundcubeDbUser.write(file, text, RoundcubeDbUser.FileState.of(file, Files.readString(file, StandardCharsets.UTF_8)));

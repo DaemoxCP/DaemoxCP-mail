@@ -231,9 +231,10 @@ public final class AddressBans {
             bans.put(new JSONObject().put("address", b.address()).put("jail", b.jail()).put("note", b.note())
                     .put("since", b.since() == null ? JSONObject.NULL : b.since().toString())
                     .put("until", b.until() == null ? JSONObject.NULL : b.until().toString()));
-        boolean pfOn = PfConfFile.enabled(), installed = manager.isInstalled();
+        boolean pfOn = PfConfFile.enabled(), installed = manager.isInstalled(), running = installed && manager.isRunning();
         return new JSONObject().put("success", true).put("bans", bans).put("notRead", new JSONArray(all.notRead()))
-                .put("now", Instant.now().toString()).put("installed", installed).put("running", installed && manager.isRunning())
+                .put("now", Instant.now().toString()).put("installed", installed).put("running", running)
+                .put("refused", installed && !running ? Fail2banRefusal.now() : "")
                 .put("strange", new JSONArray(strange())).put("file", file.toString()).put("table", table)
                 .put("pf", pfOn).put("rule", pfOn && ruleLoaded())
                 .put("guard", SshAndBans.status());

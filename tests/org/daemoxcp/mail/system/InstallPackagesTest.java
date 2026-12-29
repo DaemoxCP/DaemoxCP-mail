@@ -182,8 +182,12 @@ public class InstallPackagesTest {
         int begins = script.indexOf("[DOWNLOAD]"), phase1 = script.indexOf("[PHASE 1/10]");
         check("the download comes before phase 1", begins > 0 && begins < phase1);
         List<String> touching = new ArrayList<>();
-        // What a function would do is not done where it is written; and a MySQL that is here may be started, to know it answers.
-        String before = script.substring(0, Math.max(phase1, 0)).replace(org.daemoxcp.mail.scripts.MysqlDataFolder.SHELL, "").replaceAll("service mysql-server one(start|status)|sysrc -n ", "");
+        // What a function would do is not done where it is written; a MySQL that is here may be started, to know it answers;
+        // and the installation's own archive, if it could not be written whole, does not stay.
+        String before = script.substring(0, Math.max(phase1, 0)).replace(org.daemoxcp.mail.scripts.MysqlDataFolder.SHELL, "").replaceAll("service mysql-server one(start|status)|sysrc -n |rm -f \"\\$KEPT_IN\"", "");
+        check("the configuration of before is kept before phase 1, and its links are looked at only after it",
+                script.indexOf("[KEEP]") > begins && script.indexOf("[KEEP]") < phase1 && !before.contains(".unlinked") && script.indexOf(".unlinked") > phase1
+                && script.indexOf(".unlinked") < script.indexOf("rm -f /usr/local/etc/postfix/*.cf"));
         for (String l : before.split("\n")) {
             String t = l.trim();
             if (!t.startsWith("#") && !t.startsWith("echo ") && t.matches(".*\\b(rm|mv|pkill|kill|sysrc|service|pw|chown|pkg (delete|remove|unlock|lock|autoremove))\\b.*")) touching.add(t);

@@ -824,7 +824,7 @@ public class PfFirewallManager {
             }
 
             // 4. Replace
-            Files.move(tempFile, current, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(tempFile, org.daemoxcp.mail.util.LinkTarget.of(current), StandardCopyOption.REPLACE_EXISTING);
 
             // 5. Make sure pf.conf includes the panel-fw anchor
             ensureAnchorInPfConf();

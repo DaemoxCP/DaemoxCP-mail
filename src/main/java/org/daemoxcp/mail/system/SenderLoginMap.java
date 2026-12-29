@@ -130,7 +130,7 @@ public final class SenderLoginMap {
             if (aliasesFile) {
                 String expected = MailboxAddressMap.mapText(Files.readString(Path.of(dir, MailboxAddressMap.ALIASES), StandardCharsets.UTF_8), QUERY);
                 Path own = Path.of(dir, FILE);
-                fileCurrent = expected != null && Files.isRegularFile(own, LinkOption.NOFOLLOW_LINKS)
+                fileCurrent = expected != null && Files.isRegularFile(own)
                         && expected.equals(Files.readString(own, StandardCharsets.UTF_8));
             }
             Decision d = decide(installed, dir, aliasesFile, fileCurrent,
@@ -156,7 +156,7 @@ public final class SenderLoginMap {
             LOGGER.warning("[SenderLoginMap] " + aliases + " does not have exactly one query line: left as it is");
             return;
         }
-        if (!Files.isRegularFile(mainCf, LinkOption.NOFOLLOW_LINKS) || !Files.isRegularFile(masterCf, LinkOption.NOFOLLOW_LINKS)) {
+        if (!Files.isRegularFile(mainCf) || !Files.isRegularFile(masterCf)) {
             LOGGER.warning("[SenderLoginMap] " + mainCf + " or " + masterCf + " not found: left as they are");
             return;
         }

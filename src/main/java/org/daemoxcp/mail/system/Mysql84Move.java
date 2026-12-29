@@ -280,8 +280,8 @@ public final class Mysql84Move {
 
     /** Inserts a directive right after [mysqld], if it is not already there. Atomic write. */
     private static boolean addMysqldDirective(String line) {
-        java.nio.file.Path f = Paths.get("/usr/local/etc/mysql/my.cnf");
         try {
+            java.nio.file.Path f = org.daemoxcp.mail.util.LinkTarget.of(Paths.get("/usr/local/etc/mysql/my.cnf"));
             java.util.List<String> lines = Files.readAllLines(f);
             String key = line.split("=")[0].trim();
             for (String r : lines) if (!r.trim().startsWith("#") && r.trim().startsWith(key)) return true;

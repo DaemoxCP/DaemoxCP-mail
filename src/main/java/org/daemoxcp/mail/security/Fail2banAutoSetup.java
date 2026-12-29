@@ -466,6 +466,8 @@ public final class Fail2banAutoSetup {
                 return false; // jail already present, respect customizations
             }
 
+            // The panel's jail taken away by hand leaves its comment behind: not written twice
+            existing = existing.replace("\n" + JAIL_SAYS, "");
             // Ensure a trailing newline before appending
             String prefix = existing.isEmpty() ? "" : (existing.endsWith("\n") ? "" : "\n");
             String toAppend = prefix + "\n" + jailBlock();
@@ -478,10 +480,10 @@ public final class Fail2banAutoSetup {
                     return false;
                 }
                 WholeFile.write(jailPath, jailBlock());
+                try { Files.setPosixFilePermissions(jailPath, PosixFilePermissions.fromString("rw-r--r--")); } catch (Exception ignored) {}
             } else {
                 WholeFile.write(jailPath, existing + toAppend);
             }
-            try { Files.setPosixFilePermissions(jailPath, PosixFilePermissions.fromString("rw-r--r--")); } catch (Exception ignored) {}
             LOGGER.info("[Fail2banAutoSetup] Added jail [daemoxcp-mail-auth] to " + JAIL_LOCAL);
             return true;
         } catch (IOException e) {
@@ -738,11 +740,13 @@ public final class Fail2banAutoSetup {
         + "datepattern = ^%%Y-%%m-%%dT%%H:%%M:%%S%%z\n";
     }
 
+    /** The comment above the panel's jail. */
+    static final String JAIL_SAYS = "# " + org.daemoxcp.mail.system.PanelMarker.WRITTEN + ": the values can be changed freely. The panel\n"
+            + "# changes only what is chosen on its Fail2ban page.\n";
+
     /** The panel's jail, as it is born: every TCP port but SSH's closed to a banned address (SshAndBans). */
     static String jailBlock() {
-        return ""
-        + "# " + org.daemoxcp.mail.system.PanelMarker.WRITTEN + ": the values can be changed freely. The panel\n"
-        + "# changes only what is chosen on its Fail2ban page.\n"
+        return JAIL_SAYS
         + "[" + AUTH_JAIL + "]\n"
         + "enabled  = true\n"
         + "filter   = " + AUTH_JAIL + "\n"

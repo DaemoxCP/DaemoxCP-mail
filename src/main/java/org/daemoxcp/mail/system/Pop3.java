@@ -146,6 +146,7 @@ public final class Pop3 {
     }
 
     private static String apply(Path conf, String current, String next, boolean on) throws Exception {
+        conf = org.daemoxcp.mail.util.LinkTarget.of(conf);
         Path tmp = conf.resolveSibling(".dovecot.conf.pop3");
         Files.copy(conf, tmp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         Files.writeString(tmp, next, StandardCharsets.UTF_8);

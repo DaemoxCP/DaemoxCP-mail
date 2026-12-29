@@ -393,13 +393,26 @@ public final class HandEdits {
         return out;
     }
 
+    /** The file of somebody's that one of the place's files is a link to; null when none is. */
+    private static String leadsTo(Place p) {
+        for (Path f : p.files) {
+            if (!Files.isSymbolicLink(f)) continue;
+            try {
+                return f.toRealPath().toString();
+            } catch (IOException e) {
+                try { return Files.readSymbolicLink(f).toString(); } catch (IOException gone) { return null; }
+            }
+        }
+        return null;
+    }
+
     /** For the page: each place with the lines that differ, their secrets hidden. */
     public static JSONArray shown(List<Place> places) {
         JSONArray out = new JSONArray();
         for (Edit e : list(places)) {
             List<String> yours = lines(e.yours), panels = lines(e.panels);
             String id = e.place.id;
-            out.put(new JSONObject().put("id", id).put("where", e.place.where).put("what", I18n.tr("hand." + id.replaceFirst("(-[0-9]+|:.*)$", "")))
+            out.put(new JSONObject().put("id", id).put("link", leadsTo(e.place)).put("where", e.place.where).put("what", I18n.tr("hand." + id.replaceFirst("(-[0-9]+|:.*)$", "")))
                     .put("kept", e.kept).put("gone", e.yours == null)
                     .put("yours", new JSONArray(only(yours, panels).stream().map(HandEdits::hidden).toList()))
                     .put("panels", new JSONArray(only(panels, yours).stream().map(HandEdits::hidden).toList())));

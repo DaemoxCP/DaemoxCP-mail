@@ -88,9 +88,9 @@ public final class DkimFallback {
     public static void ensureAtBoot() {
         try {
             boolean installed = Files.isExecutable(Path.of(RspamdController.RSPAMADM));
-            String proxy = Files.isRegularFile(HeaderFromCheck.PROXY, LinkOption.NOFOLLOW_LINKS)
+            String proxy = Files.isRegularFile(HeaderFromCheck.PROXY)
                     ? Files.readString(HeaderFromCheck.PROXY, StandardCharsets.UTF_8) : null;
-            String current = Files.isRegularFile(FILE, LinkOption.NOFOLLOW_LINKS) ? Files.readString(FILE, StandardCharsets.UTF_8)
+            String current = Files.isRegularFile(FILE) ? Files.readString(FILE, StandardCharsets.UTF_8)
                     : Files.exists(FILE, LinkOption.NOFOLLOW_LINKS) ? "" : null;
             switch (decide(installed, proxy, current)) {
                 case NOTHING -> { }
@@ -147,10 +147,10 @@ public final class DkimFallback {
 
     private static void write(String content) throws Exception {
         Files.createDirectories(FILE.getParent());
-        Path tmp = FILE.resolveSibling("." + FILE.getFileName() + ".tmp");
+        Path at = org.daemoxcp.mail.util.LinkTarget.of(FILE), tmp = at.resolveSibling("." + at.getFileName() + ".tmp");
         Files.writeString(tmp, content, StandardCharsets.UTF_8);
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
-        Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        Files.move(tmp, at, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 
     private static void putBack(String previous, boolean reload) throws Exception {

@@ -3,7 +3,6 @@ package org.daemoxcp.mail.system;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -74,7 +73,7 @@ public final class NginxRealIp {
 
     /** The file as it should be on this server; null when nginx.conf does not read it. */
     static String wanted() throws IOException {
-        return Files.isRegularFile(NginxMain.conf, LinkOption.NOFOLLOW_LINKS)
+        return Files.isRegularFile(NginxMain.conf)
                 && Files.readString(NginxMain.conf, StandardCharsets.UTF_8).contains(NginxMain.REAL_IP) ? text(CloudflareRanges.v4(), CloudflareRanges.v6()) : null;
     }
 

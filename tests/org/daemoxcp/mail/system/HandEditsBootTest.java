@@ -34,6 +34,11 @@ public class HandEditsBootTest {
             MOVES = "from an old version's form to today's, once; a text somebody changed is left", SECRET = "its own password, with the service that uses it",
             RULES = "keeps the prints of what it wrote (PfWritten): a pf.conf of somebody's is left";
 
+    /** Who moves a file into place without looking for a link there, and why it may. */
+    private static final Map<String, String> OWN_MOVES = Map.ofEntries(
+            Map.entry("HandEdits", "asked by a person: the link gives way to a copy"), Map.entry("SendingLimits", "the counters of the panel's own"),
+            Map.entry("Fail2banAutoSetup", "only a file that is not there"), Map.entry("NginxMain", "over a file; a link through WholeFile"));
+
     /** Repairs that need no place, and why. */
     private static final Map<String, String> ALONE = new TreeMap<>(Map.ofEntries(
             Map.entry("CloudflareTokens", OWN), Map.entry("PfPolicy", RULES), Map.entry("PublicSurfaceRename", MOVES), Map.entry("PublicPolicyAccess", RIGHTS),
@@ -128,6 +133,14 @@ public class HandEditsBootTest {
             }
         }
         check("none says that what one writes in it is lost: " + says, says.isEmpty());
+
+        System.out.println("\n== 4. A link of somebody's in the place of a file");
+        List<String> over = new ArrayList<>();
+        Map<String, String> sources = new TreeMap<>();
+        for (Path f : files) sources.put(f.getFileName().toString().replace(".java", ""), Files.readString(f));
+        for (String c : new TreeSet<>(List.of(all.split("[^A-Za-z0-9]+"))))
+            if (sources.containsKey(c) && sources.get(c).contains("Files.move(") && !sources.get(c).contains("LinkTarget") && !OWN_MOVES.containsKey(c)) over.add(c);
+        check("each class of the page's list that puts a file in its place writes through it (LinkTarget), or is here with its reason: " + over, over.isEmpty());
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);

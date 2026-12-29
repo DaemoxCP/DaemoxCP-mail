@@ -166,7 +166,7 @@ public final class SpecialFolders {
 
             Path file = Path.of(DovecotAuthWorker.CONF_D, FILE_NAME);
             String wanted = fileContent(v24);
-            boolean there = Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS);
+            boolean there = Files.isRegularFile(file);
             if (there && wanted.equals(Files.readString(file, StandardCharsets.UTF_8))) return;
             if (otherNamespace(conf.output(), there)) {
                 LOGGER.warning("[SpecialFolders] Dovecot already has a namespace written by someone else: special folders and"
@@ -277,6 +277,7 @@ public final class SpecialFolders {
     }
 
     private static void write(Path file, String content) throws Exception {
+        file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
         Files.writeString(tmp, content, StandardCharsets.UTF_8);

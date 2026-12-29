@@ -63,8 +63,38 @@ echo ""
         return java.util.Arrays.stream(names(phases()).split("\\s+")).filter(n -> !n.startsWith("$")).toList();
     }
 
-    private static String phases() {
+    /** The configuration that the installation deletes or writes from the start. */
+    static final String[] WRITTEN = {"/usr/local/etc/postfix", "/usr/local/etc/dovecot", "/usr/local/etc/rspamd", "/usr/local/etc/rspamd/local.d", "/usr/local/etc/nginx",
+            "/usr/local/etc/nginx/nginx.conf", "/usr/local/etc/mysql", "/usr/local/etc/mysql/my.cnf", "/usr/local/etc/redis.conf", "/usr/local/etc/clamd.conf",
+            "/usr/local/etc/php.ini", "/usr/local/etc/newsyslog.conf.d/php-errors.conf", "/usr/local/www/roundcube/config/config.inc.php", "/usr/local/etc/ssl/mail"};
+
+    /**
+     * Before anything is touched: that configuration in one archive that only root reads. A folder or file of the list that
+     * is a link goes in with what it leads to (-H); the links inside a folder go in as links, and what they lead to stays.
+     */
+    static String keepBefore() {
         return """
+echo "${YELLOW}[KEEP] The configuration of before...${NC}"
+KEPT=""
+for f in %s; do [ ! -e "/$f" ] || KEPT="$KEPT $f"; done
+if [ -n "$KEPT" ]; then
+    mkdir -p /var/db/daemoxcp-mail
+    KEPT_IN=/var/db/daemoxcp-mail/config-before-install-$(date -u +%%Y%%m%%dT%%H%%M%%SZ).tar.gz
+    if ! ( umask 077; tar -cHzf "$KEPT_IN" -C / $KEPT ); then
+        rm -f "$KEPT_IN"
+        echo "${RED}  ERROR: the copy of the configuration could not be written.${NC}"
+        echo "  Nothing was stopped and nothing was deleted."
+        exit 1
+    fi
+    echo "  Copied into $KEPT_IN"
+else
+    echo "  None: nothing to keep"
+fi
+""".formatted(String.join(" ", java.util.Arrays.stream(WRITTEN).map(p -> p.substring(1)).toList()));
+    }
+
+    private static String phases() {
+        return keepBefore() + """
 # =============================================================================
 # PHASE 1: CLEANUP
 # =============================================================================
@@ -85,6 +115,9 @@ done
 sleep 2
 # On the disk before anything is deleted: if the power goes, the log says that the installation had begun.
 sync
+
+# A link to somebody's own file or folder: a copy takes its place, and theirs is neither written nor deleted.
+""" + org.daemoxcp.mail.util.LinkTarget.shell(WRITTEN) + """
 
 # Remove old configs. The packages' own samples stay: pkg does not put back a file of a package that is there already.
 rm -f /usr/local/etc/postfix/*.cf 2>/dev/null || true

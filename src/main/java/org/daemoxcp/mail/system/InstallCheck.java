@@ -76,6 +76,8 @@ public final class InstallCheck {
         Boolean zfs = true, proc = true, procAtBoot = true, clock = true, dns = true;
         /** The ports it needs that somebody else's program holds: "443 (httpd)". */
         List<String> portsTaken = List.of();
+        /** The links the panel does not write through (LinkKept). */
+        List<String> links = List.of();
         /** Who has the numbers of the mail's user (MailUser): "user postgres (5000)". */
         List<String> mailUser = List.of();
         /** In MB; below zero when not known. */
@@ -164,6 +166,7 @@ public final class InstallCheck {
         else if (f.procAtBoot != null && !f.procAtBoot) out.add(look("procAtBoot", Map.of()));
         if (f.clock != null && !f.clock) out.add(look("clock", Map.of()));
         if (f.dns != null && !f.dns) out.add(wrong("dns", Map.of()));
+        if (!f.links.isEmpty()) out.add(wrong("link", Map.of("list", String.join(", ", f.links))));
         if (!f.portsTaken.isEmpty()) out.add(wrong("portsTaken", Map.of("list", String.join(", ", f.portsTaken))));
         if (!f.mailUser.isEmpty()) out.add(wrong("mailUser", Map.of("list", String.join(", ", f.mailUser))));
         if (f.freeMb >= 0) {
@@ -457,6 +460,7 @@ public final class InstallCheck {
         }
         f.clock = run(15, "/usr/sbin/service", "ntpd", "onestatus").success();
         f.dns = resolves("pkg.freebsd.org") || resolves("www.freebsd.org");
+        f.links = org.daemoxcp.mail.util.LinkKept.refused();
         f.portsTaken = InTheWay.ports(portsNeeded());
         f.mailUser = MailUser.inTheWay();
         try {
