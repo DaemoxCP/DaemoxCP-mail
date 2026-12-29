@@ -531,7 +531,7 @@ public final class SendingLimits {
             Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
             Files.deleteIfExists(tmp);
             Files.createFile(tmp, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-            Files.writeString(tmp, text, StandardCharsets.UTF_8);
+            Files.write(tmp, FileText.bytes(text));
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (Exception e) {
             LOGGER.warning("[SendingLimits] cannot save " + file.getFileName() + ": " + e.getMessage());

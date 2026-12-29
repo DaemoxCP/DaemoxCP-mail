@@ -2,7 +2,7 @@
 
 [English](README.md) · **Italiano**
 
-Scritta: 22 novembre 2026 · Ultima modifica: 24 dicembre 2026
+Scritta: 22 novembre 2026 · Ultima modifica: 29 dicembre 2026
 
 Come sostituire il pannello che gira su un server con una release più nuova, e come tornare indietro. Fa tutto un
 solo programma, `daemoxcp-mail-update`: lo lancia il pulsante *Installa* della pagina *Aggiornamenti*, e puoi
@@ -153,6 +153,9 @@ ordine:
 | 6 | confronta lo stato con la fotografia | una riga è cambiata, oppure un pacchetto bloccato non lo è più (quelli bloccati da adesso si elencano e basta) |
 | 7 | riavvia il pannello | il log del secondo avvio ha una migrazione o un avviso: al secondo avvio non deve restare niente da fare |
 | 8 | confronta di nuovo lo stato con la fotografia | come al passo 6 |
+
+Un avviso che anche il pannello di prima ha scritto al suo ultimo avvio, con le stesse parole, è uno stato del tuo server e non
+ferma niente: non l'ha creato il programma, e tornare indietro non lo toglierebbe.
 
 Con un jar costruito da te, il passo 1 è lo SHA-256 che hai dato.
 

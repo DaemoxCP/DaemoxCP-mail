@@ -4,7 +4,6 @@ import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.FileText;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -213,7 +212,7 @@ public final class WebmailCleanupPlugin {
         if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && content.equals(FileText.read(file))) return false;
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
-        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(content));
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         return true;

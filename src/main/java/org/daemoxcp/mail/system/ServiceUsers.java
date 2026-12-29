@@ -461,7 +461,8 @@ public final class ServiceUsers {
     /** At startup, after the migrations: the warnings in the log, one per line. */
     public static void logAtBoot() {
         try {
-            for (Problem p : now().problems()) LOGGER.warning("[ServiceUsers] " + p.logText());
+            // How the server is made, also by hand, and no fault of the panel's: the Status page shows it with its reason.
+            for (Problem p : now().problems()) LOGGER.info("[ServiceUsers] " + p.logText());
         } catch (Throwable t) {
             LOGGER.warning("[ServiceUsers] check failed: " + t);
         }

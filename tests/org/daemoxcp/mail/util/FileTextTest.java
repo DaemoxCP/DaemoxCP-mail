@@ -50,6 +50,21 @@ public class FileTextTest {
             Files.deleteIfExists(file);
             Files.deleteIfExists(dir);
         }
+        // Read with FileText and written with Files.writeString: refused, or the letters gone (pf.conf's copy, 29/12/2026).
+        java.util.regex.Pattern plainly = java.util.regex.Pattern.compile("Files\\.writeString\\([^;,]*(\\([^()]*\\))?[^;,]*, *(\\w+|\\w+\\.matcher\\([^;]*),");
+        List<String> plainWriters = new java.util.ArrayList<>();
+        int readers = 0;
+        try (var walk = Files.walk(Path.of("src/main/java"))) {
+            for (Path f : walk.filter(x -> x.toString().endsWith(".java")).sorted().toList()) {
+                String s = Files.readString(f);
+                if (!s.matches("(?s).*FileText\\.(read|lines|of)\\(.*")) continue;
+                readers++;
+                for (java.util.regex.Matcher m = plainly.matcher(s); m.find(); ) if (!m.group(2).matches("DEFAULT_ALIASES|eicar")) plainWriters.add(f.getFileName() + ": " + m.group());
+            }
+        }
+        check("a class that reads somebody's file (" + readers + ") writes a text with FileText.bytes " + plainWriters, readers > 20 && plainWriters.isEmpty());
+        check("  the look itself", plainly.matcher("Files.writeString(b, current, StandardCharsets.UTF_8);").find()
+                && !plainly.matcher("Files.writeString(b, \"on\\n\", StandardCharsets.UTF_8);").find());
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }

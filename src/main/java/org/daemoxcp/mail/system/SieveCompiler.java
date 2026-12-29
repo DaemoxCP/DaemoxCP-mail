@@ -217,7 +217,7 @@ public final class SieveCompiler {
         try {
             work = workDir();
             Path s = work.resolve(TEXT);
-            Files.writeString(s, text, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            Files.write(s, FileText.bytes(text), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
             Files.setPosixFilePermissions(s, PosixFilePermissions.fromString("rw-r--r--"));
             // -d: instead of the compiled file, its dump; to /dev/null, that is nothing on disk.
             Run c = run(asCompiler(sievec, "-c", work.resolve(CONF).toString(), "-d", s.toString(), "/dev/null"), MAX_TEXT, true);
@@ -298,7 +298,7 @@ public final class SieveCompiler {
                 LOGGER.warning("[SieveCompiler] cannot read " + DOVECOT_CONF + ": " + e.getMessage());
             }
             Path c = work.resolve(CONF);
-            Files.writeString(c, conf, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            Files.write(c, FileText.bytes(conf), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
             Files.setPosixFilePermissions(c, PosixFilePermissions.fromString("rw-r--r--"));
             Path out = Files.createDirectory(work.resolve(OUT), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
             PosixFileAttributeView v = Files.getFileAttributeView(out, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);

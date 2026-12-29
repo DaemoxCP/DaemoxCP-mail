@@ -697,7 +697,8 @@ public class MailDatabase {
         // Check if connection is still valid, reconnect if needed
         try {
             if (connection == null || connection.isClosed() || !connection.isValid(5)) {
-                LOGGER.warning("Connection lost, attempting to reconnect...");
+                // MySQL restarted, or off: its own state, and what depends on it says so.
+                LOGGER.info("[MailDatabase] no connection to MySQL: opening one");
                 connect();
             }
         } catch (SQLException e) {

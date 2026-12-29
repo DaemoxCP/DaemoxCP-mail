@@ -88,6 +88,20 @@ public class StartWarningsTest {
         check("a file not written", states(warnings("LOGGER.warning(\"[X] \" + f + \" not written: \" + e.getMessage());").get(0)));
         check("another fault is not", !states(warnings("LOGGER.warning(\"[X] failed: \" + t);").get(0)));
         check("an INFO line is not read", warnings("LOGGER.info(\"[X] left as it is\");").isEmpty());
+        // A package its administrator took away: the program is missed at every start, and it is no fault.
+        List<java.util.logging.Level> said = new java.util.ArrayList<>();
+        java.util.logging.Logger shell = java.util.logging.Logger.getLogger(org.daemoxcp.mail.util.Shell.class.getName());
+        java.util.logging.Handler ear = new java.util.logging.Handler() {
+            @Override public void publish(java.util.logging.LogRecord r) { said.add(r.getLevel()); }
+            @Override public void flush() {}
+            @Override public void close() {}
+        };
+        shell.addHandler(ear);
+        int none = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5), "/usr/local/bin/no-such-program").exitCode();
+        int folder = org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(5), "/etc").exitCode();
+        shell.removeHandler(ear);
+        check("a program that is not on the server: INFO; one that cannot be run: WARNING " + said, none == -2 && folder == -2
+                && said.equals(List.of(java.util.logging.Level.INFO, java.util.logging.Level.WARNING)));
         check("a link not written through is INFO, anything else WARNING",
                 org.daemoxcp.mail.util.LinkTarget.level(new java.io.IOException("no space")) == java.util.logging.Level.WARNING);
 

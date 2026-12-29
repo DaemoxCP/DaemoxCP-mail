@@ -177,7 +177,7 @@ public final class AddressBans {
             String wrong = visitors.apply(addresses);
             // Tried again at the next look; said once for each list.
             if (wrong != null && !addresses.equals(notRefused))
-                LOGGER.warning("[AddressBans] the panel and the webmail did not get the bans by hand, pf has them: " + wrong);
+                LOGGER.info("[AddressBans] the panel and the webmail did not get the bans by hand, pf has them: " + wrong);
             refused = wrong == null ? addresses : null;
             notRefused = wrong == null ? null : addresses;
         }

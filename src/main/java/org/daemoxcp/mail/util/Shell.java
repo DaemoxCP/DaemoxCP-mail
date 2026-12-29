@@ -350,7 +350,7 @@ public final class Shell {
                 // A few bytes: they fit in the pipe buffer and the write does not wait for the child.
                 // A child that exits without reading closes the pipe: that is not the writer's error.
                 try (java.io.OutputStream in = p.getOutputStream()) {
-                    in.write(input.getBytes(StandardCharsets.UTF_8));
+                    in.write(FileText.bytes(input));
                 } catch (IOException closedByChild) {
                     // the outcome is given by the exit code
                 }
@@ -381,7 +381,7 @@ public final class Shell {
             try { out = outputFuture.get(5, TimeUnit.SECONDS); } catch (Exception ignored) {}
             return new Result(p.exitValue(), out, false, cmd);
         } catch (IOException e) {
-            LOGGER.log(Level.WARNING, "Shell IOException: " + cmd, e);
+            notRun(cmd, e);
             return new Result(-2, "IOException: " + e.getMessage(), false, cmd);
         } catch (InterruptedException e) {
             final Process started = p;
@@ -472,6 +472,12 @@ public final class Shell {
         } finally {
             Thread.currentThread().interrupt();
         }
+    }
+
+    /** A program that is not there is a state of the server (its administrator took the package away): a note, not a fault. */
+    private static void notRun(List<String> cmd, IOException e) {
+        if (String.valueOf(e.getMessage()).matches("(?s).*\\berror[=:] ?2\\b.*")) LOGGER.info("Shell: not on this server: " + cmd.get(0));
+        else LOGGER.log(Level.WARNING, "Shell IOException: " + cmd, e);
     }
 
     private static String readOutput(Process p) {

@@ -5,7 +5,6 @@ import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.WholeFile;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -315,7 +314,8 @@ public final class Fail2banAutoSetup {
             if (why.isEmpty()) return;
             // What does not work and how to fix it, in one warning: the log of the service and, at a start from the
             // menu, the terminal (until 16/12/2026 also two yellow lines on standard output, with escape codes in the log)
-            LOGGER.warning("[Fail2banAutoSetup] Fail2ban can record bans but NOTHING WILL BE BLOCKED: " + why
+            // A state of the server, also when somebody took pf away by hand: INFO, or no update of the panel would pass.
+            LOGGER.info("[Fail2banAutoSetup] Fail2ban can record bans but NOTHING WILL BE BLOCKED: " + why
                     + ". The Fail2ban page says what is missing and puts it in place.");
         } catch (Throwable t) {
             LOGGER.warning("[Fail2banAutoSetup] pf check failed: " + t.getMessage());
@@ -518,7 +518,7 @@ public final class Fail2banAutoSetup {
                 // .local or .conf, so fail2ban would not read it if it stayed.
                 Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
                 Files.deleteIfExists(tmp);
-                Files.writeString(tmp, wanted, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+                Files.write(tmp, FileText.bytes(wanted), StandardOpenOption.CREATE_NEW);
                 try { Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--")); } catch (Exception ignored) {}
                 Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE);
             }

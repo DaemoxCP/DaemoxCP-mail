@@ -3,7 +3,6 @@ package org.daemoxcp.mail.security;
 import org.daemoxcp.mail.util.FileText;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -57,7 +56,7 @@ public final class AcmeCloudflareCopy {
         Path next = accountConf.resolveSibling("." + accountConf.getFileName() + ".panel-new");
         try {
             Files.deleteIfExists(next);
-            Files.writeString(next, SAVED.matcher(text).replaceAll(""), StandardCharsets.UTF_8,
+            Files.write(next, FileText.bytes(SAVED.matcher(text).replaceAll("")),
                     StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
             PosixFileAttributes a = Files.readAttributes(accountConf, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
             PosixFileAttributeView v = Files.getFileAttributeView(next, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);

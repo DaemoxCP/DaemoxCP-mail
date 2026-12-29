@@ -118,10 +118,31 @@ migration_lines() {
     grep -nE "^(INFO|WARNING|SEVERE): (\[[A-Za-z0-9]+\] [A-Z_]+: |Renamed |\[CommentRepair\] comments repaired|\[LocalMta\] Postfix is now|\[PostfixAliases\] Auto-fix|Mail stack packages locked at startup)|${LOCAL_MTA_NOTICE}" "$1"
 }
 
+# What the running panel wrote at its last start in the same words is a state of this server: the update did not make it,
+# and going back would not take it away. Its last start begins at the line below; without it nothing counts as said.
+said_before() {
+    awk '/^Starting in web-only mode/ { split("", said); on = 1; next }
+         on && /^(WARNING|SEVERE): \[[A-Za-z0-9]+\] / { said[$0] = 1 }
+         END { for (l in said) print l }' "$1"
+}
+
+# The lines of a start (each after its number, and its log's name if there is one) that the file $1 of said_before lacks.
+not_said() {
+    awk -v f="$1" 'BEGIN { while ((getline l < f) > 0) said[l] = 1 }
+                   { t = $0; sub(/^([a-z.-]+:)?[0-9]+:/, "", t) } !(t in said)'
+}
+
+# "--check-log LOG first|second [LOG OF BEFORE]": only the reading, for the tests and to read a start again by hand.
 if [ "${1:-}" = "--check-log" ]; then
-    [ $# -eq 3 ] && [ -f "$2" ] || usage
+    { [ $# -eq 3 ] || { [ $# -eq 4 ] && [ -f "$4" ]; }; } && [ -f "$2" ] || usage
     case $3 in first|second) ;; *) usage ;; esac
     m=$(migration_lines "$2"); b=$(bad_lines "$2")
+    if [ $# -eq 4 ]; then
+        known=$(mktemp /var/tmp/daemoxcp-mail-check.XXXXXXXX) || exit 1
+        said_before "$4" > "$known"
+        m=$(migration_lines "$2" | not_said "$known"); b=$(bad_lines "$2" | not_said "$known")
+        rm -f "$known"
+    fi
     [ -n "$m" ] && printf 'migrations:\n%s\n' "$m"
     [ -n "$b" ] && printf 'lines that stop:\n%s\n' "$b"
     [ -z "$b" ] && { [ "$3" = first ] || [ -z "$m" ]; } && { echo "outcome: go"; exit 0; }
@@ -795,6 +816,8 @@ mkdir -m 700 "$WORK" || fail "cannot create $WORK"
     say "panel folder: $PANEL_DIR"
     say "panel log before: $LOG_BEFORE"
 ) > "$WORK/summary.txt"
+: > "$WORK/said-before.txt"
+[ -f "$LOG_BEFORE" ] && ( said_before "$LOG_BEFORE" ) > "$WORK/said-before.txt"
 say "Panel upgrade from $FROM to $TARGET: everything I see goes into $WORK"
 
 # ------------------------------------------------------------------------------------------------
@@ -993,7 +1016,7 @@ boot first-start start; r=$?
 ( migration_lines "$WORK/first-start.log" ) > "$WORK/first-start-migrations.txt"
 say "First start finished. The migrations:"
 sed 's/^/  /' "$WORK/first-start-migrations.txt"
-( bad_lines "$WORK/first-start.log" ) > "$WORK/first-start-bad.txt"
+( bad_lines "$WORK/first-start.log" | not_said "$WORK/said-before.txt" ) > "$WORK/first-start-bad.txt"
 if [ -s "$WORK/first-start-bad.txt" ]; then
     cat "$WORK/first-start-bad.txt"
     fail "the first start wrote warnings: $(head -2 "$WORK/first-start-bad.txt" | cut -c1-200 | tr '\n' ' ')"
@@ -1017,8 +1040,8 @@ status running second_start "a second start, which must find nothing to do"
 boot second-start restart; r=$?
 [ $r -eq 1 ] && fail "the new panel stopped during its second start: $WORK/second-start.log"
 [ $r -eq 2 ] && fail "the new panel's second start did not finish within $BOOT_TIMEOUT s: $WORK/second-start.log"
-( migration_lines "$WORK/second-start.log" ) > "$WORK/second-start-migrations.txt"
-( bad_lines "$WORK/second-start.log" ) > "$WORK/second-start-bad.txt"
+( migration_lines "$WORK/second-start.log" | not_said "$WORK/said-before.txt" ) > "$WORK/second-start-migrations.txt"
+( bad_lines "$WORK/second-start.log" | not_said "$WORK/said-before.txt" ) > "$WORK/second-start-bad.txt"
 if [ -s "$WORK/second-start-migrations.txt" ] || [ -s "$WORK/second-start-bad.txt" ]; then
     cat "$WORK/second-start-migrations.txt" "$WORK/second-start-bad.txt"
     fail "the second start had to be silent: $(cat "$WORK/second-start-migrations.txt" "$WORK/second-start-bad.txt" | head -2 | cut -c1-200 | tr '\n' ' ')"

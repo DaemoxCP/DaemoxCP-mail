@@ -157,9 +157,9 @@ final class RootPartStart {
                 org.daemoxcp.mail.system.PanelLogRotation.start();
 
                 // The lock rule: the mail stack packages stay locked,
-                // except those unlocked on purpose by an administrator.
+                // except those unlocked on purpose by an administrator: MySQL has their names (once it is back, the panel starts again).
                 try {
-                    String policy = org.daemoxcp.mail.system.PackageLocks.applyLockPolicy();
+                    String policy = Main.mysqlAvailable ? org.daemoxcp.mail.system.PackageLocks.applyLockPolicy() : "";
                     if (!policy.isEmpty()) System.out.println(policy);
                 } catch (Exception e) {
                     System.out.println("Applying the package lock rule failed: " + e.getMessage());

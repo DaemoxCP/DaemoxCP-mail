@@ -366,6 +366,14 @@ public class PanelUpdateScriptTest {
         check("a warning: stopped", update("--check-log", log.toString(), "first").code() == 1);
         Files.writeString(log, "WARNING: [LocalMta] myorigin example.org is not in mydestination: it becomes localhost first\n");
         check("the announcement of LocalMtaRepair is not a warning that stops", update("--check-log", log.toString(), "first").code() == 0);
+        String start = "Starting in web-only mode: no on-screen menu.\n";
+        Path before = Files.writeString(base.resolve("before.log"), "WARNING: [A] of an older start\n" + start + "WARNING: [B] how this server is made\n");
+        Files.writeString(log, start + "WARNING: [B] how this server is made\n");
+        check("what the panel of before said at its last start too, in the same words: go", update("--check-log", log.toString(), "second", before.toString()).code() == 0);
+        Files.writeString(log, start + "WARNING: [A] of an older start\n");
+        check("  at an older start only (one of a version that went back, say): stopped", update("--check-log", log.toString(), "first", before.toString()).code() == 1);
+        Files.writeString(log, start + "WARNING: [B] how this server is made now\n");
+        check("  other words: stopped", update("--check-log", log.toString(), "first", before.toString()).code() == 1);
 
         // Whose the programs are that the update waits for: another user's can call itself as the panel's do, or "pkg" (29/12/2026).
         System.out.println("== The panel's own programs, and nobody else's ==");
