@@ -173,7 +173,7 @@ public final class BootEnvironments {
                 }
 
                 outside.put(new JSONObject()
-                        .put("name", name).put("space", space).put("created", created)
+                        .put("name", name).put("space", space).put("created", I18n.local(created))
                         .put("inUse", inUse).put("atRestart", atRestart).put("shortName", active)
                         .put("origin", origin).put("explanation", explain)
                         .put("state", inUse && atRestart ? I18n.tr("server.um.bootEnvironments.10")

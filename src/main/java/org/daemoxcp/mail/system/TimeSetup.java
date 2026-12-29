@@ -49,9 +49,7 @@ public final class TimeSetup {
     /** What date said, "2026-12-30T00:06 CET", in the reader's own shape; as it came, when it is something else. */
     static String written(String said) {
         String[] p = said.split(" ", 2);
-        try {
-            return p.length < 2 ? said : I18n.dateTime(java.time.LocalDateTime.parse(p[0]).atZone(java.time.ZoneOffset.UTC), false) + " " + p[1];
-        } catch (java.time.format.DateTimeParseException e) { return said; }
+        return p.length < 2 ? said : I18n.local(p[0]) + " " + p[1];
     }
 
     /** What the browser shows: the clock as the server says it, its zone, every zone there is. */

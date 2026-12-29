@@ -136,7 +136,7 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
         && JSON.stringify(await page.$$eval('.sidebar-section-title', e => e.map(x => x.textContent.trim()))) === JSON.stringify(['Mail', 'DNS and certificates', 'Security', 'System'])
         && await text(page, '.topbar-title') === 'DNS and certificates › DNS' && await text(page, '#logoutButton') === 'Log out');
     check('English ticked, the title and the footer in English', await ticked() === 'en'
-        && (await page.title()) === 'DNS - DaemoxCP Mail' && (await text(page, 'footer')).includes(EN['footer.text']));
+        && (await page.title()) === 'DNS - DaemoxCP Mail' && (await text(page, 'footer')).replace(/( DaemoxCP \w+) \d+\.\d+\.\d+,/, '$1 {version},').includes(EN['footer.textVersion']));
     check('the script dictionary is the English one', await page.evaluate(() => window.I18N_LANG === 'en' && t('nav.updates') === 'Updates'));
     if (shots) await page.screenshot({ path: path.join(shots, 'frame-english.png') });
     await choose('en');

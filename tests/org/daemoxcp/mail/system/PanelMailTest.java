@@ -257,6 +257,8 @@ public class PanelMailTest {
         check("HTML: the urgencies in words", m.html().contains(">Act now<") && m.html().contains(">Urgent<") && m.html().contains(">To do<"));
         check("an item without a title uses its text", flat(m.text()).contains("An item from an older producer, without a title."));
         check("status at the top: how many, and how many urgent", m.text().contains("4 THINGS TO DO") && flat(m.text()).contains("3 are urgent and come first."));
+        check("at the end, which version of the panel wrote it: " + PanelInfo.named(), !PanelInfo.build().version().isEmpty()
+                && m.text().stripTrailing().endsWith("\n" + PanelInfo.named()) && m.html().contains(">" + PanelInfo.named() + "<"));
         check("kind of report and time with the zone", m.text().contains("Weekly report, 5 November 2026 at 20:15 UTC"));
         check("the status sections, in text and in HTML", List.of("System", "Packages", "Known vulnerabilities", "TLS certificate",
                 "Services", "Libraries", "Disk space", "Ways back (boot environments)").stream()

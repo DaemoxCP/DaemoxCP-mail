@@ -936,6 +936,7 @@
   "dom.duty.create": "Creali",
   "dom.duty.note": "Diventano alias: nella pagina Alias li puoi cambiare o eliminare.",
   "footer.text": "Pietro Giuseppe D'Amico · DaemoxCP Mail, per il sistema operativo FreeBSD® 15",
+  "footer.textVersion": "Pietro Giuseppe D'Amico · DaemoxCP Mail {version}, per il sistema operativo FreeBSD® 15",
   "footer.links": "Il progetto e il suo autore",
   "footer.site": "Il sito di DaemoxCP",
   "footer.repo": "DaemoxCP Mail su GitHub",

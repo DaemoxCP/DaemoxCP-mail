@@ -149,9 +149,17 @@ public class GuidedSetupTest {
     /** A step's window: its title, its whole text and its buttons, all on the screen. */
     static void step(String title, String text, String... buttons) throws InterruptedException {
         String s = until(buttons[buttons.length - 1]);
-        boolean whole = shows(title) && shows(text);
-        StringBuilder missing = new StringBuilder();
-        for (String b : buttons) if (!words(screen()).contains(b)) missing.append(" [").append(b).append(']');
+        boolean whole;
+        StringBuilder missing;
+        // The window before may have had the same button, and a window is drawn a piece at a time: looked at again for 5 s.
+        long end = System.nanoTime() + 5_000_000_000L;
+        while (true) {
+            whole = shows(title) && shows(text);
+            missing = new StringBuilder();
+            for (String b : buttons) if (!words(screen()).contains(b)) missing.append(" [").append(b).append(']');
+            if (whole && missing.isEmpty() || System.nanoTime() > end) break;
+            Thread.sleep(50);
+        }
         check(lang + ": \"" + title + "\" fits in " + COLUMNS + " x " + ROWS + ", text and buttons" + missing, whole && missing.isEmpty());
         if (!whole || !missing.isEmpty()) OUT.println(s);
     }

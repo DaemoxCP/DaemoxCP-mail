@@ -291,7 +291,7 @@ public final class ReportMail {
             for (Block b : s.blocks()) t.append(text(b));
             t.append('\n');
         }
-        t.append("-- \n").append(PanelMail.wrap(footerWhy, 72, "")).append(PanelMail.wrap(footerHow, 72, ""));
+        t.append("-- \n").append(PanelMail.wrap(footerWhy, 72, "")).append(PanelMail.wrap(footerHow, 72, "")).append(PanelInfo.named()).append('\n');
 
         // --- HTML ---
         StringBuilder h = new StringBuilder();
@@ -313,7 +313,7 @@ public final class ReportMail {
             h.append(PanelMail.h3(s.title()));
             for (Block b : s.blocks()) h.append(html(b));
         }
-        String footer = PanelMail.footerLine(footerWhy) + PanelMail.footerLine(footerHow);
+        String footer = PanelMail.footerLine(footerWhy) + PanelMail.footerLine(footerHow) + PanelMail.footerLine(PanelInfo.named());
 
         String preheader = n == 0 ? I18n.t(lang, "mail.report.preheader.none", Map.of("server", server))
                 : statusTitle + ": " + titles(toDo, 3, lang);

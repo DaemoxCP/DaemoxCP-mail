@@ -84,7 +84,20 @@ public final class Layout {
     /** The pages without a frame (login and installation) put only the language buttons here. */
     public static final String LANGUAGE_SWITCH = "{{LANGUAGE_SWITCH}}";
 
+    /** The words beside the copyright sign, at the bottom of a page (see footerText). */
+    static final String FOOTER_TEXT = "{{FOOTER_TEXT}}";
+
     private Layout() {}
+
+    /**
+     * Whose the panel is and its name, with the version that runs for who has signed in (30/12/2026: it was said only
+     * in Home's card, once opened, and on the Updates page). The sign-in page says no version: anybody can open it.
+     */
+    static String footerText(String lang, Viewer viewer) {
+        String version = org.daemoxcp.mail.system.PanelInfo.build().version();
+        return text(viewer == null || Viewer.NOBODY.equals(viewer) || version.isEmpty() ? I18n.t(lang, "footer.text")
+                : I18n.t(lang, "footer.textVersion", java.util.Map.of("version", version)));
+    }
 
     /**
      * The two frame scripts are files registered when this class loads: whoever writes the
@@ -104,6 +117,7 @@ public final class Layout {
 
     /** The frame in place of the placeholder, for the viewer and in the language of this request. */
     public static String expand(String html, String lang, Viewer viewer) {
+        html = html.replace(FOOTER_TEXT, footerText(lang, viewer));
         if (html.contains(LANGUAGE_SWITCH)) html = html.replace(LANGUAGE_SWITCH, languageSwitch(lang) + LANGUAGE_SCRIPT);
         Matcher m = PLACEHOLDER.matcher(html);
         if (!m.find()) return html;

@@ -35,6 +35,8 @@ public class DatesTest {
     static final Pattern ONE_COUNTRYS = Pattern.compile("\"[^\"]*(?:dd?/MM?/yy|MM?/dd?/yy)[^\"]*\"");
     /** A script's own way of writing a date: numbers written with toLocaleString say so in their options. */
     static final Pattern OWN_WAY = Pattern.compile("\\.toLocale(?:Date|Time)?String\\(([^;\\n]*)");
+    /** A moment kept in UTC given to a text as it is kept, "2026-12-30T00:13:47Z": I18n.utc writes it. A record's own field keeps its name. */
+    static final Pattern AS_KEPT = Pattern.compile("\"(\\w+)\", \\w+\\.optString\\(\"(?!\\1\")\\w+Utc\"");
     static final Pattern NUMBER = Pattern.compile("FractionDigits|style: ?'(?:percent|currency)'|notation:|Number\\(n\\)");
 
     static List<String> found(Path root, Path file, Pattern what, java.util.function.Predicate<Matcher> refused) throws Exception {
@@ -66,6 +68,10 @@ public class DatesTest {
         // A long date (weekday, month in full) is written with Intl.DateTimeFormat in the page's language; its fallback is panelDateTime.
         check("no script writes a date in a way of its own: " + scripts, scripts.isEmpty());
 
+        List<String> asKept = new ArrayList<>();
+        for (Path p : files(sources, ".java")) asKept.addAll(found(root, p, AS_KEPT, m -> true));
+        check("no text is given a moment as it is kept: " + asKept, asKept.isEmpty());
+
         List<String> kept = new ArrayList<>();
         for (Path p : files(resources.resolve("lang"), ".json")) {
             JSONObject texts = new JSONObject(Files.readString(p));
@@ -81,10 +87,12 @@ public class DatesTest {
         I18n.setCurrent("it");
         check("in Italian: " + I18n.date(when.toLocalDate()) + ", " + I18n.dateTime(when, false), I18n.date(when.toLocalDate()).matches("9 \\p{L}+ 2026")
                 && I18n.dateTime(when, false).matches("9 \\p{L}+ 2026, 20:12"));
+        check("  a moment kept in UTC: " + I18n.utc("2026-12-30T00:13:47Z"), I18n.utc("2026-12-30T00:13:47Z").matches("30 \\p{L}+ 2026, 00:13") && I18n.utc("?").equals("?"));
+        check("  the server's own clock: " + I18n.local("2026-12-30 00:02"), I18n.local("2026-12-30 00:02").matches("30 \\p{L}+ 2026, 00:02") && I18n.local("-").equals("-"));
         I18n.setCurrent(before);
 
         check("  the test knows them: a shape, a way of its own, a number", ONE_COUNTRYS.matcher("ofPattern(\"dd/MM/yyyy HH:mm\")").find()
-                && OWN_WAY.matcher("d.toLocaleString(window.I18N_LANG)").find() && NUMBER.matcher("{ maximumFractionDigits: 1 }").find());
+                && OWN_WAY.matcher("d.toLocaleString(window.I18N_LANG)").find() && AS_KEPT.matcher("Map.of(\"when\", n.optString(\"relockedUtc\"))").find() && !AS_KEPT.matcher(".put(\"startedUtc\", job.optString(\"startedUtc\", \"\"))").find() && NUMBER.matcher("{ maximumFractionDigits: 1 }").find());
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }

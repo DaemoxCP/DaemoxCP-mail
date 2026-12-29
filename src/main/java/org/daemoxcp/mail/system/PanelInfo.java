@@ -82,6 +82,11 @@ public final class PanelInfo {
         }
     }
 
+    /** The product and the version that runs, "DaemoxCP Web 1.1.0"; the name alone when the jar does not know its version. */
+    public static String named() {
+        return (Product.NAME + " " + build().version()).trim();
+    }
+
     private static volatile Build build;
 
     /** The running jar. It is read once: it is inside the jar, it does not change while the process lives. */

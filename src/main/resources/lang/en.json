@@ -936,6 +936,7 @@
   "dom.duty.create": "Create them",
   "dom.duty.note": "They become aliases: on the Aliases page you can change or delete them.",
   "footer.text": "Pietro Giuseppe D'Amico · DaemoxCP Mail, for the FreeBSD® 15 operating system",
+  "footer.textVersion": "Pietro Giuseppe D'Amico · DaemoxCP Mail {version}, for the FreeBSD® 15 operating system",
   "footer.links": "The project and its author",
   "footer.site": "The DaemoxCP website",
   "footer.repo": "DaemoxCP Mail on GitHub",

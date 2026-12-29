@@ -387,6 +387,20 @@ public final class I18n {
                 seconds ? java.time.format.FormatStyle.MEDIUM : java.time.format.FormatStyle.SHORT).withLocale(Locale.forLanguageTag(current()))).replace('\u202f', ' ');
     }
 
+    /** A moment kept in UTC ("2026-12-30T00:13:47Z"), as the current language writes one, still in UTC; what is not one comes back as it was. */
+    public static String utc(String iso) {
+        try {
+            return dateTime(java.time.Instant.parse(iso).atZone(java.time.ZoneOffset.UTC), false);
+        } catch (java.time.format.DateTimeParseException e) { return iso; }
+    }
+
+    /** The server's own clock as its commands say it ("2026-12-30 00:02"), as the current language writes one; what is not one comes back as it was. */
+    public static String local(String said) {
+        try {
+            return dateTime(java.time.LocalDateTime.parse(said.replace(' ', 'T')).atZone(java.time.ZoneOffset.UTC), false);
+        } catch (java.time.format.DateTimeParseException e) { return said; }
+    }
+
     /** A text in the language of the current request. */
     public static String tr(String key) {
         return t(current(), key);
