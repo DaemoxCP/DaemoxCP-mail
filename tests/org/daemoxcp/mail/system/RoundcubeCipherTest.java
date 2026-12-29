@@ -133,6 +133,9 @@ public class RoundcubeCipherTest {
             check("  a second time nothing", RoundcubeWelcome.run(w, CONFIG).isEmpty() && w.writes == 1);
             Machine chosen = new Machine();
             chosen.files.put(CONFIG, own.replace("FreeBSD Webmail", "Our mail").replace("it_IT", "de_DE"));
+            String mine = chosen.files.get(CONFIG);
+            check("the administrator's own name and language are shown beside the panel's", RoundcubeWelcome.panels(mine).equals(w.files.get(CONFIG))
+                    && RoundcubeWelcome.panels(w.files.get(CONFIG)).equals(w.files.get(CONFIG)));
             check("the administrator's own name and language stay", RoundcubeWelcome.run(chosen, CONFIG).isEmpty() && chosen.writes == 0);
             Machine broken = new Machine() {
                 @Override public boolean webmailAnswers() { return writes != 1; }

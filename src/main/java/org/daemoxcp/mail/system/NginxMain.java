@@ -414,6 +414,55 @@ __NOT_PASSED_ON__
         return next == null ? current : next;
     }
 
+    /** nginx.conf with those lines, and the panel's in place of the same ones changed by hand: the version told, the webmail's headers. */
+    static String panels(String current) {
+        String next = HandEdits.replaced(hardened(current, true), null, "server_tokens\\s.*", "server_tokens\\s+off\\s*;.*", "server_tokens off;");
+        String domain = org.daemoxcp.mail.Main.dbManager == null ? null : org.daemoxcp.mail.Main.dbManager.getRoundcubeDomain();
+        return domain == null ? next : headers(next, domain);
+    }
+
+    /** The webmail's block with the panel's headers: another value of one gives way to the panel's, one that is missing comes back. Pure. */
+    static String headers(String text, String domain) {
+        java.util.List<String> lines = new java.util.ArrayList<>(java.util.List.of(text.split("\n", -1)));
+        int name = -1, close = -1, depth = 0;
+        for (int i = 0; i < lines.size() && name < 0; i++) if (lines.get(i).trim().equals("server_name " + domain + ";")) name = i;
+        if (name < 0) return text;
+        for (int i = name; i < lines.size() && close < 0; i++) {
+            depth += count(lines.get(i), '{') - count(lines.get(i), '}');
+            if (depth < 0) close = i;
+        }
+        if (close < 0) return text;
+        int last = name;
+        for (String h : HEADERS.lines().filter(l -> l.strip().startsWith("add_header ")).toList()) {
+            String starts = h.strip().substring(0, h.strip().indexOf(' ', 11) + 1).toLowerCase(java.util.Locale.ROOT);
+            int at = -1;
+            for (int i = name; i < close; i++) if (lines.get(i).strip().toLowerCase(java.util.Locale.ROOT).startsWith(starts)) at = i;
+            if (at < 0) { lines.add(at = last + 1, h); close++; }
+            else if (!lines.get(at).strip().equals(h.strip())) lines.set(at, h);
+            last = at;
+        }
+        return String.join("\n", lines);
+    }
+
+    /** The administrator asked for the panel's lines in place of those written by hand. */
+    static void takeOver() throws Exception {
+        String current = Files.readString(conf, StandardCharsets.UTF_8), next = panels(current);
+        if (next.equals(current)) return;
+        String problem = apply(current, next, org.daemoxcp.mail.Main.dbManager.getRoundcubeDomain(), org.daemoxcp.mail.Main.dbManager.getRoundcubePort().trim());
+        if (problem != null) throw new java.io.IOException(problem);
+    }
+
+    /** Written, read by nginx and tried; put back as it was with a problem, which it says. */
+    private static String apply(String current, String next, String domain, String port) throws Exception {
+        String problem = write(next);
+        if (problem != null) return problem + ": nothing changed";
+        String check = reloadAndCheck(domain, port);
+        if (check == null) return null;
+        WholeFile.write(conf, current);
+        NginxReload.run(Duration.ofSeconds(30), "reload");
+        return check + "; nginx.conf put back as it was";
+    }
+
     static void ensure(boolean first) {
         try {
             if (!Files.isRegularFile(conf) || org.daemoxcp.mail.Main.dbManager == null) return;
@@ -427,16 +476,9 @@ __NOT_PASSED_ON__
                 LOGGER.info("[NginxMain] nginx is not running: nginx.conf left as it is, retrying at the next start");
                 return;
             }
-            String problem = write(next);
+            String problem = apply(current, next, domain, port.trim());
             if (problem != null) {
-                LOGGER.warning("[NginxMain] ROLLED_BACK: " + problem + ": nothing changed");
-                return;
-            }
-            String check = reloadAndCheck(domain, port.trim());
-            if (check != null) {
-                WholeFile.write(conf, current);
-                NginxReload.run(Duration.ofSeconds(30), "reload");
-                LOGGER.warning("[NginxMain] ROLLED_BACK: " + check + "; nginx.conf put back as it was");
+                LOGGER.warning("[NginxMain] ROLLED_BACK: " + problem);
                 return;
             }
             LOGGER.info("[NginxMain] DONE: " + (first ? "nginx no longer says its version, other names get no answer on the webmail's"

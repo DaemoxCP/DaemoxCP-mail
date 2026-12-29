@@ -146,6 +146,10 @@ public class NginxMainTest {
         String ownFixed = NginxMain.harden(own, "webmail.example.com");
         check("a webmail block with headers of its own keeps them, only server_tokens is added",
                 ownFixed != null && ownFixed.contains("server_tokens off;") && !ownFixed.contains("nosniff"));
+        String changed = c.replace("max-age=31536000", "max-age=60").replaceFirst("\\n[^\\n]*X-Content-Type-Options[^\\n]*", "");
+        check("a header changed by hand, and one taken away: shown beside the panel's", !changed.equals(c) && NginxMain.harden(changed, "webmail.example.com") == null
+                && NginxMain.headers(changed, "webmail.example.com").equals(c) && NginxMain.headers(c, "webmail.example.com").equals(c));
+        check("  another site's are not looked at", NginxMain.headers(changed, "other.example.com").equals(changed));
         check("a file without the webmail's name is not touched", NginxMain.harden(OLD_INSTALLER, "other.example.com") == null);
 
         System.out.println("\n== 3. The include of the public surface");

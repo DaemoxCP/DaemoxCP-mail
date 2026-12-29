@@ -99,6 +99,19 @@ public final class MysqlListen {
         return String.join("\n", lines);
     }
 
+    /** my.cnf as the panel would have it: the missing lines, and its own in place of a value somebody chose. Pure. */
+    static String panels(String text) {
+        String t = harden(text) == null ? text : harden(text);
+        t = HandEdits.replaced(t, "mysqld", "(?i)bind[-_]address\\s*=.*", "(?i)bind[-_]address\\s*=\\s*(127\\.0\\.0\\.1|::1|localhost)", "bind-address = 127.0.0.1");
+        return HandEdits.replaced(t, "mysqld", "(?i)(loose[-_])?mysqlx([-_]bind[-_]address)?(\\s*=.*)?", "(?i)(loose[-_])?(mysqlx\\s*=\\s*(0|off|false)|mysqlx[-_]bind[-_]address\\s*=\\s*(127\\.0\\.0\\.1|::1))", "mysqlx = OFF");
+    }
+
+    /** The administrator asked for the panel's values in place of those written by hand. */
+    static void takeOver() throws Exception {
+        String before = HandEdits.text(myCnf), after = panels(before);
+        if (!after.equals(before) && !apply(before, after)) throw new java.io.IOException(myCnf + ": MySQL did not take the panel's values");
+    }
+
     public static void ensureAtBoot() {
         try {
             if (!Files.isExecutable(Path.of(MYSQLD))) return;

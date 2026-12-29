@@ -453,6 +453,23 @@ public final class HandEdits {
 
     // ===================== texts =====================
 
+    /**
+     * The text with the panel's line in place of each that sets the same thing otherwise: what a page offers for a value somebody
+     * chose. section: the [name] those lines are under, null for the whole text; line: what sets it; right: what of that is as the
+     * panel wants it. The same text when there is none. Pure.
+     */
+    static String replaced(String text, String section, String line, String right, String panels) {
+        String in = null;
+        String[] all = text.split("\n", -1);
+        for (int i = 0; i < all.length; i++) {
+            String l = all[i].strip();
+            if (l.matches("\\[[^\\]]+\\].*")) in = l.substring(1, l.indexOf(']')).strip().toLowerCase(java.util.Locale.ROOT);
+            else if ((section == null || section.equals(in)) && l.matches(line) && !l.matches(right))
+                all[i] = all[i].substring(0, all[i].length() - all[i].stripLeading().length()) + panels;
+        }
+        return String.join("\n", all);
+    }
+
     /** The lines of a text, without the spaces at their ends. Pure. */
     static List<String> lines(String text) {
         return text == null ? List.of() : text.lines().map(String::stripTrailing).filter(l -> !l.isBlank()).toList();

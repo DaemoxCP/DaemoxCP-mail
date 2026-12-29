@@ -34,11 +34,29 @@ public final class RoundcubeWelcome {
         return next;
     }
 
+    /** The configuration with the panel's name and language, in place of others somebody chose too. */
+    static String panels(String config) {
+        String next = renewed(config);
+        for (String l : LINES.values()) {
+            String line = l.strip(), sets = java.util.regex.Pattern.quote(line.substring(0, line.indexOf(" = "))), value = line.replaceFirst("\\s*//.*", "");
+            next = HandEdits.replaced(next, null, sets + "\\s*=.*", java.util.regex.Pattern.quote(value) + ".*", line);
+        }
+        return next;
+    }
+
+    /** The administrator asked for the panel's lines in place of those written by hand. */
+    static void takeOver() throws IOException {
+        String said = run(RoundcubeCipher.real(null), RoundcubeCipher.CONFIG, RoundcubeWelcome::panels);
+        if (said.startsWith("ROLLED_BACK")) throw new IOException(said);
+    }
+
+    static String run(RoundcubeCipher.Services sv, Path config) throws IOException { return run(sv, config, RoundcubeWelcome::renewed); }
+
     /** What was done, for the log; "" for nothing to do. */
-    static String run(RoundcubeCipher.Services sv, Path config) throws IOException {
+    private static String run(RoundcubeCipher.Services sv, Path config, java.util.function.UnaryOperator<String> with) throws IOException {
         String was = sv.read(config);
-        if (was == null || renewed(was).equals(was) || !sv.webmailAnswers()) return "";
-        sv.write(config, renewed(was));
+        if (was == null || with.apply(was).equals(was) || !sv.webmailAnswers()) return "";
+        sv.write(config, with.apply(was));
         if (sv.webmailAnswers()) return "the webmail is called Webmail and speaks each browser's language";
         sv.write(config, was);
         return "ROLLED_BACK: the webmail did not answer with its new name";

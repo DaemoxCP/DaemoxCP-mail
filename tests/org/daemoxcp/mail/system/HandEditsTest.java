@@ -248,6 +248,11 @@ public class HandEditsTest {
         check("the page does not show what follows a secret's name", HandEdits.hidden("password = \"abc\";").equals("password = \u2026")
                 && HandEdits.hidden("$config['des_key'] = 'abc';").equals("$config['des_key'] = \u2026") && HandEdits.hidden("inet_protocols = all").equals("inet_protocols = all")
                 && HandEdits.hidden("ssl_certificate_key /usr/local/etc/ssl/a.key;").equals("ssl_certificate_key /usr/local/etc/ssl/a.key;"));
+        String conf = "[global]\n  time = 7s\n; time = 3s\n[www]\ntime = 9s\n";
+        check("the panel's line in place of a value somebody chose, only in its section, the rest as it was",
+                HandEdits.replaced(conf, "global", "time\\s*=.*", "time\\s*=\\s*10s", "time = 10s").equals(conf.replace("7s", "10s"))
+                && HandEdits.replaced(conf, null, "time\\s*=.*", "time\\s*=\\s*7s", "time = 10s").equals(conf.replace("9s", "10s"))
+                && HandEdits.replaced(conf, "global", "time\\s*=.*", "time\\s*=\\s*7s", "time = 10s").equals(conf));
         check("lines compared with how many times they are there", HandEdits.only(List.of("a", "b", "a"), List.of("a")).equals(List.of("b", "a"))
                 && HandEdits.lines("a  \n\n b\n").equals(List.of("a", " b")));
 

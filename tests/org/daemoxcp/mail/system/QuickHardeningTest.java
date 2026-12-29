@@ -73,6 +73,10 @@ public class QuickHardeningTest {
                 .equals("[mysqld]\n" + MysqlListen.COMMENT + "\nbind-address = 127.0.0.1\nmysqlx = OFF\n"));
         check("mysqlx_bind_address written by someone: their choice, nothing added",
                 MysqlListen.harden(SAMPLE.replace("basedir", "mysqlx_bind_address = 10.0.0.1\nbasedir")) == null);
+        String byHand = "[mysqld]\nbind-address = 192.0.2.5\nmysqlx = ON\n[client]\nbind-address = 192.0.2.5\n";
+        check("a value written by hand is shown beside the panel's, and stays until asked otherwise", MysqlListen.harden(byHand) == null && MysqlListen.panels(byHand)
+                .equals("[mysqld]\nbind-address = 127.0.0.1\nmysqlx = OFF\n[client]\nbind-address = 192.0.2.5\n") && MysqlListen.panels(h).equals(h)
+                && MysqlListen.panels(MysqlListen.ONLY_HERE).equals(MysqlListen.ONLY_HERE));
         check("loose_mysqlx = 0 counts too", MysqlListen.harden(SAMPLE.replace("basedir", "loose_mysqlx = 0\nbasedir")) == null);
         String noBind = MysqlListen.harden(SAMPLE.replace("bind-address                    = 127.0.0.1\n", ""));
         check("without bind-address: both lines", noBind != null && noBind.contains("bind-address                    = 127.0.0.1")

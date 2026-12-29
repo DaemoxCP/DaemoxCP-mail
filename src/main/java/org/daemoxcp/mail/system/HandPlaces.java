@@ -188,7 +188,7 @@ public final class HandPlaces {
     // ===================== nginx =====================
 
     static Place nginx() {
-        return Place.change("nginx", NginxMain.conf, t -> NginxMain.hardened(t, true), () -> NginxMain.ensure(true)).since(BEFORE);
+        return Place.change("nginx", NginxMain.conf, NginxMain::panels, () -> NginxMain.ensure(true)).before(NginxMain::takeOver).since(BEFORE);
     }
 
     static Place nginxVisitors() {
@@ -222,8 +222,8 @@ public final class HandPlaces {
     // ===================== the rest =====================
 
     static Place mysql() {
-        return Place.change("mysql-listen", MysqlListen.myCnf, t -> Files.isExecutable(Path.of(MysqlListen.MYSQLD)) ? or(MysqlListen.harden(t), t) : t,
-                MysqlListen::ensureAtBoot).since(BEFORE);
+        return Place.change("mysql-listen", MysqlListen.myCnf, t -> Files.isExecutable(Path.of(MysqlListen.MYSQLD)) ? MysqlListen.panels(t) : t,
+                MysqlListen::ensureAtBoot).before(MysqlListen::takeOver).since(BEFORE);
     }
 
     static Place syslog() {
@@ -340,7 +340,7 @@ public final class HandPlaces {
     }
 
     static Place webmailName() {
-        return Place.change("webmail-name", WEBMAIL_CONFIG, t -> t == null ? null : RoundcubeWelcome.renewed(t), RoundcubeWelcome::ensureAtBoot);
+        return Place.change("webmail-name", WEBMAIL_CONFIG, t -> t == null ? null : RoundcubeWelcome.panels(t), RoundcubeWelcome::ensureAtBoot).before(RoundcubeWelcome::takeOver);
     }
 
     /** The panel's two plugins turned on, and the change of the password that goes through the panel. */
