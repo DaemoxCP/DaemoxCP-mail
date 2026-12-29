@@ -96,6 +96,15 @@ public class I18nTest {
             if (k.endsWith(".other") && !it.containsKey(k.substring(0, k.length() - 6) + ".one")) plurals.add(k);
         }
         check("every Italian plural has .one and .other" + (plurals.isEmpty() ? "" : ": " + plurals), plurals.isEmpty());
+        // An example names nobody's real network (29/12/2026: one of the firewall's was a real one, called an abuser's):
+        // the addresses kept for documentation or for private networks, and the public services a text is about
+        List<String> real = new ArrayList<>();
+        for (Map<String, String> texts : List.of(it, en)) for (Map.Entry<String, String> text : texts.entrySet()) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<![\\d.])\\d{1,3}(\\.\\d{1,3}){3}(?![\\d.])").matcher(text.getValue());
+            while (m.find()) if (!m.group().matches("(0|10|127|255|192\\.0\\.2|192\\.168|198\\.51\\.100|203\\.0\\.113|169\\.254|172\\.(1[6-9]|2\\d|3[01]))\\..*")
+                    && !Set.of("1.1.1.1", "8.8.8.8", "104.16.0.0", "104.23.255.255").contains(m.group())) real.add(text.getKey() + " " + m.group());
+        }
+        check("no example with somebody's real address" + (real.isEmpty() ? "" : ": " + real), real.isEmpty());
         // The same rules for every language, Italian included: only keys Italian has, no empty text, the same
         // {values}, only the plural forms the language has, valid date patterns, the .html sentences with the
         // text tags only, the plain texts without < > &. Another language may be partial: what it lacks is

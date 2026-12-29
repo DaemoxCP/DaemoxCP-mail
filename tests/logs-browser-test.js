@@ -73,6 +73,16 @@ function near(a, b) { return Math.abs(a - b) <= 3; }
         const options = await page.$$eval('#logSelect option', os => os.map(o => o.value));
         check('the list has the logs the machine has: ' + options.join(', '), JSON.stringify(options) === JSON.stringify(present));
         check('Fail2ban\'s log is among them', options.includes('fail2ban'));
+        await page.waitForFunction(() => document.querySelector('#logViewer .log-entry'), null, { timeout: 10000 }).catch(() => {});
+        check('the first one is shown at once, not after the first half minute', await page.$$eval('#logViewer .log-entry', es => es.length) > 0);
+        check('  read again by itself, it stays where the reader is; asked by the reader, it goes to its end', await page.evaluate(async () => {
+            const viewer = document.getElementById('logViewer'), wait = () => new Promise(r => setTimeout(r, 1500));
+            if (viewer.scrollHeight <= viewer.clientHeight + 100) return false;
+            viewer.scrollTop = 40; loadLogs(true); await wait();
+            const stayed = viewer.scrollTop === 40;
+            loadLogs(); await wait();
+            return stayed && viewer.scrollTop + viewer.clientHeight >= viewer.scrollHeight - 5;
+        }));
 
         console.log('\n== 2. The ready filters ==');
         const presets = await page.$$eval('.log-preset-btn', bs => bs.map(b => ({ id: b.dataset.preset, regex: (b.title.match(/^REGEX: (.*)$/m) || [])[1] })));

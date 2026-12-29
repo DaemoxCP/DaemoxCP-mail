@@ -284,33 +284,9 @@ final class MailTrafficHandlers {
                     return;
                 }
 
-                // email_statistics has one row per day and per (mailbox, domain): the rows with neither
-                // mailbox nor domain are the server total, those with only the domain the total
-                // of the domain. They are summed here, once, instead of in the page.
-                long[] totals = new long[5];
-                java.util.TreeMap<String, long[]> daily = new java.util.TreeMap<>();
-                java.util.TreeMap<String, long[]> perDomain = new java.util.TreeMap<>();
-                for (MailDatabase.EmailStat stat : Main.mailDatabase.trafficStore.getEmailStatistics(days)) {
-                    long[] v = {stat.sentCount, stat.receivedCount, stat.spamCount, stat.virusCount, stat.bouncedCount};
-                    if (stat.mailboxId == null && stat.domainId == null) {
-                        for (int i = 0; i < 5; i++) totals[i] += v[i];
-                        long[] d = daily.computeIfAbsent(stat.statDate == null ? "" : stat.statDate.toString(), k -> new long[5]);
-                        for (int i = 0; i < 5; i++) d[i] += v[i];
-                    } else if (stat.mailboxId == null && stat.name != null) {
-                        long[] d = perDomain.computeIfAbsent(stat.name, k -> new long[5]);
-                        for (int i = 0; i < 5; i++) d[i] += v[i];
-                    }
-                }
-                JSONArray dailyJson = new JSONArray();
-                daily.forEach((date, v) -> dailyJson.put(statJson(v).put("date", date)));
-                JSONArray domainsJson = new JSONArray();
-                perDomain.forEach((domain, v) -> domainsJson.put(statJson(v).put("domain", domain)));
-
+                response = statisticsJson(Main.mailDatabase.trafficStore.getEmailStatistics(days));
                 response.put("success", true);
                 response.put("days", days);
-                response.put("totals", statJson(totals));
-                response.put("daily", dailyJson);
-                response.put("domains", domainsJson);
                 response.put("spam_trained", Main.mailDatabase.trafficStore.getTrainingCount("spam", days));
                 response.put("ham_trained", Main.mailDatabase.trafficStore.getTrainingCount("ham", days));
             } else {
@@ -325,7 +301,37 @@ final class MailTrafficHandlers {
         server.sendJsonResponse(exchange, response);
     }
 
-    /** The five counts of email_statistics, in the order of handleApiStatistics. */
+    /**
+     * What the Statistics page shows of email_statistics, which has the counts of each day by mailbox and domain: the rows
+     * with neither mailbox nor domain are the whole server's, those with only the domain are the domain's. They are summed
+     * here, once, instead of in the page. A domain deleted since then has a number and no name: all of them in one row.
+     */
+    static JSONObject statisticsJson(java.util.List<MailDatabase.EmailStat> stats) {
+        long[] totals = new long[5];
+        java.util.TreeMap<String, long[]> daily = new java.util.TreeMap<>();
+        java.util.TreeMap<String, long[]> perDomain = new java.util.TreeMap<>();
+        long[] deleted = null;
+        for (MailDatabase.EmailStat stat : stats) {
+            long[] v = {stat.sentCount, stat.receivedCount, stat.spamCount, stat.virusCount, stat.bouncedCount};
+            if (stat.mailboxId == null && stat.domainId == null) {
+                for (int i = 0; i < 5; i++) totals[i] += v[i];
+                long[] d = daily.computeIfAbsent(stat.statDate == null ? "" : stat.statDate.toString(), k -> new long[5]);
+                for (int i = 0; i < 5; i++) d[i] += v[i];
+            } else if (stat.mailboxId == null) {
+                if (stat.name == null && deleted == null) deleted = new long[5];
+                long[] d = stat.name == null ? deleted : perDomain.computeIfAbsent(stat.name, k -> new long[5]);
+                for (int i = 0; i < 5; i++) d[i] += v[i];
+            }
+        }
+        JSONArray dailyJson = new JSONArray();
+        daily.forEach((date, v) -> dailyJson.put(statJson(v).put("date", date)));
+        JSONArray domainsJson = new JSONArray();
+        perDomain.forEach((domain, v) -> domainsJson.put(statJson(v).put("domain", domain)));
+        if (deleted != null) domainsJson.put(statJson(deleted).put("domain", I18n.tr("st.deletedDomains")));
+        return new JSONObject().put("totals", statJson(totals)).put("daily", dailyJson).put("domains", domainsJson);
+    }
+
+    /** The five counts of email_statistics, in the order of statisticsJson. */
     private static JSONObject statJson(long[] v) {
         return new JSONObject().put("sent", v[0]).put("received", v[1]).put("spam", v[2]).put("virus", v[3]).put("bounced", v[4]);
     }

@@ -667,7 +667,7 @@ sono le connessioni che apre da solo, e a che cosa serve ognuna:
 | `www.cloudflare.com` | una volta al giorno | gli indirizzi di Cloudflare |
 | `api.cloudflare.com` | solo con un tuo token di Cloudflare nel pannello | i record DNS |
 | `acme-v02.api.letsencrypt.org` | solo con i certificati di Let's Encrypt | per chiederli e rinnovarli |
-| `api.ipify.org`, `icanhazip.com`, `ifconfig.me`, `api6.ipify.org` | quando una pagina (*DNS*, *Impostazioni*, quella della webmail, gli elenchi di blocco) ha bisogno dell'indirizzo pubblico del server e le sue schede di rete non ne hanno uno | l'indirizzo che vedono gli altri server |
+| `api.ipify.org`, `icanhazip.com`, `ifconfig.me` | quando una pagina (*DNS*, *Impostazioni*, quella della webmail, gli elenchi di blocco) ha bisogno dell'indirizzo pubblico del server e le sue schede di rete non ne hanno uno | l'indirizzo che vedono gli altri server |
 | `169.254.169.254` | quando guardi gli indirizzi del server | il servizio di Hetzner, dentro la sua rete, per l'indirizzo e il gateway IPv6 |
 | `www.ipdeny.com` | solo con una regola per un paese nella pagina *Firewall* | le reti di quel paese |
 | `ipapi.co`, e i server `whois` | solo quando chiedi di chi è un indirizzo, nella pagina *Fail2ban* | il paese e il proprietario. Il servizio vede l'indirizzo che chiedi |

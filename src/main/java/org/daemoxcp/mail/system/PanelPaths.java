@@ -32,7 +32,7 @@ public final class PanelPaths {
             rcEntries.put(pathEntry(I18n.tr("server.paths.configFile"), rcInstall + "/config/config.inc.php", I18n.tr("server.paths.configFileDesc")));
             rcEntries.put(pathEntry(I18n.tr("server.paths.logsDir"), rcInstall + "/logs", I18n.tr("server.paths.logsDirDesc")));
             rcEntries.put(pathEntry(I18n.tr("server.paths.loginLog"), setup.getRoundcubeUserloginsPath(), I18n.tr("server.paths.loginLogDesc")));
-            rcEntries.put(pathEntry(I18n.tr("server.paths.errorsLog"), rcInstall + "/logs/errors" + setup.roundcubeLogExtension(rcInstall), I18n.tr("server.paths.errorsLogDesc")));
+            rcEntries.put(pathEntry(I18n.tr("server.paths.errorsLog"), rcInstall + "/logs/errors" + setup.roundcubeLogExtension(rcInstall), I18n.tr("server.paths.errorsLogDesc")).put("optional", true));
         } else {
             rcEntries.put(new JSONObject().put("label", I18n.tr("server.paths.rcNotFound"))
                 .put("path", I18n.tr("server.paths.rcNotFoundDesc"))
@@ -83,11 +83,14 @@ public final class PanelPaths {
         JSONArray sslEntries = new JSONArray();
         sslEntries.put(pathEntry(I18n.tr("server.paths.certChain"), "/usr/local/etc/ssl/mail/fullchain.pem", I18n.tr("server.paths.certChainDesc")));
         sslEntries.put(pathEntry(I18n.tr("server.paths.privKey"), "/usr/local/etc/ssl/mail/privkey.pem", I18n.tr("server.paths.privKeyDesc")));
-        // Where it really is: in /var/db/acme as acme, in /root/.acme.sh until the migration has moved it.
+        // Where it really is: in /var/db/acme as acme, in /root/.acme.sh until the migration has moved it. A server that
+        // has never used Let's Encrypt has none of the three, and nothing is missing there.
         AcmeUser.Layout acmeAt = AcmeUser.layout();
-        sslEntries.put(pathEntry(I18n.tr("server.paths.acmeHome"), acmeAt == null ? AcmeUser.HOME : acmeAt.home(), I18n.tr("server.paths.acmeHomeDesc")));
-        sslEntries.put(pathEntry(I18n.tr("server.paths.acmeBin"), acmeAt == null ? AcmeUser.SCRIPT : acmeAt.script(), I18n.tr("server.paths.acmeBinDesc")));
-        sslEntries.put(pathEntry(I18n.tr("server.paths.acmeCerts"), acmeAt == null ? AcmeUser.CERT_HOME : acmeAt.certHome(), I18n.tr("server.paths.acmeCertsDesc")));
+        if (acmeAt != null) {
+            sslEntries.put(pathEntry(I18n.tr("server.paths.acmeHome"), acmeAt.home(), I18n.tr("server.paths.acmeHomeDesc")));
+            sslEntries.put(pathEntry(I18n.tr("server.paths.acmeBin"), acmeAt.script(), I18n.tr("server.paths.acmeBinDesc")));
+            sslEntries.put(pathEntry(I18n.tr("server.paths.acmeCerts"), acmeAt.certHome(), I18n.tr("server.paths.acmeCertsDesc")));
+        }
         categories.put(new JSONObject().put("name", "SSL/TLS").put("entries", sslEntries));
 
         // === Web server (nginx) ===

@@ -211,7 +211,7 @@
                             <div class="card-body py-2">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <strong>${escHtml(jail.name)}</strong>
-                                    <span class="badge bg-danger">${escHtml(tn('sec.bannedN', jail.currently_banned))}</span>
+                                    <span class="badge ${jail.currently_banned > 0 ? 'bg-danger' : 'bg-secondary'}">${escHtml(tn('sec.bannedN', jail.currently_banned))}</span>
                                 </div>
                                 <small class="text-muted">
                                     ${escHtml(t('sec.jailCounts', { failed: jail.currently_failed, total: jail.total_banned }))}

@@ -710,6 +710,8 @@ public class Fail2banManager {
         public String bantime;
         public String logpath;
         public String ignoreip;
+        /** This server's own addresses are left out too (fail2ban's ignoreself, on by default): not in its ignoreip list. */
+        public boolean ignoreself;
         public String filter;
         // Full output of "status"
         public String statusRaw;

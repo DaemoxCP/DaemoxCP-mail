@@ -84,9 +84,9 @@
             html += renderJailGetRow('maxretry',  j.maxretry,  t('sj.maxretry'));
             html += renderJailGetRow('findtime',  j.findtime,  t('sj.findtime'), true);
             html += renderJailGetRow('bantime',   j.bantime,   t('sj.bantime'), true);
-            html += renderJailGetRow('logpath',   j.logpath,   t('sj.logpath'));
+            html += renderJailGetRow('logpath',   j.logpath || t('sj.none'),   t('sj.logpath'));
             html += renderJailGetRow('filter',    j.filter,    t('sj.filter'));
-            html += renderJailGetRow('ignoreip',  j.ignoreip,  t('sj.ignoreip'));
+            html += renderJailGetRow('ignoreip',  [j.ignoreself ? t('sj.thisServer') : '', j.ignoreip].filter(Boolean).join(', ') || t('sj.none'),  t('sj.ignoreip'));
             html += '</tbody></table>';
 
             // Parsed status counters

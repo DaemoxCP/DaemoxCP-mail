@@ -46,6 +46,15 @@ public class Fail2banIgnoredTest {
                 !Fail2banJailSettings.sameAddress("10.0.0.10", "10.0.0.1") && !Fail2banJailSettings.sameAddress("10.0.0.0/24", "10.0.0.0/16")
                 && !Fail2banJailSettings.sameAddress("10.0.0.0/24", "10.0.0.0") && !Fail2banJailSettings.sameAddress("::1", "127.0.0.1"));
 
+        System.out.println("\n== What fail2ban answers, without its English sentences ==");
+        check("nothing ignored: an empty list", Fail2banJailSettings.ignoredIn("No IP address/network is ignored").isEmpty() && Fail2banJailSettings.ignoredIn(null).isEmpty());
+        check("  an address, a network and a name", Fail2banJailSettings.ignoredIn("These IP addresses/networks are ignored:\n|- 127.0.0.0/8\n|- ::1\n`- office.example.net")
+                .equals(List.of("127.0.0.0/8", "::1", "office.example.net")));
+        check("  an answer that failed is shown as it is, not as an empty list", Fail2banLiveState.listed("(error: no answer)", Fail2banJailSettings::ignoredIn).equals("(error: no answer)")
+                && Fail2banLiveState.listed("(error: no answer)", Fail2banManager::pathsIn).equals("(error: no answer)"));
+        check("  the files, one after the other", Fail2banLiveState.listed("Current monitored log file(s):\n|- /var/log/maillog\n`- /var/log/other.log", Fail2banManager::pathsIn)
+                .equals("/var/log/maillog, /var/log/other.log"));
+
         System.out.println("\n== Added ==");
         String f = Fail2banJailSettings.withIgnored(FILE, "dovecot", "10.0.0.1", true, FORCE);
         check("beside an address that begins with it: " + line(f, "dovecot"), line(f, "dovecot").equals("ignoreip = 10.0.0.10 10.0.0.1"));

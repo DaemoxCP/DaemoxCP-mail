@@ -132,31 +132,44 @@ public final class TrafficStore {
      * Adds count messages and bytes to a day's statistic (sent, received, bounced, spam or virus) of a mailbox or a
      * domain, on the given day (UTC): that of the message read from Postfix's log (MailLogStats), not the one on which
      * it is counted. True if MySQL wrote it.
+     *
+     * <p>First the day's row, then a new one if there is none. The rows of a domain and of the whole server have an empty
+     * mailbox, and in MySQL's UNIQUE index (stat_date, mailbox_id, domain_id) two empty values are never the same: until
+     * 29/12/2026 "ON DUPLICATE KEY UPDATE" never found them, and every minute with mail left two more rows. One row only
+     * (LIMIT 1), because the days before have many, and their sum is right. Only MailLogStats writes here, one thread.
      */
     public boolean incrementEmailStatOn(java.time.LocalDate day, Integer mailboxId, Integer domainId, String statType, int count, long bytes) {
-        String sql = switch (statType) {
-            case "sent" -> SqlCatalog.MAIL_ADD_STAT_SENT_ON;
-            case "received" -> SqlCatalog.MAIL_ADD_STAT_RECEIVED_ON;
-            case "spam" -> SqlCatalog.MAIL_ADD_STAT_SPAM_ON;
-            case "virus" -> SqlCatalog.MAIL_ADD_STAT_VIRUS_ON;
-            case "bounced" -> SqlCatalog.MAIL_ADD_STAT_BOUNCED_ON;
+        String[] sql = switch (statType) {
+            case "sent" -> new String[] {SqlCatalog.MAIL_MORE_STAT_SENT, SqlCatalog.MAIL_ADD_STAT_SENT_ON};
+            case "received" -> new String[] {SqlCatalog.MAIL_MORE_STAT_RECEIVED, SqlCatalog.MAIL_ADD_STAT_RECEIVED_ON};
+            case "spam" -> new String[] {SqlCatalog.MAIL_MORE_STAT_SPAM, SqlCatalog.MAIL_ADD_STAT_SPAM_ON};
+            case "virus" -> new String[] {SqlCatalog.MAIL_MORE_STAT_VIRUS, SqlCatalog.MAIL_ADD_STAT_VIRUS_ON};
+            case "bounced" -> new String[] {SqlCatalog.MAIL_MORE_STAT_BOUNCED, SqlCatalog.MAIL_ADD_STAT_BOUNCED_ON};
             default -> null;
         };
         if (sql == null || day == null) return false;
-        try (PreparedStatement stmt = db.getConnection().prepareStatement(sql)) {
-            stmt.setDate(1, java.sql.Date.valueOf(day));
-            if (mailboxId != null) stmt.setInt(2, mailboxId); else stmt.setNull(2, java.sql.Types.INTEGER);
-            if (domainId != null) stmt.setInt(3, domainId); else stmt.setNull(3, java.sql.Types.INTEGER);
-            stmt.setInt(4, count);
-            stmt.setLong(5, bytes);
-            stmt.setInt(6, count);
-            stmt.setLong(7, bytes);
-            stmt.executeUpdate();
-            return true;
+        try (PreparedStatement more = db.getConnection().prepareStatement(sql[0])) {
+            more.setInt(1, count);
+            more.setLong(2, bytes);
+            theRow(more, 3, day, mailboxId, domainId);
+            if (more.executeUpdate() > 0) return true;
+            try (PreparedStatement first = db.getConnection().prepareStatement(sql[1])) {
+                theRow(first, 1, day, mailboxId, domainId);
+                first.setInt(4, count);
+                first.setLong(5, bytes);
+                return first.executeUpdate() > 0;
+            }
         } catch (SQLException e) {
             MailDatabase.LOGGER.warning("Failed to count a mail statistic: " + e.getMessage());
             return false;
         }
+    }
+
+    /** Whose row it is: the day, the mailbox and the domain, from the given parameter on. */
+    private static void theRow(PreparedStatement stmt, int from, java.time.LocalDate day, Integer mailboxId, Integer domainId) throws SQLException {
+        stmt.setDate(from, java.sql.Date.valueOf(day));
+        if (mailboxId != null) stmt.setInt(from + 1, mailboxId); else stmt.setNull(from + 1, java.sql.Types.INTEGER);
+        if (domainId != null) stmt.setInt(from + 2, domainId); else stmt.setNull(from + 2, java.sql.Types.INTEGER);
     }
 
     /** The counts before the given day: how many rows it removed. */

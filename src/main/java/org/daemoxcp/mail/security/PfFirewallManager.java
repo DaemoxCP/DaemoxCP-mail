@@ -14,7 +14,7 @@ import java.util.logging.Logger;
 
 /**
  * pf firewall management with:
- *  - Manual CIDR whitelist/blacklist (e.g. 109.105.211.0/24)
+ *  - Manual CIDR whitelist/blacklist (e.g. 198.51.100.0/24)
  *  - Country whitelist/blacklist via GeoIP (CIDR ranges from ipdeny.com)
  *  - Separate 'panel-fw' anchor on /etc/pf.conf
  *  - Atomic apply with syntax check + rollback

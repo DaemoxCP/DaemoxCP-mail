@@ -173,6 +173,7 @@ public final class MailSchema {
         // Migrates the legacy Cloudflare token if present
         ensureCloudflareAccountsSchema();
         ensureDkimRotationHistoryTable();
+        ensureStatisticsWithoutKeys();
         // The messages Rspamd learns from the users' moves are counted with no administrator
         ensureTrainingFromMoves();
         // A mailbox without any sending limit, the administrator's choice (20/12/2026)
@@ -209,6 +210,25 @@ public final class MailSchema {
             }
         } catch (SQLException e) {
             MailDatabase.LOGGER.log(Level.WARNING, "Cannot let rspamd_training.trained_by be empty", e);
+        }
+    }
+
+    /**
+     * The counts of a deleted mailbox or domain stay with their own number. In a table made by the panel, and not by the
+     * installation, two foreign keys emptied it (ON DELETE SET NULL), and a row without a mailbox and a domain is the
+     * whole server's: a deletion counted the same messages twice in the Statistics page.
+     */
+    public void ensureStatisticsWithoutKeys() {
+        try (Statement stmt = db.getConnection().createStatement()) {
+            java.util.Set<String> keys = new java.util.HashSet<>();
+            try (ResultSet rs = stmt.executeQuery(SqlCatalog.MAIL_STATISTICS_KEYS)) {
+                while (rs.next()) keys.add(rs.getString(1));
+            }
+            if (keys.contains("email_statistics_ibfk_1")) stmt.executeUpdate(SqlCatalog.MAIL_DROP_STATISTICS_KEY_1);
+            if (keys.contains("email_statistics_ibfk_2")) stmt.executeUpdate(SqlCatalog.MAIL_DROP_STATISTICS_KEY_2);
+            if (!keys.isEmpty()) MailDatabase.LOGGER.info("email_statistics: the counts of a deleted mailbox or domain stay its own (foreign keys removed)");
+        } catch (SQLException e) {
+            MailDatabase.LOGGER.log(Level.WARNING, "Cannot remove the foreign keys of email_statistics", e);
         }
     }
 

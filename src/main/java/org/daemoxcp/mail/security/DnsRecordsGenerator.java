@@ -547,25 +547,14 @@ public class DnsRecordsGenerator {
     }
 
     /**
-     * The server's public IPv6, or "" if it is not known: the one it goes out with, otherwise what a service reachable
-     * only over IPv6 says, otherwise the network interfaces. Only global addresses (2000::/3), never documentation, local
-     * or link-local ones.
+     * The server's public IPv6, or "" if it has none: the one it goes out with, otherwise the network interfaces. Only
+     * global addresses (2000::/3), never documentation, local or link-local ones. No outside service is asked: what it
+     * would say, and the server has not, is the address of a network in between, where nobody would find this server
+     * (until 29/12/2026 the page asked for a record with that address, and the Settings said that there was no IPv6).
      */
     public String detectServerIpv6() {
         String own = goesOutWith("2606:4700:4700::1111");
         if (isPublicIpv6(own)) return own;
-        try {
-            HttpURLConnection conn = (HttpURLConnection) new URL("https://api6.ipify.org").openConnection();
-            conn.setConnectTimeout(5000);
-            conn.setReadTimeout(5000);
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
-                String line = reader.readLine();
-                String ip = line == null ? "" : line.trim();
-                if (isPublicIpv6(ip)) return ip;
-            }
-        } catch (Exception e) {
-            // the network interfaces
-        }
         try {
             Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
             while (interfaces.hasMoreElements()) {

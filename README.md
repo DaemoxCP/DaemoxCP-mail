@@ -654,7 +654,7 @@ connections it opens by itself, and what each is for:
 | `www.cloudflare.com` | once a day | Cloudflare's addresses |
 | `api.cloudflare.com` | only with a Cloudflare token of yours in the panel | the DNS records |
 | `acme-v02.api.letsencrypt.org` | only with Let's Encrypt certificates | to ask for them and renew them |
-| `api.ipify.org`, `icanhazip.com`, `ifconfig.me`, `api6.ipify.org` | when a page (*DNS*, *Settings*, the webmail's, the block lists) needs the server's public address and the server's own network cards have none | the address other servers see |
+| `api.ipify.org`, `icanhazip.com`, `ifconfig.me` | when a page (*DNS*, *Settings*, the webmail's, the block lists) needs the server's public address and the server's own network cards have none | the address other servers see |
 | `169.254.169.254` | when you look at the server's addresses | Hetzner's own service, inside its network, for the IPv6 address and gateway |
 | `www.ipdeny.com` | only with a rule for a country on the *Firewall* page | the networks of that country |
 | `ipapi.co`, and the `whois` servers | only when you ask who an address is, on the *Fail2ban* page | the country and the owner. The service sees the address you ask about |

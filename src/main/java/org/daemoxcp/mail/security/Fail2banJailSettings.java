@@ -271,20 +271,25 @@ public final class Fail2banJailSettings {
      * names. Until 29/12/2026 the names were left out, and with them went at the first change made here.
      */
     public java.util.List<String> getIgnoreIps(String jailName) {
-        java.util.List<String> ips = new java.util.ArrayList<>();
-        if (!manager.isValidJailName(jailName)) return ips;
+        if (!manager.isValidJailName(jailName)) return new java.util.ArrayList<>();
         try {
-            String out = manager.client("get", jailName, "ignoreip");
-            if (out == null) return ips;
-            // The output typically has one line per IP, possibly prefixed with "|-" or "`-"
-            for (String line : out.split("\\r?\\n")) {
-                String t = line.trim().replaceAll("^[`|]-\\s*", "").replaceAll("^[|]\\s*", "");
-                if (t.isEmpty() || t.startsWith("|") || t.startsWith("`")) continue;
-                // Skip header lines like "No IP address/network is ignored"
-                if (t.toLowerCase().contains("no ip") || t.toLowerCase().contains("ignored:")) continue;
-                if (isValidIpOrCidr(t) || t.matches(NAME)) ips.add(t);
-            }
-        } catch (Exception ignored) {}
+            return ignoredIn(manager.client("get", jailName, "ignoreip"));
+        } catch (Exception ignored) {
+            return new java.util.ArrayList<>();
+        }
+    }
+
+    /** The addresses, networks and names in the answer to "get <jail> ignoreip": one a line, after "|-" or "`-". */
+    static java.util.List<String> ignoredIn(String out) {
+        java.util.List<String> ips = new java.util.ArrayList<>();
+        if (out == null) return ips;
+        for (String line : out.split("\\r?\\n")) {
+            String t = line.trim().replaceAll("^[`|]-\\s*", "").replaceAll("^[|]\\s*", "");
+            if (t.isEmpty() || t.startsWith("|") || t.startsWith("`")) continue;
+            // Skip header lines like "No IP address/network is ignored"
+            if (t.toLowerCase().contains("no ip") || t.toLowerCase().contains("ignored:")) continue;
+            if (isValidIpOrCidr(t) || t.matches(NAME)) ips.add(t);
+        }
         return ips;
     }
 
@@ -360,7 +365,7 @@ public final class Fail2banJailSettings {
     private static final String NAME = "[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?";
 
     /** IP/CIDR validation (basic v4 and v6, no shell metachars). */
-    private boolean isValidIpOrCidr(String s) {
+    private static boolean isValidIpOrCidr(String s) {
         if (s == null || s.isBlank()) return false;
         // Only characters allowed for IPv4/IPv6/CIDR
         return s.matches("^[0-9a-fA-F:.]+(/[0-9]{1,3})?$");

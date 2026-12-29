@@ -38,6 +38,7 @@ final class Fail2banHandlers {
         obj.put("bantime", s.bantime == null ? "" : s.bantime);
         obj.put("logpath", s.logpath == null ? "" : s.logpath);
         obj.put("ignoreip", s.ignoreip == null ? "" : s.ignoreip);
+        obj.put("ignoreself", s.ignoreself);
         obj.put("filter", s.filter == null ? "" : s.filter);
         // Full output of "fail2ban-client status <jail>"
         obj.put("status_raw", s.statusRaw == null ? "" : s.statusRaw);

@@ -56,13 +56,14 @@
                     if (entry.exists) {
                         totalExists++;
                         cls += entry.is_directory ? ' directory' : ' exists';
-                    } else cls += ' missing';
+                    } else if (!entry.optional) cls += ' missing';
                     html += '<div class="' + cls + '" data-search="' + escHtml((entry.label + ' ' + entry.path + ' ' + (entry.description || '')).toLowerCase()) + '">';
                     html += '<div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">';
                     html += '<div class="flex-grow-1">';
                     html += '<div class="path-label">';
                     if (entry.exists) html += '<i class="fas fa-' + (entry.is_directory ? 'folder' : 'file') + ' text-' + (entry.is_directory ? 'info' : 'success') + ' me-1" aria-hidden="true"></i>'
                         + '<span class="visually-hidden">' + escHtml(entry.is_directory ? t('pt.directory') : t('pt.file')) + ': </span>';
+                    else if (entry.optional) html += '<i class="fas fa-file-circle-question text-muted me-1" aria-hidden="true"></i>';
                     else html += '<i class="fas fa-times-circle text-danger me-1" aria-hidden="true"></i><span class="visually-hidden">' + escHtml(t('pt.missing')) + ': </span>';
                     html += escHtml(entry.label) + '</div>';
                     if (entry.description) html += '<div class="path-desc text-muted">' + escHtml(entry.description) + '</div>';
@@ -72,9 +73,10 @@
                     if (entry.exists) {
                         if (entry.size !== undefined) meta.push(formatSize(entry.size));
                         if (entry.perms) meta.push(escHtml(t('pt.perms', { perms: entry.perms })));
-                        if (entry.modified) meta.push(escHtml(t('pt.modified', { date: entry.modified.substring(0, 19).replace('T', ' ') })));
+                        if (entry.modified) meta.push(escHtml(t('pt.modified', { date: new Date(entry.modified).toLocaleString(window.I18N_LANG) })));
                         if (entry.readable === false) meta.push('<span class="text-warning">' + escHtml(t('pt.unreadable')) + '</span>');
-                    } else {
+                    } else if (entry.optional) meta.push(escHtml(t('pt.notYet')));
+                    else {
                         meta.push('<span class="text-danger">' + escHtml(t('pt.notExists')) + '</span>');
                     }
                     if (meta.length > 0) html += '<div class="path-meta mt-1">' + meta.join(' • ') + '</div>';

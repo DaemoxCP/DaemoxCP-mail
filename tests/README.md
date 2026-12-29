@@ -2529,6 +2529,12 @@ simulated server: a count the server read is shown as it is, 0 included; one it 
 MySQL is down) is shown as "-", never as 0 (until 16/12/2026 the pages wrote 0 for both); the logs page asks
 `/api/stats` with GET, its only method; the labels say what is counted, read from both language files by key.
 
+**StatisticsRowsTest** — the counts of the Statistics page in the test MySQL: one row a day for each mailbox, domain and
+the whole server however often they are counted, the many rows a day of before 29/12/2026 summed right, a deleted domain
+under "Deleted domains" with the server's totals unchanged, and the two foreign keys an older panel made taken away.
+
+    java -Dmysql.port=33062 -Dmysql.password=... -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.webserver.StatisticsRowsTest
+
 **MailTrafficStatsTest** — `/api/stats`' answer (`MailTrafficHandlers.statsJson`): the spam Rspamd found and the
 active mailboxes, null where Rspamd's controller or the database was silent, a real 0 kept, and nothing else (until
 16/12/2026 it carried IMAP logins, failed sign-ins and viruses found nobody counted, always 0). And `MailDatabase`'s
