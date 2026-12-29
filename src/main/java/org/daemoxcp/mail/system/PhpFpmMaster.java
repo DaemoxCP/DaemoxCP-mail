@@ -317,12 +317,14 @@ public final class PhpFpmMaster {
                 + (problems.isEmpty() ? "" : " except: " + String.join("; ", problems)));
     }
 
-    /** The socket's group with exactly roundcube and www, and php-fpm's folder (roundcube, that group, 0750). */
+    /** The socket's group with roundcube and www, and php-fpm's folder (roundcube, that group, 0750). */
     public static boolean ensureSocketGroupAndDir() {
         Duration d = Duration.ofSeconds(20);
         String g = RoundcubeUser.SOCKET_GROUP;
         if (!Shell.run(d, "pw", "groupshow", g).success() && !Shell.run(d, "pw", "groupadd", g).success()) return false;
-        if (!Shell.run(d, "pw", "groupmod", g, "-M", RoundcubeUser.USER + "," + RoundcubeUser.WEB_GROUP).success()) return false;
+        // Only who is missing: a member somebody added stays (until 29/12/2026 each start wrote the group again with these two alone).
+        for (String user : java.util.List.of(RoundcubeUser.USER, RoundcubeUser.WEB_GROUP))
+            if (!RspamdUser.members(g).contains(user) && !RspamdUser.setMember(g, user, true)) return false;
         Path dir = Path.of(RoundcubeUser.FPM_RUN_DIR);
         try {
             if (Files.isSymbolicLink(dir) || (Files.exists(dir, LinkOption.NOFOLLOW_LINKS) && !Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)))

@@ -309,7 +309,7 @@ public class RoundcubeUserTest {
                 .contains("fastcgi_pass unix:" + RoundcubeUser.SOCKET + ";"));
         String pool = RoundcubeUser.poolConf("pm = static\npm.max_children = 4\n");
         List<RoundcubeUser.Pool> pp = RoundcubeUser.pools(pool);
-        // Since 23/11/2026 the socket's group is roundcube_fpm (roundcube and nginx's www, nobody else): a php-fpm master
+        // Since 23/11/2026 the socket's group is roundcube_fpm (roundcube and nginx's www): a php-fpm master
         // that is not root may give the socket only one of roundcube's own groups (PhpFpmMaster).
         check("the new pool: roundcube, its own socket, the socket's group shared with nginx only, pm carried over",
                 pp.size() == 1 && "roundcube".equals(pp.get(0).get("user")) && RoundcubeUser.SOCKET.equals(pp.get(0).get("listen"))

@@ -160,9 +160,9 @@ public final class RoundcubeUser {
              + "pw usershow " + USER + " >/dev/null 2>&1 || pw useradd " + USER + " -g " + GROUP
              + " -d /nonexistent -s /usr/sbin/nologin -c \"Roundcube webmail\"\n"
              + "mkdir -p " + FPM_DIR + "\n"
-             + "# The socket's group: roundcube and nginx's www, nobody else; the socket's folder, roundcube's.\n"
+             + "# The socket's group: roundcube and nginx's www; the socket's folder, roundcube's.\n"
              + "pw groupshow " + SOCKET_GROUP + " >/dev/null 2>&1 || pw groupadd " + SOCKET_GROUP + "\n"
-             + "pw groupmod " + SOCKET_GROUP + " -M " + USER + "," + WEB_GROUP + "\n"
+             + "pw groupmod " + SOCKET_GROUP + " -m " + USER + "," + WEB_GROUP + "\n"
              + "install -d -o " + USER + " -g " + SOCKET_GROUP + " -m 750 " + FPM_RUN_DIR + "\n"
              + "cat > " + FPM_DIR + "/" + POOL + ".conf << 'ROUNDCUBE_POOL'\n" + poolConf(null) + "ROUNDCUBE_POOL\n"
              + "chown root:" + GROUP + " " + FPM_DIR + "/" + POOL + ".conf\n"

@@ -207,7 +207,7 @@ public final class Fail2banOpenConnections {
     }
 
     /** fail2ban is there: without it neither file is wanted. */
-    static boolean installed() { return Files.isDirectory(actionLocal.getParent(), LinkOption.NOFOLLOW_LINKS); }
+    static boolean installed() { return Files.isDirectory(actionLocal.getParent(), LinkOption.NOFOLLOW_LINKS) && Files.exists(Path.of(Fail2banClient.PATH)); }
 
     /** One of the two files removed while it is the panel's: its marker on that line (1 or 2). */
     private static boolean removeOwn(Path f, int line) throws IOException {

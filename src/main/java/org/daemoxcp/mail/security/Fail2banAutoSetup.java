@@ -54,6 +54,9 @@ public final class Fail2banAutoSetup {
     /** For a test that goes through a whole installation: the server's own fail2ban is left alone. */
     static boolean notHere = false;
 
+    /** fail2ban itself, not its folder: a package taken away leaves the folder, with the files of others in it. */
+    static boolean installed() { return Files.isDirectory(Paths.get(FILTER_DIR)) && Files.exists(Paths.get(Fail2banClient.PATH)); }
+
     /** Starts the setup. Idempotent: can be called several times without harm. */
     public static void run() {
         if (notHere) return;
@@ -68,7 +71,7 @@ public final class Fail2banAutoSetup {
             HandEdits.tend(BanPlaces.loginLog());
             HandEdits.tend(BanPlaces.banLog());
             // 4b. Every jail on polling, the panel's own too (backendText says why)
-            boolean installed = Files.isDirectory(Paths.get(FILTER_DIR)); // without fail2ban nothing to set
+            boolean installed = installed(); // without fail2ban nothing to set
             boolean backendChanged = installed && HandEdits.tend(BanPlaces.backend());
             boolean authJailChanged = installed && HandEdits.tend(BanPlaces.loginBackend());
             // 4b'. The Postfix filter of an older set-up: port 465 and every mechanism counted (Fail2banJailSetup)
@@ -209,14 +212,13 @@ public final class Fail2banAutoSetup {
      */
     static void writeMailJails() {
         try {
-            if (!Files.isDirectory(Paths.get(JAIL_D))
-                    && !Files.isDirectory(Paths.get(FILTER_DIR))) {
-                return;                                   // fail2ban not installed
-            }
+            if (!installed()) return;
             if (!mailStackPresent()) {
                 LOGGER.info("[Fail2banAutoSetup] no mail server here yet: mail jails skipped");
                 return;
             }
+            // All there: the file is not written again, and fail2ban not reloaded, at every start.
+            if (BanPlaces.allJails().equals(BanPlaces.jails(HandEdits.text(Path.of(MAIL_JAILS))))) return;
             Fail2banManager.InstallResult r = new Fail2banManager().setup.installMailJails();
             if (r != null && r.success) LOGGER.info("[Fail2banAutoSetup] mail jails written to " + MAIL_JAILS);
             else LOGGER.warning("[Fail2banAutoSetup] mail jails not written: "
@@ -302,6 +304,10 @@ public final class Fail2banAutoSetup {
      */
     private static void warnIfBansWouldNotBite() {
         try {
+            if (!installed()) {
+                LOGGER.info("[Fail2banAutoSetup] nothing guards the sign-in: fail2ban is not installed (the Fail2ban page installs it)");
+                return;
+            }
             if (insideFreebsdJail()) return;          // in a jail pf is not a choice made here
             boolean anchor = false;
             boolean conf = Files.exists(Paths.get("/etc/pf.conf"));

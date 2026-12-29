@@ -78,7 +78,7 @@ public class PhpFpmMasterTest {
         check("another pool is found", PhpFpmMaster.otherPools(Map.of("roundcube.conf", pool, "site.conf", "[site]\nuser = site\n"))
                 .equals(List.of("site")));
         check("the install script makes the group with roundcube and www, and the folder", RoundcubeUser.shellPool()
-                .contains("pw groupmod roundcube_fpm -M roundcube,www") && RoundcubeUser.shellPool()
+                .contains("pw groupmod roundcube_fpm -m roundcube,www") && RoundcubeUser.shellPool()
                 .contains("install -d -o roundcube -g roundcube_fpm -m 750 /var/run/php-fpm"));
 
         System.out.println("\n== 3. The migration ==");

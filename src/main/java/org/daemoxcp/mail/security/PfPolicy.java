@@ -29,8 +29,10 @@ import java.util.regex.Pattern;
  * service, for root only, and mail over IPv6 when it is chosen so:
  * <ul>
  *   <li>SSH: the ports sshd listens on now, and port 22 in any case, open to everyone as before. SSH is not
- *       touched: its rule lets in what used to get in, and the blocks that concerned it
- *       (fail2ban, permaban, the panel's lists) stay the same;</li>
+ *       touched: its rule is stateless, as SSH was before pf had rules, so a session already open when pf is turned on
+ *       goes on. Until 1.0.9 it was a "keep state" rule, which makes state only from a new connection's first packet: turning
+ *       pf on froze the session of whoever did it from the server's terminal (measured on 29/12/2026). The blocks that
+ *       concerned it (fail2ban, permaban, the panel's lists) stay the same;</li>
  *   <li>mail: 25, 465, 587, 143, 993. For the client ports the panel's country rules
  *       (anchor panel-fw) come first and they decide, as before;</li>
  *   <li>the web: 80 (the HTTP challenge of the certificates, AcmeUser) and 443 (MTA-STS, autoconfig), the webmail
@@ -216,8 +218,9 @@ public final class PfPolicy {
         b.append("pass in inet proto icmp icmp-type { echoreq, unreach, timex, paramprob }\n");
         b.append("pass in inet6 proto icmp6\n");
         b.append("pass in inet proto udp from port 67 to port 68\n\n");
-        b.append("# SSH: sshd's ports, open to everyone as before.\n");
-        b.append("pass in proto tcp to port ").append(list(p.ssh())).append(" keep state\n\n");
+        b.append("# SSH: sshd's ports, open to everyone as before, and without state, as before pf had rules: a\n");
+        b.append("# session already open when this file is loaded goes on.\n");
+        b.append("pass in proto tcp to port ").append(list(p.ssh())).append(" flags any no state\n\n");
         b.append("# Mail, web (the certificates' HTTP challenge, MTA-STS), webmail, panel.\n");
         b.append("pass in ").append(fam).append("proto tcp to port ").append(list(open)).append(" keep state\n");
         if (cloudflareOnly > 0) {

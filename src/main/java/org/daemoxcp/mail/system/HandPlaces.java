@@ -265,7 +265,7 @@ public final class HandPlaces {
         return Place.whole("rspamd-controller", file, () -> {
             if (!rspamd()) return null;
             String now = HandEdits.text(file);
-            return RspamdController.works() ? now : RspamdController.text("\u2026");
+            return RspamdController.right(now) ? now : RspamdController.text("\u2026");
         }, RspamdController::ensureAtBoot).since(BEFORE);
     }
 

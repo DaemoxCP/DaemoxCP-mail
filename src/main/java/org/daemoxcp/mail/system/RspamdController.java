@@ -219,10 +219,22 @@ public final class RspamdController {
         };
     }
 
-    /** Rspamd answers the panel's password, and nobody without one. */
-    static boolean works() {
-        String password = real().secret();
-        return password != null && locked(real(), password);
+    /**
+     * The file is as the panel writes it: Rspamd answers the panel's password, and nobody without one. While Rspamd is off nothing
+     * can be asked, and a file as the panel draws it is taken for its own: it was called changed by hand on a server with Rspamd stopped.
+     */
+    static boolean right(String now) { return right(real(), now); }
+
+    static boolean right(Services sv, String now) {
+        String password = sv.secret();
+        if (password != null && !password.isEmpty() && locked(sv, password)) return true;
+        return sv.status("127.0.0.1", null) < 0 && drawn(now);
+    }
+
+    /** The panel's text, whatever password is in it. */
+    static boolean drawn(String now) {
+        java.util.regex.Matcher m = HASH.matcher(now == null ? "" : now);
+        return m.find() && text(m.group()).equals(now);
     }
 
     /** At the start of the root part, after RspamdUser. */

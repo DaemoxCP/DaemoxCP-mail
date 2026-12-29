@@ -355,7 +355,7 @@ Measured on a running server (`ps -ax -o user,command`):
 | `/usr/local/www/roundcube/config/config.inc.php` | `0640` | `root:roundcube` | Roundcube's configuration |
 | `/usr/local/etc/php-fpm.d/roundcube.conf` | `0640` | `root:roundcube` | the webmail's pool: PHP-FPM's master reads it as `roundcube`, only root changes it |
 | `/var/run/php-fpm/` | `0750` | `roundcube:roundcube_fpm` | PHP-FPM's socket and pidfile (`/var/run/php-fpm.pid` is a link to it, for the rc script) |
-| `/var/run/php-fpm/roundcube.sock` | `0660` | `roundcube:roundcube_fpm` | only nginx and Roundcube can use it: the group `roundcube_fpm` holds just `roundcube` and `www` |
+| `/var/run/php-fpm/roundcube.sock` | `0660` | `roundcube:roundcube_fpm` | only nginx and Roundcube can use it: in the group `roundcube_fpm` the panel puts just `roundcube` and `www` |
 | `/var/run/redis/redis.sock` | `0770` | `redis:redis` | Redis, for Rspamd only |
 | `/usr/local/etc/ssl/mail/privkey.pem` | `0600` | `root:wheel` | the mail certificate's key |
 

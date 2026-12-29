@@ -3,7 +3,6 @@ package org.daemoxcp.mail.security;
 import org.daemoxcp.mail.system.HandEdits;
 import org.daemoxcp.mail.system.HandEdits.Place;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -34,9 +33,11 @@ public final class BanPlaces {
     static Place mailJails() {
         Path file = Path.of(Fail2banAutoSetup.MAIL_JAILS);
         return Place.part("ban-mail-jails", file, () -> jails(HandEdits.text(file)),
-                () -> installed() && Fail2banAutoSetup.mailStackPresent() ? jails("[" + String.join("]\n[", Fail2banJailSetup.JAILS) + "]") : null,
+                () -> installed() && Fail2banAutoSetup.mailStackPresent() ? allJails() : null,
                 Fail2banAutoSetup::writeMailJails).since(BEFORE);
     }
+
+    static String allJails() { return jails("[" + String.join("]\n[", Fail2banJailSetup.JAILS) + "]"); }
 
     static String jails(String text) {
         return text == null ? null : text.lines().map(String::strip).filter(l -> Fail2banJailSetup.JAILS.contains(l.replaceAll("^\\[|\\]$", "")) && l.startsWith("["))
@@ -123,7 +124,7 @@ public final class BanPlaces {
         return out;
     }
 
-    private static boolean installed() { return Files.isDirectory(Path.of(Fail2banAutoSetup.FILTER_DIR)); }
+    private static boolean installed() { return Fail2banAutoSetup.installed(); }
 
     private static String has(Path file, String line) throws java.io.IOException {
         String t = HandEdits.text(file);
