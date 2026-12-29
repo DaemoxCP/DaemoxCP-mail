@@ -69,6 +69,7 @@ final class TerminalMenu {
     /** Until the way out is chosen. An installation that is at work is shown at once. */
     void run(boolean askLanguage) {
         if (askLanguage) language();
+        TimePages.afterCut(gui);
         // An installation at work is what one came back for; one that stopped halfway is said first of all.
         Now first = look();
         if (first.working()) open(INSTALL, first);
@@ -372,15 +373,23 @@ final class TerminalMenu {
     private void turnedOn(boolean again) {
         String title = tr("console.start.title");
         OutsideCheck.Result[] outside = {null};
+        String[] noMysql = {null};
         String why = MenuPages.wait(gui, title, tr("console.start.starting"), say -> {
             String not = ServiceStart.on(again);
             if (not != null) return not;
             say.accept(tr("console.start.outside"));
             outside[0] = ServiceStart.outside();
-            return ConsoleCommands.database();
+            noMysql[0] = ConsoleCommands.database();
+            return null;
         });
         if (why != null) {
             new Page(title).on(gui).gap().line("  \u2717 " + tr("console.start.notOn"), Look.BAD, "", Look.PLAIN).gap().text(why).gap().buttons(tr("console.toMenu")).show(gui);
+            return;
+        }
+        // The panel is on without its MySQL too, and waits for it: only the code for the first sign-in cannot be made.
+        if (noMysql[0] != null) {
+            new Page(title).on(gui).gap().line("  \u2713 " + tr("console.start.isOn"), Look.DONE, "", Look.PLAIN).text("  ! " + tr("console.start.noMysql"), Look.BAD).gap().text(noMysql[0]).gap()
+                    .buttons(tr("console.toMenu")).show(gui);
             return;
         }
         Now now = look();

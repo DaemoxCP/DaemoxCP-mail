@@ -221,6 +221,7 @@ public class AutoDns {
                 if (!rec.optBoolean("exists", false))
                     return r.put("success", false).put("mailboxMissing", true)
                             .put("error", I18n.tr("server.adns.ruaMissing", java.util.Map.of("a", String.valueOf(rec.optString("address")))));
+                if (rec.has("off")) return r.put("success", false).put("mailboxMissing", true).put("error", rec.getString("off"));
             }
 
             CloudflareManager.RecordOp op = cloudflare.createTxtRecord(acct.apiToken, zl.zoneId, name, value, 3600);
@@ -473,13 +474,7 @@ public class AutoDns {
         String address = "dmarc@" + d.domain;
         o.put("address", address).put("domain", d.domain);
         try {
-            for (MailDatabase.Mailbox m : database.mailboxStore.getMailboxes(d.id))
-                if (m.email != null && m.email.equalsIgnoreCase(address))
-                    return o.put("exists", true).put("type", "mailbox");
-            for (MailDatabase.Alias a : database.aliasStore.getAliases(d.id))
-                if (a.source != null && a.source.equalsIgnoreCase(address))
-                    return o.put("exists", true).put("type", "alias")
-                            .put("destination", a.destination == null ? "" : a.destination);
+            if (whoReceives(o, database.mailboxStore.getMailboxes(d.id), database.aliasStore.getAliases(d.id))) return o;
             // The note does NOT repeat "does not exist": the interface already says that, and saying it
             // twice in a row makes the panel look broken instead of the DNS.
             return o.put("exists", false)
@@ -487,6 +482,32 @@ public class AutoDns {
         } catch (Exception e) {
             return o.put("exists", false).put("error", I18n.tr("server.adns.readBoxes", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("AutoDns", e))));
         }
+    }
+
+    /**
+     * Who is at o's address, into o: exists, type, kind (the type in the reader's language), destination, and off with its
+     * reason when nothing that is there receives. False when nobody is. Pure.
+     */
+    public static boolean whoReceives(JSONObject o, List<MailDatabase.Mailbox> mailboxes, List<MailDatabase.Alias> aliases) {
+        String address = o.getString("address");
+        boolean there = false, receives = false;
+        // An alias comes before a mailbox of the same name, as for Postfix.
+        for (MailDatabase.Alias a : aliases) {
+            if (receives || a.source == null || !a.source.equalsIgnoreCase(address)) continue;
+            there = true;
+            receives = a.active;
+            o.put("type", "alias").put("destination", a.destination == null ? "" : a.destination);
+        }
+        for (MailDatabase.Mailbox m : mailboxes) {
+            if (receives || m.email == null || !m.email.equalsIgnoreCase(address)) continue;
+            there = true;
+            receives = m.active && m.receiveEnabled;
+            o.put("type", "mailbox").remove("destination");
+        }
+        if (!there) return false;
+        o.put("exists", true).put("kind", kindWord(o));
+        if (!receives) o.put("off", I18n.tr("server.adns.kind.off", java.util.Map.of("address", address, "kind", kindWord(o))));
+        return true;
     }
 
     /** "mailbox" or "alias" in the reader's language: the answer of reportDelivery is for the code. */

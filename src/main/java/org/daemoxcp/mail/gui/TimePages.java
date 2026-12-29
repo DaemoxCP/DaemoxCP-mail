@@ -43,14 +43,26 @@ public final class TimePages {
                 .text(I18n.tr("console.time.what")).gap().buttons(I18n.tr("console.time.done"), I18n.tr("console.toMenu")).hint(I18n.tr("console.time.hint"));
     }
 
+    /** When the menu is opened: a change of DNS or of time zone cut halfway, by a window that was closed, is put right. */
+    public static void afterCut(MultiWindowTextGUI gui) {
+        if (DnsSetup.cut() && MenuPages.wait(gui, I18n.tr("dns.title"), I18n.tr("dns.step.cut"), say -> DnsSetup.undoCut()))
+            MenuPages.say(gui, I18n.tr("dns.title"), I18n.tr("dns.cut", Map.of("dns", DnsSetup.line(DnsSetup.now()))));
+        if (!TimeSetup.owes()) return;
+        MenuPages.wait(gui, I18n.tr("console.tz.title"), I18n.tr("console.time.owed"), say -> {
+            TimeSetup.finishCut();
+            return true;
+        });
+    }
+
     private static boolean zone(MultiWindowTextGUI gui) {
         String title = I18n.tr("console.tz.title");
         String zone = ZoneList.choose(gui, SystemTimeZone.current(), was -> MenuPages.write(gui, title, I18n.tr("console.tz.ask"), was));
         if (zone == null) return false;
         if (zone.equals(SystemTimeZone.current())) return true;
-        String why = MenuPages.wait(gui, title, I18n.tr("console.time.setting"), say -> TimeSetup.setZone(zone));
-        MenuPages.say(gui, title, why != null ? why : I18n.tr("console.time.set", Map.of("zone", zone, "now", TimeSetup.clockNow())));
-        return why == null;
+        TimeSetup.Change c = MenuPages.wait(gui, title, I18n.tr("console.time.setting"), say -> TimeSetup.setZone(zone));
+        MenuPages.say(gui, title, c.not() != null ? c.not() : I18n.tr("console.time.set", Map.of("zone", zone, "now", TimeSetup.clockNow()))
+                + (c.off().isEmpty() ? "" : "\n\n" + c.warning()));
+        return c.not() == null;
     }
 
     private static boolean clock(MultiWindowTextGUI gui, boolean kept) {
@@ -72,7 +84,7 @@ public final class TimePages {
         while (true) {
             DnsChoice now = DnsSetup.now();
             List<DnsChoice> all = DnsSetup.options();
-            for (int i = 0; at < 0 && i < all.size(); i++) if (all.get(i).kind() == now.kind()) at = i;
+            for (int i = 0; at < 0 && i < all.size(); i++) if (DnsSetup.used(all.get(i), now)) at = i;
             int c = dnsPage(gui, title, now, all).open(at < 0 ? CUSTOM : at).show(gui);
             if (c == Page.BUTTON) return true;
             if (c != CUSTOM && (c < 0 || c >= all.size())) return false;
@@ -80,7 +92,7 @@ public final class TimePages {
             DnsChoice want;
             if (c != CUSTOM) want = all.get(c);
             else {
-                typed = MenuPages.write(gui, title, I18n.tr("console.dns.ask"), typed.isEmpty() && now.kind() == DnsChoice.Kind.CUSTOM ? String.join(" ", now.servers()) : typed);
+                typed = MenuPages.write(gui, title, I18n.tr("console.dns.ask"), typed.isEmpty() && DnsSetup.usesTyped(now) ? String.join(" ", now.servers()) : typed);
                 if (typed == null) { typed = ""; continue; }
                 want = DnsSetup.chosen("custom", typed);
                 String wrong = DnsSetup.wrong(want);
@@ -100,10 +112,10 @@ public final class TimePages {
         Page p = new Page(title).on(gui).gap().text(I18n.tr("console.dns.intro", Map.of("dns", DnsSetup.line(now)))).gap();
         for (int i = 0; i < all.size(); i++) {
             DnsChoice.Kind k = all.get(i).kind();
-            boolean used = k == now.kind();
+            boolean used = DnsSetup.used(all.get(i), now);
             p.entry(i, '\0', DnsSetup.name(all.get(i)), used ? I18n.tr("dns.current") : k == DnsChoice.Kind.OWN ? I18n.tr("dns.recommended") : "", used ? Page.Look.DONE : Page.Look.PLAIN);
         }
-        boolean own = now.kind() == DnsChoice.Kind.CUSTOM;
+        boolean own = DnsSetup.usesTyped(now);
         return p.entry(CUSTOM, '\0', I18n.tr("console.dns.custom"), own ? I18n.tr("dns.current") : "", own ? Page.Look.DONE : Page.Look.PLAIN).gap()
                 .buttons(I18n.tr("console.dns.leave"));
     }

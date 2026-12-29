@@ -49,9 +49,10 @@ final class ReportServices {
         @Override public boolean installed(String name) {
             return Files.exists(Path.of("/usr/local/etc/rc.d", name)) || Files.exists(Path.of("/etc/rc.d", name));
         }
-        // "status" refuses a service that is not set to start, also when it runs.
+        // "status" refuses a service that is not set to start, also when it runs; pf's says yes also when it is turned off.
         @Override public boolean runs(String name) {
-            return Shell.run(Duration.ofSeconds(20), "/usr/sbin/service", name, "onestatus").success();
+            return name.equals("pf") ? org.daemoxcp.mail.security.PfConfFile.enabled()
+                    : Shell.run(Duration.ofSeconds(20), "/usr/sbin/service", name, "onestatus").success();
         }
         @Override public String missing(String name) { return AtBoot.missing(name); }
     };

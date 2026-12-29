@@ -34,10 +34,21 @@ public class PfWrittenTest {
         return new PfPolicy.Ports(new TreeSet<>(ssh), new TreeSet<>(services));
     }
 
+    static void others(String mode, String mine, String right) throws Exception {
+        check("others can write it (" + mode + "): not read in, those of before stay", stays(mine, right));
+        check("  and it is said, with how to put it right", PfWritten.localRefused(mine).contains(mode) && PfWritten.localRefused(mine).contains("chmod 644 " + PfWritten.local));
+    }
+
+    /** What pf accepted before is still what pf.conf reads in. */
+    static boolean stays(String mine, String right) throws Exception {
+        PfWritten.Whole w = PfWritten.withLocal(mine);
+        return w.pfConf().endsWith("\n" + PfWritten.include(PfWritten.accepted()) + "\n") && !w.refused().isEmpty() && Files.readString(PfWritten.accepted()).equals(right);
+    }
+
     static boolean newRules(String text, String mine) throws Exception {
         Files.writeString(PfWritten.local, text);
         PfWritten.Whole w = PfWritten.withLocal(mine);
-        return w.news() && w.refused().isEmpty() && w.pfConf().endsWith(PfWritten.include(PfWritten.local) + "\n") && Files.readString(PfWritten.accepted()).equals(text);
+        return w.news() && w.refused().isEmpty() && w.pfConf().endsWith(PfWritten.include(PfWritten.accepted()) + "\n") && Files.readString(PfWritten.accepted()).equals(text);
     }
 
     public static void main(String[] args) throws Exception {
@@ -87,7 +98,7 @@ public class PfWrittenTest {
             Files.writeString(PfWritten.local, right);
             Files.setPosixFilePermissions(PfWritten.local, PosixFilePermissions.fromString("rw-r--r--"));
             PfWritten.Whole with = PfWritten.withLocal(mine);
-            check("there: read in, on the last line, and new" + with.refused(), with.pfConf().startsWith(mine) && with.pfConf().endsWith("\n" + PfWritten.include(PfWritten.local) + "\n") && with.news() && with.refused().isEmpty());
+            check("there: read in, on the last line, and new" + with.refused(), with.pfConf().startsWith(mine) && with.pfConf().endsWith("\n" + PfWritten.include(PfWritten.accepted()) + "\n") && with.news() && with.refused().isEmpty());
             check("  kept as pf accepted it, root's alone", Files.readString(PfWritten.accepted()).equals(right) && PosixFilePermissions.toString(Files.getPosixFilePermissions(PfWritten.accepted())).equals("rw-------"));
             check("  the second time it is not new", PfWritten.withLocal(mine).equals(new PfWritten.Whole(with.pfConf(), false, "")));
             check("  the line taken out again: the panel's rules alone", PfWritten.rules(PfWritten.withoutLocal(with.pfConf())).equals(PfWritten.rules(mine)));
@@ -114,21 +125,25 @@ public class PfWrittenTest {
             PfWritten.withLocal(mine);
             for (String mode : List.of("rw-rw-r--", "rw-r--rw-")) {
                 Files.setPosixFilePermissions(PfWritten.local, PosixFilePermissions.fromString(mode));
-                check("others can write it (" + mode + "): not read in", PfWritten.withLocal(mine).pfConf().equals(mine));
+                others(mode, mine, right);
             }
-            check("  and what was kept of it is gone", !Files.exists(PfWritten.accepted()));
             Files.setPosixFilePermissions(PfWritten.local, PosixFilePermissions.fromString("rw-r--r--"));
             PfWritten.owner = "nobody-" + PfWritten.owner;
-            check("somebody else's: not read in", PfWritten.withLocal(mine).pfConf().equals(mine));
+            check("somebody else's: not read in, those of before stay", stays(mine, right));
             PfWritten.owner = Files.getOwner(dir).getName();
             Path elsewhere = Files.move(PfWritten.local, dir.resolve("elsewhere"));
             Files.createSymbolicLink(PfWritten.local, elsewhere);
-            check("a link: not read in", PfWritten.withLocal(mine).pfConf().equals(mine));
+            check("a link: not read in, those of before stay", stays(mine, right));
             Files.delete(PfWritten.local);
             Files.move(elsewhere, PfWritten.local);
-            PfWritten.withLocal(mine);
+            Files.writeString(PfConfFile.path(), PfWritten.withLocal(mine).pfConf());
             Files.delete(PfWritten.local);
-            check("taken away: gone, what was kept of it too, and pf to be told", PfWritten.withLocal(mine).equals(new PfWritten.Whole(mine, true, "")) && !Files.exists(PfWritten.accepted()));
+            check("taken away: no more in pf.conf", PfWritten.withLocal(mine).equals(new PfWritten.Whole(mine, false, "")));
+            check("  the copy stays while the pf.conf on the disk reads it: pf refuses one that reads a file that is not there", Files.exists(PfWritten.accepted())
+                    && PfConfFile.refused(Files.readString(PfConfFile.path())).isEmpty());
+            Files.writeString(PfConfFile.path(), mine);
+            PfWritten.withLocal(mine);
+            check("  then it goes", !Files.exists(PfWritten.accepted()));
         } finally {
             PfConfFile.conf = realConf;
             PfWritten.local = realLocal;

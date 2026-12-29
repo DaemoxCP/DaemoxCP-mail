@@ -143,7 +143,7 @@ public class MysqlDataFolderTest {
     /** A MySQL of the test on it: root has its password and nothing else, and nothing of the making is left. */
     static void whole(Path data) throws Exception {
         check("  nothing of the making is left, the folder is mysql's and its group's",
-                Files.notExists(data.resolve(".being-made")) && sh("stat -f '%Su %Sg %Lp' '" + data + "'", null).startsWith("mysql mysql 750"));
+                Files.notExists(data.resolve(".being-made")) && Files.notExists(data.resolveSibling(data.getFileName() + ".first")) && sh("stat -f '%Su %Sg %Lp' '" + data + "'", null).startsWith("mysql mysql 750"));
         Path run = data.resolveSibling("run");
         sh("mkdir -p '" + run + "' && chown mysql:mysql '" + run + "'", null);
         String sock = run + "/s.sock", pid = run + "/p.pid";

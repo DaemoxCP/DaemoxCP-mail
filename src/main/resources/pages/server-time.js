@@ -46,9 +46,10 @@
             button.disabled = false;
             if (panelRefused(r)) return;
             serverTimeDraw(r);
-            const done = panelRebootEl('div', 'alert alert-success mb-0 mt-3'), text = panelRebootEl('p', 'mb-1');
+            const done = panelRebootEl('div', 'alert mb-0 mt-3 ' + (r.off ? 'alert-warning' : 'alert-success')), text = panelRebootEl('p', 'mb-1');
             panelIconText(text, 'fa-circle-check', t('serverTime.done', { zone: r.zone }));
             done.append(text, panelRebootEl('p', 'mb-0', t('serverTime.after')));
+            if (r.off) done.append(panelRebootEl('p', 'mb-0 mt-2', r.off));
             box.replaceChildren(done);
         }
 

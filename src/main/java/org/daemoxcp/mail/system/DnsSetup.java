@@ -28,7 +28,7 @@ import java.util.logging.Logger;
  * <p>A public service and the addresses typed are asked through FreeBSD's own resolver (local_unbound), which checks the
  * DNSSEC signatures and, for the services, encrypts. After a change the server is asked for names in the way every program
  * asks; if it does not work, the files of before go back. They are on the disk before anything is touched, so a change cut
- * by a power failure is undone at the panel's next start.
+ * by a power failure, or by the SSH window that was closed, is undone by the panel within a minute, or when the menu is opened.
  */
 public final class DnsSetup {
 
@@ -74,6 +74,32 @@ public final class DnsSetup {
     static boolean busy() { return TURN.isLocked(); }
 
     // ===================== Whom it asks now =====================
+
+    /**
+     * Does the server ask them itself, without FreeBSD's resolver in between? Also a service's own addresses: a network can give
+     * 8.8.8.8, and then nothing here checks the signatures or encrypts.
+     */
+    static boolean direct() {
+        List<String> n = DnsChoice.named(read(resolvConf));
+        return !n.isEmpty() && !DnsChoice.loopback(n.get(0));
+    }
+
+    private static boolean ownResolver(DnsChoice now) {
+        return !direct() && now.kind() != DnsChoice.Kind.OTHER && now.kind() != DnsChoice.Kind.NONE;
+    }
+
+    /**
+     * Is this choice the one in use? A service asked without the resolver is not that choice: it is what the network gives,
+     * or, in a file the panel wrote, what somebody typed.
+     */
+    public static boolean used(DnsChoice option, DnsChoice now) {
+        return direct() ? option.kind() == DnsChoice.Kind.NETWORK && !read(resolvConf).contains(MARK) && option.servers().containsAll(now.servers()) : option.kind() == now.kind();
+    }
+
+    /** Addresses that somebody typed, or wrote in the files. */
+    public static boolean usesTyped(DnsChoice now) {
+        return !now.servers().isEmpty() && now.kind() != DnsChoice.Kind.OTHER && options().stream().noneMatch(o -> used(o, now));
+    }
 
     public static DnsChoice now() {
         String r = read(resolvConf);
@@ -151,17 +177,31 @@ public final class DnsSetup {
 
     // ===================== A change =====================
 
-    /** One way to do what was asked: the first that works stays. */
-    private record Way(DnsChoice choice, boolean direct) {}
+    /** One way to do what was asked: the first that works stays. {@code note}: the key of what is said of it, or null. */
+    private record Way(DnsChoice choice, boolean direct, String note) {}
+
+    /** What was seen: {@code answered}, names were found and, where the resolver checks them, their signatures too. */
+    private record Seen(List<Check> checks, boolean answered) {
+        boolean well() { return checks.stream().noneMatch(c -> c.state() == State.BAD); }
+    }
 
     private static List<Way> ways(DnsChoice want) {
         return switch (want.kind()) {
             // A network that lets nothing out to port 853: the same service, not encrypted, and it is said.
-            case CLOUDFLARE, GOOGLE, QUAD9 -> List.of(new Way(want, false), new Way(new DnsChoice(want.kind(), want.servers(), false), false));
+            case CLOUDFLARE, GOOGLE, QUAD9 -> List.of(new Way(want, false, null), new Way(new DnsChoice(want.kind(), want.servers(), false), false, "dns.look.encrypted.not"));
             // Servers that do not pass the signatures on: asked directly, and it is said.
-            case CUSTOM -> List.of(new Way(want, false), new Way(want, true));
-            default -> List.of(new Way(want, false));
+            case CUSTOM -> List.of(new Way(want, false, null), new Way(want, true, null));
+            default -> List.of(new Way(want, false, null));
         };
+    }
+
+    /**
+     * Is the next way the one for this fault? Not encrypted, only where port 853 is really closed; without the resolver, only
+     * for servers that give no answer through it. For anything else the DNS of before goes back: never less than was asked.
+     */
+    private static boolean goesOn(Way w, Seen seen) {
+        return !seen.answered() && (!w.choice().encrypted() || w.choice().servers().stream()
+                .noneMatch(s -> runner.run(ANSWER, "/usr/bin/nc", "-z", "-w", "4", s, "853").success()));
     }
 
     /** The change, with what is being done said to {@code say}. It returns when it is over, for the better or put back. */
@@ -197,7 +237,7 @@ public final class DnsSetup {
         DnsChoice was = now();
         Followers.begin();
         keep();
-        List<Check> bad = null;
+        Seen first = null;
         for (Way w : ways(want)) {
             say.accept(I18n.tr("dns.step.writing", Map.of("dns", name(want))));
             String failed;
@@ -208,22 +248,23 @@ public final class DnsSetup {
                 failed = I18n.tr("dns.notWritten");
             }
             say.accept(I18n.tr("dns.step.checking"));
-            List<Check> seen = failed != null ? List.of(new Check(State.BAD, failed)) : look(w);
-            if (seen.stream().noneMatch(c -> c.state() == State.BAD)) {
+            Seen seen = failed != null ? new Seen(List.of(new Check(State.BAD, failed)), true) : look(w);
+            if (seen.well()) {
                 Files.writeString(state.resolve(CHOSEN), now() + "\n");
                 Files.deleteIfExists(before());
                 after.run();
                 LOGGER.info("[Dns] this server now asks " + now() + " (before: " + was + ")");
-                return new Outcome(true, I18n.tr("dns.done", Map.of("dns", line(now()))), seen);
+                return new Outcome(true, I18n.tr("dns.done", Map.of("dns", line(now()))), seen.checks());
             }
-            if (bad == null) bad = seen;
+            if (first == null) first = seen;
+            if (!goesOn(w, seen)) break;
         }
         say.accept(I18n.tr("dns.step.back"));
         putBack();
         followed.run();
         boolean well = resolves() >= 0;
-        LOGGER.warning("[Dns] " + want + " did not work, the DNS of before is back" + (well ? "" : " and does not answer either") + ": " + bad);
-        return new Outcome(false, I18n.tr(well ? "dns.back" : "dns.backBad", Map.of("dns", line(now()))), bad);
+        LOGGER.warning("[Dns] " + want + " did not work, the DNS of before is back" + (well ? "" : " and does not answer either") + ": " + first.checks());
+        return new Outcome(false, I18n.tr(well ? "dns.back" : "dns.backBad", Map.of("dns", line(now()))), first.checks());
     }
 
     private static String put(Way w) throws IOException {
@@ -241,8 +282,11 @@ public final class DnsSetup {
         Shell.Result r = runner.run(SHORT, "/usr/sbin/sysrc", "local_unbound_enable=YES", "local_unbound_forwarders=" + c.forRcConf(),
                 "local_unbound_tls=" + (c.encrypted() ? "YES" : "NO"));
         if (!r.success()) return last(r);
-        // Its folder first: the setup reads it in only if it is there.
-        r = runner.run(SHORT, "/usr/bin/install", "-d", "-o", "unbound", "-g", "unbound", "-m", "755", unbound.toString(), unbound.resolve("conf.d").toString());
+        // Its folder first: the setup reads it in only if it is there. Inside the one of the user unbound, who could have put a
+        // link in its place: mkdir and chown -h follow none.
+        r = runner.run(SHORT, "/bin/sh", "-c", "[ -d \"$1\" ] || install -d -o unbound -g unbound -m 755 \"$1\" || exit 1; "
+                + "cd \"$1\" && [ \"$(pwd -P)\" = \"$1\" ] || exit 1; [ -d conf.d ] && [ ! -L conf.d ] && exit 0; "
+                + "mkdir -m 755 conf.d && chown -h unbound:unbound conf.d", "sh", unbound.toString());
         if (r.success()) r = runner.run(LONG, "/usr/sbin/service", "local_unbound", "setup");
         if (!r.success()) return last(r);
         String own = lanZones(c.servers().stream().anyMatch(DnsSetup::ofTheLan));
@@ -391,7 +435,7 @@ public final class DnsSetup {
 
     // ===================== Does it work? =====================
 
-    private static List<Check> look(Way w) {
+    private static Seen look(Way w) {
         List<Check> out = new ArrayList<>();
         followed.run();
         DnsChoice want = w.choice(), is = now();
@@ -399,15 +443,17 @@ public final class DnsSetup {
         out.add(new Check(same ? State.OK : State.BAD, I18n.tr(same ? "dns.look.asks" : "dns.look.asksOther", Map.of("dns", line(is)))));
         long ms = resolves();
         out.add(ms < 0 ? new Check(State.BAD, I18n.tr("dns.look.names.not", Map.of("name", NAME))) : new Check(State.OK, I18n.tr("dns.look.names", Map.of("name", NAME, "ms", ms))));
-        if (ms < 0) return out;
+        if (ms < 0) return new Seen(out, false);
         boolean own = want.throughOwn() && !w.direct();
         if (own && !"YES".equalsIgnoreCase(set().getOrDefault("local_unbound_enable", ""))) out.add(new Check(State.BAD, I18n.tr("dns.look.boot.not")));
+        boolean signed = own && signed();
         if (!own) out.add(new Check(State.NOTE, I18n.tr("dns.look.signed.none")));
-        else out.add(signed() ? new Check(State.OK, I18n.tr("dns.look.signed")) : new Check(State.BAD, I18n.tr("dns.look.signed.not")));
+        else out.add(signed ? new Check(State.OK, I18n.tr("dns.look.signed")) : new Check(State.BAD, I18n.tr("dns.look.signed.not")));
         if (want.encrypted()) out.add(new Check(State.OK, I18n.tr("dns.look.encrypted")));
-        else if (DnsChoice.SERVICES.containsKey(want.kind())) out.add(new Check(State.NOTE, I18n.tr("dns.look.encrypted.not")));
+        else if (w.note() != null) out.add(new Check(State.NOTE, I18n.tr(w.note())));
+        else if (DnsChoice.SERVICES.containsKey(want.kind())) out.add(new Check(State.NOTE, I18n.tr("dns.look.plain")));
         Followers.look(want, own, out);
-        return out;
+        return new Seen(out, signed || !own);
     }
 
     /** A name asked for as every program of the server does: how many milliseconds it took, or -1 when none answered in time. */
@@ -438,7 +484,7 @@ public final class DnsSetup {
         return false;
     }
 
-    private static void rest() {
+    static void rest() {
         try {
             Thread.sleep(pause.toMillis());
         } catch (InterruptedException e) {
@@ -506,7 +552,10 @@ public final class DnsSetup {
         Files.deleteIfExists(before());
     }
 
-    /** At the panel's start: a change cut halfway (the power, a kill) is undone. True when there was one. */
+    /** Was a change cut halfway, or is one at work? */
+    public static boolean cut() { return Files.exists(before()); }
+
+    /** A change cut halfway (the power, a kill, the menu's window closed) is undone. True when there was one. */
     public static boolean undoCut() {
         if (!Files.exists(before()) || !TURN.tryLock()) return false;
         try (FileChannel c = FileChannel.open(state.resolve("dns.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE); FileLock l = c.tryLock()) {
@@ -541,9 +590,9 @@ public final class DnsSetup {
     public static JSONObject status() {
         DnsChoice n = now();
         JSONArray options = new JSONArray();
-        for (DnsChoice c : options()) options.put(json(c).put("text", why(c)));
+        for (DnsChoice c : options()) options.put(json(c).put("text", why(c)).put("used", used(c, n)));
         JSONObject r = new JSONObject().put("success", true).put("now", json(n).put("line", line(n))).put("options", options)
-                .put("signed", n.throughOwn() && n.kind() != DnsChoice.Kind.OTHER && runs()).put("customText", I18n.tr("dns.why.custom"));
+                .put("signed", ownResolver(n) && runs()).put("customText", I18n.tr("dns.why.custom")).put("customUsed", usesTyped(n));
         String s = step, not = s == null ? notOurs(null) : null;
         Outcome o = ended;
         if (not != null) r.put("not", not);
@@ -596,9 +645,8 @@ public final class DnsSetup {
         if (step != null) return new JSONObject().put("success", false).put("error", I18n.tr("dns.busy"));
         return work(() -> {
             DnsChoice n = now();
-            List<Check> seen = look(new Way(n, !n.throughOwn()));
-            boolean well = seen.stream().noneMatch(c -> c.state() == State.BAD);
-            return new Outcome(well, I18n.tr(well ? "dns.checked.ok" : "dns.checked.bad"), seen);
+            Seen seen = look(new Way(n, !ownResolver(n), null));
+            return new Outcome(seen.well(), I18n.tr(seen.well() ? "dns.checked.ok" : "dns.checked.bad"), seen.checks());
         });
     }
 

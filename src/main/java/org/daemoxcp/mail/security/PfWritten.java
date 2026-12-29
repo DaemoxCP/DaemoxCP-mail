@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.security;
 
+import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.system.Product;
 
 import java.io.IOException;
@@ -9,11 +10,13 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -105,7 +108,7 @@ final class PfWritten {
         return true;
     }
 
-    /** What pf accepted last of the administrator's own rules: read in instead of theirs while theirs has a mistake. */
+    /** The administrator's own rules as pf accepted them last: what pf.conf reads in. */
     static final String ACCEPTED = "/var/db/" + Product.SLUG + "/pf.conf.local.accepted";
 
     static Path accepted() {
@@ -117,38 +120,68 @@ final class PfWritten {
      * pf.conf with the administrator's own rules read in at the end.
      *
      * @param news    their rules are not the ones pf accepted last: to be loaded even when pf.conf stays the same
-     * @param refused why pf does not accept them, or ""
+     * @param refused why they are not read in, or ""
      */
     record Whole(String pfConf, boolean news, String refused) {}
 
     /**
      * The panel's pf.conf with the administrator's own rules, when there are any. pf takes a pf.conf whole or not at all, and
      * FreeBSD starts pf without a rule when it does not (/etc/rc.d/pf, pf_fallback_rules_enable="NO"): one wrong word in
-     * their file, and after the next restart of the server everything would get in. So pf is asked first, and a file it
-     * refuses is not read in: the last one it accepted is, until theirs is right again.
+     * their file, or the file gone, and after the next restart of the server everything would get in. So pf is asked first,
+     * and what pf.conf reads in is never their file, which can change at any moment, but a copy of it that pf accepted.
      */
     static Whole withLocal(String pfConf) throws IOException {
         Path good = accepted();
-        if (!localUsable()) return new Whole(pfConf, Files.deleteIfExists(good), "");
-        byte[] now = Files.readAllBytes(local);
-        String refused = PfConfFile.refused(reading(pfConf, local));
+        if (!Files.exists(local, LinkOption.NOFOLLOW_LINKS)) {
+            // The copy goes only when the pf.conf that is there does not read it in any more.
+            if (!readIn(good)) Files.deleteIfExists(good);
+            return new Whole(pfConf, false, "");
+        }
+        String refused = unusable("en");
         if (refused.isEmpty()) {
-            boolean news = !Files.isRegularFile(good) || !java.util.Arrays.equals(Files.readAllBytes(good), now);
-            if (news) write(good, new String(now, StandardCharsets.UTF_8));
-            return new Whole(reading(pfConf, local), news, "");
+            String now = Files.readString(local, StandardCharsets.UTF_8);
+            refused = asked(pfConf, now);
+            if (refused.isEmpty()) {
+                boolean news = !Files.isRegularFile(good) || !Files.readString(good, StandardCharsets.UTF_8).equals(now);
+                if (news) write(good, now);
+                return new Whole(reading(pfConf, good), news, "");
+            }
         }
         boolean before = Files.isRegularFile(good) && PfConfFile.refused(reading(pfConf, good)).isEmpty();
-        LOGGER.info("[PfWritten] " + local + " is not read in, pf refuses it: " + refused + (before ? ". The rules it had before stay" : ""));
+        LOGGER.info("[PfWritten] " + local + " is not read in: " + refused + (before ? ". The rules it had before stay" : ""));
         return new Whole(before ? reading(pfConf, good) : pfConf, false, refused);
     }
 
-    /** Why pf refuses the administrator's own rules, or "": for the installation's check, which changes nothing. */
-    static String localRefused(String pfConf) {
-        return localUsable() ? PfConfFile.refused(reading(pfConf, local)) : "";
+    /** What pf says of pf.conf with these rules, from a file of root's: the one it was asked about is the one kept. */
+    private static String asked(String pfConf, String rules) throws IOException {
+        Path asked = accepted().resolveSibling("pf.conf.local.asked");
+        try {
+            write(asked, rules);
+            return PfConfFile.refused(reading(pfConf, asked)).replace(asked.toString(), local.toString());
+        } finally {
+            Files.deleteIfExists(asked);
+        }
+    }
+
+    /** Whether the pf.conf that is there reads the copy in. */
+    private static boolean readIn(Path good) {
+        try {
+            Path conf = PfConfFile.path();
+            return Files.isRegularFile(conf) && rules(Files.readString(conf, StandardCharsets.UTF_8)).contains(include(good));
+        } catch (IOException e) {
+            return true;
+        }
+    }
+
+    /** Why the administrator's own rules are not read in, or "": for the installation's check, which changes nothing. */
+    static String localRefused(String pfConf) throws IOException {
+        if (!Files.exists(local, LinkOption.NOFOLLOW_LINKS)) return "";
+        String unusable = unusable(I18n.current());
+        return unusable.isEmpty() ? asked(pfConf, Files.readString(local, StandardCharsets.UTF_8)) : unusable;
     }
 
     private static String reading(String pfConf, Path rules) {
-        return pfConf + "\n# Your own rules: this line reads them in, and the panel never writes " + local + ".\n" + include(rules) + "\n";
+        return pfConf + "\n# Your own rules, from " + local + ": this line reads them in, as pf accepted them last.\n" + include(rules) + "\n";
     }
 
     static String include(Path rules) { return "include \"" + rules + "\""; }
@@ -160,15 +193,18 @@ final class PfWritten {
         return out.toString();
     }
 
-    /** Root's, and nobody else can write it: whoever writes it decides what the firewall lets in. */
-    static boolean localUsable() {
+    /** Why their file cannot be used, or "": it must be root's, and nobody else may write it, since it decides what gets in. */
+    private static String unusable(String lang) {
+        String is;
         try {
             PosixFileAttributes a = Files.readAttributes(local, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-            return a.isRegularFile() && a.owner().getName().equals(owner) && !a.permissions().contains(PosixFilePermission.GROUP_WRITE)
-                    && !a.permissions().contains(PosixFilePermission.OTHERS_WRITE);
+            if (a.isRegularFile() && a.owner().getName().equals(owner) && !a.permissions().contains(PosixFilePermission.GROUP_WRITE)
+                    && !a.permissions().contains(PosixFilePermission.OTHERS_WRITE)) return "";
+            is = a.isRegularFile() ? a.owner().getName() + " " + PosixFilePermissions.toString(a.permissions()) : a.isSymbolicLink() ? "link" : "-";
         } catch (IOException e) {
-            return false;
+            is = String.valueOf(e.getMessage());
         }
+        return I18n.t(lang, "server.installCheck.pfOwnRules.rights", Map.of("file", local.toString(), "is", is));
     }
 
     /** Root's alone, and never half written. */

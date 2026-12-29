@@ -272,8 +272,8 @@ final class UpdatesReport {
         } else {
             r.put("vulnCountMismatch", I18n.tr("server.um.reportData.7"));
             // Without its totals line the list may be cut or empty for a reason that is not "no vulnerability": not
-            // "All good".
-            toDo.put(new JSONObject().put("urgency", 2)
+            // "All good". Not read at all: that is said above, once.
+            if (looked.read()) toDo.put(new JSONObject().put("urgency", 2)
                     .put("title", I18n.tr("mail.report.title.vulnUnchecked"))
                     .put("what", I18n.tr("server.um.reportData.7"))
                     .put("where", I18n.tr("server.um.reportData.8")));

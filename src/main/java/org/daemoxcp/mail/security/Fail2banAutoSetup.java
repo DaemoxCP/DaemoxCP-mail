@@ -379,10 +379,12 @@ public final class Fail2banAutoSetup {
         }
     }
 
-    /** The pf.conf with those lines at its end, where they apply too: they have "quick". */
+    /**
+     * The pf.conf with those lines before its first rule. Until 29/12/2026 they went at its end: a "pass in quick" of
+     * somebody's own above them let a banned address in.
+     */
     public static String withBanLines(String pfConf, java.util.List<String> lines) {
-        return pfConf + (pfConf.endsWith("\n") ? "" : "\n") + "\n# The bans, by hand and of fail2ban (" + org.daemoxcp.mail.system.Product.NAME + ")\n"
-                + String.join("\n", lines) + "\n";
+        return PfOrder.beforeRules(pfConf, "# The bans, by hand and of fail2ban (" + org.daemoxcp.mail.system.Product.NAME + ")\n" + String.join("\n", lines));
     }
 
     /** Creates the log file with perms 640 root:wheel if it does not exist. */

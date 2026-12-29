@@ -152,9 +152,15 @@ public final class Fail2banBans {
 
     // ---------- by hand ----------
 
-    /** The addresses no jail bans, whatever they do: nobody bans them by hand either. */
+    /**
+     * The addresses no jail bans, whatever they do: nobody bans them by hand either. Of its files, so with fail2ban stopped
+     * too, and of the jails at work. Not read is not "none": then nobody is banned.
+     */
     private List<String> never() {
-        List<String> out = new ArrayList<>();
+        if (!manager.isInstalled()) return List.of();
+        org.daemoxcp.mail.util.Shell.Result dump = Fail2banJailSettings.client.apply(List.of("-d"));
+        if (!dump.success()) throw refused("neverNotRead", Map.of());
+        List<String> out = new ArrayList<>(org.daemoxcp.mail.system.JailDump.neverBanned(dump.output()));
         for (List<String> of : Fail2banManager.perJail(manager.getJailList().activeJails, manager.settings::getIgnoreIps)) out.addAll(of);
         return out;
     }

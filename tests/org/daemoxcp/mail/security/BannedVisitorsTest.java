@@ -80,6 +80,7 @@ public class BannedVisitorsTest {
             names();
             thePanel();
             theFile();
+            theReload();
         } finally {
             BannedVisitors.script = realScript;
             BannedVisitors.folder = realFolder;
@@ -195,6 +196,32 @@ public class BannedVisitorsTest {
         check("an earlier one of the panel's: written again", BannedVisitors.ensure() && Files.readString(program).equals(BannedVisitors.scriptText()));
         Files.writeString(program, "#!/bin/sh\n# mine\nexit 0\n");
         check("one of someone else's: left", !BannedVisitors.ensure() && Files.readString(program).equals("#!/bin/sh\n# mine\nexit 0\n"));
+    }
+
+    static void theReload() throws Exception {
+        System.out.println("\n== 4b. nginx has to read the networks: tried again until it did");
+        BannedVisitors.ensure();
+        var real = BannedVisitors.reload;
+        int[] asked = {0};
+        boolean[] works = {false};
+        BannedVisitors.reload = () -> { asked[0]++; return new Shell.Result(works[0] ? 0 : 1, works[0] ? "" : "nginx: [emerg] no", false, List.of()); };
+        try {
+            List<String> one = List.of("198.51.0.0/16");
+            Files.deleteIfExists(program);
+            BannedVisitors.ensure();
+            String wrong = BannedVisitors.byHand(one);
+            check("a reload that fails is said (" + wrong + ")", wrong != null && wrong.contains("nginx did not take") && asked[0] == 1);
+            check("  and asked again at the next look, the file being right already", BannedVisitors.byHand(one) != null && asked[0] == 2);
+            works[0] = true;
+            check("  until it works", BannedVisitors.byHand(one) == null && asked[0] == 3);
+            check("  then no more", BannedVisitors.byHand(one) == null && asked[0] == 3);
+            works[0] = false;
+            check("the ban ended: the file goes, the reload fails", BannedVisitors.byHand(List.of()) != null && !Files.exists(base.resolve(BannedVisitors.NETWORKS)) && asked[0] == 4);
+            works[0] = true;
+            check("  asked again, and then no more", BannedVisitors.byHand(List.of()) == null && asked[0] == 5 && BannedVisitors.byHand(List.of()) == null && asked[0] == 5);
+        } finally {
+            BannedVisitors.reload = real;
+        }
     }
 
     static void thisServer() throws Exception {

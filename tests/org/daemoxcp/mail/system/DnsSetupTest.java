@@ -18,7 +18,7 @@ import java.util.Map;
  * that do not work, a network that stops port 853, servers without signatures, a cut in the middle, somebody else's
  * resolver, links in the resolver's folder. The same test in both panels.
  *
- * Run it from the project's folder: java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.DnsSetupTest
+ * Run it from the project's folder: java -cp "tests:target/daemoxcp-web.jar" org.daemoxcp.mail.system.DnsSetupTest
  */
 public class DnsSetupTest {
 
@@ -35,7 +35,7 @@ public class DnsSetupTest {
         final Map<String, String> rc = new LinkedHashMap<>();
         final List<String> calls = new ArrayList<>();
         List<String> network = new ArrayList<>(List.of("192.0.2.1", "192.0.2.2"));
-        boolean runs, port853 = true, signatures = true, breaks, setupFails;
+        boolean runs, port853 = true, signatures = true, certificate = true, breaks, setupFails;
         /** Servers that answer, besides the services' own. */
         List<String> alive = new ArrayList<>(List.of("192.0.2.1", "192.0.2.2", "198.51.100.53"));
         String port53 = "";
@@ -81,10 +81,11 @@ public class DnsSetupTest {
                     for (int i = 1; i < c.length; i++) rc.put(c[i].substring(0, c[i].indexOf('=')), c[i].substring(c[i].indexOf('=') + 1));
                     return "";
                 }
-                case "install" -> { Files.createDirectories(Path.of(c[c.length - 1])); return ""; }
+                case "nc" -> { if (!port853) throw new Exception("timed out"); return ""; }
                 case "sh" -> {
                     // From inside the real folder, a new file under the name: what install -S does.
                     Path dir = Path.of(c[4]);
+                    if (c.length == 5) { Files.createDirectories(dir.resolve("conf.d")); return ""; }
                     if (!dir.toRealPath().equals(dir)) throw new Exception("not the real folder");
                     Path to = dir.resolve(c[c.length - 1]);
                     Files.deleteIfExists(to);
@@ -142,7 +143,7 @@ public class DnsSetupTest {
             Path f = unbound.resolve("forward.conf");
             if (!Files.exists(f)) return true;
             String text = Files.readString(f);
-            if (text.contains("upstream: yes") ? !port853 : false) return false;
+            if (text.contains("upstream: yes") && !(port853 && certificate)) return false;
             return signatures;
         }
 
@@ -157,6 +158,11 @@ public class DnsSetupTest {
     static DnsSetup.Outcome to(String kind, String typed) {
         DnsSetup.Outcome o = DnsSetup.change(DnsSetup.chosen(kind, typed), s -> { });
         return o;
+    }
+
+    static List<Kind> inUse() {
+        DnsChoice now = DnsSetup.now();
+        return DnsSetup.options().stream().filter(o -> DnsSetup.used(o, now)).map(DnsChoice::kind).toList();
     }
 
     static boolean all(DnsSetup.Outcome o, DnsSetup.State worst) {
@@ -209,8 +215,15 @@ public class DnsSetupTest {
         m.port853 = false;
         o = to("quad9", "");
         check("a network that stops port 853: the same service without encryption, and said", o.done() && DnsSetup.now().kind() == Kind.QUAD9 && !DnsSetup.now().encrypted()
-                && o.checks().stream().anyMatch(c -> c.state() == DnsSetup.State.NOTE));
+                && o.checks().stream().anyMatch(c -> c.state() == DnsSetup.State.NOTE && c.text().contains("853")));
         m.port853 = true;
+        to("own", "");
+        m.certificate = false;
+        m.calls.clear();
+        o = to("quad9", "");
+        check("the port is open and the service does not answer encrypted: back, never without encryption and with a reason nobody looked at (" + o.checks() + ")",
+                !o.done() && m.files().equals(was) && m.calls.stream().noneMatch(c -> c.contains("local_unbound_forwarders=9.9.9.9 ")) && !o.checks().toString().contains("853"));
+        m.certificate = true;
         to("own", "");
         check("  and back to itself: as it was", m.files().equals(was));
         m.signatures = false;
@@ -219,7 +232,7 @@ public class DnsSetupTest {
         m.signatures = true;
         m.setupFails = true;
         o = to("google", "");
-        check("the setup fails: back, with its own words", !o.done() && m.files().equals(was) && o.checks().toString().contains("no space left"));
+        check("the setup fails: back at once, with its own words", m.calls.stream().noneMatch(c -> c.contains("local_unbound_forwarders=8.8.8.8 ")) && !o.done() && m.files().equals(was) && o.checks().toString().contains("no space left"));
         m.setupFails = false;
         Path good = DnsSetup.resolvconfConf;
         DnsSetup.resolvconfConf = dir.resolve("no-such-folder/resolvconf.conf");
@@ -278,6 +291,23 @@ public class DnsSetupTest {
         first = Files.readString(DnsSetup.resolvConf);
         check("the provider's are the network's", DnsSetup.now().kind() == Kind.NETWORK && DnsSetup.networks().equals(List.of("198.51.100.53")));
         check("chosen another, then theirs again: the same file", to("google", "").done() && to("network", "").done() && Files.readString(DnsSetup.resolvConf).replace("\n\n", "\n").endsWith(first));
+
+        System.out.println("\n== A network that gives a public service's addresses ==");
+        m = new Machine(dir.resolve("c"));
+        m.network = new ArrayList<>(List.of("1.1.1.1", "1.0.0.1"));
+        m.resolvconf();
+        check("asked directly: the service is named, and the choice in use is the network's", DnsSetup.now().kind() == Kind.CLOUDFLARE && inUse().equals(List.of(Kind.NETWORK)) && !DnsSetup.usesTyped(DnsSetup.now()));
+        DnsSetup.startCheck();
+        for (int i = 0; i < 200 && DnsSetup.status().has("step"); i++) Thread.sleep(25);
+        String seen = DnsSetup.status().getJSONObject("last").toString();
+        check("  looked at: it works, and no fault is made up (" + seen + ")", DnsSetup.status().getJSONObject("last").getBoolean("done") && !seen.contains("\"bad\"") && !seen.contains("853") && !DnsSetup.status().getBoolean("signed"));
+        check("  the service chosen: then it is that one, encrypted", to("cloudflare", "").done() && DnsSetup.now().encrypted() && inUse().equals(List.of(Kind.CLOUDFLARE)));
+        m.signatures = false;
+        m.alive.add("1.1.1.1");
+        check("the same address typed, and asked directly: it is the typed one", to("custom", "1.1.1.1").done() && inUse().equals(List.of(Kind.NETWORK)) == false && DnsSetup.usesTyped(DnsSetup.now())
+                && DnsSetup.status().getBoolean("customUsed"));
+        m.signatures = true;
+        m = new Machine(dir.resolve("d"));
 
         System.out.println("\n== The browser ==");
         var s = DnsSetup.start("nobody", "", (d, n) -> { });

@@ -69,16 +69,13 @@ public final class Followers {
     static void follow() { }
 
     /**
-     * The time zone is another one: what reads the clock for its work starts again. Postfix and Rspamd too, or fail2ban, last
+     * What reads the clock for its work: in a new time zone it starts again. Postfix and Rspamd too, or fail2ban, last
      * because it reads their logs, would find each wrong sign-in hours old, and ban nobody. Postfix without closing anything:
      * its processes end what they are doing, and the next ones have the new zone.
      */
-    static void zone() {
-        for (String s : List.of("syslogd", "cron", "postfix", "dovecot", "rspamd", "nginx", "fail2ban")) {
-            if (!DnsSetup.runner.run(Duration.ofSeconds(20), "/usr/sbin/service", s, "onestatus").success()) continue;
-            if (!DnsSetup.runner.run(Duration.ofMinutes(2), "/usr/sbin/service", s, s.equals("postfix") ? "onereload" : "onerestart").success())
-                LOGGER.warning("[Time] " + s + " was not started again: it keeps the time zone of before");
-        }
+    static List<TimeSetup.Reader> readers() {
+        return java.util.stream.Stream.of("syslogd", "cron", "postfix", "dovecot", "rspamd", "nginx", "fail2ban")
+                .map(s -> new TimeSetup.Reader(s, s, s.equals("postfix") ? "onereload" : "onerestart")).toList();
     }
 
     /** The lists' own servers, when the rest is asked of somebody else. */
@@ -175,6 +172,7 @@ public final class Followers {
      */
     public static void start() {
         DnsSetup.undoCut();
+        TimeSetup.finishCut();
         seen = DnsChoice.named(DnsSetup.read(DnsSetup.resolvConf));
         ScheduledExecutorService s = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "dns-watch");
@@ -186,6 +184,9 @@ public final class Followers {
 
     private static void watch() {
         try {
+            // A change made in the menu, its window closed halfway: not left so until the panel's next start.
+            DnsSetup.undoCut();
+            TimeSetup.finishCut();
             List<String> now = DnsChoice.named(DnsSetup.read(DnsSetup.resolvConf));
             if (!now.equals(seen) && !DnsSetup.busy()) {
                 seen = now;
@@ -220,7 +221,7 @@ public final class Followers {
      */
     static void refresh() {
         DnsChoice c = DnsSetup.now();
-        if (c.servers().isEmpty() || !c.throughOwn()) return;
+        if (c.servers().isEmpty() || DnsSetup.direct()) return;
         String is = DnsSetup.ownConf();
         if (!is.contains(DnsSetup.MARK)) return;
         Map<String, List<String>> servers = new LinkedHashMap<>();

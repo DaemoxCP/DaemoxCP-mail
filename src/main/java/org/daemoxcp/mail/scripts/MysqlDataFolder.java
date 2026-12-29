@@ -22,6 +22,9 @@ public final class MysqlDataFolder {
 # the next attempt goes on from there or begins again. root has its password ($MYSQL_ROOT_PASSWORD) from the start.
 make_mysql_data() {
     mysql_new="$MYSQL_DATA/.being-made"
+    mysql_say="$MYSQL_DATA.first"
+    # Left there only by a cut: the power, a kill
+    rm -rf "$mysql_say"
     [ -d "$MYSQL_DATA/mysql" ] && return 0
     [ -d "$MYSQL_DATA" ] || install -d -o mysql -g mysql -m 750 "$MYSQL_DATA" || return 1
     if [ ! -e "$mysql_new/.whole" ]; then
@@ -33,14 +36,17 @@ make_mysql_data() {
             return 1
         fi
         echo "Making MySQL's data folder..."
-        install -d -o mysql -g mysql -m 750 "$mysql_new" || return 1
-        # root's password in a file that only mysql reads, never among a program's arguments, and gone however this ends
+        # mkdir and chown -h follow no link that the user mysql, whose folder this is, could have put there
+        mkdir -m 750 "$mysql_new" && chown -h mysql:mysql "$mysql_new" || return 1
+        # root's password in a file that only root writes and mysql reads, beside MySQL's folder, where only root writes:
+        # never among a program's arguments, and gone however this ends
         (
-            trap 'rm -f "$mysql_new/.root.sql"' EXIT
+            mkdir -m 710 "$mysql_say" || exit 1
+            trap 'rm -rf "$mysql_say"' EXIT
             trap 'exit 1' HUP INT TERM
-            ( umask 077; printf "ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY '%s';\\n" "$MYSQL_ROOT_PASSWORD" > "$mysql_new/.root.sql" ) || exit 1
-            chown mysql:mysql "$mysql_new/.root.sql" || exit 1
-            /usr/local/libexec/mysqld --initialize-insecure --init-file="$mysql_new/.root.sql" --user=mysql --basedir=/usr/local \\
+            ( umask 027; printf "ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY '%s';\\n" "$MYSQL_ROOT_PASSWORD" > "$mysql_say/root.sql" ) || exit 1
+            chgrp mysql "$mysql_say" "$mysql_say/root.sql" || exit 1
+            /usr/local/libexec/mysqld --initialize-insecure --init-file="$mysql_say/root.sql" --user=mysql --basedir=/usr/local \\
                 --datadir="$mysql_new" --innodb-data-home-dir="$mysql_new" --innodb-log-group-home-dir="$mysql_new"
         )
         mysql_made=$?
@@ -50,7 +56,7 @@ make_mysql_data() {
             return 1
         fi
         sync
-        touch "$mysql_new/.whole" || return 1
+        mkdir "$mysql_new/.whole" || return 1
     fi
     for mysql_file in "$mysql_new"/*; do
         [ "${mysql_file##*/}" = mysql ] && continue

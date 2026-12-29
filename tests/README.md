@@ -384,7 +384,7 @@ what each number counts. The senders from outside are addresses of the run's dom
 Postfix refuses it as a sender.
 
 `MenuReinstall` is not a test but the driver of the full reinstallation from the menu
-(`ReinstallJob.runFromMenu`, the same function as the menu entry: it starts it detached with
+(`ServerInstallation.start`, the same function as the menu entry: it starts it detached with
 daemon(8) and follows its log) on a server where the panel has already started: it unlocks the
 protected packages, runs the script with the panel's turn, locks them again. It stops the mail,
 empties `/var/vmail` and changes the panel's MySQL password: only on a clone of a boot environment,

@@ -7,7 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
@@ -44,12 +46,12 @@ final class NginxFiles {
 
     /** At the panel's start. who and what are for the log. */
     static void putRight(String who, Right right, String what) {
+        Map<Path, String> before = new LinkedHashMap<>();
         try {
             if (Shell.resolve("nginx") == null) return;
             Shell.Result dump = Shell.run(Duration.ofSeconds(20), "nginx", "-T");
             Map<Path, String> wrong = dump.success() ? wrong(dump.output(), right) : Map.of();
             if (wrong.isEmpty()) return;
-            Map<Path, String> before = new LinkedHashMap<>();
             for (Path f : wrong.keySet()) before.put(f, Files.readString(f));
             for (Map.Entry<Path, String> e : wrong.entrySet()) {
                 ConfigBackups.copy(e.getKey(), StandardCopyOption.COPY_ATTRIBUTES);
@@ -66,7 +68,16 @@ final class NginxFiles {
             if (running) NginxReload.run(Duration.ofSeconds(30), "reload");
             LOGGER.warning("[" + who + "] ROLLED_BACK: nginx did not take it: " + (reload == null ? test : reload).outputTrim());
         } catch (Exception e) {
-            LOGGER.warning("[" + who + "] failed: " + e.getMessage());
+            // Whatever it stopped at (a file that cannot be written, a full disk), nothing is left half changed.
+            List<Path> not = new ArrayList<>();
+            before.forEach((f, text) -> {
+                try {
+                    if (!Files.readString(f).equals(text)) WholeFile.write(f, text);
+                } catch (Exception again) {
+                    not.add(f);
+                }
+            });
+            LOGGER.warning("[" + who + "] ROLLED_BACK: " + e.getMessage() + (not.isEmpty() ? "" : "; not put back as they were: " + not));
         }
     }
 }

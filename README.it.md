@@ -629,11 +629,14 @@ block in quick proto tcp from 198.51.100.0/24
 
 Il file deve essere di root, e solo root deve poterlo scrivere. Dopo un cambiamento: `service daemoxcp_mail restart` (la posta non
 si ferma). pf prende le regole tutte o nessuna, e FreeBSD lo fa partire senza regole quando trova un errore. Per questo il
-pannello chiede prima a pf: un file con un errore non viene letto, restano le regole che pf aveva accettato prima, e il registro
-e il controllo dell'installazione dicono quale riga è sbagliata.
+pannello chiede prima a pf, e `pf.conf` legge una copia del tuo file come pf l'ha accettato,
+`/var/db/daemoxcp-mail/pf.conf.local.accepted`. Un file con un errore, o che possono scrivere anche altri, non viene preso:
+restano le regole che pf aveva accettato prima, e il registro e il controllo dell'installazione dicono perché. Uno sbaglio fatto
+dopo non può lasciare il server senza firewall al prossimo avvio.
 
 Puoi anche tenere un `pf.conf` tutto tuo. Allora il pannello non lo tocca, e **queste protezioni le scrivi tu**:
 
+- i blocchi in pf: la pagina *Fail2ban* ci mette le loro righe, sopra le tue regole, solo se glielo chiedi;
 - la porta del pannello solo dagli indirizzi di Cloudflare;
 - il servizio dei metadati del fornitore (`169.254.169.254` e `fd00:ec2::254`) solo per root;
 - le regole della pagina *Firewall*: paesi, indirizzi ammessi e bloccati;
@@ -1409,8 +1412,9 @@ hai lasciato, e `bectl mount <il suo nome> /mnt` la mostra.
 Cosa fare quando il pannello non si raggiunge o non riesci a entrare. Tutto qui si fa da root via SSH. Se non risponde
 nemmeno SSH, forse il tuo indirizzo è bloccato: il blocco per gli accessi sbagliati al pannello e quello per i blocchi
 ripetuti chiudono ogni porta. Entra da un altro indirizzo (la
-connessione di un telefono) o dalla console del fornitore, e toglilo con `fail2ban-client unban <il tuo indirizzo>`; uno messo a mano da un
-amministratore, togliendo la sua riga da `/var/db/daemoxcp-mail/permaban.list`. I comandi che cominciano con
+connessione di un telefono) o dalla console del fornitore, e toglilo con `fail2ban-client unban <indirizzo>`:
+l'indirizzo è quello che mostra `fail2ban-client banned`, e con IPv6 il blocco di uno tiene fuori tutto il suo /64. Uno messo a mano da un
+amministratore si toglie togliendo la sua riga da `/var/db/daemoxcp-mail/permaban.list`. I comandi che cominciano con
 `java` si lanciano dalla cartella del pannello, `/home/panel`, col pannello acceso o spento.
 
 | Cosa è successo | Cosa fare |

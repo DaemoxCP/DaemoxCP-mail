@@ -130,7 +130,7 @@ public class AddressBansTest {
         AddressBans.refresh(false);
         check("the permanent bans of before go on, for ever", addresses().equals(List.of("203.0.113.7", "2001:db8:5:6::/64", "203.0.113.8"))
                 && AddressBans.list().stream().allMatch(b -> b.until() == null));
-        check("  under today's comment, their lines as they were", file().equals(AddressBans.HEAD + "203.0.113.7\n" + gone + "2001:db8:5:6::9\n203.0.113.8\n"));
+        check("  under today's comment, their lines as they were, the IPv6 one as pf is to read it at the machine's start", file().equals(AddressBans.HEAD + "203.0.113.7\n" + gone + "2001:db8:5:6::/64\n203.0.113.8\n"));
         check("  in pf an IPv6 one with its whole /64", kernel.contains("2001:db8:5:6::/64"));
         check("one of them ended from the page", AddressBans.remove("2001:db8:5:6::/64") && file().equals(AddressBans.HEAD + "203.0.113.7\n" + gone + "203.0.113.8\n"));
 

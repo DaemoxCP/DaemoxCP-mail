@@ -59,7 +59,7 @@ public class Fail2banIgnoredTest {
         f = Fail2banJailSettings.withIgnored(FILE, "rspamd", "203.0.113.9", true, FORCE);
         check("a jail without a section: one is made at the end", f.startsWith(FILE) && f.endsWith("\n[rspamd]\nignoreip = 127.0.0.0/8 ::1 198.51.100.7 203.0.113.9\n"));
         check("  and in an empty file", Fail2banJailSettings.withIgnored("", "rspamd", "203.0.113.9", true, List.of()).equals("[rspamd]\nignoreip = 203.0.113.9\n"));
-        check("a file that ends at the section's name", Fail2banJailSettings.withIgnored("[a]", "a", "10.1.1.1", true, List.of()).equals("[a]\nignoreip = 10.1.1.1\n"));
+        check("a file that ends at the section's name", Fail2banJailSettings.withIgnored("[a]", "a", "10.1.1.1", true, List.of()).equals("[a]\nignoreip = 10.1.1.1"));
 
         System.out.println("\n== Removed ==");
         String two = FILE.replace("10.0.0.10\n", "10.0.0.10 10.0.0.1, 2001:db8::/64\n");

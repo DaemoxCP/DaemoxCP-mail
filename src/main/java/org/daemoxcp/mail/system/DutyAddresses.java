@@ -3,9 +3,11 @@ package org.daemoxcp.mail.system;
 import org.daemoxcp.mail.Main;
 import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.ErrorText;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -85,20 +87,42 @@ public final class DutyAddresses {
     }
 
     /** The step of "Set up everything": done, or what it needs. The destination is one a person chose already, or the only one. */
-    static JSONObject step(MailDatabase.Domain d) throws Exception {
-        List<String> missing = missing(List.of(d), Main.mailDatabase.mailboxStore.getAllMailboxes(), Main.mailDatabase.aliasStore.getAllAliases());
-        String to = missing.isEmpty() ? null : proposedNow();
-        if (!missing.isEmpty() && to == null)
-            return new JSONObject().put("success", false).put("error", I18n.tr("server.duty.noSource", Map.of("list", String.join(", ", missing))));
-        return make(List.of(d), to);
+    static JSONObject step(MailDatabase.Domain d) {
+        try {
+            List<String> missing = missing(List.of(d), Main.mailDatabase.mailboxStore.getAllMailboxes(), Main.mailDatabase.aliasStore.getAllAliases());
+            String to = missing.isEmpty() ? null : proposedNow();
+            if (!missing.isEmpty() && to == null)
+                return new JSONObject().put("success", false).put("error", I18n.tr("server.duty.noSource", Map.of("list", String.join(", ", missing))));
+            return make(List.of(d), to);
+        } catch (Exception e) {
+            // One step that fails: the ones after it are made all the same.
+            return new JSONObject().put("success", false).put("error", ErrorText.detail("DutyAddresses", e));
+        }
     }
 
     private static JSONObject make(List<MailDatabase.Domain> domains, String to) throws Exception {
-        List<String> made = new ArrayList<>();
+        List<String> made = new ArrayList<>(), not = new ArrayList<>();
+        String why = "MySQL";
         for (String address : missing(domains, Main.mailDatabase.mailboxStore.getAllMailboxes(), Main.mailDatabase.aliasStore.getAllAliases()))
-            for (MailDatabase.Domain d : domains)
-                if (address.endsWith("@" + lower(d.domain)) && Main.mailDatabase.aliasStore.addAlias(d.id, address, to) > 0) made.add(address);
-        return new JSONObject().put("success", true).put("created", new JSONArray(made)).put("note", made.isEmpty()
-                ? I18n.tr("server.duty.none") : I18n.tr("server.duty.done", Map.of("list", String.join(", ", made), "to", to)));
+            for (MailDatabase.Domain d : domains) {
+                if (!address.endsWith("@" + lower(d.domain))) continue;
+                try {
+                    if (answer(d.id, address, to)) made.add(address);
+                    else not.add(address);
+                } catch (SQLException e) {
+                    not.add(address);
+                    why = ErrorText.detail("DutyAddresses", e);
+                }
+            }
+        JSONObject r = new JSONObject().put("success", not.isEmpty()).put("created", new JSONArray(made));
+        if (!not.isEmpty()) return r.put("error", I18n.tr("server.duty.notAll", Map.of("list", String.join(", ", not), "why", why)));
+        return r.put("note", made.isEmpty() ? I18n.tr("server.duty.none") : I18n.tr("server.duty.done", Map.of("list", String.join(", ", made), "to", to)));
+    }
+
+    /** Its alias towards that mailbox: made, or turned on again when it is there and off (the table takes each pair once). */
+    private static boolean answer(int domainId, String address, String to) throws SQLException {
+        for (MailDatabase.Alias a : Main.mailDatabase.aliasStore.getAliasesBySource(address))
+            if (a.destination != null && lower(a.destination.trim()).equals(to)) return Main.mailDatabase.aliasStore.updateAliasStatus(a.id, true);
+        return Main.mailDatabase.aliasStore.addAlias(domainId, address, to) > 0;
     }
 }

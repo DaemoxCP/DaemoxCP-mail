@@ -124,10 +124,14 @@
         // mail to an address that is already read, or keep the reports in a mailbox of their own.
         function adReports(reportList) {
             if (!reportList) return '';
+            if (reportList.off) {
+                return '<div class="alert alert-warning py-2 small mb-0 mt-2">'
+                     + '<i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>' + escHtml(reportList.off) + '</div>';
+            }
             if (reportList.exists) {
                 return '<div class="alert alert-success py-2 small mb-0 mt-2">'
                      + '<i class="fas fa-inbox me-1" aria-hidden="true"></i>'
-                     + escHtml(reportList.destination ? t('ad.reportsToFwd', { address: reportList.address, kind: reportList.type, to: reportList.destination }) : t('ad.reportsTo', { address: reportList.address, kind: reportList.type })) + '</div>';
+                     + escHtml(reportList.destination ? t('ad.reportsToFwd', { address: reportList.address, kind: reportList.kind, to: reportList.destination }) : t('ad.reportsTo', { address: reportList.address, kind: reportList.kind })) + '</div>';
             }
             return '<div class="card mt-2"><div class="card-body py-3">'
                  + '<div class="small mb-3"><i class="fas fa-inbox me-1" aria-hidden="true"></i>'

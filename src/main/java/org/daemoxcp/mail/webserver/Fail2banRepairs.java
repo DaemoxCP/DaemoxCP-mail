@@ -412,7 +412,7 @@ final class Fail2banRepairs {
     /**
      * Adds to /etc/pf.conf the lines of the bans it does not have ({@code Fail2banAutoSetup.missingBanLines}). Safe operation:
      *  - does not remove existing rules
-     *  - adds them at the end: their rules have "quick", so they apply there too
+     *  - adds them above the first rule: below one of somebody's own with "quick" they would not be looked at
      *  - only a text pfctl accepts replaces pf.conf, in one step, with a copy of the one before (PfConfFile)
      *  - if pf is running it loads it, and if pf refuses it the pf.conf of before goes back
      */

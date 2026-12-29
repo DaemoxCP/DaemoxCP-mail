@@ -5,12 +5,20 @@ import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.Shell;
 import org.json.JSONObject;
 
+import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.TimeZone;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.logging.Logger;
 
 /**
@@ -44,25 +52,93 @@ public final class TimeSetup {
                 .put("areas", ZoneList.groups(SystemTimeZone.all()));
     }
 
+    /** How a change of zone ended: {@code not}, why the server does not have it, or null; {@code off}, what did not start again in it. */
+    public record Change(String not, List<String> off) {
+        /** What to do about those; "" when all of them did. */
+        public String warning() { return off.isEmpty() ? "" : I18n.tr("console.time.off", Map.of("services", String.join(", ", off))); }
+    }
+
     /** The zone from the browser. */
     public static JSONObject change(String zone) {
         String why = SystemTimeZone.problem(zone);
-        if (why == null) why = setZone(zone);
-        return why == null ? status().put("changed", true) : new JSONObject().put("success", false).put("error", why);
+        Change c = why != null ? new Change(why, List.of()) : setZone(zone);
+        return c.not() == null ? status().put("changed", true).put("off", c.warning()) : new JSONObject().put("success", false).put("error", c.not());
     }
 
     /**
      * With FreeBSD's own tool, never cp: /etc/localtime is a link into /usr/share/zoneinfo, and cp writes THROUGH the link,
      * over the old zone's file (from UTC to Europe/Rome, UTC itself became Rome's time: measured on 20/11/2026). -s does not
-     * ask about the machine's own clock. Null when the server has the zone.
+     * ask about the machine's own clock.
      */
-    public static String setZone(String zone) {
+    public static Change setZone(String zone) {
         Shell.Result r = Shell.run(Duration.ofSeconds(30), "/usr/sbin/tzsetup", "-s", zone);
-        if (!r.success() || !SystemTimeZone.current().equals(zone)) return not(r);
+        if (!r.success() || !SystemTimeZone.current().equals(zone)) return new Change(not(r), List.of());
         LOGGER.info("[Time] DONE: the server's time zone is " + zone);
         TimeZone.setDefault(TimeZone.getTimeZone(zone));
-        Followers.zone();
-        return null;
+        Followers.follow();
+        return new Change(null, readersAgain());
+    }
+
+    // ===================== What reads the clock for its work =====================
+
+    /** A service that keeps the time zone it started with; {@code before}: the words that take the command into a jail. */
+    record Reader(String name, String service, String action, String... before) {
+        private Shell.Result run(Duration limit, String what) {
+            List<String> c = new ArrayList<>(List.of(before));
+            c.addAll(List.of("/usr/sbin/service", service, what));
+            return DnsSetup.runner.run(limit, c.toArray(String[]::new));
+        }
+        boolean on() { return run(Duration.ofSeconds(20), "onestatus").success(); }
+        boolean again() {
+            if (!run(Duration.ofMinutes(2), action).success()) return false;
+            // The first moments after a start can still say "not running".
+            for (int i = 0; i < 5; i++) {
+                if (on()) return true;
+                DnsSetup.rest();
+            }
+            return false;
+        }
+    }
+
+    private static final ReentrantLock READERS = new ReentrantLock();
+
+    /** The names of those still to be started again: with it on the disk, a change cut halfway has left one of them off. */
+    private static Path owed() { return DnsSetup.state.resolve("time-zone-owed"); }
+
+    /** Those that are on start again, one after the other; the names of the ones that did not. */
+    static List<String> readersAgain() { return readers(false); }
+
+    /** Was a change of zone cut halfway, or is one at work? */
+    public static boolean owes() { return Files.exists(owed()); }
+
+    /** A change of zone cut halfway (the menu's window closed, a kill): the ones left are started again. */
+    public static void finishCut() { if (owes()) readers(true); }
+
+    private static List<String> readers(boolean left) {
+        if (!left) READERS.lock();
+        else if (!READERS.tryLock()) return List.of();
+        try (FileChannel c = FileChannel.open(DnsSetup.state.resolve("time.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE); FileLock l = left ? c.tryLock() : c.lock()) {
+            // The terminal menu, or the panel, is at it at this moment.
+            if (l == null) return List.of();
+            List<String> were = left ? Files.readAllLines(owed()) : null;
+            List<Reader> which = new ArrayList<>(Followers.readers().stream().filter(r -> left ? were.contains(r.name()) : r.on()).toList());
+            List<String> not = new ArrayList<>();
+            while (!which.isEmpty()) {
+                Followers.put(owed(), String.join("\n", which.stream().map(Reader::name).toList()) + "\n");
+                Reader r = which.removeFirst();
+                if (r.again()) continue;
+                not.add(r.name());
+                LOGGER.warning("[Time] " + r.name() + " did not start again for the new time zone: it may be off");
+            }
+            Files.deleteIfExists(owed());
+            if (left) LOGGER.warning("[Time] a change of time zone had been cut halfway: " + String.join(", ", were) + " started again");
+            return not;
+        } catch (IOException e) {
+            LOGGER.warning("[Time] what reads the clock was not started again: " + e.getMessage());
+            return List.of(I18n.tr("console.time.off.all"));
+        } finally {
+            READERS.unlock();
+        }
     }
 
     /** ntpd turned on from the browser. */

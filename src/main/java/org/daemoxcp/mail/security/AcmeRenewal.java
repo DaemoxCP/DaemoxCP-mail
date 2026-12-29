@@ -123,10 +123,10 @@ public final class AcmeRenewal {
             long daysUntilExpiry = info.daysUntilExpiry;
             int threshold = thresholdFor(info);
             if (isOwn(setting("ssl_type", ""), info)) {
-                String msg = I18n.tr("server.acme.ownCert", Map.of("n", String.valueOf(daysUntilExpiry), "cn", String.valueOf(info.commonName)));
+                AcmeManager.CertificateResult own = own(info);
                 AcmeManager.LOGGER.info("[ACME] The certificate in use was pasted by an administrator and is not of Let's Encrypt: never replaced by itself ("
-                        + daysUntilExpiry + " days left)");
-                return checked(now, "INFO", msg, new AcmeManager.CertificateResult(true, msg, null));
+                        + (info.expired ? "expired" : daysUntilExpiry + " days left") + ")");
+                return checked(now, own.success ? "INFO" : "FAIL", own.message, own);
             }
             String host = renewalHost(info);
 
@@ -157,6 +157,13 @@ public final class AcmeRenewal {
             String msg = I18n.tr("server.acme.error", Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("AcmeRenewal", e)));
             return checked(now, "FAIL", msg, new AcmeManager.CertificateResult(false, msg, null));
         }
+    }
+
+    /** What is said of a certificate of the administrator's own: the days it has left, or that it has expired. */
+    static AcmeManager.CertificateResult own(AcmeManager.CertificateInfo info) {
+        String name = String.valueOf(info.commonName);
+        return info.expired ? new AcmeManager.CertificateResult(false, I18n.tr("server.acme.ownCertExpired", Map.of("cn", name)), null)
+                : new AcmeManager.CertificateResult(true, I18n.tr("server.acme.ownCert", Map.of("n", String.valueOf(info.daysUntilExpiry), "cn", name)), null);
     }
 
     /**

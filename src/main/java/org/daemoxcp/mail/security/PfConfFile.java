@@ -111,7 +111,7 @@ public final class PfConfFile {
     }
 
     /** pf is enabled: "Status: Enabled" in pfctl -s info, whose exit code is 0 either way. */
-    static boolean enabled() {
+    public static boolean enabled() {
         return Shell.run(Duration.ofSeconds(15), pfctl, "-s", "info").output().contains("Status: Enabled");
     }
 

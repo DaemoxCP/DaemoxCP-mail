@@ -127,10 +127,28 @@ public class FollowersTest {
 
         System.out.println("\n== The time zone ==");
         calls.clear();
-        Followers.zone();
+        List<String> not = TimeSetup.readersAgain();
+        check("all of them did", not.isEmpty() && !TimeSetup.owes());
         check("what reads the clock for its work starts again, only if it is on, fail2ban last " + calls.stream().filter(c -> c.matches(".* onere(start|load)")).toList(),
                 calls.stream().filter(c -> c.matches(".* onere(start|load)")).map(c -> c.replace("/usr/sbin/service ", "")).toList()
                         .equals(List.of("syslogd onerestart", "cron onerestart", "postfix onereload", "rspamd onerestart", "nginx onerestart", "fail2ban onerestart")));
+
+        System.out.println("\n== A change of time zone cut halfway ==");
+        calls.clear();
+        DnsSetup.Runner whole = DnsSetup.runner;
+        DnsSetup.runner = (l, c) -> {
+            if (String.join(" ", c).endsWith("rspamd onerestart")) throw new Error("the window was closed");
+            return whole.run(l, c);
+        };
+        try { TimeSetup.readersAgain(); check("the cut came", false); } catch (Error e) { check("the cut came: what is left is written down", TimeSetup.owes()); }
+        DnsSetup.runner = whole;
+        calls.clear();
+        TimeSetup.finishCut();
+        check("it is gone through again from the one that was cut " + calls, !TimeSetup.owes() && calls.stream().filter(c -> c.matches(".* onere(start|load)")).toList().getFirst().endsWith("rspamd onerestart")
+                && calls.stream().noneMatch(c -> c.endsWith("postfix onereload")));
+        calls.clear();
+        TimeSetup.finishCut();
+        check("  once only", calls.isEmpty());
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);

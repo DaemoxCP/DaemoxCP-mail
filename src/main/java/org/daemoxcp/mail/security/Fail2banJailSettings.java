@@ -1,8 +1,14 @@
 package org.daemoxcp.mail.security;
 
-import java.nio.file.*;
-import java.util.regex.*;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.system.JailDump;
+import org.daemoxcp.mail.system.JailSection;
+import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
 /**
@@ -28,8 +34,56 @@ public final class Fail2banJailSettings {
     private static final int DEFAULT_FIND_TIME = 600;      // 10 minutes
     private static final int DEFAULT_MAX_RETRY = 5;
 
-    /** Standard path of jail.local on a FreeBSD pkg installation. */
-    private static final String JAIL_LOCAL_PATH = "/usr/local/etc/fail2ban/jail.local";
+    /** The administrator's files, and fail2ban-client; variables only for the tests. */
+    static Path jailLocal = Path.of(Fail2banManager.JAIL_LOCAL), jailFolder = Path.of(Fail2banManager.JAIL_D);
+    static java.util.function.Function<List<String>, Shell.Result> client =
+            arguments -> Fail2banClient.run(java.time.Duration.ofSeconds(30), arguments.toArray(new String[0]));
+
+    /**
+     * The files that may have a jail's section, the one that wins first: fail2ban reads jail.d's .conf, then jail.local, then
+     * jail.d's .local, and the last one it reads counts. Until 29/12/2026 jail.local came first: with the section in a file
+     * of jail.d too, what the page saved changed nothing.
+     */
+    private static List<Path> files() throws IOException {
+        List<Path> local = new ArrayList<>(), conf = new ArrayList<>();
+        if (Files.isDirectory(jailFolder)) try (java.util.stream.Stream<Path> s = Files.list(jailFolder)) {
+            s.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
+                if (p.toString().endsWith(".local")) local.add(p);
+                else if (p.toString().endsWith(".conf")) conf.add(p);
+            });
+        }
+        local.add(jailLocal);
+        local.addAll(conf);
+        return local;
+    }
+
+    /** The file whose section of this jail counts; null when none has one. */
+    private static Path file(String jail) throws IOException {
+        for (Path p : files()) if (Files.isRegularFile(p) && JailSection.has(Files.readString(p), jail)) return p;
+        return null;
+    }
+
+    /** What the section says of a key, without a comment after it; null when it says nothing. */
+    private static String own(String text, String jail, String key) {
+        List<String> value = JailSection.value(text, jail, key);
+        return value == null ? null : String.join(" ", value).replaceFirst("\\s;.*", "").strip();
+    }
+
+    /**
+     * A number of the jail: what fail2ban reads in all of its files, or the section alone when it does not start this jail.
+     * A time may be written 10m, 1h or 1d 12h, and fail2ban itself says how many seconds that is; -1 is for ever. Until
+     * 29/12/2026 the page showed 1 for 1h, and saving the form made it one second.
+     */
+    private static int number(java.util.Map<String, List<String>> read, String own, String key, int otherwise) {
+        List<String> all = read == null ? null : read.get(key);
+        String value = all == null || all.isEmpty() ? own : all.getLast();
+        if (value == null || value.isEmpty()) return otherwise;
+        if (!value.matches("-?[0-9]{1,18}")) {
+            Shell.Result r = client.apply(List.of("--str2sec", value));
+            value = r.success() ? r.outputTrim() : "";
+        }
+        return value.matches("-?[0-9]{1,18}") ? (int) Math.max(-1, Math.min(Integer.MAX_VALUE, Long.parseLong(value))) : otherwise;
+    }
 
     /**
      * Get jail configuration
@@ -39,50 +93,19 @@ public final class Fail2banJailSettings {
         config.name = jailName;
 
         try {
-            // Look for the [jailName] section in ALL the possible files:
-            //   1. /usr/local/etc/fail2ban/jail.local                     (main jail file)
-            //   2. /usr/local/etc/fail2ban/jail.d/*.local                 (additional jails in jail.d)
-            //   3. /usr/local/etc/fail2ban/jail.d/*.conf                  (same, but .conf)
-            // Stop at the first file where [jailName] is found.
-            java.util.List<Path> candidates = new java.util.ArrayList<>();
-            candidates.add(Paths.get(Fail2banManager.JAIL_LOCAL));
-            try {
-                Path jailDir = Paths.get(Fail2banManager.JAIL_D);
-                if (Files.isDirectory(jailDir)) {
-                    try (java.util.stream.Stream<Path> stream = Files.list(jailDir)) {
-                        stream.filter(p -> {
-                                String n = p.getFileName().toString();
-                                return n.endsWith(".local") || n.endsWith(".conf");
-                            })
-                            .forEach(candidates::add);
-                    }
-                }
-            } catch (Exception ignored) {}
-
-            Pattern sectionPattern = Pattern.compile(
-                "\\[" + Pattern.quote(jailName) + "\\]([^\\[]+)",
-                Pattern.CASE_INSENSITIVE
-            );
-
-            for (Path candidate : candidates) {
-                if (!Files.exists(candidate)) continue;
-                String jailContent = Files.readString(candidate);
-                java.util.regex.Matcher matcher = sectionPattern.matcher(jailContent);
-                if (matcher.find()) {
-                    String section = matcher.group(1);
-                    config.found = true;
-
-                    // Parse values
-                    config.enabled = parseConfigBool(section, "enabled");
-                    config.port = parseConfigValue(section, "port");
-                    config.filter = parseConfigValue(section, "filter");
-                    config.logpath = parseConfigValue(section, "logpath");
-                    config.maxRetry = parseConfigInt(section, "maxretry", DEFAULT_MAX_RETRY);
-                    config.findTime = parseConfigInt(section, "findtime", DEFAULT_FIND_TIME);
-                    config.banTime = parseConfigInt(section, "bantime", DEFAULT_BAN_TIME);
-                    break;
-                }
-            }
+            Path file = file(jailName);
+            String text = file == null ? "" : Files.readString(file);
+            Shell.Result dump = client.apply(List.of("-d"));
+            java.util.Map<String, List<String>> read = dump.success() ? JailDump.of(dump.output(), jailName) : null;
+            config.found = file != null || read != null;
+            String enabled = own(text, jailName, "enabled");
+            config.enabled = read != null || enabled != null && enabled.toLowerCase(java.util.Locale.ROOT).matches("true|yes|on|1");
+            config.port = own(text, jailName, "port");
+            config.filter = own(text, jailName, "filter");
+            config.logpath = own(text, jailName, "logpath");
+            config.maxRetry = number(read, own(text, jailName, "maxretry"), "maxretry", DEFAULT_MAX_RETRY);
+            config.findTime = number(read, own(text, jailName, "findtime"), "findtime", DEFAULT_FIND_TIME);
+            config.banTime = number(read, own(text, jailName, "bantime"), "bantime", DEFAULT_BAN_TIME);
 
         } catch (Exception e) {
             config.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banJailSettings", e);
@@ -155,70 +178,20 @@ public final class Fail2banJailSettings {
      *
      * Returns true if the file was written successfully.
      */
-    private boolean persistJailConfig(String jailName, int maxRetry, int findTime, int banTime) {
+    boolean persistJailConfig(String jailName, int maxRetry, int findTime, int banTime) {
         try {
-            // Look for the [jailName] section in all possible config files and modify
-            // the one where it is found. If not found, return false (the caller will decide).
-            java.util.List<java.nio.file.Path> candidates = new java.util.ArrayList<>();
-            candidates.add(java.nio.file.Paths.get(JAIL_LOCAL_PATH));
-            try {
-                java.nio.file.Path jailDir = java.nio.file.Paths.get(Fail2banManager.JAIL_D);
-                if (java.nio.file.Files.isDirectory(jailDir)) {
-                    try (java.util.stream.Stream<java.nio.file.Path> s = java.nio.file.Files.list(jailDir)) {
-                        s.filter(p -> {
-                            String n = p.getFileName().toString();
-                            return n.endsWith(".local") || n.endsWith(".conf");
-                        }).forEach(candidates::add);
-                    }
-                }
-            } catch (Exception ignored) {}
-
-            String marker = "[" + jailName + "]";
-            for (java.nio.file.Path path : candidates) {
-                if (!java.nio.file.Files.exists(path)) continue;
-                String content = java.nio.file.Files.readString(path, java.nio.charset.StandardCharsets.UTF_8);
-                int sectionStart = content.indexOf(marker);
-                if (sectionStart < 0) continue;
-
-                int next = content.indexOf("\n[", sectionStart + marker.length());
-                int sectionEnd = (next < 0) ? content.length() : next + 1;
-
-                String section = content.substring(sectionStart, sectionEnd);
-                String updated = section;
-                updated = setOrAddKey(updated, "maxretry", String.valueOf(maxRetry));
-                updated = setOrAddKey(updated, "findtime", String.valueOf(findTime));
-                updated = setOrAddKey(updated, "bantime",  String.valueOf(banTime));
-
-                String newContent = content.substring(0, sectionStart) + updated + content.substring(sectionEnd);
-                WholeFile.write(path, newContent);
-
-                reloadFail2banQuiet();
-                return true;
-            }
-
-            // Fallback: the [jailName] section does not exist in ANY editable file
-            // (this happens for jails like dovecot/postfix-auth defined only in /usr/local/etc/fail2ban/jail.conf,
-            // the package's file, which should not be touched).
-            // -> We create/append the section in jail.local: it is the pattern fail2ban recommends to
-            //   override the jail.conf defaults without modifying it.
-            java.nio.file.Path jailLocal = java.nio.file.Paths.get(JAIL_LOCAL_PATH);
-            StringBuilder appended = new StringBuilder();
-            if (java.nio.file.Files.exists(jailLocal)) {
-                String existing = java.nio.file.Files.readString(jailLocal, java.nio.charset.StandardCharsets.UTF_8);
-                appended.append(existing);
-                if (!existing.endsWith("\n")) appended.append("\n");
-                appended.append("\n");
-            } else {
-                // Also create the parent directories if necessary
-                try { java.nio.file.Files.createDirectories(jailLocal.getParent()); } catch (Exception ignored) {}
-                appended.append("# Generated by the panel\n\n");
-            }
-            appended.append("[").append(jailName).append("]\n");
-            appended.append("enabled  = true\n");
-            appended.append("maxretry = ").append(maxRetry).append("\n");
-            appended.append("findtime = ").append(findTime).append("\n");
-            appended.append("bantime  = ").append(banTime).append("\n");
-            WholeFile.write(jailLocal, appended.toString());
+            Path path = file(jailName);
+            // A jail that is only in the package's jail.conf, which is not to be touched: its section goes in jail.local, as
+            // fail2ban recommends.
+            if (path == null) path = jailLocal;
+            if (!Files.exists(path)) Files.createDirectories(path.getParent());
+            String text = Files.exists(path) ? Files.readString(path) : "# Generated by the panel\n";
+            if (!JailSection.has(text, jailName))
+                text += (text.isEmpty() || text.endsWith("\n") ? "" : "\n") + "\n[" + jailName + "]\nenabled = true\n";
+            text = JailSection.with(text, jailName, "bantime", List.of("" + banTime));
+            text = JailSection.with(text, jailName, "findtime", List.of("" + findTime));
+            text = JailSection.with(text, jailName, "maxretry", List.of("" + maxRetry));
+            WholeFile.write(path, text);
             reloadFail2banQuiet();
             return true;
         } catch (Exception e) {
@@ -229,7 +202,7 @@ public final class Fail2banJailSettings {
 
     /** Reload fail2ban ignoring errors (best-effort after a file change). */
     private void reloadFail2banQuiet() {
-        Fail2banClient.run(java.time.Duration.ofSeconds(15), "reload");
+        client.apply(List.of("reload"));
     }
 
     /**
@@ -257,44 +230,18 @@ public final class Fail2banJailSettings {
             return r;
         }
         try {
-            // Search all the possible files
-            java.util.List<java.nio.file.Path> candidates = new java.util.ArrayList<>();
-            candidates.add(java.nio.file.Paths.get(JAIL_LOCAL_PATH));
-            try {
-                java.nio.file.Path jd = java.nio.file.Paths.get(Fail2banManager.JAIL_D);
-                if (java.nio.file.Files.isDirectory(jd)) {
-                    try (java.util.stream.Stream<java.nio.file.Path> s = java.nio.file.Files.list(jd)) {
-                        s.filter(p -> {
-                            String n = p.getFileName().toString();
-                            return n.endsWith(".local") || n.endsWith(".conf");
-                        }).forEach(candidates::add);
-                    }
-                }
-            } catch (Exception ignored) {}
-
-            String marker = "[" + jailName + "]";
-            for (java.nio.file.Path path : candidates) {
-                if (!java.nio.file.Files.exists(path)) continue;
-                String content = java.nio.file.Files.readString(path, java.nio.charset.StandardCharsets.UTF_8);
-                int sectionStart = content.indexOf(marker);
-                if (sectionStart < 0) continue;
-                int next = content.indexOf("\n[", sectionStart + marker.length());
-                int sectionEnd = (next < 0) ? content.length() : next + 1;
-
-                String section = content.substring(sectionStart, sectionEnd);
-                String updated = setOrAddKey(section, "filter", newFilter);
+            Path path = file(jailName);
+            if (path != null) {
+                String content = Files.readString(path), newContent = JailSection.with(content, jailName, "filter", List.of(newFilter));
                 boolean active = answers(jailName);
 
                 // Backup before writing
-                java.nio.file.Files.copy(path,
-                    manager.backupCopy(path));
-
-                String newContent = content.substring(0, sectionStart) + updated + content.substring(sectionEnd);
+                Files.copy(path, manager.backupCopy(path));
                 WholeFile.write(path, newContent);
 
                 // A filter that is not there, or that fail2ban cannot read: the reload skips the jail, and may still say it
                 // went well. A jail that answered and does not any more has refused it: the file goes back.
-                org.daemoxcp.mail.util.Shell.Result reload = Fail2banClient.run(java.time.Duration.ofSeconds(15), "reload");
+                Shell.Result reload = client.apply(List.of("reload"));
                 if (!reload.success() || (active && !answers(jailName))) {
                     WholeFile.write(path, content);
                     reloadFail2banQuiet();
@@ -316,7 +263,7 @@ public final class Fail2banJailSettings {
     }
 
     private static boolean answers(String jail) {
-        return Fail2banClient.run(java.time.Duration.ofSeconds(15), "status", jail).success();
+        return client.apply(List.of("status", jail)).success();
     }
 
     /**
@@ -356,11 +303,16 @@ public final class Fail2banJailSettings {
             r.message = I18n.tr("server.f2bm.badJail");
             return r;
         }
-        if (!isValidIpOrCidr(ip)) {
+        // As the bans by hand read it: an IPv6 address alone is its /64, whoever has one having them all, and a network has
+        // no bits after its prefix. Until 29/12/2026 it was kept as it was typed: an IPv6 connection that changed its address
+        // the next day was banned all the same.
+        BanList.Read read = BanList.read(ip);
+        if (!read.ok()) {
             r.success = false;
-            r.message = I18n.tr("server.f2bm.badIp");
+            r.message = I18n.tr("server.guard.address." + read.refused(), java.util.Map.of("hint", read.hint()));
             return r;
         }
+        ip = r.ip = read.address();
         try {
             // 1. Runtime
             manager.client("set", jailName, "addignoreip", ip);
@@ -422,8 +374,8 @@ public final class Fail2banJailSettings {
     private boolean persistIgnored(String jailName, String ip, boolean add) {
         try {
             java.util.List<String> inForce = getIgnoreIps(jailName);
-            java.nio.file.Path path = findJailConfigFile(jailName);
-            if (path == null) path = java.nio.file.Paths.get(JAIL_LOCAL_PATH);
+            Path path = file(jailName);
+            if (path == null) path = jailLocal;
             boolean there = java.nio.file.Files.exists(path);
             String content = there ? java.nio.file.Files.readString(path, java.nio.charset.StandardCharsets.UTF_8) : "";
             String next = withIgnored(content, jailName, ip, add, inForce);
@@ -442,27 +394,17 @@ public final class Fail2banJailSettings {
      * section's own line; without one, from what fail2ban has in force, which is what [DEFAULT] gives it. Pure.
      */
     static String withIgnored(String content, String jailName, String ip, boolean add, java.util.List<String> inForce) {
-        String marker = "[" + jailName + "]";
-        int start = content.indexOf(marker);
-        String before = start < 0 ? content + (content.isEmpty() || content.endsWith("\n") ? "" : "\n") + (content.isEmpty() ? "" : "\n") : content.substring(0, start);
-        int next = start < 0 ? -1 : content.indexOf("\n[", start + marker.length());
-        String section = start < 0 ? marker + "\n" : content.substring(start, next < 0 ? content.length() : next + 1);
-        String after = next < 0 ? "" : content.substring(next + 1);
-
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^([ \\t]*)ignoreip[ \\t]*=[ \\t]*(.*)$").matcher(section);
-        boolean line = m.find();
-        java.util.LinkedHashSet<String> list = new java.util.LinkedHashSet<>(line
-                ? java.util.Arrays.asList(m.group(2).trim().split("[\\s,]+")) : inForce);
+        List<String> line = JailSection.value(content, jailName, "ignoreip");
+        java.util.LinkedHashSet<String> list = new java.util.LinkedHashSet<>(line != null
+                ? java.util.Arrays.asList(String.join(" ", line).trim().split("[\\s,]+")) : inForce);
         list.remove("");
         boolean had = list.stream().anyMatch(a -> sameAddress(a, ip));
+        if (line != null && had == add) return content;
         if (!add) list.removeIf(a -> sameAddress(a, ip));
         else if (!had) list.add(ip);
-        if (line && had == add) return content;
-        String value = "ignoreip = " + String.join(" ", list);
-        int head = section.indexOf('\n') + 1;
-        if (line) section = section.substring(0, m.start()) + m.group(1) + value + section.substring(m.end());
-        else section = head == 0 ? section + "\n" + value + "\n" : section.substring(0, head) + value + "\n" + section.substring(head);
-        return before + section + after;
+        String text = JailSection.has(content, jailName) ? content
+                : content + (content.isEmpty() || content.endsWith("\n") ? "" : "\n") + (content.isEmpty() ? "" : "\n") + "[" + jailName + "]\n";
+        return JailSection.with(text, jailName, "ignoreip", List.of(String.join(" ", list)));
     }
 
     /** The same address or network, however it is written: fail2ban answers 127.0.0.0/8 for a file's 127.0.0.1/8. */
@@ -473,85 +415,5 @@ public final class Fail2banJailSettings {
         if ((i < 0) != (j < 0) || (i >= 0 && !x.substring(i).equals(y.substring(j)))) return false;
         java.net.InetAddress network = CloudflareRanges.address(i < 0 ? x : x.substring(0, i));
         return network != null && CloudflareRanges.inCidr(network.getAddress(), i >= 0 ? y : y + "/" + network.getAddress().length * 8);
-    }
-
-    /** Finds the config file that contains the [jailName] section. */
-    private java.nio.file.Path findJailConfigFile(String jailName) {
-        java.util.List<java.nio.file.Path> candidates = new java.util.ArrayList<>();
-        candidates.add(java.nio.file.Paths.get(JAIL_LOCAL_PATH));
-        try {
-            java.nio.file.Path jd = java.nio.file.Paths.get(Fail2banManager.JAIL_D);
-            if (java.nio.file.Files.isDirectory(jd)) {
-                try (java.util.stream.Stream<java.nio.file.Path> s = java.nio.file.Files.list(jd)) {
-                    s.filter(p -> {
-                        String n = p.getFileName().toString();
-                        return n.endsWith(".local") || n.endsWith(".conf");
-                    }).forEach(candidates::add);
-                }
-            }
-        } catch (Exception ignored) {}
-        String marker = "[" + jailName + "]";
-        for (java.nio.file.Path path : candidates) {
-            try {
-                if (java.nio.file.Files.exists(path)
-                        && java.nio.file.Files.readString(path).contains(marker)) {
-                    return path;
-                }
-            } catch (Exception ignored) {}
-        }
-        return null;
-    }
-
-    /**
-     * Replaces a "key = ..." line in the section (regex-based, preserves
-     * indentation). If the key does not exist it adds it at the end, before the
-     * next section.
-     */
-    private String setOrAddKey(String section, String key, String value) {
-        java.util.regex.Pattern p = java.util.regex.Pattern.compile(
-            "(?m)^(\\s*)" + java.util.regex.Pattern.quote(key) + "\\s*=.*$"
-        );
-        java.util.regex.Matcher m = p.matcher(section);
-        if (m.find()) {
-            String indent = m.group(1) == null ? "" : m.group(1);
-            return m.replaceFirst(java.util.regex.Matcher.quoteReplacement(indent + key + " = " + value));
-        } else {
-            // Append before trailing newline (if the section ends with \n) or append directly
-            if (section.endsWith("\n")) {
-                return section + key + " = " + value + "\n";
-            } else {
-                return section + "\n" + key + " = " + value + "\n";
-            }
-        }
-    }
-
-    private String parseConfigValue(String section, String key) {
-        Pattern pattern = Pattern.compile("^\\s*" + key + "\\s*=\\s*(.+)$", Pattern.MULTILINE | Pattern.CASE_INSENSITIVE);
-        java.util.regex.Matcher matcher = pattern.matcher(section);
-        return matcher.find() ? matcher.group(1).trim() : null;
-    }
-
-    private boolean parseConfigBool(String section, String key) {
-        String value = parseConfigValue(section, key);
-        return value != null && (value.equalsIgnoreCase("true") || value.equalsIgnoreCase("yes") || value.equals("1"));
-    }
-
-    private int parseConfigInt(String section, String key, int defaultValue) {
-        String value = parseConfigValue(section, key);
-        if (value != null) {
-            try {
-                return Integer.parseInt(value.replaceAll("[^0-9]", ""));
-            } catch (NumberFormatException e) {
-                // Handle time formats like "1h", "30m"
-                if (value.endsWith("h")) {
-                    return Integer.parseInt(value.replace("h", "")) * 3600;
-                } else if (value.endsWith("m")) {
-                    return Integer.parseInt(value.replace("m", "")) * 60;
-                } else if (value.endsWith("d")) {
-                    return Integer.parseInt(value.replace("d", "")) * 86400;
-                }
-            }
-        }
-        return defaultValue;
     }
 }

@@ -45,6 +45,18 @@ public class AcmeRenewalThresholdTest {
         check("ordered by the panel, or its origin not known: not", !AcmeRenewal.isOwn("letsencrypt", c) && !AcmeRenewal.isOwn("", c));
         c.letsEncrypt = true;
         check("pasted, but of Let's Encrypt: renewed like the others", !AcmeRenewal.isOwn("manual", c));
+        for (String lang : new String[]{"en", "it"}) {
+            org.daemoxcp.mail.i18n.I18n.setCurrent(lang);
+            c.commonName = "mail.example.net";
+            c.expired = false;
+            c.daysUntilExpiry = 12;
+            AcmeManager.CertificateResult good = AcmeRenewal.own(c);
+            c.expired = true;
+            c.daysUntilExpiry = 0;
+            AcmeManager.CertificateResult bad = AcmeRenewal.own(c);
+            check(lang + ": one's own certificate says its days, and once expired that it has: " + bad.message, good.success && good.message.contains("12") && !bad.success
+                    && bad.message.contains("mail.example.net") && !bad.message.equals("server.acme.ownCertExpired") && !bad.message.equals(good.message));
+        }
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " CHECKS FAILED");
         System.exit(failures == 0 ? 0 : 1);
     }

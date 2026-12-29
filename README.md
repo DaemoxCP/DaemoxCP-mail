@@ -616,12 +616,14 @@ block in quick proto tcp from 198.51.100.0/24
 ```
 
 The file must be root's, and only root may write it. After a change: `service daemoxcp_mail restart` (the mail does not stop). pf
-takes its rules whole or not at all, and FreeBSD starts pf with none when it finds a mistake. So the panel asks pf first: a file
-with a mistake is not read in, the rules pf had accepted before stay, and the log and the installation's check say which line is
-wrong.
+takes its rules whole or not at all, and FreeBSD starts pf with none when it finds a mistake. So the panel asks pf first, and
+`pf.conf` reads in a copy of your file as pf accepted it, `/var/db/daemoxcp-mail/pf.conf.local.accepted`. A file with a mistake,
+or that others may write, is not taken: the rules pf had accepted before stay, and the log and the installation's check say why.
+A mistake made later cannot leave the server without a firewall at the next start.
 
 You can also keep a `pf.conf` of your own. The panel then does not touch it, and **these protections are yours to write**:
 
+- the bans in pf: the *Fail2ban* page puts their lines in, above your rules, only if you ask it to;
 - the panel's port only from Cloudflare's addresses;
 - the provider's metadata service (`169.254.169.254` and `fd00:ec2::254`) only for root;
 - the rules of the *Firewall* page: countries, allowed and blocked addresses;
@@ -1383,8 +1385,9 @@ is in the environment you left, and `bectl mount <its name> /mnt` shows it.
 What to do when the panel cannot be reached or you cannot sign in. Everything here is done as root over SSH. If SSH does
 not answer either, your address may be banned: the ban for wrong sign-ins to the panel and the one for repeated bans
 close every port. Come in from another address (a phone's
-connection) or from your provider's console, and lift it with `fail2ban-client unban <your address>`; one an administrator made by
-hand, by taking its line out of `/var/db/daemoxcp-mail/permaban.list`. The commands that start with
+connection) or from your provider's console, and lift it with `fail2ban-client unban <address>`:
+the address is the one `fail2ban-client banned` shows, and with IPv6 the ban of one keeps out its whole /64. A ban an administrator made by
+hand is lifted by taking its line out of `/var/db/daemoxcp-mail/permaban.list`. The commands that start with
 `java` are run from the panel's folder, `/home/panel`, with the panel running or not.
 
 | What happened | What to do |

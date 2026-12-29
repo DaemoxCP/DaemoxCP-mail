@@ -29,10 +29,10 @@ function fresh() {
     silent = 0;
     last = null;
     answer = null;
-    state = { success: true, signed: false, customText: 'One to three addresses.', now: { kind: 'network', name: 'The network\'s', servers: ['192.0.2.1'], encrypted: false, line: 'the network\'s: 192.0.2.1' + XSS },
-        options: [{ kind: 'own', name: 'The server itself', servers: [], encrypted: false, text: 'It asks whoever publishes each name.' },
-            { kind: 'cloudflare', name: 'Cloudflare', servers: ['1.1.1.1', '1.0.0.1'], encrypted: true, text: 'Encrypted.' },
-            { kind: 'network', name: 'The network\'s', servers: ['192.0.2.1'], encrypted: false, text: 'As the provider gives it.' + XSS }] };
+    state = { success: true, signed: false, customText: 'One to three addresses.', customUsed: false, now: { kind: 'network', name: 'The network\'s', servers: ['192.0.2.1'], encrypted: false, line: 'the network\'s: 192.0.2.1' + XSS },
+        options: [{ kind: 'own', name: 'The server itself', servers: [], encrypted: false, text: 'It asks whoever publishes each name.', used: false },
+            { kind: 'cloudflare', name: 'Cloudflare', servers: ['1.1.1.1', '1.0.0.1'], encrypted: true, text: 'Encrypted.', used: false },
+            { kind: 'network', name: 'The network\'s', servers: ['192.0.2.1'], encrypted: false, text: 'As the provider gives it.' + XSS, used: true }] };
 }
 function json(route, body) { return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }); }
 async function serve(route) {
@@ -99,7 +99,7 @@ async function serve(route) {
         await page.keyboard.press('ArrowUp');
         check(where + ': another closes it', !await page.isVisible('#dns-servers') && await page.isChecked('#dns-kind-cloudflare') && asked.length === 0);
         steps = ['Looking at Cloudflare', 'Checking' + XSS];
-        const after = { ...state, signed: true, now: { kind: 'cloudflare', name: 'Cloudflare', servers: ['1.1.1.1', '1.0.0.1'], encrypted: true, line: 'Cloudflare: 1.1.1.1, 1.0.0.1' } };
+        const after = { ...state, signed: true, options: state.options.map(o => ({ ...o, used: o.kind === 'cloudflare' })), now: { kind: 'cloudflare', name: 'Cloudflare', servers: ['1.1.1.1', '1.0.0.1'], encrypted: true, line: 'Cloudflare: 1.1.1.1, 1.0.0.1' } };
         last = { done: true, text: 'The server asks Cloudflare.', checks: [{ state: 'ok', text: 'Names are found.' }, { state: 'note', text: 'A note.' + XSS }] };
         await page.keyboard.press('Tab');
         await page.keyboard.press('Enter');

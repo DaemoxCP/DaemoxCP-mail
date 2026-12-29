@@ -174,13 +174,15 @@ public class PfConfFileTest {
         Files.writeString(conf, panels);
         Fail2banAutoSetup.banLinesInPfConf();
         String got = Files.readString(conf);
-        check("the panel's own: the two that are missing at the end", got.startsWith(panels) && Fail2banAutoSetup.missingBanLines(got).isEmpty()
-                && got.lines().filter(l -> l.startsWith("anchor")).count() == 1 && got.endsWith("block in quick from <permaban>\n"));
+        check("the panel's own: the two that are missing, above the first rule", got.startsWith(PfPolicy.OLD_HEADERS.get(0) + "\nset skip on lo\n") && got.endsWith("block in quick from <permaban>\n\npass\nanchor \"f2b/*\"\n")
+                && Fail2banAutoSetup.missingBanLines(got).isEmpty() && got.lines().filter(l -> l.startsWith("anchor")).count() == 1);
         Fail2banAutoSetup.banLinesInPfConf();
         check("  a second start: nothing more", Files.readString(conf).equals(got));
         String asked = Fail2banAutoSetup.withBanLines(plain, Fail2banAutoSetup.missingBanLines(plain));
-        check("the page's button on somebody's own: the three lines at the end, the rest as it was, and pfctl accepts it",
-                asked.startsWith(plain) && Fail2banAutoSetup.missingBanLines(asked).isEmpty() && PfConfFile.replace(asked).done());
+        check("the page's button on somebody's own: the three lines above the first rule, the rest as it was, and pfctl accepts it",
+                asked.indexOf("anchor \"f2b/*\"") < asked.indexOf("block drop in all") && asked.indexOf("anchor \"f2b/*\"") > asked.indexOf("set skip on lo0")
+                && asked.lines().filter(l -> plain.lines().toList().contains(l)).toList().equals(plain.lines().toList())
+                && Fail2banAutoSetup.missingBanLines(asked).isEmpty() && PfConfFile.replace(asked).done());
         check("a line in a comment does not count", Fail2banAutoSetup.missingBanLines("# anchor \"f2b/*\"\n#table <permaban> persist\n").size() == 3);
 
         System.out.println("\n== 4. The sources: nobody else writes pf.conf");
