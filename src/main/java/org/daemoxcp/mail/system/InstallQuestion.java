@@ -76,14 +76,17 @@ public final class InstallQuestion {
         return Files.exists(installed) || halfway.getAsBoolean();
     }
 
+    /** Of what the installation writes (MailInstallPackages.WRITTEN), the files a package leaves whole, or does not make. */
+    static final List<String> FILES = List.of("postfix/main.cf", "postfix/master.cf", "nginx/nginx.conf", "mysql/my.cnf", "redis.conf", "clamd.conf", "php.ini", "php-fpm.conf", "php-fpm.d/www.conf");
+
     /**
      * What the installation deletes or writes again on a server whose mail server the panel did not make: the files and
      * folders that hold more than the packages put there. Empty on a clean server. Until 28/12/2026 only the README said
-     * that they are deleted.
+     * that they are deleted; until the day after MySQL's, Redis', the antivirus' and PHP's were not named.
      */
     static List<String> others() {
         List<String> r = new ArrayList<>();
-        for (String file : List.of("postfix/main.cf", "nginx/nginx.conf", "php.ini")) if (byHand(etc.resolve(file))) r.add(etc.resolve(file).toString());
+        for (String file : FILES) if (byHand(etc.resolve(file))) r.add(etc.resolve(file).toString());
         for (String folder : List.of("dovecot", "rspamd/local.d", "ssl/mail")) if (holdsMore(etc.resolve(folder))) r.add(etc.resolve(folder) + "/");
         List<String> domains = domains();
         String whose = domains.isEmpty() ? "" : " (" + String.join(", ", domains.subList(0, Math.min(NAMES, domains.size()))) + (domains.size() > NAMES ? ", \u2026" : "") + ")";

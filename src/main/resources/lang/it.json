@@ -7556,7 +7556,7 @@
   "console.menu.installAgain.more": "e altri {n}",
   "console.menu.installAgain.way": "Prima viene conservato tutto il server com'è adesso, posta e database compresi: l'opzione 7 di questo menu, Manutenzione, ci torna.",
   "console.menu.installAgain.noWay": "Questo sistema NON può conservare prima una copia di tutto: quello che si cancella è PERSO. Fai prima un backup.",
-  "console.menu.installOthers": "Su questo server c'è già la configurazione di un server di posta che non ha fatto questo pannello:\n\n{names}\nL'installazione la CANCELLA e scrive la sua. La posta in /var/vmail, se ce n'è, viene CANCELLATA.\n\n{way}\n\nInstallare il server di posta del pannello?",
+  "console.menu.installOthers": "Su questo server c'è già una configurazione che non ha fatto questo pannello:\n\n{names}\nL'installazione mette la sua al suo posto. La tua va prima in un archivio che legge solo root, in /var/db/daemoxcp-mail. La posta in /var/vmail, se ce n'è, viene CANCELLATA.\n\n{way}\n\nAndare avanti?",
   "console.menu.code": "Codice di accesso di emergenza",
   "console.noTerminal": "Il menu vuole un terminale: con ssh aggiungi -t. Il pannello è un servizio di FreeBSD: «service {service} start».",
   "console.reinstall": "Reinstalla",

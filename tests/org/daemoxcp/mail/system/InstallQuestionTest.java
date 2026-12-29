@@ -70,6 +70,17 @@ public class InstallQuestionTest {
                 Files.writeString(base.resolve("vmail/box"), "");
                 q = InstallQuestion.text();
                 check("  nginx's configuration changed by hand and files in the mail folder: named too", q.contains(etc.resolve("nginx/nginx.conf") + "\n") && q.contains(base.resolve("vmail") + "/\n"));
+                for (String f : InstallQuestion.FILES) {
+                    Files.createDirectories(etc.resolve(f).getParent());
+                    Files.writeString(etc.resolve(f), "somebody's\n");
+                }
+                String all = InstallQuestion.text();
+                check("  every file the installation writes in its place: named, " + InstallQuestion.FILES.size(), InstallQuestion.FILES.stream().allMatch(f -> all.contains(etc.resolve(f) + "\n")));
+                String script = new org.daemoxcp.mail.scripts.FullMailServerScript().getScriptContent();
+                int from = script.indexOf("for f in ", script.indexOf("[KEEP]")) + 9;
+                java.util.List<String> archived = java.util.List.of(script.substring(from, script.indexOf(';', from)).split(" "));
+                check("  and each of them is in the archive made before", InstallQuestion.FILES.stream().allMatch(f -> archived.stream()
+                        .anyMatch(p -> ("usr/local/etc/" + f).equals(p) || ("usr/local/etc/" + f).startsWith(p + "/"))));
                 for (String d : new String[]{"shop.example.net", "b.example", "c.example", "d.example", "e.example"}) mailbox(d, "anna");
                 q = InstallQuestion.text();
                 check("  with its mail in folders like the panel's: still somebody's, its domains named", InstallQuestion.othersHere() && q.contains("main.cf\n")

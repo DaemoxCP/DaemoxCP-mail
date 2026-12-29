@@ -317,7 +317,11 @@ public class TerminalMenuTest {
             clear();
             type(MAIL);
             key(KeyType.Enter, KeyType.Enter);
-            check("a mail server here already (" + (others ? "somebody else's" : "the panel's") + "): asked, with its button", page("what is here", t(lang, others ? "console.install" : "console.reinstall")));
+            check("a mail server here already (" + (others ? "somebody else's" : "the panel's") + "): asked, with its button", page("what is here", t(lang, others ? "console.guide.goOn" : "console.reinstall")));
+            if (others) {
+                key(KeyType.ArrowRight, KeyType.Enter);
+                check("  then what is about to be installed, as on a new server", page(t(lang, "console.setup.intro", Map.of("name", MAIL)), "[x] " + t(lang, "console.setup.what.mail"), t(lang, "console.install")));
+            }
             key(KeyType.Escape);
             check("  Esc: nothing began", page(menu1) && org.daemoxcp.mail.system.SetupState.read() == null);
         }

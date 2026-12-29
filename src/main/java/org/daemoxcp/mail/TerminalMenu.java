@@ -312,14 +312,22 @@ final class TerminalMenu {
     static java.util.function.Supplier<String> here = InstallQuestion::text;
     static java.util.function.BooleanSupplier others = InstallQuestion::othersHere;
 
-    /** On a new server what is about to be installed; on one that has a mail server what is deleted, and Enter alone does not go on. */
+    /**
+     * What is about to be installed. Before it, on a server with somebody else's configuration, what of theirs is replaced or deleted;
+     * instead of it, over a mail server of the panel's, what is deleted. Enter alone does not go on.
+     */
     private boolean accepted(String title, Now now, String host, List<String> warnings) {
         String question = here.get();
-        // Without a firewall yet: what it would close out, here too (29/12/2026).
-        String out = question.isEmpty() || firewall.get() != PfPolicy.Whose.NOBODYS ? "" : closes.get();
-        if (!out.isEmpty()) question += "\n\n! " + tr("console.setup.closes", Map.of("list", out));
-        if (!question.isEmpty())
-            return MenuPages.ask(gui, title, question + (others.getAsBoolean() || now.admin().isEmpty() || now.admin().equals(UNKNOWN) ? "" : "\n\n" + tr("console.setup.adminAgain", Map.of("name", now.admin()))), tr(others.getAsBoolean() ? "console.install" : "console.reinstall"));
+        if (!question.isEmpty() && others.getAsBoolean()) {
+            if (!MenuPages.ask(gui, title, question, tr("console.guide.goOn"))) return false;
+        } else if (!question.isEmpty()) {
+            // Without a firewall yet: what it would close out, here too (29/12/2026).
+            String out = firewall.get() != PfPolicy.Whose.NOBODYS ? "" : closes.get();
+            if (!out.isEmpty()) question += "\n\n! " + tr("console.setup.closes", Map.of("list", out));
+            for (String w : warnings) question += "\n\n! " + w;
+            if (!now.admin().isEmpty() && !now.admin().equals(UNKNOWN)) question += "\n\n" + tr("console.setup.adminAgain", Map.of("name", now.admin()));
+            return MenuPages.ask(gui, title, question, tr("console.reinstall"));
+        }
         Page p = new Page(title).on(gui).text(tr("console.setup.intro", Map.of("name", host))).gap();
         for (String part : List.of("mail", "filters", "webmail", "mysql", "guard")) p.line("  [x] " + tr("console.setup.what." + part), Look.PLAIN, "", Look.PLAIN);
         PfPolicy.Whose whose = firewall.get();

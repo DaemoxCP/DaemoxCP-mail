@@ -7556,7 +7556,7 @@
   "console.menu.installAgain.more": "and {n} more",
   "console.menu.installAgain.way": "First the whole server is kept as it is now, mail and database included: option 7 of this menu, Maintenance, goes back to it.",
   "console.menu.installAgain.noWay": "This system CANNOT keep a copy of all of it first: what is deleted is LOST. Make a backup before.",
-  "console.menu.installOthers": "On this server there is already the configuration of a mail server that this panel did not make:\n\n{names}\nThe installation DELETES it and writes its own. The mail in /var/vmail, if there is any, is DELETED.\n\n{way}\n\nInstall the panel's mail server?",
+  "console.menu.installOthers": "On this server there is already some configuration that this panel did not make:\n\n{names}\nThe installation writes its own in its place. Yours goes first into an archive that only root reads, in /var/db/daemoxcp-mail. The mail in /var/vmail, if there is any, is DELETED.\n\n{way}\n\nGo on?",
   "console.menu.code": "Emergency access code",
   "console.noTerminal": "The menu needs a terminal: over ssh, add -t. The panel itself is a service of FreeBSD: \"service {service} start\".",
   "console.reinstall": "Install again",
