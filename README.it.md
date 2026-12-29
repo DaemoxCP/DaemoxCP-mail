@@ -113,7 +113,7 @@ motivo: [che cosa cambia](#che-cosa-cambia-sul-tuo-server-e-come-toglierlo).
   dall'utente nelle impostazioni della webmail (*Svuotamento automatico*). Dovecot cancella i messaggi che stanno nella
   cartella da più tempo di così. Solo per le emergenze, dalla console del server, da root, da `/home/panel`:
   `java -jar daemoxcp-mail.jar --empty-folders junk|trash|both all|<casella>...` mostra quanti messaggi cancella e
-  chiede di scrivere quel numero prima di svuotare; resta nel registro delle azioni.
+  chiede di scrivere quel numero prima di svuotare; resta nel registro delle attività.
 - Coda di posta da guardare e da gestire; la dimensione massima dei messaggi.
 - Una casella che si autentica spedisce solo dai suoi indirizzi: il suo e quelli degli alias che puntano a lei (un
   catch-all dà alla sua casella gli altri indirizzi del dominio). Ogni altro mittente, dello stesso dominio o no, riceve
@@ -160,7 +160,7 @@ motivo: [che cosa cambia](#che-cosa-cambia-sul-tuo-server-e-come-toglierlo).
 - Le operazioni delicate (impostazioni, chiavi, le password delle caselle) chiedono una conferma recente, valida 5 minuti: la
   passkey, un codice via email o un codice dalla console del server (`--access-code`), così un amministratore senza
   passkey su un server che non riesce ancora a spedire posta non resta mai bloccato.
-- Amministratori con ruoli, e un registro delle azioni.
+- Amministratori con ruoli, e un registro delle attività.
 - Jail di **fail2ban** per Postfix, Dovecot, Roundcube, Rspamd e il pannello stesso, e una per chi ritorna;
   **blocchi a mano per il tempo che scegli**. Un indirizzo bloccato lo rifiutano anche il pannello e la webmail, da
   soli: così un blocco vale anche dietro il proxy di Cloudflare
@@ -422,7 +422,7 @@ Ognuno può fare esattamente il suo lavoro, e niente di più.
   service daemoxcp_mail restart
   ```
 - **Un amministratore può aprire una casella** dal pannello, senza la sua password (*Apri la webmail*), se il suo ruolo lo
-  permette. Resta scritto nel registro delle azioni, `MAILBOX_OPENED_BY_ADMINISTRATOR`, con chi e quando; così anche una password
+  permette. Resta scritto nel registro delle attività, `MAILBOX_OPENED_BY_ADMINISTRATOR`, con chi e quando; così anche una password
   mostrata.
 - **Le risposte del pannello** portano:
   - una Content-Security-Policy stretta: niente script in linea, ogni file servito dal pannello stesso, nessuna CDN;
@@ -506,7 +506,7 @@ Che cosa fa:
 - Rifiuta di bloccare quello che chiuderebbe fuori te o tutti: l'indirizzo da cui sei collegato, quelli del server,
   quelli di Cloudflare, quelli che le jail non bloccano mai, quelli che non sono di nessun visitatore (`127.0.0.0/8`, il
   collegamento locale, il multicast), e le reti più grandi di `/16` (IPv4) o `/32` (IPv6).
-- Scrive ogni blocco a mano, e la sua fine, nel registro delle azioni, con chi l'ha fatto.
+- Scrive ogni blocco a mano, e la sua fine, nel registro delle attività, con chi l'ha fatto.
 
 Che cosa non fa:
 
@@ -563,7 +563,7 @@ configurazioni scritte da altri e i domini che hanno posta, e chiede prima di ca
 | **Parte il pannello**, la prima volta | due utenti senza password e senza shell, `daemoxcp_mail` per le pagine e `sievec` per i filtri della posta; il programma degli aggiornamenti `/usr/local/sbin/daemoxcp-mail-update` |
 | **Menu, 1** | il fuso orario, `ntpd` in `/etc/rc.conf`, il DNS: ognuno solo se lo cambi. Per il DNS, `local_unbound_enable`, `local_unbound_forwarders` e `local_unbound_tls` in `/etc/rc.conf`, e i file della tabella qui sotto |
 | **Menu, 2** | solo le impostazioni del pannello: il suo nome e il suo certificato, quelli della webmail, e chi è il primo amministratore |
-| **Menu, 3** | il server di posta. **Quello che c'era viene cancellato**, dopo averlo chiesto: la configurazione di Postfix, Dovecot e Rspamd, il certificato del server di posta, la posta in `/var/vmail/`, e le tabelle del pannello in MySQL (domini, caselle, alias, filtri, amministratori, impostazioni, registro delle azioni); la configurazione di nginx, PHP e Roundcube viene riscritta. La configurazione di prima viene copiata in `/var/db/daemoxcp-mail/config-before-install-<data>.tar.gz`, che legge solo root (contiene password e chiavi). Di un file che è un collegamento a uno tuo, viene sostituito solo il collegamento. Prima, su ZFS, viene fatta una copia di tutto il sistema, e la manutenzione del menu torna a quella. I pacchetti postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban e bind-tools, con la loro configurazione e i loro utenti; `vmail` (numero 5000: se lo ha già un altro utente, l'installazione si ferma prima di toccare qualunque cosa), il proprietario della posta, e `roundcube`, per la webmail, anche loro senza password e senza shell. Il sendmail di FreeBSD viene spento, e i messaggi del sistema passano da Postfix. Il server ha un suo risolutore DNS, `local_unbound`. Il firewall `pf`, solo se sul server non c'è un `/etc/pf.conf`: SSH resta aperto com'era, poi la posta, la 80, la 443, la webmail e il pannello; prima di installare, il menu dice quali programmi già in ascolto resterebbero chiusi fuori. Un `pf.conf` tuo resta com'è, `pf` non viene acceso, e il controllo nomina le righe di cui il pannello avrebbe bisogno |
+| **Menu, 3** | il server di posta. **Quello che c'era viene cancellato**, dopo averlo chiesto: la configurazione di Postfix, Dovecot e Rspamd, il certificato del server di posta, la posta in `/var/vmail/`, e le tabelle del pannello in MySQL (domini, caselle, alias, filtri, amministratori, impostazioni, registro delle attività); la configurazione di nginx, PHP e Roundcube viene riscritta. La configurazione di prima viene copiata in `/var/db/daemoxcp-mail/config-before-install-<data>.tar.gz`, che legge solo root (contiene password e chiavi). Di un file che è un collegamento a uno tuo, viene sostituito solo il collegamento. Prima, su ZFS, viene fatta una copia di tutto il sistema, e la manutenzione del menu torna a quella. I pacchetti postfix-mysql, dovecot, rspamd, redis, clamav, mysql84-server, nginx, PHP, roundcube, fail2ban e bind-tools, con la loro configurazione e i loro utenti; `vmail` (numero 5000: se lo ha già un altro utente, l'installazione si ferma prima di toccare qualunque cosa), il proprietario della posta, e `roundcube`, per la webmail, anche loro senza password e senza shell. Il sendmail di FreeBSD viene spento, e i messaggi del sistema passano da Postfix. Il server ha un suo risolutore DNS, `local_unbound`. Il firewall `pf`, solo se sul server non c'è un `/etc/pf.conf`: SSH resta aperto com'era, poi la posta, la 80, la 443, la webmail e il pannello; prima di installare, il menu dice quali programmi già in ascolto resterebbero chiusi fuori. Un `pf.conf` tuo resta com'è, `pf` non viene acceso, e il controllo nomina le righe di cui il pannello avrebbe bisogno |
 | **Menu, 4** | il servizio `/usr/local/etc/rc.d/daemoxcp_mail`, e `daemoxcp_mail_enable="YES"` in `/etc/rc.conf` |
 | ***Certificati SSL***, la prima richiesta a Let's Encrypt | il pacchetto acme.sh, con il suo utente `acme` |
 | ***Diagnostica***, «Avvio automatico» | lo stesso servizio, per un pannello installato prima che lo facesse il menu |
@@ -1299,7 +1299,7 @@ fermata, e la fa ripartire.
 | **Aggiornamenti** | FreeBSD, pacchetti, riavvii, il ramo dei pacchetti |
 | **Diagnostica** | *Controlla tutto*, col passo successivo per ogni cosa trovata |
 | **Log**, **Percorsi di sistema** | cosa scrivono i servizi, e dove sta ogni cosa |
-| **Amministratori** | chi può entrare e con quale ruolo; il registro delle azioni |
+| **Amministratori** | chi può entrare e con quale ruolo; il registro delle attività |
 | **Impostazioni**, **Account** | le opzioni del pannello, fra cui IPv4, IPv6 o tutte e due; le tue passkey e le tue sessioni |
 
 ---
