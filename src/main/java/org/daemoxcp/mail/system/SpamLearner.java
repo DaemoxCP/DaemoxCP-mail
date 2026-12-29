@@ -1,25 +1,22 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.PanelSecrets;
+import org.daemoxcp.mail.util.OthersFile;
 
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.ByteBuffer;
-import java.nio.channels.SeekableByteChannel;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -118,11 +115,9 @@ public final class SpamLearner {
 
     /** The file without following links, at most expected bytes; null if it changed while being read. */
     static byte[] read(Path f, int expected) throws IOException {
-        try (SeekableByteChannel c = Files.newByteChannel(f, Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS))) {
-            ByteBuffer b = ByteBuffer.allocate(expected);
-            while (b.hasRemaining() && c.read(b) > 0) { }
-            if (b.hasRemaining() || c.read(ByteBuffer.allocate(1)) > 0) return null;
-            return b.array();
+        try {
+            byte[] b = OthersFile.read(f, expected + 1);
+            return b.length == expected ? b : null;
         } catch (IOException e) {
             return null;
         }

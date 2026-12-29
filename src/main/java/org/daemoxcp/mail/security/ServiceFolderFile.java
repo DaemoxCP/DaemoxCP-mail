@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.security;
 
+import org.daemoxcp.mail.util.OthersFile;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -92,11 +92,9 @@ public final class ServiceFolderFile {
         BasicFileAttributes a = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (!a.isRegularFile()) throw new IOException(file + " is not a regular file");
         if (!SafeOwnership.safeToChange(file)) throw new IOException(file + " has more than one name");
-        try (InputStream in = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
-            byte[] b = in.readNBytes(max + 1);
-            if (b.length > max) throw new IOException(file + " is larger than " + max + " bytes");
-            return new String(b, StandardCharsets.UTF_8);
-        }
+        byte[] b = OthersFile.read(file, max + 1);
+        if (b.length > max) throw new IOException(file + " is larger than " + max + " bytes");
+        return new String(b, StandardCharsets.UTF_8);
     }
 
     /** True if the name is there at all, a link included (Files.exists follows the link: false for a dangling one). */

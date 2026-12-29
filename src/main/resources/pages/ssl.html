@@ -575,7 +575,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
 
         function copyToClipboard(elementId) {
             const text = document.getElementById(elementId).textContent;
-            navigator.clipboard.writeText(text).then(() => {
+            panelCopy(text, () => {
                 panelSay('success', t('dns.copiedClipboard'));
             });
         }

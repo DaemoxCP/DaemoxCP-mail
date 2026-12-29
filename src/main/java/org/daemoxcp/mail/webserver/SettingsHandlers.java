@@ -580,6 +580,12 @@ final class SettingsHandlers {
                             .put("step", "Postfix main.cf (myhostname)")
                             .put("success", postfixOk)
                             .put("detail", postfixOk ? I18n.tr("server.hostname.postfixUpdated", Map.of("name", newHostname)) : I18n.tr("server.hostname.fileWriteFailed")));
+                    // The MTA-STS policy names this server: with the old name, senders that keep to it would not deliver.
+                    JSONObject policy = org.daemoxcp.mail.system.WebProtection.policyFollows();
+                    if (policy != null) steps.put(new JSONObject()
+                            .put("step", "MTA-STS policy (mx)")
+                            .put("success", policy.optBoolean("success", false))
+                            .put("detail", policy.optBoolean("success", false) ? I18n.tr("server.hostname.policyUpdated", Map.of("name", newHostname)) : policy.optString("error")));
 
                     // Step 4: Clean stale MySQL settings
                     boolean cleanOk = false;

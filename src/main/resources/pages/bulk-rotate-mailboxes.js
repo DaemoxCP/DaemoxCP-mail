@@ -198,7 +198,7 @@
         }
 
         function bulkRotateCopyOne(pw) {
-            navigator.clipboard.writeText(pw).catch(() => {});
+            panelCopy(pw);
         }
 
         function bulkRotateCopyAll() {

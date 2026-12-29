@@ -664,6 +664,9 @@ leaves behind the sentences that send to it. The names of other programs are in 
 of every page, no notice of a fixed kind says words that depend on how it went. On the pages before 25/12/2026 it names
 six: "Done" in red on Home and for the permanent bans, four answers of the Security page said without looking at them.
 
+`silent-copies.js` (node, no browser, no panel; called by check-pages.sh; the same file in DaemoxCP Web): a copy the
+browser does not let the panel make is said, on every page (`panelCopy`). On the pages before 29/12/2026 it names nine.
+
 `refused-answers-browser-test.js` (Playwright, simulated server): a refused answer said as one on the pages that draw
 what comes back (`panelRefused`, panel-reboot.js): the DNS check of a domain; "fix everything" of Fail2ban, Unbound and
 ClamAV; the mail hostname, the webmail's name and the webmail's certificate, each in its window. A refusal is one red

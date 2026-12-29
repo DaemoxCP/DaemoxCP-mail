@@ -209,7 +209,7 @@
         function addrCopy(btn) {
             const value = btn.dataset.copy || '';
             const done = () => { panelIconText(btn, 'fa-check', t('addr.copied')); setTimeout(() => { panelIconText(btn, 'fa-copy', t('addr.copy')); }, 2000); };
-            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(done).catch(() => {});
+            panelCopy(value, done);
         }
 
         // The panel of the current step: the explanation and ONE button.

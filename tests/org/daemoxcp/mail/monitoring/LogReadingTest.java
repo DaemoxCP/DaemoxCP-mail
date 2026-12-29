@@ -65,6 +65,9 @@ public class LogReadingTest {
         check("a filter is an extended expression, like the page's ready filters (postfix/anvil|max connection)",
                 raw(manager.readLog("test", 100, "^(alpha|gamma) ")).equals(List.of("alpha one", "gamma three")));
 
+        check("more found than asked: the last ones, the newest", raw(manager.readLog("test", 4, "a")).equals(raw(manager.readLog("test", 100, "a")).subList(3, 7))
+                && raw(manager.readLog("test", 100, "a")).size() == 7);
+
         System.out.println("\n== 2. A filter is never shell");
         String[] marks = { "quote", "dollar", "backtick", "newline" };
         String[] filters = {
@@ -80,6 +83,7 @@ public class LogReadingTest {
         System.out.println("\n== 3. The search");
         check("an extended expression", raw(manager.searchLogs("test", "^(alpha|gamma) ", 100, null, null))
                 .equals(List.of("alpha one", "gamma three")));
+        check("without minding case, as the filter does", raw(manager.searchLogs("test", "beta", 100, null, null)).equals(List.of("Beta two")));
         check("the last results only", raw(manager.searchLogs("test", "o", 2, null, null))
                 .equals(List.of("-v is not an option here", "dollar $HOME and `backticks`")));
         check("a pattern starting with a dash is looked for, not taken for an option",

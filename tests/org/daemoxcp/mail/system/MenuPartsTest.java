@@ -104,6 +104,21 @@ public class MenuPartsTest {
         why = ServiceStart.on(false);
         check("it stops while it starts: the last lines of this start, not of the one before (" + why.replace("\n", " / ") + ")", why.contains("starting\nPort busy\nbye") && !why.contains("an old line"));
         check("  not on", !ServiceStart.on());
+        var stops = ServiceStart.run;
+        ServiceStart.patience = Duration.ofSeconds(4);
+        ServiceStart.run = c -> {
+            if (c[0].endsWith("service")) Thread.ofPlatform().daemon().start(() -> {
+                try {
+                    Thread.sleep(700);
+                    Files.writeString(ServiceStart.pidFile, ProcessHandle.current().pid() + "\n");
+                } catch (Exception e) { throw new IllegalStateException(e); }
+            });
+            return refuses.apply(c[0].endsWith("service") ? new String[] { "sysrc", "-n" } : c);
+        };
+        why = ServiceStart.on(false);
+        check("its process a moment late with its number: waited for, not \"stopped\" (" + why + ")", why != null && why.contains(String.valueOf(free)));
+        Files.delete(ServiceStart.pidFile);
+        ServiceStart.run = stops;
         Files.writeString(ServiceStart.pidFile, ProcessHandle.current().pid() + "\n");
         check("on while its process is there; asked again, nothing is done", ServiceStart.on() && ServiceStart.on(false) == null);
         PanelSeparation.runDir = Files.createDirectories(dir.resolve("run"));

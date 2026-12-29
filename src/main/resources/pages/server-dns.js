@@ -94,6 +94,7 @@
             if (!r || !r.success) { now.textContent = (r && r.error) || t('common.errorShort'); return; }
             serverDnsDraw(r);
             if (r.step) { serverDnsWorking(r.step); serverDnsFollow(); }
+            else if (r.last && r.last.recent) serverDnsEnded(r.last);
         }
 
         async function serverDnsAsk(action, extra) {

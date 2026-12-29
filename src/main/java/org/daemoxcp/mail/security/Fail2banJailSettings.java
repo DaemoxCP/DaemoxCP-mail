@@ -267,8 +267,8 @@ public final class Fail2banJailSettings {
     }
 
     /**
-     * List of the IPs currently in the whitelist (ignoreip) for a specific jail,
-     * at runtime (via fail2ban-client get).
+     * What a jail never bans (ignoreip), at runtime (fail2ban-client get): addresses, networks and, when its file says them,
+     * names. Until 29/12/2026 the names were left out, and with them went at the first change made here.
      */
     public java.util.List<String> getIgnoreIps(String jailName) {
         java.util.List<String> ips = new java.util.ArrayList<>();
@@ -282,8 +282,7 @@ public final class Fail2banJailSettings {
                 if (t.isEmpty() || t.startsWith("|") || t.startsWith("`")) continue;
                 // Skip header lines like "No IP address/network is ignored"
                 if (t.toLowerCase().contains("no ip") || t.toLowerCase().contains("ignored:")) continue;
-                // Keep only things that look like IP/CIDR
-                if (t.matches("^[0-9a-fA-F:.]+(/[0-9]+)?$")) ips.add(t);
+                if (isValidIpOrCidr(t) || t.matches(NAME)) ips.add(t);
             }
         } catch (Exception ignored) {}
         return ips;
@@ -340,7 +339,8 @@ public final class Fail2banJailSettings {
             r.message = I18n.tr("server.f2bm.badJail");
             return r;
         }
-        if (!isValidIpOrCidr(ip)) {
+        // A name, only one that is there: its file says it, this page adds addresses.
+        if (!isValidIpOrCidr(ip) && !(ip != null && ip.matches(NAME) && getIgnoreIps(jailName).contains(ip))) {
             r.success = false;
             r.message = I18n.tr("server.f2bm.badIp");
             return r;
@@ -356,6 +356,8 @@ public final class Fail2banJailSettings {
         }
         return r;
     }
+
+    private static final String NAME = "[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?";
 
     /** IP/CIDR validation (basic v4 and v6, no shell metachars). */
     private boolean isValidIpOrCidr(String s) {

@@ -225,14 +225,15 @@ final class TerminalMenu {
     /** The first administrator: in MySQL when the mail server is there, otherwise kept until its installation makes them. */
     private void administrator(Now now) {
         String title = tr("console.names.administrator");
-        if (now.installed()) {
+        // Also when only the last look found something wrong: the installation is done, and makes nobody any more.
+        if (now.mail()) {
             String why = ConsoleCommands.database();
             if (why != null) { MenuPages.say(gui, title, why); return; }
             if (!AuthStore.admins().isEmpty()) { MenuPages.say(gui, title, tr("console.names.administratorThere", Map.of("name", now.admin()))); return; }
         }
         GuidedSetup.Who who = GuidedSetup.administrator(gui, new GuidedSetup.Who(MenuChoices.get(MenuChoices.ADMIN), MenuChoices.get(MenuChoices.ADMIN_EMAIL)));
         if (who == null) return;
-        if (now.installed()) {
+        if (now.mail()) {
             String why = ConsoleCommands.makeFirstAdmin(who.username(), who.email());
             MenuPages.say(gui, title, why != null ? why : tr("console.admin.created", Map.of("name", who.username(), "email", who.email())));
             return;
@@ -314,13 +315,17 @@ final class TerminalMenu {
     /** On a new server what is about to be installed; on one that has a mail server what is deleted, and Enter alone does not go on. */
     private boolean accepted(String title, Now now, String host, List<String> warnings) {
         String question = here.get();
+        // Without a firewall yet: what it would close out, here too (29/12/2026).
+        String out = question.isEmpty() || firewall.get() != PfPolicy.Whose.NOBODYS ? "" : closes.get();
+        if (!out.isEmpty()) question += "\n\n! " + tr("console.setup.closes", Map.of("list", out));
         if (!question.isEmpty())
             return MenuPages.ask(gui, title, question + (others.getAsBoolean() || now.admin().isEmpty() || now.admin().equals(UNKNOWN) ? "" : "\n\n" + tr("console.setup.adminAgain", Map.of("name", now.admin()))), tr(others.getAsBoolean() ? "console.install" : "console.reinstall"));
         Page p = new Page(title).on(gui).text(tr("console.setup.intro", Map.of("name", host))).gap();
         for (String part : List.of("mail", "filters", "webmail", "mysql", "guard")) p.line("  [x] " + tr("console.setup.what." + part), Look.PLAIN, "", Look.PLAIN);
         PfPolicy.Whose whose = firewall.get();
-        String closed = whose == PfPolicy.Whose.NOBODYS ? closes.get() : "";
-        p.gap().text(tr("console.setup.time")).gap().text(tr(whose == PfPolicy.Whose.NOBODYS ? "console.setup.pf" : ipfw.getAsBoolean() ? "console.setup.ipfw" : "console.setup.pfYours",
+        boolean panels = whose != PfPolicy.Whose.OTHERS;
+        String closed = panels ? closes.get() : "";
+        p.gap().text(tr("console.setup.time")).gap().text(tr(panels ? "console.setup.pf" : ipfw.getAsBoolean() ? "console.setup.ipfw" : "console.setup.pfYours",
                 Map.of("ports", PfPolicy.portsLetIn())));
         if (!closed.isEmpty()) p.gap().text("! " + tr("console.setup.closes", Map.of("list", closed)));
         for (String w : warnings) p.gap().text("! " + w);
@@ -349,7 +354,7 @@ final class TerminalMenu {
         String title = tr("console.start.title");
         if (!now.on()) {
             // Without its MySQL the panel has no administrators: nobody could sign in.
-            if (!now.installed()) {
+            if (!now.mail()) {
                 if (new Page(title).on(gui).gap().text(tr("console.start.noMail")).gap().buttons(tr("console.start.installFirst"), tr("console.back")).show(gui) == Page.BUTTON) install(now);
                 return;
             }

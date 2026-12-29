@@ -52,9 +52,9 @@ public final class PackageRecovery {
 
     private static Thread retry;
 
-    /** The pkg working right now ("pid name arguments"), or "" if none. */
+    /** Root's pkg working right now ("pid name arguments"), or "" if none. */
     static String pkgRunning() {
-        return Shell.runShell(Duration.ofSeconds(15), "pgrep -lfx 'pkg(-static)? .*' 2>/dev/null").outputTrim();
+        return Shell.runShell(Duration.ofSeconds(15), "pgrep -U 0 -lfx 'pkg(-static)? .*' 2>/dev/null").outputTrim();
     }
 
     /**

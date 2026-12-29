@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.OthersFile;
 import org.daemoxcp.mail.util.Shell;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -17,9 +18,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BiConsumer;
-import java.util.function.Supplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The server's DNS seen and changed (29/12/2026), from the terminal menu and from the browser. The same class in DaemoxCP Mail
@@ -136,7 +139,54 @@ public final class DnsSetup {
     private static boolean route(String family) { return runner.run(SHORT, "/sbin/route", "-n", "get", family, "default").success(); }
 
     /** The servers the network gives by itself (DHCP, IPv6 routers): what resolvconf(8) was told, not what it wrote. */
-    private static List<String> given() { return DnsChoice.named(runner.run(SHORT, "/sbin/resolvconf", "-l").output()); }
+    private static List<String> given() {
+        List<String> told = DnsChoice.named(runner.run(SHORT, "/sbin/resolvconf", "-l").output());
+        if (!oldStep()) return told;
+        List<String> out = new ArrayList<>();
+        for (List<String> servers : leased().values()) for (String s : servers) if (!out.contains(s)) out.add(s);
+        for (String s : told) if (!OLD_SERVERS.contains(s) && !out.contains(s)) out.add(s);
+        return out;
+    }
+
+    // What the first step of the menu wrote until web 1.0.6 and mail 1.0.9: Cloudflare's servers in resolv.conf, and in
+    // dhclient.conf the line that has them said by the network too, whose own servers were never seen again.
+    private static final String OLD_LINE = "supersede domain-name-servers 1.1.1.1, 1.0.0.1;";
+    private static final List<String> OLD_SERVERS = List.of("1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001");
+    static Path dhclientConf = Path.of("/etc/dhclient.conf"), leases = Path.of("/var/db");
+    private static final Pattern LEASED = Pattern.compile("(?m)^\\s*option domain-name-servers ([^;]+);");
+
+    private static boolean oldStep() { return read(dhclientConf).lines().anyMatch(l -> l.strip().equals(OLD_LINE)); }
+
+    /** What the network really gave each network card: in the last lease dhclient has written, where that line does not count. */
+    private static Map<String, List<String>> leased() {
+        Map<String, List<String>> out = new java.util.TreeMap<>();
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(leases, "dhclient.leases.*")) {
+            for (Path f : files) {
+                String text = read(f);
+                Matcher m = LEASED.matcher(text.substring(Math.max(0, text.lastIndexOf("lease {"))));
+                if (m.find()) out.put(f.getFileName().toString().substring("dhclient.leases.".length()), List.of(m.group(1).strip().split("\\s*,\\s*")));
+            }
+        } catch (IOException e) {
+            LOGGER.warning("[Dns] the network's leases not read: " + e.getMessage());
+        }
+        return out;
+    }
+
+    /** A choice made and kept: that line goes, and resolvconf(8) is told what the network really gives. */
+    private static void networkSeen() throws IOException {
+        if (!oldStep()) return;
+        Map<String, List<String>> were = leased();
+        Followers.put(dhclientConf, read(dhclientConf).lines().filter(l -> !l.strip().equals(OLD_LINE)).map(l -> l + "\n").collect(java.util.stream.Collectors.joining()));
+        for (String card : were.keySet()) {
+            String told = runner.run(SHORT, "/sbin/resolvconf", "-l", card).output();
+            if (DnsChoice.named(told).isEmpty()) continue;
+            StringBuilder b = new StringBuilder();
+            for (String l : told.split("\n")) if (!l.isBlank() && !l.startsWith("#") && !l.startsWith("nameserver")) b.append(l).append('\n');
+            for (String s : were.get(card)) b.append("nameserver ").append(s).append('\n');
+            runner.run(SHORT, "/bin/sh", "-c", "printf %s \"$1\" | /sbin/resolvconf -a \"$2\"", "sh", b.toString(), card);
+        }
+        LOGGER.info("[Dns] DONE: " + dhclientConf + " no longer hides the servers the network gives");
+    }
 
     /** The network's servers, or the ones the provider had written when the panel arrived. */
     static List<String> networks() {
@@ -146,6 +196,7 @@ public final class DnsSetup {
             if (text.contains(MARK)) continue;
             List<String> n = new ArrayList<>(DnsChoice.named(text));
             n.removeIf(DnsChoice::loopback);
+            if (oldStep() && OLD_SERVERS.containsAll(n)) n.clear();
             if (n.isEmpty()) n.addAll(DnsChoice.aside(text));
             if (!n.isEmpty()) return n.stream().limit(DnsChoice.MOST).toList();
         }
@@ -211,7 +262,12 @@ public final class DnsSetup {
             Files.createDirectories(state);
             try (FileChannel c = FileChannel.open(state.resolve("dns.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE); FileLock l = c.tryLock()) {
                 if (l == null) return no(I18n.tr("dns.busy"));
-                if (Files.exists(before())) putBack();
+                try {
+                    if (Files.exists(before())) putBack();
+                } catch (IOException e) {
+                    // The way back stays the one of then: what is chosen now may well be what puts it right.
+                    LOGGER.warning("[Dns] the DNS of before the change that was cut is not back: " + e.getMessage());
+                }
                 return changed(want, say);
             }
         } catch (IOException e) {
@@ -236,7 +292,7 @@ public final class DnsSetup {
         }
         DnsChoice was = now();
         Followers.begin();
-        keep();
+        if (!Files.exists(before())) keep();
         Seen first = null;
         for (Way w : ways(want)) {
             say.accept(I18n.tr("dns.step.writing", Map.of("dns", name(want))));
@@ -252,6 +308,7 @@ public final class DnsSetup {
             if (seen.well()) {
                 Files.writeString(state.resolve(CHOSEN), now() + "\n");
                 Files.deleteIfExists(before());
+                networkSeen();
                 after.run();
                 LOGGER.info("[Dns] this server now asks " + now() + " (before: " + was + ")");
                 return new Outcome(true, I18n.tr("dns.done", Map.of("dns", line(now()))), seen.checks());
@@ -347,9 +404,7 @@ public final class DnsSetup {
     static String readThere(Path f) {
         try {
             if (!Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS) || ((Number) Files.getAttribute(f, "unix:nlink", LinkOption.NOFOLLOW_LINKS)).intValue() != 1) return "";
-            try (java.io.InputStream in = Files.newInputStream(f, LinkOption.NOFOLLOW_LINKS)) {
-                return new String(in.readNBytes(256 * 1024), StandardCharsets.UTF_8);
-            }
+            return new String(OthersFile.read(f, 256 * 1024), StandardCharsets.UTF_8);
         } catch (IOException | UnsupportedOperationException e) {
             return "";
         }
@@ -396,7 +451,7 @@ public final class DnsSetup {
             if (own.isEmpty() || written(own)) Files.deleteIfExists(resolvconfConf);
             else Followers.put(resolvconfConf, own);
         }
-        if (given().isEmpty()) {
+        if (given().isEmpty() || oldStep()) {
             Followers.put(resolvConf, resolv(read(resolvConf), were));
             return null;
         }
@@ -520,11 +575,18 @@ public final class DnsSetup {
         }
         String mine = ownConf();
         JSONObject j = new JSONObject().put("files", files).put("conf", mine).put("values", new JSONObject(set())).put("runs", runs());
-        if (!Files.exists(before())) Files.createFile(before(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-        Followers.put(before(), j.toString(2));
+        // Beside it first: a file there with nothing in it, the disk full or the power gone, would be a change that was cut.
+        Path half = before().resolveSibling(".new-" + before().getFileName());
+        Files.deleteIfExists(half);
+        Files.createFile(half, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        Followers.put(half, j.toString(2));
+        Files.move(half, before(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }
 
-    /** Everything as it was before the change that did not work, or was cut. */
+    /**
+     * Everything as it was before the change that did not work, or was cut. What was kept goes only once all of it is back: until
+     * then it is an IOException, and it is tried again (every minute by the panel, and at the next change).
+     */
     private static void putBack() throws IOException {
         JSONObject j;
         try {
@@ -535,22 +597,34 @@ public final class DnsSetup {
             return;
         }
         JSONObject files = j.getJSONObject("files"), values = j.getJSONObject("values");
+        List<String> not = new ArrayList<>();
         for (Path f : touched()) {
             if (!files.has(f.toString())) continue;
             if (files.isNull(f.toString())) Files.deleteIfExists(f);
-            else if (f.startsWith(unbound)) place(f, files.getString(f.toString()));
+            else if (f.startsWith(unbound)) add(not, place(f, files.getString(f.toString())));
             else if (!read(f).equals(files.getString(f.toString())) || !Files.exists(f)) Followers.put(f, files.getString(f.toString()));
         }
-        for (String v : set().keySet()) if (!values.has(v)) runner.run(SHORT, "/usr/sbin/sysrc", "-x", v);
-        for (String v : values.keySet()) runner.run(SHORT, "/usr/sbin/sysrc", v + "=" + values.getString(v));
+        for (String v : set().keySet()) if (!values.has(v)) add(not, SHORT, "/usr/sbin/sysrc", "-x", v);
+        for (String v : values.keySet()) add(not, SHORT, "/usr/sbin/sysrc", v + "=" + values.getString(v));
         if (Files.isDirectory(unbound.resolve("conf.d"), LinkOption.NOFOLLOW_LINKS)) {
-            if (!j.getString("conf").isEmpty()) conf(j.getString("conf"));
-            else runner.run(SHORT, "/bin/sh", "-c", "cd \"$1\" && [ \"$(pwd -P)\" = \"$1\" ] && rm -f \"$2\"", "sh", unbound.resolve("conf.d").toString(), Followers.CONF);
+            if (!j.getString("conf").isEmpty()) add(not, conf(j.getString("conf")));
+            else add(not, SHORT, "/bin/sh", "-c", "cd \"$1\" && [ \"$(pwd -P)\" = \"$1\" ] && rm -f \"$2\"", "sh", unbound.resolve("conf.d").toString(), Followers.CONF);
         }
-        if (j.getBoolean("runs")) runner.run(LONG, "/usr/sbin/service", "local_unbound", "onerestart");
-        else if (runs()) runner.run(LONG, "/usr/sbin/service", "local_unbound", "onestop");
+        if (j.getBoolean("runs")) add(not, LONG, "/usr/sbin/service", "local_unbound", "onerestart");
+        else if (runs()) add(not, LONG, "/usr/sbin/service", "local_unbound", "onestop");
+        if (!not.isEmpty()) throw new IOException(String.join("; ", not));
         Files.deleteIfExists(before());
     }
+
+    private static void add(List<String> not, String why) { if (why != null) not.add(why); }
+
+    private static void add(List<String> not, Duration limit, String... command) {
+        Shell.Result r = runner.run(limit, command);
+        if (!r.success()) not.add(last(r));
+    }
+
+    /** Why the DNS of before is not back yet, as last said in the log: tried every minute, said once. */
+    private static volatile String saidNotBack = "";
 
     /** Was a change cut halfway, or is one at work? */
     public static boolean cut() { return Files.exists(before()); }
@@ -563,10 +637,13 @@ public final class DnsSetup {
             if (l == null) return false;
             putBack();
             followed.run();
+            saidNotBack = "";
             LOGGER.warning("[Dns] a change of DNS had been cut halfway: the DNS of before is back (" + now() + ")");
             return true;
         } catch (IOException e) {
-            LOGGER.warning("[Dns] a change of DNS had been cut halfway, and the files of before were not put back: " + e.getMessage());
+            String why = String.valueOf(e.getMessage());
+            if (!why.equals(saidNotBack)) LOGGER.warning("[Dns] a change of DNS had been cut halfway, and the DNS of before is not back yet: " + why);
+            saidNotBack = why;
             return false;
         } finally {
             TURN.unlock();
@@ -585,6 +662,9 @@ public final class DnsSetup {
 
     private static volatile String step;
     private static volatile Outcome ended;
+    private static volatile long endedAt;
+    /** How long whoever loads the page again is still told how the last change ended, or the last check. */
+    private static final long RECENT = java.util.concurrent.TimeUnit.MINUTES.toNanos(15);
 
     /** What the page shows: whom the server asks, what can be chosen, a change at work or how the last one ended. */
     public static JSONObject status() {
@@ -600,7 +680,8 @@ public final class DnsSetup {
         else if (o != null) {
             JSONArray checks = new JSONArray();
             for (Check c : o.checks()) checks.put(new JSONObject().put("state", c.state().name().toLowerCase(java.util.Locale.ROOT)).put("text", c.text()));
-            r.put("last", new JSONObject().put("done", o.done()).put("text", o.text()).put("checks", checks));
+            r.put("last", new JSONObject().put("done", o.done()).put("text", o.text()).put("checks", checks)
+                    .put("recent", System.nanoTime() - endedAt < RECENT));
         }
         return r;
     }
@@ -660,6 +741,7 @@ public final class DnsSetup {
             } catch (RuntimeException e) {
                 LOGGER.log(java.util.logging.Level.WARNING, "[Dns] ended with an error", e);
             } finally {
+                endedAt = System.nanoTime();
                 ended = o != null ? o : no(I18n.tr("dns.error"));
                 step = null;
             }

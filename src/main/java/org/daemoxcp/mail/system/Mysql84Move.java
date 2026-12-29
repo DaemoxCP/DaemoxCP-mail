@@ -434,7 +434,7 @@ public final class Mysql84Move {
             UpdateManager.ok("service mysql-server stop", 120);
             boolean down = false;
             for (int i = 0; i < 120; i++) {
-                if (!UpdateManager.ok("service mysql-server status", 10) && !UpdateManager.ok("pgrep -q mysqld", 10)) { down = true; break; }
+                if (!UpdateManager.ok("service mysql-server status", 10) && !UpdateManager.ok("pgrep -qj none -x mysqld", 10)) { down = true; break; }
                 try { Thread.sleep(1000); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
             }
             if (!down) throw new IllegalStateException("MySQL did not stop: a copy taken while the server is running could not be restored");

@@ -38,6 +38,8 @@ public class FollowersTest {
         return b.toString();
     }
 
+    static List<String> started(List<String> calls) { return List.copyOf(calls).stream().filter(c -> c.matches(".* onere(start|load)")).toList(); }
+
     public static void main(String[] args) throws Exception {
         System.out.println("== The lists the spam filter asks ==");
         String dump = """
@@ -149,6 +151,25 @@ public class FollowersTest {
         calls.clear();
         TimeSetup.finishCut();
         check("  once only", calls.isEmpty());
+        TimeSetup.readersAgain();
+        List<String> every = started(calls);
+        calls.clear();
+        try {
+            TimeSetup.readers(false, () -> { throw new Error("the window was closed"); });
+            check("the cut came", false);
+        } catch (Error e) {
+            check("cut right after the zone was changed: nothing started again yet, and it is written down", TimeSetup.owes() && started(calls).isEmpty());
+        }
+        TimeSetup.finishCut();
+        check("  all of them are, then " + started(calls), !TimeSetup.owes() && !every.isEmpty() && started(calls).equals(every));
+        calls.clear();
+        check("a change that is refused: nobody started again, nothing written down", TimeSetup.readers(false, () -> false).isEmpty() && started(calls).isEmpty() && !TimeSetup.owes());
+        Path state = DnsSetup.state;
+        DnsSetup.state = Files.writeString(dir.resolve("full"), "no folder here");
+        boolean[] changed = {false};
+        TimeSetup.readers(false, () -> changed[0] = true);
+        DnsSetup.state = state;
+        check("their names cannot be written: the zone is not changed at all", !changed[0]);
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);

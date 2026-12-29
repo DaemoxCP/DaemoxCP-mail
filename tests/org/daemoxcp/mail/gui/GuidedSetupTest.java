@@ -166,6 +166,8 @@ public class GuidedSetupTest {
 
     /** Option 3: the webmail's name and certificate, with the panel's names already given. */
     static void webmail() throws Exception {
+        // A folder of the test's, where no mail server is: on a server that has one the form is not there.
+        org.daemoxcp.mail.system.MenuFiles.in(Files.createTempDirectory("menu-files"));
         Pair own = generate(WEBMAIL), mine = generate(NAME), signed = signed(NAME);
         for (String l : new String[]{"en", "it"}) {
             db.update_panel_config(NAME, "2096", mine.certificate(), mine.key(), "", "p-");
@@ -173,6 +175,13 @@ public class GuidedSetupTest {
             I18n.setCurrent(l);
             OUT.println("\n== " + l + ": the webmail ==");
             db.updateRoundcubeConfig("webmail.example.com", "8443", "", "", "");
+            db.setServiceInstalled("postfix", true);
+            open(gui -> new RoundcubeConfig(db).open(gui));
+            check("  with the mail server there: said where it is changed, nothing asked", shows(t("console.rc.alreadyInstalled")) && !words(screen()).contains(words(t("console.guide.stepByStep")).trim()));
+            key(KeyType.Enter);
+            menu.join(10_000);
+            check("    and nothing changed", !menu.isAlive() && saved("roundcube_domain").equals("webmail.example.com"));
+            db.setServiceInstalled("postfix", false);
             List<OutsideCheck.Answer> dns = new java.util.concurrent.CopyOnWriteArrayList<>(List.of(OutsideCheck.Answer.NOT_FOUND, OutsideCheck.Answer.DNS_ONLY));
             GuidedSetup.lookUp = (n, p) -> dns.isEmpty() ? null : new OutsideCheck.Result(dns.remove(0), n, p, 0, "198.51.100.7, 2001:db8:1:2::7");
             open(gui -> new RoundcubeConfig(db).open(gui));

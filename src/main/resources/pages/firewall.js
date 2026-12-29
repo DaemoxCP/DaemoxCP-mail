@@ -274,18 +274,13 @@
             const ta = document.getElementById('fwCodeEditor');
             if (!ta) return;
             ta.select();
-            try {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(ta.value);
-                } else {
-                    document.execCommand('copy');
-                }
+            panelCopy(ta.value, () => {
                 const statusEl = document.getElementById('fwCodeEditorStatus');
                 if (statusEl) {
                     statusEl.textContent = t('fw.copied');
                     statusEl.className = 'small mt-1 text-success';
                 }
-            } catch (e) {}
+            });
         }
 
         // ===== Helper: freschezza GeoIP =====

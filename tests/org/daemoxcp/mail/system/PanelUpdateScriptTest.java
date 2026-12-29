@@ -367,14 +367,27 @@ public class PanelUpdateScriptTest {
         Files.writeString(log, "WARNING: [LocalMta] myorigin example.org is not in mydestination: it becomes localhost first\n");
         check("the announcement of LocalMtaRepair is not a warning that stops", update("--check-log", log.toString(), "first").code() == 0);
 
+        // Whose the programs are that the update waits for: another user's can call itself as the panel's do, or "pkg" (29/12/2026).
+        System.out.println("== The panel's own programs, and nobody else's ==");
+        Path whose = base.resolve("whose.sh");
+        Files.writeString(whose, "pgrep() { [ \"$1 $2 $3 $4 $5\" = \"-j none -f -- -jar /p/panel.jar\" ] && echo 41 42; }\nps() { case $4 in 41) echo 'shop    ' ;; 42) echo \"$OTHER\" ;; esac; }\n"
+                + out("sed", "-n", "/^panel_runs() {/,/^}/p", script.toString()) + "\nOTHER=$1; panel_runs /p/panel.jar\n");
+        boolean own = true;
+        for (String u : List.of("root", "daemoxcp_mail", "mailpanel  ")) own &= sh(List.of("/bin/sh", whose.toString(), u), Map.of()).code() == 0;
+        check("root's and its web part's are the panel's", own);
+        check("  another user's with the same words is not", sh(List.of("/bin/sh", whose.toString(), "shop"), Map.of()).code() == 1);
+        List<String> anybody = Files.readString(script).lines().filter(l -> !l.strip().startsWith("#") && l.contains("pgrep ") && !l.matches(".*pgrep (-q?U 0|-q?j none) .*")).toList();
+        check("no process is looked for by its name alone" + (anybody.isEmpty() ? "" : ": " + anybody), anybody.isEmpty());
+
         System.out.println("== The server is still starting ==");
         // As ps wrote them two minutes after a start (23/12/2026), then what stays in the background, what only names it, a jail's.
-        String rc = "    1 Is+  /bin/sh -o verify /etc/rc autoboot";
-        String[] not = {"    1 I    /bin/sh -o verify /etc/rc autoboot", "    1 Is   vi /etc/rc", "  700 Is   /bin/sh /etc/rc autoboot", "    1 Is   /bin/sh /etc/rc", ""};
+        String rc = "  0 root       1 Is+  /bin/sh -o verify /etc/rc autoboot";
+        String[] not = {"  0 root       1 I    /bin/sh -o verify /etc/rc autoboot", "  0 root       1 Is   vi /etc/rc", "  0 root     700 Is   /bin/sh /etc/rc autoboot",
+                "  0 root       1 Is   /bin/sh /etc/rc", "  0 shop       1 Is   /bin/sh /etc/rc autoboot", "  3 root       1 Is   /bin/sh /etc/rc autoboot", ""};
         String functions = out("sed", "-n", "/^rc_at_work() {/,/^}/p; /^wait_for_services() {/,/^}/p", script.toString());
         Path is = base.resolve("starting.sh");
         Files.writeString(is, functions + "\nprintf '%s\\n' \"$1\" | rc_at_work\n");
-        boolean told = sh(List.of("/bin/sh", is.toString(), "   18 I+   /bin/sh -o verify /etc/rc autoboot\n" + rc), Map.of()).code() == 0;
+        boolean told = sh(List.of("/bin/sh", is.toString(), "  0 root      18 I+   /bin/sh -o verify /etc/rc autoboot\n" + rc), Map.of()).code() == 0;
         for (String l : not) told &= sh(List.of("/bin/sh", is.toString(), l), Map.of()).code() != 0;
         check("the server's start is recognised, and nothing else is taken for it", told);
         Path left = base.resolve("starting");

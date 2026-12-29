@@ -123,7 +123,7 @@ async function waitBody(page, re) {
     await page.close();
 
     // Until 27/12/2026 a list pf had refused was said "in use" there too.
-    const refusal = "pf's table NOT replaced (pfctl: Cannot allocate memory.)";
+    const refusal = 'pf';
     a.cf_check = Object.assign({}, a.cf_check, { behind: refusal });
     a.cf_intervals = status({ behind: refusal });
     ({ page, seen } = await open(ctx, 'diagnostics', 'en', a));

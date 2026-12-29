@@ -99,7 +99,7 @@ public class ReinstallJobTest {
             System.out.println("\n== J1. The menu killed with kill -9 halfway ==");
             Process menu = startMenu("j1");
             long job = waitJobStep(3);
-            check("the detached reinstallation started and is at step 3", job > 0);
+            check("the detached reinstallation started and is at step 3" + (job > 0 ? "" : ": " + Files.readString(base.resolve("menu-j1.out")).strip()), job > 0);
             check("in another session than the menu (" + sess(job) + " and " + sess(menu.pid()) + ")",
                     sess(job).matches("[0-9]+") && sess(menu.pid()).matches("[0-9]+") && !sess(job).equals(sess(menu.pid())));
             menu.destroyForcibly();
@@ -125,8 +125,8 @@ public class ReinstallJobTest {
             menu.destroyForcibly();
             menu.waitFor();
             Process second = startMenu("j3b");
-            String out = new String(second.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             int code = second.waitFor();
+            String out = Files.readString(base.resolve("menu-j3b.out"));
             echo(out);
             check("the second menu follows the one running", out.contains("AT WORK ALREADY " + job));
             check("and it does not start another", jobLogs() == 3);
@@ -155,8 +155,8 @@ public class ReinstallJobTest {
                     && !Files.readString(serviceOut).contains("Interrupted package job detected"));
             if (job <= 1) throw new IllegalStateException("no reinstallation at step 3: nothing to kill");
             sh("kill -9 " + job);
-            out = new String(menu.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             code = menu.waitFor();
+            out = Files.readString(base.resolve("menu-j4.out"));
             echo(out);
             check("the menu says that it was cut, at its part, and what to do", out.contains("FAILED AT packages: " + org.daemoxcp.mail.i18n.I18n.t("en", "console.setup.cut"))
                     && out.contains(org.daemoxcp.mail.i18n.I18n.t("en", "console.setup.cut.fix")));
@@ -285,7 +285,7 @@ public class ReinstallJobTest {
 
     static Process startMenu(String name) throws Exception {
         remember();
-        return new ProcessBuilder(menuCommand()).directory(panel.toFile()).redirectErrorStream(true)
+        return new ProcessBuilder(menuCommand()).directory(panel.toFile()).redirectErrorStream(true).redirectOutput(base.resolve("menu-" + name + ".out").toFile())
                 .redirectInput(ProcessBuilder.Redirect.from(new java.io.File("/dev/null"))).start();
     }
 

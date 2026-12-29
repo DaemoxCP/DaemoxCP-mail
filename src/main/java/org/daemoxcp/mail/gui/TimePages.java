@@ -47,6 +47,7 @@ public final class TimePages {
     public static void afterCut(MultiWindowTextGUI gui) {
         if (DnsSetup.cut() && MenuPages.wait(gui, I18n.tr("dns.title"), I18n.tr("dns.step.cut"), say -> DnsSetup.undoCut()))
             MenuPages.say(gui, I18n.tr("dns.title"), I18n.tr("dns.cut", Map.of("dns", DnsSetup.line(DnsSetup.now()))));
+        else if (DnsSetup.cut()) MenuPages.say(gui, I18n.tr("dns.title"), I18n.tr("dns.halfway"));
         if (!TimeSetup.owes()) return;
         MenuPages.wait(gui, I18n.tr("console.tz.title"), I18n.tr("console.time.owed"), say -> {
             TimeSetup.finishCut();

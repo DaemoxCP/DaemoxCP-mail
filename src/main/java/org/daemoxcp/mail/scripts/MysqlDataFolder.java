@@ -68,6 +68,23 @@ make_mysql_data() {
     chmod 750 "$MYSQL_DATA"
 }
 
+# mysql_answers: 0 once MySQL answers; 1 once its process has been gone for five seconds. As long as it lives it is waited
+# for, up to ten minutes: stopped by a power cut it puts its databases right before it answers and before it writes its
+# number, and "service mysql-server status" calls it "not running" all that time (measured, 29/12/2026).
+mysql_answers() {
+    mysql_waited=0
+    mysql_gone=0
+    while [ "$mysql_waited" -lt 600 ]; do
+        /usr/local/bin/mysqladmin --no-defaults ping >/dev/null 2>&1 && return 0
+        if pgrep -j none -x mysqld >/dev/null; then mysql_gone=0; else mysql_gone=$((mysql_gone + 1)); fi
+        [ "$mysql_gone" -lt 5 ] || return 1
+        mysql_waited=$((mysql_waited + 1))
+        [ "$mysql_waited" -ne 20 ] || echo "MySQL is still starting: after a sudden stop it puts its databases right first, and that can take minutes..."
+        sleep 1
+    done
+    return 1
+}
+
 # mysql_words: why MySQL does not start: the first two errors of its last start, the ones the others come from. A folder with no database but MySQL's own, left
 # halfway by an installation of before 28/12/2026, can be put aside: how is said, and it is left to whoever reads.
 mysql_words() {

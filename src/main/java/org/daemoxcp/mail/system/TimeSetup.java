@@ -71,12 +71,20 @@ public final class TimeSetup {
      * ask about the machine's own clock.
      */
     public static Change setZone(String zone) {
-        Shell.Result r = Shell.run(Duration.ofSeconds(30), "/usr/sbin/tzsetup", "-s", zone);
-        if (!r.success() || !SystemTimeZone.current().equals(zone)) return new Change(not(r), List.of());
-        LOGGER.info("[Time] DONE: the server's time zone is " + zone);
-        TimeZone.setDefault(TimeZone.getTimeZone(zone));
-        Followers.follow();
-        return new Change(null, readersAgain());
+        String[] not = {I18n.tr("console.time.notWritten")};
+        List<String> off = readers(false, () -> {
+            Shell.Result r = Shell.run(Duration.ofSeconds(30), "/usr/sbin/tzsetup", "-s", zone);
+            if (!r.success() || !SystemTimeZone.current().equals(zone)) {
+                not[0] = not(r);
+                return false;
+            }
+            not[0] = null;
+            LOGGER.info("[Time] DONE: the server's time zone is " + zone);
+            TimeZone.setDefault(TimeZone.getTimeZone(zone));
+            Followers.follow();
+            return true;
+        });
+        return new Change(not[0], off);
     }
 
     // ===================== What reads the clock for its work =====================
@@ -102,29 +110,50 @@ public final class TimeSetup {
 
     private static final ReentrantLock READERS = new ReentrantLock();
 
+    private static void owe(List<Reader> which) throws IOException {
+        Followers.put(owed(), String.join("\n", which.stream().map(Reader::name).toList()) + "\n");
+    }
+
     /** The names of those still to be started again: with it on the disk, a change cut halfway has left one of them off. */
     private static Path owed() { return DnsSetup.state.resolve("time-zone-owed"); }
 
     /** Those that are on start again, one after the other; the names of the ones that did not. */
-    static List<String> readersAgain() { return readers(false); }
+    static List<String> readersAgain() { return readers(false, () -> true); }
 
     /** Was a change of zone cut halfway, or is one at work? */
     public static boolean owes() { return Files.exists(owed()); }
 
     /** A change of zone cut halfway (the menu's window closed, a kill): the ones left are started again. */
-    public static void finishCut() { if (owes()) readers(true); }
+    public static void finishCut() { if (owes()) readers(true, () -> true); }
 
-    private static List<String> readers(boolean left) {
+    /**
+     * What reads the clock, started again once {@code change} is made. Their names are on the disk before it is: cut right after
+     * the change, nothing would have told that they still have the time zone of before.
+     *
+     * @param left only the ones a change cut halfway still owes
+     */
+    static List<String> readers(boolean left, java.util.function.BooleanSupplier change) {
         if (!left) READERS.lock();
         else if (!READERS.tryLock()) return List.of();
+        try {
+            Files.createDirectories(DnsSetup.state);
+        } catch (IOException e) {
+            LOGGER.warning("[Time] " + DnsSetup.state + " not made: " + e.getMessage());
+        }
         try (FileChannel c = FileChannel.open(DnsSetup.state.resolve("time.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE); FileLock l = left ? c.tryLock() : c.lock()) {
             // The terminal menu, or the panel, is at it at this moment.
             if (l == null) return List.of();
-            List<String> were = left ? Files.readAllLines(owed()) : null;
-            List<Reader> which = new ArrayList<>(Followers.readers().stream().filter(r -> left ? were.contains(r.name()) : r.on()).toList());
+            // One a cut has left off is among them all the same.
+            List<String> were = owes() ? Files.readAllLines(owed()) : List.of();
+            List<Reader> which = new ArrayList<>(Followers.readers().stream().filter(r -> were.contains(r.name()) || !left && r.on()).toList());
             List<String> not = new ArrayList<>();
+            owe(which);
+            if (!change.getAsBoolean()) {
+                if (were.isEmpty()) Files.deleteIfExists(owed());
+                return List.of();
+            }
             while (!which.isEmpty()) {
-                Followers.put(owed(), String.join("\n", which.stream().map(Reader::name).toList()) + "\n");
+                owe(which);
                 Reader r = which.removeFirst();
                 if (r.again()) continue;
                 not.add(r.name());

@@ -54,11 +54,11 @@ public final class OsPatchSteps {
     static Path state = FreebsdPatches.osPatchState;
 
     /**
-     * Is a freebsd-update at work? Not "updatesready", which only reads: the page of the updates asks it every time it is
+     * Is a freebsd-update of root's at work on this server? Not a program of somebody else's with that name, nor "updatesready", which only reads: the page of the updates asks it every time it is
      * opened, and a second tab opened during a search made the search fail (seen on the VM on 25/12/2026).
      */
     private static boolean otherRunning() {
-        Shell.Result r = quiet(10, pgrep, "-lf", freebsdUpdate);
+        Shell.Result r = quiet(10, pgrep, "-U", "0", "-j", "none", "-lf", freebsdUpdate);
         return r.success() && r.output().lines().anyMatch(l -> !l.isBlank() && !l.contains(" updatesready"));
     }
 

@@ -100,7 +100,8 @@ public final class ReportMail {
                 rows.add(new String[]{I18n.t(lang, "mail.report.fact.architecture"), os.optString("arch", "?")});
                 long days = d.optLong("daysToEndOfSupport", -1);
                 rows.add(new String[]{I18n.t(lang, "mail.report.fact.endOfSupport"), tableDate(lang, os.optString("endOfSupport", "?"))
-                        + (days == 0 ? " " + I18n.t(lang, "mail.report.fact.today", Map.of())
+                        + (d.optBoolean("supportOver") ? " " + I18n.t(lang, "mail.report.fact.lapsed")
+                           : days == 0 ? " " + I18n.t(lang, "mail.report.fact.today", Map.of())
                            : days > 0 ? " " + plural(lang, "mail.report.fact.inDays", days, Map.of()) : "")});
             }
             if (branch != null)
@@ -161,7 +162,8 @@ public final class ReportMail {
             if (!unparsed.isEmpty()) b.add(new Bullets(I18n.t(lang, "mail.report.list.unparsed"), unparsed));
             List<String> withFix = strings(d.optJSONArray("vulnWithRemedy"));
             List<String> withoutFix = strings(d.optJSONArray("vulnWithoutRemedy"));
-            if (withFix.isEmpty() && withoutFix.isEmpty()) b.add(new Note(I18n.t(lang, "mail.report.vulnNone")));
+            if (withFix.isEmpty() && withoutFix.isEmpty() && unparsed.isEmpty() && mismatch.isEmpty())
+                b.add(new Note(I18n.t(lang, d.optBoolean("vulnRead", true) ? "mail.report.vulnNone" : "mail.report.vulnNotRead")));
             if (!withFix.isEmpty()) b.add(new Bullets(I18n.t(lang, "mail.report.list.withFix"), withFix));
             if (!withoutFix.isEmpty()) b.add(new Bullets(I18n.t(lang, "mail.report.list.withoutFix"), withoutFix));
             out.add(new Section(I18n.t(lang, "mail.report.section.vulns"), b));

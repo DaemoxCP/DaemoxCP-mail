@@ -206,6 +206,7 @@ public class Main {
         // service, jar, jail. Only the service or the menu, as root, and before anyone reads those names.
         boolean renameApplies = org.daemoxcp.mail.system.ProductRename.applies(args);
         if (renameApplies) org.daemoxcp.mail.system.ProductRename.atServiceStart();
+        if ("root".equals(System.getProperty("user.name"))) org.daemoxcp.mail.system.StateFolder.open();
         // The comments that earlier versions wrote in Italian in the server's files, into English (2026-11-22):
         // after the product name, and before the repairs that recognise their blocks by the comment.
         if (renameApplies) org.daemoxcp.mail.system.EnglishComments.atBoot();

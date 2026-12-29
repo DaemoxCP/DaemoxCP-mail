@@ -221,10 +221,16 @@ public final class BannedVisitors {
 
     /** The bans by hand ({@link AddressBans}), after each change of the list and at the start; null, or what went wrong. */
     static String byHand(List<String> addresses) {
+        String not = null;
         try {
             networks(addresses.stream().filter(a -> single(a) == null).toList());
+        } catch (IOException e) {
+            not = e.getMessage();
+        }
+        // The addresses in every case: nginx not taking the networks is no reason to let these in.
+        try {
             return !Files.isRegularFile(script, LinkOption.NOFOLLOW_LINKS) ? "no " + script
-                    : set(PERMANENT, singles(addresses)) ? null : script + " set " + PERMANENT + " did not work";
+                    : set(PERMANENT, singles(addresses)) ? not : script + " set " + PERMANENT + " did not work";
         } catch (IOException e) {
             return e.getMessage();
         }

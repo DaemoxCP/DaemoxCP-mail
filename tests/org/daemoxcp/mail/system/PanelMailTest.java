@@ -286,6 +286,23 @@ public class PanelMailTest {
         check("subject with nothing to do", none.subject().equals("[mail.example.org] All good, nothing to do - report of 5 November 2026"));
         check("with nothing to do it says so in one line", none.text().contains("ALL GOOD: NOTHING TO DO") && !none.text().contains("WHAT TO DO"));
 
+        for (String lang : List.of("en", "it")) {
+            ReportMail.Context c = new ReportMail.Context(lang, SERVER, "admin@example.org", true, "weekly", WHEN);
+            String none1 = flat(I18n.t(lang, "mail.report.vulnNone")), not = flat(I18n.t(lang, "mail.report.vulnNotRead")), lapsed = I18n.t(lang, "mail.report.fact.lapsed");
+            java.util.function.Function<JSONObject, String> text = d -> flat(ReportMail.message(c, d).text());
+            JSONObject clean = data(one).put("vulnWithRemedy", new JSONArray());
+            check(lang + ": the vulnerabilities read and none: said", text.apply(clean).contains(none1) && !text.apply(clean).contains(not));
+            check("  not read: that, never \"none\"", text.apply(clean.put("vulnRead", false)).contains(not) && !text.apply(clean).contains(none1));
+            check("  a count that does not add up, or packages not understood: neither", !text.apply(clean.put("vulnRead", true).put("vulnCountMismatch", "2 of 3")).contains(none1)
+                    && !text.apply(data(one).put("vulnWithRemedy", new JSONArray()).put("vulnNotUnderstood", new JSONArray().put("a line"))).contains(none1));
+            check("  a FreeBSD out of support: said beside its date, and only then", text.apply(data(one).put("daysToEndOfSupport", -3).put("supportOver", true)).contains(lapsed)
+                    && !text.apply(data(one)).contains(lapsed) && !text.apply(data(one).put("daysToEndOfSupport", -1)).contains(lapsed));
+        }
+        java.time.format.DateTimeFormatter day = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        java.time.LocalDate today = java.time.LocalDate.now();
+        check("the days to a date: ahead, today, passed, and not readable", UpdatesReport.daysToDate(today.plusDays(40).format(day)) == 40 && UpdatesReport.daysToDate(today.format(day)) == 0
+                && UpdatesReport.daysToDate(today.minusDays(3).format(day)) == -3 && UpdatesReport.daysToDate("") == null && UpdatesReport.daysToDate("31/02/2026") == null && UpdatesReport.daysToDate(null) == null);
+
         ReportMail.Context onRequest = new ReportMail.Context("en", SERVER, "admin@example.org", false, "weekly", WHEN);
         PanelMail.Message manual = ReportMail.message(onRequest, data(one));
         check("sent from the button: it says so, and does not pass itself off as weekly",

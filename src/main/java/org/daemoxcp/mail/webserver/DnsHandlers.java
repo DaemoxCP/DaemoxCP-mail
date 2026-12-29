@@ -577,7 +577,10 @@ final class DnsHandlers {
                         if (Main.dbManager != null) {
                             Main.dbManager.setMailHostname(hostname);
                         }
-                        response.put("success", true);
+                        JSONObject policy = org.daemoxcp.mail.system.WebProtection.policyFollows();
+                        boolean served = policy == null || policy.optBoolean("success", false);
+                        response.put("success", served);
+                        if (!served) response.put("error", policy.optString("error"));
                     } else {
                         response.put("success", false);
                         response.put("error", I18n.tr("server.hostnameRequired"));

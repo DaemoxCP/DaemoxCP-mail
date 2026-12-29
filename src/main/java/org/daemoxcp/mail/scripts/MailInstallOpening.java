@@ -23,6 +23,10 @@ final class MailInstallOpening {
 # Installs: Postfix, Dovecot, Rspamd, ClamAV, Roundcube, MySQL, SSL
 # =============================================================================
 
+# What it writes has the rights its services need, whatever the umask of whoever opened the menu; what is private is closed one
+# by one below.
+umask 022
+
 MYSQL_HOST="$1"
 MYSQL_PORT="$2"
 MYSQL_USER="$3"

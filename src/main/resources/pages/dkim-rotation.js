@@ -175,7 +175,7 @@
 
         function copyDkimRotateValue(btn) {
             const v = btn.getAttribute('data-val') || '';
-            navigator.clipboard.writeText(v).then(() => {
+            panelCopy(v, () => {
                 const old = btn.innerHTML;
                 btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> ' + escHtml(t('dns.copied'));
                 setTimeout(() => btn.innerHTML = old, 1500);
@@ -462,7 +462,7 @@
         function copyToClipboard(el) {
             const name = el.querySelector('.record-name').textContent;
             const value = el.querySelector('.record-value').textContent;
-            navigator.clipboard.writeText(value).then(() => {
+            panelCopy(value, () => {
                 panelSay('success', t('dns.copiedClipboard'));
             });
         }

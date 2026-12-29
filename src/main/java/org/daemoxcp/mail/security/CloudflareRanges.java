@@ -350,6 +350,14 @@ public final class CloudflareRanges {
         return said;
     }
 
+    /** Of what pf and nginx answered, who has not taken the list, for the page: "pf", "nginx" or both; the rest is the log's. */
+    static String behind(String said) {
+        java.util.Set<String> who = new java.util.LinkedHashSet<>();
+        for (String part : said.split("; (?=pf's |nginx)"))
+            if (part.contains(" NOT ") || part.contains("LEFT: nginx -t")) who.add(part.startsWith("nginx") ? "nginx" : "pf");
+        return String.join(", ", who);
+    }
+
     private static JSONObject result(JSONObject state, JSONObject last, JSONObject d) {
         JSONObject r = status(state).put("last", last);
         if (d != null) r.put("changed", d.optBoolean("changed"));
@@ -414,7 +422,7 @@ public final class CloudflareRanges {
         JSONObject last = state == null ? null : state.optJSONObject("lastCheck");
         if (last != null) s.put("last", last);
         if (state != null && state.has("pending")) s.put("pending", true);
-        if (state != null && state.has("behind")) s.put("behind", state.getString("behind"));
+        if (state != null && state.has("behind")) s.put("behind", behind(state.getString("behind")));
         return s;
     }
 

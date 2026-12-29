@@ -119,15 +119,15 @@ public final class ServerReboot {
      */
     public static JSONObject cancelReboot() {
         try {
-            String pid = UpdateManager.sh("pgrep -x shutdown 2>/dev/null | head -1", 20).trim();
-            if (!pid.matches("[0-9]{1,7}")) pid = UpdateManager.sh("pgrep -f '/shutdown -r' 2>/dev/null | head -1", 20).trim();
+            String pid = UpdateManager.sh(RestartLock.PGREP + " 2>/dev/null | head -1", 20).trim();
+            if (!pid.matches("[0-9]{1,7}")) pid = UpdateManager.sh("/bin/pgrep -U 0 -j none -f '/shutdown -r' 2>/dev/null | head -1", 20).trim();
             if (!pid.matches("[0-9]{1,7}"))
                 return new JSONObject().put("success", true).put("existedBefore", false)
                         .put("note", I18n.tr("server.um.cancelReboot.1"));
             String line = UpdateManager.sh("ps -o command= -p \"$1\" 2>/dev/null", 20, pid).trim();
             boolean done = UpdateManager.ok("kill \"$1\"", 20, pid);
             // The proof that matters: is the process really gone?
-            String still = UpdateManager.sh("pgrep -x shutdown 2>/dev/null | head -1", 20).trim();
+            String still = UpdateManager.sh(RestartLock.PGREP + " 2>/dev/null | head -1", 20).trim();
             boolean via = still.isEmpty();
             if (via) RestartLock.cleared(); else RestartLock.forget();
             return new JSONObject().put("success", via).put("existedBefore", true)
@@ -231,7 +231,7 @@ public final class ServerReboot {
             // "daemon" exits immediately and successfully regardless: its exit code says
             // nothing about shutdown. The only proof is that the shutdown process EXISTS.
             UpdateManager.ok("sleep 2", 15);
-            String pidS = UpdateManager.sh("pgrep -x shutdown 2>/dev/null | head -1", 20).trim();
+            String pidS = UpdateManager.sh(RestartLock.PGREP + " 2>/dev/null | head -1", 20).trim();
             String output = UpdateManager.sh("cat \"$1\" 2>/dev/null", 20, logR).trim();
             if (!pidS.matches("[0-9]{1,7}")) {
                 boolean nosh = UpdateManager.ok("test -f /var/run/noshutdown", 10);

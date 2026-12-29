@@ -297,7 +297,7 @@
         function vaultCopyBackupKey() {
             const v = document.getElementById('vaultBackupKeyValue').value;
             if (!v) return;
-            navigator.clipboard.writeText(v).then(() => panelSay('success', t('set.keyCopied'))).catch(() => {});
+            panelCopy(v, () => panelSay('success', t('set.keyCopied')));
         }
         function vaultDownloadBackupKey() {
             const field = document.getElementById('vaultBackupKeyValue');

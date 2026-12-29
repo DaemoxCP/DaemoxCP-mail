@@ -3,21 +3,16 @@ package org.daemoxcp.mail.security;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.channels.Channels;
-import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.List;
-import java.util.Set;
 
 /**
  * The certificate's key and its request, made by root: a new EC P-256 key at every order ({@code openssl req}), kept in
@@ -127,15 +122,12 @@ public final class AcmeKeys {
      * another name (a hard link), not root's, or over {@code max} bytes.
      */
     static String read(Path f, int max) {
-        try (SeekableByteChannel c = Files.newByteChannel(f, Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS))) {
+        try {
             PosixFileAttributes a = Files.readAttributes(f, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
             Object links = Files.getAttribute(f, "unix:nlink", LinkOption.NOFOLLOW_LINKS);
             if (!a.isRegularFile() || !"root".equals(a.owner().getName()) || !(links instanceof Integer n) || n != 1) return null;
-            if (c.size() > max) return null;
-            try (InputStream in = Channels.newInputStream(c)) {
-                byte[] b = in.readNBytes(max + 1);
-                return b.length > max ? null : new String(b, StandardCharsets.US_ASCII);
-            }
+            byte[] b = org.daemoxcp.mail.util.OthersFile.read(f, max + 1);
+            return b.length > max ? null : new String(b, StandardCharsets.US_ASCII);
         } catch (IOException | RuntimeException e) {
             return null;
         }

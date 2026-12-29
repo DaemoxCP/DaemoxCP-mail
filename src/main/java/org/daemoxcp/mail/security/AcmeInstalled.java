@@ -1,7 +1,5 @@
 package org.daemoxcp.mail.security;
 
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
@@ -253,8 +251,9 @@ public final class AcmeInstalled {
 
     /** The serial number (hexadecimal, uppercase) of the first certificate in the file, or null. */
     static String serialOf(Path pem) {
-        try (java.io.InputStream in = Files.newInputStream(pem, LinkOption.NOFOLLOW_LINKS)) {
-            X509Certificate c = (X509Certificate) java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(in);
+        try {
+            X509Certificate c = (X509Certificate) java.security.cert.CertificateFactory.getInstance("X.509")
+                    .generateCertificate(new java.io.ByteArrayInputStream(org.daemoxcp.mail.util.OthersFile.read(pem, 1024 * 1024)));
             return c.getSerialNumber().toString(16).toUpperCase(Locale.ROOT);
         } catch (Exception e) {
             return null;

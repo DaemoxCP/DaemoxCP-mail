@@ -205,12 +205,13 @@ public class CloudflareRangesTest {
                 answers.put("/ips-v4", String.join("\n", v4()) + "\n198.51.100.0/24");
                 r = CloudflareRanges.check(base + "/ips-v4", base + "/ips-v6", now.plusSeconds(720));
                 check("pf refuses the new list: in use for the rest, and the answer says who did not take it", r.optBoolean("changed")
-                        && r.optString("behind").equals("pf's table NOT replaced (pfctl: Cannot allocate memory.)") && CloudflareRanges.status().has("behind"));
+                        && r.optString("behind").equals("pf") && CloudflareRanges.status().has("behind"));
                 r = CloudflareRanges.check(base + "/ips-v4", base + "/ips-v6", now.plusSeconds(840));
                 check("  the next check, with nothing new, gives it again and still says so", asked[0] == 2 && !r.optBoolean("changed") && r.has("behind"));
                 answer[0] = "; pf's table replaced; nginx: LEFT: nginx -t did not pass, put back as it was: unknown directive";
                 r = CloudflareRanges.check(base + "/ips-v4", base + "/ips-v6", now.plusSeconds(960));
-                check("  pf takes it and nginx does not: said too", asked[0] == 3 && r.optString("behind").contains("nginx -t did not pass"));
+                check("  pf takes it and nginx does not: said too", asked[0] == 3 && r.optString("behind").equals("nginx")
+                        && CloudflareRanges.behind("pf's table NOT replaced (x; nginx); nginx's list NOT written (y)").equals("pf, nginx"));
                 answer[0] = "; pf's table replaced; nginx: LEFT: the file is a link, not the panel's";
                 r = CloudflareRanges.check(base + "/ips-v4", base + "/ips-v6", now.plusSeconds(1080));
                 check("  both have it (a file that is the administrator's is their choice): nothing said any more", asked[0] == 4 && !r.has("behind")

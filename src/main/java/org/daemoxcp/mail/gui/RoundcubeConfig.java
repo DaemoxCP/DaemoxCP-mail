@@ -90,13 +90,16 @@ public class RoundcubeConfig implements GuidedSetup.Form {
     // ===================== One question at a time =====================
 
     /**
-     * One question at a time, or the whole form. With the mail server already installed it is said first
-     * that these are the next installation's: the webmail in use changes from its page in the panel.
+     * One question at a time, or the whole form. With the mail server already installed nothing is asked: what is saved here
+     * is what the panel takes for the webmail in use, and nginx would not have moved (29/12/2026: the port that pf lets in
+     * did). Its name and its certificate change from the panel, which moves everything.
      */
     public void open(MultiWindowTextGUI gui) {
-        String text = (org.daemoxcp.mail.system.ReinstallJob.mailServerHere(database_manager.isServiceInstalled("postfix")) ? I18n.tr("console.rc.alreadyInstalled") + "\n\n" : "")
-                + I18n.tr("console.guide.choose");
-        int how = MenuPages.pick(gui, I18n.tr("console.rc.title"), text,
+        if (org.daemoxcp.mail.system.ReinstallJob.mailServerHere(database_manager.isServiceInstalled("postfix"))) {
+            MenuPages.say(gui, I18n.tr("console.rc.title"), I18n.tr("console.rc.alreadyInstalled"));
+            return;
+        }
+        int how = MenuPages.pick(gui, I18n.tr("console.rc.title"), I18n.tr("console.guide.choose"),
                 I18n.tr("console.guide.stepByStep"), I18n.tr("console.guide.allTogether"), I18n.tr("console.cancel"));
         if (how == 0) new GuidedSetup(gui, this).run();
         else if (how == 1) show(gui);

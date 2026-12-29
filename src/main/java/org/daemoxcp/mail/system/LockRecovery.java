@@ -68,7 +68,8 @@ public final class LockRecovery {
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                         return;
-                    } catch (RuntimeException e) {
+                    } catch (Throwable e) {
+                        // An Error too: what leaves this loop ends the watch until the panel's next start.
                         UpdateManager.LOGGER.warning("Watching for interrupted package jobs failed: " + e.getMessage());
                     }
                 }

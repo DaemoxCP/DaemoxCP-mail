@@ -322,7 +322,7 @@ public class TerminalMenuTest {
             check("  Esc: nothing began", page(menu1) && org.daemoxcp.mail.system.SetupState.read() == null);
         }
         TerminalMenu.here = () -> "";
-        for (PfPolicy.Whose whose : List.of(PfPolicy.Whose.NOBODYS, PfPolicy.Whose.OTHERS)) {
+        for (PfPolicy.Whose whose : PfPolicy.Whose.values()) {
             TerminalMenu.firewall = () -> whose;
             key('3');
             page(t(lang, "console.guide.mail.name.title"), t(lang, "console.guide.mail.name.text"));
@@ -332,7 +332,7 @@ public class TerminalMenuTest {
             check("the installation: its name, all it puts, how long it takes, the buttons", page(t(lang, "console.setup.intro", Map.of("name", MAIL)), "[x] " + t(lang, "console.setup.what.mail"),
                     "[x] " + t(lang, "console.setup.what.filters"), "[x] " + t(lang, "console.setup.what.webmail"), "[x] " + t(lang, "console.setup.what.mysql"), "[x] " + t(lang, "console.setup.what.guard"),
                     t(lang, "console.setup.time"), t(lang, "console.install"), t(lang, "console.back")));
-            check("  and what it does to the firewall (" + whose + ")", page(t(lang, whose == PfPolicy.Whose.NOBODYS ? "console.setup.pf" : "console.setup.pfYours", Map.of("ports", PfPolicy.portsLetIn()))));
+            check("  and what it does to the firewall (" + whose + ")", page(t(lang, whose != PfPolicy.Whose.OTHERS ? "console.setup.pf" : "console.setup.pfYours", Map.of("ports", PfPolicy.portsLetIn()))));
             key(KeyType.Escape);
             check("  Esc: nothing began", page(menu1) && org.daemoxcp.mail.system.SetupState.read() == null);
         }
@@ -420,7 +420,7 @@ public class TerminalMenuTest {
                 s.why.equals("console.setup.mysqlOthers") && s.aside.equals("service mysql-server onestop && mv /var/db/mysql /var/db/mysql.old"));
         s = read.apply(List.of(begins, over, said.apply(org.daemoxcp.mail.scripts.MailInstallDatabase.BROKEN), "[InnoDB] The data files are of a newer version", "[Server] Aborting", aside.get(0)));
         check("a MySQL that does not start: its first words, and the command: " + s.aside,
-                s.why.equals("console.setup.mysqlBroken") && s.last.contains("newer version") && s.aside.equals("mv /var/db/mysql /var/db/mysql.old"));
+                s.why.equals("console.setup.mysqlBroken") && s.last.contains("newer version") && s.aside.equals("service mysql-server onestop; mv /var/db/mysql /var/db/mysql.old"));
         for (String lang : List.of("en", "it")) for (String k : List.of("download", "mysqlOthers", "mysqlBroken"))
             check(lang + ": " + k + " has its words and its remedy", !t(lang, "console.setup." + k).startsWith("console.") && !t(lang, "console.setup." + k + ".fix").startsWith("console."));
     }

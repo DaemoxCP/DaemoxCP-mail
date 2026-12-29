@@ -116,13 +116,13 @@ public class SystemReadsTest {
         for (Object s : preview.optJSONArray("services") == null ? new JSONArray() : preview.getJSONArray("services"))
             services.add((String) s);
         check("  and lists the running services: " + services, services.contains("postfix"));
-        if (!UpdateManager.sh("pgrep -x shutdown 2>/dev/null", 20).isBlank()) {
+        if (!UpdateManager.sh(RestartLock.PGREP + " 2>/dev/null", 20).isBlank()) {
             System.out.println("  NOT RUN HERE: a shutdown is already scheduled");
         } else if (ServerReboot.runningWork() != null) {
             System.out.println("  NOT RUN HERE: a job is running (" + ServerReboot.runningWork() + ")");
         } else {
             JSONObject r = ServerReboot.restartServer(true, 60);
-            String pid = UpdateManager.sh("pgrep -x shutdown 2>/dev/null | head -1", 20).trim();
+            String pid = UpdateManager.sh(RestartLock.PGREP + " 2>/dev/null | head -1", 20).trim();
             String line = pid.matches("[0-9]+") ? UpdateManager.sh("ps -o command= -p \"$1\"", 20, pid) : "";
             try {
                 check("a restart scheduled 60 minutes ahead: " + r.optBoolean("success"), r.optBoolean("success")
@@ -133,12 +133,12 @@ public class SystemReadsTest {
                 JSONObject c = ServerReboot.cancelReboot();
                 check("  and cancelled: " + c.optString("note"),
                         c.optBoolean("success") && c.optBoolean("existedBefore"));
-                String still = UpdateManager.sh("pgrep -x shutdown 2>/dev/null | head -1", 20).trim();
+                String still = UpdateManager.sh(RestartLock.PGREP + " 2>/dev/null | head -1", 20).trim();
                 if (still.matches("[0-9]+")) {
                     UpdateManager.ok("kill \"$1\"", 20, still);
                     check("  KILLED BY THE TEST: the shutdown process " + still, false);
                 }
-                check("  no shutdown process left", UpdateManager.sh("pgrep -x shutdown 2>/dev/null", 20).isBlank());
+                check("  no shutdown process left", UpdateManager.sh(RestartLock.PGREP + " 2>/dev/null", 20).isBlank());
             }
         }
 

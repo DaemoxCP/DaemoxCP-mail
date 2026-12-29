@@ -443,7 +443,7 @@ public final class JavaUpdate {
 
     static Script script() {
         // At work first: in its first moment it has no log of its own yet, and the last one is an earlier update's.
-        if (UpdateManager.ok("pgrep -qaf \"^/bin/sh $1/.*/upgrade-jdk[.]sh\"", 15, JDK_DIR)) return Script.WORKING;
+        if (UpdateManager.ok("pgrep -qa -U 0 -f \"^/bin/sh $1/.*/upgrade-jdk[.]sh\"", 15, JDK_DIR)) return Script.WORKING;
         Path log = lastLog();
         return log == null ? Script.ENDED : script(textOf(log), false);
     }

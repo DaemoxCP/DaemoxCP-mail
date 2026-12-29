@@ -444,6 +444,12 @@
         }
 
 
+        // How it went, with what the command printed. A refusal that gives only its reason said "Done", in red, until 29/12/2026.
+        function fail2banServiceSaid(data) {
+            const words = [data.message, data.success ? '' : data.error, data.output ? t('sj.output') + ':\n' + data.output : ''];
+            panelSayAnswer({ success: data.success, message: [...new Set(words.filter(Boolean))].join('\n\n') });
+        }
+
         // Soft reload (fail2ban-client reload): rereads the files without killing the daemon
         async function reloadFail2banFromPanel() {
             if (!await panelConfirm(t('sj.confirmReload'))) return;
@@ -452,8 +458,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'reload_fail2ban', csrf_token: ensureFhcCsrfToken() })
             }).then(r => r.json()).then(data => {
-                panelSay('success', (data.success ? '✓ ' : '✗ ') + (data.message || t('common.done')) +
-                    (data.output ? '\n\n' + t('sj.output') + ':\n' + data.output : ''));
+                fail2banServiceSaid(data);
                 loadFail2banHealth();
                 if (typeof loadJailLiveState === 'function') loadJailLiveState();
             }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
@@ -467,8 +472,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'restart_service', csrf_token: ensureFhcCsrfToken() })
             }).then(r => r.json()).then(data => {
-                panelSay('success', (data.success ? '✓ ' : '✗ ') + (data.message || t('common.done')) +
-                    (data.output ? '\n\n' + t('sj.output') + ':\n' + data.output : ''));
+                fail2banServiceSaid(data);
                 loadFail2banHealth();
                 if (typeof loadJailLiveState === 'function') loadJailLiveState();
             }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));
@@ -491,8 +495,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'start_service', csrf_token: ensureFhcCsrfToken() })
             }).then(r => r.json()).then(data => {
-                panelSay('success', (data.success ? '✓ ' : '✗ ') + (data.message || t('common.done')) +
-                    (data.output ? '\n\n' + t('sj.output') + ':\n' + data.output : ''));
+                fail2banServiceSaid(data);
                 if (typeof loadFail2banHealth === 'function') loadFail2banHealth();
                 if (typeof loadJailLiveState === 'function') loadJailLiveState();
             }).catch(e => panelSay('danger', t('common.networkError', { message: e.message })));

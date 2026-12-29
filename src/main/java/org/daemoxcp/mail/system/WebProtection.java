@@ -220,10 +220,16 @@ public class WebProtection {
                 "$0$1# Said as 429, which the jail of this port counts: nginx's own answer is 503.\n$1limit_req_status  429;\n$1limit_conn_status 429;\n");
     }
 
-    /** At the panel's start, on servers whose site was written before: those lines only, with nginx -t and a reload. */
+    /** At the panel's start, on servers whose site was written before: those lines only, with nginx -t and a reload; and the policy. */
     public static void ensureAtBoot() {
         NginxFiles.putRight("WebProtection", (file, text) -> file.getFileName().toString().equals(FILE_NAME) ? overLimitSaid(text) : text,
                 "whoever goes over the limits of port 443 gets 429, which its jail counts");
+        // The mode or the name changed with an older version, which left the file as it was.
+        JSONObject policy = policyFollows();
+        if (policy == null) return;
+        var log = java.util.logging.Logger.getLogger(WebProtection.class.getName());
+        if (policy.optBoolean("success", false)) log.info("[WebProtection] the MTA-STS policy served is the one chosen in the panel again: mode " + policy.optString("mode"));
+        else log.warning("[WebProtection] the MTA-STS policy served is not the one chosen in the panel: " + policy.optString("error"));
     }
 
     /*
@@ -356,16 +362,38 @@ public class WebProtection {
         if (host == null || host.isBlank())
             return r.put("success", false)
                     .put("error", I18n.tr("server.pubweb.noHostname"));
-        String mode = MtaSts.currentMode();
+        return writePolicy(Path.of(PUBLIC_DIR), Path.of(POLICY_FILE), host, MtaSts.currentMode());
+    }
+
+    private static JSONObject writePolicy(Path folder, Path file, String host, String mode) {
+        JSONObject r = new JSONObject();
         String text = MtaSts.policy(host, mode, MtaSts.recommendedMaxAge(mode));
         try {
             // With explicit permissions, not the service's umask: nginx (www) must be able to read it (finding 250)
-            PublicPolicyAccess.write(Path.of(PUBLIC_DIR), Path.of(POLICY_FILE), text);
+            PublicPolicyAccess.write(folder, file, text);
             return r.put("success", true).put("mode", mode).put("text", text)
                     .put("id", MtaSts.id(text));
         } catch (Exception e) {
-            return r.put("success", false).put("error", I18n.tr("server.pubweb.cannotWrite", java.util.Map.of("file", String.valueOf(POLICY_FILE), "err", org.daemoxcp.mail.util.ErrorText.detail("WebProtection", e))));
+            return r.put("success", false).put("error", I18n.tr("server.pubweb.cannotWrite", java.util.Map.of("file", String.valueOf(file), "err", org.daemoxcp.mail.util.ErrorText.detail("WebProtection", e))));
         }
+    }
+
+    /**
+     * The policy on the disk follows the mode and the mail server's name chosen in the panel; null when there is nothing to
+     * do: no policy there yet (MTA-STS was never turned on), no name, or the same text already.
+     */
+    public static JSONObject policyFollows() {
+        return policyFollows(Path.of(PUBLIC_DIR), Path.of(POLICY_FILE), MtaSts.mailHost(), MtaSts.currentMode());
+    }
+
+    static JSONObject policyFollows(Path folder, Path file, String host, String mode) {
+        if (host == null || host.isBlank() || !Files.isRegularFile(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return null;
+        try {
+            if (Files.readString(file).equals(MtaSts.policy(host, mode, MtaSts.recommendedMaxAge(mode)))) return null;
+        } catch (java.io.IOException e) {
+            java.util.logging.Logger.getLogger(WebProtection.class.getName()).warning("[WebProtection] " + file + " not read, written again: " + e);
+        }
+        return writePolicy(folder, file, host, mode);
     }
 
     /*

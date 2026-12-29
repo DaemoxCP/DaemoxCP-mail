@@ -224,6 +224,15 @@ jar_value() { unzip -p "$1" build-info.properties 2>/dev/null | tr -d '\r' | sed
 # skips its command: never "/dev/null/service.txt".)
 svc_log() { if [ -n "$WORK" ] && [ -d "$WORK" ]; then echo "$WORK/service.txt"; else echo /dev/null; fi; }
 
+# A program of the panel's at work with the jar $1: root's or its web part's user's, on the server itself. Whoever has a user here, or a
+# jail, can start a program with these same words: it is not the panel's, and no update waits for it.
+panel_runs() {
+    for p in $(pgrep -j none -f -- "-jar $1" 2>/dev/null); do
+        case $(ps -o user= -p "$p" 2>/dev/null | tr -d ' ') in root|daemoxcp_mail|mailpanel) return 0 ;; esac
+    done
+    return 1
+}
+
 # Stops the panel, with either name, and waits for its java to end.
 stop_panel() {
     for s in daemoxcp_mail mailpanel; do
@@ -231,14 +240,14 @@ stop_panel() {
         service "$s" status >/dev/null 2>&1 && service "$s" stop >> "$(svc_log)" 2>&1
     done
     i=0
-    while [ $i -lt $STOP_TIMEOUT ] && pgrep -qf -- "-jar $JAR"; do
+    while [ $i -lt $STOP_TIMEOUT ] && panel_runs "$JAR"; do
         # A panel stopped during its start could leave its web part running alone (before 1.0.3 the root part
         # stopped it only once it answered), restarted by its daemon(8): after a few seconds its supervisor is
         # stopped too, recognised as the panel does, by its pidfile, its owner and its title.
         [ $i -eq 10 ] && stop_web_leftover
         sleep 1; i=$((i + 1))
     done
-    ! pgrep -qf -- "-jar $JAR"
+    ! panel_runs "$JAR"
 }
 
 stop_web_leftover() {
@@ -747,10 +756,10 @@ ROOT_DS=$(mount -p | awk '$2 == "/" {print $1}')
 POOL=${ROOT_DS%%/*}
 FREE_KB=$(( $(zfs get -Hp -o value available "$POOL") / 1024 ))
 [ "$FREE_KB" -ge "$MIN_FREE_KB" ] || fail "the pool $POOL has $FREE_KB KiB left, at least $MIN_FREE_KB are needed"
-pgrep -x pkg >/dev/null 2>&1 && fail "a pkg is running: wait for it to finish"
-pgrep -x pkg-static >/dev/null 2>&1 && fail "a pkg-static is running: wait for it to finish"
+# Root's only, the jails' too: a user's program can have any name.
+pgrep -qU 0 -x 'pkg|pkg-static' 2>/dev/null && fail "a pkg is running: wait for it to finish"
 # Not its "updatesready", which only reads: a page of the panel left on the updates asks it.
-pgrep -lf -- '/usr/sbin/freebsd-update( |$)' 2>/dev/null | grep -qv ' updatesready' && fail "freebsd-update is running: wait for it to finish"
+pgrep -U 0 -lf -- '/usr/sbin/freebsd-update( |$)' 2>/dev/null | grep -qv ' updatesready' && fail "freebsd-update is running: wait for it to finish"
 # A version jump at work, or waiting for its restart: a boot environment made now would hold a system half way between
 # two versions.
 JUMP_STATE=/var/db/daemoxcp-mail/system/version-jump.json
@@ -814,7 +823,7 @@ state() {
     for s in $(enabled_local | grep -vxE 'mailpanel|daemoxcp_mail' | sort); do
         printf 'service %s: %s\n' "$s" "$(service "$s" status >/dev/null 2>&1 && echo up || echo DOWN)"
     done
-    printf 'mysqld: %s\n' "$(pgrep -q mysqld && echo up || echo DOWN)"
+    printf 'mysqld: %s\n' "$(pgrep -qj none -x mysqld && echo up || echo DOWN)"
     sockstat -46l -P tcp 2>/dev/null | awk 'NR > 1 {a = $6; if (a ~ /:(33060|110|995)$/) next; if (a ~ /^(127\.0\.0\.1|\[::1\]):(24|6379)$/) next; if (a ~ /:3306$/) a = "MySQL 3306"; if (a ~ /:4190$/) a = "ManageSieve 4190"; print "listening port: " a}' | sort -u
     printf 'nginx -t: %s\n' "$(nginx -t >/dev/null 2>&1 && echo ok || echo ERROR)"
     printf 'postfix check: %s\n' "$(postfix check >/dev/null 2>&1 && echo ok || echo ERROR)"
@@ -896,15 +905,15 @@ mailbox_state() {
 # running yet is not down. rc is the /etc/rc that init started, the leader of its session (an "s" in the state): what a
 # script of its leaves in the background keeps the same command and leads nothing. ps's lines on the standard input.
 rc_at_work() {
-    grep -Eq '^ *1 +[A-Za-z][^ ]*s[^ ]* .* /etc/rc autoboot$'
+    grep -Eq '^ *0 +root +1 +[A-Za-z][^ ]*s[^ ]* .* /etc/rc autoboot$'
 }
 
 wait_for_services() {
-    ps -axww -o ppid= -o stat= -o command= | rc_at_work || return 0
+    ps -axww -o jid= -o user= -o ppid= -o stat= -o command= | rc_at_work || return 0
     say "The server is still starting its services: I wait for them, fifteen minutes at most"
     status running snapshot "the server is still starting its services"
     i=0
-    while [ $i -lt 450 ] && ps -axww -o ppid= -o stat= -o command= | rc_at_work; do sleep 2; i=$((i + 1)); done
+    while [ $i -lt 450 ] && ps -axww -o jid= -o user= -o ppid= -o stat= -o command= | rc_at_work; do sleep 2; i=$((i + 1)); done
 }
 
 STEP=snapshot

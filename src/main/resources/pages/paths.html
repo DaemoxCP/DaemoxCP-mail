@@ -99,7 +99,7 @@
         }
 
         function copyPath(btn, path) {
-            navigator.clipboard.writeText(path).then(() => {
+            panelCopy(path, () => {
                 const oldHtml = btn.innerHTML;
                 btn.classList.add('copied');
                 btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> ' + escHtml(t('pt.copied')) + '';
