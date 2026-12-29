@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 import java.util.logging.Logger;
 
@@ -100,6 +101,33 @@ public final class RedisSocket {
             if (k.equals("unixsocket") || k.equals("unixsocketperm") || k.equals("include")) return false;
         }
         return ports == 1 && port6379;
+    }
+
+    /** The lines in use that say where redis listens. Pure. */
+    private static List<String> listening(String conf) {
+        return conf.lines().filter(l -> l.trim().toLowerCase().matches("(port|unixsocket|unixsocketperm)\\s.*")).toList();
+    }
+
+    /** Where redis listens, as the file says it: the panel's lines, or whatever is written in their place. Pure. */
+    static String lines(String conf) {
+        int at = conf.lastIndexOf(FINAL);
+        return at >= 0 && listening(conf.substring(at + FINAL.length())).isEmpty() ? FINAL
+                : listening(conf).stream().map(l -> l + "\n").collect(java.util.stream.Collectors.joining());
+    }
+
+    /** The file with the panel's first lines at its end, where they win over any other: {@link #run} does the rest. Pure. */
+    static String started(String conf) {
+        int at = conf.indexOf(MARK);
+        String after = at < 0 ? "" : conf.substring(at + MARK.length());
+        List<String> old = listening(after);
+        return ((at < 0 ? conf : conf.substring(0, at)) + after.lines().filter(l -> !old.contains(l)).map(l -> l + "\n")
+                .collect(java.util.stream.Collectors.joining())).stripTrailing() + "\n\n" + MID;
+    }
+
+    /** The administrator asked for the panel's lines in place of those written by hand. */
+    static void takeOver() throws IOException {
+        org.daemoxcp.mail.util.WholeFile.write(REDIS_CONF, started(EnglishComments.english(HandEdits.text(REDIS_CONF))));
+        org.daemoxcp.mail.util.WholeFile.write(RSPAMD_REDIS, NEW_RSPAMD);
     }
 
     /** The switchover, pure with respect to {@link Services}. */

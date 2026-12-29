@@ -48,6 +48,11 @@ public final class RoundcubeCipher {
                 + "$config['cipher_method'] = '" + METHOD + "';\n";
     }
 
+    /** The file with no method of its own: {@link #run} then writes the panel's, with a new key. Pure. */
+    static String unset(String config) {
+        return config.lines().filter(l -> !CIPHER.matcher(l).find()).map(l -> l + "\n").collect(java.util.stream.Collectors.joining());
+    }
+
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 

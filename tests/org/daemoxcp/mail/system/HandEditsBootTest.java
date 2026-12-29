@@ -104,6 +104,14 @@ public class HandEditsBootTest {
             check("each has its sentence, in " + lang + ": missing " + missing + ", of nobody " + more, missing.isEmpty() && more.isEmpty());
         }
 
+        System.out.println("\n== The antivirus file, as the versions before wrote it");
+        String av = HandPlaces.ANTIVIRUS_TEXT, settings = av.substring(av.indexOf('\n') + 1);
+        String installed = settings.replaceAll("(?m)^  scan_.*\n", ""), button = "# Managed by DaemoxCP Mail: Rspamd \u2192 ClamAV\n" + settings;
+        check("the installation's and the button's: nobody's by hand", !installed.equals(settings) && HandPlaces.antivirusWanted(installed).equals(installed)
+                && HandPlaces.antivirusWanted(button).equals(button) && HandPlaces.antivirusWanted(av).equals(av));
+        check("one line another, and it is somebody's; without the file, nothing", HandPlaces.antivirusWanted(button.replace("reject", "add header")).equals(av)
+                && HandPlaces.antivirusWanted(null) == null);
+
         System.out.println("\n== 3. What the files say");
         Pattern lost = Pattern.compile("(?i)rewrit\\w+ (?:by the panel |by it )?at (?:every|each|startup|start)|written again at every start|do not (?:edit|touch|change)|(?:is|are|will be) lost at");
         List<String> says = new ArrayList<>();

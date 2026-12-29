@@ -33,8 +33,7 @@ public class SieveGenerator {
     public static final String REQUIRE = "require [\"fileinto\", \"reject\", \"vacation\", \"copy\", \"imap4flags\", \"regex\", \"relational\", \"comparator-i;ascii-numeric\", \"date\", \"mailbox\"];\n\n";
 
     /**
-     * The require line the panel wrote before adding mailbox (up to finding 229): SieveForcedKeep and
-     * SieveRulesRefresh recognise it, to know that a script belongs to the panel.
+     * The require line the panel wrote before adding mailbox (up to finding 229): SieveForcedKeep recognises it, to know that a script belongs to the panel.
      */
     public static final String REQUIRE_BEFORE_MAILBOX = REQUIRE.replace(", \"mailbox\"];", "];");
 

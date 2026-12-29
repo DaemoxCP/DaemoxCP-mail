@@ -68,6 +68,22 @@ public final class ClamdSocket {
 
     public record Result(Outcome outcome, String detail) {}
 
+    /** What the panel wants there. */
+    static final String LINES = "LocalSocket " + SOCKET + "\nLocalSocketGroup " + GROUP + "\nLocalSocketMode 660";
+    private static final java.util.regex.Pattern KEYS = java.util.regex.Pattern.compile("\\s*(LocalSocket|LocalSocketGroup|LocalSocketMode)\\s.*");
+
+    /** Where clamd's socket is and whose, as clamd.conf says it: each line once, in the order of {@link #LINES}; null without the file. Pure. */
+    static String lines(String conf) {
+        return conf == null ? null : conf.lines().filter(l -> KEYS.matcher(l).matches()).map(l -> l.strip().replaceAll("\\s+", " ")).distinct().sorted()
+                .collect(java.util.stream.Collectors.joining("\n"));
+    }
+
+    /** clamd.conf with the panel's socket alone, for the page's button: the panel then adds its own block, as on a new server. Pure. */
+    static String withoutLines(String conf) {
+        String rest = conf.replace("\n" + BLOCK, "").replace(MARK, "").lines().filter(l -> !KEYS.matcher(l).matches()).collect(java.util.stream.Collectors.joining("\n"));
+        return rest + "\nLocalSocket " + SOCKET + "\n";
+    }
+
     /** clamd.conf has the panel's socket and no active LocalSocketGroup or LocalSocketMode. Pure. */
     static boolean packageLike(String conf) {
         boolean socket = false;

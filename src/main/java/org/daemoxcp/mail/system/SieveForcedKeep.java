@@ -133,4 +133,10 @@ public final class SieveForcedKeep {
             LOGGER.warning("[SieveForcedKeep] failed: " + t);
         }
     }
+
+    /** A script that starts with one of the require lines the panel wrote, today or before, is the panel's. Pure. */
+    static boolean panelScript(String script) {
+        return script != null && (script.startsWith(SieveGenerator.REQUIRE) || script.startsWith(SieveGenerator.REQUIRE_BEFORE_MAILBOX)
+                || script.startsWith(REQUIRE_WITHOUT_DATE));
+    }
 }

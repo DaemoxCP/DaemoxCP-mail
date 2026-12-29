@@ -243,22 +243,15 @@ public final class HandPlaces {
         Path conf = RedisSocket.REDIS_CONF, rspamd = RedisSocket.RSPAMD_REDIS;
         return Place.part("redis", conf, () -> {
             String t = EnglishComments.english(HandEdits.text(conf)), r = HandEdits.text(rspamd);
-            return t == null || r == null ? null : (t.contains(RedisSocket.FINAL) ? RedisSocket.FINAL : "") + r;
-        }, () -> {
-            String t = EnglishComments.english(HandEdits.text(conf));
-            return t == null || HandEdits.text(rspamd) == null || !t.contains(RedisSocket.MARK) && !RedisSocket.packageLike(t) ? null : RedisSocket.FINAL + RedisSocket.NEW_RSPAMD;
-        }, RedisSocket::ensureAtBoot).in(conf + ", " + rspamd, conf, rspamd).since(BEFORE);
+            return t == null || r == null ? null : RedisSocket.lines(t) + r;
+        }, () -> HandEdits.text(conf) == null || HandEdits.text(rspamd) == null ? null : RedisSocket.FINAL + RedisSocket.NEW_RSPAMD,
+                RedisSocket::ensureAtBoot).in(conf + ", " + rspamd, conf, rspamd).before(RedisSocket::takeOver).service("redis").since(BEFORE);
     }
 
     static Place clamd() {
         Path conf = ClamdSocket.CLAMD_CONF;
-        return Place.part("clamd", conf, () -> {
-            String t = EnglishComments.english(HandEdits.text(conf));
-            return t == null ? null : t.contains(ClamdSocket.BLOCK) ? ClamdSocket.BLOCK : "";
-        }, () -> {
-            String t = EnglishComments.english(HandEdits.text(conf));
-            return t != null && (t.contains(ClamdSocket.BLOCK) || ClamdSocket.packageLike(t)) ? ClamdSocket.BLOCK : null;
-        }, ClamdSocket::ensureAtBoot).since(BEFORE);
+        return Place.part("clamd", conf, () -> ClamdSocket.lines(HandEdits.text(conf)), () -> HandEdits.text(conf) == null ? null : ClamdSocket.LINES, ClamdSocket::ensureAtBoot)
+                .before(() -> org.daemoxcp.mail.util.WholeFile.write(conf, ClamdSocket.withoutLines(HandEdits.text(conf)))).service("clamav_clamd").since(BEFORE);
     }
 
     /** The password the panel asks Rspamd with: the file is another at every new one, so what is looked at is whether it works. */
@@ -279,8 +272,9 @@ public final class HandPlaces {
     }
 
     private static final Path ANTIVIRUS = Path.of("/usr/local/etc/rspamd/local.d/antivirus.conf");
-    private static final String ANTIVIRUS_TEXT = """
-            # Written by DaemoxCP Mail from the antivirus page: Rspamd -> ClamAV
+    /** The installation writes it, and a button of the antivirus page. */
+    public static final String ANTIVIRUS_TEXT = """
+            # Written by DaemoxCP Mail: Rspamd has the mail looked at by ClamAV.
             clamav {
               action = "reject";
               symbol = "CLAM_VIRUS";
@@ -292,9 +286,20 @@ public final class HandPlaces {
             }
             """;
 
-    /** Written by a button of the antivirus page, never at a start. */
+    /**
+     * What the panel wants there, null without the file. Up to 1.0.9 the installation and the button wrote the same settings in
+     * two other ways, without Rspamd's own defaults or with another first line: those stay, and are nobody's by hand. Pure.
+     */
+    static String antivirusWanted(String now) {
+        if (now == null) return null;
+        String settings = ANTIVIRUS_TEXT.substring(ANTIVIRUS_TEXT.indexOf('\n') + 1);
+        boolean before = now.equals("# Managed by DaemoxCP Mail: Rspamd \u2192 ClamAV\n" + settings) || now.equals(settings.replaceAll("(?m)^  scan_.*\n", ""));
+        return before ? now : ANTIVIRUS_TEXT;
+    }
+
+    /** Written by the installation and by a button of the antivirus page, never at a start. */
     public static Place antivirus() {
-        return Place.whole("antivirus", ANTIVIRUS, () -> rspamd() && Files.exists(ANTIVIRUS) ? ANTIVIRUS_TEXT : null, () -> {
+        return Place.whole("antivirus", ANTIVIRUS, () -> rspamd() ? antivirusWanted(HandEdits.text(ANTIVIRUS)) : null, () -> {
             try {
                 writeAntivirus();
                 Shell.run(Duration.ofSeconds(120), "service", "rspamd", "reload");
@@ -312,11 +317,8 @@ public final class HandPlaces {
     }
 
     static Place phpIni() {
-        return Place.part("php-ini", PhpHardening.PHP_INI, () -> HandEdits.text(PhpHardening.PHP_INI), () -> {
-            if (!Files.isDirectory(Path.of(RoundcubeUser.ROUNDCUBE_DIR))) return null;
-            String now = HandEdits.text(PhpHardening.PHP_INI);
-            return now == null ? PhpHardening.INI : now;
-        }, PhpHardening::ensureAtBoot).since(BEFORE);
+        return Place.whole("php-ini", PhpHardening.PHP_INI, () -> Files.isDirectory(Path.of(RoundcubeUser.ROUNDCUBE_DIR)) ? PhpHardening.INI : null, PhpHardening::ensureAtBoot)
+                .service("php_fpm").since(BEFORE);
     }
 
     static Place phpPool() {
@@ -326,7 +328,8 @@ public final class HandPlaces {
     }
 
     static Place webmailCipher() {
-        return Place.part("webmail-cipher", WEBMAIL_CONFIG, () -> cipher(false), () -> cipher(true), () -> RoundcubeCipher.ensureAtBoot(sso())).since(BEFORE);
+        return Place.part("webmail-cipher", WEBMAIL_CONFIG, () -> cipher(false), () -> cipher(true), () -> RoundcubeCipher.ensureAtBoot(sso()))
+                .before(() -> org.daemoxcp.mail.util.WholeFile.write(WEBMAIL_CONFIG, RoundcubeCipher.unset(HandEdits.text(WEBMAIL_CONFIG)))).since(BEFORE);
     }
 
     private static String cipher(boolean wanted) throws IOException {

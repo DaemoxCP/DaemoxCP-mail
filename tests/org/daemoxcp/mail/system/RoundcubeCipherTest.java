@@ -78,6 +78,12 @@ public class RoundcubeCipherTest {
         int writes = m.writes;
         check("  a second run: NOTHING, nothing written", run(m).outcome() == RoundcubeCipher.Outcome.NOTHING && m.writes == writes);
 
+        Machine asked = new Machine();
+        asked.files.put(CONFIG, RoundcubeCipher.unset(m.files.get(CONFIG).replace("AES-256-CBC';", "AES-192-CBC';")));
+        r = run(asked);
+        check("a method chosen by hand, and the panel's asked for in its place: DONE (" + r.detail() + ")", r.outcome() == RoundcubeCipher.Outcome.DONE
+                && RoundcubeCipher.CIPHER.matcher(asked.files.get(CONFIG)).results().count() == 1 && asked.files.get(CONFIG).contains("$config['cipher_method'] = 'AES-256-CBC';\n"));
+
         System.out.println("\n== 3. What does not start");
         check("no config: NOTHING", run(new Machine()).outcome() == RoundcubeCipher.Outcome.NOTHING);
         for (String[] c : new String[][]{

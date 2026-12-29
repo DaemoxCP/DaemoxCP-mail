@@ -101,6 +101,10 @@ public class PhpFpmMasterTest {
             PhpFpmMaster.Report again = PhpFpmMaster.migrate(ok.at, ok);
             check("a second start: nothing to do", again.outcome() == PhpFpmMaster.Outcome.NOTHING);
 
+            check("  as the panel writes it: nothing of it is said changed by hand", PhpFpmMaster.lines(ok.at, true, "roundcube").equals(PhpFpmMaster.lines(ok.at, false, "roundcube")));
+            Files.writeString(ok.at.pool(), Files.readString(ok.at.pool()) + "php_admin_value[memory_limit] = 300M\n");
+            check("  a line of one's own in the pool: seen", !PhpFpmMaster.lines(ok.at, true, "roundcube").equals(PhpFpmMaster.lines(ok.at, false, "roundcube")));
+
             Fake bad = new Fake(tmp.resolve("bad"), true);
             String confBefore = Files.readString(bad.at.fpmConf()), poolBefore = Files.readString(bad.at.pool()),
                     nginxBefore = Files.readString(bad.nginx);

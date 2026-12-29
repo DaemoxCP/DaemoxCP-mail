@@ -58,7 +58,7 @@ public final class SieveRulesLeftBehind {
             if (mailboxes.has(folder.getFileName() + "@" + domain)) continue;
             try {
                 String text = new String(RootOnlyPath.read(script, SieveForcedKeep.MAX_SCRIPT), StandardCharsets.UTF_8);
-                if (!SieveRulesRefresh.panelScript(text)) continue;
+                if (!SieveForcedKeep.panelScript(text)) continue;
                 Files.deleteIfExists(folder.resolve(COMPILED));
                 Files.delete(script);
                 removed++;

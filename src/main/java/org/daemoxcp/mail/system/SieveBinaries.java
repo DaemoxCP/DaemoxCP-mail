@@ -19,14 +19,14 @@ import java.util.logging.Logger;
  * valid: Dovecot recompiles the rule in memory for every message, the mail arrives and the rules work, but for
  * every message it writes two errors in the log ("binary ... save: failed to create temporary file", "The LDA
  * Sieve plugin does not have permission to save global Sieve script binaries"). The text of the rules does not
- * change, so SieveRulesRefresh did not rewrite anything, and neither the switch to Dovecot 2.4 nor the panel
+ * change, so nothing rewrote them, and neither the switch to Dovecot 2.4 nor the panel
  * restart noticed it.
  *
  * <p>Here every panel rule (/var/mail/sieve/domain/name/.dovecot.sieve that starts with the panel's require
  * lines: a hand-made script stays as it is) is compiled with the installed sievec, and the compiled file is
  * replaced only if it is different. The compiled file is deterministic (measured: two 2.4.5 compilations equal
- * byte for byte), so the second time round nothing is written. It is done at the start of the root part after
- * SieveRulesRefresh; in the switch to Dovecot 2.4 as soon as 2.4 has started; again if the switch goes back
+ * byte for byte), so the second time round nothing is written. It is done at the start of the root part, after
+ * the filters' own place (HandPlaces); in the switch to Dovecot 2.4 as soon as 2.4 has started; again if the switch goes back
  * to 2.3; and after every update that changed Pigeonhole. The folders are walked without following links; compiling
  * and writing is SieveCompiler (sievec as the sievec user, RootOnlyPath). In the log only the counts, never the
  * addresses.
@@ -112,7 +112,7 @@ public final class SieveBinaries {
         }
     }
 
-    /** At the start of the root part, after SieveRulesRefresh. */
+    /** At the start of the root part, after the places looked after (HandPlaces). */
     public static void ensureAtBoot() {
         try {
             Result r = refreshNow();
@@ -166,7 +166,7 @@ public final class SieveBinaries {
                         if (!Files.isDirectory(n, LinkOption.NOFOLLOW_LINKS)) continue;
                         Path s = n.resolve(SCRIPT);
                         if (!Files.isRegularFile(s, LinkOption.NOFOLLOW_LINKS) || Files.size(s) > MAX_SCRIPT) continue;
-                        if (SieveRulesRefresh.panelScript(Files.readString(s, StandardCharsets.UTF_8))) out.add(s);
+                        if (SieveForcedKeep.panelScript(Files.readString(s, StandardCharsets.UTF_8))) out.add(s);
                     }
                 }
             }
