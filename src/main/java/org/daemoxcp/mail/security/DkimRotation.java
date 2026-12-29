@@ -345,7 +345,7 @@ public final class DkimRotation {
             }
 
             String prevSelector = d.dkimPreviousSelector;
-            String cfNote = "";
+            java.util.function.Supplier<String> cfNote = () -> "";
 
             // Delete the previous key's file on disk
             try {
@@ -380,11 +380,11 @@ public final class DkimRotation {
                         }
                         if (recordId != null) {
                             CloudflareManager.RecordOp op = dkim.cloudflare.deleteRecord(acct.apiToken, zoneId, recordId);
-                            cfNote = op.success
+                            cfNote = () -> op.success
                                 ? " " + I18n.tr("server.dkimm.cfRemoved", java.util.Map.of("n", String.valueOf(prevRecordName), "a", String.valueOf(acct.label)))
                                 : " " + I18n.tr("server.dkimm.cfRemoveFailed", java.util.Map.of("e", String.valueOf(op.error)));
                         } else {
-                            cfNote = " " + I18n.tr("server.dkimm.cfNotFound", java.util.Map.of("n", String.valueOf(prevRecordName)));
+                            cfNote = () -> " " + I18n.tr("server.dkimm.cfNotFound", java.util.Map.of("n", String.valueOf(prevRecordName)));
                         }
                     }
                 }
@@ -394,12 +394,12 @@ public final class DkimRotation {
             dkim.database.dkimStore.clearDkimPrevious(domainId);
 
             dkim.logEvent(d, "rotation_completed", d.dkimSelector, null, true,
-                "Old key (" + prevSelector + ") removed from the panel." + cfNote);
+                "Old key (" + prevSelector + ") removed from the panel." + I18n.inLanguage("en", cfNote));
 
             return new DkimManager.RotationActionResult(true,
-                I18n.tr("server.dkimm.completed") + (cfNote.isEmpty()
+                I18n.tr("server.dkimm.completed") + (cfNote.get().isEmpty()
                     ? " " + I18n.tr("server.dkimm.removeOld", java.util.Map.of("n", String.valueOf(prevRecordName)))
-                    : cfNote));
+                    : cfNote.get()));
         } catch (Exception e) {
             return new DkimManager.RotationActionResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimRotation", e))));
         }
@@ -423,7 +423,7 @@ public final class DkimRotation {
             }
 
             String pendingSelector = d.dkimPendingSelector;
-            String cfNote = "";
+            java.util.function.Supplier<String> cfNote = () -> "";
 
             // Delete the pending key's file
             try {
@@ -454,7 +454,7 @@ public final class DkimRotation {
                         }
                         if (recordId != null) {
                             CloudflareManager.RecordOp op = dkim.cloudflare.deleteRecord(acct.apiToken, zoneId, recordId);
-                            cfNote = op.success
+                            cfNote = () -> op.success
                                 ? " " + I18n.tr("server.dkimm.cfRemoved", java.util.Map.of("n", String.valueOf(pendingRecordName), "a", String.valueOf(acct.label)))
                                 : " " + I18n.tr("server.dkimm.cfRemoveFailed", java.util.Map.of("e", String.valueOf(op.error)));
                         }
@@ -465,12 +465,12 @@ public final class DkimRotation {
             dkim.database.dkimStore.clearDkimPending(domainId);
 
             dkim.logEvent(d, "rotation_cancelled", pendingSelector, null, true,
-                "Pending key deleted before activation." + cfNote);
+                "Pending key deleted before activation." + I18n.inLanguage("en", cfNote));
 
             return new DkimManager.RotationActionResult(true,
-                I18n.tr("server.dkimm.cancelled") + (cfNote.isEmpty()
+                I18n.tr("server.dkimm.cancelled") + (cfNote.get().isEmpty()
                     ? " " + I18n.tr("server.dkimm.removePending", java.util.Map.of("n", String.valueOf(pendingRecordName)))
-                    : cfNote));
+                    : cfNote.get()));
         } catch (Exception e) {
             return new DkimManager.RotationActionResult(false, I18n.tr("server.dkimm.error", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("DkimRotation", e))));
         }
