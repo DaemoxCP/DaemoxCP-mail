@@ -238,6 +238,8 @@
                 if (stack.length && !stackListed) words.push((steps.length === 1 && stack.length > 1 ? t('uc.pkStackFamily', { n: stack.length })
                     : tn('uc.pkStack', stack.length, { steps: steps.length })) + (ready.length ? '' : ' ' + t('uc.stackHeld')));
                 if (sum.fixable) words.push(tn('uc.packagesFix', sum.fixable));
+                // Not read is not "none": the row must not be green then.
+                if (typeof sum.vulnerable !== 'number') words.push(t('uc.pkVulnNotRead'));
                 const open = (sum.vulnerable || 0) - (sum.fixable || 0);
                 if (open > 0) words.push(tn('uc.pkVulnOpen', open));
                 // The steps to take are in the "Update everything" list, at the top (finding 207): here only the

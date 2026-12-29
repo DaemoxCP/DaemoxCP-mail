@@ -120,6 +120,7 @@ public class LmtpSocketE2ETest {
             @Override public boolean port24Listening() { return real.port24Listening(); }
             @Override public boolean baseSocketRootOnly() { return real.baseSocketRootOnly(); }
             @Override public void flushQueue() { real.flushQueue(); }
+            @Override public boolean runsAsMailUser() { return real.runsAsMailUser(); }
         };
         r = LmtpSocket.run(faulty, master, main);
         check("ROLLED_BACK (" + r.detail() + ")", r.outcome() == LmtpSocket.Outcome.ROLLED_BACK);

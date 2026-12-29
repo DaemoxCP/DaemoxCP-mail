@@ -23,7 +23,9 @@ import java.util.Map;
  *  6. the process killed after step 1 and after step 2: the next run finishes, mail always had a way;
  *  7. a reload that takes effect a few seconds late, as Dovecot's does (finding 240): the run waits for the listeners
  *     and ends DONE, instead of probing in the middle of the change; listeners that never come within the wait still
- *     put everything back.
+ *     put everything back;
+ *  8. the delivery service that ran as root (until 1.0.9) runs as vmail: only that block changes, a delivery is tried,
+ *     and a fault puts it back; a server stopped halfway in the middle state of before finishes too.
  *   java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.LmtpSocketTest
  */
 public class LmtpSocketTest {
@@ -107,6 +109,7 @@ public class LmtpSocketTest {
         @Override public boolean port24Listening() { return port24; }
         @Override public boolean baseSocketRootOnly() { return !baseOpen; }
         @Override public void flushQueue() { flushed++; }
+        @Override public boolean runsAsMailUser() { return !"user".equals(refuse) && files.get(MASTER).contains("user = vmail"); }
 
         /** Mail has a way: Postfix's transport is one Dovecot listens on. */
         boolean mailFlows() {
@@ -232,6 +235,23 @@ public class LmtpSocketTest {
         check("listeners that never come within the wait: ROLLED_BACK (" + r.detail() + ")", r.outcome() == LmtpSocket.Outcome.ROLLED_BACK
                 && never.pauses <= LmtpSocket.SETTLE_SECONDS);
         check("  files and transport as before, port 24 still the way", never.asBefore(masterNever, MAIN23) && never.mailFlows());
+
+        System.out.println("\n== 8. The delivery service as vmail");
+        check("the user and Dovecot's group are in the block", LmtpSocket.NEW.contains("\n  user = vmail\n  extra_groups = dovecot\n")
+                && !LmtpSocket.asRoot(LmtpSocket.NEW).contains("vmail") && LmtpSocket.asRoot(LmtpSocket.NEW).startsWith("service lmtp {\n  # Only Postfix"));
+        String rootBlock = String.format(AROUND, LmtpSocket.asRoot(LmtpSocket.NEW));
+        Machine u = new Machine(rootBlock, MAIN24); u.transport = LmtpSocket.TRANSPORT; u.port24 = false; u.postfixSocket = true; u.baseOpen = false;
+        r = run(u);
+        check("DONE (" + r.detail() + ")", r.outcome() == LmtpSocket.Outcome.DONE && u.moved() && u.files.get(MASTER).equals(String.format(AROUND, LmtpSocket.NEW)));
+        check("  a second run: NOTHING", run(u).outcome() == LmtpSocket.Outcome.NOTHING);
+        for (String fault : new String[]{"doveconf", "probe", "user"}) {
+            Machine b = new Machine(rootBlock, MAIN24); b.transport = LmtpSocket.TRANSPORT; b.port24 = false; b.postfixSocket = true; b.baseOpen = false; b.refuse = fault;
+            r = run(b);
+            check(fault + ": ROLLED_BACK (" + r.detail() + ")", r.outcome() == LmtpSocket.Outcome.ROLLED_BACK && b.files.get(MASTER).equals(rootBlock) && b.mailFlows());
+        }
+        Machine h = new Machine(String.format(AROUND, LmtpSocket.asRoot(LmtpSocket.transition(true))), MAIN24); h.transport = LmtpSocket.TRANSPORT; h.postfixSocket = true;
+        r = run(h);
+        check("the middle state of before finishes: DONE (" + r.detail() + ")", r.outcome() == LmtpSocket.Outcome.DONE && h.moved() && h.files.get(MASTER).contains("user = vmail"));
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);

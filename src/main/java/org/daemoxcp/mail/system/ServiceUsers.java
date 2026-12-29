@@ -89,8 +89,8 @@ public final class ServiceUsers {
             new Rule("php-fpm pool $1", "^php-fpm: pool (\\S+)", false),
             new Rule("postfix", "/libexec/postfix/master( |$)", true),
             new Rule("dovecot", "^/usr/local/sbin/dovecot( |$)", true),
-            // These Dovecot processes are kept as root by design: they read the configuration, write the
-            // log, deliver to different users. Not authentication: auth already runs as dovecot, and
+            // These Dovecot processes are kept as root by design: they read the configuration, write the log. The delivery
+            // (lmtp) too, in a configuration that is not the panel's: the panel's own runs it as vmail (LmtpSocket). Not authentication: auth already runs as dovecot, and
             // auth-worker ("dovecot/auth -w") looks up passwords in MySQL, so it does not need root
             // (DovecotAuthWorker moves it at startup): if it is seen as root it is a warning.
             new Rule("dovecot", "^dovecot/(config|log|ssl-params|lmtp|doveadm-server)( |$)", true),

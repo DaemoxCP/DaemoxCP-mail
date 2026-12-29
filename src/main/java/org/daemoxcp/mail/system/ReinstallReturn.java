@@ -118,7 +118,7 @@ public final class ReinstallReturn {
                             Map.of("name", name, "err", c.outputTrim().isEmpty() ? "exit " + c.exitCode() : c.outputTrim())));
                 }
                 merged = (int) (after - before);
-                log.accept(I18n.tr("server.wayBack.merged", Map.of("n", String.valueOf(merged), "name", name)));
+                log.accept(I18n.tr(merged == 0 ? "server.wayBack.mergedNone" : "server.wayBack.merged", Map.of("n", String.valueOf(merged), "name", name)));
             }
             String queued = run("postqueue -j 2>/dev/null | wc -l", 30).outputTrim();
             if (queued.matches("[0-9]+") && !queued.equals("0"))

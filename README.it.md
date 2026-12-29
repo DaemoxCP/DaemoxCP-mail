@@ -82,6 +82,8 @@ motivo: [che cosa cambia](#che-cosa-cambia-sul-tuo-server-e-come-toglierlo).
 
 **Posta**
 - Domini, caselle, alias e inoltri, trasformazioni degli indirizzi.
+- `postmaster@` e `abuse@`, a cui le regole della posta (RFC 5321, RFC 2142) vogliono che ogni dominio risponda: la pagina
+  *Domini* dice dove mancano e li crea, come alias verso una casella che scegli.
 - Indirizzi catch-all, dalla pagina *Alias*. Il catch-all di un dominio prende la posta di ogni indirizzo che non è
   un alias o una casella che riceve, così caselle e alias tengono la loro. Ci arriva anche lo spam mandato a
   indirizzi inventati, e la posta di una casella spenta o che non riceve.
@@ -217,8 +219,6 @@ motivo: [che cosa cambia](#che-cosa-cambia-sul-tuo-server-e-come-toglierlo).
 - **Non riscrive il mittente di un messaggio inoltrato** (SRS), e non aggiunge ARC. Un messaggio inoltrato a un altro fornitore
   parte con l'indirizzo del primo mittente: lì l'SPF fallisce, e solo la firma DKIM, se c'è ed è intera, dice che è autentico. Una
   parte della posta inoltrata può finire nello spam o essere rifiutata. Una casella con una copia è più sicura di un inoltro.
-- **Non crea `postmaster@` e `abuse@`** per i tuoi domini, a cui le regole della posta (RFC 5321, RFC 2142) vogliono che qualcuno
-  risponda: si fanno dalla pagina *Alias*, verso una casella che qualcuno legge.
 - **Non parla un TLS più vecchio di 1.2**, su nessuna porta. Un server che ha solo 1.0 consegna senza cifratura, sulla porta 25,
   come la posta ha sempre permesso; un programma di posta che ha solo 1.0 non entra.
 - **Se Rspamd è fermo, la posta va avanti**: entra senza controllo ed esce senza firma finché non torna. La pagina *Diagnostica* e
@@ -316,10 +316,10 @@ Misurati su un server in uso (`ps -ax -o user,command`):
 | | parte web (`--web-part`) e il suo supervisore `daemon(8)` | `daemoxcp_mail` | Tutto ciò che risponde in rete (porta 2096). Quello che chiede root lo passa alla parte root su `/var/run/daemoxcp-mail/root.sock`. |
 | **Postfix** | `master` | `root` | Apre le porte della posta e consegna la posta di sistema. |
 | | `smtpd`, `qmgr`, `pickup`, … | `postfix` | Tutto ciò che parla con Internet. |
-| **Dovecot** | processo principale, `config`, `log`, `anvil`, `lmtp` | `root` | Apre le porte IMAP/POP3, avvia ogni accesso e ogni casella con l'utente giusto; con Dovecot 2.4 `anvil` deve raggiungere il processo di ogni sessione per contare e chiudere le connessioni; `lmtp` parte da root e passa all'utente della casella prima di consegnare. |
+| **Dovecot** | processo principale, `config`, `log`, `anvil` | `root` | Apre le porte IMAP/POP3, avvia ogni accesso e ogni casella con l'utente giusto; con Dovecot 2.4 `anvil` deve raggiungere il processo di ogni sessione per contare e chiudere le connessioni. |
 | | `auth` | `dovecot` | Cerca le password. |
 | | accessi | `dovenull` | Il lato di rete prima dell'autenticazione. |
-| | IMAP, POP3, caselle | `vmail` | La posta. |
+| | consegna (`lmtp`), IMAP, POP3, caselle | `vmail` | La posta. |
 | **nginx** | master | `root` | Apre le porte web e legge le chiavi TLS. |
 | | worker | `www` | Servono le richieste. |
 | **PHP-FPM** | master | `roundcube` | Non esegue pagine: legge la configurazione e avvia il pool. Root serve solo per avviare pool con utenti diversi, e l'unico pool è quello di Roundcube. Un pool tuo con un altro utente vuole di nuovo il master da root: `sysrc -x php_fpm_user`, poi `service php_fpm restart`. |
@@ -1156,23 +1156,26 @@ fermata, e la fa ripartire.
 5. **Let's Encrypt.** Nella pagina *Certificati SSL*, scheda «Let's Encrypt non è pronto: manca acme.sh o il suo account»: scrivi l'email per
    l'account di Let's Encrypt e premi **Installa acme.sh**. Installa il pacchetto di FreeBSD `security/acme.sh`,
    che gira col suo utente `acme`, e crea l'account.
-6. **Domini.** In *Domini*, **Aggiungi dominio** per ogni dominio di posta. Poi in *DNS* scegli il dominio
-   (*Cambia dominio*, in alto) e premi **Configura tutto**:
+6. **Domini.** In *Domini*, **Aggiungi dominio** per ogni dominio di posta. In *Caselle*, **Aggiungi casella**: la tua,
+   dove leggerai quello che scrivono gli altri server. Poi in *DNS* scegli il dominio (*Cambia dominio*, in alto) e premi
+   **Configura tutto**:
    - DKIM, SPF, DMARC, autoconfig, i record SRV e MTA-STS;
-   - un certificato Let's Encrypt per il nome della posta e i nomi di MTA-STS.
+   - un certificato Let's Encrypt per il nome della posta e i nomi di MTA-STS;
+   - `dmarc@`, per i rapporti di DMARC, `postmaster@` e `abuse@`, come alias verso dove vanno già quelli di un altro dominio,
+     o verso l'unica casella che c'è.
 
-   Un record SPF, DKIM o DMARC che c'è già non viene mai sovrascritto. Sotto la scheda ogni passo ha una riga col suo
-   esito, e una riga FALLITA dice cosa le serve. La prima volta DMARC è FALLITA, perché i suoi rapporti vogliono
-   l'indirizzo `dmarc@` del dominio: crealo nella stessa pagina con *Crea la casella* o *Crea l'inoltro*, poi premi di
-   nuovo **Configura tutto**. Senza Cloudflare copia i record che mostra la stessa pagina, poi
-   *Certificati SSL* per il certificato del nome della posta.
+   Un record SPF, DKIM o DMARC che c'è già non viene mai sovrascritto. Con più caselle e niente da cui copiare, le righe di
+   quegli indirizzi sono FALLITE: scegli la casella dei rapporti nella stessa pagina e quella degli altri due in *Domini*, poi
+   premi di nuovo **Configura tutto**. Ogni passo ha una riga col suo esito, e una riga FALLITA dice cosa le serve. Senza
+   Cloudflare copia i record che mostra la pagina *DNS*, poi *Certificati SSL* per il certificato del nome della posta;
+   `postmaster@` e `abuse@` li crea *Domini*.
 7. **Il firewall del fornitore.** *Firewall*, scheda **Il firewall del tuo provider**:
    - confronta le sue regole con quelle del passo 1;
    - se nominano gli indirizzi di Cloudflare, metti l'elenco nella regola di pannello e webmail;
    - premi **Ho messo questa lista nel firewall del mio provider**.
 8. **Controlla tutto.** *Diagnostica*, **Controlla tutto**: ciò che va guardato viene prima, ognuno col suo passo
    successivo.
-9. **Le caselle e un messaggio di prova.** Crea le caselle (*Caselle*, **Aggiungi casella**). Poi apri la webmail,
+9. **Le caselle e un messaggio di prova.** Crea le altre caselle (*Caselle*, **Aggiungi casella**). Poi apri la webmail,
     `https://webmail.example.com:8443`, entra con l'indirizzo completo di una casella e la sua password, manda un
     messaggio a un tuo indirizzo altrove (Gmail, iCloud…) e rispondi da lì. Di solito arrivano tutti e due entro un
     minuto; un messaggio che Rspamd trova dubbio può essere invitato a ripassare qualche minuto dopo

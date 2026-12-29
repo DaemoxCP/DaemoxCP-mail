@@ -109,8 +109,8 @@ function replies(o, st) {
             summary: { updates: 1, stackUpdates: 1, vulnerable: 0, fixable: 0, locked: 39 }, others: [],
             packages: [{ name: 'php84', role: 'PHP', installed: '8.4.19', available: '9.0.1', update: true, locked: true, stack: true, majorJump: true, canUpdate: false,
                 whyNot: 'A new major version: not from here.' }] }
-        : st.allDone ? { success: true, procedures: { java: false, roundcube: false, roundcubePackage: 'roundcube-php84', mysql84: false, python: false },
-            summary: { updates: 0, stackUpdates: 0, vulnerable: 1, fixable: 0, locked: 39 }, others: [],
+        : st.allDone || o.vulnUnread ? { success: true, procedures: { java: false, roundcube: false, roundcubePackage: 'roundcube-php84', mysql84: false, python: false },
+            summary: { updates: 0, stackUpdates: 0, vulnerable: o.vulnUnread ? null : 1, fixable: 0, locked: 39 }, others: [],
             packages: [{ name: 'postfix-mysql', role: 'SMTP', installed: '3.11.7', available: '', update: false, locked: true, stack: true }] }
         : { success: true, procedures: { java: true, roundcube: !!o.roundcube && !st.rcDone, roundcubePackage: 'roundcube-php84', mysql84: false, python: false,
                 dovecot24: !!o.dovecot24 && !st.dc24Done },
@@ -475,6 +475,12 @@ let slowReads = null;
         && !heldTop.includes(EN['uc.everythingNone']) && await held.page.$$eval('#uc-all .uc-head button', b => b.length) === 0);
     check('  and the reason is there', (await held.page.innerText('#uc-packages')).includes('A new major version: not from here.'));
     await held.page.close();
+    const unread = await open(ctx, 'updates', 'en', { vulnUnread: true, noPatches: true, reboot: 'none' });
+    allErrors.push(unread.errors); allDialogs.push(unread.dialogs);
+    await centerReady(unread.page);
+    const unreadRow = await unread.page.innerText('#uc-packages .uc-head');
+    check('the vulnerabilities not read: said, never "all up to date" (' + unreadRow.replace(/\n/g, ' | ') + ')', unreadRow.includes(EN['uc.pkVulnNotRead']) && !unreadRow.includes('All up to date'));
+    await unread.page.close();
 
     console.log('\n== 4d. Roundcube is a step of Update everything (finding 207) ==');
     const rc = await open(ctx, 'updates', 'en', { roundcube: true, noPatches: true, reboot: 'none' });

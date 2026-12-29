@@ -82,6 +82,8 @@ It is **careful**. The panel never changes anything it cannot check, and it says
 
 **Mail**
 - Domains, mailboxes, aliases and forwarding, address transforms.
+- `postmaster@` and `abuse@`, which the rules of the mail (RFC 5321, RFC 2142) want answered in every domain: the
+  *Domains* page says where they are missing and makes them, as aliases to a mailbox you choose.
 - Catch-all addresses, from the *Aliases* page. A domain's catch-all takes the mail of every address that is not an
   alias or a mailbox that receives, so mailboxes and aliases keep theirs. Spam sent to invented addresses
   arrives there too, and so does the mail of a mailbox that is turned off or does not receive.
@@ -215,8 +217,6 @@ It is **careful**. The panel never changes anything it cannot check, and it says
 - **It does not rewrite the sender of a forwarded message** (SRS), nor add ARC. A message forwarded to another provider leaves
   with its first sender's address: SPF fails there, and only its DKIM signature, if it has one and it is whole, tells that it is
   genuine. Some of the forwarded mail may land in *Spam* or be refused. A mailbox with a copy is surer than a forward.
-- **It does not create `postmaster@` and `abuse@`** for your domains, which the rules of the mail (RFC 5321, RFC 2142) want
-  answered: make them with the *Aliases* page, towards a mailbox somebody reads.
 - **It does not speak TLS older than 1.2**, on any port. A server that has only 1.0 delivers without encryption, on port 25,
   as the mail has always allowed; a mail program that has only 1.0 does not get in.
 - **If Rspamd is down, the mail goes on**: it comes in unchecked and goes out unsigned until it is back. The *Diagnostics* page
@@ -313,10 +313,10 @@ Measured on a running server (`ps -ax -o user,command`):
 | | web part (`--web-part`) and its `daemon(8)` supervisor | `daemoxcp_mail` | Everything that answers on the network (port 2096). It forwards what needs root to the root part on `/var/run/daemoxcp-mail/root.sock`. |
 | **Postfix** | `master` | `root` | Opens the mail ports and delivers system mail. |
 | | `smtpd`, `qmgr`, `pickup`, … | `postfix` | Everything that talks to the Internet. |
-| **Dovecot** | main process, `config`, `log`, `anvil`, `lmtp` | `root` | Opens the IMAP/POP3 ports, starts each login and each mailbox with the right user; with Dovecot 2.4 `anvil` must reach every session's process to count and close connections; `lmtp` starts as root and changes to the mailbox's user before it delivers. |
+| **Dovecot** | main process, `config`, `log`, `anvil` | `root` | Opens the IMAP/POP3 ports, starts each login and each mailbox with the right user; with Dovecot 2.4 `anvil` must reach every session's process to count and close connections. |
 | | `auth` | `dovecot` | Looks up passwords. |
 | | logins | `dovenull` | Unauthenticated network side. |
-| | IMAP, POP3, mailboxes | `vmail` | The mail itself. |
+| | delivery (`lmtp`), IMAP, POP3, mailboxes | `vmail` | The mail itself. |
 | **nginx** | master | `root` | Opens the web ports and reads the TLS keys. |
 | | workers | `www` | Serve the requests. |
 | **PHP-FPM** | master | `roundcube` | Runs no pages: reads the configuration and starts the pool. Root is needed only to start pools as different users, and the only pool is Roundcube's. A pool of your own with another user needs the master as root again: `sysrc -x php_fpm_user`, then `service php_fpm restart`. |
@@ -1137,19 +1137,22 @@ stopped, and starts it again.
 5. **Let's Encrypt.** On the *SSL certificates* page, card "Let's Encrypt is not ready: acme.sh or its account is missing": write the email for the
    Let's Encrypt account and press **Install acme.sh**. It installs the FreeBSD package `security/acme.sh`,
    which runs as its own user `acme`, and creates the account.
-6. **Domains.** On *Domains*, **Add domain** for each mail domain. Then on *DNS* choose the domain (*Change domain*,
-   at the top) and press **Set up everything**: DKIM, SPF, DMARC, autoconfig, the SRV records and MTA-STS, with a
-   Let's Encrypt certificate for the mail name and the MTA-STS names. An SPF, DKIM or DMARC record that is already
-   there is never overwritten. Under the card every step gets a line with its outcome; a FAILED line says what it
-   needs. The first time DMARC is FAILED, because its reports need the domain's `dmarc@` address: make it on the same
-   page with *Create the mailbox* or *Create the forwarding*, then press **Set up everything** again. Without
-   Cloudflare, copy the records the same page shows, then *SSL certificates* for the mail name's certificate.
+6. **Domains.** On *Domains*, **Add domain** for each mail domain. On *Mailboxes*, **Add mailbox**: yours, where you
+   will read what other servers write. Then on *DNS* choose the domain (*Change domain*, at the top) and press
+   **Set up everything**: DKIM, SPF, DMARC, autoconfig, the SRV records and MTA-STS, with a Let's Encrypt certificate
+   for the mail name and the MTA-STS names. An SPF, DKIM or DMARC record that is already there is never overwritten.
+   It also makes `dmarc@`, for the DMARC reports, `postmaster@` and `abuse@`, as aliases to where another domain's
+   already go, or to the only mailbox there is. With several mailboxes and nothing to copy from, their lines are
+   FAILED: choose the mailbox for the reports on the same page, the one for the other two on *Domains*, then press
+   **Set up everything** again. Every step gets a line with its outcome; a FAILED line says what it needs.
+   Without Cloudflare, copy the records the *DNS* page shows, then *SSL certificates* for the mail name's certificate;
+   *Domains* makes `postmaster@` and `abuse@`.
 7. **The provider's firewall.** *Firewall*, card **Your provider's firewall**: check its rules against the ones
    of step 1. If they name Cloudflare's addresses, put the list in the panel and webmail rule, then press **I have put
    this list in my provider's firewall**.
 8. **Check everything.** *Diagnostics*, **Check everything**: what needs a look comes first, each with its next
    step.
-9. **Mailboxes and a test message.** Create the mailboxes (*Mailboxes*, **Add mailbox**). Then open the webmail,
+9. **Mailboxes and a test message.** Create the other mailboxes (*Mailboxes*, **Add mailbox**). Then open the webmail,
     `https://webmail.example.com:8443`, sign in with a mailbox's full address and its password, send a message to
     an address of yours elsewhere (Gmail, iCloud…) and answer it from there. Both messages usually arrive within a
     minute; a message Rspamd finds doubtful may be asked to come back a few minutes later (greylisting). To set

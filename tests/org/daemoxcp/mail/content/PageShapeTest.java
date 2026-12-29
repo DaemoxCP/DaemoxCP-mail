@@ -38,7 +38,7 @@ public class PageShapeTest {
      * panels' tests. After the second come the page's own styles; what only this panel has is in mail.css, after the first.
      */
     static final List<Map.Entry<String, String>> SHARED = List.of(
-            Map.entry("panel.css", "52c4bd9c59a77118e673e997aaf23a50ed92c005a212f6e1ed690270688dea52"),
+            Map.entry("panel.css", "e656f9e3846015b6d9f39450f58f4d2a09322ea1f488bbdd7616350f89b66b0c"),
             Map.entry("page-shape.css", "e71ab3ebdd72b53ba68faaa86828f05d4458382306739e3085dd372970ee8bc1"),
             Map.entry("readable.css", "cd3f3fde4bb153e486fda197c9022d2f671fb6335820bbe300d4421e90068d75"),
             Map.entry("frame.css", "132bec7c209ec4586b2d2578b7f59457e7c75cad12268d0ddfff9447cff4115e"),
