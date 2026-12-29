@@ -2,6 +2,7 @@ package org.daemoxcp.mail.security;
 
 import com.sun.net.httpserver.HttpServer;
 import org.daemoxcp.mail.database.MailDatabase;
+import org.daemoxcp.mail.i18n.I18n;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -171,10 +172,21 @@ public class DkimRotationRecordsTest {
             check("  its key in the key folder, rspamd's, 600", Files.exists(key1) && "rspamd".equals(Files.getOwner(key1).getName())
                     && "rw-------".equals(java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(key1))));
             deleteFails = true;
-            DkimManager.RotationActionResult cancelled = dkim.rotation.cancelRotation(id);
+            // Asked by who reads Italian: the page answers in Italian, and the history, English like the logs, stays English to its end.
+            DkimManager.RotationActionResult cancelled = I18n.inLanguage("it", () -> dkim.rotation.cancelRotation(id));
             deleteFails = false;
             check("cancelled; Cloudflare did not delete the record, so it is still there (" + cancelled.message + ")",
                     cancelled.success && perName().getOrDefault(name(today), 0) == 1);
+            String kept = "";
+            try (PreparedStatement ps = org.daemoxcp.mail.TestSql.mysql().prepareStatement(
+                    "SELECT message FROM dkim_rotation_history WHERE domain_id = ? ORDER BY id DESC LIMIT 1")) {
+                ps.setInt(1, id);
+                try (var rs = ps.executeQuery()) { if (rs.next()) kept = rs.getString(1); }
+            }
+            String note = I18n.inLanguage("en", () -> I18n.tr("server.dkimm.cfRemoveFailed", Map.of("e", ""))).split("\\(")[0];
+            String asked = I18n.inLanguage("it", () -> I18n.tr("server.dkimm.cfRemoveFailed", Map.of("e", ""))).split("\\(")[0];
+            check("  asked in Italian: the answer in Italian, the history in English to its end (" + kept + ")",
+                    cancelled.message.contains(asked) && kept.contains(note) && !kept.contains(asked));
             check("  the key file gone", !Files.exists(dkim.keyFile(DOMAIN, today)));
 
             System.out.println("\n== 2. Started again the same day ==");

@@ -38,7 +38,7 @@ public class WhatItTouchesTest {
                     "/usr/local/etc/rc.d/clamav_clamd", "/usr/local/etc/newsyslog.conf.d/acme.sh.conf", "/usr/local/etc/fail2ban/jail.conf", "/var/db/clamav", "/var/spool/postfix/pid"),
             "somebody else's, only looked for or copied aside", List.of("/usr/local/etc/letsencrypt", "/usr/local/etc/my.cnf", "/usr/local/www/apache24"),
             "only the beginning of names the table has, or the end of a copy's", List.of("/etc/pf", "/usr/local/etc/php", "/etc/dovecot.conf"),
-            "FreeBSD's, only read", List.of("/boot", "/etc/crontab", "/etc/freebsd-update.conf", "/etc/fstab", "/etc/newsyslog.conf", "/etc/newsyslog.conf.d", "/etc/pkg/FreeBSD.conf",
+            "FreeBSD's, only read", List.of("/boot", "/etc/crontab", "/etc/defaults", "/etc/freebsd-update.conf", "/etc/fstab", "/etc/newsyslog.conf", "/etc/newsyslog.conf.d", "/etc/pkg/FreeBSD.conf",
                     "/etc/rc", "/etc/rc.d", "/etc/rc.subr", "/etc/ssl", "/etc/syslog.conf", "/etc/syslog.d", "/usr/local/etc/syslog.d", "/etc/periodic", "/usr/local/etc/periodic", "/var/cron", "/var/spool/cron",
                     "/var/spool/dma"),
             "FreeBSD's own programs write it when the panel runs them", List.of("/var/db/freebsd-update", "/var/db/pkg", "/var/db/zoneinfo", "/etc/master.passwd", "/etc/pwd.db", "/etc/spwd.db", "/etc/shadow"),

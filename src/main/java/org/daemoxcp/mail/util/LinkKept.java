@@ -49,7 +49,7 @@ public final class LinkKept {
 
     private final long began = System.nanoTime();
     private final List<Link> links = new ArrayList<>();
-    private boolean held, packages;
+    private boolean held, late;
     private FileChannel turn;
 
     private LinkKept() {}
@@ -58,20 +58,23 @@ public final class LinkKept {
     public static LinkKept before(List<String> cmd) {
         LinkKept k = new LinkKept();
         if (cmd == null) return k;
-        boolean theTwo = cmd.stream().anyMatch(w -> w != null && (w.contains("sysrc") || w.contains("postconf") || w.endsWith(".sh")));
-        k.packages = !theTwo && cmd.stream().anyMatch(w -> w != null && PKG.matcher(w).find());
-        if (!theTwo && !k.packages) return k;
+        boolean theTwo = cmd.stream().anyMatch(w -> w != null && (w.contains("sysrc") || w.contains("postconf")));
+        boolean script = cmd.stream().anyMatch(w -> w != null && w.endsWith(".sh"));
+        boolean packages = !theTwo && !script && cmd.stream().anyMatch(w -> w != null && PKG.matcher(w).find());
+        if (!theTwo && !script && !packages) return k;
+        k.late = !theTwo;
         if (files.stream().noneMatch(f -> Files.isWritable(f.getParent()))) return k;   // the web part, not root: it can replace nothing
         if (files.stream().allMatch(f -> LinkTarget.link(f) == null)) return k;
-        // Packages take minutes: nobody waits for them, and what they replaced is put right in an instant at the end.
-        if (!k.packages) k.take();
+        // Packages take minutes, and so does a script (acme.sh asking for a certificate): nobody waits for them, and what they
+        // replaced is put right in an instant at the end.
+        if (!k.late) k.take();
         for (Path f : files) {
             if (LinkTarget.link(f) == null || !Files.exists(f)) continue;
             try {
                 Path to = Files.isSymbolicLink(f) ? Files.readSymbolicLink(f) : null, target = null;
                 String refused = null;
                 try { target = LinkTarget.of(f); } catch (IOException e) { refused = e.getMessage(); }
-                if (to != null || refused != null && !k.packages) k.links.add(new Link(f, to, target, refused, to != null ? null : Files.readAllBytes(f)));
+                if (to != null || refused != null && !packages) k.links.add(new Link(f, to, target, refused, to != null ? null : Files.readAllBytes(f)));
             } catch (IOException e) {
                 // taken away in this very instant: there is no link to keep
             }
@@ -139,7 +142,7 @@ public final class LinkKept {
     public String after() {
         String wrong = null;
         try {
-            if (packages && links.stream().anyMatch(l -> !Files.isSymbolicLink(l.file))) take();
+            if (late && links.stream().anyMatch(l -> !Files.isSymbolicLink(l.file))) take();
             for (Link l : links) {
                 if (Files.isSymbolicLink(l.file) || !Files.isRegularFile(l.file)) continue;
                 if (l.to != null && GIVEN.containsKey(l.file) && GIVEN.get(l.file) - began > 0) continue;

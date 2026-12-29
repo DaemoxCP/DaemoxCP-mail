@@ -45,6 +45,14 @@ public class LinkKeptTest {
             check("from a script", r.success() && Files.isSymbolicLink(rc) && Files.readString(mine).equals("# mine\na_enable=\"YES\"\n"));
             r = run("/usr/sbin/sysrc", "-f", rc.toString(), "-n", "a_enable");
             check("only read: nothing moves", r.outputTrim().equals("YES") && Files.isSymbolicLink(rc));
+            Path minutes = Files.writeString(dir.resolve("minutes.sh"), "touch " + dir + "/under-way; sleep 6\n");
+            Thread longOne = Thread.ofPlatform().start(() -> run("/bin/sh", minutes.toString()));
+            while (!Files.exists(dir.resolve("under-way"))) Thread.sleep(20);
+            long asked = System.nanoTime();
+            r = run("sysrc", "-f", rc.toString(), "-n", "a_enable");
+            long waited = (System.nanoTime() - asked) / 1_000_000;
+            check("  while a script that takes minutes is under way, nobody waits for it (" + waited + " ms)", r.outputTrim().equals("YES") && longOne.isAlive());
+            longOne.join();
 
             System.out.println("== a package that changes it");
             Path pkg = Files.writeString(dir.resolve("pkg"), "#!/bin/sh\n/usr/sbin/sysrc -f " + rc + " c_enable=YES\n");

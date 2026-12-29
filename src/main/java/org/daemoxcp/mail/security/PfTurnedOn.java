@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  * in, without a word, and the program at the other end waits for minutes. Seen on 29/12/2026: the page that had just turned the firewall
  * on stayed silent. So they are closed, as tcpdrop(8) does: the other end is told at once, and opens a new one.
  *
- * <p>SSH's are left alone: its rule is without state, and an open session goes on. DaemoxCP Web and DaemoxCP Mail have this same class.
+ * <p>SSH's are left alone: its rule takes a connection it did not see begin (flags any), and an open session goes on. DaemoxCP Web and DaemoxCP Mail have this same class.
  */
 public final class PfTurnedOn {
 

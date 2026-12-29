@@ -381,10 +381,10 @@ public final class I18n {
                 .withLocale(Locale.forLanguageTag(current())));
     }
 
-    /** A moment in the current language, as the pages write it (panelDateTime); with the seconds for a job's log. */
+    /** A moment in the current language, as the pages write it (panelDateTime); with the seconds for a job's log. A plain space before AM: Java's narrow one is a box on some terminals. */
     public static String dateTime(java.time.ZonedDateTime when, boolean seconds) {
         return when.format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM,
-                seconds ? java.time.format.FormatStyle.MEDIUM : java.time.format.FormatStyle.SHORT).withLocale(Locale.forLanguageTag(current())));
+                seconds ? java.time.format.FormatStyle.MEDIUM : java.time.format.FormatStyle.SHORT).withLocale(Locale.forLanguageTag(current()))).replace('\u202f', ' ');
     }
 
     /** A text in the language of the current request. */

@@ -109,7 +109,7 @@ public class PfPolicyTest {
         // IPv4, IPv6 or both (IpFamily): only the services rule takes the family; SSH never does.
         String v6only = PfPolicy.transform(SERVER, today, "inet6 ");
         check("IPv6 only: the services rule is \"pass in inet6 proto tcp\", SSH's has no family",
-                v6only != null && v6only.contains("\npass in inet6 proto tcp to port { 25,") && v6only.contains("\npass in proto tcp to port { 22 } flags any no state\n"));
+                v6only != null && v6only.contains("\npass in inet6 proto tcp to port { 25,") && v6only.contains("\npass in proto tcp to port { 22 } flags any keep state (sloppy)\n"));
         String back = PfPolicy.transform(v6only, today, "inet ");
         check("  and a pf.conf with the family is still the panel's: it becomes IPv4 only, then both again",
                 back != null && back.contains("\npass in inet proto tcp to port { 25,") && fromServer != null
@@ -182,7 +182,7 @@ public class PfPolicyTest {
                 && r.indexOf("anchor \"f2b/*\"") < r.indexOf("block in all"));
         check("  the 'pass everything' is gone", !r.contains("pass"));
         check("  everything goes out", r.contains("pass out all keep state"));
-        check("  SSH comes in, as before: port 22, from anywhere", r.contains("pass in proto tcp to port { 22 } flags any no state"));
+        check("  SSH comes in, as before: port 22, from anywhere", r.contains("pass in proto tcp to port { 22 } flags any keep state (sloppy)"));
         check("  mail, web, webmail and panel come in", r.contains("pass in proto tcp to port { 25, 80, 143, 443, 465, 587, 993, 2096, 8443 } keep state"));
         check("  POP3, ManageSieve and the rest do not", r.stream().noneMatch(l -> l.matches(".*\\b(110|995|4190|3306)\\b.*")));
         check("  ICMP, ICMPv6 and DHCP replies come in (without them the machine loses the network)",
@@ -208,7 +208,7 @@ public class PfPolicyTest {
         check("a new webmail port is followed (9443 in, 8443 out)", moved != null && moved.contains("9443") && !moved.contains("8443"));
         String twoSsh = PfPolicy.transform(fromServer, ports(Set.of(2222), 2096, 8443));
         check("sshd on 2222 too: SSH lets in 22 and 2222, and the services line does not repeat them", twoSsh != null
-                && twoSsh.contains("pass in proto tcp to port { 22, 2222 } flags any no state")
+                && twoSsh.contains("pass in proto tcp to port { 22, 2222 } flags any keep state (sloppy)")
                 && twoSsh.contains("pass in proto tcp to port { 25, 80, 143, 443, 465, 587, 993, 2096, 8443 } keep state"));
 
         System.out.println("\n== 4. What it reads ==");
@@ -247,9 +247,12 @@ public class PfPolicyTest {
         String withoutRule = fromServer == null ? "" : java.util.Arrays.stream(fromServer.split("\n", -1))
                 .filter(l -> !l.contains("169.254.169.254") && !l.contains("metadati") && !l.contains("e' nato"))
                 .collect(java.util.stream.Collectors.joining("\n"));
-        String keptState = fromServer.replace("port { 22 } flags any no state", "port { 22 } keep state");
+        String keptState = fromServer.replace("port { 22 } flags any keep state (sloppy)", "port { 22 } keep state");
         check("SSH's rule until 1.0.9, which froze the open sessions when pf was turned on, is rewritten at the next start",
                 !keptState.equals(fromServer) && fromServer.equals(PfPolicy.transform(keptState, today)));
+        String older = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/security/PfPolicy.java"));
+        check("  the rule keeps both promises: a session pf did not see begin (flags any), and one whose address is banned (keep state)",
+                older.contains("\" flags any keep state (sloppy)\\n\\n\"") && !older.contains("flags any no state"));
         check("a panel pf.conf from before the rule is still the panel's, and at the next start it gets the rule",
                 !withoutRule.contains("169.254.169.254") && fromServer != null && fromServer.equals(PfPolicy.transform(withoutRule, today)));
 
