@@ -47,7 +47,7 @@ public final class MailboxStore {
         try (PreparedStatement stmt = db.getConnection().prepareStatement(SqlCatalog.MAIL_UPDATE_MAILBOX_PASSWORD)) {
             stmt.setString(1, hashedPassword);
             stmt.setString(2, encryptedPassword);
-            stmt.setTimestamp(3, java.sql.Timestamp.from(java.time.Instant.now()));
+            stmt.setTimestamp(3, MailDatabase.copyMadeAt(encryptedPassword));
             stmt.setInt(4, mailboxId);
             return stmt.executeUpdate() > 0;
         }
@@ -130,6 +130,8 @@ public final class MailboxStore {
      * Returns true if it wrote the copy.
      */
     public boolean fillMissingVaultCopy(int mailboxId, String plain) throws SQLException {
+        String copy = MailDatabase.vaultCopy(plain);
+        if (copy == null) return false; // no copies are kept on this server
         if (!mailboxPasswordMatches(mailboxId, plain)) return false;
         String current = getMailboxPasswordEncrypted(mailboxId);
         if (current != null && !current.isEmpty()) {
@@ -140,8 +142,8 @@ public final class MailboxStore {
             }
         }
         try (PreparedStatement stmt = db.getConnection().prepareStatement(SqlCatalog.MAIL_FILL_MISSING_VAULT_COPY)) {
-            stmt.setString(1, MailDatabase.vaultCopy(plain));
-            stmt.setTimestamp(2, java.sql.Timestamp.from(java.time.Instant.now()));
+            stmt.setString(1, copy);
+            stmt.setTimestamp(2, MailDatabase.copyMadeAt(copy));
             stmt.setInt(3, mailboxId);
             return stmt.executeUpdate() > 0;
         }
@@ -149,7 +151,7 @@ public final class MailboxStore {
 
     /**
      * The rows with the password in clear text (see isPlaintextPassword): the bcrypt hash in place of the
-     * text, and the copy in the vault. Dovecot reads BLF-CRYPT: with clear text those mailboxes
+     * text, and the copy in the vault where one is kept. Dovecot reads BLF-CRYPT: with clear text those mailboxes
      * could no longer log in. Returns how many rows it fixed; never the passwords in the log.
      */
     public int repairPlaintextMailboxPasswords() throws SQLException {
@@ -163,11 +165,11 @@ public final class MailboxStore {
         }
         int repaired = 0;
         for (Object[] row : rows) {
-            String plain = (String) row[1];
+            String plain = (String) row[1], copy = MailDatabase.vaultCopy(plain);
             try (PreparedStatement stmt = db.getConnection().prepareStatement(SqlCatalog.MAIL_REPAIR_PLAINTEXT_MAILBOX_PASSWORDS_2)) {
                 stmt.setString(1, BCrypt.hashpw(plain, BCrypt.gensalt(12)));
-                stmt.setString(2, MailDatabase.vaultCopy(plain));
-                stmt.setTimestamp(3, java.sql.Timestamp.from(java.time.Instant.now()));
+                stmt.setString(2, copy);
+                stmt.setTimestamp(3, MailDatabase.copyMadeAt(copy));
                 stmt.setInt(4, (Integer) row[0]);
                 stmt.setString(5, plain);
                 repaired += stmt.executeUpdate();
@@ -178,8 +180,7 @@ public final class MailboxStore {
 
     /**
      * Retrieves the encrypted password of a mailbox (for the "reveal password" feature).
-     * Returns null if there is no encrypted password (old pre-vault mailboxes, or vault not
-     * working at the time of the set).
+     * Returns null if there is none (a mailbox from before the vault, or a server where no copies are kept).
      */
     public String getMailboxPasswordEncrypted(int mailboxId) throws SQLException {
         try (PreparedStatement stmt = db.getConnection().prepareStatement(SqlCatalog.MAIL_GET_MAILBOX_PASSWORD_ENCRYPTED)) {
@@ -216,6 +217,14 @@ public final class MailboxStore {
             }
         }
         return rows;
+    }
+
+    /** Every copy deleted, for the choice of keeping none (PasswordCopies): how many mailboxes had one. */
+    public int deletePasswordCopies() throws SQLException {
+        currentCopies.clear();
+        try (Statement stmt = db.getConnection().createStatement()) {
+            return stmt.executeUpdate(SqlCatalog.MAIL_DELETE_PASSWORD_COPIES);
+        }
     }
 
     /**

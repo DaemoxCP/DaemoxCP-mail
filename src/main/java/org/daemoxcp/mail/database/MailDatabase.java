@@ -560,7 +560,7 @@ public class MailDatabase {
     int insertMailbox(Connection c, int domainId, String email, String password, String name, int quotaMb, boolean receiveEnabled) throws SQLException {
         // Hash password with bcrypt (compatible with Dovecot)
         String hashedPassword = BCrypt.hashpw(password, BCrypt.gensalt(12));
-        // The encrypted copy the panel shows when needed: without it, the mailbox is not created
+        // The encrypted copy the panel shows when needed: where it is wanted, without it the mailbox is not created
         String encryptedPassword = vaultCopy(password);
 
         try (PreparedStatement stmt = c.prepareStatement(SqlCatalog.MAIL_INSERT_MAILBOX, Statement.RETURN_GENERATED_KEYS)) {
@@ -568,7 +568,7 @@ public class MailDatabase {
             stmt.setString(2, email.toLowerCase());
             stmt.setString(3, hashedPassword);
             stmt.setString(4, encryptedPassword);
-            stmt.setTimestamp(5, java.sql.Timestamp.from(java.time.Instant.now()));
+            stmt.setTimestamp(5, copyMadeAt(encryptedPassword));
             stmt.setString(6, name);
             stmt.setInt(7, quotaMb);
             stmt.setBoolean(8, receiveEnabled);
@@ -583,16 +583,22 @@ public class MailDatabase {
     }
 
     /**
-     * The encrypted copy (vault) of a mailbox password. Mailbox passwords must
-     * always be viewable again from the panel: if the vault does not encrypt, the password is not saved at all,
-     * instead of saving the hash alone and finding out later that the copy is missing.
+     * The encrypted copy (vault) of a mailbox password, or null where none is kept (PasswordCopies). Where they are
+     * kept, a password must always be viewable again from the panel: if the vault does not encrypt, the password is not
+     * saved at all, instead of saving the hash alone and finding out later that the copy is missing.
      */
     static String vaultCopy(String password) throws SQLException {
+        if (!org.daemoxcp.mail.security.PasswordCopies.kept()) return null;
         try {
             return org.daemoxcp.mail.security.PasswordVault.getInstance().encrypt(password);
         } catch (RuntimeException e) {
             throw new SQLException("Mailbox password not saved: the password vault could not encrypt it", e);
         }
+    }
+
+    /** The date written next to a copy: now, or none without a copy. */
+    static java.sql.Timestamp copyMadeAt(String copy) {
+        return copy == null ? null : java.sql.Timestamp.from(java.time.Instant.now());
     }
 
     /**

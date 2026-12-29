@@ -167,7 +167,7 @@ public final class Fail2banBans {
 
     /**
      * An address, or a network, banned for so many seconds (0: for ever), with a note or an empty one. The bans it had
-     * from the jails give way: the time chosen is the one that counts, and a ban by hand closes everything. {@code you}:
+     * from the jails give way: the time chosen is the one that counts, and a ban by hand closes every service. {@code you}:
      * who asks; {@code server}: this machine's own addresses. The address as the list keeps it.
      */
     public String ban(String address, long seconds, String note, String you, Collection<String> server) throws IOException {

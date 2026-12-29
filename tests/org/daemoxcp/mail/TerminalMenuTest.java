@@ -559,7 +559,13 @@ public class TerminalMenuTest {
         String said = ConsoleCommands.makeChosenAdministrator();
         AuthStore.Admin a = AuthStore.adminByUsername("owner").orElse(null);
         check("the one given in step 2 is made: " + said, a != null && a.role().equals("superadmin") && "owner@example.net".equals(a.email()) && a.active());
-        check("  and not kept beside the panel any more", MenuChoices.get(MenuChoices.ADMIN).isEmpty() && MenuChoices.get(MenuChoices.ADMIN_EMAIL).isEmpty());
+        check("  still written: the installation is not over yet", MenuChoices.get(MenuChoices.ADMIN).equals("owner"));
+        Main.mailDatabase.dropAllTables();
+        ConsoleCommands.database();
+        check("  cut off there and tried again from empty tables: made again", ConsoleCommands.makeChosenAdministrator().equals(said) && AuthStore.adminByUsername("owner").isPresent());
+        a = AuthStore.adminByUsername("owner").orElse(null);
+        ConsoleCommands.forgetChosenAdministrator();
+        check("  over: not kept beside the panel any more", MenuChoices.get(MenuChoices.ADMIN).isEmpty() && MenuChoices.get(MenuChoices.ADMIN_EMAIL).isEmpty());
         check("  again: nothing to make, nothing said", ConsoleCommands.makeChosenAdministrator().isEmpty());
         MenuChoices.set(MenuChoices.ADMIN, "another");
         MenuChoices.set(MenuChoices.ADMIN_EMAIL, "another@example.net");

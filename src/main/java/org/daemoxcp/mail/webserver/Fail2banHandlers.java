@@ -7,6 +7,7 @@ import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.AddressBans;
 import org.daemoxcp.mail.security.Fail2banManager;
+import org.daemoxcp.mail.security.SshAndBans;
 import org.daemoxcp.mail.util.ErrorText;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -303,6 +304,13 @@ final class Fail2banHandlers {
                         response.put("success", true);
                         if (!still.isEmpty())
                             response.put("still", I18n.tr("server.guard.still", Map.of("address", address, "networks", String.join(", ", still))));
+                    }
+                    // SSH closed to a banned address too, or left out.
+                    case "ban_ssh" -> {
+                        if (!(json.opt("closed") instanceof Boolean closed)) throw org.daemoxcp.mail.util.ShownException.Argument.of("server.badRequest");
+                        SshAndBans.set(closed);
+                        server.audit.logAudit("BANS_SSH_CHANGED", server.getClientIp(exchange), closed ? "a ban closes SSH too" : "a ban leaves SSH out");
+                        response.put("success", true);
                     }
                     case "reload" -> {
                         Fail2banManager.BanAction result = server.fail2banManager.reload();

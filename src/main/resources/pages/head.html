@@ -1,11 +1,15 @@
 <!DOCTYPE html>
-<html lang="{{lang}}" data-theme-pref="{{THEME}}">
+<html lang="{{lang}}" data-theme-pref="{{THEME}}" data-password-copies="{{PASSWORD_COPIES}}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="{{COLOR_SCHEME}}">
     <title>{{t:{{part:title-key}}}} - {{t:brand.name}}</title>
 {{part:page-assets-actions}}    <script>
+        // A readable copy of the mailboxes' passwords is kept on this server ("Settings")
+        function pwKept() { return document.documentElement.dataset.passwordCopies !== 'off'; }
+    </script>
+    <script>
         (function () {
             var d = document.documentElement, pref = d.getAttribute('data-theme-pref');
             if (pref !== 'light' && pref !== 'dark') pref = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';

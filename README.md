@@ -87,10 +87,10 @@ It is **careful**. The panel never changes anything it cannot check, and it says
 - Catch-all addresses, from the *Aliases* page. A domain's catch-all takes the mail of every address that is not an
   alias or a mailbox that receives, so mailboxes and aliases keep theirs. Spam sent to invented addresses
   arrives there too, and so does the mail of a mailbox that is turned off or does not receive.
-- Mailbox passwords as BLF-CRYPT hashes, and an encrypted copy the administrator can reveal. The copy is
-  encrypted with a public key, and only the root part of the panel can read it.
+- Mailbox passwords as BLF-CRYPT hashes, from which nobody can get them back. A copy the administrator can reveal
+  is a choice, off in a new installation: [why, and how to change it](#sign-in-and-data).
 - Users change their password from the webmail (*Settings* → *Password*), with the current one. The change goes
-  through the panel, which checks it and writes the hash and the encrypted copy together. The panel turns
+  through the panel, which checks it and writes the new hash. The panel turns
   Roundcube's `password` plugin on by itself.
 
 - Mailbox quotas, applied by Dovecot 2.4. Before accepting a message Postfix asks Dovecot: a full mailbox answers
@@ -156,7 +156,7 @@ It is **careful**. The panel never changes anything it cannot check, and it says
 **Security**
 - Sign-in without passwords: **passkeys** (WebAuthn), one-time codes by email, or a code from the server
   console.
-- Sensitive operations (settings, keys, the vault) ask for a fresh confirmation, valid 5 minutes: the passkey, a
+- Sensitive operations (settings, keys, the mailboxes' passwords) ask for a fresh confirmation, valid 5 minutes: the passkey, a
   code by email, or a code from the server console (`--access-code`), so an administrator without a passkey on a
   server that cannot send mail yet is never stuck.
 - Administrators with roles and an audit log of every action.
@@ -219,8 +219,9 @@ It is **careful**. The panel never changes anything it cannot check, and it says
   genuine. Some of the forwarded mail may land in *Spam* or be refused. A mailbox with a copy is surer than a forward.
 - **It does not speak TLS older than 1.2**, on any port. A server that has only 1.0 delivers without encryption, on port 25,
   as the mail has always allowed; a mail program that has only 1.0 does not get in.
-- **If Rspamd is down, the mail goes on**: it comes in unchecked and goes out unsigned until it is back. The *Diagnostics* page
-  and the report say that it is down.
+- **It does not start Rspamd again by itself when it stops.** What the mail does meanwhile is
+  [your choice](#if-the-spam-filter-stops): it waits, or it passes unchecked. The *Diagnostics* page and the report say that
+  Rspamd is down.
 - **It manages one server**: no clusters, no resellers, no customers' accounts.
 - **It is not in FreeBSD's ports tree yet**: it comes from this repository's releases, signed. `pkg` does not know it, and there is
   no man page.
@@ -335,8 +336,9 @@ Measured on a running server (`ps -ax -o user,command`):
 | Path | Mode | Owner | What |
 |---|---|---|---|
 | `/usr/local/etc/daemoxcp-mail/` | `0750` | `root:daemoxcp_mail` | the panel's secrets |
-| `…/root-secrets.properties` | `0600` | `root:wheel` | root part's secrets: MySQL administrative access, the private key of the password vault |
-| `…/panel-secrets.properties` | `0640` | `root:daemoxcp_mail` | web part's secrets, **read-only** for it: encryption keys, its MySQL password, the vault's public key |
+| `…/root-secrets.properties` | `0600` | `root:wheel` | root part's secrets: MySQL administrative access, the private key that opens the copies of the mailboxes' passwords, where they are kept |
+| `…/panel-secrets.properties` | `0640` | `root:daemoxcp_mail` | web part's secrets, **read-only** for it: encryption keys, its MySQL password, the public key of the copies, where they are kept |
+| `…/mailbox-password-copies` | `0640` | `root:daemoxcp_mail` | whether a readable copy of the mailboxes' passwords is kept: `on` or `off` |
 | `…/firewall.json` | `0600` | `root:wheel` | the firewall state |
 | `/home/panel/` | `0755` | `root:wheel` | the panel's folder |
 | `/home/panel/daemoxcp-mail.jar` | `0644` | `root:wheel` | the program: the web part can read it, nobody but root can change it |
@@ -382,14 +384,37 @@ Each user can do exactly its job, and no more.
   carries a CSRF token.
 - **Administrators' emails** are encrypted with AES-256-GCM and searched through a blind index (HMAC-SHA256).
   The keys are kept outside the database.
-- **Mailbox passwords** are stored as BLF-CRYPT hashes, the form Dovecot reads. The copy the administrator can
-  reveal is encrypted for each password:
-  - a fresh AES-256-GCM key;
-  - that key wrapped with RSA-OAEP 3072 in the root part's public key.
+- **Mailbox passwords** are stored as BLF-CRYPT hashes, the form Dovecot reads. Nobody can get a password back from its
+  hash, root included.
 
-  Whoever took over the web part could not read the copies kept; they would see the passwords typed on the panel's pages from
-  then on. When somebody signs in to the webmail, it first asks the panel, with the mailbox's name alone, whether its copy is
-  still the password in use. Only when it is missing or old does the webmail hand it the password, inside the server.
+  **A readable copy is your choice**, in *Settings*. A new installation keeps none. A server updated from a version before
+  the choice existed goes on keeping them, until you decide.
+
+  | | Without copies | With copies |
+  |---|---|---|
+  | A new password | is shown once, when it is set | can be seen again, with *Reveal* on the *Mailboxes* page |
+  | A lost password | is replaced with a new one | is read again |
+  | Who can read the passwords | nobody | an administrator who may manage the mailboxes, and whoever takes root on the server |
+  | What the webmail hands the panel at a sign-in | nothing | the password, only when the copy is missing or old, inside the server |
+
+  The mail, the webmail and opening a mailbox from the panel work the same way with and without.
+
+  - **How a copy is kept**: encrypted for each password with a fresh AES-256-GCM key, itself wrapped with RSA-OAEP 3072 in the
+    root part's public key. Whoever took over the web part could not read the copies; they would see the passwords typed on the
+    panel's pages from then on, and that is true without copies too.
+  - **What turning it off does**: it deletes every copy from MySQL and the keys from the server. It cannot be undone. It does
+    not touch the snapshots, boot environments and backups made before: a copy can still be read from one that holds both the
+    database and `/usr/local/etc/daemoxcp-mail/`, or with a key you exported.
+  - **Where it is written**: one word, `on` or `off`, in `/usr/local/etc/daemoxcp-mail/mailbox-password-copies`. Without that
+    file the copies are kept.
+  - **From the terminal, without the panel**, as root:
+
+  ```sh
+  cat /usr/local/etc/daemoxcp-mail/mailbox-password-copies             # the choice
+  grep -c '^vault_' /usr/local/etc/daemoxcp-mail/root-secrets.properties   # 0: no key that opens a copy
+  echo off > /usr/local/etc/daemoxcp-mail/mailbox-password-copies      # change it, then restart the panel
+  service daemoxcp_mail restart
+  ```
 - **An administrator can open a mailbox** from the panel, without its password (*Open the webmail*), if their role allows it.
   It is written in the audit log, `MAILBOX_OPENED_BY_ADMINISTRATOR`, with who and when; so is a password shown.
 - **The panel's answers** carry a strict Content-Security-Policy (no inline scripts, every asset served by the
@@ -401,7 +426,8 @@ Each user can do exactly its job, and no more.
 
 - **pf**: default deny on inbound traffic. Open: SSH, on the ports sshd uses, the mail ports and the web ports. SSH's
   own configuration is never changed. One thing to know: an address banned for guessing (three bans in a day, or five
-  wrong sign-ins to the panel) is closed out of every port, SSH's too, until the ban ends.
+  wrong sign-ins to the panel) is closed out of every port until the ban ends; whether SSH's is among them is
+  [your choice](#who-is-kept-out-fail2ban-and-the-bans-by-hand).
 - **Cloudflare (recommended)**: the panel (2096) and the webmail (8443) reached through Cloudflare's proxy, and your
   provider's firewall letting only Cloudflare's addresses reach them. The *Firewall* page has the list ready to paste.
 - **Only your addresses (recommended)**: a custom rule at Cloudflare blocks every address but yours on the panel's
@@ -452,14 +478,19 @@ What it does:
 
 - **Bans by itself**, through fail2ban, who gets a password or a sign-in wrong too many times. Each jail has its own log
   and its own ports: Postfix's and Dovecot's close the mail ports, Roundcube's the webmail, the ones of the panel's
-  sign-in and of the repeated bans every TCP port, SSH's too. How many tries, within how long and banned for how long
+  sign-in and of the repeated bans every TCP port, with SSH's in or out as you choose. How many tries, within how long and banned for how long
   are yours to change, jail by jail, and so are the addresses a jail never bans.
 - **Bans an address you choose, for as long as you choose**: from a minute to 365 days, or for ever; an IPv4 or IPv6
-  address, or a network. It counts at once, closes everything, SSH included, ends the connections the address has open,
+  address, or a network. It counts at once, closes every service, with the same choice for SSH, ends the connections the address has open,
   and ends by itself, within half a minute of its time. The time can be changed, and a ban ended, whenever you want. A
   ban by hand works with fail2ban stopped too.
 - Has the panel and the webmail refuse a banned address **by themselves too**: behind Cloudflare's proxy `pf` sees only
   Cloudflare's addresses. Of an IPv6 address they refuse the whole `/64` network, which is what a single line has.
+- **Leaves SSH to your choice**, in *What a ban closes*. In a new installation the bans leave it out: a password got wrong
+  a few times never shuts you out of your own server, and SSH has its keys to protect it. Closing it too keeps a banned
+  address away from there as well, but if that address is yours you come in only from another one, or from your
+  provider's console. A server that comes from the versions until 1.0.9 keeps what it had: SSH closed too, until you
+  choose. The panel changes nothing of SSH itself.
 - Refuses to ban what would lock you or everyone out: the address you are on, this server's own, Cloudflare's, the
   addresses the jails never ban, the ones that are no visitor's (`127.0.0.0/8`, the local link, multicast), and
   networks wider than `/16` (IPv4) or `/32` (IPv6).
@@ -478,7 +509,10 @@ What it does not do:
 How it is made: the bans by hand are lines of `/var/db/daemoxcp-mail/permaban.list`, which `/etc/pf.conf` loads into its
 table `<permaban>`; the bans "for ever" of the versions until 1.0.9 are in the same file and go on. The file is yours to
 edit too: the page writes again only the line it changes, and a line that is not a ban the panel can make bans nobody:
-it becomes a comment.
+it becomes a comment. The choice about SSH is in the `action` line of `[daemoxcp-mail-auth]` in
+`/usr/local/etc/fail2ban/jail.local`: `port="0:65535"` is every port, `port="1:21,23:65535"` every one but 22. The jail of
+the repeated bans, `recidive` in `jail.d/mail.local`, and the rules of `<permaban>` in `/etc/pf.conf` follow it. A line you wrote
+yourself in another way is left as it is, and the page says so.
 
 The same from the server's terminal, as root (`198.51.100.7` is an example):
 
@@ -489,6 +523,8 @@ fail2ban-client unban 198.51.100.7                        # ends fail2ban's bans
 cat /var/db/daemoxcp-mail/permaban.list                   # the bans by hand
 sed -i '' -E '/^198\.51\.100\.7( |$)/d' /var/db/daemoxcp-mail/permaban.list   # ends one, within half a minute
 pfctl -t permaban -T show                                 # what pf blocks of them now
+grep '^action' /usr/local/etc/fail2ban/jail.local         # the ports the panel's jail closes: SSH in or out
+grep permaban /etc/pf.conf                                # the same, for the bans by hand
 ```
 
 ### Reporting a vulnerability
@@ -609,6 +645,28 @@ To keep one of the files put back as you want it, take the panel's name out of i
 panel then takes its own away.
 
 The installation and the reinstallation (menu 3, and 7) are another thing: they write all these files from the start, after asking.
+
+### If the spam filter stops
+
+Rspamd checks every message for spam and viruses, and signs the ones that leave. While it does not answer, for a fault, an update
+or a restart, Postfix does one of two things. You choose in *Settings*, *If the spam filter stops*:
+
+| | The mail waits (recommended) | The mail passes without the check |
+|---|---|---|
+| A message from another server | is told to come back later: the other server tries again by itself, usually for some days | comes in, spam and viruses included |
+| A message from a mail program or the webmail | is refused at once, saying to try again later | leaves without a DKIM signature, and nobody checks its `From:` address |
+| What the server writes itself, such as the sign-in codes | leaves, without a signature | leaves, without a signature |
+| In `/usr/local/etc/postfix/main.cf` | `milter_default_action = tempfail` | `milter_default_action = accept` |
+
+A new installation waits. A server updated from a version before this choice keeps what it has, `accept`, until you choose.
+The panel never writes this value by itself: the page shows what is in the file, also a value of your own, and changes it only
+when you press the button. Without the panel, as root:
+
+```sh
+postconf milter_default_action              # what it is now
+postconf -e milter_default_action=accept    # change it
+postfix reload
+```
 
 ### Your own firewall rules
 
@@ -1392,7 +1450,7 @@ is in the environment you left, and `bectl mount <its name> /mnt` shows it.
 
 What to do when the panel cannot be reached or you cannot sign in. Everything here is done as root over SSH. If SSH does
 not answer either, your address may be banned: the ban for wrong sign-ins to the panel and the one for repeated bans
-close every port. Come in from another address (a phone's
+close every port, SSH's too unless the *Fail2ban* page leaves it out, as new installations do. Come in from another address (a phone's
 connection) or from your provider's console, and lift it with `fail2ban-client unban <address>`:
 the address is the one `fail2ban-client banned` shows, and with IPv6 the ban of one keeps out its whole /64. A ban an administrator made by
 hand is lifted by taking its line out of `/var/db/daemoxcp-mail/permaban.list`. The commands that start with

@@ -561,6 +561,10 @@ public final class SqlCatalog {
     /** MailboxStore.fillMissingVaultCopy */
     public static final String MAIL_FILL_MISSING_VAULT_COPY = "UPDATE mailboxes SET password_encrypted = ?, password_encrypted_at = ? WHERE id = ?";
 
+    /** No readable copy of the passwords any more ({@link org.daemoxcp.mail.security.PasswordCopies}). */
+    public static final String MAIL_DELETE_PASSWORD_COPIES = "UPDATE mailboxes SET password_encrypted = NULL, password_encrypted_at = NULL"
+            + " WHERE password_encrypted IS NOT NULL OR password_encrypted_at IS NOT NULL";
+
     /** MailboxStore.repairPlaintextMailboxPasswords */
     public static final String MAIL_REPAIR_PLAINTEXT_MAILBOX_PASSWORDS = "SELECT id, password FROM mailboxes";
 

@@ -101,6 +101,8 @@ public class PfPolicyTest {
     public static void main(String[] args) throws Exception {
         PfPolicy.Ports today = ports(Set.of(22), 2096, 8443);
 
+        PfPolicy.bansLeaveOpen = TreeSet::new;
+
         System.out.println("== 1. The panel's pf.conf files become the new one ==");
         String fromServer = PfPolicy.transform(SERVER, today);
 
@@ -170,6 +172,12 @@ public class PfPolicyTest {
         check("  the fail2ban anchor, the permaban table and the panel's anchor stay", r.contains("anchor \"f2b/*\"")
                 && r.contains("table <permaban> persist file \"/var/db/daemoxcp-mail/permaban.list\"") && r.contains("block in quick from <permaban>")
                 && r.contains("anchor \"panel-fw\""));
+        PfPolicy.bansLeaveOpen = () -> new TreeSet<>(List.of(22));
+        String spares = PfPolicy.transform(fromServer, today);
+        PfPolicy.bansLeaveOpen = TreeSet::new;
+        check("  SSH left out of the bans: two rules for one, nothing else but their comment, and it is still the panel's file: closed again, it is the one of before",
+                spares != null && rules(spares).equals(String.join("\n", r).replace("block in quick from <permaban>", "block in quick proto tcp from <permaban> to any port { 1:21, 23:65535 }\nblock in quick proto { udp, icmp, icmp6 } from <permaban>").lines().toList())
+                        && fromServer.equals(PfPolicy.transform(spares, today)));
         check("  the blocks come before the default, which is: nothing comes in", r.indexOf("anchor \"panel-fw\"") < r.indexOf("block in all")
                 && r.indexOf("anchor \"f2b/*\"") < r.indexOf("block in all"));
         check("  the 'pass everything' is gone", !r.contains("pass"));

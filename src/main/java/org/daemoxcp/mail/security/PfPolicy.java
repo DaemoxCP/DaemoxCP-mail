@@ -119,6 +119,9 @@ public final class PfPolicy {
             "include \"" + PfWritten.ACCEPTED + "\"", "table " + TABLE + " persist file ", "pass in" + FROM_CLOUDFLARE, "pass in inet" + FROM_CLOUDFLARE,
             "pass in inet6" + FROM_CLOUDFLARE);
 
+    /** The ports a ban by hand leaves open, SSH's or none: a variable only for the tests. */
+    static java.util.function.Supplier<SortedSet<Integer>> bansLeaveOpen = SshAndBans::leftOpen;
+
     /**
      * Where the panel's port is let in from: the word {@link #EVERYONE} or {@link #CLOUDFLARE} (the default, also when the
      * file is missing). A root file and not a setting in the database: the way back from the terminal must work with the
@@ -194,8 +197,9 @@ public final class PfPolicy {
         if (tableLimit != null) b.append("# The country tables are big.\nset limit table-entries ").append(tableLimit).append("\n\n");
         b.append("# The loopback is not filtered.\nset skip on lo\n\n");
         b.append("# fail2ban's blocks (block in quick, from the pf action of its jails).\nanchor \"f2b/*\"\n\n");
-        b.append("# The panel's permanent blocks.\n");
-        b.append("table <permaban> persist file \"/var/db/daemoxcp-mail/permaban.list\"\nblock in quick from <permaban>\n\n");
+        SortedSet<Integer> left = bansLeaveOpen.get();
+        b.append(left.isEmpty() ? "# The panel's permanent blocks.\n" : "# The addresses banned by hand: everything but SSH, as chosen on the Fail2ban page.\n");
+        b.append("table <permaban> persist file \"/var/db/daemoxcp-mail/permaban.list\"\n").append(String.join("\n", SshAndBans.rules(left))).append("\n\n");
         if (cloudflareOnly > 0) {
             b.append("# Cloudflare's addresses, kept up to date by the panel from cloudflare.com/ips-v4 and ips-v6.\n");
             b.append("table ").append(TABLE).append(" persist file \"").append(CloudflareRanges.TABLE_FILE).append("\"\n\n");
@@ -340,7 +344,7 @@ public final class PfPolicy {
                 tableLimit = m.group(1);
                 continue;
             }
-            if (PANEL_RULES.contains(t)) continue;
+            if (PANEL_RULES.contains(t) || SshAndBans.rule(t)) continue;
             if (ours && POLICY_PREFIXES.stream().anyMatch(t::startsWith)) continue;
             return null;
         }

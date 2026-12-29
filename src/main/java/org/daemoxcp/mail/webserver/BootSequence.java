@@ -379,8 +379,11 @@ final class BootSequence {
         // The dates earlier versions wrote an hour early, when MySQL's session was not in UTC: once, after the columns
         // and before anything below writes one
         org.daemoxcp.mail.database.UtcSession.atBoot(Main.mailDatabase);
-        // The asymmetric-key vault: the key pair, then the earlier copies re-encrypted with the public key.
+        // The readable copies of the passwords: none and no keys where they are not wanted, whoever wrote it so. Where they
+        // are, the key pair, then the earlier copies re-encrypted with the public key.
         try {
+            org.daemoxcp.mail.security.PasswordCopies.atBoot(Main.mailDatabase);
+            if (!org.daemoxcp.mail.security.PasswordCopies.kept()) return;
             org.daemoxcp.mail.security.PasswordVault.ensureKeyPair();
             org.daemoxcp.mail.security.PasswordVault.Reencrypted r = org.daemoxcp.mail.security.PasswordVault.reencryptOldCopies(Main.mailDatabase);
             if (r.failed() > 0)

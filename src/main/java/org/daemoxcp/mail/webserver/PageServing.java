@@ -171,11 +171,12 @@ final class PageServing {
 
     /**
      * The theme chosen by the admin, inside the page: the <head> applies it before the first paint,
-     * instead of finding it out later with /api/theme (that was the white flash).
+     * instead of finding it out later with /api/theme (that was the white flash). With it, whether a readable copy of the
+     * mailboxes' passwords is kept (PasswordCopies): the pages show the sentences and the buttons that are true here.
      */
     String withTheme(HttpExchange exchange, String html) {
         String theme = savedTheme(exchange);
-        return html.replace("{{THEME}}", theme).replace("{{COLOR_SCHEME}}", "auto".equals(theme) ? "light dark" : theme);
+        return html.replace("{{PASSWORD_COPIES}}", org.daemoxcp.mail.security.PasswordCopies.kept() ? "on" : "off").replace("{{THEME}}", theme).replace("{{COLOR_SCHEME}}", "auto".equals(theme) ? "light dark" : theme);
     }
 
     // ============== LANGUAGE ==============

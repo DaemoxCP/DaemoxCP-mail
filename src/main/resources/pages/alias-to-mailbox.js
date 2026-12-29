@@ -100,6 +100,7 @@
                 if (d.success || d.saved) {
                     bootstrap.Modal.getInstance(document.getElementById('aMailboxModal')).hide();
                     aliasMsg(d.success ? d.message : d.error, d.success ? 'success' : 'danger');
+                    pwOnce(acInfo.address, pass.value);
                     loadAliases();
                 } else {
                     err.textContent = d.error || t('conv.failed');

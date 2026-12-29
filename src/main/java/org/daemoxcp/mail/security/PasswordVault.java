@@ -24,7 +24,8 @@ import java.util.Base64;
 import java.util.logging.Logger;
 
 /**
- * The encrypted copy of the mailbox passwords, for "Show password".
+ * The encrypted copy of the mailbox passwords, for "Show password". Only where the administrator wants one kept
+ * ({@link PasswordCopies}): without it there are no copies and no keys.
  *
  * <p>With an asymmetric key: the web part encrypts the copies of new passwords with the public key, which is in
  * its secrets file, and reads none of them; only the root part reads them, being the only one with the private key (in
@@ -85,7 +86,11 @@ public class PasswordVault {
      * something.
      */
     public static synchronized boolean ensureKeyPair() {
-        if (!runningAsRoot()) return false;
+        return runningAsRoot() && PasswordCopies.kept() && keyPair();
+    }
+
+    /** The pair, whatever the choice says now: for who is about to turn the copies on (PasswordCopies). */
+    static synchronized boolean keyPair() {
         String priv = PanelSecrets.text(PanelSecrets.VAULT_PRIVATE_KEY);
         boolean generated = false;
         if (priv.isEmpty()) {
@@ -111,6 +116,25 @@ public class PasswordVault {
             LOGGER.info("[PasswordVault] DONE: new vault key pair (RSA " + RSA_BITS + "): the private key only in root's secrets file, "
                     + "the public one in the web part's");
         return generated;
+    }
+
+    /**
+     * The keys deleted, the ones of before too, with the choice of keeping no copies ({@link PasswordCopies}): true if
+     * there were any. Root part only.
+     */
+    static synchronized boolean deleteKeys() {
+        if (!runningAsRoot()) throw new IllegalStateException("Only the root part deletes the vault's keys");
+        boolean any = false;
+        for (String name : new String[]{PanelSecrets.VAULT_PRIVATE_KEY, PanelSecrets.VAULT_PREVIOUS_PRIVATE_KEY, PanelSecrets.VAULT_PUBLIC_KEY}) {
+            if (PanelSecrets.reread(name).isEmpty()) continue;
+            PanelSecrets.setText(name, "");
+            any = true;
+        }
+        try {
+            return Files.deleteIfExists(Paths.get(KEY_FILE)) || any;
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("The old vault key was not deleted: " + e.getMessage(), e);
+        }
     }
 
     static PrivateKey privateKey(String base64) {

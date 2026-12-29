@@ -345,7 +345,7 @@ public class SSLMailServer {
         context("/api/postfix-aliases-health", Access.api(SYSTEM_VIEW, SYSTEM_MANAGE), aliasHandlers::handleApiPostfixAliases);
         context("/admins", Access.page(ADMINS), pages::handleProtectedPage);
         // The vault key: exporting or changing it requires vault.manage (and a recent confirmation).
-        context("/api/admins", Access.api(ADMINS, ADMINS, Access.actions(VAULT, "vault_backup_key", "vault_rotate_key")), adminHandlers::handleApiAdmins);
+        context("/api/admins", Access.api(ADMINS, ADMINS, Access.actions(VAULT, "vault_backup_key", "vault_rotate_key", "vault_copies")), adminHandlers::handleApiAdmins);
         context("/settings", Access.page(SETTINGS), pages::handleProtectedPage);
         context("/api/report", Access.api(SETTINGS).reading("identity", "preview", "status", "send_status"), adminHandlers::handleApiReport);
         context("/api/hostname", Access.api(SETTINGS).reading("check_dns"), settingsHandlers::handleApiHostname);
@@ -354,6 +354,7 @@ public class SSLMailServer {
         context("/api/ssh-keys", Access.api(SSH_KEYS), settingsHandlers::handleApiSshKeys);
         // POP3 on or off: Dovecot, the pf ports and those of the country rules (Pop3, PfPolicy).
         context("/api/pop3", Access.api(SETTINGS), settingsHandlers::handleApiPop3);
+        context("/api/filter-stopped", Access.api(SETTINGS), settingsHandlers::handleApiFilterStopped);
         // IPv4, IPv6 or both: Postfix, Dovecot, nginx and pf (IpFamily). SSH never follows the choice.
         context("/api/ip-family", Access.api(SETTINGS), settingsHandlers::handleApiIpFamily);
         // The server's addresses and the guide between IPv4 and IPv6, in both directions (ServerAddresses).

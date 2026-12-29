@@ -265,7 +265,7 @@ public final class PanelSecrets {
         if (runningAsRoot() && webGroup(p)) setGroup(p, "wheel");
     }
 
-    private static void setGroup(Path p, String group) throws IOException {
+    static void setGroup(Path p, String group) throws IOException {
         Files.getFileAttributeView(p, java.nio.file.attribute.PosixFileAttributeView.class)
                 .setGroup(p.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByGroupName(group));
     }

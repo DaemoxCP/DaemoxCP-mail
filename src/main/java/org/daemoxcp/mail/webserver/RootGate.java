@@ -58,6 +58,7 @@ final class RootGate {
             Map.entry("/api/login", POST), Map.entry("/api/account", GET_POST),
             // POP3 on or off ("Settings").
             Map.entry("/api/pop3", GET_POST),
+            Map.entry("/api/filter-stopped", GET_POST),
             Map.entry("/api/ip-family", GET_POST),
             // The server's IPv4 and IPv6 addresses and their guide (ServerAddresses): ifconfig, route, rc.conf,
             // root only.

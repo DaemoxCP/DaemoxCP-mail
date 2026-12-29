@@ -10,3 +10,7 @@
     .password-field ~ .btn { flex: 1 1 0; margin-top: -1px; border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
     .input-group > .password-field + .btn { margin-left: 0 !important; border-bottom-left-radius: var(--bs-border-radius) !important; }
 }
+
+/* What is true only where a readable copy of the mailboxes' passwords is kept, or only where it is not (Settings): the
+   server writes which of the two on <html>. */
+html[data-password-copies="off"] .pw-kept, html:not([data-password-copies="off"]) .pw-not-kept { display: none !important; }

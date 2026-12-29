@@ -29,6 +29,7 @@
                         <dt>{{t:securityPage.about.unban}}</dt><dd><code>fail2ban-client unban 198.51.100.7</code></dd>
                         <dt>{{t:securityPage.about.hand}}</dt><dd><code>cat {{bans-file}}</code></dd>
                         <dt>{{t:securityPage.about.pf}}</dt><dd><code>pfctl -t {{bans-table}} -T show</code></dd>
+                        <dt>{{t:securityPage.about.closes}}</dt><dd><code>grep '^action' /usr/local/etc/fail2ban/jail.local; grep permaban /etc/pf.conf</code></dd>
                         <dt>{{t:securityPage.about.without}}</dt><dd><code>service fail2ban stop &amp;&amp; sysrc fail2ban_enable=NO</code></dd>
                     </dl>
                 </div>

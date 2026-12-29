@@ -16,6 +16,7 @@
                 if (!data.success) throw new Error(data.error || data.message || t('common.unknownError'));
                 bansState = data;
                 bansWarnings();
+                banSshShow();
                 // Read again every minute by itself: never under the hands of whoever is on a button of the list.
                 if (bansChanged || !banEl('bansBody').contains(document.activeElement)) bansShow();
                 bansChanged = false;
@@ -62,6 +63,38 @@
                 panelIconText(p, 'fa-triangle-exclamation', text);
                 return p;
             }));
+        }
+
+        // ---------- what a ban closes ----------
+
+        function banSshShow() {
+            const g = bansState.guard, go = banEl('banSshGo');
+            go.hidden = g.ssh === 'other';
+            if (g.ssh === 'other') {
+                banEl('banSsh').textContent = g.jail && g.action ? t('securityPage.ssh.handmade', { file: g.file, line: g.action }) : t('securityPage.ssh.noJail', { file: g.file });
+                return;
+            }
+            const open = g.ssh === 'open', ports = (open ? g.leftOpen : g.sshPorts).join(', ');
+            const moved = open && g.sshPorts.some(function (p) { return !g.leftOpen.includes(p); });
+            banEl('banSsh').textContent = moved ? t('securityPage.ssh.moved', { open: ports, now: g.sshPorts.join(', ') })
+                : open ? t('securityPage.ssh.open', { ports: ports }) : t('securityPage.ssh.closed', { ports: ports });
+            panelIconText(go, open && !moved ? 'fa-lock' : 'fa-lock-open', moved ? t('securityPage.ssh.follow') : open ? t('securityPage.ssh.close') : t('securityPage.ssh.leave'));
+            go.dataset.closed = String(open && !moved);
+        }
+
+        async function banSshChange() {
+            const go = banEl('banSshGo'), closed = go.dataset.closed === 'true';
+            if (!await panelConfirm(t(closed ? 'securityPage.ssh.confirmClose' : 'securityPage.ssh.confirmLeave'))) return;
+            go.disabled = true;
+            try {
+                const d = await banAsk({ action: 'ban_ssh', closed: closed });
+                if (!panelRefused(d)) panelSay('success', t('securityPage.ssh.saved'));
+            } catch (e) {
+                panelSay('danger', t('common.networkError', { message: e.message }));
+            } finally {
+                go.disabled = false;
+            }
+            loadStatus();
         }
 
         // ---------- the list ----------

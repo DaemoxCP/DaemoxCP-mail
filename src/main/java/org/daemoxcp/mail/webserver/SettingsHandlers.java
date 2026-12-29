@@ -76,6 +76,41 @@ final class SettingsHandlers {
     }
 
     /**
+     * GET: what Postfix does with the mail while Rspamd is stopped, as main.cf says now (SpamFilterStopped).
+     * POST {"waits": bool}: the administrator's choice.
+     */
+    void handleApiFilterStopped(HttpExchange exchange) throws IOException {
+        JSONObject response = new JSONObject();
+        try {
+            String method = exchange.getRequestMethod();
+            if ("POST".equals(method)) {
+                JSONObject req = new JSONObject(server.readRequestBodyWithLimit(exchange));
+                if (!(req.opt("waits") instanceof Boolean waits)) {
+                    server.sendJsonError(exchange, 400, I18n.tr("server.badRequest"));
+                    return;
+                }
+                String problem = org.daemoxcp.mail.system.SpamFilterStopped.choose(waits);
+                server.audit.logAudit(problem == null ? "FILTER_STOPPED_CHOICE" : "FILTER_STOPPED_CHOICE_FAILED", server.getClientIp(exchange),
+                        waits ? "mail=waits" : "mail=passes_unchecked");
+                if (problem != null) {
+                    SSLMailServer.LOGGER.warning("[SpamFilterStopped] the administrator's choice was not applied: " + problem);
+                    response.put("error", org.daemoxcp.mail.system.SpamFilterStopped.notApplied());
+                }
+            } else if (!"GET".equals(method)) {
+                exchange.getResponseHeaders().set("Allow", "GET, POST");
+                server.sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed"));
+                return;
+            }
+            response.put("success", !response.has("error"))
+                    .put("now", org.daemoxcp.mail.system.SpamFilterStopped.status(server.rspamdManager.isRunning()));
+        } catch (Exception e) {
+            SSLMailServer.LOGGER.warning("[SpamFilterStopped] request failed: " + e.getMessage());
+            response = new JSONObject().put("success", false).put("error", I18n.tr("server.filterStopped.notRead"));
+        }
+        server.sendJsonResponse(exchange, response);
+    }
+
+    /**
      * GET: the chosen family (or null) and the one in use. POST {"family": "both"|"ipv4"|"ipv6", "confirmed": bool}:
      * applies it (IpFamily.choose). Without confirmation, if there are warnings, it returns them and changes nothing.
      */

@@ -525,10 +525,9 @@ public final class Fail2banJailSetup {
             # port inherited from jail.conf's [DEFAULT] — a file the panel neither writes nor
             # checks. If the port is empty there, pf refuses the rule: the table is
             # created anyway and the bans end up in it with nothing reading them. For the jail
-            # that bans repeat offenders for seven days it is the worst place for a doubt, and
-            # "allports" is also what is really wanted: the repeat offender is blocked on everything.
-            action = pf[name=recidive, port="0:65535"]
-            """);
+            # that bans repeat offenders for seven days it is the worst place for a doubt.
+            # Every TCP port, with SSH's in or out as chosen on the panel's Fail2ban page.
+            action = """ + " " + SshAndBans.action("recidive", SshAndBans.leftOpen()) + "\n");
     }
 
     /** The Postfix filter's file name, in fail2ban's filter.d. */

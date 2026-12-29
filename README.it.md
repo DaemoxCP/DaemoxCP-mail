@@ -87,10 +87,10 @@ motivo: [che cosa cambia](#che-cosa-cambia-sul-tuo-server-e-come-toglierlo).
 - Indirizzi catch-all, dalla pagina *Alias*. Il catch-all di un dominio prende la posta di ogni indirizzo che non è
   un alias o una casella che riceve, così caselle e alias tengono la loro. Ci arriva anche lo spam mandato a
   indirizzi inventati, e la posta di una casella spenta o che non riceve.
-- Password delle caselle salvate come hash BLF-CRYPT, più una copia cifrata che l'amministratore può mostrare.
-  La copia è cifrata con una chiave pubblica: la legge solo la parte root del pannello.
+- Password delle caselle salvate come hash BLF-CRYPT, dai quali nessuno può risalire alla password. Una copia che
+  l'amministratore può rivedere è una scelta, spenta nelle installazioni nuove: [perché, e come cambiarla](#accesso-e-dati).
 - Chi usa la posta cambia la sua password dalla webmail (*Impostazioni* → *Password*), con quella attuale. Il cambio
-  passa dal pannello, che la controlla e scrive insieme l'hash e la copia cifrata. Il plugin `password` di Roundcube
+  passa dal pannello, che la controlla e scrive il nuovo hash. Il plugin `password` di Roundcube
   lo accende il pannello da solo.
 
 - Quote delle caselle, applicate da Dovecot 2.4. Prima di accettare un messaggio Postfix chiede a Dovecot: una casella
@@ -157,7 +157,7 @@ motivo: [che cosa cambia](#che-cosa-cambia-sul-tuo-server-e-come-toglierlo).
 
 **Sicurezza**
 - Accesso senza password: **passkey** (WebAuthn), codici monouso via email, o un codice dalla console del server.
-- Le operazioni delicate (impostazioni, chiavi, la cassaforte) chiedono una conferma recente, valida 5 minuti: la
+- Le operazioni delicate (impostazioni, chiavi, le password delle caselle) chiedono una conferma recente, valida 5 minuti: la
   passkey, un codice via email o un codice dalla console del server (`--access-code`), così un amministratore senza
   passkey su un server che non riesce ancora a spedire posta non resta mai bloccato.
 - Amministratori con ruoli, e un registro delle azioni.
@@ -221,8 +221,9 @@ motivo: [che cosa cambia](#che-cosa-cambia-sul-tuo-server-e-come-toglierlo).
   parte della posta inoltrata può finire nello spam o essere rifiutata. Una casella con una copia è più sicura di un inoltro.
 - **Non parla un TLS più vecchio di 1.2**, su nessuna porta. Un server che ha solo 1.0 consegna senza cifratura, sulla porta 25,
   come la posta ha sempre permesso; un programma di posta che ha solo 1.0 non entra.
-- **Se Rspamd è fermo, la posta va avanti**: entra senza controllo ed esce senza firma finché non torna. La pagina *Diagnostica* e
-  il rapporto dicono che è fermo.
+- **Non riavvia Rspamd da solo quando si ferma.** Che cosa fa intanto la posta è
+  [una tua scelta](#se-il-filtro-antispam-si-ferma): aspetta, oppure passa senza controllo. La pagina *Diagnostica* e il
+  rapporto dicono che Rspamd è fermo.
 - **Gestisce un server solo**: niente cluster, niente rivenditori, niente account per i clienti.
 - **Non è ancora nei ports di FreeBSD**: arriva dalle release di questo repository, firmate. `pkg` non lo conosce, e non c'è una
   pagina di manuale.
@@ -338,8 +339,9 @@ Misurati su un server in uso (`ps -ax -o user,command`):
 | Percorso | Permessi | Proprietario | Cosa |
 |---|---|---|---|
 | `/usr/local/etc/daemoxcp-mail/` | `0750` | `root:daemoxcp_mail` | i segreti del pannello |
-| `…/root-secrets.properties` | `0600` | `root:wheel` | i segreti della parte root: accesso amministrativo a MySQL, la chiave privata della cassaforte delle password |
-| `…/panel-secrets.properties` | `0640` | `root:daemoxcp_mail` | i segreti della parte web, **in sola lettura** per lei: chiavi di cifratura, la sua password di MySQL, la chiave pubblica della cassaforte |
+| `…/root-secrets.properties` | `0600` | `root:wheel` | i segreti della parte root: accesso amministrativo a MySQL, la chiave privata che apre le copie delle password delle caselle, dove si tengono |
+| `…/panel-secrets.properties` | `0640` | `root:daemoxcp_mail` | i segreti della parte web, **in sola lettura** per lei: chiavi di cifratura, la sua password di MySQL, la chiave pubblica delle copie, dove si tengono |
+| `…/mailbox-password-copies` | `0640` | `root:daemoxcp_mail` | se si tiene una copia leggibile delle password delle caselle: `on` oppure `off` |
 | `…/firewall.json` | `0600` | `root:wheel` | lo stato del firewall |
 | `/home/panel/` | `0755` | `root:wheel` | la cartella del pannello |
 | `/home/panel/daemoxcp-mail.jar` | `0644` | `root:wheel` | il programma: la parte web lo legge, solo root lo cambia |
@@ -387,14 +389,37 @@ Ognuno può fare esattamente il suo lavoro, e niente di più.
   - Ogni richiesta che cambia qualcosa porta un token CSRF.
 - **Le email degli amministratori** sono cifrate con AES-256-GCM e cercate tramite un blind index (HMAC-SHA256).
   Le chiavi stanno fuori dal database.
-- **Le password delle caselle** sono salvate come hash BLF-CRYPT, la forma che legge Dovecot. La copia che
-  l'amministratore può mostrare è cifrata password per password:
-  - con una chiave AES-256-GCM nuova;
-  - chiave a sua volta avvolta con RSA-OAEP 3072 nella chiave pubblica della parte root.
+- **Le password delle caselle** sono salvate come hash BLF-CRYPT, la forma che legge Dovecot. Dall'hash nessuno può risalire
+  alla password, nemmeno root.
 
-  Chi prendesse il controllo della parte web non potrebbe leggere le copie conservate; vedrebbe le password scritte da quel momento
-  sulle pagine del pannello. Quando qualcuno entra nella webmail, lei chiede prima al pannello, con il solo nome della casella,
-  se la sua copia è ancora la password in uso. Solo quando manca o è vecchia gli consegna la password, dentro il server.
+  **Una copia leggibile è una tua scelta**, nelle *Impostazioni*. Un'installazione nuova non ne tiene. Un server aggiornato da
+  una versione in cui la scelta non c'era continua a tenerle, finché non decidi tu.
+
+  | | Senza copie | Con le copie |
+  |---|---|---|
+  | Una password nuova | si vede una volta, quando la imposti | si può rivedere, con *Rivela* nella pagina *Caselle* |
+  | Una password persa | si sostituisce con una nuova | si rilegge |
+  | Chi può leggere le password | nessuno | un amministratore che può gestire le caselle, e chi diventa root sul server |
+  | Che cosa dà la webmail al pannello a ogni accesso | niente | la password, solo quando la copia manca o è vecchia, dentro il server |
+
+  La posta, la webmail e l'apertura di una casella dal pannello funzionano allo stesso modo con e senza.
+
+  - **Come si tiene una copia**: cifrata password per password con una chiave AES-256-GCM nuova, a sua volta avvolta con
+    RSA-OAEP 3072 nella chiave pubblica della parte root. Chi prendesse il controllo della parte web non potrebbe leggere le
+    copie; vedrebbe le password scritte da quel momento sulle pagine del pannello, e questo vale anche senza copie.
+  - **Che cosa fa spegnerla**: cancella ogni copia da MySQL e le chiavi dal server. Non si può annullare. Non tocca gli
+    snapshot, i boot environment e i backup fatti prima: una copia si può ancora leggere da uno che contiene sia il database sia
+    `/usr/local/etc/daemoxcp-mail/`, oppure con una chiave che hai esportato.
+  - **Dove è scritta**: una parola, `on` (sì) oppure `off` (no), in `/usr/local/etc/daemoxcp-mail/mailbox-password-copies`.
+    Senza quel file le copie si tengono.
+  - **Dal terminale, senza il pannello**, come root:
+
+  ```sh
+  cat /usr/local/etc/daemoxcp-mail/mailbox-password-copies             # la scelta
+  grep -c '^vault_' /usr/local/etc/daemoxcp-mail/root-secrets.properties   # 0: nessuna chiave che apre una copia
+  echo off > /usr/local/etc/daemoxcp-mail/mailbox-password-copies      # per cambiarla, poi si riavvia il pannello
+  service daemoxcp_mail restart
+  ```
 - **Un amministratore può aprire una casella** dal pannello, senza la sua password (*Apri la webmail*), se il suo ruolo lo
   permette. Resta scritto nel registro delle azioni, `MAILBOX_OPENED_BY_ADMINISTRATOR`, con chi e quando; così anche una password
   mostrata.
@@ -408,8 +433,8 @@ Ognuno può fare esattamente il suo lavoro, e niente di più.
 
 - **pf**: in ingresso tutto chiuso tranne SSH, sulle porte che usa sshd, le porte della posta e quelle web. La
   configurazione di SSH non cambia mai. Una cosa da sapere: un indirizzo bloccato perché tira a indovinare (tre blocchi in
-  un giorno, oppure cinque accessi sbagliati al pannello) resta fuori da ogni porta, anche quella di SSH, finché il blocco
-  non finisce.
+  un giorno, oppure cinque accessi sbagliati al pannello) resta fuori da ogni porta finché il blocco non finisce; se fra
+  le porte c'è anche quella di SSH lo [scegli tu](#chi-resta-fuori-fail2ban-e-i-blocchi-a-mano).
 - **Cloudflare (consigliato)**: il pannello (2096) e la webmail (8443) raggiunti attraverso il proxy di Cloudflare, e il
   firewall del fornitore che ci fa arrivare solo gli indirizzi di Cloudflare. La pagina *Firewall* ha l'elenco pronto da
   incollare.
@@ -463,15 +488,20 @@ Che cosa fa:
 
 - **Blocca da sola**, con fail2ban, chi sbaglia troppe volte una password o un accesso. Ogni jail ha il suo registro e le
   sue porte: quelle di Postfix e Dovecot chiudono le porte della posta, quella di Roundcube la webmail, quelle
-  dell'accesso al pannello e dei blocchi ripetuti ogni porta TCP, SSH compreso. Quanti tentativi, entro quanto tempo e
+  dell'accesso al pannello e dei blocchi ripetuti ogni porta TCP, con SSH dentro o fuori come scegli tu. Quanti tentativi, entro quanto tempo e
   fuori per quanto li cambi tu, jail per jail, e così gli indirizzi che una jail non blocca mai.
 - **Blocca un indirizzo che scegli tu, per il tempo che scegli tu**: da un minuto a 365 giorni, o per sempre; un indirizzo
-  IPv4 o IPv6, o una rete. Vale subito, chiude tutto, SSH compreso, chiude i collegamenti che l'indirizzo ha aperti, e
+  IPv4 o IPv6, o una rete. Vale subito, chiude ogni servizio, con la stessa scelta per SSH, chiude i collegamenti che l'indirizzo ha aperti, e
   finisce da solo, entro mezzo minuto dalla sua ora. Il tempo si può cambiare, e il blocco togliere, quando vuoi. Un
   blocco a mano funziona anche con fail2ban fermo.
 - Fa rifiutare un indirizzo bloccato **anche al pannello e alla webmail, per conto loro**: dietro il proxy di Cloudflare
   `pf` vede solo gli indirizzi di Cloudflare. Di un indirizzo IPv6 rifiutano tutta la rete `/64`, che è quella che ha
   una sola linea.
+- **Su SSH fa scegliere te**, in *Che cosa chiude un blocco*. In un'installazione nuova i blocchi lo lasciano fuori: una
+  password sbagliata qualche volta non ti chiude mai fuori dal tuo server, e a proteggere SSH ci sono le sue chiavi.
+  Chiudere anche lui tiene un indirizzo bloccato lontano anche da lì, ma se quell'indirizzo è il tuo rientri solo da un
+  altro, o dalla console del fornitore. Un server che viene dalle versioni fino alla 1.0.9 tiene quello che aveva: SSH
+  chiuso anche lui, finché non scegli. Di SSH stesso il pannello non cambia niente.
 - Rifiuta di bloccare quello che chiuderebbe fuori te o tutti: l'indirizzo da cui sei collegato, quelli del server,
   quelli di Cloudflare, quelli che le jail non bloccano mai, quelli che non sono di nessun visitatore (`127.0.0.0/8`, il
   collegamento locale, il multicast), e le reti più grandi di `/16` (IPv4) o `/32` (IPv6).
@@ -490,7 +520,10 @@ Che cosa non fa:
 Come è fatto: i blocchi a mano sono righe di `/var/db/daemoxcp-mail/permaban.list`, che `/etc/pf.conf` carica nella sua
 tabella `<permaban>`; i ban "per sempre" delle versioni fino alla 1.0.9 sono nello stesso file, e restano. Il file lo
 puoi modificare anche tu: la pagina riscrive solo la riga che cambia, e una riga che non è un blocco che il pannello può
-fare non blocca nessuno: diventa un commento.
+fare non blocca nessuno: diventa un commento. La scelta su SSH sta nella riga `action` di `[daemoxcp-mail-auth]`, in
+`/usr/local/etc/fail2ban/jail.local`: `port="0:65535"` è ogni porta, `port="1:21,23:65535"` ogni porta tranne la 22. La jail dei
+blocchi ripetuti, `recidive` in `jail.d/mail.local`, e le regole di `<permaban>` in `/etc/pf.conf` la seguono. Una riga scritta
+da te in un altro modo resta com'è, e la pagina lo dice.
 
 Le stesse cose dal terminale del server, da root (`198.51.100.7` è un esempio):
 
@@ -501,6 +534,8 @@ fail2ban-client unban 198.51.100.7                        # toglie i blocchi di 
 cat /var/db/daemoxcp-mail/permaban.list                   # i blocchi a mano
 sed -i '' -E '/^198\.51\.100\.7( |$)/d' /var/db/daemoxcp-mail/permaban.list   # ne toglie uno, entro mezzo minuto
 pfctl -t permaban -T show                                 # quali di loro blocca adesso pf
+grep '^action' /usr/local/etc/fail2ban/jail.local         # le porte che chiude la jail del pannello: SSH dentro o fuori
+grep permaban /etc/pf.conf                                # lo stesso, per i blocchi a mano
 ```
 
 ### Segnalare una vulnerabilità
@@ -621,6 +656,28 @@ fail2ban, per `16-learn-from-users.conf` e per `daemoxcp-header-from.lua`. Per l
 newsyslog tuo: il pannello allora toglie il suo.
 
 L'installazione e la reinstallazione (menu 3, e 7) sono un'altra cosa: scrivono tutti questi file da capo, dopo aver chiesto.
+
+### Se il filtro antispam si ferma
+
+Rspamd controlla ogni messaggio, contro spam e virus, e firma quelli che partono. Mentre non risponde, per un guasto, un
+aggiornamento o un riavvio, Postfix fa una di due cose. Scegli tu in *Impostazioni*, *Se il filtro antispam si ferma*:
+
+| | La posta aspetta (consigliato) | La posta passa senza controllo |
+|---|---|---|
+| Un messaggio da un altro server | si sente dire di tornare più tardi: l'altro server riprova da solo, di solito per qualche giorno | entra, spam e virus compresi |
+| Un messaggio da un programma di posta o dalla webmail | viene rifiutato subito, dicendo di riprovare più tardi | parte senza firma DKIM, e nessuno controlla l'indirizzo in `From:` |
+| Ciò che scrive il server stesso, come i codici di accesso | parte, senza firma | parte, senza firma |
+| In `/usr/local/etc/postfix/main.cf` | `milter_default_action = tempfail` | `milter_default_action = accept` |
+
+Un'installazione nuova aspetta. Un server aggiornato da una versione in cui la scelta non c'era tiene quello che ha, `accept`,
+finché non scegli tu. Il pannello non scrive mai questo valore da solo: la pagina mostra quello che c'è nel file, anche un valore
+tuo, e lo cambia solo quando premi il pulsante. Senza il pannello, come root:
+
+```sh
+postconf milter_default_action              # com'è adesso
+postconf -e milter_default_action=accept    # per cambiarlo
+postfix reload
+```
 
 ### Le tue regole del firewall
 
@@ -1419,7 +1476,8 @@ hai lasciato, e `bectl mount <il suo nome> /mnt` la mostra.
 
 Cosa fare quando il pannello non si raggiunge o non riesci a entrare. Tutto qui si fa da root via SSH. Se non risponde
 nemmeno SSH, forse il tuo indirizzo è bloccato: il blocco per gli accessi sbagliati al pannello e quello per i blocchi
-ripetuti chiudono ogni porta. Entra da un altro indirizzo (la
+ripetuti chiudono ogni porta, anche quella di SSH se la pagina *Fail2ban* non lo lascia fuori, come fanno le installazioni
+nuove. Entra da un altro indirizzo (la
 connessione di un telefono) o dalla console del fornitore, e toglilo con `fail2ban-client unban <indirizzo>`:
 l'indirizzo è quello che mostra `fail2ban-client banned`, e con IPv6 il blocco di uno tiene fuori tutto il suo /64. Uno messo a mano da un
 amministratore si toglie togliendo la sua riga da `/var/db/daemoxcp-mail/permaban.list`. I comandi che cominciano con

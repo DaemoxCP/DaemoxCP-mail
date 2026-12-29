@@ -30,8 +30,8 @@ import org.json.JSONObject;
  *
  * <p>The file and the table are the ones of the permanent bans of before, with their names, and those bans go on: a line
  * with the address alone is a ban for ever. pf.conf loads the file into its table by itself, when the machine starts and
- * at every load of the rules, and its rule stands before every other one: a banned address reaches nothing, SSH
- * included. They work with fail2ban off, and without it.
+ * at every load of the rules, and its rule stands before every other one: a banned address reaches nothing, SSH in or out
+ * as chosen on the page ({@link SshAndBans}). They work with fail2ban off, and without it.
  *
  * <p>A line that is no ban would make pf refuse the whole pf.conf, and a word it would look up in DNS (measured on
  * 16/12/2026): it becomes a comment before anything loads the file ({@link BanList#tidy}).
@@ -76,7 +76,7 @@ public final class AddressBans {
             + ": the addresses banned by hand from the Fail2ban page, one on each line.\n"
             + "# After the address: until when (UTC) or \"for ever\", since when, and the note.\n"
             + "# To change it by hand: add a line, or take one away, and within half a minute it counts.\n"
-            + "# pf.conf loads this file into its table <" + TABLE + ">: block in quick from <" + TABLE + ">\n";
+            + "# pf.conf loads this file into its table <" + TABLE + ">, which its rules block.\n";
 
     // Byte for byte, whatever a hand wrote in it: ISO 8859-1 has a character for each, and gives the same bytes back.
     // A link is followed, as pf does.
@@ -129,8 +129,15 @@ public final class AddressBans {
         write(BanList.with(before, HEAD, BanList.ban(address, seconds, note, clock.get())));
         refresh(true);
         // The connections it had open, which pf would let go on: ended.
-        if (held.get() != null) pfctl.accept(new String[]{"-k", address});
+        if (held.get() != null) closeConnections(address, PfPolicy.bansLeaveOpen.get());
         return null;
+    }
+
+    /** With SSH left out, sshd's stay: pfctl ends a state by its number, and only the others' are given to it. */
+    private static void closeConnections(String address, java.util.SortedSet<Integer> open) {
+        if (open.isEmpty()) pfctl.apply(new String[]{"-k", address});
+        else for (String id : BanPorts.states(pfctl.apply(new String[]{"-ss", "-vv"}), BanList.covered(address), open))
+            pfctl.apply(new String[]{"-k", "id", "-k", id});
     }
 
     /** The ban by hand of this address, or of this network, taken away. False when it had none. */
@@ -202,11 +209,11 @@ public final class AddressBans {
     }
 
     /** pfctl with these arguments; a variable only for the tests. */
-    static java.util.function.Consumer<String[]> pfctl = arguments -> {
+    static java.util.function.Function<String[], String> pfctl = arguments -> {
         String[] command = new String[arguments.length + 1];
         command[0] = "/sbin/pfctl";
         System.arraycopy(arguments, 0, command, 1, arguments.length);
-        Shell.run(Duration.ofSeconds(20), command);
+        return Shell.run(Duration.ofSeconds(20), command).output();
     };
 
     // ---------- the page ----------
@@ -228,7 +235,8 @@ public final class AddressBans {
         return new JSONObject().put("success", true).put("bans", bans).put("notRead", new JSONArray(all.notRead()))
                 .put("now", Instant.now().toString()).put("installed", installed).put("running", installed && manager.isRunning())
                 .put("strange", new JSONArray(strange())).put("file", file.toString()).put("table", table)
-                .put("pf", pfOn).put("rule", pfOn && ruleLoaded());
+                .put("pf", pfOn).put("rule", pfOn && ruleLoaded())
+                .put("guard", SshAndBans.status());
     }
 
     private static ScheduledExecutorService scheduler;

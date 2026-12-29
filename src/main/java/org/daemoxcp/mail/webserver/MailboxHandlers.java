@@ -192,8 +192,8 @@ final class MailboxHandlers {
                             // Flag: does the mailbox have a password stored in the vault?
                             // Used by the UI to show/hide the "reveal password" icon.
                             try {
-                                mbox.put("has_encrypted_password",
-                                    Main.mailDatabase.mailboxStore.mailboxHasEncryptedPassword(m.id));
+                                mbox.put("has_encrypted_password", org.daemoxcp.mail.security.PasswordCopies.kept()
+                                    && Main.mailDatabase.mailboxStore.mailboxHasEncryptedPassword(m.id));
                             } catch (Exception ignore) {
                                 mbox.put("has_encrypted_password", false);
                             }
@@ -327,7 +327,8 @@ final class MailboxHandlers {
                         summary.put("succeeded", succeeded);
                         summary.put("failed", failed);
                         response.put("summary", summary);
-                        response.put("warning", I18n.tr("server.mailbox.bulkKept"));
+                        response.put("warning", I18n.tr(
+                                org.daemoxcp.mail.security.PasswordCopies.kept() ? "server.mailbox.bulkKept" : "server.mailbox.bulkNotKept"));
                         server.sendJsonResponse(exchange, response);
                         return;
                     }
@@ -680,6 +681,9 @@ final class MailboxHandlers {
             String ip = server.getClientIp(exchange);
             if (mbox == null) {
                 response.put("success", false).put("error", I18n.tr(mid > 0 ? "server.mailbox.notFound" : "server.mailbox.missingId"));
+            } else if (!org.daemoxcp.mail.security.PasswordCopies.kept()) {
+                response.put("success", false).put("error", I18n.tr("server.mailbox.copiesOff"));
+                server.audit.logAudit("MAILBOX_PASSWORD_REVEAL_NOT_AVAILABLE", ip, "mailbox_id=" + mid + " email=" + mbox.email + " reason=no_copies_kept");
             } else {
                 String encrypted = Main.mailDatabase.mailboxStore.getMailboxPasswordEncrypted(mid);
                 String plain = null;

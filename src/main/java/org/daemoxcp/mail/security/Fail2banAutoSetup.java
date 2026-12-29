@@ -365,7 +365,7 @@ public final class Fail2banAutoSetup {
         java.util.List<String> rules = pfConf.lines().map(l -> l.strip().replaceAll("\\s+", " ")).filter(l -> !l.startsWith("#")).toList();
         java.util.List<String> out = new java.util.ArrayList<>();
         if (rules.stream().noneMatch(l -> l.startsWith("table <permaban>"))) out.add("table <permaban> persist file \"" + AddressBans.FILE + "\"");
-        if (rules.stream().noneMatch(l -> l.startsWith("block in quick from <permaban>"))) out.add("block in quick from <permaban>");
+        if (rules.stream().noneMatch(l -> l.startsWith("block in quick from <permaban>") || SshAndBans.rule(l))) out.addAll(SshAndBans.rules(PfPolicy.bansLeaveOpen.get()));
         if (!hasF2bAnchor(pfConf)) out.add("anchor \"f2b/*\"");
         return out;
     }
@@ -465,7 +465,7 @@ public final class Fail2banAutoSetup {
 
             // Ensure a trailing newline before appending
             String prefix = existing.isEmpty() ? "" : (existing.endsWith("\n") ? "" : "\n");
-            String toAppend = prefix + "\n" + JAIL_BLOCK;
+            String toAppend = prefix + "\n" + jailBlock();
 
             // Create jail.local if it does not exist
             if (!Files.exists(jailPath)) {
@@ -474,7 +474,7 @@ public final class Fail2banAutoSetup {
                     LOGGER.info("[Fail2banAutoSetup] " + parent + " does not exist — Fail2ban not installed? Skipping jail.");
                     return false;
                 }
-                WholeFile.write(jailPath, JAIL_BLOCK);
+                WholeFile.write(jailPath, jailBlock());
             } else {
                 WholeFile.write(jailPath, existing + toAppend);
             }
@@ -735,9 +735,11 @@ public final class Fail2banAutoSetup {
         + "datepattern = ^%%Y-%%m-%%dT%%H:%%M:%%S%%z\n";
     }
 
-    private static final String JAIL_BLOCK = ""
-        + "# " + org.daemoxcp.mail.system.PanelMarker.WRITTEN + ": the values can be changed freely, the panel does not\n"
-        + "# rewrite this section once it is there.\n"
+    /** The panel's jail, as it is born: every TCP port but SSH's closed to a banned address (SshAndBans). */
+    static String jailBlock() {
+        return ""
+        + "# " + org.daemoxcp.mail.system.PanelMarker.WRITTEN + ": the values can be changed freely. The panel\n"
+        + "# changes only what is chosen on its Fail2ban page.\n"
         + "[" + AUTH_JAIL + "]\n"
         + "enabled  = true\n"
         + "filter   = " + AUTH_JAIL + "\n"
@@ -745,5 +747,6 @@ public final class Fail2banAutoSetup {
         + "maxretry = 5\n"
         + "findtime = 600\n"
         + "bantime  = 3600\n"
-        + "action   = pf[name=" + AUTH_JAIL + ", port=\"0:65535\"]\n";
+        + "action   = " + SshAndBans.action(AUTH_JAIL, BanPorts.leftOpenAtFirst(SshAndBans.sshPorts.get())) + "\n";
+    }
 }

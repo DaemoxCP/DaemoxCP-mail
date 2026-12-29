@@ -139,6 +139,8 @@ final class Fail2banRepairs {
                 ok = false;
                 out += "\n\n" + I18n.tr("server.pf.stillDisabled");
             }
+            // The panel's file is as it was when pf was last on: the ports and the choices of now go in.
+            if (ok) org.daemoxcp.mail.security.PfPolicy.ensureAtBoot();
             r.put("success", ok);
             r.put("message", ok ? I18n.tr("server.pf.started") : I18n.tr("server.pf.startFailed", Map.of("exit", start.exitCode())));
             r.put("output", out);

@@ -599,11 +599,9 @@ public class AutoDns {
                 return r.put("success", false)
                         .put("error", I18n.tr("server.adns.boxNotReread"));
 
-            // The password is NOT "shown only once": addMailbox encrypts it in the vault
-            // (AES-256-GCM), and the "Mailboxes" page shows it again with "Reveal". Calling it
-            // unrecoverable would make the reader believe the panel is less capable than it is.
+            // Shown only once, or kept in the vault for "Reveal" on the "Mailboxes" page: the note says which of the two.
             return r.put("success", true).put("mailboxId", id).put("password", password)
-                    .put("note", I18n.tr("server.adns.boxCreated", java.util.Map.of("a", String.valueOf(address), "dom", String.valueOf(d.domain))));
+                    .put("note", I18n.tr(PasswordCopies.kept() ? "server.adns.boxCreated" : "server.adns.boxCreatedOnce", java.util.Map.of("a", String.valueOf(address), "dom", String.valueOf(d.domain))));
         } catch (Exception e) {
             return error(I18n.tr("server.adns.boxError", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("AutoDns", e))));
         }

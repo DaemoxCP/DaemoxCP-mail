@@ -96,16 +96,22 @@ public final class ConsoleCommands {
 
     /**
      * At the end of an installation: the first administrator given in the menu's step 2, when there was no MySQL yet to
-     * write them in. What to say about it, or "" when none was given. Expects mailDatabase already connected.
+     * write them in. What to say about it, or "" when none was given. Expects mailDatabase already connected. The choice
+     * stays written until the installation is over ({@link #forgetChosenAdministrator}): one cut off after this point is
+     * tried again from empty tables, and until 29/12/2026 it ended with nobody who could sign in.
      */
     static String makeChosenAdministrator() {
         String name = MenuChoices.get(MenuChoices.ADMIN), email = MenuChoices.get(MenuChoices.ADMIN_EMAIL);
         if (name.isEmpty()) return "";
         String why = makeFirstAdmin(name, email);
         if (why != null) return why;
+        return I18n.tr("console.admin.created", java.util.Map.of("name", name, "email", email.isEmpty() ? "-" : email));
+    }
+
+    /** The installation is over, with its administrator in MySQL: the ones given in the menu are not kept beside it. */
+    static void forgetChosenAdministrator() {
         MenuChoices.set(MenuChoices.ADMIN, "");
         MenuChoices.set(MenuChoices.ADMIN_EMAIL, "");
-        return I18n.tr("console.admin.created", java.util.Map.of("name", name, "email", email.isEmpty() ? "-" : email));
     }
 
     /** From the menu: MySQL reached and the panel's tables ready; null, or why not. */
