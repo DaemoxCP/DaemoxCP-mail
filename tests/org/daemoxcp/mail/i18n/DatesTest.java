@@ -53,10 +53,10 @@ public class DatesTest {
     }
 
     public static void main(String[] a) throws Exception {
-        Path root = Path.of(a.length > 0 ? a[0] : ".").toRealPath(), java = root.resolve("src/main/java"), resources = root.resolve("src/main/resources");
+        Path root = Path.of(a.length > 0 ? a[0] : ".").toRealPath(), sources = root.resolve("src/main/java"), resources = root.resolve("src/main/resources");
 
         List<String> shapes = new ArrayList<>(), scripts = new ArrayList<>();
-        for (Path p : files(java, ".java")) {
+        for (Path p : files(sources, ".java")) {
             shapes.addAll(found(root, p, ONE_COUNTRYS, m -> true));
             scripts.addAll(found(root, p, OWN_WAY, m -> !NUMBER.matcher(m.group(1)).find()));
         }
