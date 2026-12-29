@@ -663,7 +663,7 @@ sono le connessioni che apre da solo, e a che cosa serve ognuna:
 | `www.freebsd.org` | una volta al giorno | fino a quando la tua release di FreeBSD riceve correzioni |
 | il DNS che hai scelto: da solo, il server chiede a chi pubblica ogni nome; con Cloudflare, Google, Quad9 o indirizzi tuoi chiede a loro, e gli elenchi contro lo spam vengono comunque chiesti ai loro server | ogni volta che serve un nome | i nomi che il tuo server cerca. Con Cloudflare, Google e Quad9 le domande viaggiano cifrate (porta 853); se la tua rete non fa uscire da quella porta, il pannello lo dice, e viaggiano in chiaro |
 | `update.freebsd.org`, `pkg.freebsd.org` e i suoi mirror | quando apri *Aggiornamenti* o premi *Cerca aggiornamenti*; prima del rapporto via email; a ogni installazione o aggiornamento | le patch e i pacchetti di FreeBSD, firmati da FreeBSD |
-| `vuxml.freebsd.org` | ogni notte, con il controllo dei pacchetti di FreeBSD; quando apri *Aggiornamenti*; prima del rapporto via email | l'elenco delle vulnerabilità conosciute. Si scarica intero: quali pacchetti hai resta sul server |
+| `vuxml.freebsd.org` | ogni notte, con il controllo dei pacchetti di FreeBSD; all'avvio del pannello, se il server non ce l'ha ancora; quando premi *Cerca aggiornamenti* o guardi che cosa cambia un aggiornamento; prima del rapporto via email | l'elenco delle vulnerabilità conosciute. Si scarica intero: quali pacchetti hai resta sul server |
 | `www.cloudflare.com` | una volta al giorno | gli indirizzi di Cloudflare |
 | `api.cloudflare.com` | solo con un tuo token di Cloudflare nel pannello | i record DNS |
 | `acme-v02.api.letsencrypt.org` | solo con i certificati di Let's Encrypt | per chiederli e rinnovarli |

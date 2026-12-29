@@ -96,8 +96,15 @@ public final class AddressBans {
         WholeFile.write(file, text.getBytes(StandardCharsets.ISO_8859_1));
     }
 
-    /** The file, when it is missing: pf.conf names it, and pf refuses a pf.conf whose file is not there. */
+    /**
+     * The file, when it is missing: pf.conf names it, and pf refuses a pf.conf whose file is not there. The installation
+     * makes it empty: whoever opens it finds what it is for.
+     */
     private static void make() throws IOException {
+        if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && Files.size(file) == 0) {
+            Files.writeString(file, HEAD, StandardCharsets.ISO_8859_1);
+            return;
+        }
         if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) return;
         Files.createDirectories(file.getParent());
         Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-r-----")));

@@ -650,7 +650,7 @@ connections it opens by itself, and what each is for:
 | `www.freebsd.org` | once a day | until when your FreeBSD release gets fixes |
 | the DNS you chose: by itself the server asks whoever publishes each name; with Cloudflare, Google, Quad9 or your own addresses it asks them, and the lists against spam are still asked of their own servers | whenever a name is needed | the names your server looks for. With Cloudflare, Google and Quad9 the questions travel encrypted (port 853); if your network does not let that port out, the panel says so, and they travel in clear |
 | `update.freebsd.org`, `pkg.freebsd.org` and its mirrors | when you open *Updates* or press *Check for updates*; before the report by email; at each installation or update | FreeBSD's patches and packages, signed by FreeBSD |
-| `vuxml.freebsd.org` | every night, by FreeBSD's own check of the packages; when you open *Updates*; before the report by email | the list of the known vulnerabilities. It is downloaded whole: which packages you have stays on the server |
+| `vuxml.freebsd.org` | every night, by FreeBSD's own check of the packages; at the panel's start, if the server has none yet; when you press *Check for updates* or look at what an update changes; before the report by email | the list of the known vulnerabilities. It is downloaded whole: which packages you have stays on the server |
 | `www.cloudflare.com` | once a day | Cloudflare's addresses |
 | `api.cloudflare.com` | only with a Cloudflare token of yours in the panel | the DNS records |
 | `acme-v02.api.letsencrypt.org` | only with Let's Encrypt certificates | to ask for them and renew them |

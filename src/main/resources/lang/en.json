@@ -3426,6 +3426,7 @@
   "server.pffw.othersConf": "/etc/pf.conf has rules of your own, so the panel does not change it. For this to work it needs these lines (here a | is between one and the next): {lines}. One that begins with \"set limit\" goes at the top, before every rule; the anchor goes where you want it among your rules. Write them, load the file with \"pfctl -f /etc/pf.conf\", then apply again.",
   "server.pffw.syntaxFailed": "Syntax check failed: {out}",
   "server.plan.auditJson": "unreadable pkg audit JSON: {err}",
+  "server.plan.noVulnList": "FreeBSD's list of the known vulnerabilities is not on the server yet. The panel downloads it by itself; Check for updates does it now.",
   "server.plan.auditUnreadable": "pkg audit -Rjson did not produce a readable list (code {c})",
   "server.plan.badName": "invalid package name: {n}",
   "server.plan.cannotMeasure": "I cannot measure {db}: without knowing its size I do not make a copy",

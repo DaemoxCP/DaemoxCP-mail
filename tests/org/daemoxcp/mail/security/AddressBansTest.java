@@ -153,6 +153,10 @@ public class AddressBansTest {
         Files.delete(AddressBans.file);
         AddressBans.refresh(false);
         check("the file taken away frees everybody, and is made again: pf.conf names it", addresses().isEmpty() && kernel.isEmpty() && file().equals(AddressBans.HEAD));
+        AddressBans.add("203.0.113.52", 0, "");
+        Files.writeString(AddressBans.file, "");
+        AddressBans.refresh(false);
+        check("emptied by hand, or made empty by the installation: nobody is banned, and it says what it is for", addresses().isEmpty() && kernel.isEmpty() && file().equals(AddressBans.HEAD));
     }
 
     static void notFollowed() throws Exception {
