@@ -126,6 +126,11 @@ public class InstallPackagesTest {
         check("Dovecot is installed by exactly one line, " + DOVECOT_LINE + " (found " + lines + ")", lines == 1);
         int lastChoice = script.lastIndexOf("DOVECOT_PACKAGES=\"");
         check("  after the choice is made", lastChoice >= 0 && script.indexOf("\n" + DOVECOT_LINE + "\n") > lastChoice);
+        // What a cut attempt had put in is installed again first, and the list goes once everything is on the disk (30/12/2026).
+        int begin = script.indexOf("\npackages_begin || exit 1\n"), end = script.indexOf("\npackages_end\n");
+        check("every package goes in between packages_begin and packages_end (WholePackages)", script.indexOf("[PHASE 1/10]") > 0
+                && script.indexOf("[PHASE 1/10]") < begin && begin < script.indexOf("\ninstall_packages ") && script.lastIndexOf("\ninstall_packages ") < end
+                && script.indexOf("\npackages_begin", begin + 1) < 0 && script.indexOf("\npackages_end\n", end + 1) < 0);
     }
 
     // ------------------------------------------------------------------ A
@@ -155,7 +160,8 @@ public class InstallPackagesTest {
         // anybody noticing.
         List<String> bare = new ArrayList<>();
         String fn = functionText(script);
-        String outside = fn.isEmpty() ? script : script.replace(fn, "");
+        // WholePackages installs again what is there already, by the names pkg itself gives.
+        String outside = (fn.isEmpty() ? script : script.replace(fn, "")).replace(org.daemoxcp.mail.scripts.WholePackages.SHELL, "");
         for (String l : outside.split("\n")) {
             String t = l.trim();
             if (t.startsWith("#") || t.startsWith(DOWNLOAD_LINE)) continue;
