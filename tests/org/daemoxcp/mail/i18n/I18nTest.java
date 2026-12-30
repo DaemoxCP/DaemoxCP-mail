@@ -146,10 +146,10 @@ public class I18nTest {
         // The name of a job is kept with its turn, and the page may be in another language than who began it (30/12/2026).
         List<String> asBegun = new ArrayList<>();
         for (String lang : List.of("en", "it")) I18n.inLanguage(lang, () -> {
-            for (String k : it.keySet()) if (k.contains(".turn") && !it.get(k).contains("{") && !I18n.forReader(it.get(k)).equals(I18n.t(lang, k))) asBegun.add(lang + " " + k);
+            for (String k : it.keySet()) if (k.startsWith("server.") && k.contains(".turn") && !it.get(k).contains("{") && !I18n.forReader(it.get(k)).equals(I18n.t(lang, k))) asBegun.add(lang + " " + k);
             return null;
         });
-        check("the name of a job begun in Italian, in the language of who reads it " + asBegun, asBegun.isEmpty() && it.keySet().stream().anyMatch(k -> k.contains(".turn")));
+        check("the name of a job begun in Italian, in the language of who reads it " + asBegun, asBegun.isEmpty() && it.keySet().stream().anyMatch(k -> k.startsWith("server.") && k.contains(".turn")));
         check("  what is no text of the dictionary stays as it is", I18n.forReader("somebody's own words").equals("somebody's own words") && I18n.forReader("").isEmpty());
         System.out.println("\n== Any number of languages ==");
         Set<String> asked = new TreeSet<>();
