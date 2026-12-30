@@ -122,6 +122,22 @@ public class WhatItTouchesTest {
         return null;
     }
 
+    /** The headings of a README, those in its examples left out. */
+    static List<String> headings(String file) throws IOException {
+        return Files.readString(Path.of(file)).replaceAll("(?sm)^```.*?^```", "").lines().filter(l -> l.matches("#+ .*")).toList();
+    }
+
+    /** The file, then its headings that stand where these stand in README.md: the two READMEs have the same parts in the same order. */
+    static String[] named(String file, String... english) throws IOException {
+        List<String> first = headings("README.md"), here = headings(file), out = new ArrayList<>(List.of(file));
+        if (first.size() != here.size()) throw new IllegalStateException(file + ": " + here.size() + " headings, README.md " + first.size());
+        for (String e : english) {
+            if (!first.contains(e)) throw new IllegalStateException("README.md has no \"" + e + "\"");
+            out.add(here.get(first.indexOf(e)));
+        }
+        return out.toArray(new String[0]);
+    }
+
     public static void main(String[] args) throws Exception {
         Map<String, String> paths = new TreeMap<>(), hosts = new TreeMap<>();
         List<Path> sources;
@@ -137,8 +153,8 @@ public class WhatItTouchesTest {
         check("the sources read: " + sources.size() + " files, " + paths.size() + " paths, " + hosts.size() + " hosts", sources.size() > 200 && paths.size() > 100 && hosts.size() > 7);
 
         Set<String> used = new TreeSet<>();
-        for (String[] g : new String[][]{{"README.md", "### What it changes", "### Your own firewall rules", "### What it connects to", "### Removing the panel, keeping the mail"},
-                {"README.it.md", "### Che cosa cambia", "### Le tue regole del firewall", "### A che cosa si collega", "### Togliere il pannello e tenere la posta"}}) {
+        String[] parts = {"### What it changes", "### Your own firewall rules", "### What it connects to", "### Removing the panel, keeping the mail"};
+        for (String[] g : new String[][]{named("README.md", parts), named("README.it.md", parts)}) {
             String readme = Files.readString(Path.of(g[0]));
             Set<String> written = written(part(readme, g[1], g[2]));
             check(g[0] + ": its table names " + written.size() + " places", written.size() > 60);
