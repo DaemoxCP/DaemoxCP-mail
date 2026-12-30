@@ -120,8 +120,7 @@ public final class LinkKept {
     private void trace() {
         // Without the panel's folder (the menu's first page) there is no installation to cut yet.
         if (links.stream().noneMatch(l -> l.to != null) || !Files.isDirectory(TRACES.getParent())) return;
-        boolean mine = !held;
-        if (mine) take();
+        if (late) take();      // a quick one has it already
         try {
             if (!Files.isDirectory(TRACES, LinkOption.NOFOLLOW_LINKS))
                 Files.createDirectory(TRACES, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
@@ -141,7 +140,7 @@ public final class LinkKept {
         } catch (IOException e) {
             LOGGER.log(LinkTarget.level(e), "[LinkKept] no trace of the links on the disk, a power cut now would leave files in their place: {0}", e.getMessage());
         } finally {
-            if (mine) leave();
+            if (late) leave();
         }
     }
 
